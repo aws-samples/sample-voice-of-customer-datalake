@@ -41,6 +41,8 @@ Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``MEMORY_TABLE``, ``WATERMARKS_TA
 ``AGENTS_TABLE`` (7.80.00), ``FEATURE_REQUESTS_TABLE`` (the feedback boards), ``RAW_DATA_BUCKET``, ``S3_IMPORT_BUCKET`` (the S3 import's staging bucket),
 ``ENGINEERING_TABLE`` and ``ENGINEERING_WORKSPACE_BUCKET`` (3g3-c part 3, with the engineering agents only: the
 engineering scope's own workspace's rows and objects, sweeps.py ``engineering``, checked again by the verify pass),
+``ENGINEERING_PARAMETER_PREFIX`` and ``ENGINEERING_TOKEN_PARAMETER_PREFIX`` (3g3-c part 4, with them: that scope's
+voc-agents families and the SSM credentials their rows name, sweeps.py ``engineering_agents``),
 ``WORKSPACE_PARAMETER_PREFIX``, ``PLUGIN_IDS`` (the deployment's plugin ids, a JSON list),
 ``WORKSPACE_HARD_DELETE`` (``true``: the job is built only with ``-c workspaceHardDelete=true``, and refuses every
 event without it).
@@ -58,6 +60,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.workspace_delete.sweeps import (
+    AGENTS_PARTITIONS_KIND,
     DROPPED_MESSAGES,
     OWNER_LISTS,
     PARTITION_FAMILIES,
@@ -68,8 +71,12 @@ from jobs.workspace_delete.sweeps import (
     OutOfTime,
     OwnerList,
     Sweep,
+    engineering_agents_partition_left,
+    engineering_agents_reachable,
     engineering_key_page,
     engineering_reachable,
+    fixed_engineering_agents_partitions,
+    inventory_page,
     listed_left,
     memory_pages,
     partition_has_rows,
@@ -125,6 +132,10 @@ S3_IMPORT_BUCKET: Final = os.environ.get('S3_IMPORT_BUCKET', '')
 #: agents; empty, the entry deletes nothing (counted for the engineering scope's own workspace).
 ENGINEERING_TABLE: Final = os.environ.get('ENGINEERING_TABLE', '')
 ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
+#: The engineering parameters' paths (3g3-c part 4, sweeps.py ``engineering_agents``): the connections' and the write
+#: tokens' (``/[<prefix>-]voc/engineering/``, ``…/engineering-token/``), set with the engineering table only.
+ENGINEERING_PARAMETER_PREFIX: Final = os.environ.get('ENGINEERING_PARAMETER_PREFIX', '')
+ENGINEERING_TOKEN_PARAMETER_PREFIX: Final = os.environ.get('ENGINEERING_TOKEN_PARAMETER_PREFIX', '')
 
 #: Hand over to a fresh invocation when less than this remains (a page's tombstones, its deletes, the checkpoint and
 #: the invoke all fit in it).
@@ -266,6 +277,11 @@ class DeleteRun:
             engineering=ingest_table(scope, resource, ENGINEERING_TABLE) if ENGINEERING_TABLE else None,
             engineering_objects=(WorkspaceObjectVersions(scope, s3, ENGINEERING_WORKSPACE_BUCKET)
                                  if ENGINEERING_WORKSPACE_BUCKET else None),
+            # voc-agents itself for the engineering scope's families outside WS#{ws}# (sweeps.py
+            # Context.engineering_agents), with the engineering agents only.
+            engineering_agents=resource.Table(AGENTS_TABLE) if ENGINEERING_TABLE and AGENTS_TABLE else None,
+            engineering_parameter_prefix=ENGINEERING_PARAMETER_PREFIX,
+            engineering_token_prefix=ENGINEERING_TOKEN_PARAMETER_PREFIX,
             counts=run.counts,
             time_left=lambda: has_time_left(context, TIME_RESERVE_MS))
         self._take_phase_from_the_row()
@@ -536,6 +552,23 @@ def engineering_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
     return len(bucket.list_page(None).versions) + len(bucket.open_uploads()), None
 
 
+def engineering_agents_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
+    """The engineering scope's own workspace's voc-agents partitions that still hold a row: its four fixed ones, then
+    each one the inventory lists (its connections' attestations), one inventory page a step; for any other workspace,
+    or without the engineering agents, nothing (no call sent). Its parameters are not read back (the role may not): each
+    DeleteParameters answers which names it deleted and which were already gone."""
+    if not engineering_agents_reachable(run.ctx):
+        return 0, None
+    here = start if isinstance(start, Mapping) else {}
+    fixed = fixed_engineering_agents_partitions(run.scope.ws)
+    if not here.get('fixed_done'):
+        return sum(engineering_agents_partition_left(run.ctx, partition) for partition in fixed), {'fixed_done': True}
+    listed, following = inventory_page(run.ctx, AGENTS_PARTITIONS_KIND, here.get('inv'))
+    # The inventory lists the fixed ones too (the sweep's first page): each is read once, in the step above.
+    left = sum(engineering_agents_partition_left(run.ctx, partition) for partition in listed if partition not in fixed)
+    return left, ({'fixed_done': True, 'inv': following} if following else None)
+
+
 def _credentials_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
     return len(list_parameter_names(run.ctx.ssm, run.ctx.parameter_prefix, run.scope.ws)), None
 
@@ -576,6 +609,7 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('objects', _objects_left('objects')),
     ('import_objects', _objects_left('import_objects')),
     ('engineering', engineering_left),
+    ('engineering_agents', engineering_agents_left),
     ('docshares', _review_links_left),
     ('projects', _projects_left),
     ('persona_library', _library_left),
@@ -612,12 +646,6 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
         return delete.fail('The job row names another workspace')
     if unreadable:
         return delete.fail('The job row holds a checkpoint this job cannot read')
-    if workspace_deletes.engineering_scope_refused(scope.ws):
-        # 3g3-c part 3: the engineering scope's own workspace is not deleted until part 4 (a job requested before the
-        # setting named it): failed before any sweep, nothing deleted; a platform admin cancels it while it is in its
-        # fence (a job past it stays deleting until part 4: the upgrade note says to finish or cancel it first).
-        logger.error('Workspace delete refused: the engineering scope\'s workspace', extra={'workspace_id': scope.ws})
-        return delete.fail(workspace_deletes.ENGINEERING_SCOPE_NOT_YET)
     return delete.execute()
 
 

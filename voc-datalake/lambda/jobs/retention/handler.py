@@ -33,7 +33,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
    default's, which are the deployment's items copied (``_migration_copy``, since 7.388.00); a job that names a
    workspace reaches that workspace's items only, and walks no other phase but its Radar reviews, its feedback boards
    (by email, its request listing: 7.506.00), its projects, its participants and its board's ballots (by email),
-   (default's own whole-source job) its ``raw`` sweep, its exports and its projects' lineage marks. Since 7.96.00 such a job reads no Scan except in two
+   (default's own whole-source job) its ``raw`` sweep, its exports and its projects' lineage marks, and (the
+   engineering scope's own workspace's, 3g3-c part 4) the agents' memory (by email) and the engineering lineage.
+   Since 7.96.00 such a job reads no Scan except in two
    fallbacks: its items are found on the workspace's own index partitions, filtered there by the Scan's own filter,
    keys only, each hit read again from the table (strongly consistent) and erased only if that row still matches
    (``item_walk.py``: by source id one Query of gsi4-by-feedback-id, else the gsi1-by-date day walk from the
@@ -71,8 +73,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
    (``email_senders.py``): after the participants, with the other people phases, before the exports and the lineage
    passes, which it changes nothing for (an export never carries voc-watermarks, nothing cites a counter); then
    ``agent_memory`` —
-   the deployment's erasure by email without a source, with ``ENGINEERING_TABLE`` and ``USER_POOL_ID`` set (-c
-   engineeringAgents=true, since 7.84.00): the address's verified account in the user pool, its ``sub`` saved first,
+   the deployment's erasure by email without a source and (3g3-c part 4) the engineering scope's own workspace's,
+   with ``ENGINEERING_TABLE`` and ``USER_POOL_ID`` set (-c engineeringAgents=true, since 7.84.00): the address's
+   verified account in the user pool, its ``sub`` saved first,
    erased from the engineering agents' memory (``agent_memory.py``); then ``board_ballots`` — every erasure by email
    without a source, the deployment's and a workspace's own, with ``USER_POOL_ID`` set (since 7.170.00): the address's
    verified account in the user pool, its ``sub`` saved first, and its prioritization ballots deleted on the
@@ -97,7 +100,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
    (``PROJECT_IDS``, since 7.48.00; ``lineage.py``), which the review registries' backfill must have completed (its
    marker) and which must list every live project (the gap check), since 7.93.00; then ``engineering_lineage`` — with ``ENGINEERING_TABLE`` and ``AGENTS_TABLE`` set
    (since 7.84.00), in every erasure of the deployment and a retention window that deleted an item of the deployment's
-   feedback: the erased review ids leave the engineering runs' ``META`` and the issues' run claims
+   feedback, and (3g3-c part 4) in the engineering scope's own workspace's erasure and a window that deleted one of
+   its items, by both eras' tombstones: the erased review ids leave the engineering runs' ``META`` and the issues'
+   run claims
    (``engineering_lineage.py``); then ``workspace_lineage`` —
    when the run deleted a workspace's item: that workspace's artifacts that cite it, found through its project
    registry, never a Scan (``lineage.py``, since 7.43.00).
@@ -1183,7 +1188,8 @@ def _phases(walk: Walk) -> list[str]:
     lineage pass only. A job that names a workspace walks the item scan, its own Radar reviews (7.336.00's R1), (an
     erasure by email) that workspace's projects, its participants, its inbox's sender rows (``email_senders``, with
     ``EMAIL_SENDERS_TABLE``) and (7.170.00, with the user pool) its prioritization
-    board's ballots, its exports and its projects' lineage marks only; the deployment's erasure by email walks
+    board's ballots, its exports and its projects' lineage marks only (the engineering scope's own workspace also the
+    agents' memory and the engineering marks, 3g3-c part 4); the deployment's erasure by email walks
     ``email_senders`` right after the participants, and
     ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
     and the lineage passes. The feedback boards: the deployment's Scan reaches every workspace's rows (7.491.00),
@@ -1228,14 +1234,20 @@ def _phases(walk: Walk) -> list[str]:
     if walk.run.get('workspace_id'):
         # Default's own whole-source job (7.475.00) sweeps its own folders of the source after its items.
         raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
-        return [*phases, *radar_phase, *boards_phase, *projects_phase, *ballots_phase, *raw_phase, *exports_phase,
-                *workspace_lineage]
+        # 3g3-c part 4: the engineering scope's own workspace's erasure (default's, once ENGINEERING_WORKSPACE names
+        # it) also walks the agents' memory and the engineering marks, in the deployment's order; never another's.
+        memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
+        engineering_phase = [PHASE_ENGINEERING_LINEAGE] if (
+            engineering_lineage.applies(walk.tables) and engineering_lineage.engineering_job(walk.run)) else []
+        return [*phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
+                *exports_phase, *engineering_phase, *workspace_lineage]
     phases.extend(radar_phase)
     phases.extend(boards_phase)
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
         phases.append(PHASE_MEMBERS)
     phases.extend(projects_phase)
-    # With -c engineeringAgents=true (7.84.00): the agents' memory of the address's person, the deployment's job only.
+    # With -c engineeringAgents=true (7.84.00): the agents' memory of the address's person, on the deployment's job and
+    # (3g3-c part 4) the engineering scope's own workspace's (agent_memory.py ``applies``).
     if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)):
         phases.append(PHASE_AGENT_MEMORY)
     phases.extend(ballots_phase)

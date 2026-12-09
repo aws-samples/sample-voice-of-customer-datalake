@@ -392,7 +392,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # key (VOICE#{session}, also outside every workspace). The counts do not move. +1 Table (7.480.00, working):
     # voc-participants, handed only to shared/participants_asks.py release_token, a workspace's token row's
     # conditional delete by its own key (TOKEN#{sha}, outside every workspace by design; the participant_tokens entry).
-    'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 2, 'ingest_table(None)': 1}),
+    # 3g3-c part 4: +1 Table, voc-agents itself for the engineering scope's families the engineering module keys by
+    # the scope's id outside WS#{ws}# (CONNECTIONS#{ws}…, ISSUE_RUN#{ws}, ISSUE_TRIAGE#{ws}); sweeps.py checks each
+    # partition is that one id's before any call, and the role's grants name that id alone.
+    'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 3, 'ingest_table(None)': 1}),
     'lambda/memory/extractor/handler.py': (3, {'Table': 1, 'get_aggregates_table': 3}),
     'lambda/memory/scanner/handler.py': (3, {'Table': 1}),
     # The processor's two paths (docs/multi-workspace.md) go through shared/ingest_tables.py `table_view` (its message's

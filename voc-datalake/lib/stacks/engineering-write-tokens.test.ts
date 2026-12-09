@@ -8,7 +8,9 @@
  * grant for their parameter: not the checkout cache's writer, the runtime (supervisor, launcher, start, reactions), an
  * agent role, the token function, the issues settings, the board and the router, the GitHub Issues ingestor and webhook,
  * nor the stream Lambda. Self-checking: the same scan finds the connections' readers on `/voc/engineering/<id>`, and
- * no role lists either path (`ssm:GetParametersByPath`).
+ * no role lists either path (`ssm:GetParametersByPath`). Not in this synth (3g3-c part 4): with -c workspaceHardDelete
+ * and -c engineeringWorkspace the hard delete's role may also delete them (`ssm:DeleteParameters`, never a read or a
+ * listing, for the engineering scope's workspace's delete only; workspace-delete-worker.test.ts pins it).
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';

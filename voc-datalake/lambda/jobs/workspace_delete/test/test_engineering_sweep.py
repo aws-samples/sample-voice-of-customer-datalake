@@ -1,5 +1,5 @@
-"""voc-workspace-delete's ``engineering`` sweep (docs/multi-workspace.md 3g3-c part 3): the hard delete of the one
-workspace whose id is the engineering scope (shared/engineering_scope.py ``ENGINEERING_SCOPE``, default's id once
+"""voc-workspace-delete's ``engineering`` sweep (docs/multi-workspace.md 3g3-c parts 3 and 4): the hard delete of the
+one workspace whose id is the engineering scope (shared/engineering_scope.py ``ENGINEERING_SCOPE``, default's id once
 ``ENGINEERING_WORKSPACE`` names it) takes its engineering rows (voc-engineering, ``WS#{ws}#…``) and objects
 (voc-eng-workspace, every version and delete marker under ``ws/{ws}/``), and nothing else: the literal ``default``
 scope's rows and objects that M2 leaves, another workspace's, and a key that only starts like the workspace's all stay.
@@ -26,7 +26,6 @@ from jobs.workspace_delete.test.conftest import (
     run_to_the_end,
     seed_deployment,
     seed_workspace,
-    snapshot,
 )
 from shared import workspace_deletes
 from shared.test.moto_tables import create_pk_sk_table
@@ -74,24 +73,22 @@ def engineering(world: World) -> Iterator[Any]:
         world.s3.delete_object(Bucket=ENGINEERING_BUCKET, Key=weekly)  # a delete marker
     table.put_item(Item=NEAR_MISS)
     with patch.object(handler, 'ENGINEERING_TABLE', ENGINEERING_TABLE), \
-            patch.object(handler, 'ENGINEERING_WORKSPACE_BUCKET', ENGINEERING_BUCKET):
+            patch.object(handler, 'ENGINEERING_WORKSPACE_BUCKET', ENGINEERING_BUCKET), \
+            patch.object(handler, 'ENGINEERING_PARAMETER_PREFIX', PARAMETER_PREFIX), \
+            patch.object(handler, 'ENGINEERING_TOKEN_PARAMETER_PREFIX', TOKEN_PREFIX):
         yield table
+
+
+#: The engineering parameters' two paths, as the stack names them on an unprefixed deployment (engineering-broker.ts).
+PARAMETER_PREFIX: Final = '/voc/engineering/'
+TOKEN_PREFIX: Final = '/voc/engineering-token/'
 
 
 @pytest.fixture
 def scope_is_ws() -> Iterator[None]:
-    """The deployment with ``-c engineeringWorkspace=<WS>``: the engineering scope is ``WS``'s id, and the sweep runs
-    as it will once 3g3-c part 4 lifts the refusal of that workspace's delete (shared/workspace_deletes.py
-    ``ENGINEERING_SCOPE_DELETE_REFUSED``; ``TestTheScopesDeleteIsRefusedUntilPart4`` keeps it on)."""
-    with patch.object(sweeps, 'ENGINEERING_SCOPE', WS), patch.object(workspace_deletes, 'ENGINEERING_SCOPE', WS), \
-            patch.object(workspace_deletes, 'ENGINEERING_SCOPE_DELETE_REFUSED', False):
-        yield
-
-
-@pytest.fixture
-def scope_is_ws_refused() -> Iterator[None]:
-    """``-c engineeringWorkspace=<WS>`` as deployed in 3g3-c part 3: the refusal of ``WS``'s delete on."""
-    with patch.object(sweeps, 'ENGINEERING_SCOPE', WS), patch.object(workspace_deletes, 'ENGINEERING_SCOPE', WS):
+    """The deployment with ``-c engineeringWorkspace=<WS>``: the engineering scope is ``WS``'s id (3g3-c part 4: its
+    delete is no longer refused)."""
+    with patch.object(sweeps, 'ENGINEERING_SCOPE', WS):
         yield
 
 
@@ -120,6 +117,20 @@ def _delete(world: World, ws: str = WS, **options: Any) -> list[dict[str, Any]]:
 
 def _job(world: World, ws: str = WS) -> dict[str, Any]:
     return world.workspaces.get_item(Key={'pk': 'WSDELETE', 'sk': ws})['Item']
+
+
+def _checkpoints_to_the_end(world: World, event: dict[str, Any], checks: int, limit: int) -> list[dict[str, Any]]:
+    """Invoke ``WS``'s job with ``checks`` clock checks an invocation, then every hand-over it invokes, until it stops
+    (at most ``limit`` invocations); the job row's checkpoint after each hand-over, in order."""
+    checkpoints: list[dict[str, Any]] = []
+    for _ in range(limit):
+        world.invoke.reset_mock()
+        handler.handle_event(event, Budget(checks))
+        if not world.invoke.called:
+            return checkpoints
+        event = world.invoke.call_args.args[1]
+        checkpoints.append(_job(world)['checkpoint'])
+    return checkpoints
 
 
 @pytest.mark.usefixtures('scope_is_ws')
@@ -165,15 +176,9 @@ class TestTheEngineeringScopesDelete:
     def test_resumes_its_scan_from_its_cursor_across_hand_overs(self, world, engineering):
         seed_workspace(world, WS, status='deleting')
         seed_deployment(world)
-        event, checkpoints = request_job(world), []
+        event = request_job(world)
         with patch.object(sweeps, 'ENGINEERING_SCAN_LIMIT', 2):
-            for _ in range(600):
-                world.invoke.reset_mock()
-                handler.handle_event(event, Budget(3))
-                if not world.invoke.called:
-                    break
-                event = world.invoke.call_args.args[1]
-                checkpoints.append(_job(world)['checkpoint'])
+            checkpoints = _checkpoints_to_the_end(world, event, checks=3, limit=600)
 
         assert _job(world)['status'] == 'completed'
         assert any(run['phase'] == 'engineering' and (run['cursor'] or {}).get('start') is not None
@@ -308,55 +313,23 @@ class TestAnyOtherWorkspacesDelete:
         assert _job(world)['status'] == 'completed'
 
 
-@pytest.mark.usefixtures('scope_is_ws_refused')
-class TestTheScopesDeleteIsRefusedUntilPart4:
-    """3g3-c part 3: the engineering scope's own workspace's delete fails before any sweep (its export cannot yet carry,
-    nor its delete take, all of its engineering data); another workspace's delete runs."""
+class TestTheRefusalIsLifted:
+    """3g3-c part 4: the engineering scope's own workspace's delete is no longer refused (part 3's
+    ``ENGINEERING_SCOPE_NOT_YET``): it runs every sweep and completes, as any other workspace's does."""
 
-    def test_the_scopes_delete_fails_before_anything_is_deleted(self, world, engineering, recorded):
-        seed_workspace(world, WS, status='deleting')
-        seed_workspace(world, OTHER, status='active')
-        seed_deployment(world)
-        event = request_job(world, WS)
-        before = snapshot(world), _rows(engineering), _versions(world)
-        recorded.clear()
+    @pytest.mark.usefixtures('scope_is_ws', 'engineering')
+    def test_the_scopes_delete_runs_past_its_fence_and_completes(self, world):
+        outcomes = _delete(world)
 
-        outcomes = run_to_the_end(world, event)
-
-        assert outcomes == [{'status': 'failed', 'workspace_id': WS}]
+        assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
         job = _job(world)
-        assert (job['status'], job['phase'], job['error']) == (
-            'failed', 'fence', workspace_deletes.ENGINEERING_SCOPE_NOT_YET)
-        assert recorded == []
-        after = snapshot(world), _rows(engineering), _versions(world)
-        # Only the job row moved (waiting -> failed): every other row, object and parameter as it was.
-        assert _without_job(after[0]) == _without_job(before[0])
-        assert after[1:] == before[1:]
+        assert (job['status'], job['phase']) == ('completed', 'complete')
+        assert 'error' not in job
 
-    @pytest.mark.usefixtures('engineering')
-    def test_another_workspaces_delete_is_not_refused(self, world):
-        outcomes = _delete(world, OTHER)
-
-        assert outcomes[-1] == {'status': 'completed', 'workspace_id': OTHER}
-
-    def test_the_refusal_names_why(self):
-        assert workspace_deletes.engineering_scope_refused(WS)
-        assert not workspace_deletes.engineering_scope_refused(OTHER)
-        with pytest.raises(workspace_deletes.ConflictError, match=r'cannot be fully exported and deleted yet'):
-            workspace_deletes.refuse_engineering_scope(WS)
-
-
-def test_without_the_setting_no_workspaces_delete_is_refused():
-    """The scope ``default`` (no ``ENGINEERING_WORKSPACE``): no workspace id is ``default``."""
-    assert workspace_deletes.ENGINEERING_SCOPE == 'default'
-    assert not workspace_deletes.engineering_scope_refused(WS)
-    assert not workspace_deletes.engineering_scope_refused(OTHER)
-
-
-def _without_job(rows: dict[str, list]) -> dict[str, list]:
-    """``snapshot``'s rows without the delete's job row (the one the refusal fails)."""
-    return {name: [row for row in listed if not (isinstance(row, dict) and row.get('pk') == 'WSDELETE')]
-            for name, listed in rows.items()}
+    def test_the_refusal_is_gone(self):
+        for name in ('ENGINEERING_SCOPE_DELETE_REFUSED', 'ENGINEERING_SCOPE_NOT_YET', 'engineering_scope_refused',
+                     'refuse_engineering_scope'):
+            assert not hasattr(workspace_deletes, name), name
 
 
 @pytest.mark.usefixtures('scope_is_ws', 'engineering')

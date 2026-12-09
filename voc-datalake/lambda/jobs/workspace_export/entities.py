@@ -31,7 +31,8 @@ workspace layer (shared/ws_repo.py):
   partition (which ``feedback_forms`` exports); the pins of the deployment's prototypes are not the workspace's;
 * from voc-engineering and voc-eng-workspace (3g3-c part 3, jobs/workspace_export/engineering.py), for the
   engineering scope's own workspace only: ``engineering`` (its rows, the one Scan of the export: the layer's filter and row check
-  keep it to that workspace's rows) and ``engineering_objects`` (its objects, listed by key and size).
+  keep it to that workspace's rows) and ``engineering_objects`` (its objects, copied whole by the handler as the raw
+  bucket's are, 3g3-c part 4).
 
 The members' conversations in voc-conversations are their own: not included; only how many people have any is
 counted (7.24.00, jobs/workspace_export/conversations.py).
@@ -53,6 +54,7 @@ from jobs.workspace_export.agents import SKIPPED as AGENT_REGISTRY_SKIPPED
 from jobs.workspace_export.agents import AgentsSource
 from jobs.workspace_export.engineering import ENTITIES as ENGINEERING_ENTITIES
 from jobs.workspace_export.engineering import NOT_DEPLOYED as ENGINEERING_NOT_DEPLOYED
+from jobs.workspace_export.engineering import OBJECTS_ENTITY as ENGINEERING_OBJECTS
 from jobs.workspace_export.engineering import EngineeringSource
 from jobs.workspace_export.library import ENTITIES as LIBRARY_ENTITIES
 from jobs.workspace_export.library import LibrarySource
@@ -382,7 +384,8 @@ class Source:
             # Already only the fields agents.py lists per row kind; none without its view (an older caller's).
             return self.agents.page(entity, cursor) if self.agents is not None else Page([], None)
         if entity in ENGINEERING_ENTITIES:
-            # Only the engineering scope's own workspace's, whole but their index keys (engineering.py).
+            # The rows (``engineering``) only: the engineering scope's own workspace's, whole but their index keys
+            # (engineering.py). Since 3g3-c part 4 the objects never come here: the handler copies them whole.
             return self.engineering.page(entity, cursor)
         if entity in _AGGREGATE_PARTITIONS:
             partition, condition, values = _AGGREGATE_PARTITIONS[entity](self.scope)
@@ -532,6 +535,14 @@ def _projects_section(counts: Mapping[str, int], *, exported: bool) -> dict[str,
             'product_documents': PRODUCT_DOCUMENTS_NOTE}
 
 
+def _entity_files(entity: str, files: Mapping[str, list[str]], counts: Mapping[str, int]) -> list[str]:
+    """An entity's files in the manifest: its JSONL files; for the engineering objects, copied whole and not as rows
+    (3g3-c part 4), their folder, ``engineering_objects/``, once any is in the zip."""
+    if entity == ENGINEERING_OBJECTS and int(counts.get(entity, 0)):
+        return [f'{ENGINEERING_OBJECTS}/']
+    return list(files.get(entity, []))
+
+
 def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, Any], created_at: str,
              completed_at: str, files: Mapping[str, list[str]], counts: Mapping[str, int],
              daily_total: int, objects: Mapping[str, Any], memory_left_out: Mapping[str, tuple[int, bool]],
@@ -548,8 +559,9 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
     ``projects_exported`` False (a run resumed from a checkpoint of an earlier release past the project entities)
     lists ``projects`` as not exported; the ``projects`` section counts the projects (``_projects_section``).
     ``pins_exported`` False (the same, past the entities: the pins are the last before the engineering ones) lists
-    ``prototype_pins`` as not exported, and its section says so. ``engineering``: ``{exported, note}``
-    (engineering.py ``EngineeringSource``: whether the engineering scope's data is in it, and why not); none given,
+    ``prototype_pins`` as not exported, and its section says so. ``engineering``: ``{exported, note}``, and when
+    exported its ``objects`` (engineering.py ``EngineeringSource``, ``objects_section``: whether the engineering
+    scope's data is in it, and why not); none given,
     it is not (no engineering agents)."""
     feedback = int(counts.get('feedback', 0))
     not_exported = dict(NOT_EXPORTED)
@@ -566,7 +578,7 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         'workspace': {'id': scope.ws, 'name': workspace.get('name'), 'slug': workspace.get('slug')},
         'created_at': created_at,
         'completed_at': completed_at,
-        'entities': {entity: {'files': list(files.get(entity, [])), 'count': int(counts.get(entity, 0))}
+        'entities': {entity: {'files': _entity_files(entity, files, counts), 'count': int(counts.get(entity, 0))}
                      for entity in ENTITIES},
         'counts_check': {
             'feedback': feedback, 'daily_total': daily_total, 'matches': feedback == daily_total,

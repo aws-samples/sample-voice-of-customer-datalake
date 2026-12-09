@@ -21,6 +21,18 @@
       "reason": "a connection row's sort key prefix: the connections store writes it, the shared run-start builder reads it for the agents' heartbeat, which ships without engineering/ (7.47.00); the plan's lockstep pin, shared/test/test_engineering_agent_runs.py"
     },
     {
+      "key": "APP_ROW|APP_ROW_PREFIX::lambda/engineering/connectors/github_apps.py,lambda/jobs/workspace_delete/sweeps.py",
+      "reason": "a GitHub App row's sort key prefix in CONNECTIONS#{ws}: the engineering module writes it, the workspace delete's engineering_agents sweep reads it to find the App credentials to delete (7.509.00, 3g3-c part 4); the delete job ships without engineering/ (WORKER_TREE_ASSET_EXCLUDES); held equal by jobs/workspace_delete/test/test_engineering_agents_sweep.py"
+    },
+    {
+      "key": "APP_PARAMETERS::lambda/engineering/connectors/connections.py,lambda/jobs/workspace_delete/sweeps.py",
+      "reason": "the GitHub Apps' SSM path under the connections' prefix: the engineering module writes the parameters, the workspace delete's engineering_agents sweep deletes the ones the scope's App rows name (7.509.00, 3g3-c part 4); the delete job ships without engineering/ (WORKER_TREE_ASSET_EXCLUDES); held equal, with the names built from it, by jobs/workspace_delete/test/test_engineering_agents_sweep.py"
+    },
+    {
+      "key": "ENGINEERING_OBJECTS|OBJECTS_ENTITY::lambda/jobs/workspace_delete/sweeps.py,lambda/jobs/workspace_export/engineering.py",
+      "reason": "the same word for two things: the delete job's count of the engineering objects it deleted (sweeps.py, 3g3-c part 3) and the export's entity, phase and zip folder for the objects it copies (workspace_export/engineering.py, 7.509.00); two jobs whose bundles do not ship each other's module, and names that may move apart"
+    },
+    {
       "key": "GITHUB_WRITERS|TRUSTED_ASSOCIATIONS::lambda/agents/heartbeat/issues.py,lambda/engineering/connectors/reactions.py",
       "reason": "GitHub's author associations of a repository's maintainers: the reactions read's trust filter (engineering/) and the github_issue trigger's trusted authors (the heartbeat, which ships without engineering/, 7.47.00); GitHub's own fixed list"
     },

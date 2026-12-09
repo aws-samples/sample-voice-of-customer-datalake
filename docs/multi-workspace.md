@@ -202,6 +202,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.503.00 | 3h-M2/M3: **each page of a walk reads default's `META` again under its hold** (voc-eval2's observation on 7.501.00). The row walk (every copy step), the object walk (every prefix step) and M3's delta-gone walk stop refused `default_not_migrating`, the checkpoint kept, when default was opened or deleted since the last page, before the page reads or writes anything; until now they checked only before their first hold. Defence in depth: only the mark opens default, under a fresh hold of the lock, and every write moving default out of `migrating` must hold it (M4's discard and rollback too). The plugins' and credentials' one hold already did; the member pass checks `META` in each add's transaction. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.503.00. |
 | 7.504.00 | 3h-M3, slice M3-5a (voc-mp-e's 11:0x split): **the open-writes steps' engine** (`scripts/workspaces/migrate_open_writes.py` `open_writes`), no caller yet. Under the cut-over's hold, after the mark, M3-4's routes and the counters, before M3-5's close (the last check, the listing row, the lift): (1) default's copied agents that were on at the source turned back on, a kept pause restored, the marks dropped, stamped, each conditional on its mark, an owner and the kept pause read (an agent an erasure turned off stays off; one changed meanwhile counted, never overwritten); (2) `migration_pending` off default's members' `USER#` rows, so default lists for them; (3) default's data_version bumped once; (4) last, the review links' saved deployment rows deleted (7.449.00's, the lead's (b)), so a stop before leaves the rollback its rows. A dry run writes nothing; a rerun changes nothing more (the bump again, harmless); the guard stops it naming its step. Wired only on a base with 3g3-r2 (7.471.00), whose API and heartbeat take a workspace agent turned on. **IAM**: none (an operator's script). **Load**: once per cut-over: default's registry and member partitions read page by page, one GetItem and at most one UpdateItem per agent and per member, one bump, the saved links' deletes. Tests: `lambda/shared/test/test_migrate_open_writes.py`. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.504.00. |
 | 7.505.00 | 3h-M3, the cut-over, M3-5's close (an operator's script; nothing changes for anyone: no caller yet): [the cut-over mark](#the-cut-over-mark)'s step 7, its last part. After the last check of the deployment's side (M3-3b's read-back, injected), one transaction checks the mark names default, the run's live hold and default `active`, turns default's listing row `migrating` to `active` (the schedules take it) and lifts the freeze row this run holds (writes open), each refusal named and nothing written (`migrate_close.py`, `migrate_cutover.close_held`). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.505.00. |
+| 7.509.00 | 3g3-c Option A, part 4: **the engineering scope's workspace (default's) is deleted, exported and erased with its engineering data**: part 3's 409 (`ENGINEERING_SCOPE_NOT_YET`, `refuse_engineering_scope`) is gone from the request, the resume and the job. From M3-4's mark on, default's hard delete must be refused until M4's cleanup ends: 7.511.00 builds that refusal; until it lands nothing refuses it, but no mark is written yet (7.476.00's writer writes one only after M3-3b's verify and with M3-5's opening, neither built), and no cut-over may run on a deployment without it. **Hard delete**: a new `engineering_agents` sweep (`lambda/jobs/workspace_delete/sweeps.py`, after `engineering`) reads and deletes the scope's voc-agents families a page at a time by Query of their exact partitions, never a Scan (`CONNECTIONS#{ws}`, `CONNECTIONS#{ws}#SETUP`, `ISSUE_RUN#{ws}`, `ISSUE_TRIAGE#{ws}`, and each connection's `CONNECTIONS#{ws}#CI#<id>`, queued by the page of `CONNECTIONS#{ws}` that names it and listed for the verify pass), each partition checked to be the scope's first; a page of `CONNECTIONS#{ws}` deletes the engineering SSM parameters its rows name before its rows (each connection's and its write token's, each GitHub App's key and webhook secret: paths with no workspace segment, so the names come from the rows), but never one a `default` original names too (read from `CONNECTIONS#default`, keys only: the deployment's, kept and counted); the verify pass checks every partition. Not deleted: the `default` originals M2 leaves (the deployment's for M4's cleanup, which verifies each against default's copy; the erasure reaches them by part 3's two-scope walk; part 4's own choice, for the owner to confirm); no engineering tombstone is written (none is feedback). **Export**: `engineering_objects` now carries the objects' bytes, as `engineering_objects/<key without ws/<id>/>`, by the raw objects' own copy (`_write_objects`, its own checkpoint in the run state), the manifest's `engineering.objects` listing what is not included. **Erasure**: the engineering lineage looks a cited id up in both eras' tombstones, the deployment's `{id}` and, once the scope is default's id, default's `{ws}#{id}`, never another workspace's; default's own erasure now runs the engineering lineage and the agents' memory phases (another workspace's still does not). **IAM**, only with the agents and `-c engineeringWorkspace=<id>`: the delete role's keys-only Query and DeleteItem of that id's voc-agents families, the same keys-only Query (no delete) of `CONNECTIONS#default`, and `ssm:DeleteParameters` on the engineering parameters' two paths; the export role's `s3:GetObject` under `ws/<id>/*` of voc-eng-workspace. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.509.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1476,12 +1477,58 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   typed `goal` and the agents' session transcripts, which may carry a review's words.
 - **3g3-c, the engineering agents' data per workspace** (decided 2026-12-06: Option A; 7.381.00 was c1; 7.395.00 is its first part,
   the scope switch; 7.424.00 is part 3: the scope's workspace's export carries its voc-engineering rows and lists its
-  voc-eng-workspace objects, an erasure walks both scopes, and the hard delete's `engineering` sweep is built, but the
-  hard delete of that workspace is refused, 409, until part 4; **part 4 owes**, before it lifts the refusal: the
-  voc-agents families of the scope, `CONNECTIONS#<scope>…`, `ISSUE_RUN#<scope>` and `ISSUE_TRIAGE#<scope>`, in the
-  export and the delete, the connections' SSM credentials, the `default` copies M2 leaves, the objects' bytes in the
-  export, and which tombstones apply). **Option A**: at the migration's cut-over the engineering agents become the default
-  workspace's: their scope moves from `default` to default's workspace id (M2 copies their rows and objects, the
+  voc-eng-workspace objects, an erasure walks both scopes, and the hard delete's `engineering` sweep is built; 7.509.00
+  is part 4, which lifts part 3's 409: that workspace's hard delete also takes the voc-agents families of the scope,
+  `CONNECTIONS#<scope>…` (each connection's attestations among them), `ISSUE_RUN#<scope>` and `ISSUE_TRIAGE#<scope>`,
+  by Query of those partitions, and first the engineering SSM parameters their rows name but no `default` original
+  does (`engineering_agents`: it reads `CONNECTIONS#default`'s connection and App rows, keys only, never deleting
+  them, and keeps and counts the shared names, at least, `engineering_shared_credentials_kept`); its export carries
+  the objects' bytes (`engineering_objects/…`); an erasure applies both eras' tombstones, the deployment's `{id}` and
+  default's `{ws}#{id}`, never another workspace's, and default's own erasure walks the engineering phases (its
+  lineage pass marks the `default` originals too, so default's own whole-source job, 7.475.00, reaches beyond its own
+  keys once the scope is its id). From M3-4's mark on, default's hard delete must be refused until M4's cleanup ends
+  (the cleanup verifies each old key against default's copy): 7.511.00 (voc-mp-j) builds that refusal; until it
+  lands nothing refuses it, but no mark is written yet (7.476.00's writer writes one only after M3-3b's verify and
+  with M3-5's opening, neither built), and no cut-over may run on a deployment without it. Decided and left: the
+  delete writes no engineering tombstones (no engineering row is feedback), and the scope's voc-agents
+  rows are not in the export. Part 4's own choice, for the owner to confirm: the `default` originals M2 leaves are
+  not deleted by default's delete (the deployment's for M4's cleanup, which deletes each once verified against
+  default's copy; the erasure reaches them meanwhile; `engineering_default_originals_kept` counts
+  `CONNECTIONS#default`'s connection and App rows among them, not the rest). Also decided (the review's option b):
+  the engineering parameters carry no workspace segment, so a copied connection or App names its `default`
+  original's parameters, the deployment's (the GitHub App key among them): that delete keeps them, and the originals
+  keep working credentials. Its residual: a copied connection or App whose credential the workspace saved again after
+  the cut-over wrote the same name, so that secret is kept too. Deleting a parameter revokes nothing at the provider.
+  After the cut-over an admin's `DELETE /agents/engineering/connections/<id>` of a copied connection, or the removal
+  of a copied App, deletes the parameters its original shares (connections.py `remove`, github_apps.py; older than
+  part 4). **Operator steps**: before the request, list the scope's connections and Apps (Agents → Connections, or
+  `GET /agents/engineering/connections` and `…/github-apps` in that workspace) and note which are the scope's alone
+  (made after the cut-over): those are the credentials the delete removes, and after it the rows and parameters are
+  gone, the job keeping only counts; after the delete, revoke those at the provider. The kept ones stay live: no job
+  deletes them, M4's cleanup included (it may delete `CONNECTIONS#default`'s original rows, never the parameters
+  default's copies name too); after the job completes revoke them at the provider and delete them by hand.
+  The delete runs with both `-c engineeringAgents=true` and `-c engineeringWorkspace=<id>` set until it completes
+  (without either the job is told none of the scope's engineering tables, bucket, voc-agents handle or parameter
+  paths and skips all of that data). Nothing stops the engineering agents' writes under the id meanwhile: disabling
+  or pausing each agent (`POST /agents/<id>/disable`, `…/pause`) stops only its new scheduled runs, and the
+  connection, App, token, setup and run routes still write, so a write after the sweep can outlive the delete
+  (accepted by the owner's decision 1 until a writers' fence exists). M4's discard (7.510.00) runs only before any
+  mark, on a `migrating` default, through `request_discard` (not the delete route), and is refused once a mark
+  exists; through default's hard delete it reaches default's engineering copies only with both settings set
+  (without `-c engineeringWorkspace` they
+  all stay behind; with it the live connections' parameters, which the copies name, are kept), but that setting also
+  moves the live engineering agents' scope to the id while it is deployed (a follow-up). Follow-ups: a way to tell
+  the delete job alone the scope's id (for the discard), a Deny with `NotResource` on the engineering parameters'
+  path beside the delete role's `ssm:DeleteParameters` (which IAM does not hold to the names the rows give), the
+  voc-agents rows in the export, a fence or retired-scope marker the engineering writers check, default's hard
+  delete refused from M3-4's mark until M4's cleanup ends (7.511.00 builds it), M3-5's precondition, defensive (no
+  lift of the freeze while default's META isn't `active` or default has an unfinished delete job: nothing on the
+  job's path reads the mark, but with 7.476.00's writer and 7.511.00 no such delete can be requested), the web
+  app's message for 7.511.00's refusal (`frontend/src/workspace/workspaceRefusals.ts` `DELETE_REFUSALS`), the delete role's
+  deferred keys-only reads moved to its managed reads policy, cited ids
+  holding `#` dropped before the tombstone lookup (older than part 4), and the export's engineering transcripts, rows
+  and objects not scanned for secrets). **Option A**: at the migration's cut-over the engineering agents become the
+  default workspace's: their scope moves from `default` to default's workspace id (M2 copies their rows and objects, the
   deploy that opens writes passes `-c engineeringWorkspace=<id>`), and default's export and delete sweeps reach
   voc-engineering and voc-eng-workspace; every other workspace keeps 7.381.00's 409 refusal; full per-workspace
   engineering agents come after the flip. Until the cut-over, with `-c engineeringAgents=true` the engineering
@@ -2088,7 +2135,10 @@ builds them, which says so.
   The cut-over runs as one process under one hold of the lock from the freeze to the opening of writes, so the
   command line refuses `freeze --apply` until that process is built. Next: the deployment's writes answering 503
   under the freeze (M3-2), the delta and verify joined to the freeze in that one process (M3-3), the mark and the
-  routes (M3-4), the hold with its rollback, and opening writes (M3-5). M3-3, part 1 (7.459.00): `run`, the freeze,
+  routes (M3-4), the hold with its rollback, and opening writes (M3-5; one of its preconditions, from 3g3-c part 4,
+  defensive: it refuses to lift the freeze while default's META isn't `active` or default has an unfinished delete
+  job, though with 7.476.00's writer and 7.511.00's refusal no such delete can be requested). M3-3, part 1 (7.459.00):
+  `run`, the freeze,
   the delta and its counts' check in one process under one hold, each run ending with the freeze lifted before the
   lock's release, on 3h-M3-3b's delta pass (changed items put again over the migration's own copy); still M3-3b's:
   the tombstones and deletes, the `If-Match` puts, and the full verify (step 3). M3-5a (7.504.00): the open-writes
@@ -4007,13 +4057,14 @@ controller's own request, with its stated basis and a tombstone per deleted item
    their `FORM#pf_…` rows, replies included); the deployment's prototypes' pins are never in it. Since 7.424.00
    (3g3-c part 3) every export's manifest has an `engineering` note and two entities, `engineering` and
    `engineering_objects`: for the engineering scope's own workspace (default's id, with the engineering agents and
-   `-c engineeringWorkspace`) its voc-engineering rows, whole but their index keys, and its voc-eng-workspace objects
-   listed by key and size, without their bytes (part 4); for every other workspace, or without the setting, both are
-   empty and the note says why. The rows come from **the export's one Scan**, of voc-engineering, which has no
-   registry to walk: IAM can't condition a Scan, so it reaches every row of the table, the `default` originals M2
-   leaves included, and only the code's filter on `WS#{ws}#` and the layer's row check keep the export to the
-   workspace's own rows. voc-agents' engineering rows of the scope (`CONNECTIONS#`, `ISSUE_RUN#`, `ISSUE_TRIAGE#`) are
-   not in it yet (part 4).
+   `-c engineeringWorkspace`) its voc-engineering rows, whole but their index keys, and (since 7.509.00, part 4) its
+   voc-eng-workspace objects whole, as `engineering_objects/<key without ws/<id>/>`, copied as the raw objects are
+   (the same names check, size cap and hand-over, their own checkpoint; the manifest's `engineering.objects` lists any
+   not included); for every other workspace, or without the setting, both are empty and the note says why. The rows
+   come from **the export's one Scan**, of voc-engineering, which has no registry to walk: IAM can't condition a Scan,
+   so it reaches every row of the table, the `default` originals M2 leaves included, and only the code's filter on
+   `WS#{ws}#` and the layer's row check keep the export to the workspace's own rows. voc-agents' engineering rows of
+   the scope (`CONNECTIONS#`, `ISSUE_RUN#`, `ISSUE_TRIAGE#`) are not in it (a follow-up); its delete takes them.
    **The hard delete's gate, lifted (7.40.00, owner decision 2026-11-15):** from 7.28.00 to 7.37.00 a synth with
    `-c workspaceHardDelete=true` failed (`HARD_DELETE_REFUSED`) until a member could export their own conversations
    and personal memories before the delete. The owner decided the delete does not wait for that per-person export: a
@@ -4042,15 +4093,20 @@ controller's own request, with its stated basis and a tombstone per deleted item
    the table. The slug must be the workspace's exactly and the basis passes the erasure's rule (at most 300 characters,
    no email, phone number or similar: it is kept for good); 400 otherwise, before anything is written. While an export
    or an erasure of the workspace runs the answer is 409 (its export lock, or its erasure lock, or an erasure holding
-   the export lock), and nothing changes. Since 7.424.00 the engineering scope's own workspace (default's id, once
-   `-c engineeringWorkspace` names it) answers 409 ("the engineering agents' data of this workspace (the deployment's
-   engineering scope) cannot be fully exported and deleted yet (3g3-c part 4)") before anything is read or written,
-   and so does a platform admin's resume of a delete of it; the job fails such a delete before any sweep. Its
-   `engineering` sweep (step 4: **the delete's one Scan**, keys only, of voc-engineering, each key checked inside
-   `WS#{ws}#` before its delete, then the bucket's versions under `ws/{ws}/`) is built and tested, and runs once part 4
-   lifts the refusal; every other workspace's delete is unchanged. Otherwise the request takes both locks for `delete-{ws}`, then in ONE
-   transaction moves `META` and the `WORKSPACES` listing row from `active` to `deleting` (with `deleting_at`), writes
-   the job row `WSDELETE` / `{ws}` (conditional on no row or a cancelled one, so it is also the one delete per
+   the export lock), and nothing changes. The engineering scope's own workspace (default's id, once
+   `-c engineeringWorkspace` names it) was refused, 409, from 7.424.00 until 7.509.00; since 7.509.00 (3g3-c part 4)
+   it is deleted like any other, its `engineering` sweep (step 4: **the delete's one Scan**, keys only, of
+   voc-engineering, each key checked inside `WS#{ws}#` before its delete, then the bucket's versions under `ws/{ws}/`)
+   and its `engineering_agents` sweep (the scope's voc-agents families by Query of their exact partitions,
+   `CONNECTIONS#{ws}`, each connection's `CONNECTIONS#{ws}#CI#<id>`, `CONNECTIONS#{ws}#SETUP`, `ISSUE_RUN#{ws}`,
+   `ISSUE_TRIAGE#{ws}`, after the engineering SSM parameters their rows name, all but those a `default` original names
+   too) reaching its engineering data; the `default` originals M2 leaves stay (the deployment's for M4's cleanup,
+   which verifies each against default's copy: so from M3-4's mark default's delete must be refused until that
+   cleanup ends, which 7.511.00 builds; no mark is written yet: 7.476.00's writer waits on M3-3b's verify and
+   M3-5's opening). Otherwise the
+   request takes both locks for `delete-{ws}`, then in ONE transaction moves `META` and the `WORKSPACES` listing row
+   from `active` to `deleting` (with `deleting_at`), writes the job row `WSDELETE` / `{ws}` (conditional on no row or
+   a cancelled one, so it is also the one delete per
    workspace) and two audit rows, `AUDIT#WS#{ws}` (kind `workspace_delete_requested`) and the platform's
    `AUDIT#workspace-deletes` (kind `requested`: who, the basis, the name and slug); then it invokes
    `voc-workspace-delete` with `{workspace_id}` and answers 202 `{delete: {workspace_id, status: 'waiting', phase:
@@ -4315,10 +4371,16 @@ controller's own request, with its stated basis and a tombstone per deleted item
      for the tables; its own invoke. No Scan anywhere, but one since 7.424.00: with the engineering agents and
      `-c engineeringWorkspace=<id>` only, a keys-only Scan of voc-engineering and BatchWriteItem of `WS#<id>#*`
      (LeadingKeys binds the write, not the Scan, which reaches the `default` originals too: the code's prefix filter
-     and per-key check hold it), and the version deletes under `ws/<id>/*` of voc-eng-workspace (that workspace's
-     delete refused until 3g3-c part 4). The workspaces API gains the erasure lock's Put, Update and
-     Query, an UpdateItem of `status` and `deleting_at` only on `WS#*` and `WORKSPACES`, Put and Update of `WSDELETE`,
-     Put of `AUDIT#workspace-deletes`, and the job's invoke (`lib/stacks/api-workspace-delete.ts`).
+     and per-key check hold it), and the version deletes under `ws/<id>/*` of voc-eng-workspace; since 7.509.00
+     (3g3-c part 4) also a keys-only Query and DeleteItem of that id's voc-agents families (`CONNECTIONS#<id>`,
+     `CONNECTIONS#<id>#CI#*`, `CONNECTIONS#<id>#SETUP`, `ISSUE_RUN#<id>`, `ISSUE_TRIAGE#<id>`), the same keys-only
+     Query, with no delete, of `CONNECTIONS#default` (the originals whose parameters it keeps), and
+     `ssm:DeleteParameters` on the engineering parameters' two paths (`/[<prefix>-]voc/engineering/*`,
+     `/[<prefix>-]voc/engineering-token/*`: no workspace segment, so the code deletes only the names the scope's
+     connection and App rows give, never one a `default` original's gives too; never a read). The workspaces API
+     gains the erasure lock's Put, Update and Query, an UpdateItem of `status` and `deleting_at` only on `WS#*` and
+     `WORKSPACES`, Put and Update of `WSDELETE`, Put of `AUDIT#workspace-deletes`, and the job's invoke
+     (`lib/stacks/api-workspace-delete.ts`).
    - **Load** (S1). A delete is rare and its own: one invocation at a time per workspace, two in the deployment. Its
      reads are Queries of the deleted workspace's own partitions, one per day of its feedback span and one per listed
      partition, plus a page of 1,000 object versions per DeleteObjects; its writes are batch deletes of 25 and one

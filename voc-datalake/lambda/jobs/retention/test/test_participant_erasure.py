@@ -1502,7 +1502,7 @@ def recorded_calls(aws, *clients: Any) -> Generator[list[tuple[str, str, list[st
             if operation == 'UpdateItem' and body['TableName'] == PARTICIPANTS_TABLE:
                 seen.append(_participants_update(body, keys))
         else:
-            seen.append((operation, str(body.get('TableName')), []))
+            seen.extend(_unkeyed_or_batched(operation, body))
 
     all_events = [client.meta.events for client in (aws['aggregates'].meta.client, *clients)]
     for events in all_events:
@@ -1512,6 +1512,28 @@ def recorded_calls(aws, *clients: Any) -> Generator[list[tuple[str, str, list[st
     finally:
         for events in all_events:
             events.unregister('before-call.dynamodb', record)
+
+
+#: The table a PartiQL statement names (``FROM``, ``INTO`` or ``UPDATE``, quoted or not).
+_STATEMENT_TABLE: Final = re.compile(r'\b(?:FROM|INTO|UPDATE)\s+"?([A-Za-z0-9_.-]+)"?', re.IGNORECASE)
+
+
+def _unkeyed_or_batched(operation: str, body: Mapping[str, Any]) -> list[tuple[str, str, list[str]]]:
+    """Every other call ``recorded_calls`` sees, by the table it names: a BatchGetItem per table with its keys'
+    partitions, a TransactGetItems' each Get as a GetItem, a PartiQL statement (``ExecuteStatement``, each of
+    ``BatchExecuteStatement``'s) by the table its text names with no key; anything else (a Scan, …) by its
+    ``TableName`` with no key. A table none of these name reads ``'None'``."""
+    if operation == 'BatchGetItem':
+        return [(operation, table, [_value(one['pk']) for one in request.get('Keys') or []])
+                for table, request in (body.get('RequestItems') or {}).items()]
+    if operation == 'TransactGetItems':
+        return [('GetItem', str(entry['Get'].get('TableName')), [_value(entry['Get']['Key']['pk'])])
+                for entry in body.get('TransactItems') or [] if 'Get' in entry]
+    if operation in ('ExecuteStatement', 'BatchExecuteStatement'):
+        statements = [body] if operation == 'ExecuteStatement' else list(body.get('Statements') or [])
+        return [(operation, found.group(1) if (found := _STATEMENT_TABLE.search(str(one.get('Statement')))) else 'None',
+                 []) for one in statements]
+    return [(operation, str(body.get('TableName')), [])]
 
 
 def _query_partition(body: Mapping[str, Any]) -> str:

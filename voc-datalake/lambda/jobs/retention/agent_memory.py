@@ -6,9 +6,9 @@ person's memories, and their name on the rows they wrote, approved or confirmed 
 Cognito ``sub`` of a signed-in user of this deployment (``WS#<scope>#AMEM#PERSON#<sub>``, the engineering scope
 ``ENGINEERING_SCOPE``, shared/engineering_scope.py), never their address. Its erasure, ``erase_person_memories``, was
 an administrator's call on the store only; this phase makes it for the person the erased address names, in the
-deployment's erasure by email without a source (a workspace's own erasure stays in its workspace, D8: the engineering
-agents are the deployment's, scope ``default`` until the migration's cut-over and the default workspace's from then
-on, docs/multi-workspace.md 3g3-c; never another workspace's).
+deployment's erasure by email without a source, and (3g3-c part 4) in that of the engineering scope's own workspace
+(the engineering agents are the deployment's, scope ``default`` until the migration's cut-over and the default
+workspace's from then on, docs/multi-workspace.md 3g3-c); another workspace's own erasure stays in its workspace (D8).
 
 How the address is resolved to a ``sub``: the user directory, the one place that ties an address to an account. One
 ``AdminGetUser`` of the user pool with the address as its ``Username``: the pool signs in by email
@@ -42,10 +42,15 @@ then every row naming them in another scope de-identified, then their partition 
 the person to the memory from then on (store.py ``_erased``), a lasting refusal even for a person the memory never
 held (no delete record is written then: nothing was deleted); an operator lifts it only by deleting that one
 tombstone row with the account's own credentials (no role of the app may: the audit-row guard). One person a step; a
-step cut short is finished by the next (the erasure reads what is left). Counted: ``agent_memory_people_erased`` (rows
-of theirs deleted) and ``agent_memory_people_refused`` (the tombstone only). The job and audit rows say
-``agent_memory_walked`` (the phase ended) and ``agent_memory_complete`` (walked, and no account left unverified): the
-rerun rule is every such erasure whose row does not say ``agent_memory_complete: true``.
+step cut short is finished by the next (the erasure reads what is left). Counted (on the deployment's job only:
+default's own counts none of these, 3g3-c part 4, so its admins learn nothing of the deployment's accounts):
+``agent_memory_people_erased`` (rows of theirs deleted) and ``agent_memory_people_refused`` (the tombstone only),
+and an account held unverified. The job and audit rows say ``agent_memory_walked`` (the phase ended) and
+``agent_memory_complete`` (walked, and no account left unverified): the rerun rule is every such erasure whose row does
+not say ``agent_memory_complete: true``. Default's own job says complete only as far as its admins may know: an
+account it skipped as unverified is logged for the operators (the job id alone) and not counted, so its row can say
+``agent_memory_complete: true`` with that account's memory left; the deployment's own erasure of the address owns that
+case, and says it.
 
 Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` names default's id, each person is erased in every
 scope the lineage pass walks (``erasure_scopes``: ``default``, whose rows M2 leaves until its cleanup, then the id;
@@ -65,6 +70,7 @@ from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.engineering_lineage import STORE_ENGINEERING
 from jobs.retention.participants import erasure_actor
 from jobs.retention.runs import AGENT_MEMORY_WALKED, email_without_source, job_scope
+from shared.logging import logger
 from shared.retention import AGENT_MEMORY_COUNTER, AGENT_MEMORY_NOT_ERASED_COUNTER, AGENT_MEMORY_REFUSED_COUNTER
 
 # The user directory's lookup and the saved row are directory.py's (7.170.00: shared with board_ballots.py); this
@@ -82,9 +88,10 @@ _BAD_STATE: Final = 'a carried agent memory person is not one'
 
 
 def applies(run: Mapping[str, Any], tables: Mapping[str, Any], directory_configured: bool) -> bool:
-    """The deployment's erasure by email without a source, with voc-engineering and the user pool configured (-c
-    engineeringAgents=true)."""
-    return (email_without_source(run) and job_scope(run) is None and STORE_ENGINEERING in tables
+    """An erasure by email without a source, the deployment's or (3g3-c part 4) the engineering scope's own
+    workspace's (engineering_lineage.py ``engineering_job``: default's, once ``ENGINEERING_WORKSPACE`` names it; never
+    another workspace's), with voc-engineering and the user pool configured (-c engineeringAgents=true)."""
+    return (email_without_source(run) and engineering_lineage.engineering_job(run) and STORE_ENGINEERING in tables
             and directory_configured)
 
 
@@ -124,9 +131,18 @@ class AgentMemoryEraser(PersonPhase):
     def _resolve(self) -> list[str]:
         """The verified account the address names (one at most: the alias rule; more than one verified, which the
         rule rules out, is taken for none and counted), and whom an earlier job of the address left saved; all saved
-        before any is erased."""
+        before any is erased. An account held but not taken is counted on the deployment's job only: default's own job
+        (3g3-c part 4) reads it as no account, as board_ballots.py's does, so its admins learn nothing of the
+        deployment's directory."""
         found = resolve(self._directory, self._typed, str(self._address))
-        workspaces.count(self._run, AGENT_MEMORY_NOT_ERASED_COUNTER, found.held)
+        # Keyed on the job's own row (``job_scope``), defensive: an erasure by email is never run as the deployment's
+        # scope, but were a default's job so run (7.469.00's shape) it would keep default's row and get no counts.
+        if job_scope(self._run) is None:
+            workspaces.count(self._run, AGENT_MEMORY_NOT_ERASED_COUNTER, found.held)
+        elif found.held:
+            # For the operators only: the job and that one was skipped, never the address or an account's sub.
+            logger.info('Agent memory erasure skipped an account that holds the address unverified',
+                        extra={'job_id': str(self._run.get('job_id') or '')})
         people = self._saved.with_saved([account.sub for account in found.taken])
         self._saved.add(people, SAVED_FOR)
         return people
@@ -137,14 +153,16 @@ class AgentMemoryEraser(PersonPhase):
         """The person erased from the memory of every scope the erasure walks (``erasure_scopes``: ``default``, and
         the id once the scope is default's; each its tombstone and delete record first, the tombstone once: a second
         scope's keeps the first), then taken off the saved row; counted erased when any row of theirs was deleted in
-        any scope, else refused (the tombstone only). A step cut short is finished by the next: each erasure reads what
-        is left."""
+        any scope, else refused (the tombstone only), on the deployment's job only (default's own job counts neither:
+        whether the deployment's memory held the person is not its admins' to learn). A step cut short is finished by
+        the next: each erasure reads what is left."""
         deleted = 0
         for scope in erasure_scopes():
             done = erase_person_rows(self._client, self._table, scope, sub, actor=erasure_actor(self._run),
                                      legal_basis=str(self._run.get('legal_basis') or ''), now=self._clock())
             deleted += done.deleted
-        workspaces.count(self._run, AGENT_MEMORY_COUNTER if deleted else AGENT_MEMORY_REFUSED_COUNTER)
+        if job_scope(self._run) is None:   # (the job's own row, as in ``_resolve``)
+            workspaces.count(self._run, AGENT_MEMORY_COUNTER if deleted else AGENT_MEMORY_REFUSED_COUNTER)
         self._saved.take_off(sub)
 
 

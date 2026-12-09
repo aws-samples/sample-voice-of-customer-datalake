@@ -31,6 +31,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct, type IConstruct } from 'constructs';
 
 import { byCodeUnit } from '../utils/compare';
+import { deletesFirst } from '../utils/deletes-first';
 import { engineeringWorkspaceOf } from '../utils/engineering-workspace';
 import { WORKSPACE_DELETE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
@@ -42,8 +43,13 @@ import { type DeleteGrant, deleteGrants } from '../utils/workspace-delete-grants
 import { WORKSPACE_HARD_DELETE_ENV } from '../utils/workspace-hard-delete';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { workspaceParameterEnv } from '../utils/workspace-secrets';
-import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
+import { WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
+import { engineeringParameterPrefix, engineeringTokenParameterPrefix } from './engineering-broker';
 import { S3_IMPORT_BUCKET_ENV } from './ingestion-stack';
+import {
+  DEFAULT_ENGINEERING_CONNECTIONS, engineeringAgentPartitionsOf, engineeringObjectsOf, engineeringPartitionsOf,
+  type WorkspaceDeleteEngineering,
+} from './workspace-delete-engineering';
 
 /** Path-style handler: the bundle keeps `jobs/workspace_delete/` with `shared/` beside `jobs/`. */
 const DELETE_HANDLER = 'jobs/workspace_delete/handler.lambda_handler';
@@ -123,39 +129,17 @@ export const AGENT_PARTITIONS = [`WS#${ONE}#AGENT_REGISTRY`, `WS#${ONE}#AGENT#*`
   `WS#${ONE}#RUN#*`, `WS#${ONE}#SETTINGS#engineering`, `WS#${ONE}#SETTINGS#engineering_setup`];
 /** What a keys-only Query may read of a row: its key alone (lambda/jobs/workspace_delete/sweeps.py `KEYS_ONLY`). */
 const KEY_ATTRIBUTES = ['pk', 'sk'];
-/** voc-engineering (3g3-c part 3, the `engineering` sweep): every partition of the engineering scope's ONE workspace id
- * (`-c engineeringWorkspace`, the literal id, never the any-id pattern). The table also holds the `default` originals
- * M2 leaves: the code sweeps only that id's partitions (lambda/jobs/workspace_delete/sweeps.py `ENGINEERING_SCOPE`, the
- * prefix filter and the per-key check), and LeadingKeys binds the writes to them. */
-export function engineeringPartitionsOf(workspace: string): string[] {
-  return [`WS#${workspace}#*`];
-}
-
-/** voc-eng-workspace: the engineering scope's one workspace id's folder, `ws/<id>/*`. */
-export function engineeringObjectsOf(workspace: string): string {
-  return `${WORKSPACE_DATA_PREFIX}${workspace}/*`;
-}
-
-/** The engineering agents' table and bucket and the scope's workspace id, given only with -c engineeringAgents=true
- * and -c engineeringWorkspace naming an id (the `engineering` grant). */
-export interface WorkspaceDeleteEngineering {
-  /** voc-engineering: the engineering scope's rows, `WS#<id>#…`. */
-  table: dynamodb.ITable;
-  /** voc-eng-workspace: the engineering scope's objects, `ws/<id>/…`. */
-  bucket: s3.IBucket;
-  /** The engineering scope's workspace id (lib/utils/engineering-workspace.ts `engineeringWorkspaceOf`). */
-  workspace: string;
-}
 
 /** The engineering table, bucket and scope id the workspace export and delete reach: only with the agents (`enabled`),
  * `scope`'s -c engineeringWorkspace naming a workspace id (lib/utils/engineering-workspace.ts `engineeringWorkspaceOf`:
  * undefined is the scope `default`, which no workspace is) and both given; else undefined, and neither job gets an
- * engineering statement or variable (3g3-c part 3). */
+ * engineering statement or variable (3g3-c part 3). `deploymentPrefix` names the engineering parameters' paths. */
 export function workspaceEngineeringOf(scope: IConstruct, enabled: boolean, table: dynamodb.ITable | undefined,
-  bucket: s3.IBucket | undefined): WorkspaceDeleteEngineering | undefined {
+  bucket: s3.IBucket | undefined, deploymentPrefix?: string): WorkspaceDeleteEngineering | undefined {
   const workspace = enabled ? engineeringWorkspaceOf(scope) : undefined;
   return workspace !== undefined && table !== undefined && bucket !== undefined
-    ? { table, bucket, workspace } : undefined;
+    ? { table, bucket, workspace, parameterPrefix: engineeringParameterPrefix(deploymentPrefix),
+      tokenParameterPrefix: engineeringTokenParameterPrefix(deploymentPrefix) } : undefined;
 }
 
 export interface WorkspaceDeleteWorkerProps {
@@ -188,9 +172,10 @@ export interface WorkspaceDeleteWorkerProps {
   s3ImportBucket: s3.IBucket;
   /** Every plugin id of the deployment (its PLUGIN#{p} rows and per-plugin partitions are found by them). */
   pluginIds: readonly string[];
-  /** With -c engineeringAgents=true and -c engineeringWorkspace=<id> only (3g3-c part 3): voc-engineering and
-   * voc-eng-workspace, which the `engineering` sweep empties of that one workspace (its delete refused until part 4,
-   * shared/workspace_deletes.py). Without them that grant adds nothing and the job is told neither. */
+  /** With -c engineeringAgents=true and -c engineeringWorkspace=<id> only (3g3-c parts 3 and 4): voc-engineering and
+   * voc-eng-workspace, which the `engineering` sweep empties of that one workspace, and the engineering parameters'
+   * paths, whose credentials the `engineering_agents` sweep deletes with that id's voc-agents families. Without them
+   * neither grant adds anything and the job is told none of them. */
   engineering?: WorkspaceDeleteEngineering;
 }
 
@@ -312,14 +297,14 @@ function grantOnAggregates(role: iam.Role, which: DeleteGrant, aggregatesTable: 
  * role's managed overflow policy (lib/customer-data-deletes.test.ts keeps every delete inline). */
 const deferredReads = new WeakMap<iam.Role, iam.PolicyStatement[]>();
 
-/** Batch deletes of `partitions` of `table`, and a Query of them for the keys alone (`dynamodb:Attributes` pk and sk,
- * which must be named, and SPECIFIC_ATTRIBUTES: nothing else of a row is ever read; sweeps.py KEYS_ONLY), the Query
- * deferred to the end of the role's policy (`deferredReads`). */
-function sweepKeysOnly(role: iam.Role, table: dynamodb.ITable, partitions: readonly string[]): void {
-  sweep(role, [table], partitions, []);
+/** A keys-only `read` (`dynamodb:Query` or `dynamodb:Scan`) of `partitions` of `table` (`dynamodb:Attributes` pk and
+ * sk, which must be named, and SPECIFIC_ATTRIBUTES: nothing else of a row is ever read; sweeps.py KEYS_ONLY), deferred
+ * to the end of the role's policy (`deferredReads`, `addDeferredReads`). */
+function deferKeysOnlyRead(role: iam.Role, read: 'dynamodb:Query' | 'dynamodb:Scan', table: dynamodb.ITable,
+  partitions: readonly string[]): void {
   const reads = deferredReads.get(role) ?? [];
   deferredReads.set(role, reads);
-  reads.push(new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [table.tableArn],
+  reads.push(new iam.PolicyStatement({ actions: [read], resources: [table.tableArn],
     conditions: {
       ...keys(partitions),
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': KEY_ATTRIBUTES },
@@ -328,7 +313,14 @@ function sweepKeysOnly(role: iam.Role, table: dynamodb.ITable, partitions: reado
     } }));
 }
 
-/** The role's deferred reads (`sweepKeysOnly`'s keys-only reads and `query`'s), after every other statement. */
+/** Batch deletes of `partitions` of `table`, and a keys-only Query of them deferred to the end of the role's policy
+ * (`deferKeysOnlyRead`). */
+function sweepKeysOnly(role: iam.Role, table: dynamodb.ITable, partitions: readonly string[]): void {
+  sweep(role, [table], partitions, []);
+  deferKeysOnlyRead(role, 'dynamodb:Query', table, partitions);
+}
+
+/** The role's deferred keys-only reads (`sweepKeysOnly`), after every other statement. */
 function addDeferredReads(role: iam.Role): void {
   for (const statement of deferredReads.get(role) ?? []) role.addToPolicy(statement);
 }
@@ -405,25 +397,14 @@ function grantWorkspaceObjectVersions(role: iam.Role, bucket: s3.IBucket, object
  * holds): the Scan may read every key of the table, the `default` originals M2 leaves included, its key attributes
  * only (`dynamodb:Attributes` `pk`, `sk`, `SPECIFIC_ATTRIBUTES`), deferred with the other keys-only reads. The code
  * holds it to the workspace's keys (shared/ws_repo.py `WorkspaceTable.scan` filters on `WS#{ws}#` and refuses any
- * other row; sweeps.py checks each key again) and runs it for the engineering scope's own workspace alone, whose delete
- * is refused until part 4 (shared/workspace_deletes.py). In voc-eng-workspace the `objects` statements under
- * `ws/<that id>/`.
+ * other row; sweeps.py checks each key again) and runs it for the engineering scope's own workspace alone (deleted
+ * like any other since 3g3-c part 4). In voc-eng-workspace the `objects` statements under `ws/<that id>/`.
  */
 function grantEngineering(role: iam.Role, { table, bucket, workspace }: WorkspaceDeleteEngineering): void {
   const partitions = engineeringPartitionsOf(workspace);
   const objects = engineeringObjectsOf(workspace);
   sweep(role, [table], partitions, []);
-  const reads = deferredReads.get(role) ?? [];
-  deferredReads.set(role, reads);
-  // jscpd:ignore-start — the engineering scope (7.424.00) restates these lines beside their twin, kept per file
-  reads.push(new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [table.tableArn],
-    conditions: {
-      ...keys(partitions),
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': KEY_ATTRIBUTES },
-      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      Null: { 'dynamodb:Attributes': 'false' },
-    } }));
-  // jscpd:ignore-end of the engineering scope's restated lines
+  deferKeysOnlyRead(role, 'dynamodb:Scan', table, partitions);
   grantWorkspaceObjectVersions(role, bucket, objects);
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
@@ -432,6 +413,39 @@ function grantEngineering(role: iam.Role, { table, bucket, workspace }: Workspac
       + 'names) when the deleted workspace is that scope; DeleteObjectVersion and AbortMultipartUpload only, no '
       + 'object read',
     findings: [resourceFinding(bucket.arnForObjects(objects))],
+  }]);
+}
+
+/**
+ * The `engineeringAgents` grant (3g3-c part 4), with the same settings as `engineering`: in voc-agents a keys-only
+ * Query (deferred with the other keys-only reads) and DeleteItem of `engineeringAgentPartitionsOf` that one id only
+ * (LeadingKeys binds both; this role carries none of the Denies other voc-agents writers get on `CONNECTIONS#*` and
+ * `ISSUE_TRIAGE#*`, engineering-runtime-grants.ts, so nothing blocks it, and it is the one role besides the Agents API
+ * and the runtime that deletes there, for this one id's delete only); `ssm:DeleteParameters` on the engineering
+ * parameters' two paths. Those paths carry no workspace segment (`/[<prefix>-]voc/engineering/*`,
+ * `/[<prefix>-]voc/engineering-token/*`), so IAM cannot bind them to the id: the code deletes only the names the
+ * scope's own connection and App rows give, never one a `default` original's row gives too
+ * (lambda/jobs/workspace_delete/sweeps.py `engineering_parameter_names`, `shared_credential_names`), and never
+ * reads or lists a parameter (the role has no GetParameter, no GetParametersByPath on them, and kms:Decrypt through
+ * SSM is denied: `grantCredentials`' Deny on `*`, which the `credentials` grant every build of this job has adds).
+ */
+function grantEngineeringAgents(stack: cdk.Stack, role: iam.Role, agentsTable: dynamodb.ITable,
+  { workspace, parameterPrefix, tokenParameterPrefix }: WorkspaceDeleteEngineering): void {
+  const partitions = engineeringAgentPartitionsOf(workspace);
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'], resources: [agentsTable.tableArn],
+    conditions: keys(partitions) }));
+  // Read, never deleted: the `default` originals' connections and Apps, whose parameters it keeps (sweeps.py
+  // `shared_credential_names`).
+  deferKeysOnlyRead(role, 'dynamodb:Query', agentsTable, [...partitions, DEFAULT_ENGINEERING_CONNECTIONS]);
+  const parameters = [parameterPrefix, tokenParameterPrefix].map((path) => stack.formatArn({ service: 'ssm',
+    resource: 'parameter', resourceName: `${path.slice(1)}*`, arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME }));
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:DeleteParameters'], resources: parameters }));
+  acknowledgeNag(role, [{
+    id: 'AwsSolutions-IAM5',
+    reason: 'The hard delete of the engineering scope\'s workspace deletes the engineering credentials its connection '
+      + 'and App rows name (the connections\' and the write tokens\' paths carry no workspace segment); '
+      + 'DeleteParameters only, never a read or a listing, kms:Decrypt through SSM denied',
+    findings: parameters.map((parameter) => resourceFinding(parameter)),
   }]);
 }
 
@@ -446,6 +460,9 @@ const GRANTS_OF_THEIR_OWN: Partial<Record<DeleteGrant,
   },
   engineering: (role, { engineering }) => {
     if (engineering !== undefined) grantEngineering(role, engineering);
+  },
+  engineeringAgents: (role, { engineering, agentsTable }) => {
+    if (engineering !== undefined) grantEngineeringAgents(cdk.Stack.of(role), role, agentsTable, engineering);
   },
   // The workspace's feedback boards (sweeps.py `feedback_boards`): its partitions read and batch-deleted, its own only,
   // in the workspace partitions' one statement beside the Radar's; its two listings read on the listing index
@@ -532,18 +549,21 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
   // The engineering scope's grant first (3g3-c part 3): CDK keeps a role's statements inline in their order and moves
   // each one that no longer fits to the role's overflow policy, and its object delete (`ws/<id>/*`, the longest) came
   // past the inline policy's size as the last but the other workspaces' grants. Its Scan stays among the deferred
-  // reads.
+  // reads. 3g3-c part 4: with the engineering grants the deletes alone come near that size, so every statement the
+  // grants add is held and added again deletes first (`deletesFirst`): what CDK moves is never a delete.
   const grants = deleteGrants();
-  for (const which of [...grants.filter((g) => g === 'engineering'), ...grants.filter((g) => g !== 'engineering')]) {
-    grant(worker, role, which, props);
-  }
-  // The job's own row, its META check and its completed audit row (shared/workspace_deletes.py).
-  grantKeyScopedWrites(workspacesTable, role, ['UpdateItem'], [DELETE_JOB_PARTITION]);
-  // Its completed audit row: put, and read back after a retried put (one statement: the inline policy's size).
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
-    resources: [workspacesTable.tableArn], conditions: keys([DELETE_AUDIT_PARTITION]) }));
-  kmsKey.grantEncryptDecrypt(role);
-  grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
+  deletesFirst(role, () => {
+    for (const which of [...grants.filter((g) => g === 'engineering'), ...grants.filter((g) => g !== 'engineering')]) {
+      grant(worker, role, which, props);
+    }
+    // The job's own row, its META check and its completed audit row (shared/workspace_deletes.py).
+    grantKeyScopedWrites(workspacesTable, role, ['UpdateItem'], [DELETE_JOB_PARTITION]);
+    // Its completed audit row: put, and read back after a retried put (one statement: the inline policy's size).
+    role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
+      resources: [workspacesTable.tableArn], conditions: keys([DELETE_AUDIT_PARTITION]) }));
+    kmsKey.grantEncryptDecrypt(role);
+    grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
+  });
   // (last: reads only, so an overflow into the role's managed policy never takes a delete; 7.80.00)
   addDeferredReads(role);
 
@@ -581,6 +601,9 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
       ...(props.engineering === undefined ? {} : {
         ENGINEERING_TABLE: props.engineering.table.tableName,
         ENGINEERING_WORKSPACE_BUCKET: props.engineering.bucket.bucketName,
+        // 3g3-c part 4: the engineering parameters' paths, whose names the scope's connection and App rows give.
+        ENGINEERING_PARAMETER_PREFIX: props.engineering.parameterPrefix,
+        ENGINEERING_TOKEN_PARAMETER_PREFIX: props.engineering.tokenParameterPrefix,
       }),
       PLUGIN_IDS: JSON.stringify([...props.pluginIds].sort(byCodeUnit)),
       // Built only with the flag on (lib/utils/workspace-hard-delete.ts); the job refuses to run without it.

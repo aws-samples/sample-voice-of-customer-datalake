@@ -16,7 +16,8 @@ import pytest
 from engineering.agent_memory import erasure as memory_erasure
 from engineering.agent_memory.model import MemoryInput, Provenance, Scope
 from engineering.knowledge.store import Actor
-from jobs.retention import agent_memory, engineering_lineage
+from jobs.retention import agent_memory, engineering_lineage, handler, runs
+from jobs.retention.directory import cognito_directory
 from jobs.retention.test import test_engineering_erasure as base
 from jobs.retention.test.conftest import put_feedback
 from jobs.retention.test.test_engineering_erasure import (
@@ -31,6 +32,16 @@ from jobs.retention.test.test_engineering_erasure import (
     _rows,
     _run_row,
     _walker,
+)
+from jobs.retention.test.test_named_workspace_erasure import _job, _job_row
+from jobs.retention.test.test_participant_erasure import _no_filter, recorded_calls
+from jobs.retention.test.test_workspace_erasure import WS as OTHER_WS
+from jobs.retention.test.test_workspace_erasure import put_workspace_feedback
+from shared.retention import (
+    AGENT_MEMORY_COUNTER,
+    AGENT_MEMORY_NOT_ERASED_COUNTER,
+    AGENT_MEMORY_REFUSED_COUNTER,
+    SOURCE_FIELD,
 )
 
 #: voc-engineering, voc-agents and a user pool, the handler pointed at them (test_engineering_erasure.py's fixture).
@@ -159,6 +170,247 @@ def _remember(engineering_tables: dict[str, Any], scope: str, person: str) -> No
         scope, Scope('person', person=person),
         MemoryInput('pull request size', 'preference', 'Keep my pull requests small.', Provenance(person=person)),
         by=Actor(person, 'person'), review_texts=())
+
+
+def reaching_past(calls: list[tuple[str, str, list[str]]], ws: str) -> list[tuple[str, str, list[str]]]:
+    """The calls of ``ws``'s own erasure (``recorded_calls``) that reach past it into the engineering data: any call
+    on voc-engineering; on voc-agents, any but a keyed call of ``ws``'s own ``WS#{ws}#`` partitions (7.451.00's
+    attribution erasure of its agents and workflows), so an unkeyed one (a Scan, a PartiQL statement) counts; and any
+    call whose table could not be read (``'None'``)."""
+    own = f'WS#{ws}#'
+    return [call for call in calls if call[1] in (base.ENGINEERING_TABLE, 'None') or (
+        call[1] == base.AGENTS_TABLE and (not call[2] or not all(pk.startswith(own) for pk in call[2])))]
+
+
+def _walk_all(walker: engineering_lineage.EngineeringLineage) -> None:
+    """Every step of ``walker``'s walk, each cursor through JSON as a hand-over carries it."""
+    cursor = walker.step(None)
+    for _step in range(40):
+        if cursor is None:
+            return
+        cursor = walker.step(json.loads(json.dumps(cursor)))
+    raise AssertionError('the walk did not end')
+
+
+def _tombstone(aws: dict[str, Any], sk: str, source: str = 'web') -> None:
+    aws['aggregates'].put_item(Item={'pk': f'AUDIT#tombstone#{source}', 'sk': sk, 'source': source})
+
+
+def _assert_walk_leaves_copies(aws: dict[str, Any], engineering: dict[str, Any], meta: dict[str, Any],
+                               claim: dict[str, Any]) -> None:
+    """Walk the whole sweep, then the copied run keeps only ``fb_kept`` and the copied claim has lost its id."""
+    _walk_all(_walker(aws, engineering)[1])
+
+    assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_kept']
+    assert 'feedback_id' not in engineering['agents'].get_item(Key=claim)['Item']
+
+
+@pytest.mark.usefixtures('both_scopes')
+class TestBothErasOfTombstones:
+    """3g3-c part 4: once the scope is default's id, a cited id is erased by the deployment's tombstone (``{id}``,
+    every erasure before the cut-over) or by default's (``{ws}#{id}``, after it), never by another workspace's."""
+
+    def test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim(self, aws, engineering):
+        _tombstone(aws, 'fb_old')
+        meta = _copied_run(engineering, ['fb_old', 'fb_kept'])
+        claim = _copied_claim(engineering, 'fb_old')
+
+        _assert_walk_leaves_copies(aws, engineering, meta, claim)
+
+    def test_an_id_erased_after_the_cut_over_in_default_leaves_the_run_and_claim(self, aws, engineering):
+        _tombstone(aws, f'{SCOPE_ID}#fb_new')
+        meta = _copied_run(engineering, ['fb_new', 'fb_kept'])
+        claim = _copied_claim(engineering, 'fb_new')
+        _run_row(engineering, RUN_ERASED, int(datetime(2026, 11, 20, 9, tzinfo=UTC).timestamp()), ['fb_new'])
+
+        _assert_walk_leaves_copies(aws, engineering, meta, claim)
+        assert _meta(engineering, RUN_ERASED)['feedback']['ids'] == []   # the `default` original M2 left too
+
+    def test_an_id_erased_in_another_workspace_stays(self, aws, engineering):
+        _tombstone(aws, f'{OTHER_WS}#fb_other')
+        meta = _copied_run(engineering, ['fb_other'])
+        claim = _copied_claim(engineering, 'fb_other')
+
+        _walk_all(_walker(aws, engineering)[1])
+
+        assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_other']
+        assert engineering['agents'].get_item(Key=claim)['Item']['feedback_id'] == 'fb_other'
+
+    def test_another_workspaces_tombstone_still_never_removes_a_deployment_runs_id(self, aws, engineering,
+                                                                                    worker_context):
+        """test_engineering_erasure.py's D8 case, with the setting: only default's workspace is the scope's."""
+        put_feedback(aws, 'fb_kept', metadata={'email': OTHER_ADDRESS})
+        _run_row(engineering, RUN_ERASED, int(datetime(2026, 11, 20, 9, tzinfo=UTC).timestamp()), ['fb_erased'])
+        put_workspace_feedback(aws, OTHER_WS, 'fb_erased', metadata={'email': ADDRESS})
+
+        _erase(aws, worker_context)
+
+        assert aws['aggregates'].get_item(Key={'pk': 'AUDIT#tombstone#web', 'sk': f'{OTHER_WS}#fb_erased'}).get('Item')
+        assert _meta(engineering, RUN_ERASED)['feedback']['ids'] == ['fb_erased']
+
+
+class TestWhileTheScopeIsStillDefault:
+    def test_a_workspace_tombstone_is_ignored_and_no_second_lookup_is_made(self, aws, engineering):
+        """Without ``ENGINEERING_WORKSPACE`` (the scope ``default``) only the deployment's ``{id}`` tombstones apply:
+        a ``{ws}#{id}`` one, even of default's would-be id, removes nothing, and ``_erased`` looks up once."""
+        _tombstone(aws, f'{SCOPE_ID}#fb_ws')
+        _run_row(engineering, RUN_ERASED, int(datetime(2026, 11, 20, 9, tzinfo=UTC).timestamp()), ['fb_ws'])
+
+        with patch.object(engineering_lineage, 'erased_ids', wraps=engineering_lineage.erased_ids) as lookups:
+            _walk_all(_walker(aws, engineering)[1])
+
+        assert _meta(engineering, RUN_ERASED)['feedback']['ids'] == ['fb_ws']
+        assert lookups.call_count >= 1
+        assert all(len(call.args) < 4 and call.kwargs.get('scope') is None for call in lookups.call_args_list)
+        assert engineering_lineage.scope_workspace() is None
+
+
+@pytest.mark.usefixtures('both_scopes')
+class TestDefaultsOwnErasure:
+    """3g3-c part 4: the scope's own workspace's erasure (default's) walks the engineering phases; another
+    workspace's never does."""
+
+    @staticmethod
+    def _erase_a_remembered_person(aws, engineering, worker_context) -> None:
+        """Default's own erasure by email of a person with feedback in default and memory there: it completes and
+        the person's memory is gone."""
+        put_workspace_feedback(aws, SCOPE_ID, 'fb_default', metadata={'email': ADDRESS})
+        dana = _account(engineering, ADDRESS)
+        _remember(engineering, SCOPE_ID, dana)
+
+        result = handler.handle_event(_job(aws, 'email', ADDRESS, ws=SCOPE_ID), worker_context)
+
+        assert result['status'] == 'completed'
+        assert _rows(engineering, memory_erasure.person_partition(SCOPE_ID, dana)) == []
+
+    def test_defaults_erasure_by_email_removes_its_erased_id_and_the_persons_memory(self, aws, engineering,
+                                                                                     worker_context):
+        meta = _copied_run(engineering, ['fb_default', 'fb_kept'])
+
+        self._erase_a_remembered_person(aws, engineering, worker_context)
+
+        assert aws['aggregates'].get_item(Key={'pk': 'AUDIT#tombstone#web', 'sk': f'{SCOPE_ID}#fb_default'}).get('Item')
+        assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_kept']
+
+    def test_defaults_erasure_says_nothing_of_the_deployments_directory_or_memory(self, aws, engineering,
+                                                                                  worker_context):
+        """Default's own job erases the person's memory but counts neither the memory's outcome nor an account held
+        unverified (agent_memory.py, as board_ballots.py): its admins learn nothing of the deployment's accounts (red
+        with the counts kept on every job)."""
+        self._erase_a_remembered_person(aws, engineering, worker_context)
+
+        job = _job_row(aws, SCOPE_ID)
+        assert job[runs.AGENT_MEMORY_WALKED] is True   # (the phase ran and wrote this row)
+        assert [name for name in (AGENT_MEMORY_COUNTER, AGENT_MEMORY_REFUSED_COUNTER, AGENT_MEMORY_NOT_ERASED_COUNTER)
+                if name in job] == []
+
+    def test_defaults_erasure_does_not_count_an_account_held_unverified(self, aws, engineering, worker_context):
+        """An account found by its username that holds the address unverified is skipped on default's job and not
+        counted there (the deployment's own erasure counts it): logged for the operators with the job id alone (red
+        with the count kept on every job)."""
+        put_workspace_feedback(aws, SCOPE_ID, 'fb_default', metadata={'email': ADDRESS})
+        sub = _account(engineering, ADDRESS, verified=False, username=ADDRESS)
+
+        with patch.object(agent_memory.logger, 'info') as info:
+            result = handler.handle_event(_job(aws, 'email', ADDRESS, ws=SCOPE_ID), worker_context)
+
+        assert result['status'] == 'completed'
+        job = _job_row(aws, SCOPE_ID)
+        assert job[runs.AGENT_MEMORY_WALKED] is True
+        assert AGENT_MEMORY_NOT_ERASED_COUNTER not in job
+        skipped = [one for one in info.call_args_list if 'unverified' in str(one.args[0])]
+        assert [one.kwargs for one in skipped] == [{'extra': {'job_id': base.JOB_ID}}]
+        said = json.dumps([one.args for one in skipped])
+        assert sub not in said
+        assert ADDRESS not in said
+
+    def test_a_run_on_defaults_job_row_counts_nothing_there_even_walked_as_the_deployment(self, aws, engineering):
+        """Defensive (an erasure by email is never run as the deployment's scope): a run in 7.469.00's shape (no
+        ``workspace_id``, its job row default's, ``job_workspace_id``) erases the person's memory and writes none of
+        the memory's counts on that row: the gate reads the job's own row, not the walked scope (red when keyed on
+        ``workspace_id``)."""
+        dana = _account(engineering, ADDRESS)
+        _remember(engineering, SCOPE_ID, dana)
+        run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': base.JOB_ID, 'legal_basis': base.BASIS,
+               'started_by_sub': 'sub-admin', runs.JOB_WORKSPACE_FIELD: SCOPE_ID, runs.AS_DEPLOYMENT_OF: SCOPE_ID}
+        tables = {'aggregates': aws['aggregates'], 'engineering': engineering['engineering']}
+        eraser = agent_memory.AgentMemoryEraser(run, tables, ADDRESS,
+                                                cognito_directory(engineering['cognito'], engineering['pool']),
+                                                client=engineering['client'])
+
+        cursor = eraser.step(None)
+        for _step in range(5):
+            if cursor is None:
+                break
+            cursor = eraser.step(json.loads(json.dumps(cursor)))
+
+        assert cursor is None
+        assert _rows(engineering, memory_erasure.person_partition(SCOPE_ID, dana)) == []
+        assert [name for name in (AGENT_MEMORY_COUNTER, AGENT_MEMORY_REFUSED_COUNTER, AGENT_MEMORY_NOT_ERASED_COUNTER)
+                if name in run] == []
+
+    def test_another_workspaces_erasure_reads_no_engineering_row(self, aws, engineering, worker_context):
+        put_workspace_feedback(aws, OTHER_WS, 'fb_default', metadata={'email': ADDRESS})
+        meta = _copied_run(engineering, ['fb_default'])
+        dana = _account(engineering, ADDRESS)
+        _remember(engineering, SCOPE_ID, dana)
+
+        with recorded_calls(aws, engineering['client']) as calls:
+            result = handler.handle_event(_job(aws, 'email', ADDRESS, ws=OTHER_WS), worker_context)
+
+        assert result['status'] == 'completed'
+        assert reaching_past(calls, OTHER_WS) == []
+        assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_default']
+        assert _rows(engineering, memory_erasure.person_partition(SCOPE_ID, dana)) != []
+
+    @pytest.mark.usefixtures('engineering')
+    def test_the_phases_of_defaults_job_and_of_another_workspaces(self, worker_context):
+        def phases(ws: str) -> list[str]:
+            run = {**runs.new_run({}, 'erase'), 'field': 'email', 'workspace_id': ws}
+            return handler._phases(handler.Walk(handler._tables(), worker_context, {}, run, _no_filter, None,
+                                                lambda: True))
+
+        own, other = phases(SCOPE_ID), phases(OTHER_WS)
+        assert own.index(handler.PHASE_AGENT_MEMORY) < own.index(handler.PHASE_ENGINEERING_LINEAGE) \
+            < own.index(handler.PHASE_WORKSPACE_LINEAGE)
+        assert handler.PHASE_AGENT_MEMORY not in other
+        assert handler.PHASE_ENGINEERING_LINEAGE not in other
+
+    @pytest.mark.usefixtures('engineering')
+    def test_the_phases_of_defaults_whole_source_job_with_the_scope_set(self, worker_context):
+        """Default's own whole-source job (7.475.00) with the scope default's id: its folders, its exports, the
+        engineering marks, then its projects' lineage; no agents' memory (an erasure by email's alone)."""
+        run = {**runs.new_run({}, 'erase'), 'field': SOURCE_FIELD, 'workspace_id': SCOPE_ID}
+        phases = handler._phases(handler.Walk(handler._tables(), worker_context, {}, run, _no_filter, None,
+                                              lambda: True))
+
+        assert handler.PHASE_AGENT_MEMORY not in phases
+        assert phases.index(handler.PHASE_RAW) < phases.index(handler.PHASE_EXPORTS) \
+            < phases.index(handler.PHASE_ENGINEERING_LINEAGE) < phases.index(handler.PHASE_WORKSPACE_LINEAGE)
+
+    def test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names(self):
+        """7.469.00's shape before its setup drops ``workspace_id``: ``as_deployment_of`` set and a workspace that is
+        not the scope's still named. It is the deployment's scope's run (runs.py ``walk_scope`` None), so it has the
+        lineage work (red without ``engineering_job``'s ``AS_DEPLOYMENT_OF`` clause)."""
+        run = {'mode': runs.MODE_ERASE, 'workspace_id': OTHER_WS, runs.AS_DEPLOYMENT_OF: OTHER_WS}
+
+        assert engineering_lineage.has_work(run)
+        assert engineering_lineage.engineering_job(run)
+
+    def test_has_work_for_defaults_job_and_a_window_that_deleted_defaults_item_only(self):
+        erase = runs.new_run({}, 'erase')
+        assert engineering_lineage.has_work({**erase, 'workspace_id': SCOPE_ID})
+        assert not engineering_lineage.has_work({**erase, 'workspace_id': OTHER_WS})
+        window = runs.new_run({}, 'retention')
+        assert engineering_lineage.has_work({**window, runs.LINEAGE_WORKSPACES: [OTHER_WS, SCOPE_ID]})
+        assert engineering_lineage.has_work({**window, runs.LINEAGE_ALL: True})
+        assert not engineering_lineage.has_work({**window, runs.LINEAGE_WORKSPACES: [OTHER_WS]})
+
+    def test_without_the_setting_no_workspace_job_is_the_scopes(self):
+        with patch.object(engineering_lineage, 'ERASURE_SCOPES', ('default',)):
+            assert engineering_lineage.scope_workspace() is None
+            assert not engineering_lineage.engineering_job({'workspace_id': SCOPE_ID})
+            assert engineering_lineage.engineering_job({})
 
 
 class TestTheScopes:

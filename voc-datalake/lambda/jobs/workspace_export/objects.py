@@ -114,9 +114,10 @@ def stored(content_type: str, key: str) -> bool:
     return bool(base and dot) and extension.lower() in _STORED_EXTENSIONS
 
 
-def entry_for(scope: WorkspaceScope, key: str) -> tuple[str | None, str | None]:
-    """``(entry name, None)`` for a key the zip can name (``objects/{key without ws/{ws}/}``), or ``(None, why)``."""
-    name = f'{ENTITY}/{key.removeprefix(s3_prefix(scope))}'
+def entry_for(scope: WorkspaceScope, key: str, folder: str = ENTITY) -> tuple[str | None, str | None]:
+    """``(entry name, None)`` for a key the zip can name (``{folder}/{key without ws/{ws}/}``: ``objects/`` for the raw
+    bucket's, ``engineering_objects/`` for the engineering workspace bucket's, 3g3-c part 4), or ``(None, why)``."""
+    name = f'{folder}/{key.removeprefix(s3_prefix(scope))}'
     try:
         entry_name(name)
     except BadEntryName as error:

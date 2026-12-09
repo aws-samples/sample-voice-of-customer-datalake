@@ -126,8 +126,10 @@ function withoutRecord(template: Record<string, unknown>): unknown {
 }
 
 /** What the flag alone adds to the workspace export (3g3-c part 3, workspace-export-worker.ts `grantEngineeringReads`):
- *  the scope's own workspace's export reaches its engineering rows and objects, which no workspace has unflagged. */
-const EXPORT_REACH_SIDS = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects']);
+ *  the scope's own workspace's export reaches its engineering rows and objects, which no workspace has unflagged; since
+ *  3g3-c part 4 it also reads those objects' bytes (`s3:GetObject` under `ws/<id>/*`, and `kms:Decrypt` through S3). */
+const EXPORT_REACH_SIDS = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects', 'ReadEngineeringScopeObjects',
+  'DecryptEngineeringScopeObjects']);
 const EXPORT_REACH_ENV = ['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET'];
 const EXPORT_WORKER = /^WorkspaceExportWorker/;
 /** And the heartbeat's (3g3-r2b, agent-runtime.ts): its read of default's workspace's members, whose runs it wakes. */

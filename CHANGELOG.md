@@ -18,6 +18,295 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.509.00] - 2026-12-09
+
+The engineering agents per workspace, 3g3-c Option A, part 4: **the engineering scope's workspace (default's) is
+deleted, exported and erased with its engineering data.** Part 3's 409 is lifted: with both settings set, that
+workspace's hard delete also takes the scope's voc-agents families and the engineering credentials they name, its
+export carries the engineering objects' bytes, and an erasure applies the tombstones of both eras. From M3-4's mark
+on, default's hard delete must be refused until M4's cleanup ends; 7.511.00 (voc-mp-j) builds that refusal. Until it
+lands nothing refuses it, but no mark is written yet: 7.476.00's writer writes one only after M3-3b's verify and with
+M3-5's opening, and neither is built. No behaviour change on a deployment
+that isn't migrating: with no `ENGINEERING_WORKSPACE`, the scope is `default`, which is no workspace's id, so no
+delete or export reaches any of it and the erasure looks up the deployment's tombstones alone, as before. The new
+IAM statements and variables are given only with `-c engineeringWorkspace`.
+
+### Added
+
+- **The hard delete's `engineering_agents` sweep** (`lambda/jobs/workspace_delete/sweeps.py`, after `engineering`;
+  `_engineering_agents_pages`, `delete_engineering_agents`):
+  - It runs only for the workspace whose id is the engineering scope. For any other workspace it sends no call and
+    counts `engineering_agents_not_its_scope`; without the engineering agents it counts
+    `engineering_agents_not_deployed`.
+  - Its first page lists the four fixed partitions in the delete's inventory (`CONNECTIONS#{ws}`,
+    `CONNECTIONS#{ws}#SETUP`, `ISSUE_RUN#{ws}`, `ISSUE_TRIAGE#{ws}`). Then one stage, `partitions`, reads and deletes
+    each listed partition a page at a time, by keys-only Query of that exact partition, never a Scan, one DeleteItem a
+    row, every partition checked to be the scope's own first (`own_engineering_agents_partition`).
+  - **Credentials follow their rows**: a page of `CONNECTIONS#{ws}` deletes the engineering SSM parameters its rows
+    name before its rows (`_credentials_of`, `engineering_parameter_names`): each connection's `{prefix}<id>` and
+    its write token's `{token prefix}<id>`, and each App's `{prefix}_github-app/<id>/key` and `…/webhook`. These
+    paths carry no workspace segment, so the names come only from the rows; an id of the wrong shape names none. A
+    connection or App written after the sweep began is taken the same way.
+  - **The deployment's shared credentials stay.** A connection or App M2 copied names the same parameters as its
+    `default` original, which are the deployment's. So the sweep's first page reads the `default` originals'
+    connection and App rows (`CONNECTIONS#default`, keys only, by Query, at most 100 pages of each kind, never
+    deleted: past the cap, or on a failed read, the job fails before any parameter call; `shared_credential_names`,
+    again once per invocation), and a page never deletes a name they give. The names kept are counted
+    `engineering_shared_credentials_kept`, at least that many (a page read again after a hand-over counts its names
+    again); `engineering_default_originals_kept` is set, 0 included, to how many connection and App rows
+    `CONNECTIONS#default` holds (the originals stay), so the job never reads as if every engineering copy were gone.
+  - The same page queues its connections' `CONNECTIONS#{ws}#CI#<id>` partitions in the cursor, so the same pass
+    drains them. The fixed partitions fit one inventory page, already read by then, so the inventory alone wouldn't
+    reach them. It also lists them in the inventory, for the verify pass (`_attestations_of`).
+  - Every parameter name must start with one of the two configured paths. Any other refuses the whole call
+    (`OutOfScopeError`, `delete_engineering_parameters`) before anything is sent.
+  - The verify pass checks every partition is empty (`engineering_agents_left`), each fixed one once though the
+    inventory lists it too. The parameters aren't read back (the role may not read them); the job counts the names
+    each DeleteParameters says it deleted (`engineering_credentials`), and keeps no record of the names already gone.
+- The export's `engineering_objects` entity now carries **the objects' bytes**: each current object under `ws/{ws}/`
+  of voc-eng-workspace, whole, as `engineering_objects/<its key without ws/<id>/>`. The handler copies them with the
+  raw objects' own `_write_objects` (the same name check, size cap, STORE or DEFLATE, measured rates and resumed
+  streams), with a checkpoint of their own (the run state's `engineering_objects`), so a hand-over between two objects
+  resumes right after the last. The manifest's `engineering.objects` gives the count and bytes and lists what wasn't
+  included, and why (`objects_section`). The note now says so, and that the objects aren't scanned for secrets. A
+  run that a release from 7.424.00 until 7.509.00 handed over inside `engineering_objects` or after it (in `objects`
+  or later, its listing written as rows and counted) isn't resumed: it fails with "an earlier release listed the
+  engineering objects before it handed over … Start a new export." (`OldEngineeringCheckpoint`), and a new export
+  starts clean. Resumed, the zip would have held part or all of the old listing and none of the bytes, under a
+  manifest saying every object is in it. Part 3's `check_cursor` is gone.
+- **IAM, only with the engineering agents and `-c engineeringWorkspace=<id>`:**
+  - the delete role takes a keys-only Query and DeleteItem of that id's voc-agents families (`engineeringAgents`,
+    LeadingKeys naming the id; the role carries none of the Denies other voc-agents writers get on `CONNECTIONS#*` and
+    `ISSUE_TRIAGE#*`, so nothing blocks it), the same keys-only Query (no delete) of `CONNECTIONS#default`, and
+    `ssm:DeleteParameters` on the engineering parameters' two paths, with no read or listing;
+  - the delete job gets `ENGINEERING_PARAMETER_PREFIX` and `ENGINEERING_TOKEN_PARAMETER_PREFIX`;
+  - the export role takes `s3:GetObject` under `ws/<id>/*` of voc-eng-workspace, and a `kms:Decrypt` statement on the
+    bucket's key conditioned on `kms:ViaService` `s3.<region>.amazonaws.com`. That condition restricts nothing: the
+    bucket's key is the stack's key, on which the role already holds an unconditioned `grantEncryptDecrypt` (for the
+    tables). The statement only records what the copy needs.
+
+### Changed
+
+- **The 409 is gone** (`shared/workspace_deletes.py`: `ENGINEERING_SCOPE_DELETE_REFUSED`, `ENGINEERING_SCOPE_NOT_YET`,
+  `engineering_scope_refused`, `refuse_engineering_scope`). The request, a platform admin's resume and the delete job
+  treat the scope's workspace as any other. A delete part 3 failed in its fence can now be resumed. c1's 409 for the
+  engineering routes in other workspaces is unchanged. From M3-4's mark on, 7.511.00's refusal
+  answers the request and the resume for default's workspace until M4's cleanup ends.
+- **Both eras' tombstones** (`jobs/retention/engineering_lineage.py` `_erased`): a cited id is erased when the
+  deployment's tombstone names it (`{id}`: every erasure before the cut-over) or, once the scope is default's id,
+  default's (`{ws}#{id}`: its items erased after). Never another workspace's. Both are looked up in the same sources:
+  an erasure's in `AUDIT#retention`, which every erasure writes, a workspace's own included; a retention window's in
+  its own `erased_sources` only.
+- **Default's own erasure runs the engineering phases** (`engineering_job`, `has_work`, `agent_memory.applies`,
+  `handler._phases`). A job in the engineering scope's workspace walks the engineering lineage and, an erasure by
+  email, the agents' memory, in the deployment's order (beside its whole-source sweep's folders, 7.475.00, which come
+  before its exports). So does a retention window that deleted one of default's items. That lineage pass marks the
+  deployment's `default` engineering originals too (`WS#default#RUN#…` `META`, `ISSUE_RUN#default`, the two-scope
+  walk), so default's own whole-source job (7.475.00) no longer reaches its own keys alone once the scope is
+  default's id. A default's job run as the deployment's scope past the mark (7.469.00) keeps its lineage work as the
+  deployment's (`engineering_job` reads it as the deployment's scope, as `walk_scope` does). Another workspace's job
+  still runs neither. Default's job counts nothing of the agents' memory on its row, keyed on the job's own row
+  (`job_scope`): defensive, since an erasure by email is never run as the deployment, but so no run of it walked as
+  the deployment's could write the deployment's counts there (no
+  `agent_memory_people_erased`, `…_refused` or `agent_memory_accounts_not_erased`, as `board_ballots.py` does): its
+  admins learn nothing of the deployment's directory or memory. An account it skips as unverified is logged for the
+  operators (the job id alone), so its `agent_memory_complete` goes only as far as its admins may know: the
+  deployment's own erasure of the address owns that case.
+- `jobs/workspace_export/objects.py` `entry_for` takes the zip folder; the handler's `_write_objects`,
+  `_write_object` and `_copy` take the bucket, its state and its folder.
+- **No delete in the delete role's managed overflow policy, with the engineering grants too**
+  (`lib/utils/deletes-first.ts`, new; `lib/stacks/workspace-delete-worker.ts`). The role holds more than IAM keeps
+  inline, and CDK moves what no longer fits, in order, to a managed policy. With `-c engineeringWorkspace` that took
+  deletes there. On this release's base, where the plain Queries already sit in a managed reads policy of their own
+  (`WorkspaceDeleteReads`), two of the role's Allow deletes, a BatchWriteItem and a DeleteItem, still land in CDK's
+  overflow policy without `deletesFirst` (a probe with it mocked out, run on c658ce88b and again on 2565b54ca: the
+  same two each time). `deletesFirst` now holds every statement the
+  role's grants add and adds them again deletes first, so the overflow takes only statements that delete nothing.
+  The statements and what the role may do are unchanged; only their order moves. The deferred keys-only reads stay
+  last, and one local helper (`deferKeysOnlyRead`) builds them for every sweep.
+- `lib/stacks/workspace-delete-engineering.ts` (new): the engineering scope's partitions, folder and settings
+  (`engineeringPartitionsOf`, `engineeringObjectsOf`, `engineeringAgentPartitionsOf`, `WorkspaceDeleteEngineering`,
+  which gains the parameters' two paths, and `DEFAULT_ENGINEERING_CONNECTIONS`) move out of
+  `workspace-delete-worker.ts`, which the feedback boards' grant and this release's together took past its 400 lines;
+  the export worker and the delete worker's spec import them from there.
+- `scripts/audit/allowlists/py_env_contract.json`: the delete job's two new variables are allowlisted
+  (read with `.get(..., '')`: without voc-agents' handle the sweep reaches nothing, with it but no path it fails), and
+  the workspaces API's `ENGINEERING_WORKSPACE` entry goes with the refusal that read it.
+- The `engineering_agents` sweep takes a connection's id rule, a GitHub App's id rule and a connection row's prefix
+  from their shared homes (`shared/agents_store.py` `CONNECTION_ID_RE`, `shared/github_rest.py` `GITHUB_NUMBER`,
+  `shared/engineering_agent_runs.py` `CONNECTION_ROW_PREFIX`). `scripts/audit/allowlists/py_shared_constants.json`
+  allows the App row's prefix and the Apps' parameter path, whose only home is `engineering/` (not in the delete
+  job's bundle), and `engineering_objects`, the delete's count and the export's entity.
+
+### Decided
+
+- The delete **writes no engineering tombstones**: no engineering row is feedback.
+- Deleting the scope's workspace **keeps the parameters the `default` original rows also name** (the review's
+  option b): the paths carry no workspace segment, so a copied connection or App names its original's, and those are
+  the deployment's (the GitHub App key among them). The `default` originals keep working credentials; the deleted
+  parameters are those only the scope's own rows name (connections and Apps made after the cut-over). The residual:
+  a copied connection or App whose credential the workspace saved again after the cut-over wrote the same name, so
+  default's delete keeps a secret the deleted workspace saved.
+- **Deleting a parameter doesn't revoke the credential at the provider.** The operator revokes the deleted
+  connections' tokens there.
+
+### Part 4's own choice (for the owner to confirm)
+
+- Default's delete **doesn't delete the `default` originals** M2 leaves in voc-engineering, voc-eng-workspace and
+  voc-agents. They stay the deployment's for M4's cleanup, which deletes each once it is verified against default's
+  copy (part 3's two-scope walk takes an erasure to them meanwhile). That needs default to still exist, which
+  7.511.00's refusal holds from the mark on. This isn't one of the owner's agreed decisions.
+
+### Upgrade notes
+
+- **Deleting the engineering scope's workspace needs both `-c engineeringAgents=true` and
+  `-c engineeringWorkspace=<id>` set, from the request until the job completes.** The delete job gets the scope's
+  engineering table, bucket, voc-agents handle and parameter paths only with both, so a redeploy without either makes
+  it skip all of the scope's engineering data. Moving the agents back to `default` is no way out either: after writes
+  open the migration is forward-only, with no rollback designed.
+- **Nothing stops the engineering agents' writes under the id while both are set.** Disabling or pausing each
+  engineering agent (`POST /agents/<id>/disable`, `POST /agents/<id>/pause`) stops only its new scheduled runs: a run
+  in flight goes on (`POST /agents/engineering/<run_id>/stop` ends one), and the connection, GitHub App, token, setup
+  and run routes still write. So a write after the sweep can outlive the delete. The owner's decision 1 accepts this
+  until a writers' fence exists, which is the follow-up below.
+- **Before the request**, list the scope's connections and Apps (Agents → Connections, or
+  `GET /agents/engineering/connections` and `GET /agents/engineering/github-apps` in that workspace) and note which
+  are the scope's alone (made after the cut-over): those are the credentials the delete removes, and after it the
+  rows and parameters are gone, the job keeping only counts. After the delete, revoke those at the provider (the
+  job's `engineering_credentials` counts them).
+- The `default` originals' parameters, the App's key among them, stay live (the names kept,
+  `engineering_shared_credentials_kept`): no job deletes them, M4's cleanup included. After the job completes, revoke
+  them at the provider and delete them by hand.
+- After the cut-over, an admin's `DELETE /agents/engineering/connections/<id>` of a copied connection, or the removal
+  of a copied App, deletes the parameters its `default` original shares (`engineering/connectors/connections.py`
+  `remove`, `github_apps.py`; this predates part 4).
+- **M4's discard** (7.510.00) runs only before any mark, on a `migrating` default, through `request_discard` (not
+  the delete route), and is refused once a mark exists. Through default's hard delete it reaches
+  default's engineering copies only with both settings set: without `-c engineeringWorkspace` the job is told none of
+  the engineering handles and every engineering copy (`WS#<id>#…`, `ws/<id>/…`, `CONNECTIONS#<id>…`) stays behind.
+  With it, the parameters the copies name are the deployment's live connections' and are kept (above). But that
+  setting also moves the live engineering agents' scope to the id (`ENGINEERING_WORKSPACE` on every Lambda) for as
+  long as it is deployed: a follow-up below.
+- An export that a release from 7.424.00 until 7.509.00 handed over inside or after `engineering_objects` fails once
+  with "Start a new export".
+- **No cut-over (no mark) on a deployment without 7.511.00's refusal**: 7.511.00 must land before any release that
+  lets `run --apply` write a mark.
+
+### Tests
+
+- `jobs/workspace_delete/test/test_engineering_agents_sweep.py` (new, 36 cases, on moto), which shows that:
+  - a parameter a scope's row names that a `default` original names too is kept (red when the sweep deletes every
+    name its rows give), while one only the scope names is still deleted, and both are counted, with the originals;
+  - more `default` originals than the read cap, or a failed read of them, fail the job before any parameter call;
+  - a restart from the entry's first page sets the originals' count again, not twice;
+  - the CDK grant's `CONNECTIONS#default` (`DEFAULT_ENGINEERING_CONNECTIONS`) is the partition the sweep reads;
+  - the verify pass reads each fixed partition once though the inventory lists it (red with 4 more reads);
+  - a connection and an App written after the first page of `CONNECTIONS#{ws}` was read (a row a page) still lose
+    their parameters and attestations (red when the credentials come from a listing made before the drain);
+  - a failed parameter delete leaves every row of `CONNECTIONS#{ws}` (red with the rows deleted before their
+    credentials);
+  - the attestations are drained in the same pass as their connections (without the verify pass), and are listed
+    for the verify pass, which finds a row written into one afterwards;
+  - a name outside the two paths refuses the call before it is sent (red without the prefix check);
+  - a run handed over every four clock checks stops inside the sweep and resumes from the job row's cursor (one
+    carried mid-partition or with an attestations partition queued);
+  - the verify pass reads its inventory across pages;
+  - the scope's delete takes every family and the parameters only its rows name, and no other parameter;
+  - `default`'s and another workspace's families stay;
+  - it reads by Query of its exact partitions and of `CONNECTIONS#default`, never a Scan, and deletes nothing of
+    default's;
+  - another workspace's delete reaches nothing;
+  - a partition outside the scope refuses the page before any delete;
+  - the verify pass counts what is left;
+  - the keys are held to the engineering modules' own builders.
+- `test_engineering_erasure_scopes.py`: one test per era (erased before the cut-over as `{id}`; after it in default as
+  `{ws}#{id}`; in another workspace as `{other}#{id}`, which stays), default's own erasure removing its id and erasing
+  the person's memory and counting none of it on its row, nor an account held unverified (logged, the job id
+  alone), another workspace's erasure reading no engineering row
+  (no call on voc-engineering, none on voc-agents but a keyed one of its own `WS#{ws}#` partitions, none whose table
+  is unread), the phases and `has_work` of each job. The existing D8 cases hold for another workspace, and one is
+  added with the setting on. While the scope is still `default`, a `{ws}#{id}` tombstone is ignored and `_erased`
+  looks up once (red when the scope is taken for an id).
+- `test_participant_erasure.py` `recorded_calls` now records a BatchGetItem per table with its keys, a
+  TransactGetItems' each Get as a GetItem and a PartiQL statement by the table its text names (before: one entry with
+  the table `'None'`). A temporary probe showed the erasure test red with each of a BatchGetItem, a TransactGetItems
+  and an ExecuteStatement on voc-agents added, and green without.
+- `workspace_export/test/test_engineering.py`, which shows that:
+  - each object is carried whole under `engineering_objects/`, and only the scope's objects are read;
+  - a hand-over between objects copies each once;
+  - the manifest's objects section is right;
+  - a key that can't be a file name is listed, not copied;
+  - a carried checkpoint outside the folder fails the job;
+  - a part-3 checkpoint inside the objects, or past them (`objects`, `memory_counts`), fails its export by name, and a
+    new export starts clean (red without `OldEngineeringCheckpoint`; the `objects` case red with the phase-only
+    check), while this
+    release's own checkpoint past them resumes, and so does a part-3 one that listed no object (at the phase's start,
+    its cursor None, or past it with no count);
+  - the manifest's `engineering_objects` files name the folder, `engineering_objects/`.
+- Flipped: `test_workspaces_delete_routes.py`'s three refusal tests (a 202 and a resume now; the scope set under the
+  name part 3's refusal read, `workspace_deletes.ENGINEERING_SCOPE`, so they are red on part 3's code), and
+  `test_engineering_sweep.py`'s `TestTheScopesDeleteIsRefusedUntilPart4` (now `TestTheRefusalIsLifted`) and its
+  fixture.
+- `test_engineering_erasure_scopes.py` also: a 7.469.00-shaped run on default's job row counting nothing there
+  (defensive: an erasure by email is never run as the deployment); default's whole-source job's phases with the
+  scope set; a run carried as the deployment's scope having the lineage work whatever workspace it still names.
+- `test_ws_raw_access.py`: the delete handler's `Table` count goes from 1 to 2, for voc-agents itself, which the scope's
+  families need because they're keyed outside `WS#{ws}#`.
+- The CDK pins: `workspace-delete-worker.test.ts` (the voc-agents and SSM statements, the keys-only Query of
+  `CONNECTIONS#default` with no delete there, and no listing of either engineering path),
+  `workspace-export-worker.test.ts` (GetObject under the id's folder, and the conditioned decrypt statement, moot
+  beside the role's key grant) and `customer-data-deletes.test.ts` (the voc-agents DeleteItem pinned to the id's
+  families, inline).
+- `customer-data-deletes.test.ts`: with the engineering grants, no delete of any table, bucket, parameter, secret or
+  key is in any managed policy of the delete role, and CDK's own overflow policy exists (counted apart from the
+  `WorkspaceDeleteReads` policy every build makes), so the order is what is tested. Red without `deletesFirst` on this
+  base: a BatchWriteItem and a DeleteItem in the overflow. Its patterns are the test file's own, not the code's.
+- `app-engineering-workspace.test.ts` and `utils/engineering-workspace.test.ts`: the flag's allowed difference in the
+  export role gains the two new statements, `ReadEngineeringScopeObjects` and `DecryptEngineeringScopeObjects`.
+
+### Not in it (follow-ups)
+
+- The scope's voc-agents rows (its connections, issue claims and triage) aren't in the export. The delete takes them;
+  the export leaves them out, as before, and its note says so.
+- A named workspace's erasure (default's) says `agent_memory_complete` and `board_ballots_complete` without counting an
+  account held unverified (its admins may not learn of it; the agents' memory phase logs it with the job id alone).
+  Either no complete flag on a named-workspace job, or the held count on a row only the operators read.
+- A fence or retired-scope marker that the engineering writers check, so a write after the delete's sweep is
+  refused, not left (today nothing stops them while both settings are set: the upgrade notes).
+- **From M3-4's mark on, default's hard delete must be refused until M4's cleanup ends**: the cleanup deletes an old
+  key of the deployment only once it is verified against default's copy, so deleting default first would leave the
+  deployment's old keys, the `default` engineering originals among them, for good. **7.511.00 (voc-mp-j) builds that
+  refusal** (`shared/workspace_deletes.py` `refuse_marked_default`, in the request and the resume). Until it lands
+  nothing refuses it, but no mark is written yet: 7.476.00's writer writes one only after M3-3b's verify and with
+  M3-5's opening, and neither is built. M4's cleanup may delete `CONNECTIONS#default`'s original rows but never the
+  parameters they name, which default's copies name too.
+- **An M3-5 precondition, defensive: refuse to lift the freeze while default's META isn't `active` or default has an
+  unfinished delete job.** Nothing on the delete job's path reads the mark, but with 7.476.00's writer (a mark only
+  on a `migrating` META) and 7.511.00's refusal no such delete can be requested.
+- The web app's message for 7.511.00's refusal: `frontend/src/workspace/workspaceRefusals.ts` `DELETE_REFUSALS` has
+  no row for it (7.511.00's).
+- The delete role's deferred keys-only reads could go to origin's managed reads policy (`WorkspaceDeleteReads`,
+  `query`) too, instead of last in the inline policy.
+- Cited ids containing `#` aren't dropped before the tombstone lookup yet, so one could match another scope's
+  tombstone (it only removes a reference; nothing is read). This predates the change.
+- The delete role's inline deletes have no headroom check: a later grant that pushed them past the inline size would
+  be caught only by the overflow test's own context. A size assertion, or the same test with a deployment prefix.
+- The engineering transcripts, rows and objects in the export aren't scanned for secrets.
+- `ssm:DeleteParameters` on `/[<prefix>-]voc/engineering/*` also allows a deployment-wide parameter there that no
+  row names (the GitHub Apps' `_github-app/…` are under it): only the code's path-prefix and id-shape checks stop
+  that. A Deny with `NotResource` naming only the shapes the rows can give.
+- M4's discard through default's hard delete needs `-c engineeringWorkspace`, which also moves the live engineering
+  agents' scope to the id while it is deployed: a way to tell the delete job alone the scope's id (the upgrade notes).
+- The delete cursor's queue of attestations partitions grows by one for every connection id read, uncapped. It
+  travels in the job row's checkpoint; a deployment has tens of connections, far under the row's limit.
+- The export role's unconditioned grant on the stack's key, which makes the new `kms:ViaService` condition moot.
+- The hard-cap guard's and the write tokens' app-wide tests synthesize without `-c workspaceHardDelete`, so they don't
+  see that the delete role, with both settings, also deletes on `CONNECTIONS#`, `ISSUE_TRIAGE#` and the write tokens'
+  path. `workspace-delete-worker.test.ts` pins it; the follow-up is those one-writer tests synthesizing with
+  `-c workspaceHardDelete` and naming the delete role as the allowed exception.
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
 ## [7.508.00] - 2026-12-09
 
 3h, the feedback boards' workspace form, B4c (on 7.506.00; its review's first-principles finding): **a +1 never

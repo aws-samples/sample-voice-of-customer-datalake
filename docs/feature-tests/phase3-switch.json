@@ -124604,6 +124604,168 @@
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "033a5de5f23453198658b1a67e68c0927a683bc3"
       }
+    },
+    {
+      "id": "7.509.00",
+      "aliases": [
+        "7.509.0"
+      ],
+      "title": "The engineering agents per workspace, 3g3-c Option A, part 4: the engineering scope's workspace (default's) is deleted, exported and erased with its engineering data.",
+      "source": {
+        "changelog": "7.509.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py::TestTheEngineeringScopesDelete::test_deletes_the_parameters_its_rows_name_but_those_a_default_original_names_too",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b4e8090b0e4c1c22e9de09a70c0915db353c6bdbf1b4a7bf0ab248958bb5787d",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py::TestTheEngineeringScopesDelete::test_deletes_the_parameters_its_rows_name_and_no_other"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py::TestTheEngineeringScopesDelete::test_the_credentials_go_before_the_connections_rows",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b4e8090b0e4c1c22e9de09a70c0915db353c6bdbf1b4a7bf0ab248958bb5787d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py::TestTheEngineeringScopesDelete::test_a_connection_and_an_app_written_after_the_sweep_began_lose_their_parameters_and_attestations",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b4e8090b0e4c1c22e9de09a70c0915db353c6bdbf1b4a7bf0ab248958bb5787d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py::TestAnyOtherWorkspacesDelete::test_reads_and_deletes_nothing_engineering_and_says_so",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b4e8090b0e4c1c22e9de09a70c0915db353c6bdbf1b4a7bf0ab248958bb5787d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "874eb8b6798fd7230b0f2b66337f5a56e7a17835ed505156570d6b7c801afa53",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_after_the_cut_over_in_default_leaves_the_run_and_claim",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "874eb8b6798fd7230b0f2b66337f5a56e7a17835ed505156570d6b7c801afa53",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_in_another_workspace_stays",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "874eb8b6798fd7230b0f2b66337f5a56e7a17835ed505156570d6b7c801afa53",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_each_engineering_object_whole_under_its_own_folder",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cd17980adfea9e52e3ee6c57b52f0f20dfe4f78935a633909fad2e0e74c33bd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_the_engineering_scopes_workspace_is_deleted_like_any_other",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ff178c2e83a9dea773e2ce46266790e4e8365f98b83b99faa8f8e7e2a4a67019",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_a_failed_delete_of_the_engineering_scopes_workspace_resumes",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ff178c2e83a9dea773e2ce46266790e4e8365f98b83b99faa8f8e7e2a4a67019",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "874eb8b6798fd7230b0f2b66337f5a56e7a17835ed505156570d6b7c801afa53",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_another_workspace_than_the_engineering_scopes_is_deleted_too"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_says_nothing_of_the_deployments_directory_or_memory",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "874eb8b6798fd7230b0f2b66337f5a56e7a17835ed505156570d6b7c801afa53",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_by_email_removes_its_erased_id_and_the_persons_memory"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_the_phases_of_defaults_whole_source_job_with_the_scope_set",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "874eb8b6798fd7230b0f2b66337f5a56e7a17835ed505156570d6b7c801afa53",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_another_workspaces_erasure_reads_no_engineering_row"
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "Only a deployment built with -c engineeringAgents=true and -c engineeringWorkspace=<id> reaches it: the existing Delete workspace card then answers 202 for the engineering scope's workspace (default's) where part 3 answered 409. The dialog itself is unchanged and held by workspace-admin.spec.ts; the routes are pinned by test_workspaces_delete_routes.py. The live check is the staged rehearsal of the cut-over, on a deployment with both settings.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

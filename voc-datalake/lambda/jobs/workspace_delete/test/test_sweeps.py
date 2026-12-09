@@ -93,6 +93,7 @@ def test_the_entries_run_in_the_designs_order():
         'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
         'category_access', 'user_contexts', 'docshares', 'projects',
         'participant_tokens', 'participants', 'participant_settings', 'library', 'agents', 'engineering',
+        'engineering_agents',
         'conversations', 'control_rows']
 
 

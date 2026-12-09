@@ -1,8 +1,9 @@
-"""voc-workspace-export's engineering entities (docs/multi-workspace.md 3g3-c part 3): the export of the one workspace
-whose id is the engineering scope (shared/engineering_scope.py ``ENGINEERING_SCOPE``) carries its engineering rows
-(voc-engineering, ``WS#{ws}#…``, each once and whole but its index keys) and lists its engineering objects
-(voc-eng-workspace under ``ws/{ws}/``, each with its size); nothing of the literal ``default`` scope's or another
-workspace's. Any other workspace's export reads nothing there, and its manifest says so."""
+"""voc-workspace-export's engineering entities (docs/multi-workspace.md 3g3-c parts 3 and 4): the export of the one
+workspace whose id is the engineering scope (shared/engineering_scope.py ``ENGINEERING_SCOPE``) carries its engineering
+rows (voc-engineering, ``WS#{ws}#…``, each once and whole but its index keys) and, since part 4, its engineering
+objects whole (voc-eng-workspace under ``ws/{ws}/``, as ``engineering_objects/…``); nothing of the literal
+``default`` scope's or another workspace's. Any other workspace's export reads nothing there, and its manifest says
+so."""
 from __future__ import annotations
 
 import json
@@ -15,7 +16,7 @@ import pytest
 
 from jobs.workspace_export import engineering as engineering_entities
 from jobs.workspace_export import handler
-from jobs.workspace_export.test.conftest import OTHER, WS, World, seed
+from jobs.workspace_export.test.conftest import OTHER, WS, Budget, World, seed
 from jobs.workspace_export.test.test_handler import _jsonl, _unzip
 from jobs.workspace_export.test.test_memory import _run
 from shared.test.export_s3_double import ExportS3
@@ -119,21 +120,57 @@ class TestTheEngineeringScopesExport:
         assert json.loads(files['manifest.json'])['entities']['engineering']['count'] == len(_rows_of(WS))
                    # jscpd:ignore-end of the engineering scope's restated lines
 
-    def test_lists_its_engineering_objects_with_their_sizes(self, world):
+    def test_carries_each_engineering_object_whole_under_its_own_folder(self, world):
+        """3g3-c part 4: the objects' bytes, as engineering_objects/<key without ws/<id>/> (no listing rows)."""
         files, _payloads = _export(world)
 
-        listed = _jsonl(files, 'engineering_objects')
-        assert sorted(listed, key=lambda entry: entry['key']) == sorted(
-            ({'key': key.removeprefix(f'ws/{WS}/'), 'size': len(body)} for key, body in _objects_of(WS).items()),
-            key=lambda entry: entry['key'])
+        copied = {name: body for name, body in files.items() if name.startswith('engineering_objects/')}
+        assert copied == {f'engineering_objects/{key.removeprefix(f"ws/{WS}/")}': body
+                          for key, body in _objects_of(WS).items()}
+        assert not [name for name in copied if name.endswith('.jsonl')]   # (no listing rows any more)
 
-    def test_its_manifest_says_the_engineering_data_is_in_it(self, world):
+    def test_reads_none_of_defaults_or_another_workspaces_objects(self, world, engineering):
+        _export(world)
+
+        read = [key for method, key in engineering['bucket'].calls if method == 'get_object']
+        assert sorted(read) == sorted(_objects_of(WS))
+
+    def test_a_hand_over_between_objects_copies_each_once(self, world, engineering):
+        more = {f'ws/{WS}/runs/{RUN}/notes-{n}.md': f'note {n}'.encode() for n in range(3)}
+        for key, body in more.items():
+            engineering['bucket'].seed(key, body)
+
+        files, payloads = _export(world, checks=3)
+
+        assert any(payload['run']['phase'] == 'engineering_objects'
+                   and payload['run']['engineering_objects']['after'] is not None for payload in payloads)
+        wanted = {**_objects_of(WS), **more}
+        names = [name for name in files if name.startswith('engineering_objects/')]
+        assert sorted(names) == sorted(f'engineering_objects/{key.removeprefix(f"ws/{WS}/")}' for key in wanted)
+        assert all(files[f'engineering_objects/{key.removeprefix(f"ws/{WS}/")}'] == body
+                   for key, body in wanted.items())
+        assert json.loads(files['manifest.json'])['engineering']['objects']['count'] == len(wanted)
+
+    def test_its_manifest_says_the_engineering_data_and_its_objects_are_in_it(self, world):
         files, _payloads = _export(world)
 
         manifest = json.loads(files['manifest.json'])
         assert manifest['engineering']['exported'] is True
         assert manifest['engineering']['note'] == engineering_entities.NOTE
         assert manifest['entities']['engineering_objects']['count'] == len(_objects_of(WS))
+        assert manifest['entities']['engineering_objects']['files'] == ['engineering_objects/']
+        objects = manifest['engineering']['objects']
+        assert (objects['count'], objects['bytes'], objects['not_included']) == (
+            len(_objects_of(WS)), sum(len(body) for body in _objects_of(WS).values()), [])
+
+    def test_an_object_whose_key_cannot_be_a_file_name_is_listed_not_copied(self, world, engineering):
+        engineering['bucket'].seed(f'ws/{WS}/runs/a:b.md', b'colon')
+
+        files, _payloads = _export(world)
+
+        [skipped] = json.loads(files['manifest.json'])['engineering']['objects']['not_included']
+        assert (skipped['key'], skipped['reason']) == ('runs/a:b.md', 'bad_name')
+        assert not [name for name in files if name.endswith('a:b.md')]
 
 
 class TestAnyOtherWorkspacesExport:
@@ -171,8 +208,102 @@ def test_the_engineering_entities_come_last():
     assert entities.ENTITIES[-2:] == engineering_entities.ENTITIES == ('engineering', 'engineering_objects')
 
 
-def test_a_carried_object_cursor_outside_the_workspace_fails_the_job_as_malformed():
+@pytest.mark.parametrize('old', [{'phase': 'engineering_objects', 'cursor': {'after': f'ws/{WS}/reports/weekly.md'}},
+                                 {'phase': 'engineering_objects', 'cursor': {'after': 'ws/default/x'}},
+                                 {'phase': 'engineering_objects', 'cursor': None, 'counts': {'engineering_objects': 1}},
+                                 # (its listing done, handed over in the raw objects or later: the zip would hold the
+                                 # listing and none of the bytes)
+                                 {'phase': 'objects', 'counts': {'engineering_objects': 2}},
+                                 {'phase': 'memory_counts', 'counts': {'engineering_objects': 2}}])
+def test_a_part_3_checkpoint_at_or_past_the_objects_is_refused_by_name(old):
+    """7.424.00 until 7.509.00 listed the objects as JSONL rows (a cursor ``after``, a count): never resumed into the
+    copy, nor past it."""
     from shared.ws_repo import WorkspaceScope
-    carried = {'run': {'generation': 1, 'phase': 'engineering_objects', 'cursor': {'after': 'ws/default/x'}}}
+    carried = {'run': {'generation': 1, **old}}
+    with pytest.raises(handler.OldEngineeringCheckpoint, match='Start a new export'):
+        handler.RunState.from_event(carried, WorkspaceScope(WS))
+
+
+@pytest.mark.parametrize('phase', ['objects', 'memory_counts'])
+def test_a_new_checkpoint_past_the_objects_resumes(phase):
+    """This release's own checkpoint (it carries ``engineering_objects``) resumes past the phase, its count named."""
+    from shared.ws_repo import WorkspaceScope
+    carried = {'run': {'generation': 1, 'phase': phase, 'counts': {'engineering_objects': 2},
+                       'engineering_objects': {'after': f'ws/{WS}/runs/{RUN}/report.md'}}}
+    assert handler.RunState.from_event(carried, WorkspaceScope(WS)).phase == phase
+
+
+@pytest.mark.parametrize('old', [{'phase': 'engineering_objects', 'cursor': None},
+                                 {'phase': 'objects', 'counts': {'feedback': 3}}])
+def test_a_part_3_checkpoint_that_listed_no_object_resumes(old):
+    """A part-3 checkpoint that wrote none of the objects' listing (at the phase's start, its cursor None, or past it
+    with no ``engineering_objects`` count) holds nothing the copy could double: it resumes (red when the guard refuses
+    every part-3 checkpoint at or past the phase)."""
+    from shared.ws_repo import WorkspaceScope
+    carried = {'run': {'generation': 1, **old}}
+    assert handler.RunState.from_event(carried, WorkspaceScope(WS)).phase == old['phase']
+
+
+def _part_3_hand_over(world: World, phase: str, cursor: dict[str, Any] | None, objects: int) -> dict[str, Any]:
+    """A queued export's first hand-over event, its run state as a release from 7.424.00 until 7.509.00 wrote it: at
+    ``phase`` and ``cursor``, the objects' count ``objects``, and no ``engineering_objects`` checkpoint of its own."""
+    from jobs.workspace_export.test.conftest import queue
+    seed(world)
+    assert handler.handle_event(queue(world), Budget(6))['status'] == 'continued'
+    [(_, following)] = [call.args for call in world.invoke.call_args_list]
+    old = {**following['run'], 'phase': phase, 'cursor': cursor,
+           'counts': {**following['run']['counts'], 'engineering_objects': objects}}
+    old.pop('engineering_objects')
+    return {**following, 'run': old}
+
+
+@pytest.mark.usefixtures('engineering', 'scope_is_ws')
+def test_a_part_3_checkpoint_past_the_objects_fails_its_export_saying_so(world):
+    from jobs.workspace_export.test.conftest import EXPORT_ID
+    from jobs.workspace_export.test.test_handler import _row
+    event = _part_3_hand_over(world, 'objects', None, 2)
+
+    assert handler.handle_event(event, Budget()) == {'status': 'failed', 'export_id': EXPORT_ID}
+    assert _row(world)['error'] == handler.OLD_ENGINEERING_CHECKPOINT
+
+
+@pytest.mark.usefixtures('engineering', 'scope_is_ws')
+def test_a_part_3_checkpoint_fails_its_export_saying_so_and_a_new_export_starts_clean(world):
+    from jobs.workspace_export.test.conftest import EXPORT_ID
+    from jobs.workspace_export.test.test_handler import _lock, _row
+    event = _part_3_hand_over(world, 'engineering_objects', {'after': f'ws/{WS}/reports/weekly.md'}, 1)
+
+    result = handler.handle_event(event, Budget())
+
+    assert result == {'status': 'failed', 'export_id': EXPORT_ID}
+    assert (_row(world)['status'], _row(world)['error']) == ('failed', handler.OLD_ENGINEERING_CHECKPOINT)
+    assert 'released_at' in _lock(world)
+    # A new export of the workspace runs from the start and copies the objects.
+    world.invoke.reset_mock()
+    files, _payloads = _export(world)
+    assert sorted(name for name in files if name.startswith('engineering_objects/')) == sorted(
+        f'engineering_objects/{key.removeprefix(f"ws/{WS}/")}' for key in _objects_of(WS))
+
+
+@pytest.mark.parametrize('after', ['ws/default/runs/x.md', f'ws/{OTHER}/runs/x.md', 7])
+def test_a_carried_objects_checkpoint_outside_the_workspace_fails_the_job_as_malformed(after):
+    """3g3-c part 4: the engineering objects' own checkpoint (the run state's ``engineering_objects``)."""
+    from shared.ws_repo import WorkspaceScope
+    carried = {'run': {'generation': 1, 'phase': 'engineering_objects', 'engineering_objects': {'after': after}}}
+    if not isinstance(after, str):
+        # (a key that is not a string is left out, as objects.py ObjectsState reads the raw objects' own)
+        assert handler.RunState.from_event(carried, WorkspaceScope(WS)).engineering_objects.after is None
+        return
     with pytest.raises(ValueError, match='engineering'):
         handler.RunState.from_event(carried, WorkspaceScope(WS))
+
+
+def test_the_objects_checkpoint_round_trips_through_a_hand_over():
+    from shared.ws_repo import WorkspaceScope
+    run = handler.RunState(phase='engineering_objects')
+    run.engineering_objects.after = f'ws/{WS}/runs/{RUN}/report.md'
+    run.engineering_objects.copied_bytes = 27
+
+    again = handler.RunState.from_event({'run': json.loads(json.dumps(run.to_json()))}, WorkspaceScope(WS))
+
+    assert again.engineering_objects == run.engineering_objects

@@ -12,10 +12,16 @@ Scan of voc-engineering (3g3-c part 3), which runs only when the deleted workspa
 (about twenty key families under ``WS#<scope>#``). The Scan reads every key of it, the ``default`` originals M2 copies
 and leaves included (other workspaces keep c1's 409), so what holds it to the deleted workspace's own keys is the
 prefix filter on ``WS#{ws}#`` and the check of every key before its delete (``_own_engineering_key``, and the layer's
-own), not the table's contents; keys only, a rare operator job, paged and resumable. Until 3g3-c part 4 that
-workspace's delete is refused before any sweep (shared/workspace_deletes.py ``ENGINEERING_SCOPE_NOT_YET``): the sweep
-is built, and runs once part 4 lifts the refusal. Every key goes through the workspace layer (shared/ws_repo.py), which
-refuses one outside the workspace before any call.
+own), not the table's contents; keys only, a rare operator job, paged and resumable. Since 3g3-c part 4 that
+workspace is deleted like any other: its ``engineering_agents`` entry also takes the scope's voc-agents families,
+which the engineering module keys by the scope's id outside ``WS#{ws}#`` (``CONNECTIONS#{ws}…``, ``ISSUE_RUN#{ws}``,
+``ISSUE_TRIAGE#{ws}``), by Query of those exact partitions through voc-agents itself, each partition checked to be the
+scope's before any call (``own_engineering_agents_partition``), and first the engineering SSM parameters their rows
+name (paths with no workspace segment: the names come from the rows, never a listing), but none a ``default``
+original's row names too (``shared_credential_names``: the deployment's, kept). The ``default`` originals M2
+leaves are not deleted (they stay the deployment's for M4's cleanup, which verifies each against default's copy),
+and no engineering row is tombstoned (none is feedback). Every other key goes through the workspace layer
+(shared/ws_repo.py), which refuses one outside the workspace before any call.
 
 ``WORKSPACE_DELETE_GRANTS`` (lib/utils/workspace-delete-grants.ts) names the same sweeps, each with the grants it
 needs, which each entry also declares beside its code (``Sweep.grants``); a test keeps the two equal and ties them to
@@ -43,6 +49,7 @@ partitions (its sweep's name). It is deleted last, after the verify pass reads i
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -55,6 +62,7 @@ from botocore.exceptions import ClientError
 from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
 from shared import email_intake_settings as inbox
 from shared.adoption import rollup_partition
+from shared.agents_store import CONNECTION_ID_RE
 from shared.categorization import allowed_category_names, load_categories_config
 from shared.category_access import ACCESS_PK
 from shared.company_context import my_context_key
@@ -64,12 +72,14 @@ from shared.dimension_config import allowed_values, load_dimensions_config
 from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
-from shared.engineering_scope import ENGINEERING_SCOPE
+from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
+from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
 from shared.feature_boards_store import boards_partition, is_slug, seeded_marker_key, slug_key
 from shared.feature_requests_store import requests_partition
 from shared.form_test_responses import TEST_RESPONSES_PK
+from shared.github_rest import GITHUB_NUMBER
 from shared.import_runs import LIST_PK
 from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX, FEATURE_REQUESTS_LISTING_INDEX, FEEDBACK_BY_DATE_INDEX
 from shared.library_keys import library_pk, listed_chunk_partitions
@@ -168,8 +178,12 @@ __all__ = [
     'OutOfTime',
     'OwnerList',
     'Sweep',
+    'engineering_agents_partition_left',
+    'engineering_agents_reachable',
     'engineering_key_page',
     'engineering_reachable',
+    'fixed_engineering_agents_partitions',
+    'inventory_page',
     'listed_left',
     'memory_pages',
     'partition_has_rows',
@@ -284,6 +298,19 @@ class Context:
     #: agents (the job is told neither table nor bucket).
     engineering: WorkspaceTable | None = None
     engineering_objects: WorkspaceObjectVersions | None = None
+    #: voc-agents itself (3g3-c part 4, the ``engineering_agents`` entry): the engineering scope's families keyed by
+    #: its id outside ``WS#{ws}#`` (``CONNECTIONS#{ws}…``, ``ISSUE_RUN#{ws}``, ``ISSUE_TRIAGE#{ws}``), which the
+    #: workspace's view refuses by design; each partition is checked to be the scope's own before any call
+    #: (``own_engineering_agents_partition``). With the engineering parameters' two paths (the connections' and the
+    #: write tokens', ``/[<prefix>-]voc/engineering/`` and ``…/engineering-token/``). None and empty without the
+    #: engineering agents.
+    engineering_agents: Any = None
+    engineering_parameter_prefix: str = ''
+    engineering_token_prefix: str = ''
+    #: The parameters the deployment's own connections and Apps name (``CONNECTIONS#default``, the ``default``
+    #: originals M2 leaves), read once per invocation by the first page that names any (``shared_credential_names``):
+    #: kept, never deleted. None until then.
+    shared_credentials: frozenset[str] | None = None
     counts: dict[str, int] = field(default_factory=dict)
     pacer: Pacer = field(default_factory=Pacer)
     #: Whether the invocation still has its hand-over reserve (handler.py): checked inside a page's tombstones, so
@@ -396,7 +423,8 @@ def note(ctx: Context, kind: str, values: Iterable[str]) -> None:
         _remember(ctx.aggregates, ({'pk': partition, 'sk': f'{kind}#{value}'} for value in unique))
 
 
-def _inventory_page(ctx: Context, kind: str, cursor_start: object) -> tuple[list[str], dict[str, Any] | None]:
+def inventory_page(ctx: Context, kind: str, cursor_start: object) -> tuple[list[str], dict[str, Any] | None]:
+    """One page of the values listed under ``kind`` (strongly consistent), and where the next page starts."""
     page = _page(ctx.aggregates, 'pk', delete_work_pk(ctx.scope), cursor_start, ConsistentRead=True, Limit=PAGE,
                  sort_condition='begins_with(#sk, :kind)', ExpressionAttributeNames={'#sk': 'sk'},
                  ExpressionAttributeValues={':kind': f'{kind}#'})
@@ -407,7 +435,7 @@ def inventory(ctx: Context, kind: str) -> Iterator[str]:
     """Every value listed under ``kind``, page by page."""
     following: dict[str, Any] | None = None
     while True:
-        values, following = _inventory_page(ctx, kind, following)
+        values, following = inventory_page(ctx, kind, following)
         yield from values
         if following is None:
             return
@@ -526,7 +554,7 @@ def walk_listed(ctx: Context, table_view: WorkspaceTable, kind: str, cursor: Map
     if not todo:
         if cursor.get('inv_done'):
             return Batch([], None)
-        listed, following = _inventory_page(ctx, kind, cursor.get('inv'))
+        listed, following = inventory_page(ctx, kind, cursor.get('inv'))
         return Batch([], {'inv': following, 'todo': listed, 'inv_done': following is None, 'start': None})
     page = _page(table_view, 'pk', todo[0], cursor.get('start'), Limit=PAGE, ConsistentRead=True, **query)
     following = last_key(page)
@@ -546,7 +574,7 @@ def listed_left(ctx: Context, table_view: WorkspaceTable, kind: str,
                 cursor_start: object) -> tuple[int, dict[str, Any] | None]:
     """The verify pass's step over one inventory page of ``kind``: how many of its partitions still hold a row, and
     where the next page starts (None: done)."""
-    listed, following = _inventory_page(ctx, kind, cursor_start)
+    listed, following = inventory_page(ctx, kind, cursor_start)
     return sum(partition_has_rows(table_view, partition) for partition in listed), following
 
 
@@ -1099,6 +1127,282 @@ def delete_engineering(ctx: Context, batch: Batch) -> int:
     return deleted
 
 
+# ── engineering_agents (3g3-c part 4: the engineering scope's voc-agents families and its SSM credentials) ──────────
+
+#: The engineering module keys these voc-agents families by the scope's id, outside ``WS#{ws}#`` (engineering/
+#: connectors/connections.py ``PARTITION``, attestations.py ``attestation_pk``, github_apps.py ``SETUP_PARTITION``,
+#: shared/agents_store.py ``ISSUE_RUN_PK`` and ``ISSUE_TRIAGE_PK``): this bundle ships no engineering module, so the
+#: keys are built here and test_engineering_agents_sweep.py holds them to those builders.
+def connections_pk(ws: str) -> str:
+    """The connections' partition: each connection (``CONNECTION#``), its audit (``LOG#``), the GitHub Apps
+    (``GITHUB_APP#``) and the issues' rows (``ISSUES#``)."""
+    return f'CONNECTIONS#{ws}'
+
+
+def attestations_pk(ws: str, connection_id: str) -> str:
+    """One connection's CI attestations (``V#<version>``)."""
+    return f'{connections_pk(ws)}#CI#{connection_id}'
+
+
+def setup_pk(ws: str) -> str:
+    """The GitHub App setup's one-time states (``STATE#``)."""
+    return f'{connections_pk(ws)}#SETUP'
+
+
+def fixed_engineering_agents_partitions(ws: str) -> tuple[str, ...]:
+    """The scope's fixed voc-agents partitions (deleted in the inventory's sort order, so the connections' own,
+    ``CONNECTIONS#{ws}``, goes first of them: its rows' credentials and attestations are taken from each of its pages
+    before that page's rows go, ``delete_engineering_agents``)."""
+    return setup_pk(ws), f'ISSUE_RUN#{ws}', f'ISSUE_TRIAGE#{ws}', connections_pk(ws)
+
+
+#: A connection's id and a GitHub App's id (engineering/connectors/connections.py ``CONNECTION_ID``, ``APP_NUMBER``),
+#: checked before either names a partition or a parameter: shared/agents_store.py ``CONNECTION_ID_RE`` and
+#: shared/github_rest.py ``GITHUB_NUMBER`` (imported above); a connection row's prefix, shared/engineering_agent_runs.py
+#: ``CONNECTION_ROW_PREFIX``.
+CONNECTION_ID: Final = CONNECTION_ID_RE
+APP_ID: Final = GITHUB_NUMBER
+CONNECTION_ROW: Final = CONNECTION_ROW_PREFIX
+APP_ROW: Final = 'GITHUB_APP#'
+#: The GitHub Apps' parameters, under the connections' prefix (connections.py ``APP_PARAMETERS``).
+APP_PARAMETERS: Final = '_github-app/'
+#: The inventory kind the entry lists its partitions under (``note``): the fixed ones and each connection's
+#: attestations, which the verify pass reads.
+AGENTS_PARTITIONS_KIND: Final = 'engineering_agents'
+#: SSM's DeleteParameters takes at most this many names a call.
+SSM_DELETE_BATCH: Final = 10
+ENGINEERING_AGENTS_ROWS: Final = 'engineering_agents_rows'
+ENGINEERING_CREDENTIALS: Final = 'engineering_credentials'
+AGENTS_NOT_ITS_SCOPE: Final = 'engineering_agents_not_its_scope'
+AGENTS_NOT_DEPLOYED: Final = 'engineering_agents_not_deployed'
+#: The parameter names a scope's row gives that a ``default`` original's row gives too (the paths carry no workspace
+#: segment, so a copy M2 made names its original's): the deployment's, kept, the names counted here, at least that
+#: many (a page read again after a hand-over counts its names again).
+ENGINEERING_SHARED_CREDENTIALS_KEPT: Final = 'engineering_shared_credentials_kept'
+#: How many connection and App rows ``CONNECTIONS#default`` holds (the ``default`` originals of those two kinds; the
+#: rest of what M2 leaves, in voc-engineering, voc-eng-workspace and voc-agents, is not counted): not deleted by this
+#: delete, set (0 included) at the entry's first page so the job does not read as if every engineering copy were gone.
+ENGINEERING_DEFAULT_ORIGINALS_KEPT: Final = 'engineering_default_originals_kept'
+#: At most this many pages of each kind of ``default`` row (connections, Apps) are read: past it the job fails rather
+#: than delete a parameter one of them might name.
+DEFAULT_ORIGINALS_PAGES: Final = 100
+
+
+def engineering_agents_reachable(ctx: Context) -> bool:
+    """Whether the workspace is the engineering scope (``ENGINEERING_SCOPE``, read at each call) and the job was told
+    voc-agents' engineering handle (with the engineering agents only). Told the handle but not the parameters' paths,
+    it fails rather than leave the credentials behind."""
+    if ctx.scope.ws != ENGINEERING_SCOPE or ctx.engineering_agents is None:
+        return False
+    if not (ctx.engineering_parameter_prefix and ctx.engineering_token_prefix):
+        raise RuntimeError("the engineering parameters' paths are not configured")
+    return True
+
+
+def own_engineering_agents_partition(ctx: Context, partition: object) -> str:
+    """``partition`` when it is one of the scope's own voc-agents partitions (a fixed one, or a connection's
+    attestations with a well-formed id); ``OutOfScopeError`` for any other, before anything is sent."""
+    ws = ctx.scope.ws
+    if isinstance(partition, str):
+        if partition in fixed_engineering_agents_partitions(ws):
+            return partition
+        connection = partition.removeprefix(f'{connections_pk(ws)}#CI#')
+        if connection != partition and CONNECTION_ID.fullmatch(connection):
+            return partition
+    raise OutOfScopeError('a voc-agents partition outside the engineering scope')
+
+
+def _agents_page(ctx: Context, partition: str, cursor_start: object, *, limit: int | None = None) -> dict[str, Any]:
+    """One strongly consistent keys-only Query page (``limit`` rows, ``PAGE`` as read at the call by default) of one
+    of the scope's voc-agents partitions (checked first)."""
+    table = ctx.engineering_agents
+    if table is None:  # pragma: no cover - engineering_agents_reachable says it is there
+        raise RuntimeError('voc-agents is not configured')
+    request: dict[str, Any] = {
+        'KeyConditionExpression': '#pk = :pk', 'ExpressionAttributeValues': {
+            ':pk': own_engineering_agents_partition(ctx, partition)},
+        'ConsistentRead': True, 'Limit': PAGE if limit is None else limit, **KEYS_ONLY, **start(cursor_start)}
+    return unthrottled(lambda: table.query(**request))
+
+
+def _ids_of(rows: Iterable[Mapping[str, Any]], prefix: str, pattern: re.Pattern[str]) -> list[str]:
+    ids = (str(row.get('sk', '')).removeprefix(prefix) for row in rows if str(row.get('sk', '')).startswith(prefix))
+    return sorted({one for one in ids if pattern.fullmatch(one)})
+
+
+def engineering_parameter_names(ctx: Context, connections: Iterable[str], apps: Iterable[str] = ()) -> list[str]:
+    """The SSM parameters connections' and GitHub Apps' ids name, as the engineering module builds them: a
+    connection's ``{prefix}{id}`` and its write token's ``{token_prefix}{id}``; an App's
+    ``{prefix}_github-app/{id}/key`` and ``…/webhook``. An id of the wrong shape names none."""
+    prefix, tokens = ctx.engineering_parameter_prefix, ctx.engineering_token_prefix
+    return [*(name for one in connections if CONNECTION_ID.fullmatch(one)
+              for name in (f'{prefix}{one}', f'{tokens}{one}')),
+            *(f'{prefix}{APP_PARAMETERS}{one}/{leaf}' for one in apps if APP_ID.fullmatch(one)
+              for leaf in ('key', 'webhook'))]
+
+
+def _default_originals(ctx: Context) -> list[dict[str, Any]]:
+    """The deployment's own connection and App rows (``CONNECTIONS#default``'s ``CONNECTION#`` and ``GITHUB_APP#``
+    rows, the ``default`` originals M2 leaves): keys only, strongly consistent, a page at a time, at most
+    ``DEFAULT_ORIGINALS_PAGES`` pages of each (past it, a RuntimeError: the job fails rather than delete a parameter one
+    of them might name). Read, never deleted."""
+    table = ctx.engineering_agents
+    if table is None:  # pragma: no cover - engineering_agents_reachable says it is there
+        raise RuntimeError('voc-agents is not configured')
+    rows: list[dict[str, Any]] = []
+    for prefix in (CONNECTION_ROW, APP_ROW):
+        following: dict[str, Any] | None = None
+        for _page in range(DEFAULT_ORIGINALS_PAGES):
+            request: dict[str, Any] = {
+                'KeyConditionExpression': '#pk = :pk AND begins_with(#sk, :sk)', 'ExpressionAttributeValues': {
+                    ':pk': connections_pk(DEFAULT_ENGINEERING_SCOPE), ':sk': prefix},
+                'ConsistentRead': True, 'Limit': PAGE, **KEYS_ONLY, **start(following)}
+            page = unthrottled(lambda request=request: table.query(**request))
+            rows.extend(items(page))
+            following = last_key(page)
+            if following is None:
+                break
+        else:
+            raise RuntimeError("the deployment's own connections run past the pages read")
+    return rows
+
+
+def _remember_shared_credentials(ctx: Context) -> int:
+    """Read the ``default`` originals' connection and App rows and keep the parameters they name on ``ctx``
+    (``shared_credentials``); how many rows."""
+    rows = _default_originals(ctx)
+    ctx.shared_credentials = frozenset(engineering_parameter_names(
+        ctx, _ids_of(rows, CONNECTION_ROW, CONNECTION_ID), _ids_of(rows, APP_ROW, APP_ID)))
+    return len(rows)
+
+
+def shared_credential_names(ctx: Context) -> frozenset[str]:
+    """The parameters the ``default`` originals name: the deployment's, never deleted. Cached on the invocation's
+    ``ctx`` (``shared_credentials``) from its first read, so an original saved later in the same invocation is not
+    seen; the next invocation (a hand-over) reads them again."""
+    if ctx.shared_credentials is None:
+        _remember_shared_credentials(ctx)
+    return ctx.shared_credentials or frozenset()
+
+
+def _engineering_agents_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
+    """The engineering scope's own workspace's voc-agents families and credentials; for any other workspace nothing,
+    counted (``AGENTS_NOT_ITS_SCOPE``; ``AGENTS_NOT_DEPLOYED`` without the engineering agents), no call sent. The first
+    page reads the ``default`` originals' connection and App rows (their parameters kept) and lists the four fixed
+    partitions in the inventory; then each listed partition is read and deleted a page at a time, by Query of that
+    exact partition, never a Scan (``_agents_partitions_page``). The credentials: a page of ``CONNECTIONS#{ws}``
+    deletes the parameters its rows name, but the shared ones, before its rows (``delete_engineering_agents``). The
+    attestations partitions its connection rows name: queued in the cursor's ``todo`` by the page that read them, so
+    the same pass drains them (the fixed partitions fit one inventory page, already read by then), and noted in the
+    inventory too, for the verify pass (``engineering_agents_left``)."""
+    if cursor is None:
+        return _agents_first_page(ctx)
+    if cursor.get(_STAGE) != 'partitions':
+        raise ValueError('an engineering agents cursor names no stage')
+    return _agents_partitions_page(ctx, cursor)
+
+
+def _agents_first_page(ctx: Context) -> Batch:
+    """The entry's start: nothing for another workspace or without the engineering agents (counted), else the
+    ``default`` originals' connections and Apps counted as kept (``ENGINEERING_DEFAULT_ORIGINALS_KEPT``, their
+    parameters remembered), the fixed partitions listed and the ``partitions`` stage next."""
+    if ctx.scope.ws != ENGINEERING_SCOPE:
+        ctx.count(AGENTS_NOT_ITS_SCOPE)
+        return Batch([], None)
+    if not engineering_agents_reachable(ctx):
+        ctx.count(AGENTS_NOT_DEPLOYED)
+        return Batch([], None)
+    # Set, not added (a run restarted from the entry's first page reads the same originals again), 0 included: the
+    # job row says the scope's delete looked, whatever it found.
+    ctx.counts[ENGINEERING_DEFAULT_ORIGINALS_KEPT] = _remember_shared_credentials(ctx)
+    note(ctx, AGENTS_PARTITIONS_KIND, fixed_engineering_agents_partitions(ctx.scope.ws))
+    return Batch([], {_STAGE: 'partitions', 'inv': None, 'todo': [], 'inv_done': False, 'start': None})
+
+
+def _agents_partitions_page(ctx: Context, cursor: Mapping[str, Any]) -> Batch:
+    """One page of the listed partitions: the next inventory page of them, or one Query page of the first. A page of
+    ``CONNECTIONS#{ws}`` also queues and lists its connections' attestations partitions (``_attestations_of``). The
+    cursor's ``todo`` so grows by one partition for every connection id read (uncapped; it travels in the job row's
+    checkpoint: a deployment has tens of connections, far under the row's 400 KB)."""
+    todo = list(cursor.get('todo') or [])
+    if not todo:
+        if cursor.get('inv_done'):
+            return Batch([], None)
+        listed, following = inventory_page(ctx, AGENTS_PARTITIONS_KIND, cursor.get('inv'))
+        return Batch([], {_STAGE: 'partitions', 'inv': following, 'todo': listed, 'inv_done': following is None,
+                          'start': None})
+    page = _agents_page(ctx, todo[0], cursor.get('start'))
+    rows = items(page)
+    queued = [*todo, *(one for one in _attestations_of(ctx, todo[0], rows) if one not in todo)]
+    following = last_key(page)
+    here = {_STAGE: 'partitions', 'inv': cursor.get('inv'), 'inv_done': cursor.get('inv_done')}
+    rest = {**here, 'todo': queued, 'start': following} if following else {**here, 'todo': queued[1:], 'start': None}
+    return Batch([{**key(row, TABLE_KEY), _STAGE: 'partitions'} for row in rows], rest)
+
+
+def _attestations_of(ctx: Context, partition: str, rows: list[dict[str, Any]]) -> list[str]:
+    """The attestations partitions a page of ``CONNECTIONS#{ws}`` names (its ``CONNECTION#`` rows), listed in the
+    inventory for the verify pass; none for any other partition."""
+    if partition != connections_pk(ctx.scope.ws):
+        return []
+    attestations = [attestations_pk(ctx.scope.ws, one) for one in _ids_of(rows, CONNECTION_ROW, CONNECTION_ID)]
+    note(ctx, AGENTS_PARTITIONS_KIND, attestations)
+    return attestations
+
+
+def delete_engineering_parameters(ctx: Context, names: list[str]) -> int:
+    """The named parameters deleted, ``SSM_DELETE_BATCH`` a call (one already gone is fine); how many SSM deleted.
+    Every name must be under one of the two configured paths: any other refuses the whole call (``OutOfScopeError``)
+    before anything is sent."""
+    paths = tuple(path for path in (ctx.engineering_parameter_prefix, ctx.engineering_token_prefix) if path)
+    if not paths or any(not name.startswith(paths) for name in names):
+        raise OutOfScopeError("a parameter outside the engineering parameters' paths")
+    deleted = 0
+    for first in range(0, len(names), SSM_DELETE_BATCH):
+        chunk = names[first:first + SSM_DELETE_BATCH]
+        answer = unthrottled(lambda chunk=chunk: ctx.ssm.delete_parameters(Names=chunk))
+        deleted += len(answer.get('DeletedParameters') or [])
+    return deleted
+
+
+def delete_engineering_agents(ctx: Context, batch: Batch) -> int:
+    """A page of the entry deleted, its rows one DeleteItem each, every row's partition checked to be one of the
+    scope's own first (one outside refuses the whole page before anything is sent); a page of ``CONNECTIONS#{ws}``
+    deletes the parameters its connection and App rows name first (``_credentials_of``), so no row goes before the
+    credentials it names; but never one a ``default`` original also names (``shared_credential_names``: the
+    deployment's, kept and counted, ``ENGINEERING_SHARED_CREDENTIALS_KEPT``)."""
+    if not batch.rows:
+        return 0
+    if {row.get(_STAGE) for row in batch.rows} != {'partitions'}:
+        raise ValueError('an engineering agents page names no stage')
+    keys = [{'pk': own_engineering_agents_partition(ctx, row.get('pk')), 'sk': row['sk']} for row in batch.rows]
+    table = ctx.engineering_agents
+    if table is None:  # pragma: no cover - the pages read it
+        raise RuntimeError('voc-agents is not configured')
+    named = _credentials_of(ctx, keys)
+    if named:
+        shared = shared_credential_names(ctx)
+        names = [name for name in named if name not in shared]
+        ctx.count(ENGINEERING_SHARED_CREDENTIALS_KEPT, len(named) - len(names))
+        if names:
+            ctx.count(ENGINEERING_CREDENTIALS, delete_engineering_parameters(ctx, names))
+    for one in keys:
+        unthrottled(lambda one=one: table.delete_item(Key=one))
+    ctx.count(ENGINEERING_AGENTS_ROWS, len(keys))
+    return len(keys)
+
+
+def _credentials_of(ctx: Context, keys: list[dict[str, Any]]) -> list[str]:
+    """The parameters the ``CONNECTIONS#{ws}`` rows among ``keys`` name (``engineering_parameter_names``)."""
+    own = [one for one in keys if one['pk'] == connections_pk(ctx.scope.ws)]
+    return engineering_parameter_names(ctx, _ids_of(own, CONNECTION_ROW, CONNECTION_ID), _ids_of(own, APP_ROW, APP_ID))
+
+
+def engineering_agents_partition_left(ctx: Context, partition: str) -> bool:
+    """Whether one of the scope's voc-agents partitions still holds a row (one keys-only Query of one row)."""
+    return bool(items(_agents_page(ctx, partition, None, limit=1)))
+
+
 # ── projects ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 #: Which table a project page's row came from (its ``ProjectPartition.table_env``), kept beside its key.
@@ -1596,10 +1900,14 @@ SWEEPS: Final = (
     # The agents and workflows (7.80.00): each partition the registry names, then the registry LAST (OWNER_LISTS above).
     owner_list_sweep('agents', OWNER_LISTS['agents']),
     # The engineering scope's rows in voc-engineering and objects in voc-eng-workspace (3g3-c part 3), only when the
-    # deleted workspace is that scope (default's id; its delete refused until part 4): the one Scan of the delete,
-    # keys only, filtered to WS#{ws}# and each key checked (the module docstring says why); for any other workspace a
-    # no-op, counted.
+    # deleted workspace is that scope (default's id): the one Scan of the delete, keys only, filtered to WS#{ws}# and
+    # each key checked (the module docstring says why); for any other workspace a no-op, counted.
     Sweep('engineering', 'engineering', _engineering_pages, delete_engineering, grants=('engineering',)),
+    # The same scope's voc-agents families (3g3-c part 4): CONNECTIONS#{ws} (its connections, audit, Apps and issues),
+    # each connection's CONNECTIONS#{ws}#CI#<id>, CONNECTIONS#{ws}#SETUP, ISSUE_RUN#{ws} and ISSUE_TRIAGE#{ws}, by
+    # Query of those exact partitions; first the SSM credentials their rows name. For any other workspace a no-op.
+    Sweep('engineering_agents', 'engineering_agents', _engineering_agents_pages, delete_engineering_agents,
+          grants=('engineeringAgents', 'aggregates')),
     # The members' conversations: the owner list in voc-conversations (conversants_pk, one row per sub) names each
     # owner's partition in the workspace, with their conversations and Stop markers. Each listed partition goes in
     # full, then the list LAST, so a stopped sweep resumes from it; every read is of keys alone (KEYS_ONLY, which the

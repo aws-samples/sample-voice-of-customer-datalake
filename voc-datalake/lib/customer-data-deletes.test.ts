@@ -623,7 +623,8 @@ describe('voc-retention\'s deletes with the engineering agents (7.84.00)', () =>
 
 // 3g3-c part 3: with the engineering agents, the hard delete and -c engineeringWorkspace naming the scope's workspace
 // id, the workspace delete's `engineering` sweep empties that one workspace of its voc-engineering rows and
-// voc-eng-workspace objects (decision 17; its delete refused until part 4): its BatchWriteItem is pinned by LeadingKeys
+// voc-eng-workspace objects (decision 17; deleted like any other since 3g3-c part 4, whose `engineering_agents` sweep
+// adds DeleteItem of that id's voc-agents families, pinned the same way): its BatchWriteItem is pinned by LeadingKeys
 // to that id's partitions, its object deletes to that id's folder, and every delete stays in the role's inline policy.
 // Without -c engineeringWorkspace the delete gets no engineering delete at all. With -c engineeringWorkspace,
 // voc-retention's erasure of the agents' memory deletes in both scopes' memory partitions (D5: M2 leaves the originals
@@ -650,6 +651,32 @@ describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
     const grants = s3DeletesOn('EngineeringWorkspace');
     expect(grants.map((grant) => [grant.managed, [...grant.resource.matchAll(/"\/([^"]*)"/g)].map((match) => match[1])]))
       .toStrictEqual([[false, [`ws/${ENGINEERING_SCOPE_ID}/*`]]]);
+  });
+
+  it('(3g3-c part 4) the workspace delete deletes in voc-agents only the scope id\'s families, inline', () => {
+    const families = [`CONNECTIONS#${ENGINEERING_SCOPE_ID}`, `CONNECTIONS#${ENGINEERING_SCOPE_ID}#CI#*`,
+      `CONNECTIONS#${ENGINEERING_SCOPE_ID}#SETUP`, `ISSUE_RUN#${ENGINEERING_SCOPE_ID}`,
+      `ISSUE_TRIAGE#${ENGINEERING_SCOPE_ID}`];
+    expect(deleteGrants.filter(onTable('Agents'))
+      .filter((grant) => grant.actions.includes('dynamodb:DeleteItem'))
+      .map((grant) => [grant.managed, grant.actions, [...scopeOf(grant)].sort(byCodeUnit)]))
+      .toStrictEqual([[false, ['dynamodb:DeleteItem'], [...families].sort(byCodeUnit)]]);
+  });
+
+  it('(3g3-c part 4) with the engineering grants, no delete of the workspace delete is in a managed policy', () => {
+    // The role's deletes are added first (workspace-delete-worker.ts `deletesFirst`), so what overflows the inline
+    // policy is never a delete of any table, bucket, parameter, secret or key. This file's own patterns, not the
+    // code's, so one gap cannot hide in both.
+    const OTHER_DELETE = /^(s3:Abort|(ssm|secretsmanager):Delete|kms:ScheduleKeyDeletion)/;
+    const deletes = (action: string) => DYNAMO_DELETE.test(action) || S3_DELETE.test(action)
+      || OTHER_DELETE.test(action);
+    const managed = deleteGrants.filter((grant) => grant.managed);
+    // CDK's own overflow (`<RoleId>OverflowPolicy<n>`, judged under the role), not the reads policy every build makes
+    // (`WorkspaceDeleteReads`): there is an overflow, so the order is what is tested.
+    const overflow = managed.filter((grant) => grant.role === 'TestProcessing/WorkspaceDeleteWorkerDeleteRole');
+    expect(overflow.length).toBeGreaterThan(0);
+    expect(managed.filter((grant) => grant.actions.some(deletes)).map((grant) => [grant.role, grant.actions]))
+      .toStrictEqual([]);
   });
 
   it('without -c engineeringWorkspace the workspace delete reaches nothing engineering', () => {

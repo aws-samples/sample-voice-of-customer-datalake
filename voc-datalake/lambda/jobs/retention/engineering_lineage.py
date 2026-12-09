@@ -13,11 +13,12 @@ their text), in two places, neither with a ``ttl``:
 (``<scope>`` below is the engineering scope, ``ENGINEERING_SCOPE``: ``default``, or the default workspace's id once
 ``ENGINEERING_WORKSPACE`` names it, shared/engineering_scope.py.) The engineering agents are the deployment's, in their
 own scope (engineering/connectors/identity.py ``WORKSPACE``): ``default`` until the migration's cut-over, the default
-workspace's from then on (docs/multi-workspace.md 3g3-c, Option A), never another workspace's. Their runs read only
-the deployment's own feedback (D8: ``DATE#`` and ``CHANNEL#issue``, never a workspace's ``WS#{ws}#…``). So only the
-deployment's tombstones apply (``{feedback_id}``, lineage.py ``erased_ids``), and a workspace's own job never runs the
-phase (``has_work``); which tombstones apply once the scope is default's is open for the maintainers (CHANGELOG
-7.395.00).
+workspace's from then on (docs/multi-workspace.md 3g3-c, Option A), never another workspace's. Which tombstones apply
+(3g3-c part 4, ``_erased``): the deployment's (``{feedback_id}``, lineage.py ``erased_ids``: every erasure before the
+cut-over, when the runs read the deployment's own feedback, and the deployment's own since), and, once the scope is
+default's workspace id (``scope_workspace``), default's too (``{ws}#{feedback_id}``: its items erased after the
+cut-over), the two lookups' union. Never another workspace's tombstone (D8). The phase runs for the deployment's jobs
+and for the scope's own workspace's erasure (``engineering_job``, ``has_work``), never for another workspace's.
 
 Which tombstones a cited id is looked up under (``sources``):
 
@@ -80,7 +81,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import workspaces
 from jobs.retention.lineage import MARK_FIELD, erased_ids, erased_mark
-from jobs.retention.runs import AUDIT_PK, MODE_ERASE, walk_scope
+from jobs.retention.runs import AS_DEPLOYMENT_OF, AUDIT_PK, LINEAGE_ALL, LINEAGE_WORKSPACES, MODE_ERASE
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
@@ -88,6 +89,8 @@ from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.logging import logger
 from shared.project_walk import StuckQuery, checked_key
 from shared.retention import ENGINEERING_MARK_COUNTER, WORKSPACE_ITEM_COUNTER
+from shared.workspace_ids import is_workspace_id
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
 #: The walk's tables keys: voc-engineering, configured only with -c engineeringAgents=true, and voc-agents, in every
 #: build since 7.451.00 (the people fields, person_fields.py); this walk needs both (``applies``).
@@ -104,6 +107,28 @@ def erasure_scopes(scope: str) -> tuple[str, ...]:
 #: The scopes this process's erasures walk (``erasure_scopes`` of the one scope read at import); lib/stacks/
 #: retention-worker.ts grants each one's partitions. Read at each use, so a test sets both.
 ERASURE_SCOPES: Final = erasure_scopes(ENGINEERING_SCOPE)
+
+
+def scope_workspace() -> WorkspaceScope | None:
+    """The engineering scope's workspace (default's, 3g3-c part 4): the last of ``ERASURE_SCOPES`` (the engineering
+    scope itself) when it is a workspace id; None while the scope is ``default``, which is no workspace's. The scope
+    is read once, at import (``ENGINEERING_SCOPE``, from ``ENGINEERING_WORKSPACE``, into ``ERASURE_SCOPES``); only the
+    module's ``ERASURE_SCOPES`` is looked up at each call, so a test patches that."""
+    last = ERASURE_SCOPES[-1]
+    return scope_from_message({WORKSPACE_FIELD: last}) if is_workspace_id(last) else None
+
+
+def engineering_job(run: Mapping[str, Any]) -> bool:
+    """Whether the run's erasure may reach the engineering agents' data: one of the deployment's scope (it names no
+    workspace, or it is a default's job run as the deployment's scope past the mark, 7.469.00: ``walk_scope`` None),
+    or the engineering scope's own workspace's (default's, once ``ENGINEERING_WORKSPACE`` names it: its feedback is
+    what the agents read from then on). Never any other workspace's (D8)."""
+    named = run.get(WORKSPACE_FIELD)
+    if not named or run.get(AS_DEPLOYMENT_OF):
+        return True   # (runs.py ``walk_scope`` None, read without building a scope: the deployment's scope)
+    own = scope_workspace()
+    # The id compared as it is carried, no scope built from it: a job naming any other value is never the scope's.
+    return own is not None and named == own.ws
 
 
 #: The keys under one engineering scope (each of ``ERASURE_SCOPES``): the retention bundle holds no engineering runtime
@@ -159,14 +184,20 @@ def applies(tables: Mapping[str, Any]) -> bool:
 
 
 def has_work(run: Mapping[str, Any]) -> bool:
-    """A run that names no workspace and is the deployment's erasure (always: a rerun reaches what an earlier one
-    left), or a retention window that deleted an item of the deployment's own feedback (the only reviews an
-    engineering run cites)."""
-    if walk_scope(run) is not None:   # a default's job run as the deployment's scope (7.469.00) deletes its reviews too
+    """An erasure that may reach the engineering data (``engineering_job``: of the deployment's scope, 7.469.00's
+    default's job run as it included, or of the engineering scope's own workspace, 3g3-c part 4); always: a rerun
+    reaches what an earlier one left. Or a retention window that
+    deleted an item of the deployment's own feedback, or, once the scope is default's id, one that deleted in default
+    (named in its ``LINEAGE_WORKSPACES``) or in every workspace at once (``LINEAGE_ALL``, which then counts as reaching
+    default too: the reviews an engineering run cites). Never another workspace's job."""
+    if not engineering_job(run):
         return False
     if run.get('mode') == MODE_ERASE:
         return True
-    return int(run.get('deleted_items') or 0) - int(run.get(WORKSPACE_ITEM_COUNTER) or 0) > 0
+    if int(run.get('deleted_items') or 0) - int(run.get(WORKSPACE_ITEM_COUNTER) or 0) > 0:
+        return True
+    own = scope_workspace()
+    return own is not None and (run.get(LINEAGE_ALL) is True or own.ws in (run.get(LINEAGE_WORKSPACES) or []))
 
 
 def audited_sources(aggregates_table: Any) -> list[str]:
@@ -327,11 +358,17 @@ class EngineeringLineage:
         return following
 
     def _erased(self, ids: Sequence[str]) -> set[str]:
-        """The ``ids`` the deployment's tombstones name (only the deployment's: D8)."""
+        """The ``ids`` an erasure removed (3g3-c part 4, both eras): the deployment's tombstones (``{id}``: every
+        erasure before the cut-over, and the deployment's own after it), and, once the scope is default's workspace
+        id, default's (``{ws}#{id}``: its items erased after the cut-over). Never another workspace's (D8)."""
         sources = self._lookup_sources() if ids else []
         if not sources:
             return set()
-        return erased_ids(self._aggregates, sources, ids)
+        erased = erased_ids(self._aggregates, sources, ids)
+        own = scope_workspace()
+        if own is not None:
+            erased |= erased_ids(self._aggregates, sources, ids, own)
+        return erased
 
     # ── Marks ─────────────────────────────────────────────────────────────────────────────────────────────────────
 

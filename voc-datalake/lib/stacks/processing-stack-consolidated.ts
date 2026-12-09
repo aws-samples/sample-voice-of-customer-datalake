@@ -343,7 +343,7 @@ export class VocProcessingStack extends VocStack {
 
     // 3g3-c part 3: the scope's workspace's export and delete reach its engineering data, only with -c engineeringWorkspace.
     const workspaceEngineering = workspaceEngineeringOf(this, engineeringAgentsEnabled(this), props.engineeringTable,
-      props.engineeringWorkspaceBucket);
+      props.engineeringWorkspaceBucket, this.deploymentPrefix);
 
     // ============================================
     // WORKSPACE EXPORT (docs/multi-workspace.md "Export and delete")

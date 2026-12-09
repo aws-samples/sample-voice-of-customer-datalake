@@ -170,10 +170,11 @@ function mappedBack(value: unknown): unknown {
 }
 
 /** What the flag alone adds to the scope's workspace export (3g3-c part 3, workspace-export-worker.ts
- *  `grantEngineeringReads`): its reach into the engineering rows and objects, which no workspace has unflagged. Two
- *  statements by Sid, two variables by name. */
-const EXPORT_REACH = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects', 'ENGINEERING_TABLE',
-  'ENGINEERING_WORKSPACE_BUCKET']);
+ *  `grantEngineeringReads`): its reach into the engineering rows and objects, which no workspace has unflagged; since
+ *  3g3-c part 4 the objects' bytes too (`s3:GetObject` under `ws/<id>/*`, `kms:Decrypt` through S3). Four statements by
+ *  Sid, two variables by name. */
+const EXPORT_REACH = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects', 'ReadEngineeringScopeObjects',
+  'DecryptEngineeringScopeObjects', 'ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']);
 const EXPORT_WORKER = /^WorkspaceExportWorker/;
 /** The heartbeat's flag-only reach (3g3-r2b): its read of default's workspace's members. */
 const HEARTBEAT_REACH = new Set(['ReadDefaultsMembers']);

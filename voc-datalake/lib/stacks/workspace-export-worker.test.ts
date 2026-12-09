@@ -215,7 +215,8 @@ describe('the voc-workspace-export job with the engineering agents but no -c eng
 // 3g3-c part 3: with -c engineeringAgents=true and -c engineeringWorkspace=<id> that one workspace's export carries its
 // rows and lists its objects (lambda/jobs/workspace_export/engineering.py): a Scan of voc-engineering (LeadingKeys
 // cannot bind a Scan; the code filters it to the workspace's keys and runs it for that one workspace alone) and the
-// listing of voc-eng-workspace under that id's prefix; no write, no object read there.
+// listing of voc-eng-workspace under that id's prefix; since part 4 its objects read there (GetObject under that id's
+// folder alone, the bucket key's decrypt); no write.
 describe('the voc-workspace-export job with the engineering agents and -c engineeringWorkspace', () => {
   let engineering: Template;
   beforeAll(() => {
@@ -231,12 +232,32 @@ describe('the voc-workspace-export job with the engineering agents and -c engine
       'ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
   });
 
-  it('Scans voc-engineering and lists the scope\'s id\'s folder of voc-eng-workspace, nothing else there', () => {
-    expect(reaching().map((s) => ({ actions: [...s.actions].sort(byCodeUnit), condition: s.condition,
-      objects: s.resource.includes('/*') }))).toStrictEqual([
+  it('Scans voc-engineering, lists and reads the scope id\'s folder of voc-eng-workspace, nothing else there', () => {
+    // (3g3-c part 4: GetObject of the objects under that one id's folder, which the export copies into the zip)
+    expect(reaching().filter((s) => !s.actions.some((action) => action.startsWith('kms:')))
+      .map((s) => ({ actions: [...s.actions].sort(byCodeUnit), condition: s.condition,
+        objects: s.resource.includes('/*') }))).toStrictEqual([
       { actions: ['dynamodb:Scan'], condition: undefined, objects: false },
       { actions: ['s3:ListBucket'], condition: { StringLike: { 's3:prefix': [`ws/${SCOPE_ID}/*`] } },
         objects: false },
+      { actions: ['s3:GetObject'], condition: undefined, objects: true },
     ]);
+    const read = reaching().find((s) => s.actions.includes('s3:GetObject'));
+    expect(read?.resource).toContain(`/ws/${SCOPE_ID}/*`);
+    expect(read?.resource).not.toContain('ws_??');
+  });
+
+  // The statement the copy is written against. It restricts nothing on its own: the bucket's key is the stack's, on
+  // which the role already holds an unconditioned grantEncryptDecrypt (for the tables).
+  it('names the objects\' decrypt through S3 in its region (kms:ViaService; moot beside the role\'s key grant)', () => {
+    const decrypts = allowedWithConditions(engineering, exportRole().Role['Fn::GetAtt'][0])
+      .filter((s) => s.actions.includes('kms:Decrypt') && JSON.stringify(s.condition ?? {}).includes('kms:ViaService'));
+    expect(decrypts.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([
+      { actions: ['kms:Decrypt'], condition: { StringEquals: { 'kms:ViaService': 's3.us-east-1.amazonaws.com' } } }]);
+  });
+
+  it('writes, tags and deletes nothing in voc-eng-workspace', () => {
+    expect(reaching().flatMap((s) => s.actions).filter((action) => /^s3:(Put|Delete|Abort)/.test(action)))
+      .toStrictEqual([]);
   });
 });

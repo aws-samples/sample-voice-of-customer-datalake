@@ -47,7 +47,9 @@ Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``MEMORY_TABLE``, ``CONVERSATIONS
 ``PROJECTS_TABLE``, ``JOBS_TABLE``, ``PARTICIPANTS_TABLE`` (7.39.00: the project entities, projects.py),
 ``AGENTS_TABLE`` (7.80.00: the agents and workflows, agents.py), ``RAW_DATA_BUCKET``; ``ENGINEERING_TABLE`` and
 ``ENGINEERING_WORKSPACE_BUCKET`` with the engineering agents only (3g3-c part 3: the engineering scope's own
-workspace's rows and objects, engineering.py).
+workspace's rows and objects, engineering.py; since part 4 its objects are copied whole into the zip as
+``engineering_objects/{key without ws/{ws}/}``, by the same ``_write_objects`` as the raw bucket's, from their own
+checkpoint, the run state's ``engineering_objects``).
 """
 from __future__ import annotations
 
@@ -72,9 +74,9 @@ from jobs.workspace_export.agents import ENTITIES as AGENT_ENTITIES
 from jobs.workspace_export.agents import AgentsSource
 from jobs.workspace_export.agents import check_cursor as check_agents_cursor
 from jobs.workspace_export.conversations import ConversationCount, carried_state, fresh_state
-from jobs.workspace_export.engineering import ENTITIES as ENGINEERING_ENTITIES
-from jobs.workspace_export.engineering import EngineeringSource
-from jobs.workspace_export.engineering import check_cursor as check_engineering_cursor
+from jobs.workspace_export.engineering import OBJECTS_ENTITY as ENGINEERING_OBJECTS
+from jobs.workspace_export.engineering import EngineeringSource, objects_section
+from jobs.workspace_export.engineering import check_after as check_engineering_after
 from jobs.workspace_export.entities import (
     ENTITIES,
     FILE_CAP,
@@ -187,6 +189,18 @@ PHASES: Final = (*ENTITIES, OBJECTS, MEMORY_COUNTS, CONVERSATION_COUNTS, COMPLET
 #: ObjectsState), so a TypeError (a coding bug) surfaces as a crash instead of quietly failing a healthy export.
 _MALFORMED: Final = (ValueError,)
 MALFORMED_RUN: Final = 'Export failed (its hand-over state could not be read)'
+#: (3g3-c part 4) A run handed over inside or past ``engineering_objects`` by a release from 7.424.00 until 7.509.00,
+#: which listed the objects as rows.
+OLD_ENGINEERING_CHECKPOINT: Final = ('Export failed: an earlier release listed the engineering objects before it '
+                                     'handed over, and this release copies them instead. Start a new export.')
+
+
+class OldEngineeringCheckpoint(ValueError):
+    """A carried run state of a release from 7.424.00 until 7.509.00, inside or past ``engineering_objects``
+    (``RunState.from_event``): the job fails with ``OLD_ENGINEERING_CHECKPOINT`` (``_fail_malformed``), never
+    resumed."""
+
+
 #: A checkpoint written before phases were named held an index into the 4b release's phases.
 _PHASES_4B: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs', 'erasure_jobs', 'workspace',
                      'members', 'audit', 'plugin_config_history', OBJECTS, COMPLETING)
@@ -254,6 +268,9 @@ class RunState:
     #: checkpoint without the flag whose counts name no pins (from before 7.353.00, or one that found none: its
     #: manifest's note then says the pins may be incomplete, ``from_event``).
     pins_exported: bool = True
+    #: (3g3-c part 4) The engineering objects' copy, as ``objects``' (its last key handled, bytes, skips and rates):
+    #: the ``engineering_objects`` phase's checkpoint.
+    engineering_objects: ObjectsState = field(default_factory=ObjectsState)
 
     @classmethod
     def from_event(cls, event: Mapping[str, Any], scope: WorkspaceScope) -> RunState:
@@ -301,9 +318,20 @@ class RunState:
             check_agents_cursor(cursor)  # the entries the agents' cursor carries (agents.py, 7.80.00)
         if phase == 'prototype_pins' and isinstance(cursor, Mapping):
             check_pins_cursor(cursor)  # the pin form a prototype_pins cursor names (entities.py, 3h-S7)
-        if phase in ENGINEERING_ENTITIES and isinstance(cursor, Mapping):
-            check_engineering_cursor(phase, cursor, scope)  # the listing's key (engineering.py, 3g3-c part 3)
+        listed = ENGINEERING_OBJECTS in mapping_or_empty(carried.get('counts'), 'counts')
+        # (the run state's own ``engineering_objects`` checkpoint: written by 7.509.00 and later, ``to_json``)
+        if 'engineering_objects' not in carried and PHASES.index(phase) >= PHASES.index(ENGINEERING_OBJECTS) and (
+                listed or (phase == ENGINEERING_OBJECTS and cursor is not None)):
+            # 7.424.00 until 7.509.00 listed these objects as JSONL rows (a cursor ``after``, a count): resumed inside,
+            # the zip would hold part of that listing and then the objects; resumed past it (in ``objects`` or later),
+            # the listing and none of the bytes, under a manifest saying every object is in it. Failed, saying so; a
+            # new export starts clean.
+            raise OldEngineeringCheckpoint(OLD_ENGINEERING_CHECKPOINT)
+        engineering_objects = ObjectsState.from_json(mapping_or_empty(carried.get('engineering_objects'),
+                                                                      'engineering_objects'))
+        check_engineering_after(engineering_objects.after, scope)  # (3g3-c part 4: the objects' last key)
         return cls(
+            engineering_objects=engineering_objects,
             memory_exported=exported, conversations_counted=counted, projects_exported=projects, pins_exported=pins,
             conversation_count=carried_state(carried.get('conversation_count'), scope),
             generation=count_of(carried['generation'], 'generation'), upload_id=upload_id, part=part,
@@ -330,7 +358,8 @@ class RunState:
                 'memory_exported': self.memory_exported,
                 'conversation_count': dict(self.conversation_count),
                 'conversations_counted': self.conversations_counted,
-                'projects_exported': self.projects_exported, 'pins_exported': self.pins_exported}
+                'projects_exported': self.projects_exported, 'pins_exported': self.pins_exported,
+                'engineering_objects': self.engineering_objects.to_json()}
 
 
 class _HandOver(Exception):
@@ -425,13 +454,19 @@ class ExportRun:
         the memory and the conversations left out; ``_HandOver`` when the time runs low."""
         while self.run.phase in ENTITIES:
             entity = self.run.phase
-            cursor = self.run.cursor or self.source.first_cursor(entity, self.created.date())
-            if cursor is not None:
-                self._write_entity(writer, entity, cursor)
+            if entity == ENGINEERING_OBJECTS:
+                # (3g3-c part 4) Objects, not rows: copied whole as the raw bucket's are, from their own checkpoint.
+                bucket = self.source.engineering.objects()
+                if bucket is not None:
+                    self._write_objects(writer, bucket, self.run.engineering_objects, ENGINEERING_OBJECTS)
+            else:
+                cursor = self.run.cursor or self.source.first_cursor(entity, self.created.date())
+                if cursor is not None:
+                    self._write_entity(writer, entity, cursor)
             self.run.phase = next_phase(entity)
             self.run.cursor = None
         if self.run.phase == OBJECTS:
-            self._write_objects(writer)
+            self._write_objects(writer, self.workspace_objects, self.run.objects, OBJECTS)
             self.run.phase = next_phase(OBJECTS)
         if self.run.phase == MEMORY_COUNTS:
             self._count_memory_left_out()
@@ -443,29 +478,30 @@ class ExportRun:
 
     # ── The workspace's objects (objects.py) ────────────────────────────────────────────────────────────────
 
-    def _write_objects(self, writer: ZipWriter) -> None:
-        """Every current object of the workspace after the run's last key, a listing page at a time; the last key
-        handled is the checkpoint, so a hand-over (``_HandOver``) between any two objects resumes right after it."""
-        state = self.run.objects
+    def _write_objects(self, writer: ZipWriter, bucket: WorkspaceObjects, state: ObjectsState, folder: str) -> None:
+        """Every current object of the workspace in ``bucket`` after ``state``'s last key, a listing page at a time,
+        each as ``{folder}/…`` (the raw bucket's ``objects``, since 3g3-c part 4 also the engineering workspace
+        bucket's ``engineering_objects``, each with its own state); the last key handled is the checkpoint, so a
+        hand-over (``_HandOver``) between any two objects resumes right after it."""
         while True:
-            page = self.workspace_objects.list_page(state.after)
+            page = bucket.list_page(state.after)
             for listed in page.objects:
                 if not self._time_left():
                     raise _HandOver
-                self._write_object(writer, listed)
+                self._write_object(writer, listed, bucket, state, folder)
                 state.after = listed.key
             if page.following is None:
                 return
             state.after = page.following
 
-    def _write_object(self, writer: ZipWriter, listed: ListedObject) -> None:
+    def _write_object(self, writer: ZipWriter, listed: ListedObject, bucket: WorkspaceObjects, state: ObjectsState,
+                      folder: str) -> None:
         """One object as its entry, whole; or listed as not included; ``_HandOver`` before one that would not fit in
         the time left at its kind's measured rate. One that would not fit even a fresh invocation's budget
         (``FRESH_BUDGET_MS``) is listed ``too_slow`` instead of started."""
-        state = self.run.objects
         if listed.key.endswith('/') and listed.size == 0:
             return  # a folder marker (a console's "create folder"): no object, nothing to list
-        name, why = entry_for(self.scope, listed.key)
+        name, why = entry_for(self.scope, listed.key, folder)
         relative = listed.key.removeprefix(s3_prefix(self.scope))
         if name is None:
             state.skip(relative, listed.size, BAD_NAME, why)
@@ -474,7 +510,7 @@ class ExportRun:
             state.skip(relative, listed.size, TOO_LARGE)
             return
         # Opened first: its kind (STORE or DEFLATE) comes with its content type, before any byte is read.
-        opened = self.workspace_objects.open(listed.key)
+        opened = bucket.open(listed.key)
         if opened is None:
             state.skip(relative, listed.size, GONE)
             return
@@ -492,13 +528,13 @@ class ExportRun:
             return
         started = time.monotonic()
         entry = writer.open_entry(name, store=store)
-        self._copy(entry, listed.key, opened)
+        self._copy(entry, listed.key, opened, bucket)
         self._close(entry)
         state.measured(store, entry.size, time.monotonic() - started)
         state.copied_bytes += entry.size
-        self.run.counts[OBJECTS] = self.run.counts.get(OBJECTS, 0) + 1
+        self.run.counts[folder] = self.run.counts.get(folder, 0) + 1
 
-    def _copy(self, entry: ZipEntry, key: str, opened: OpenedObject) -> None:
+    def _copy(self, entry: ZipEntry, key: str, opened: OpenedObject, bucket: WorkspaceObjects) -> None:
         """``opened``'s bytes into ``entry``. A read stream that drops (a reset or timed-out connection, a short body)
         is resumed from the byte reached, on the same version (``WorkspaceObjects.resume``), at most
         ``STREAM_RESUMES`` times; past that, or when the object changed meanwhile, the error is raised (the entry is
@@ -515,7 +551,7 @@ class ExportRun:
                     logger.warning('export object stream dropped, resuming',
                                    extra={'resume': resumes, 'at_byte': copied})
                     body.close()
-                    body = self.workspace_objects.resume(key, copied, opened.etag)
+                    body = bucket.resume(key, copied, opened.etag)
                     continue
                 if not chunk:
                     # botocore raises IncompleteReadError first; should that change, a short object still never
@@ -633,7 +669,7 @@ class ExportRun:
             memory_left_out=self._memory_left_out(), memory_exported=self.run.memory_exported,
             conversations=self._conversations_left_out(), projects_exported=self.run.projects_exported,
             pins_exported=self.run.pins_exported,
-            engineering={'exported': self.source.engineering.exported(), 'note': self.source.engineering.note()}))
+            engineering=self._engineering_section()))
         self._close(entry)
         exported = self.run.counts.get('feedback', 0)
         if exported != daily_total:
@@ -659,6 +695,16 @@ class ExportRun:
         return self._finish(export_jobs.EXPORT_COMPLETED, {
             'completed_at': completed.isoformat(), 'expires_at': export_jobs.expires_at(completed),
             'counts': dict(self.run.counts), 'size_bytes': writer.state.offset, 'phase': COMPLETING})
+
+    def _engineering_section(self) -> dict[str, Any]:
+        """The manifest's ``engineering``: whether the engineering scope's data is in it and why, and (3g3-c part 4)
+        when it is, its objects' section (engineering.py ``objects_section``)."""
+        engineering = self.source.engineering
+        section: dict[str, Any] = {'exported': engineering.exported(), 'note': engineering.note()}
+        if engineering.exported():
+            section['objects'] = objects_section(self.run.counts.get(ENGINEERING_OBJECTS, 0),
+                                                 self.run.engineering_objects)
+        return section
 
     def _count_memory_left_out(self) -> None:
         """Count the personal memories and the extraction cursors (never exported: memory.py), each from where the
@@ -812,7 +858,8 @@ def _fail_malformed(scope: WorkspaceScope, export_id: str, jobs: WorkspaceTable,
         return {'status': 'not_claimed', 'export_id': export_id}
     upload_id = carried.get('upload_id')
     run = RunState(upload_id=upload_id if isinstance(upload_id, str) else '')
-    return ExportRun(scope, export_id, dict(found), run, event, context).fail_awaited(generation, MALFORMED_RUN)
+    message = str(error) if isinstance(error, OldEngineeringCheckpoint) else MALFORMED_RUN
+    return ExportRun(scope, export_id, dict(found), run, event, context).fail_awaited(generation, message)
 
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).

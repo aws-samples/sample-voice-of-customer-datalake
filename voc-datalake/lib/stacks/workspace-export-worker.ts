@@ -41,8 +41,9 @@
  *     refuses another workspace's key); no write, tag or delete there;
  *   - with the engineering agents and -c engineeringWorkspace naming an id (3g3-c part 3, `grantEngineeringReads`):
  *     a Scan of voc-engineering (the one Scan of the job; the `default` originals M2 leaves are in its reach, and the
- *     code's prefix filter and row check keep the export to that id's rows) and the listing of voc-eng-workspace
- *     under `ws/<that id>/`;
+ *     code's prefix filter and row check keep the export to that id's rows), the listing of voc-eng-workspace
+ *     under `ws/<that id>/` and (3g3-c part 4) `s3:GetObject` of its objects under `ws/<that id>/*`, with the
+ *     bucket key's decrypt;
  *   - KMS; its own invoke; the `jobs` channel's publish (processing-stack-consolidated.ts); no SSM and no Secrets
  *     Manager: a workspace's credentials are never exported.
  *
@@ -71,11 +72,12 @@ import { Construct } from 'constructs';
 import { WORKSPACE_EXPORT_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { LOG_RETENTION } from '../utils/log-retention';
+import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
-import { engineeringObjectsOf, type WorkspaceDeleteEngineering } from './workspace-delete-worker';
+import { engineeringObjectsOf, type WorkspaceDeleteEngineering } from './workspace-delete-engineering';
 
 /** Path-style handler: the bundle keeps `jobs/workspace_export/` with `shared/` beside `jobs/`. */
 const EXPORT_HANDLER = 'jobs/workspace_export/handler.lambda_handler';
@@ -191,9 +193,14 @@ export interface WorkspaceExportWorkerProps {
  * reach too: only the code holds it to the id's rows, its filter on `WS#{ws}#` and its row check (lambda/shared/
  * ws_repo.py `WorkspaceTable.scan`, which refuses any other row), run for the engineering scope's own workspace alone
  * (no credential is kept there: the connections' secrets are in SSM, which the job never reads). And the listing of
- * voc-eng-workspace under `ws/<that id>/` (`s3:prefix`), its keys and sizes only: no object is read yet.
+ * voc-eng-workspace under `ws/<that id>/` (`s3:prefix`) and (3g3-c part 4) `s3:GetObject` of its objects there, under
+ * `ws/<that id>/*` only (the export copies them whole into the zip as `engineering_objects/…`), with `kms:Decrypt` of
+ * the bucket's key (the stack's) conditioned on `kms:ViaService` S3 in the stack's region: read-only, no write, tag or
+ * delete. (The role's grant on the stack's key for the tables, `kmsKey.grantEncryptDecrypt`, predates this and is not
+ * conditioned; this statement is the one the copy is written against.)
  */
-function grantEngineeringReads(role: iam.Role, { table, bucket, workspace }: WorkspaceDeleteEngineering): void {
+function grantEngineeringReads(role: iam.Role, { table, bucket, workspace }: WorkspaceDeleteEngineering,
+  kmsKey: kms.IKey): void {
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'ScanEngineeringScope',
     actions: ['dynamodb:Scan'],
@@ -205,6 +212,28 @@ function grantEngineeringReads(role: iam.Role, { table, bucket, workspace }: Wor
     resources: [bucket.bucketArn],
     conditions: { StringLike: { 's3:prefix': [engineeringObjectsOf(workspace)] } },
   }));
+  const objects = bucket.arnForObjects(engineeringObjectsOf(workspace));
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'ReadEngineeringScopeObjects',
+    actions: ['s3:GetObject'],
+    resources: [objects],
+  }));
+  // The objects' key (the stack's, core-buckets.ts createEngineeringWorkspaceBucket): the statement the copy is
+  // written against, decrypt through S3 in this region. It restricts nothing on its own: the role's older
+  // `kmsKey.grantEncryptDecrypt` on the same key is not conditioned (see the docblock above).
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'DecryptEngineeringScopeObjects',
+    actions: ['kms:Decrypt'],
+    resources: [(bucket.encryptionKey ?? kmsKey).keyArn],
+    conditions: { StringEquals: { 'kms:ViaService': `s3.${cdk.Stack.of(role).region}.amazonaws.com` } },
+  }));
+  acknowledgeNag(role, [{
+    id: 'AwsSolutions-IAM5',
+    reason: 'The engineering scope\'s workspace export copies that one workspace\'s engineering objects (every current '
+      + 'object under ws/{id}/ of the engineering workspace bucket, the one id -c engineeringWorkspace names); '
+      + 'GetObject only, no write, tag or delete',
+    findings: [resourceFinding(objects)],
+  }]);
 }
 
 /**
@@ -348,7 +377,7 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
     actions: ['s3:GetObject'],
     resources: [rawDataBucket.arnForObjects(WORKSPACE_OBJECTS_PREFIX)],
   }));
-  if (props.engineering !== undefined) grantEngineeringReads(role, props.engineering);
+  if (props.engineering !== undefined) grantEngineeringReads(role, props.engineering, kmsKey);
   // Encrypt for the zip and its work objects; decrypt for those and for the workspace's objects (SSE-KMS, through S3).
   kmsKey.grantEncryptDecrypt(role);
   // The hand-over before the 15-minute ceiling, by name (a GetAtt from its own role would be a cycle).

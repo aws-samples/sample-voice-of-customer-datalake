@@ -21,9 +21,12 @@ import {
 import { WORKSPACE_HARD_DELETE_CONTEXT, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { PROCESSOR_DROP_COUNT_ATTRIBUTES } from './processing-roles';
 import {
+  engineeringAgentPartitionsOf, engineeringObjectsOf, engineeringPartitionsOf,
+} from './workspace-delete-engineering';
+import {
   AGENT_PARTITIONS, CONTROL_ROW_DELETES, CONVERSATION_PARTITIONS, DELETE_AUDIT_PARTITION, DELETE_JOB_PARTITION,
-  engineeringObjectsOf, engineeringPartitionsOf, MEMORY_PARTITIONS, PROJECT_CLAIM_PARTITIONS,
-  PARTICIPANT_PARTITIONS, PARTICIPANT_TOKEN_PARTITIONS, PROJECTS_TABLE_PARTITIONS, REVIEW_LINK_REGISTRY, REVIEW_LINK_ROUTE_PARTITIONS, REVIEW_LINK_ROWS,
+  MEMORY_PARTITIONS, PROJECT_CLAIM_PARTITIONS, PARTICIPANT_PARTITIONS, PARTICIPANT_TOKEN_PARTITIONS,
+  PROJECTS_TABLE_PARTITIONS, REVIEW_LINK_REGISTRY, REVIEW_LINK_ROUTE_PARTITIONS, REVIEW_LINK_ROWS,
   TOMBSTONE_PARTITIONS, VOICE_SESSION_PARTITIONS,
   WORKSPACE_DELETE_MAX_EVENT_AGE_MINUTES, WORKSPACE_DELETE_RESERVED_CONCURRENCY,
 } from './workspace-delete-worker';
@@ -203,9 +206,9 @@ describe('the voc-workspace-delete job', () => {
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('participant_settings');
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('category_access');
     expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'aggregates', 'controlRows', 'conversations',
-      'credentials', 'docshares', 'engineering', 'exportJobs', 'featureRequests', 'feedback', 'importObjects', 'memory',
-      'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'projects', 'radar', 'tombstones',
-      'watermarks']);
+      'credentials', 'docshares', 'engineering', 'engineeringAgents', 'exportJobs', 'featureRequests', 'feedback',
+      'importObjects', 'memory', 'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'projects',
+      'radar', 'tombstones', 'watermarks']);
   });
 
   it('voc-agents: BatchWriteItem and a keys-only Query of one workspace\'s registry and the partitions it names', () => {
@@ -386,10 +389,13 @@ describe('the voc-workspace-delete job', () => {
   });
 
   it('SSM: lists one workspace\'s credentials path and deletes its parameters, with no decrypt through SSM', () => {
+    // By action, not by place: the role's deletes come first (workspace-delete-worker.ts `deletesFirst`, 3g3-c part 4).
     const ssm = allowed().filter((s) => s.actions.some((action) => action.startsWith('ssm:')));
-    expect(ssm.map((s) => s.actions)).toStrictEqual([['ssm:GetParametersByPath'], ['ssm:DeleteParameters']]);
-    expect(ssm[0]?.resource).toContain(`voc/ws/${ONE}/credentials"`);
-    expect(ssm[1]?.resource).toContain(`voc/ws/${ONE}/credentials/*"`);
+    expect(ssm.map((s) => s.actions).sort((a, b) => byCodeUnit(a.join(), b.join())))
+      .toStrictEqual([['ssm:DeleteParameters'], ['ssm:GetParametersByPath']]);
+    const of = (action: string) => ssm.find((s) => s.actions.includes(action))?.resource;
+    expect(of('ssm:GetParametersByPath')).toContain(`voc/ws/${ONE}/credentials"`);
+    expect(of('ssm:DeleteParameters')).toContain(`voc/ws/${ONE}/credentials/*"`);
     const viaSsm = allowed().filter((s) => JSON.stringify(s.condition ?? {}).includes('"ssm.'));
     expect(viaSsm).toStrictEqual([]);
   });
@@ -442,6 +448,10 @@ function engineeringReach(template: Template) {
         paths: [...JSON.stringify(statement.Resource).matchAll(/"\/([^"]*)"/g)].map((match) => match[1]),
         condition: statement.Condition })),
     scans: all.filter((statement) => [...statementActions(statement)].some((action) => /Scan/.test(action))),
+    /** Every Allow of the role, `{actions, resource, condition}` (3g3-c part 4: voc-agents' and SSM's read here). */
+    allows: all.filter((statement) => (statement.Effect ?? 'Allow') === 'Allow')
+      .map((statement) => ({ actions: [...statementActions(statement)].sort(byCodeUnit),
+        resource: JSON.stringify(statement.Resource), condition: statement.Condition })),
   };
 }
 
@@ -461,6 +471,14 @@ describe('the voc-workspace-delete job with the engineering agents but no -c eng
     const { reaching, scans } = engineeringReach(agentsOnly);
     expect(reaching).toStrictEqual([]);
     expect(scans).toStrictEqual([]);
+  });
+
+  it('(3g3-c part 4) reaches no engineering family of voc-agents and no engineering parameter', () => {
+    const variables = findWorkerFunction(agentsOnly, 'voc-workspace-delete-').Environment.Variables;
+    expect(variables).not.toHaveProperty('ENGINEERING_PARAMETER_PREFIX');
+    expect(variables).not.toHaveProperty('ENGINEERING_TOKEN_PARAMETER_PREFIX');
+    expect(JSON.stringify(engineeringReach(agentsOnly).allows))
+      .not.toMatch(/CONNECTIONS#|ISSUE_RUN#|ISSUE_TRIAGE#|voc\/engineering/);
   });
 });
 
@@ -505,5 +523,41 @@ describe('the voc-workspace-delete job with the engineering agents and -c engine
   it('holds no Scan but the one keys-only Scan of voc-engineering', () => {
     expect(engineeringReach(engineering).scans.map((statement) => JSON.stringify(statement.Resource))).toStrictEqual(
       [expect.stringMatching(/Engineering/)]);
+  });
+
+  // 3g3-c part 4: the `engineering_agents` sweep.
+  it('is told the engineering parameters\' two paths', () => {
+    const variables = findWorkerFunction(engineering, 'voc-workspace-delete-').Environment.Variables;
+    expect([variables.ENGINEERING_PARAMETER_PREFIX, variables.ENGINEERING_TOKEN_PARAMETER_PREFIX])
+      .toStrictEqual(['/voc/engineering/', '/voc/engineering-token/']);
+  });
+
+  it('voc-agents: a keys-only Query and DeleteItem of the scope\'s id\'s engineering families only', () => {
+    const families = [`CONNECTIONS#${SCOPE_ID}`, `CONNECTIONS#${SCOPE_ID}#CI#*`, `CONNECTIONS#${SCOPE_ID}#SETUP`,
+      `ISSUE_RUN#${SCOPE_ID}`, `ISSUE_TRIAGE#${SCOPE_ID}`];
+    expect(engineeringAgentPartitionsOf(SCOPE_ID)).toStrictEqual(families);
+    const onAgents = engineeringReach(engineering).allows
+      .filter((s) => s.resource.includes('Agents') && JSON.stringify(s.condition ?? {}).includes('CONNECTIONS#'));
+    // The keys-only Query also reads the `default` originals' connections (never deleted: no DeleteItem there), to
+    // keep the parameters they name.
+    expect(sorted(onAgents.map(({ actions, condition }) => ({ actions, condition })))).toStrictEqual(sorted([
+      { actions: ['dynamodb:DeleteItem'], condition: keys(families) },
+      { actions: ['dynamodb:Query'], condition: keysOnly([...families, 'CONNECTIONS#default']) },
+    ]));
+    expect(JSON.stringify(onAgents)).not.toContain(ONE);
+  });
+
+  it('SSM: DeleteParameters alone on the engineering parameters\' two paths, never a read or a listing', () => {
+    const ssm = engineeringReach(engineering).allows
+      .filter((s) => s.actions.some((action) => action.startsWith('ssm:')));
+    const engineeringPaths = ssm.filter((s) => s.resource.includes('voc/engineering'));
+    expect(engineeringPaths.map((s) => s.actions)).toStrictEqual([['ssm:DeleteParameters']]);
+    expect(['parameter/voc/engineering/*', 'parameter/voc/engineering-token/*']
+      .filter((path) => !(engineeringPaths[0]?.resource ?? '').includes(path))).toStrictEqual([]);
+    // No read of either path: no GetParameter(s) at all, and the one listing (the workspace credentials') covers
+    // neither.
+    expect(ssm.flatMap((s) => s.actions).filter((action) => /^ssm:GetParameters?$/.test(action))).toStrictEqual([]);
+    const listings = ssm.filter((s) => s.actions.includes('ssm:GetParametersByPath'));
+    expect(listings.filter((s) => /voc\/engineering|parameter\/\*|"\*"/.test(s.resource))).toStrictEqual([]);
   });
 });
