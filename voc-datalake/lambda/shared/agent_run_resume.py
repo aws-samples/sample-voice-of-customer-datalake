@@ -39,6 +39,12 @@ _DECIDED_VERBS: Final = {
     decisions.DECISION_ACCEPT: 'accept and continue',
     decisions.DECISION_ANOTHER_ROUND: 'one more round',
 }
+#: How a decision's journal line begins, naming its maker (``{}``, their username): a stop's, then the others'
+#: (``decided_summary``). An erasure by email names "Team member" there instead (7.498.00,
+#: jobs/retention/person_fields.py), the rest of the line kept.
+CLOSED_BY_LEAD: Final = 'Closed by {}: '
+DECIDED_LEAD: Final = '{} decided: '
+DECIDED_LEADS: Final = (CLOSED_BY_LEAD, DECIDED_LEAD)
 
 
 class ResumeRefused(Exception):
@@ -58,8 +64,8 @@ def decided_summary(record: Mapping[str, Any]) -> str:
     note, username = record.get('note'), record.get('by_username') or 'An admin'
     if record['decision'] == decisions.DECISION_STOP:
         text = note or 'no further action'
-        return f"Closed by {username}: {text}{'' if text.endswith(('.', '!', '?')) else '.'}"
-    base = f"{username} decided: {_DECIDED_VERBS[record['decision']]}"
+        return f"{CLOSED_BY_LEAD.format(username)}{text}{'' if text.endswith(('.', '!', '?')) else '.'}"
+    base = f"{DECIDED_LEAD.format(username)}{_DECIDED_VERBS[record['decision']]}"
     return f'{base} — {note}' if note else base
 
 

@@ -818,12 +818,60 @@ How it works:
   stale `owner_username` of the person beside another person's `owner_sub` is only removed (that agent runs as its
   owner). The administrator who turns such an agent on again becomes its owner, as an engineering agent takes the
   administrator who enables it; until then no run of it starts (Run now and a decided run's resume answer 409
-  `OWNER_FIRST`, and every start takes the run lock only while the agent has an owner). Not reached yet: a run
-  already under way when the erasure lands (a plain run's next steps act as no one; an engineering run keeps the
-  person as its `actor` until it ends), plan mode's `approver_sub` / `approver_username` and its
-  `PLANS#{sub}` / `PLANCAP#{sub}` rows, and the run journal's free text ("Closed by <username>"). Cost: one paged Query
-  of each agent's and workflow's partition per listed scope, billed on each row's whole size (a run's row carries its
-  context).
+  `OWNER_FIRST`, and every start takes the run lock only while the agent has an owner). Since 7.498.00 a decided
+  run's journal too (`RUN#{run}` / `EVT#…`, a workspace's `WS#{ws}#RUN#{run}`, the migration's copies among them): a
+  run whose row carries a `decision` has its journal read, a page a step, for each event's keys, `kind` and `summary`
+  only, and a `decision` line that begins with the person's username ("Closed by <username>: …", "<username>
+  decided: …") names "Team member" there instead, the rest of the line kept, counted in `agent_people_fields_cleared`
+  (matched by the username alone: the line holds no `sub`). Not reached: a run already under way when the erasure
+  lands (a plain run's next steps act as no one; an engineering run keeps the person as its `actor` until it ends:
+  the engineering runs' actors below), and a journal's other free text. Cost: one paged Query of each agent's and workflow's partition per listed scope,
+  billed on each row's whole size (a run's row carries its context), and of each decided run's journal.
+- **Plan mode's approvers** (since 7.498.00, VBF-2; `lambda/jobs/retention/person_walks.py`). In the deployment's own
+  scope (a plan's keys carry no workspace, so a workspace's own erasure does not reach them), for each of the
+  person's subs: the plans listed by `PLANS#{sub}` on voc-agents' listing index lose `approver_sub`,
+  `approver_username` and that listing key in one update while `approver_sub` is still the sub (each plan counted once
+  in `agent_people_fields_cleared`); the plan, its steps and its journal stay, off the person's list. An active plan
+  stops at its next step (the conductor refuses a plan with no approver). Not reached: their cap row `PLANCAP#{sub}`
+  (the sub in its key and a count of active plans), left as it is: the person may approve again, and plan mode's take
+  and release of a slot need the row to stay (a row removed under a held slot would leave the count wrong for good), a
+  follow-up; a plan the person took off their list ("Delete" on the Agents page removes its listing key, and no other
+  index names it), which keeps its approver and `hidden_by`; and a plan's goal and steps, the person's own words.
+- **The personas' copiers** (since 7.498.00, VBF-2; `person_walks.py`). In each scope the walk reaches (the
+  deployment's and every listed workspace's, or a workspace's own job's), every persona of every project its registry
+  lists (a deleted project's too) and of its persona library is read for its keys and `copied_from.copied_by` only, a
+  page a step; a `copied_by` that is the person's `sub` is REMOVEd while it still is, the rest of `copied_from` kept
+  (where and when the copy came from). The job counts `persona_copiers_cleared`. Run again every erasure by email
+  finished or under way before 7.498.00 to reach these fields. Cost: one paged Query of each project's personas per
+  scope.
+- **The engineering runs' actors** (since 7.499.00, with `-c engineeringAgents=true`; the owner's decision of
+  2026-12-08; `lambda/jobs/retention/engineering_actors.py`, after the plans, in the `board_ballots` phase). In the
+  deployment's own erasure, every engineering scope's runs (`default`, then the default workspace's id once
+  `ENGINEERING_WORKSPACE` names it), found by the months' runs lists as the lineage pass finds them: each run's `META`
+  is read for its `status`, `started_by`, `stop_requested_by` and `parent.by` (a child run's restarter), then, an ended
+  run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#` and `REACTIONS_ASK`
+  rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`, `lease_agent` and `by` only (never its
+  conversation, records or spend rows). Each of those values that is one of the person's subs becomes the erased marker
+  `erased:person` (`human:erased:person` where the board writes `human:<sub>`), in an update held to the value read, a
+  child run's runs list row's `parent.by` with its META's; the statuses, times, order and every other actor stay: the
+  run's history still says that a person started it, sent a signal, took a task, restarted or stopped it, and when,
+  never who (D5's exception over D4's history for the person's id only). The marker is no person's subject (the
+  broker's dial reads it as Human-driven, without a read). The job counts `engineering_actors_cleared`. Run again every
+  erasure by email finished before 7.499.00.
+  A run still under way is left as it is, every row of it, and counted in `engineering_runs_under_way` when it
+  names the person (the runtime still reads its starter and its Stop's asker): since 7.500.00 its META and walked rows
+  are read, never written, until one names them, so another person's live run is not counted. Not counted (7.500.00):
+  a live run read clean on which the person then acts on rows the walk has passed, before the job ends (as a run they
+  start after the walk has passed its month), and one naming them only in `MSG#` or `REACTIONS#` rows. How long a run stays under way has no bound of its own: it waits at a
+  person's decision point (a spent budget, a coordinator that did not launch, a failed checkout, a flow step) until
+  someone decides, and 30 days after its start it is held at the `thirty_days` point, which only a Stop ends. While
+  `engineering_runs_under_way` is above 0 the erasure is not complete for that person: the job's row says
+  `board_ballots_complete: false` (the phase's flag, which already covers the people fields its walk reaches), so the
+  erasure panel asks for the erasure again, and the job's details show the count. Stop or let those runs end (the run
+  monitor's Stop ends a run at any decision point), then run the erasure again; its row then says
+  `board_ballots_complete: true`. Not reached: a run started before the runs list (7.47.00 to 7.50.00), the person's
+  messages in a run's conversation (`MSG#`) and a reactions read's `asked_by` (`REACTIONS#`). Cost: per listed run, one
+  Query of its `META` and at least one of each of the seven prefixes, billed on each row's whole size.
 - **The email inbox's sender rows** (since 7.473.00; `lambda/jobs/retention/email_senders.py`, the `email_senders`
   phase, after the participants). The inbox counts each authenticated sender per UTC day in voc-watermarks, keyed on a
   hash of the address (docs/email-intake.md#erasure-of-the-state-rows). An erasure by email without a source reads the
@@ -1011,7 +1059,8 @@ inline policy):
 | Aggregates table | `GetItem`, `PutItem` (also each tombstone), `UpdateItem`, `Query`, `BatchGetItem` (the lineage pass's tombstone lookups); since 7.98.00 (3g-pin) the same `Query` reads the pin forms (`FEEDBACK_FORM`, keys only) and each form's pins (`PINS#*`, a workspace's `WS#<ws>#…` copies), and the same `UpdateItem` rewrites a pin's `replies`: no new grant, and no Scan or delete of a pin (`retention-policy-evaluation.test.ts`); `DeleteItem` in the test responses' partitions only (`dynamodb:LeadingKeys` `FEEDBACK_FORM_TEST` and one workspace id's `WS#<ws>#FEEDBACK_FORM_TEST`: the forms' test responses, which those partitions hold alone) and (since 7.170.00) in the prioritization boards' partitions (`PRIORITIZATION` and one workspace id's `WS#<ws>#PRIORITIZATION`: the erased person's ballots; the `lineage_ack` and `updated_by` updates and the job's `AUDIT#tombstone#prioritization` records are the table's `UpdateItem` and `PutItem` above; IAM cannot pin the sort key, so the delete reaches any row of a board: the code deletes the erased person's ballots only, each conditioned only on still existing), and (since 7.473.00) in one workspace id's watermark directory (`WS#<ws>#WATERMARK_KEYS`: each erased sender row's directory row; IAM cannot pin the sort key, so the delete reaches every plugin's directory rows of that workspace: the code deletes the erased address's `email_intake#sender#…` keys only, TENETS.md tenet 6's gaps), no other delete: never a form's definition, revision or funnel row (`FEEDBACK_FORM`) |
 | Watermarks table (since 7.473.00) | `DeleteItem` alone, in the role's own policy, pinned by `dynamodb:LeadingKeys` to the email inbox's sender rows (`email_intake#sender#*` and one workspace id's `WS#ws_<26 ?>#email_intake#sender#*`): an erasure by email deletes the address's per-sender counters of the last six days by their exact keys (`lambda/jobs/retention/email_senders.py`). No GetItem, Query, Scan or write; IAM reaches every sender's row there, `domain:` buckets included, and the code deletes only the erased address's keys (TENETS.md tenet 6's gaps); `EMAIL_SENDERS_TABLE` |
 | User pool (since 7.170.00 in every build, in `RetentionReadsPolicy`; before it, with the engineering agents only) | `cognito-idp:AdminGetUser`: one account by the erased address, at most two calls (as typed, then lower-cased; the prioritization ballots' person, and the agents' memory's), never a listing. IAM cannot hold it to the erased address: only the code does |
-| Agents and engineering tables (since 7.84.00, with `-c engineeringAgents=true` only; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#default`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#default#RUNLIST#*` and `WS#default#RUN#*`, `UpdateItem` of `WS#default#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person), `PutItem` (of a confirmation row's attributes) and `DeleteItem` in `WS#default#AMEM#*`; `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard) |
-| Agents table, every build (since 7.451.00, VBF-2 part b1, in `RetentionPeopleFieldsPolicy`) | `Query` of the listing index's `AGENTS`, `WORKFLOWS` and one workspace id's `WS#ws_<26 ?>#AGENTS` / `#WORKFLOWS` partitions, of `agent_id`, `workflow_id` and the keys only; `Query` of `AGENT#*`, `WORKFLOW#*` and their `WS#ws_<26 ?>#…` forms, of the keys and the people fields only (`created_by`, `updated_by`, `paused_by`, `by`, `username`, `requested_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`, and a run's `decision`; `SPECIFIC_ATTRIBUTES` required), and `UpdateItem` there touching those only, asking for no returned values |
+| Agents and engineering tables (since 7.84.00, with `-c engineeringAgents=true` only; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#default`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#default#RUNLIST#*` and `WS#default#RUN#*`, `UpdateItem` of `WS#default#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person), `PutItem` (of a confirmation row's attributes) and `DeleteItem` in `WS#default#AMEM#*`; `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard). Since 7.499.00 (the runs' actors, `engineering_actors.py`): `Query` of `WS#default#RUNLIST#*` and `WS#default#RUN#*` of `pk`, `sk`, `status`, `started_by`, `stop_requested_by`, `parent`, `actor`, `posted_by`, `updated_by`, `lease_agent`, `by` only, `SPECIFIC_ATTRIBUTES`, and `UpdateItem` of the same partitions of those but `status` (a child run's list row's `parent.by` among them), asking for no returned values (IAM cannot pin the sort key or the value: the code sets only the person's sub, to the marker, on an ended run; TENETS.md tenet 6's gaps) |
+| Agents table, every build (since 7.451.00, VBF-2 part b1, in `RetentionPeopleFieldsPolicy`) | `Query` of the listing index's `AGENTS`, `WORKFLOWS` and one workspace id's `WS#ws_<26 ?>#AGENTS` / `#WORKFLOWS` partitions, of `agent_id`, `workflow_id` and the keys only; `Query` of `AGENT#*`, `WORKFLOW#*` and their `WS#ws_<26 ?>#…` forms, of the keys and the people fields only (`created_by`, `updated_by`, `paused_by`, `by`, `username`, `requested_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`, and a run's `decision`; `SPECIFIC_ATTRIBUTES` required), and `UpdateItem` there touching those only, asking for no returned values. Since 7.498.00: the listing `Query` also of `PLANS#*` (the person's plans, keys only); `Query` of `RUN#*` and `WS#ws_<26 ?>#RUN#*` of `pk`, `sk`, `kind` and `summary` only (`SPECIFIC_ATTRIBUTES` required) and `UpdateItem` there of `summary` only (a decided run's journal line); `UpdateItem` of `PLAN#*` touching `approver_sub`, `approver_username` and `gsi1pk` only (never the `PLANCAP#*` cap rows); each asking for no returned values. What only the code limits: IAM cannot pin the sort key (a journal partition's transcript rows, a plan's steps) or the values written |
+| Projects table, the people fields (since 7.498.00, in `RetentionPeopleFieldsPolicy`) | `UpdateItem` of the deployment's `PROJECT#*` and one workspace id's `WS#ws_<26 ?>#PROJECT#*` partitions touching `copied_from` only (a persona's copier REMOVEd), asking for no returned values; the rows are read by the projects' Queries above (`copied_from` among the deployment Query's attributes since 7.498.00). IAM cannot pin the sort key: the code writes a `PERSONA#` row's `copied_from.copied_by` only |
 | KMS | Encrypt/decrypt |
 | Lambda | Invoke itself |

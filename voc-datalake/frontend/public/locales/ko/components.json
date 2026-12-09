@@ -826,6 +826,9 @@
       "agentPeopleFields": "이 사람의 기록을 삭제한 에이전트 및 워크플로 정보: {{n, number}}",
       "agentsTurnedOff": "이 사람으로 실행되던 에이전트(관리자가 다시 켤 때까지 꺼짐): {{n, number}}",
       "emailSenderRows": "삭제한 이메일 수신함 발신자 집계: {{n, number}}",
+      "personaCopiers": "복사한 사람을 더 이상 표시하지 않는 페르소나: {{n, number}}",
+      "engineeringActors": "더 이상 그 사람을 표시하지 않는 엔지니어링 실행 기록: {{n, number}}",
+      "engineeringRunsUnderWay": "아직 진행 중이어서 그대로 둔 엔지니어링 실행(끝나면 삭제를 다시 실행하세요): {{n, number}}",
       "engineeringRows": "업데이트된 엔지니어링 실행 행: {{n, number}}",
       "unscopedRows": "워크스페이스가 없어 건너뛴 행: {{n, number}}"
     },

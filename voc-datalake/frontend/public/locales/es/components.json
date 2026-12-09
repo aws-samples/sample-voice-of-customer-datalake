@@ -857,6 +857,9 @@
       "agentPeopleFields": "Datos de agentes y flujos de trabajo que ya no nombran a la persona: {{n, number}}",
       "agentsTurnedOff": "Agentes que se ejecutaban como la persona, desactivados hasta que un administrador los vuelva a activar: {{n, number}}",
       "emailSenderRows": "Recuentos de remitentes del buzón de correo eliminados: {{n, number}}",
+      "personaCopiers": "Personas que ya no indican quién las copió: {{n, number}}",
+      "engineeringActors": "Registros de ejecuciones de ingeniería que ya no nombran a la persona: {{n, number}}",
+      "engineeringRunsUnderWay": "Ejecuciones de ingeniería dejadas como estaban porque seguían en curso (vuelve a ejecutar el borrado cuando terminen): {{n, number}}",
       "engineeringRows": "Filas de ejecuciones de ingeniería actualizadas: {{n, number}}",
       "unscopedRows": "Filas omitidas que no indican un espacio de trabajo: {{n, number}}"
     },

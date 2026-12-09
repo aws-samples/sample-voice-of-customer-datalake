@@ -81,7 +81,12 @@ A run walks its PHASES in order, each paged and time-budgeted:
    scan ``requested_by`` (``person_fields.py``, counted in ``radar_people_fields_cleared``) and (since 7.451.00) off
    the agents' and workflows' rows that record who created, saved, paused, archived or started them
    (``agent_people_fields_cleared``; voc-agents, ``AGENTS_TABLE``, in every build), and (since 7.462.00) an agent
-   that ran as them turned off and left without an owner (``agents_turned_off``);
+   that ran as them turned off and left without an owner (``agents_turned_off``), and (since 7.498.00) their name
+   off a decided run's journal lines, their sub off the personas they copied (``persona_copiers_cleared``) and, the
+   deployment's job, off the plans they approved (``person_walks.py``) and (since 7.499.00, with ``ENGINEERING_TABLE``)
+   off the ended engineering runs they started or acted on, their sub set to the erased marker
+   (``engineering_actors_cleared``; a run still under way left as it is and counted, ``engineering_runs_under_way``:
+   ``engineering_actors.py``);
 3. ``raw`` — whole-source erasure only (``whole_source_targets``): the deployment's job, every object version left
    under ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``), and, while the
    migration copies into default, under their copies ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/`` too

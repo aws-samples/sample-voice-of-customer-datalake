@@ -826,6 +826,9 @@
       "agentPeopleFields": "この人物の記録を削除したエージェントとワークフローの情報: {{n, number}}",
       "agentsTurnedOff": "この人物として実行されていたエージェント (管理者が再びオンにするまでオフ): {{n, number}}",
       "emailSenderRows": "削除したメール受信箱の送信者カウント: {{n, number}}",
+      "personaCopiers": "コピーした人物を示さなくなったペルソナ: {{n, number}}",
+      "engineeringActors": "その人物を示さなくなったエンジニアリング実行の記録: {{n, number}}",
+      "engineeringRunsUnderWay": "まだ実行中だったため変更しなかったエンジニアリング実行（終了後に消去をもう一度実行してください）: {{n, number}}",
       "engineeringRows": "更新したエンジニアリング実行の行: {{n, number}}",
       "unscopedRows": "ワークスペースを示さないためスキップした行: {{n, number}}"
     },

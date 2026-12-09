@@ -60,6 +60,10 @@ under the id and left the originals under ``default`` until its cleanup, so the 
 ``ERASURE_SCOPES`` (``default``, then the id; ``default`` alone without the setting), the claims and the runs of each in
 turn, and the grants hold both scopes' partitions.
 
+Who started or acted on a run (its ``started_by``, its ``RUNLOG#`` and board actors) is not this phase's: an erasure
+by email sets them to the erased marker on an ended run in board_ballots.py's walk, which holds the person's subs
+(engineering_actors.py, 7.499.00), reading the runs by the same month lists (``runlist_partition``, ``run_partition``).
+
 The cursor: ``{part: 'claims', start}`` then ``{part: 'runs', month, start}``, each with the ``sources`` once read
 (at most ``MAX_CARRIED_SOURCES``), so the audit rows are read once per job, not once per invocation, and, past the
 first scope, the scope's index in ``ERASURE_SCOPES`` (``scope``: absent for the first, so a walk of ``default`` alone
@@ -115,6 +119,17 @@ def _runlist_prefix(scope: str) -> str:
 
 def _run_prefix(scope: str) -> str:
     return f'WS#{scope}#RUN#'
+
+
+def runlist_partition(scope: str, month: str) -> str:
+    """One month's runs list under ``scope`` (``WS#<scope>#RUNLIST#<yyyy-mm>``), as this walk and the erasure's walk of
+    the runs' actors (engineering_actors.py, 7.499.00) read it."""
+    return f'{_runlist_prefix(scope)}{month}'
+
+
+def run_partition(scope: str, run_id: str) -> str:
+    """A run's own partition under ``scope`` (``WS#<scope>#RUN#<run>``: its META, history, board, conversation)."""
+    return f'{_run_prefix(scope)}{run_id}'
 #: The first month a runs list was written in (7.51.00).
 FIRST_MONTH: Final = '2026-11'
 #: What the reads project and the updates name, the key included (the IAM statements' ``dynamodb:Attributes``, held
@@ -129,7 +144,7 @@ MAX_AUDIT_ROWS: Final = 100_000
 _META: Final = 'META'
 _MONTH: Final = re.compile(r'\A(\d{4})-(0[1-9]|1[0-2])\Z')
 #: A run id (a ULID, engineering/runtime/interface.py ``check_run_id``).
-_RUN_ID: Final = re.compile(r'\A[0-9A-HJKMNP-TV-Z]{26}\Z')
+RUN_ID: Final = re.compile(r'\A[0-9A-HJKMNP-TV-Z]{26}\Z')
 _BAD_CURSOR: Final = 'a carried engineering lineage cursor is not one'
 
 
@@ -176,7 +191,8 @@ def _checked_sources(carried: object) -> list[str]:
     return workspaces.checked_strings(carried, cap=MAX_CARRIED_SOURCES, pattern=_SOURCE, error=_BAD_CURSOR)
 
 
-def _next_month(month: str) -> str:
+def next_month(month: str) -> str:
+    """The month after ``month`` (``yyyy-mm``)."""
     year, number = (int(part) for part in month.split('-'))
     return f'{year + number // 12:04d}-{number % 12 + 1:02d}'
 
@@ -188,9 +204,10 @@ def _checked_scope(value: object) -> int:
     return value
 
 
-def _checked_month(value: object) -> str:
+def checked_month(value: object, error: str = _BAD_CURSOR) -> str:
+    """A carried month (``yyyy-mm``, not before ``FIRST_MONTH``); ValueError(``error``) otherwise."""
     if not isinstance(value, str) or not _MONTH.fullmatch(value) or value < FIRST_MONTH:
-        raise ValueError(_BAD_CURSOR)
+        raise ValueError(error)
     return value
 
 
@@ -244,13 +261,13 @@ class EngineeringLineage:
                 'part': 'runs', 'month': FIRST_MONTH, 'start': None}
         if here.get('part') != 'runs':
             raise ValueError(_BAD_CURSOR)
-        month, last = _checked_month(here.get('month')), max(FIRST_MONTH, self._clock().strftime('%Y-%m'))
+        month, last = checked_month(here.get('month')), max(FIRST_MONTH, self._clock().strftime('%Y-%m'))
         if month > last:
             return None
         following = self._runs_page(scope, month, checked_key(here.get('start')))
         if following:
             return {**here, 'start': following}
-        return None if month == last else {'part': 'runs', 'month': _next_month(month), 'start': None}
+        return None if month == last else {'part': 'runs', 'month': next_month(month), 'start': None}
 
     # ── Reads ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -293,13 +310,13 @@ class EngineeringLineage:
     def _runs_page(self, scope: str, month: str, start: Mapping[str, Any] | None) -> dict[str, Any] | None:
         """One page of a month's runs list of ``scope``, each listed run's ``META`` read and marked; the next page's
         key."""
-        listed, following = self._page(self._engineering, f'{_runlist_prefix(scope)}{month}', start, ('pk', 'sk'))
+        listed, following = self._page(self._engineering, runlist_partition(scope, month), start, ('pk', 'sk'))
         metas = []
         for row in listed:
             run_id = str(row.get('sk', '')).rsplit('#', 1)[-1]
-            if not _RUN_ID.fullmatch(run_id):
+            if not RUN_ID.fullmatch(run_id):
                 continue   # a list row that names no run (none is written so): nothing to read
-            found, _ = self._page(self._engineering, f'{_run_prefix(scope)}{run_id}', None, RUN_ATTRIBUTES,
+            found, _ = self._page(self._engineering, run_partition(scope, run_id), None, RUN_ATTRIBUTES,
                                   sort_key=_META)
             metas.extend((run_id, meta) for meta in found if _ids_of(meta) is not None)
         erased = self._erased([one for _run_id, meta in metas for one in _ids_of(meta) or []])

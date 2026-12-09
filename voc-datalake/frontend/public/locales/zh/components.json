@@ -826,6 +826,9 @@
       "agentPeopleFields": "已删除此人记录的代理和工作流信息：{{n, number}}",
       "agentsTurnedOff": "以此人身份运行的代理，已关闭，直到管理员重新开启：{{n, number}}",
       "emailSenderRows": "已删除的电子邮件收件箱发件人计数：{{n, number}}",
+      "personaCopiers": "不再显示复制者的角色：{{n, number}}",
+      "engineeringActors": "不再显示此人的工程运行记录：{{n, number}}",
+      "engineeringRunsUnderWay": "因仍在进行而保持原样的工程运行（结束后请再次执行删除）：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
       "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}"
     },

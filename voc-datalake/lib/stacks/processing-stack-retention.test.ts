@@ -315,7 +315,9 @@ describe('voc-retention worker', () => {
         's3_raw_key', 'content_type', 'status', 's3_extracted_key', 'filename', ...PRODUCT_ERASURE_ATTRIBUTES,
         'deleted_at', 'deletion_started_at',
         'completed_at', 'release', 'links_found', 'series_found', 'projects_found', 'input_feedback_ids', 'evidence_feedback_ids',
-        'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by'] },
+        'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
+        // (7.498.00) a copied persona's provenance, for its copier (lambda/jobs/retention/person_walks.py).
+        'copied_from'] },
       // A Query naming no attribute would pass ForAllValues and read whole rows: SPECIFIC_ATTRIBUTES is required.
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     }));
@@ -328,10 +330,11 @@ describe('voc-retention worker', () => {
     // The scheduled jobs' run-row puts carry it too, one each (3h-M1 item 6: scheduled-run-records.test.ts), each
     // naming their partition once: left out, the stack's other ones are this worker's eight.
     const runRecords = policy.split('"MIGRATION#job_runs"').length - 1;
-    expect(policy.split(noReturn).length - 1 - runRecords).toBe(8);
+    // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier.)
+    expect(policy.split(noReturn).length - 1 - runRecords).toBe(11);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
-    expect(limited).toHaveLength(5);
+    expect(limited).toHaveLength(6);
   });
 
   it('erases participants with exactly the participant erasure\'s calls, each pinned to its partitions (7.72.00)', () => {
@@ -519,7 +522,9 @@ describe('voc-retention worker', () => {
   it('updates projects in two statements, each on the deployment\'s and one workspace\'s partitions of its rows only', () => {
     const updates = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Projects')
       && s.actions.includes('dynamodb:UpdateItem'));
-    expect(updates.map((s) => s.actions)).toStrictEqual([['dynamodb:UpdateItem'], ['dynamodb:UpdateItem']]);
+    // (7.498.00: a third, a persona's copier, pinned by retention-people-fields.test.ts.)
+    expect(updates.map((s) => s.actions)).toStrictEqual([['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'],
+      ['dynamodb:UpdateItem']]);
     const ws = `WS#ws_${'?'.repeat(26)}`;
     const json = JSON.stringify(template.toJSON());
     // 7.48.00: no lineage pass Scans, so the marks are pinned to the project partitions (no longer any partition).
@@ -570,8 +575,11 @@ describe('voc-retention worker', () => {
 
   it('reaches voc-agents in every build for the people fields only: the listing\'s ids, each partition\'s keys and people fields, and their clearing (REMOVE, or SET to "Team member") (VBF-2 part b)', () => {
     const onAgents = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Agents'));
+    // (7.498.00: then a run journal's Query and update and a plan's approver's update, pinned by
+    // retention-people-fields.test.ts.)
     expect(onAgents.map((s) => [...s.actions].join(','))).toStrictEqual(
-      ['dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem']);
+      ['dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:Query', 'dynamodb:UpdateItem',
+        'dynamodb:UpdateItem']);
     const json = JSON.stringify(template.toJSON());
     const people = '["pk","sk","created_by","updated_by","paused_by","by","username","requested_by",'
       + '"updated_by_username","archived_by","saved_by","saved_by_username","decision","migration_paused",'
@@ -585,7 +593,7 @@ describe('voc-retention worker', () => {
       + `"ForAllValues:StringEquals":{"dynamodb:Attributes":${people},"paused","paused_at"]},`
       + '"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]}');
     expect(json).toContain('"dynamodb:LeadingKeys":["AGENTS","WORKFLOWS","WS#ws_??????????????????????????#AGENTS",'
-      + '"WS#ws_??????????????????????????#WORKFLOWS"]},"ForAllValues:StringEquals":{"dynamodb:Attributes":'
+      + '"WS#ws_??????????????????????????#WORKFLOWS","PLANS#*"]},"ForAllValues:StringEquals":{"dynamodb:Attributes":'
       + '["agent_id","workflow_id","pk","sk","gsi1pk","gsi1sk"]}');
   });
 
@@ -649,8 +657,10 @@ describe('voc-retention with -c engineeringAgents=true (7.84.00, projects 3g3-b)
   });
 
   it('reaches voc-agents\' issue claims only: their Query and an update of feedback_id and the mark (beside the people fields\' three, VBF-2 part b)', () => {
+    // (7.498.00: and the people fields' journal Query and two updates.)
     expect(on('Agents').map((s) => s.actions.join(',')).sort(byCodeUnit)).toStrictEqual(['dynamodb:Query',
-      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
+      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem',
+      'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     const json = JSON.stringify(engineering.toJSON());
     const attributes = { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'feedback_id',
       'engineering_run_id', 'erased_evidence'] } };
@@ -667,9 +677,11 @@ describe('voc-retention with -c engineeringAgents=true (7.84.00, projects 3g3-b)
 
   it('erases the agents\' memory in its own partitions only: Query, the person\'s attributes, puts and deletes', () => {
     const byStatement = (a: unknown, b: unknown) => byCodeUnit(JSON.stringify(a), JSON.stringify(b));
+    // (7.499.00: and the runs' actors' Query and update, retention-engineering-actors.test.ts.)
     expect(on('Engineering').filter((s) => !s.resource.includes('Agents')).map((s) => [...s.actions].sort(byCodeUnit))
-      .sort(byStatement)).toStrictEqual([['dynamodb:Query'], ['dynamodb:Query'], ['dynamodb:UpdateItem'],
-      ['dynamodb:UpdateItem'], ['dynamodb:PutItem'], ['dynamodb:PutItem'], ['dynamodb:DeleteItem']].sort(byStatement));
+      .sort(byStatement)).toStrictEqual([['dynamodb:Query'], ['dynamodb:Query'], ['dynamodb:Query'],
+      ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:PutItem'],
+      ['dynamodb:PutItem'], ['dynamodb:DeleteItem']].sort(byStatement));
   });
 
   it('pins the memory erasure\'s statements to its partitions and attributes', () => {

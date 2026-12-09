@@ -113416,6 +113416,177 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.498.00",
+      "aliases": [
+        "7.498.0"
+      ],
+      "title": "The D5 bug rows, part 2: an erasure by email takes the person off the last fields TENETS.md D5 named as not stripped that an address leads to: a copied persona's copier, plan mode's approver, and a d…",
+      "source": {
+        "changelog": "7.498.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestTheDeploymentsErasure::test_the_person_s_copies_no_longer_name_them_the_rest_kept",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "158cdb6e0dcfe8f52eda6c5e7928d6431ee8da49502313c042e150b267c6893a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_plan_approver_erasure.py::TestThePersonsPlans::test_each_loses_its_approver_and_listing_key_the_cap_row_left",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d55c5202b09d6f944fb74dacd8714b51967138702097e16660b238e7cb6a5407",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_run_journal_erasure.py::TestTheDeploymentsErasure::test_the_person_s_decision_line_names_team_member_the_rest_kept",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "59a9096e562932b793abcd9a556a25b641952a3ae6c79ea9d3f3751d7d9edab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "158cdb6e0dcfe8f52eda6c5e7928d6431ee8da49502313c042e150b267c6893a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.499.00",
+      "aliases": [
+        "7.499.0"
+      ],
+      "title": "The D5 bug rows, part 3 (the owner's decision of 2026-12-08, option C): an erasure by email de-identifies the ended engineering runs the person started or acted on, the person's id only.",
+      "source": {
+        "changelog": "7.499.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestAnEndedRunThePersonActedOn::test_every_place_naming_them_names_the_marker_and_nothing_else_moves",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25ac81192868a0cc18e4aaef432332d4002f5a805d1c0f78174e082d9406febf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestARunUnderWay::test_is_left_as_it_is_and_counted",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25ac81192868a0cc18e4aaef432332d4002f5a805d1c0f78174e082d9406febf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestARunUnderWay::test_once_it_ends_a_rerun_reaches_it",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25ac81192868a0cc18e4aaef432332d4002f5a805d1c0f78174e082d9406febf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestAnEndedRunThePersonActedOn::test_a_run_of_a_later_month_is_reached_too",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25ac81192868a0cc18e4aaef432332d4002f5a805d1c0f78174e082d9406febf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py::test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08df678443f0b9578b8c8d55ca5feaaa344a03aedc2283607c0c434d5eeba88b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.500.00",
+      "aliases": [
+        "7.500.0"
+      ],
+      "title": "7.499.00's follow-up (its final review's): an erasure by email waits only for the live engineering runs that name the person.",
+      "source": {
+        "changelog": "7.500.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestAnotherPersonsRunUnderWay::test_is_not_counted_and_the_job_is_complete",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5884a894d8c048df7b0d00c079a516c30188b9fc2ad1ca4d8bf2c88d12fd99c2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestTheCursor::test_a_run_under_way_read_one_row_a_page_resumes_and_counts_once",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5884a894d8c048df7b0d00c079a516c30188b9fc2ad1ca4d8bf2c88d12fd99c2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestTheCursor::test_a_carried_live_part_steps",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5884a894d8c048df7b0d00c079a516c30188b9fc2ad1ca4d8bf2c88d12fd99c2",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

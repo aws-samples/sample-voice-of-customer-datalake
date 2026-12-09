@@ -36,7 +36,7 @@ Then (7.451.00, VBF-2 part b1) the scope's agents and workflows (voc-agents, in 
 agent's own partition (META, LOG#, RUN#), then its workflows listing and each workflow's (CURRENT, REV#), every row read
 for its keys, its people fields (``_AGENT_FIELDS``) and the person keys of its nested maps (``_NESTED``: a run's
 ``decision``, a migration copy's ``migration_paused``) only. Each path that names the person is
-cleared in its own update while it still holds the value read (``_cleared``), so one that moved meanwhile is left and
+cleared in its own update while it still holds the value read (``cleared``), so one that moved meanwhile is left and
 the others still go: an id is REMOVEd; a name a view shows (``_LABEL_PATHS``) becomes "Team member", so no view reads
 a missing name as another state (a revision without a saver reads as the built-in template's).
 
@@ -49,12 +49,30 @@ off is not paused, 7.52.00; no LOG row is written), counted in ``agents_turned_o
 The administrator who turns such an agent on again becomes its owner (api/agents_handler.py
 ``_owner_when_turned_on``; an engineering agent takes its enabler as before), and no run of an ownerless agent starts
 meanwhile (Run now and a decided run's resume: 409 ``OWNER_FIRST``; shared/agents_store.py ``start_run`` holds its
-lock to an agent with an owner). Not reached here: a run already under way when the erasure lands (a plain run's next
-steps act as no one; an engineering run keeps the person as its ``actor`` / ``started_by`` until it ends); plan mode's
-approvers (shared/plans_store.py); and a run journal's free text (``RUN#{run}``'s events).
+lock to an agent with an owner).
+
+A decided run's journal (7.498.00): a person's decision on a run is journalled as one line that begins with their
+username (shared/agent_run_resume.py ``decided_summary``, ``DECIDED_LEADS``: "Closed by {username}: …", "{username}
+decided: …"), on the run's own journal partition (``RUN#{run}`` / ``EVT#…``, a workspace's ``WS#{ws}#RUN#{run}``, which
+the 7.433.00 migration's copies are). So each ``RUN#`` row an agent's partition page holds with a ``decision`` has its
+journal read: the first ``JOURNALS_A_STEP`` decided runs of the page in the same step, their first page each (at most
+``JOURNAL_PAGE`` events), so one step reads at most that many journal pages beside its partition page; each event for
+its keys, ``kind`` and ``summary`` only. A longer journal, and the page's other decided runs, go on in the steps after,
+one journal page a step (the part's ``journals``, before the next partition page). A ``decision`` event whose line begins with the person's username names "Team member" there
+instead, the rest of the line kept, in one update conditioned on the line read; counted in
+``agent_people_fields_cleared``. Matched by the username only (the line holds no sub; a cursor from before VBF-2 has
+no username and reads no journal), so a run decided before the account was deleted keeps the name, as a revision's
+saver does. Every other event is left, its text too.
+
+Plan mode's approvers, the personas' copiers and (7.499.00) the engineering runs' actors: person_walks.py, after this
+walk (an ended engineering run's own rows in voc-engineering: engineering_actors.py). Not reached: a run already under
+way when the erasure lands (a plain run's next steps act as no one; an engineering run keeps the person as its
+``actor`` / ``started_by`` until it ends, counted in ``engineering_runs_under_way`` for a rerun then); and any other
+free text of a run's journal (a node's summary that quotes a name).
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Collection, Mapping
 from typing import Any, Final
 
@@ -63,19 +81,23 @@ from botocore.exceptions import ClientError
 from jobs.retention import workspaces
 from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
+from shared.agent_run_resume import DECIDED_LEADS
 from shared.agents_store import (
     AGENTS_GSI_PK,
     AGENTS_INDEX,
+    MAX_EVENT_SUMMARY_CHARS,
     META_SK,
     WORKFLOWS_GSI_PK,
     agent_key,
+    is_run_id,
     listing_pk,
     workflow_current_key,
 )
 from shared.aws import is_conditional_check_failure
 from shared.document_comments import TEAM_MEMBER_NAME
 from shared.ingest_tables import table_view
-from shared.project_walk import checked_key, query_page
+from shared.plans_store import EVENT_SK_PREFIX
+from shared.project_walk import checked_key, merged, query_page, sort_key
 from shared.radar_keys import radar_settings_key, scan_key
 from shared.retention import (
     AGENT_PEOPLE_FIELDS_COUNTER,
@@ -83,9 +105,10 @@ from shared.retention import (
     RADAR_PEOPLE_FIELDS_COUNTER,
     STORE_RADAR,
 )
-from shared.ws_repo import WorkspaceScope
+from shared.scoped_query import SK_BEGINS
+from shared.ws_repo import WorkspaceScope, agent_run_pk
 
-__all__ = ['agents_start', 'agents_step', 'clear_scope']
+__all__ = ['agents_start', 'agents_step', 'clear_scope', 'cleared']
 
 #: Each Radar row of a scope that records a person: (the row's key, its field). Every field is matched against the
 #: person's subs and their own username alike: both are unique in the pool, so a match is always this person.
@@ -112,7 +135,7 @@ def clear_scope(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
         if not _names_the_person(value, people, usernames):
             continue
         started()
-        if _cleared(view, key, (field,), str(value)):
+        if cleared(view, key, (field,), str(value)):
             workspaces.count(run, RADAR_PEOPLE_FIELDS_COUNTER)
 
 
@@ -163,6 +186,23 @@ _LISTINGS: Final = (
 #: The rows one step reads: of a listing, or of one agent's or workflow's partition.
 AGENTS_PAGE: Final = 100
 _BAD_AGENTS_PART: Final = 'a carried agents walk is not one'
+#: An agents walk's part (its listing, its next listing page, whether that listing is done, the ids still to walk and
+#: where the first one's partition resumes), and (7.498.00) its decided runs' journals still to walk.
+_AGENTS_PART: Final = frozenset({'listing', 'from', 'listed', 'ids', 'at'})
+_JOURNALS: Final = 'journals'
+#: (7.498.00) The events one step reads of one decided run's journal, and the decided runs of one partition page whose
+#: journal's first page that step reads beside it (the others' wait in the part's ``journals``, one page a step).
+JOURNAL_PAGE: Final = 100
+JOURNALS_A_STEP: Final = 10
+#: A run's row in its agent's partition (``RUN#{run}``) and its journal's partition (the same words, the deployment's;
+#: an event's sort key there: shared/plans_store.py ``EVENT_SK_PREFIX``).
+_RUN_ROW: Final = re.compile(r'\ARUN#(.*)\Z', re.DOTALL)
+#: The journal Query's projection: the keys, the event's kind and its line.
+_JOURNAL_READ: Final = {'ProjectionExpression': '#pk, #sk, #kind, #summary',
+                        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#kind': 'kind', '#summary': 'summary'}}
+#: The kind of event a person's decision is journalled as (api/agents_handler.py's decision route; the runtime's own
+#: lines of that kind name nobody, and never begin with a username).
+_DECISION_EVENT: Final = 'decision'
 
 
 def agents_start(tables: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -175,11 +215,16 @@ def agents_start(tables: Mapping[str, Any]) -> dict[str, Any] | None:
 def agents_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: object,
                 people: Collection[str], usernames: Collection[str],
                 started: Callable[[], None]) -> dict[str, Any] | None:
-    """One page of the scope's agents-and-workflows walk from ``carried``: of the current listing (the ids it names),
-    or of the first listed id's own partition, each row that names the person cleared (``started`` called first); the
+    """One page of the scope's agents-and-workflows walk from ``carried``: of a decided run's journal still to walk
+    (7.498.00), of the current listing (the ids it names), or of the first listed id's own partition with the first
+    journal page of each decided run on it, each row that names the person cleared (``started`` called first); the
     part for the next step, None once both listings are walked. A malformed part fails the job (ValueError)."""
     part = _checked_agents_part(carried)
     view = table_view(scope, tables[STORE_AGENTS])
+    if _JOURNALS in part:
+        first, *rest = part[_JOURNALS]
+        following = _journal_page(run, view, scope, first['run'], first['at'], usernames, started)
+        return _carrying(part, rest if following is None else [{**first, 'at': following}, *rest])
     listing, id_field, _, key_of = _LISTINGS[part['listing']]
     if part['ids']:
         partition = key_of(part['ids'][0], scope)['pk']
@@ -188,9 +233,10 @@ def agents_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
                                      ProjectionExpression=projection, ExpressionAttributeNames=names)
         for row in rows:
             _clear_agent_row(run, view, row, people, usernames, started)
+        journals = _decided_journals(run, view, scope, rows, usernames, started)
         if following is not None:
-            return {**part, 'at': following}
-        return {**part, 'ids': part['ids'][1:], 'at': None}
+            return _carrying({**part, 'at': following}, journals)
+        return _carrying({**part, 'ids': part['ids'][1:], 'at': None}, journals)
     if not part['listed']:
         rows, following = query_page(view, listing_pk(listing, workspace=scope), part['from'],
                                      partition_attribute='gsi1pk', IndexName=AGENTS_INDEX, Limit=AGENTS_PAGE,
@@ -248,15 +294,15 @@ def _clear_agent_row(run: dict[str, Any], view: Any, row: Mapping[str, Any], peo
         return
     started()
     key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-    cleared = 0
+    cleared_paths = 0
     if owner is not None and _turned_off(view, key, *owner):
         if row.get('enabled') is True:
             workspaces.count(run, AGENTS_TURNED_OFF_COUNTER)
         # (the turn-off REMOVEd it with the pause: cleared, so counted, its own update saved)
-        cleared += matched.pop(('paused_by',), None) is not None
-    cleared += sum(_cleared(view, key, path, value, TEAM_MEMBER_NAME if path in _LABEL_PATHS else None)
-                   for path, value in matched.items())
-    workspaces.count(run, AGENT_PEOPLE_FIELDS_COUNTER, cleared)
+        cleared_paths += matched.pop(('paused_by',), None) is not None
+    cleared_paths += sum(cleared(view, key, path, value, TEAM_MEMBER_NAME if path in _LABEL_PATHS else None)
+                         for path, value in matched.items())
+    workspaces.count(run, AGENT_PEOPLE_FIELDS_COUNTER, cleared_paths)
 
 
 def _owner_read(row: Mapping[str, Any], people: Collection[str],
@@ -299,10 +345,84 @@ def _turned_off(view: Any, key: dict[str, str], field: str, value: str) -> bool:
     return True
 
 
+def _carrying(part: Mapping[str, Any], journals: list[dict[str, Any]]) -> dict[str, Any]:
+    """``part`` carrying ``journals``, the decided runs' journals still to walk (none: no ``journals`` at all)."""
+    return {**{name: value for name, value in part.items() if name != _JOURNALS},
+            **({_JOURNALS: journals} if journals else {})}
+
+
+def _decided_journals(run: dict[str, Any], view: Any, scope: WorkspaceScope | None, rows: list[dict[str, Any]],
+                      usernames: Collection[str], started: Callable[[], None]) -> list[dict[str, Any]]:
+    """The first journal page of each of the first ``JOURNALS_A_STEP`` decided runs among ``rows`` (a ``RUN#`` row with a
+    ``decision``) walked; the runs whose journals go on, each with the key its next page starts from (None: from its
+    start, a decided run past that cap). Without a username, none is read."""
+    if not usernames:
+        return []
+    decided = []
+    for row in rows:
+        listed = _RUN_ROW.match(str(row.get('sk') or ''))
+        if listed and isinstance(row.get(_DECISION), Mapping) and is_run_id(listed[1]):
+            decided.append(listed[1])
+    going_on: list[dict[str, Any]] = []
+    for run_id in decided[:JOURNALS_A_STEP]:
+        following = _journal_page(run, view, scope, run_id, None, usernames, started)
+        if following is not None:
+            going_on.append({'run': run_id, 'at': following})
+    return going_on + [{'run': run_id, 'at': None} for run_id in decided[JOURNALS_A_STEP:]]
+
+
+def _journal_page(run: dict[str, Any], view: Any, scope: WorkspaceScope | None, run_id: str,
+                  at: Mapping[str, Any] | None, usernames: Collection[str], started: Callable[[], None]) -> \
+        dict[str, Any] | None:
+    """One page of the run's journal events from ``at``, each decision line of the person's renamed; the key the next
+    page starts from, None at its end."""
+    partition = f'RUN#{run_id}' if scope is None else agent_run_pk(scope, run_id)
+    rows, following = query_page(view, partition, at, ConsistentRead=True, Limit=JOURNAL_PAGE,
+                                 **merged(sort_key(SK_BEGINS, {':sk': EVENT_SK_PREFIX}), _JOURNAL_READ))
+    for row in rows:
+        line = row.get('summary')
+        renamed = _renamed(line, usernames) if row.get('kind') == _DECISION_EVENT else None
+        if renamed is None:
+            continue
+        started()
+        if cleared(view, {'pk': str(row['pk']), 'sk': str(row['sk'])}, ('summary',), str(line), renamed):
+            workspaces.count(run, AGENT_PEOPLE_FIELDS_COUNTER)
+    return following
+
+
+def _renamed(line: object, usernames: Collection[str]) -> str | None:
+    """A decision line that begins with one of ``usernames`` as its maker (``DECIDED_LEADS``), naming "Team member"
+    there instead, the rest kept (cut to the journal's length); None for any other line."""
+    if not isinstance(line, str):
+        return None
+    for lead in DECIDED_LEADS:
+        for username in usernames:
+            maker = lead.format(username)
+            if line.startswith(maker):
+                return (lead.format(TEAM_MEMBER_NAME) + line[len(maker):])[:MAX_EVENT_SUMMARY_CHARS]
+    return None
+
+
+def _checked_journals(carried: object) -> list[dict[str, Any]]:
+    """A carried list of decided runs' journals still to walk (none: []), checked: at most a page of runs, each a run id
+    and the key its next page starts from (None: its first page)."""
+    if carried is None:
+        return []
+    if not isinstance(carried, list) or len(carried) > AGENTS_PAGE:
+        raise ValueError(_BAD_AGENTS_PART)
+    journals = []
+    for entry in carried:
+        if not isinstance(entry, Mapping) or set(entry) != {'run', 'at'} or not is_run_id(entry['run']):
+            raise ValueError(_BAD_AGENTS_PART)
+        journals.append({'run': str(entry['run']), 'at': checked_key(entry['at'])})
+    return journals
+
+
 def _checked_agents_part(carried: object) -> dict[str, Any]:
     """A carried agents walk part, checked (the listing's index, its next page, whether it is done, the ids still to
-    walk, at most a page, each of its listing's id shape, and the row of the first one's partition to resume after)."""
-    if not isinstance(carried, Mapping) or set(carried) != {'listing', 'from', 'listed', 'ids', 'at'}:
+    walk, at most a page, each of its listing's id shape, and the row of the first one's partition to resume after;
+    7.498.00: the decided runs' journals still to walk, ``_checked_journals``)."""
+    if not isinstance(carried, Mapping) or frozenset(carried) - {_JOURNALS} != _AGENTS_PART:
         raise ValueError(_BAD_AGENTS_PART)
     listing = carried['listing']
     if not isinstance(listing, int) or isinstance(listing, bool) or not 0 <= listing < len(_LISTINGS):
@@ -314,11 +434,12 @@ def _checked_agents_part(carried: object) -> dict[str, Any]:
         raise ValueError(_BAD_AGENTS_PART)
     if not isinstance(carried['listed'], bool):
         raise ValueError(_BAD_AGENTS_PART)
-    return {'listing': listing, 'from': checked_key(carried['from']), 'listed': carried['listed'], 'ids': list(ids),
-            'at': checked_key(carried['at'])}
+    checked = {'listing': listing, 'from': checked_key(carried['from']), 'listed': carried['listed'],
+               'ids': list(ids), 'at': checked_key(carried['at'])}
+    return _carrying(checked, _checked_journals(carried.get(_JOURNALS)))
 
 
-def _cleared(view: Any, key: dict[str, str], path: tuple[str, ...], value: str, label: str | None = None) -> bool:
+def cleared(view: Any, key: dict[str, str], path: tuple[str, ...], value: str, label: str | None = None) -> bool:
     """The attribute ``path`` of the row at ``key`` REMOVEd (or, given ``label``, set to it) while it still holds
     ``value``, the one read; False when it no longer does (saved again meanwhile, or the row is gone: nothing is
     written then, and no row is made)."""

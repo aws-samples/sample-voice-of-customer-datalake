@@ -18,6 +18,206 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.500.00] - 2026-12-09
+
+7.499.00's follow-up (its final review's): an erasure by email waits only for the live engineering runs that name the
+person.
+
+### Fixed
+
+- **`engineering_runs_under_way` counted every run under way** (`jobs/retention/engineering_actors.py`), so while any
+  engineering run was live, anyone's, every erasure by email read `board_ballots_complete: false` and the panel asked
+  for a rerun that the run's end, not the person, decided. Now a run under way is read, never written: its META, then
+  each prefix the walk reads for an ended run, a page a step, and the first path that names one of the person's subs
+  (or the board's `human:<sub>`) counts it and ends its walk. A run under way that names them nowhere the walk reads is
+  not counted, and the job reads complete. Its cost is an ended run's: a META read and at most every prefix's pages.
+  The walk's cursor gains `live` (true while a run under way is read past its META); a cursor carried from 7.499.00,
+  without it, steps as before.
+
+### Upgrade notes
+
+- **Deploy:** no infrastructure change (the walk's reads were already granted). An erasure that read incomplete
+  only for another person's live run reads complete when run again. **Rollback:** 7.499.00 refuses a cursor carrying
+  `live`, so an erasure under way across a rollback fails, named; run it again.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_engineering_runs_under_way.py`, new (12): another person's run under way not counted
+  and the job complete; a run under way of another person's naming the person only on its board, or only in a later
+  prefix on a later page, counted once and left; runs under way only read, past their META too; a run's walk ending
+  at the first place naming the person; the cursor's `live` resumed one row a page and carried to the next prefix, a
+  7.499.00 part stepping without it, and each wrong `live` refused. The 3 registered are red on 8b79c60db: two at
+  their own assertions, the carried `live` part refused by its cursor check (ValueError); the others pin what held
+  before. Each of three breaks of the walk (no end at the first match, `live` ignored, the cursor's runs check
+  dropped) turns one red.
+
+### Tenet check
+
+- **D5** advanced: the erasure's completeness reads true for the person whenever nothing of theirs is left on a live
+  run the walk reads, so its rerun rule asks only when one is. **D1 and D4** untouched (a live run is only read).
+  **6**: no grant changes. **S/Scale:** a live run's rows are read as an ended run's are, bounded by its prefixes'
+  pages. Named, not fixed: a live run read clean on which the person then acts behind the walk, before the job ends, is
+  not counted (7.499.00's count of every live run caught it; a run they start after the walk passed its month was
+  already not reached); and, as 7.499.00, a live run's `MSG#` rows and `REACTIONS#` reads are not read, so one naming
+  the person only there is not counted. **What it is not:** no write to a run under way; no new route or grant.
+
+## [7.499.00] - 2026-12-09
+
+The D5 bug rows, part 3 (the owner's decision of 2026-12-08, option C): an erasure by email de-identifies the ended
+engineering runs the person started or acted on, the person's id only.
+
+### Fixed
+
+- **An ended engineering run's history** (voc-engineering; new `jobs/retention/engineering_actors.py`, a part of
+  `person_walks.py` after the plans, in the deployment's erasure only and only with the engineering agents, finding
+  runs through every engineering scope's runs lists, a month at a time, as the lineage does): a META's `started_by`
+  and `stop_requested_by`, every `RUNLOG#` actor (status changes and signals), and the board's people (a task's
+  `posted_by`, `updated_by` and held lease, task history actors, `GO#person`, a direction's, a step decision's and a
+  child row's `by`, a child run's `parent.by` on its META and its runs-list row, and the reactions ask's
+  (`REACTIONS_ASK`) `by`) that are one of the person's subs become `erased:person` (`human:erased:person` on the board, so
+  the board still counts a take or a Stop as a person's), each in one update conditioned on the value read. A marker,
+  not a REMOVE: every reader treats these as present strings and the runtime never writes an empty actor; the value
+  holds a `:`, which a sub never does, so the broker's dial reads it as no person. Statuses, times, keys (so order)
+  and every other actor stay. Counted in a new `engineering_actors_cleared`. A child run's runs-list row, which the
+  walk never reads, is updated first, under its META's `parent.by` as read, then the META: a job stopped between the
+  two leaves the META naming the person, and a rerun clears it, its list-row update then a conditional miss (the
+  other way, a rerun would read the META's marker and never match the list row again; voc-lead's carry review).
+- **A run still under way** is left as it is and counted in `engineering_runs_under_way` (the runtime still reads
+  `started_by` at each push and `stop_requested_by` to finish a Stop, and keeps writing the person on new rows), and
+  the job then reads `board_ballots_complete: false`, so the erasure panel asks for a rerun. A run can stay under way
+  with no bound of its own (at a decision point, or past 30 days at the `thirty_days` point until a Stop): stop or
+  finish such runs, then erase again; the rerun reaches them. Both counters are shown in the erasure job's details in nine locales.
+
+### Changed
+
+- **voc-retention's role:** `RetentionEngineeringPolicy` (reads and updates only) gains a Query of each engineering
+  scope's `RUNLIST#*` and `RUN#*` partitions, held to `pk`, `sk`, `status`, `parent` and the seven actor attributes
+  (`SPECIFIC_ATTRIBUTES`), and an UpdateItem of the same partitions on those actor attributes and `parent` only,
+  nothing returned, no deletes (`lib/stacks/retention-engineering-actors.ts`); 4,872 of its 6,144 characters, the inline policy unchanged. IAM
+  cannot pin the sort key or the value: the code holds the updates to the person's values (tenet 6's gaps).
+  `engineering_lineage.py` makes its run-partition and runs-list keys public for the walk; its behaviour is
+  unchanged.
+- **One source for a run's ended statuses and the board's person prefix:** new `lambda/shared/engineering_people.py`
+  (`ENDED`, `PERSON_PREFIX`), read by `engineering/runtime/runs.py`, `engineering/board/model.py` and the walk, whose
+  bundle holds no runtime module; the values are unchanged. `person_fields.py`'s journal walk reads the event prefix
+  from `shared/plans_store.py` (`EVENT_SK_PREFIX`), and the 7.498.00 test support types its recorder as a `Generator`.
+
+### Upgrade notes
+
+- **Deploy:** VocProcessingStack's voc-retention role's engineering policy gains the grants above. The next `cdk
+  deploy` updates it in place. Run an erasure by email again once the person's runs under way end, and run again
+  every erasure by email finished before 7.499.00.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_engineering_actor_erasure.py`, new (11): an ended run's actors de-identified,
+  statuses, times and order kept; another person's run left and a rerun finds nothing; a run under way left and
+  counted, reached by a rerun once it ends; a workspace's own erasure; the marker read by the dial as no person; the
+  walk's calls the grants allow; a restart's child names the marker on its META and its runs-list row. 7 red on
+  e9a0a310c at their own assertions (the others pin what held before); round 1's additions red with their behaviour
+  taken out.
+- `lambda/jobs/retention/test/test_engineering_actors_child_order.py`, new (1): a job stopped between a child run's
+  two updates, then a rerun, leaves no restarter on the runs-list row; red with the META cleared first.
+- `lambda/jobs/retention/test/test_engineering_actors_walk.py`, new (25): the walk's cursor: a hand-over carried as
+  JSON at every step across pages and months, the same result in one go, each malformed part refused, a workspace
+  scope starting or carrying none.
+- `lib/stacks/retention-engineering-actors.test.ts`, new (3, red before the grants), and
+  `frontend/src/components/SourcesManager/erasureEngineeringActors.test.tsx`, new (3): the counters read and shown.
+- Existing lockstep pins: `test_engineering_erasure.py::test_every_call_on_the_engineering_tables_is_one_iam_grants`
+  (a run-partition request naming the actor attributes is checked against the new statement) and
+  `processing-stack-retention.test.ts` (one Query and one UpdateItem more on voc-engineering).
+
+### Tenet check
+
+- **D5 (customer data is never removed; a legal obligation is the only exception)** advanced: the engineering run's
+  history named as not fixed in 7.498.00 is reached, as the owner decided (option C): D5's exception over D4 for
+  the person's id only. **D1 (nothing is overwritten) and D4 (full audit and lineage)**, both ranked above D5: the
+  run's append-only history rows (`RUNLOG#`, task history, step decisions, `GO#`, `CHILD#`) are overwritten in
+  place for the person's id, with no earlier version kept, under D5's legal exception as the owner decided; for
+  everything but the id they hold: statuses, times, order and other actors stay, and the counts are on the job and
+  audit rows. **D8** held: the deployment's erasure, every engineering scope it lists. **6 (build it as if it is
+  already a service)**: a gap named: the updates are held to the person's values by the code, not IAM. 1-5, 7, D2,
+  D3, D6 and D7 untouched. **Named, not fixed (7.499.00):** a
+  run under way (until it ends), an ended run whose Stop is still closing its tasks as the walk passes, runs started
+  before the runs list existed (7.47.00 to 7.50.00), the person's messages in a run's conversation (`MSG#` rows),
+  and a reactions read's (`REACTIONS#`) `asked_by`. **What it is not:** no new route; no row deleted.
+
+## [7.498.00] - 2026-12-09
+
+The D5 bug rows, part 2: an erasure by email takes the person off the last fields TENETS.md D5 named as not stripped
+that an address leads to: a copied persona's copier, plan mode's approver, and a decided run's journal line.
+Rebuilt with 7.499.00 and 7.500.00 on train 32's 70dc3973b (D5 part 1 is train 30's 7.473.00; first built on
+f8fa1920e, then on da4e29bc1, 5a86bab0d and b07934dd6): its counter sits beside part 1's `email_sender_rows_deleted` and 7.462.00's `agents_turned_off`.
+
+### Fixed
+
+- **A copied persona's `copied_from.copied_by`** (a Cognito sub, written by `shared/persona_copy.py`; new
+  `jobs/retention/person_walks.py`, called from `board_ballots.py` in each scope after the agents' walk, once the
+  person's subs are resolved): every project the registry lists (deleted ones too), then the persona library, a page
+  a step, each persona read for its keys and `copied_from.copied_by` only; `copied_by` REMOVEd in one update while it
+  still holds the person's sub, the rest of `copied_from` kept. Counted in a new `persona_copiers_cleared`, shown in
+  the erasure panel in nine locales.
+- **Plan mode's approver** (voc-agents `PLAN#{id}` / `META`, `shared/plans_store.py`; the deployment's job only, as
+  plan keys carry no workspace): for each of the person's subs, the listing index under `PLANS#{sub}`, a page a
+  step; `approver_sub`, `approver_username` and the `gsi1pk` REMOVEd, conditioned on `approver_sub` still being that
+  sub, so an active plan stops at its next step (`require_approver` refuses a plan with no approver). Counted with
+  the agents' people fields (`agent_people_fields_cleared`).
+- **A decided run's journal line** (voc-agents `RUN#{run}` / `EVT#…` `summary`, default's 7.433.00 copies included;
+  inside `person_fields.py`'s agents walk): each run row with a `decision` has its journal's first page read in the
+  same step (at most 10 decided runs' first pages a step, `JOURNALS_A_STEP`; the rest, and a longer journal, carry
+  on in the part's `journals` key, one page a step; older cursors still read), and a `decision` event that starts with the person's username ("Closed by <name>: …",
+  "<name> decided: …") names "Team member" instead, the rest of the line kept, conditioned on the line read. The two
+  prefixes are constants in `shared/agent_run_resume.py` (`DECIDED_LEADS`), which `decided_summary` uses too.
+
+### Changed
+
+- **voc-retention's role:** in `RetentionPeopleFieldsPolicy` (reads and updates only): an UpdateItem on voc-projects'
+  `PROJECT#*` and one workspace id's (`pk`, `sk`, `copied_from`, no returned values); `PLANS#*` among the agents'
+  listing partitions; UpdateItem on `PLAN#*` (`pk`, `sk`, `approver_sub`, `approver_username`, `gsi1pk`); a Query of `RUN#*` and one workspace id's (`pk`, `sk`, `kind`, `summary`) and an
+  UpdateItem of `summary` only. `copied_from` joins the deployment's project Query attributes. IAM cannot hold a
+  journal update to the person's lines: the code does, named in TENETS.md tenet 6's gaps. The inline policy is unchanged; the people fields
+  policy stays under its 6,144-character quota (the size test holds it).
+
+### Upgrade notes
+
+- **Deploy:** VocProcessingStack's voc-retention role's people fields policy gains the grants above. The next `cdk
+  deploy` updates it in place. No stored data changes until an erasure by email runs; an erasure by email finished
+  before 7.498.00 does not reach these fields, so rerun it to reach them.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_persona_copier_erasure.py`, `test_plan_approver_erasure.py`,
+  `test_run_journal_erasure.py` and `test_person_walks.py`, new (with `people_records_support.py`), 42 cases: the
+  copier removed in the deployment, a workspace and the library, by sub only; the plan's approver fields and listing
+  key removed and its cap row left as it was; a decided line naming the person rewritten, another person's left
+  (one whose username begins with the person's too), a long journal carried on, at most 10 decided runs' journals a
+  step; the walks' grants (each call is one the policy allows); malformed cursors refused. Red on
+  f8fa1920e at their own assertions (the malformed-cursor cases and one negative case guard what must stay).
+- `lib/stacks/retention-people-fields.test.ts`, new: the new grants, attribute by attribute.
+- `frontend/src/components/SourcesManager/erasurePersonaCopiers.test.tsx`, new: the counter read and shown.
+- Existing lockstep pins and allowlists gain the new grants or module, one entry each:
+  `lib/stacks/processing-stack-retention.test.ts` (the project Query attributes, the no-returned-values counts, the
+  projects' update statements, the voc-agents action lists), `test_feedback_day_index_writers.py` and
+  `test_project_fields.py` (an allowlist entry for `person_walks.py`).
+
+### Tenet check
+
+- **D5 (customer data is never removed; a legal obligation is the only exception)** advanced: an erasure by email,
+  that obligation, now reaches the last named fields an address leads to, in every scope and in M2's copies.
+  **Named, not fixed (7.498.00):** a plan the person hid from their list (hiding removes its listing key, so no index
+  finds it: its approver fields and `hidden_by` stay); the approver's `PLANCAP#{sub}` cap row (a sub and a count),
+  left as it is because expiring or deleting it safely needs plan mode's take and release of a slot to tolerate a
+  vanished row first (a follow-up); and an engineering run's `started_by` with the same person as
+  the actor of every `RUNLOG#` status row: that is the run's audit history, which D4 (ranked above D5) would keep,
+  against D5's legal obligation and tenet 6's privacy (the repo's precedent: "tenet 6 over D2, by decision"); the
+  owner decides whether an erasure de-identifies it. **D4 (full audit and lineage) and D1 (nothing is overwritten):**
+  a named person's journal line and a plan's approver fields are overwritten in place, D5's legal exception taking
+  precedence for the person's name only, as VBF-2 part b1 did for a run's `decision.by_username`; the counts are on
+  the job and audit rows, and no status history is rewritten. **D8 (each workspace is its own boundary)** held: a
+  workspace's own erasure reaches its own rows. **6 (build it as if it is already a service)**: a gap named: the
+  journal updates are held to the person's lines by the code, not by IAM, added to tenet 6's gaps. 1-5, 7, D2, D3,
+  D6 and D7 untouched. **What it is not:** no new route; no row deleted.
+
 ## [7.497.00] - 2026-12-09
 
 The workspace delete's belt, for M3-2's refusal to stand beside (voc-mp-d agreed): a delete moves the listing row

@@ -274,6 +274,13 @@ const OutcomeCountersSchema = z.object({
   /** 7.473.00: the email inbox's per-sender counter rows of the address an erasure by email deleted (the rows that
    *  existed; lambda/jobs/retention/email_senders.py). */
   email_sender_rows_deleted: count,
+  /** 7.498.00 (VBF-2): the personas whose copy no longer names the person as who copied it. */
+  persona_copiers_cleared: count,
+  /** 7.499.00 (TENETS.md D5): the engineering runs' records that name the erased marker instead of the person, and the
+   *  runs naming the person left as they were because they were still under way (7.500.00: only those;
+   *  lambda/jobs/retention/engineering_actors.py). */
+  engineering_actors_cleared: count,
+  engineering_runs_under_way: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,

@@ -857,6 +857,9 @@
       "agentPeopleFields": "Informations d'agents et de workflows qui ne nomment plus la personne : {{n, number}}",
       "agentsTurnedOff": "Agents qui s'exécutaient au nom de la personne, désactivés jusqu'à ce qu'un administrateur les réactive : {{n, number}}",
       "emailSenderRows": "Compteurs d'expéditeurs de la boîte de réception supprimés : {{n, number}}",
+      "personaCopiers": "Personas qui n'indiquent plus qui les a copiées : {{n, number}}",
+      "engineeringActors": "Enregistrements d'exécutions d'ingénierie qui ne nomment plus la personne : {{n, number}}",
+      "engineeringRunsUnderWay": "Exécutions d'ingénierie laissées telles quelles car encore en cours (relancez l'effacement une fois terminées) : {{n, number}}",
       "engineeringRows": "Lignes d'exécutions d'ingénierie mises à jour : {{n, number}}",
       "unscopedRows": "Lignes ignorées qui ne nomment aucun espace de travail : {{n, number}}"
     },

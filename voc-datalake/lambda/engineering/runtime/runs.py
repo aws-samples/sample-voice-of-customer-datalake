@@ -85,12 +85,11 @@ from engineering.spend import (
 from shared import agents_store, workflow_schema
 from shared.aws import TRANSACTION_CONFLICT, cancellation_codes, consistent_item, is_conditional_check_failure
 from shared.dynamo_paging import iter_query
+from shared.engineering_people import ENDED
 from shared.ids import is_key_collision
 from shared.logging import logger
 from shared.workflow_engineering import BUDGET_RULE, budget_of, flow_settings
 
-#: How a run ends (``active`` and ``needs_human`` are its live statuses).
-ENDED: Final = frozenset({'done', 'failed', 'stopped'})
 #: A person's Stop of the whole run (7.50.03): ``stop`` (each agent saves a checkpoint, then stops) or ``stop_now``.
 STOP, STOP_NOW = 'stop', 'stop_now'
 STOP_MODES: Final = frozenset({STOP, STOP_NOW})

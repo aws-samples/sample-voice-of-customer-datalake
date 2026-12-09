@@ -826,6 +826,9 @@
       "agentPeopleFields": "Angaben zu Agenten und Workflows, die die Person nicht mehr nennen: {{n, number}}",
       "agentsTurnedOff": "Agenten, die als die Person liefen, ausgeschaltet, bis ein Admin sie wieder einschaltet: {{n, number}}",
       "emailSenderRows": "Gelöschte Absenderzähler des E-Mail-Postfachs: {{n, number}}",
+      "personaCopiers": "Personas, die nicht mehr nennen, wer sie kopiert hat: {{n, number}}",
+      "engineeringActors": "Einträge von Engineering-Läufen, die die Person nicht mehr nennen: {{n, number}}",
+      "engineeringRunsUnderWay": "Engineering-Läufe, unverändert gelassen, weil sie noch liefen (Löschung erneut ausführen, sobald sie enden): {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
       "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
     },

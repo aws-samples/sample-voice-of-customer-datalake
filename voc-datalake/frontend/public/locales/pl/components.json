@@ -888,6 +888,9 @@
       "agentPeopleFields": "Dane agentów i przepływów pracy, które nie wskazują już tej osoby: {{n, number}}",
       "agentsTurnedOff": "Agenci działający jako ta osoba, wyłączeni, dopóki administrator ich ponownie nie włączy: {{n, number}}",
       "emailSenderRows": "Usunięte liczniki nadawców skrzynki e-mail: {{n, number}}",
+      "personaCopiers": "Persony, które nie wskazują już, kto je skopiował: {{n, number}}",
+      "engineeringActors": "Wpisy przebiegów inżynieryjnych, które nie wskazują już tej osoby: {{n, number}}",
+      "engineeringRunsUnderWay": "Przebiegi inżynieryjne pozostawione bez zmian, bo wciąż trwały (uruchom usuwanie ponownie, gdy się zakończą): {{n, number}}",
       "engineeringRows": "Zaktualizowane wiersze uruchomień inżynieryjnych: {{n, number}}",
       "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}"
     },

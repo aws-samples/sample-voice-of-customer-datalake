@@ -826,6 +826,9 @@
       "agentPeopleFields": "Agent and workflow details that no longer name the person: {{n, number}}",
       "agentsTurnedOff": "Agents that ran as the person, turned off until an admin turns them on again: {{n, number}}",
       "emailSenderRows": "Email inbox sender counts deleted: {{n, number}}",
+      "personaCopiers": "Personas that no longer name who copied them: {{n, number}}",
+      "engineeringActors": "Engineering run records that no longer name the person: {{n, number}}",
+      "engineeringRunsUnderWay": "Engineering runs left as they were because they were still under way (run the erasure again once they end): {{n, number}}",
       "engineeringRows": "Engineering run rows updated: {{n, number}}",
       "unscopedRows": "Rows skipped that name no workspace: {{n, number}}"
     },

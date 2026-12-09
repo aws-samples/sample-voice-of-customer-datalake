@@ -28,6 +28,7 @@ from shared.logging import logger
 from shared.retention import (
     AGENT_MEMORY_NOT_ERASED_COUNTER,
     BOARD_BALLOTS_NOT_ERASED_COUNTER,
+    ENGINEERING_RUNS_UNDER_WAY_COUNTER,
     ERASURE_JOB_COUNTERS,
     ERASURE_OPTIONAL_COUNTERS,
     GUARD_MALFORMED_COUNTER,
@@ -236,12 +237,17 @@ def agent_memory_fields(run: Mapping[str, Any]) -> dict[str, Any]:
 
 def board_ballots_fields(run: Mapping[str, Any]) -> dict[str, Any]:
     """What a run that walks the prioritization boards' ballots (7.170.00) says of them on its job and audit rows:
-    ``BOARD_BALLOTS_WALKED`` and ``BOARD_BALLOTS_COMPLETE``; nothing for any other run."""
+    ``BOARD_BALLOTS_WALKED`` and ``BOARD_BALLOTS_COMPLETE``; nothing for any other run. Since 7.499.00 an engineering
+    run naming the person left as it was because it was still under way (``engineering_runs_under_way``, 7.500.00:
+    another person's live run is not counted; engineering_actors.py, in the
+    same walk) makes it not complete too: the person is still on that run, and the rerun rule asks for the erasure
+    again (once the run has ended)."""
     if run.get(BOARD_BALLOTS_DUE) is not True:
         return {}
     walked = run.get(BOARD_BALLOTS_WALKED) is True
-    return {BOARD_BALLOTS_WALKED: walked,
-            BOARD_BALLOTS_COMPLETE: walked and not int(run.get(BOARD_BALLOTS_NOT_ERASED_COUNTER) or 0)}
+    left = sum(int(run.get(counter) or 0) for counter in (BOARD_BALLOTS_NOT_ERASED_COUNTER,
+                                                         ENGINEERING_RUNS_UNDER_WAY_COUNTER))
+    return {BOARD_BALLOTS_WALKED: walked, BOARD_BALLOTS_COMPLETE: walked and not left}
 
 
 def _job_fields(run: Mapping[str, Any]) -> dict[str, Any]:

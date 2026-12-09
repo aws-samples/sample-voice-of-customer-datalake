@@ -1,0 +1,45 @@
+/**
+ * voc-retention's grants for an erasure by email's walk of the engineering runs' actors (7.499.00, TENETS.md D5, the
+ * owner's decision of 2026-12-08: lambda/jobs/retention/engineering_actors.py), with -c engineeringAgents=true only.
+ * An ended run's starter (`started_by`), its Stop's asker (`stop_requested_by`), a child run's restarter (`parent.by`,
+ * on its META and its runs list row), every status change's and signal's `actor` and its board's people (`posted_by`,
+ * `updated_by`, `lease_agent`, a task history's `actor`, a go's, a direction's, a step decision's, a child row's and the
+ * reactions' ask's `by`) become the erased marker where they are the person's sub.
+ * Split out of retention-worker.ts (its `grantEngineeringAccess` adds these to `RetentionEngineeringPolicy`), each list
+ * held to the Python's by lambda/jobs/retention/test/test_engineering_actor_erasure.py.
+ */
+import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import { keyScopedWriteStatement } from '../utils/table-write-grants';
+
+/** What the walk writes (engineering_actors.py's `META_PATHS` and `ROW_FIELDS`): the key and the attributes that name
+ *  who acted (`parent` for its nested `by`), never a run's status. */
+const ENGINEERING_ACTOR_ATTRIBUTES = ['pk', 'sk', 'started_by', 'stop_requested_by', 'parent', 'actor', 'posted_by',
+  'updated_by', 'lease_agent', 'by'];
+/** What it reads: those and META's `status` (a run under way is only read). */
+const ENGINEERING_ACTOR_READ_ATTRIBUTES = ['pk', 'sk', 'status', 'started_by', 'stop_requested_by', 'parent', 'actor',
+  'posted_by', 'updated_by', 'lease_agent', 'by'];
+
+/**
+ * The walk's two statements on voc-engineering, both on `partitions` (the runs lists' and the runs' partitions of every
+ * erasure scope, retention-worker.ts `runReads`): a Query for those attributes only, `SPECIFIC_ATTRIBUTES`; an
+ * UpdateItem touching the actor attributes only (a child run's list row's `parent.by` among them), asking for nothing
+ * back. IAM cannot pin the sort key or the value (TENETS.md tenet 6's gap): the update may set those attributes on any
+ * row of those partitions; the code sets only a value that was the person's sub, to the marker, on an ended run.
+ */
+export function engineeringActorStatements(engineeringTable: dynamodb.ITable, partitions: string[]): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({
+      sid: 'QueryEngineeringRunActors',
+      actions: ['dynamodb:Query'],
+      resources: [engineeringTable.tableArn],
+      conditions: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ENGINEERING_ACTOR_READ_ATTRIBUTES },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      },
+    }),
+    keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions, ENGINEERING_ACTOR_ATTRIBUTES,
+      { noReturnValues: true }),
+  ];
+}

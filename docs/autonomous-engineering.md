@@ -2945,7 +2945,12 @@ wait closes.
   nobody, or `supervisor` for the decision points it sets. The run monitor sends the person's id with its signals,
   so a person's Resume is theirs; the Agents API's start (`POST /agents/engineering/runs`, through
   voc-engineering-start) sends the signed-in person's, so a run started there names who started it; no caller of
-  `end_run` sends one yet, so an end is `unattributed` until one does. A decision point asked for again, for the same reason (the supervisor asks on every
+  `end_run` sends one yet, so an end is `unattributed` until one does. An erasure by email (7.499.00, TENETS.md D5,
+  [source-policies.md](source-policies.md)) sets each of those actors that is the erased person's id, on an ended run,
+  to the marker `erased:person` (`human:erased:person` on the board's rows), and their META's `started_by` and
+  `stop_requested_by`, a child run's `parent.by` and the board's, step records' and reactions ask's people too: the
+  history keeps every status, time and row, and says a person did it, never who; a run still under way is left until
+  a rerun after it ends. A decision point asked for again, for the same reason (the supervisor asks on every
   tick while a budget stays spent), changes nothing and writes no row. An agent's tokens are those of every session
   it ran in, not only the current one's. A session that ends or is continued has its harness's status read once more
   first (7.71.02, `Supervisor._last_count`), so the tokens it used since the tick before are on its row, priced, and

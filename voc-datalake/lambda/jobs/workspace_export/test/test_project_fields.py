@@ -70,6 +70,9 @@ NOT_PROJECT_ROW_WRITERS: Final = {
                                                 "owner_email and members and a persona's research_notes "
                                                 '(classified), a thread or a link (their own allowlists), adds none '
                                                 '(its cursor keys look like writes)'),
+    'lambda/jobs/retention/person_walks.py': ("an erasure's people fields (7.498.00): removes a persona's "
+                                              'copied_from.copied_by (classified), adds none (its cursor keys look '
+                                              'like writes)'),
     'lambda/jobs/retention/registries.py': ("the erasure's registries check (7.93.00): reads the project index and "
                                             'registry, keys only; writes only its owed lineage row in voc-aggregates '
                                             '(JOB#retention / LINEAGE_OWED)'),

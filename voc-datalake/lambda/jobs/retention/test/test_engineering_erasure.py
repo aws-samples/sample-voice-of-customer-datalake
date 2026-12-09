@@ -858,6 +858,16 @@ def _agents_attributes(request: Mapping[str, Any], claims: set[str], people: set
         else people
 
 
+def _or_the_actors_walk(request: Mapping[str, Any], allowed: set[str], run_partition: bool, reads: set[str],
+                        writes: set[str]) -> set[str]:
+    """(7.499.00) A run partition's request that names more than the lineage's attributes falls under the runs'
+    actors walk's own statement (retention-engineering-actors.ts): its Query's or its update's attributes."""
+    names = {*(request.get('ExpressionAttributeNames') or {}).values(), *(request.get('Key') or {})}
+    if not run_partition or names <= allowed:
+        return allowed
+    return reads if request['operation'] == 'Query' else writes
+
+
 def test_the_python_keys_and_attributes_are_the_grants():
     source = RETENTION_WORKER.read_text(encoding='utf-8')
     # The keys the walk builds for a scope (``_claims_partition``, ``_runlist_prefix``, ``_run_prefix``), this one's.
@@ -922,6 +932,10 @@ def test_every_call_on_the_engineering_tables_is_one_iam_grants(aws, engineering
     people_source = PEOPLE_FIELDS.read_text(encoding='utf-8')
     people_attributes = set(_ts_list(people_source, 'AGENT_PEOPLE_ATTRIBUTES'))
     listing_attributes = set(_ts_list(people_source, 'AGENT_LISTING_ATTRIBUTES'))
+    # (7.499.00) The runs' actors walk's own statements on the same partitions (retention-engineering-actors.ts).
+    actor_source = RETENTION_WORKER.with_name('retention-engineering-actors.ts').read_text(encoding='utf-8')
+    actor_reads = set(_ts_list(actor_source, 'ENGINEERING_ACTOR_READ_ATTRIBUTES'))
+    actor_writes = set(_ts_list(actor_source, 'ENGINEERING_ACTOR_ATTRIBUTES'))
     requests: list[dict[str, Any]] = []
 
     def record(model: Any, params: dict[str, Any], **_kwargs: Any) -> None:
@@ -960,6 +974,8 @@ def test_every_call_on_the_engineering_tables_is_one_iam_grants(aws, engineering
         memory = 'AMEM#' in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues'))
         allowed = (_agents_attributes(request, claim_attributes, people_attributes, listing_attributes)
                    if table == AGENTS_TABLE else memory_attributes if memory else run_attributes)
+        allowed = _or_the_actors_walk(request, allowed, table == ENGINEERING_TABLE and not memory, actor_reads,
+                                      actor_writes)
         if operation == 'Query' and not memory:
             assert request['Select'] == 'SPECIFIC_ATTRIBUTES'
             assert set(request['ExpressionAttributeNames'].values()) <= allowed

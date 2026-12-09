@@ -157,6 +157,7 @@ import {
   WORKSPACE_RADAR_SETTINGS_PARTITION,
 } from '../utils/cache-version-grants';
 import { hardCapDenyStatement, issueTriageDenyStatement } from './engineering-runtime-grants';
+import { engineeringActorStatements } from './retention-engineering-actors';
 import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
@@ -257,7 +258,9 @@ const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by
   'known_limitations', 'non_goals', 'success_metrics', 'free_form_notes',
   'deleted_at', 'deletion_started_at', 'completed_at', 'release',
   'links_found', 'series_found', 'projects_found', 'input_feedback_ids', 'evidence_feedback_ids',
-  'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by'];
+  'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
+  // The provenance of a copied persona, of which the people fields walk reads `copied_by` (7.498.00, person_walks.py).
+  'copied_from'];
 /**
  * The registries check's read of voc-projects' project index (7.93.00, projects 3g-d2; lambda/jobs/retention/
  * registries.py `step`, whose `INDEX_ATTRIBUTES` and index name a test holds to these): the deployment's live projects on
@@ -527,6 +530,8 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
     ENGINEERING_RUN_ATTRIBUTES));
   walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.runUpdates,
     ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));
+  // (7.499.00, TENETS.md D5) An erasure by email's marker on an ended run's actors: retention-engineering-actors.ts.
+  walks.addStatements(...engineeringActorStatements(engineeringTable, partitions.runReads));
   walks.addStatements(new iam.PolicyStatement({
     sid: 'QueryAgentMemory',
     actions: ['dynamodb:Query'],
@@ -754,7 +759,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   });
   // VBF-2: an erasure by email takes the person off the rows that record who saved or started them, in a policy of
   // its own (the walks' and reads' policies are at their quota): lib/stacks/retention-people-fields.ts.
-  const peopleFields = peopleFieldsPolicy(worker, role, radarTable, props.agentsTable);
+  const peopleFields = peopleFieldsPolicy(worker, role, radarTable, props.agentsTable, projectsTable);
   // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
   grantParticipantsAccess(role, walks, reads, participantsTable);
   // 7.170.00: an erasure by email resolves its address to one account of the user pool (the prioritization ballots'

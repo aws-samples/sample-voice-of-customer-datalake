@@ -1,0 +1,283 @@
+"""voc-retention: an erasure by email de-identifies the engineering runs the person started or acted on (7.499.00,
+TENETS.md D5; the owner's decision of 2026-12-08, option C).
+
+With ``-c engineeringAgents=true`` an engineering run keeps, in voc-engineering, who started it and who acted on it,
+as the caller's Cognito ``sub`` (engineering/runtime/runs.py ``_actor``) or, where the board writes a person,
+``human:<sub>`` (engineering/board/model.py ``PERSON_PREFIX``). Part 3's reading of option C, the run's history:
+
+- its ``META`` (``WS#<scope>#RUN#<run>``): ``started_by`` (the start's caller; the broker's dial reads it at every push,
+  connectors/dial.py), ``stop_requested_by`` (who asked for a Stop) and, a child run, ``parent.by`` (who restarted it);
+- a child run's runs list row (``WS#<scope>#RUNLIST#<yyyy-mm>`` / ``RUN#<at>#<run>``): the same ``parent.by``;
+- in the run's partition, ``RUNLOG#…``: ``actor`` on every status change (its start, a decision point, a resume, its
+  end) and on every signal a person sent (``kind`` ``signal``);
+- the board: ``TASK#…`` ``posted_by``, ``updated_by`` and a person's held lease ``lease_agent``; ``TASKLOG#…`` (a task's
+  history) ``actor``; ``GO#person`` ``by``; ``DIRECTION#v…`` ``by``; the flow's step records ``STEP#…`` ``by`` (a
+  person's decision on a step); a parent run's ``CHILD#…`` ``by`` (who restarted it); and the reactions' hand trigger
+  ``REACTIONS_ASK`` ``by`` (who asked for a read, learning/reactions.py ``claim_ask``).
+
+The owner's decision: each of those values that is one of the person's subs becomes the erased marker, ``ERASED_ACTOR``
+(``erased:person``; ``human:erased:person`` where the value was the board's ``human:<sub>``), and nothing else of the
+row moves: the statuses, the times, the order (the sort keys) and every other actor stay, so the run's history still
+says that a person did each thing and when, never who (D5's exception over D4's history for the person's id only, as
+7.451.00 did for a run's ``decision.by_sub`` and 7.498.00 for a decision line's name). Why a marker and not a REMOVE:
+every reader takes these as present strings (``_actor`` never writes one empty: ``unattributed`` is "nobody named"), so
+a missing actor would read as nobody, not as a person. Why this marker: it is no person's subject (it holds ``:``, which
+a Cognito ``sub`` never does), so the dial reads it as no person (Human-driven) without a read, nobody's own action is
+ever matched to it (a board change by a person compares its ``human:<sub>``), and on the board it keeps
+``PERSON_PREFIX``, so Learn's retrospective still reads a person's take or Stop as a person's
+(learning/retrospective.py).
+
+A run still under way (META's ``status`` not ``done``, ``failed`` or ``stopped``, or none) is left as it is, every row
+of it, its list row too, and counted (``engineering_runs_under_way``) when it names the person: since 7.500.00 its META,
+then its walked prefixes page by page, are read, never written, and the first path that names one of the person's
+subs counts it and ends its walk (one that names them nowhere the walk reads is not counted, so another person's live
+run no longer keeps the erasure incomplete; its cost, a run's prefix pages, as an ended run's). The runtime still reads
+its ``started_by`` (the dial, at each push) and ``stop_requested_by`` (a Stop's end names its asker), and it goes on writing the person on rows
+of its own (its end, a Stop's closing of its tasks), so a rewrite now would change how a live run pushes and leave the
+person on its next rows all the same. How long that lasts has no bound of its own: a run waits at a person's decision
+point (a budget, a failed checkout, a flow step) until someone decides, and 30 days after its start the supervisor
+holds it at the ``thirty_days`` point, which only a Stop ends. While the counter is above 0 the erasure is not complete
+for that person: the job's row says ``board_ballots_complete: false`` (runs.py ``board_ballots_fields``: this walk is
+part of that phase), which asks for a rerun, and the job's details show the count; stop or finish those runs (the run
+monitor's Stop), then run the erasure again. An ended run whose Stop is still closing its tasks as the walk passes
+keeps the person on those few rows (a rerun reaches them). Two races are left (7.500.00): a run under way read clean
+on which the person then acts on a prefix the walk has passed, before the job ends, is not counted (7.499.00 counted
+every run under way, so caught it), as a run the person starts after the walk has passed its month is not reached; and
+a live run naming the person only in rows the walk never reads (``MSG#``, ``REACTIONS#``, below) is not counted.
+
+Each value is changed in its own UpdateItem, conditioned on it still holding the value read (person_fields.py
+``cleared``, a nested path for ``parent.by``), so a row written again meanwhile is left as it is now and a repeat
+changes nothing; counted in ``engineering_actors_cleared``. A child run's list row is updated before its META, under the
+META's value as read (the start writes the same map to both; one that differs is left), so a job stopped between the
+two leaves the META for a rerun to find. The audit trail is board_ballots.py's
+(``started`` puts the job's record before the first change). Matched by the subs alone: the runtime records no
+username.
+
+Which runs: the deployment's job only (the engineering agents are the deployment's, engineering_lineage.py), every
+scope of ``ERASURE_SCOPES`` (``default``, then the default workspace's id once ``ENGINEERING_WORKSPACE`` names it), each
+month's runs list from ``FIRST_MONTH`` to the clock's month (engineering_lineage.py's walk: a run started before the
+runs list, 7.47.00 to 7.50.00, is not reached), then each listed run: its ``META`` by one Query (``sk`` = ``META``),
+then, an ended run, its rows by one Query page a step for each sort-key prefix of ``ROW_PREFIXES`` (never its
+conversation, records or spend rows), every read strongly consistent and projected to its keys and those fields (META's ``status`` too). Not
+reached (TENETS.md D5's gaps): a person's messages in the run's conversation (``MSG#…``: the sender's id and their own
+words) and a reactions read's ``asked_by`` (``REACTIONS#…``).
+
+The grants (lib/stacks/retention-engineering-actors.ts, in ``RetentionEngineeringPolicy``): Query of the runs list and
+run partitions of the keys, ``status``, ``META_PATHS``' and ``ROW_FIELDS``' attributes only, ``SPECIFIC_ATTRIBUTES``;
+UpdateItem of those partitions of the same but ``status``, asking for nothing back. IAM cannot pin the sort key or the value: the
+update may set those attributes on any row of a run's or a runs list's partition; the code sets only a value that was
+the person's sub, to the marker.
+
+The cursor (person_walks.py's ``engineering`` part): ``{scope, month, from, listed, runs, stage, at}``: the scope's index
+in ``ERASURE_SCOPES``, the month, its runs list's next page and whether it is listed, the listed runs still to walk by
+their list rows' sort keys (a page at most), the first one's stage (0: its META; ``n``: the ``n``-th prefix) and where
+that prefix's Query resumes, and (7.500.00) ``live``: true while a run under way is read past its META (a part
+carried from 7.499.00 has none); one of the wrong shape fails the job (ValueError).
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Collection, Mapping
+from datetime import datetime
+from typing import Any, Final
+
+from jobs.retention import engineering_lineage, person_fields, workspaces
+from jobs.retention.engineering_lineage import (
+    FIRST_MONTH,
+    STORE_ENGINEERING,
+    checked_month,
+    next_month,
+    run_partition,
+    runlist_partition,
+)
+from shared.agents_store import META_SK
+from shared.engineering_people import ENDED, PERSON_PREFIX
+from shared.ingest_tables import table_view
+from shared.project_walk import checked_key, merged, query_page, sort_key
+from shared.retention import ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER
+from shared.scoped_query import SK_BEGINS, SK_EQUALS
+from shared.ws_repo import WorkspaceScope
+
+__all__ = ['actors_start', 'actors_step']
+
+#: What an erased person's id becomes, and on the board ``human:`` before it (shared/engineering_people.py
+#: ``PERSON_PREFIX``); only an ended run (its ``ENDED``) is rewritten.
+ERASED_ACTOR: Final = 'erased:person'
+#: A child run's ``parent`` map (runtime/runs.py ``start``: ``{run_id, mode, by, at, …}``, on its META and its runs list
+#: row), whose ``by`` is who restarted it.
+PARENT: Final = 'parent'
+_PARENT_BY: Final = (PARENT, 'by')
+#: META's paths that name a person, and the other rows' fields (the module docstring).
+META_PATHS: Final = (('started_by',), ('stop_requested_by',), _PARENT_BY)
+ROW_FIELDS: Final = ('actor', 'posted_by', 'updated_by', 'lease_agent', 'by')
+_ROW_PATHS: Final = tuple((field,) for field in ROW_FIELDS)
+#: The sort-key prefixes of a run's rows that hold a person's id, in the order walked: the status history and signals,
+#: the board's tasks and their history (``TASK`` holds both), the step records, a person's go, the directions, a
+#: parent's child rows, the reactions' hand trigger (learning/reactions.py ``ASK_SK``).
+ROW_PREFIXES: Final = ('RUNLOG#', 'TASK', 'STEP#', 'GO#', 'DIRECTION#v', 'CHILD#', 'REACTIONS_ASK')
+#: The rows one step reads of a runs list or of one prefix of a run.
+PAGE: Final = 100
+#: A runs list row's sort key (``RUN#<started_at>#<run>``, runtime/runs.py ``runlist_key``): the cursor carries the
+#: listed runs by it, so a child run's list row is updated with its META.
+_LISTED: Final = re.compile(r'\ARUN#[^#\x00-\x1f]{1,64}#([0-9A-HJKMNP-TV-Z]{26})\Z')
+_PART: Final = frozenset({'scope', 'month', 'from', 'listed', 'runs', 'stage', 'at'})
+#: (7.500.00) The part's mark of a run under way being read past its META (True only; a 7.499.00 part has none).
+_LIVE: Final = 'live'
+_BAD_PART: Final = 'a carried engineering actors walk is not one'
+
+
+def _read(paths: tuple[tuple[str, ...], ...]) -> dict[str, Any]:
+    """A Query's projection of the keys and ``paths`` (a nested one by its own names)."""
+    names = {'#pk': 'pk', '#sk': 'sk'}
+    projected = ['#pk', '#sk']
+    for n, path in enumerate(paths):
+        parts = [f'#f{n}_{depth}' for depth in range(len(path))]
+        names.update(zip(parts, path, strict=True))
+        projected.append('.'.join(parts))
+    return {'ProjectionExpression': ', '.join(projected), 'ExpressionAttributeNames': names}
+
+
+_META_READ: Final = _read((('status',), *META_PATHS))
+_ROW_READ: Final = _read(_ROW_PATHS)
+_LIST_READ: Final = _read(())
+
+
+def actors_start(tables: Mapping[str, Any], scope: WorkspaceScope | None) -> dict[str, Any] | None:
+    """The walk's first part: in the deployment's scope only, with voc-engineering; else None."""
+    if scope is not None or tables.get(STORE_ENGINEERING) is None:
+        return None
+    return _scope_start(0)
+
+
+def _scope_start(index: int) -> dict[str, Any]:
+    return {'scope': index, 'month': FIRST_MONTH, 'from': None, 'listed': False, 'runs': [], 'stage': 0, 'at': None}
+
+
+def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: object,
+                people: Collection[str], started: Callable[[], None],
+                clock: Callable[[], datetime] = workspaces.utc_now) -> dict[str, Any] | None:
+    """One Query from ``carried``: of the first listed run (its META, or a page of one of its prefixes), of the month's
+    runs list, or none (the next month or scope); the part for the next step, None once every scope is walked. A part
+    of the wrong shape, or one carried in a workspace's scope, fails the job (ValueError)."""
+    if scope is not None:
+        raise ValueError(_BAD_PART)   # (a workspace's part never names the deployment's engineering runs)
+    part = _checked(carried)
+    view = table_view(scope, tables[STORE_ENGINEERING])   # (the deployment's: ``scope`` is None)
+    walked = engineering_lineage.ERASURE_SCOPES[part['scope']]
+    if part['runs']:
+        return _run_step(run, view, walked, part, people, started)
+    if not part['listed']:
+        rows, following = query_page(view, runlist_partition(walked, part['month']), part['from'], Limit=PAGE,
+                                     **_LIST_READ)
+        listed = [str(row.get('sk') or '') for row in rows]
+        return {**part, 'runs': [sk for sk in listed if _LISTED.fullmatch(sk)], 'from': following,
+                'listed': following is None}
+    if part['month'] < max(FIRST_MONTH, clock().strftime('%Y-%m')):
+        return {**part, 'month': next_month(part['month']), 'from': None, 'listed': False}
+    return _scope_start(part['scope'] + 1) if part['scope'] + 1 < len(engineering_lineage.ERASURE_SCOPES) else None
+
+
+def _run_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any], people: Collection[str],
+              started: Callable[[], None]) -> dict[str, Any]:
+    """One Query of the first listed run: its META at stage 0 (a run under way left, with every row of it, and read
+    on until it names the person, counted then; an ended child run's list row with its META), else a page of its
+    ``stage``-th prefix; the part for the next step (the next run once its last prefix ends)."""
+    listed, *rest = part['runs']
+    partition = run_partition(walked, listed.rsplit('#', 1)[-1])
+    stage = part['stage']
+    following_run = {**{name: value for name, value in part.items() if name != _LIVE},
+                     'runs': rest, 'stage': 0, 'at': None}
+    if stage == 0:
+        rows, _ = query_page(view, partition, None, ConsistentRead=True, Limit=1,
+                             **merged(sort_key(SK_EQUALS, {':sk': META_SK}), _META_READ))
+        if not rows:
+            return following_run   # (listed, but no META: nothing of it to reach)
+        meta = rows[0]
+        if meta.get('status') not in ENDED:
+            # (7.500.00) Read, never written: counted once it names the person, its META first.
+            if _names(meta, META_PATHS, people):
+                workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
+                return following_run
+            return {**part, 'stage': 1, 'at': None, _LIVE: True}
+        # A child run's list row keeps the same ``parent`` (its start writes both): the same restarter there. It is
+        # cleared first, under the META's value as read: a job stopped between the two leaves the META naming the
+        # person, so a rerun reads it again and finishes (the list row's update then misses on its marker). Cleared
+        # the other way, a rerun would read the META's marker and never match the list row again.
+        list_row = {'pk': runlist_partition(walked, part['month']), 'sk': listed,
+                    PARENT: {'by': _value_at(meta, _PARENT_BY)}}
+        _clear(run, view, list_row, (_PARENT_BY,), people, started)
+        _clear(run, view, meta, META_PATHS, people, started)
+        return {**part, 'stage': 1, 'at': None}
+    rows, following = query_page(view, partition, part['at'], ConsistentRead=True, Limit=PAGE,
+                                 **merged(sort_key(SK_BEGINS, {':sk': ROW_PREFIXES[stage - 1]}), _ROW_READ))
+    if part.get(_LIVE):
+        if any(_names(row, _ROW_PATHS, people) for row in rows):
+            workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
+            return following_run
+    else:
+        for row in rows:
+            _clear(run, view, row, _ROW_PATHS, people, started)
+    if following is not None:
+        return {**part, 'at': following}
+    return {**part, 'stage': stage + 1, 'at': None} if stage < len(ROW_PREFIXES) else following_run
+
+
+def _value_at(row: Mapping[str, Any], path: tuple[str, ...]) -> object:
+    """The value at ``path`` of ``row`` (None where a step is missing or not a map)."""
+    value: object = row
+    for name in path:
+        value = value.get(name) if isinstance(value, Mapping) else None
+    return value
+
+
+def _erased_value(value: object, people: Collection[str]) -> str | None:
+    """What ``value`` becomes when it names the person: one of their subs, the marker; the board's ``human:<sub>``,
+    ``human:`` and the marker; None for any other value (another person's, an agent's, the runtime's)."""
+    if not isinstance(value, str) or not value:
+        return None
+    if value in people:
+        return ERASED_ACTOR
+    if value.startswith(PERSON_PREFIX) and value.removeprefix(PERSON_PREFIX) in people:
+        return f'{PERSON_PREFIX}{ERASED_ACTOR}'
+    return None
+
+
+def _names(row: Mapping[str, Any], paths: tuple[tuple[str, ...], ...], people: Collection[str]) -> bool:
+    """Whether any of ``paths`` of ``row`` names the person (``_erased_value``'s match)."""
+    return any(_erased_value(_value_at(row, path), people) is not None for path in paths)
+
+
+def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], paths: tuple[tuple[str, ...], ...],
+           people: Collection[str], started: Callable[[], None]) -> None:
+    """Each of ``paths`` of ``row`` that names the person set to the marker while it still holds the value read
+    (``started`` called first; each counted; a row whose value differs, or that is gone, is left)."""
+    key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
+    for path in paths:
+        value = _value_at(row, path)
+        marker = _erased_value(value, people)
+        if marker is None:
+            continue
+        started()
+        if person_fields.cleared(view, key, path, str(value), marker):
+            workspaces.count(run, ENGINEERING_ACTORS_COUNTER)
+
+
+def _checked(carried: object) -> dict[str, Any]:
+    """A carried part, checked (the module docstring's cursor); ValueError otherwise."""
+    if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE} != _PART:
+        raise ValueError(_BAD_PART)
+    index, stage, runs = carried['scope'], carried['stage'], carried['runs']
+    if _LIVE in carried and (carried[_LIVE] is not True or stage == 0 or not runs):
+        raise ValueError(_BAD_PART)   # (only a run under way read past its META carries it)
+    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(engineering_lineage.ERASURE_SCOPES):
+        raise ValueError(_BAD_PART)
+    if isinstance(stage, bool) or not isinstance(stage, int) or not 0 <= stage <= len(ROW_PREFIXES):
+        raise ValueError(_BAD_PART)
+    if not isinstance(runs, list) or len(runs) > PAGE or not all(
+            isinstance(listed, str) and _LISTED.fullmatch(listed) for listed in runs):
+        raise ValueError(_BAD_PART)
+    if not isinstance(carried['listed'], bool):
+        raise ValueError(_BAD_PART)
+    return {'scope': index, 'month': checked_month(carried['month'], _BAD_PART), 'from': checked_key(carried['from']),
+            'listed': carried['listed'], 'runs': list(runs), 'stage': stage, 'at': checked_key(carried['at']),
+            **({_LIVE: True} if _LIVE in carried else {})}

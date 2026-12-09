@@ -47,7 +47,11 @@ Radar's settings ``updated_by`` and latest scan's ``requested_by``): once per sc
 matched by the saved subs and the account's username (the cursor's ``usernames``, never saved), counted in
 ``radar_people_fields_cleared``; then (7.451.00, VBF-2 part b1) the scope's agents and workflows, a page a step (the
 scope's part carrying ``fields``: person_fields.py ``agents_step``), counted in ``agent_people_fields_cleared``, an
-agent the person owns turned off and ownerless (7.462.00, part b2), counted in ``agents_turned_off``.
+agent the person owns turned off and ownerless (7.462.00, part b2), counted in ``agents_turned_off``; then (7.498.00)
+the decision lines of their runs' journals (in the same walk), the scope's personas they copied (``personas``,
+``persona_copiers_cleared``) and, in the deployment's scope, the plans they approved (``plans``) and (7.499.00) the
+ended engineering runs they started or acted on (``engineering``, ``engineering_actors_cleared``; a run under way left,
+``engineering_runs_under_way``): person_walks.py, engineering_actors.py.
 ``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too.
 
 Not reached: a room vote (``BALLOT#{row_id}#anon:{ballot_id}``, api/ballots_handler.py): it holds no person key, and
@@ -91,7 +95,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import person_fields, workspaces
+from jobs.retention import person_fields, person_walks, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.members import STORE_MEMBERS
@@ -123,8 +127,6 @@ MAX_LABELS: Final = 2
 #: saver by it; a cursor from before VBF-2 has none, and matches by ``sub`` only), and the most it carries: one.
 USERNAMES: Final = 'usernames'
 MAX_USERNAMES: Final = 1
-#: A scope's part once its board is walked: its agents-and-workflows walk (person_fields.py ``agents_step``).
-FIELDS_PART: Final = 'fields'
 #: How long ``CONFIG.updated_by`` is, at most (api/projects_handler.py ``_setup_editor_label``).
 MAX_LABEL_CHARS: Final = 128
 SAVED_FOR: Final = timedelta(days=30)
@@ -267,18 +269,17 @@ class BoardBallotEraser(PersonPhase):
 
     def _scope_step(self, scope: WorkspaceScope | None, carried: object) -> dict[str, Any] | None:
         """One step of a scope: a page of its board; once the board is walked, the person taken off its Radar rows
-        that record who saved or started them, then its agents and workflows a page a step (person_fields.py, the
-        scope's part carrying ``fields``), the job's record put before the first change. None once the scope is done."""
-        if isinstance(carried, Mapping) and FIELDS_PART in carried:
-            fields = person_fields.agents_step(self._run, self._tables, scope, carried[FIELDS_PART], self._people,
-                                               self._usernames, self._started)
-        else:
-            moved = self._board_page(scope, _board_part(carried))
-            if moved is not None:
-                return moved
-            person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
-            fields = person_fields.agents_start(self._tables)
-        return None if fields is None else {FIELDS_PART: fields}
+        that record who saved or started them, then its agents and workflows, its personas' copiers and (the
+        deployment's scope) plan mode's approvers a page a step (person_walks.py, the scope's part carrying the current
+        walk's), the job's record put before the first change. None once the scope is done."""
+        if person_walks.carries(carried):
+            return person_walks.scope_step(self._run, self._tables, scope, carried, self._people, self._usernames,
+                                           self._started, self._clock)
+        moved = self._board_page(scope, _board_part(carried))
+        if moved is not None:
+            return moved
+        person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
+        return person_walks.scope_start(self._tables, scope)
 
     def _judge(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
         sk = str(item.get('sk') or '')

@@ -231,6 +231,15 @@ AGENTS_TURNED_OFF_COUNTER: Final = 'agents_turned_off'
 # The email inbox's per-sender counter rows an erasure by email deleted (voc-watermarks, the address's rows of the
 # last days in the deployment's scope and the workspaces': jobs/retention/email_senders.py); only rows that existed.
 EMAIL_SENDER_ROW_COUNTER: Final = 'email_sender_rows_deleted'
+# (7.498.00, VBF-2) The personas an erasure by email took the person off as the one who copied them: a copy's
+# ``copied_from.copied_by`` (jobs/retention/person_walks.py, in the same walk).
+PERSONA_COPIERS_COUNTER: Final = 'persona_copiers_cleared'
+# (7.499.00, TENETS.md D5) The engineering runs' records an erasure by email set to the erased marker where they named
+# the person (a run's starter, a status change's or a signal's actor, a board actor: jobs/retention/engineering_actors.py),
+# and the runs naming the person it left as they were because they were still under way (since 7.500.00 only those;
+# the erasure is run again once they end).
+ENGINEERING_ACTORS_COUNTER: Final = 'engineering_actors_cleared'
+ENGINEERING_RUNS_UNDER_WAY_COUNTER: Final = 'engineering_runs_under_way'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -240,7 +249,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     AGENT_MEMORY_NOT_ERASED_COUNTER, WORKSPACE_SCAN_COUNTER, BOARD_BALLOTS_COUNTER,
                                     BOARD_BALLOTS_NOT_ERASED_COUNTER, ASK_SENDER_COUNTER, WORKSPACE_RADAR_COUNTER,
                                     RADAR_PEOPLE_FIELDS_COUNTER, AGENT_PEOPLE_FIELDS_COUNTER,
-                                    AGENTS_TURNED_OFF_COUNTER, EMAIL_SENDER_ROW_COUNTER)
+                                    AGENTS_TURNED_OFF_COUNTER, EMAIL_SENDER_ROW_COUNTER, PERSONA_COPIERS_COUNTER,
+                                    ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'
