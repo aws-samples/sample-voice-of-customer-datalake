@@ -190,8 +190,9 @@ _ASKS_TODO: Final = 'asks_todo'
 _LISTING_KEYS: Final = GSI1_PAGE_KEYS
 _BAD_STATE: Final = 'a carried participant is not one'
 _BAD_POSITION: Final = "a carried position in the asks' listing is not one"
-#: The refusals that will keep coming back, whatever is retried (a workspace person holding asks or tokens, which
-#: ``erase_person`` refuses until they move into their workspace): the entry is kept, counted, and the walk goes on.
+#: The refusals that will keep coming back, whatever is retried (``erase_person``'s refusal of a family not yet per
+#: workspace: none of the participants' families today, a workspace person's asks and tokens being erased since 7.454.00 and
+#: 7.480.00): the entry is kept, counted, and the walk goes on.
 #: Any other error of the erasure (an API error such as a throttle or a service fault, an AWS error) fails the job,
 #: the entry still saved for the next erasure of the address.
 _REFUSALS: Final = (NotPerWorkspaceError,)

@@ -1326,8 +1326,11 @@ def _release_tokens(ctx: Context, batch: Batch) -> int:
     """For each listed token: its ``RESPONSE`` and ``UNSUB`` rows (``TOKEN#{sha}``, deployment-wide by design) each
     released only while it names this workspace (``release_token``'s condition: IAM reaches every ``TOKEN#`` row, the
     deployment's own included, so this condition is what keeps the delete to the workspace's tokens), then its index
-    row. A row not shaped like a token's is counted (``participant_token_rows_malformed``) and deleted, nothing else
-    touched. Runs before the participants entry, which drops the index."""
+    row. Counted once a token: released when either kind's row named the workspace (a hash is one token, of one
+    kind: the other kind has no row), else ``participant_tokens_not_released`` (no row naming it: gone already, the
+    deployment's or another workspace's). A row not shaped like a token's is counted
+    (``participant_token_rows_malformed``) and deleted, nothing else touched. Runs before the participants entry,
+    which drops the index."""
     for row in batch.rows:
         token_hash = indexed_token(row)
         if token_hash is None:
@@ -1335,9 +1338,8 @@ def _release_tokens(ctx: Context, batch: Batch) -> int:
                            extra={'workspace_id': ctx.scope.ws})
             ctx.count('participant_token_rows_malformed')
             continue
-        for kind in (RESPONSE_SK, UNSUBSCRIBE_SK):
-            released = _release_one(ctx, token_hash, kind)
-            ctx.count('participant_tokens_released' if released else 'participant_tokens_not_released')
+        released = [_release_one(ctx, token_hash, kind) for kind in (RESPONSE_SK, UNSUBSCRIBE_SK)]   # both tried
+        ctx.count('participant_tokens_released' if any(released) else 'participant_tokens_not_released')
     # The page's index rows in one batch, once every token they name was released (a stop before it reads them again).
     return _remove(ctx.participants, _keys(batch.rows))
 

@@ -18,6 +18,39 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.495.00] - 2026-12-09
+
+The reviews' follow-ups to the participant asks (train 31's 7.480.00 to 7.482.00, working 7.483.00 to 7.485.00): a
+count, a comment and tests. Nothing that is released, copied or refused changes; what changes is the meaning of the
+hard delete's audit count `participant_tokens_not_released` (tokens now, not token kinds), which a reader of the
+completed delete's row sees, so the release takes a minor number.
+
+### Changed
+
+- **The token sweep's counts** (`lambda/jobs/workspace_delete/sweeps.py` `_release_tokens`): each listed token is
+  counted once, `participant_tokens_released` when either kind's row named the workspace, else
+  `participant_tokens_not_released` (no row naming it: gone already, the deployment's or another workspace's). A
+  token hash is one token of one kind, so the kind it lacks no longer counts as "not released". Both kinds are still
+  tried.
+- `lambda/jobs/retention/participants.py`: the `_REFUSALS` comment no longer says a workspace person holding asks or
+  tokens is refused (they are erased since 7.454.00 and 7.480.00).
+
+### Tests
+
+- `lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py`: the counts per token, and a listed token naming
+  no row of the workspace counted once as not released (new test).
+- `lambda/shared/test/test_migrate_copy_participant_asks.py`: an `ASK#` row with no id refuses the step
+  (`unlisted_partition`, new test).
+- Red first: each of 2 one-part breaks turns a test red (the sweep counting each kind again; an `ASK#` row with no id
+  copied).
+
+### Tenet check
+
+- **Trust:** untouched (the same releases, only their count); D5's refusal path unchanged; D8 holds
+  (`release_token`'s workspace condition, unchanged, still keeps the sweep to the workspace's own tokens).
+- **Scale:** untouched.
+- **What it is not:** no change to what is released, copied or refused.
+
 ## [7.494.00] - 2026-12-09
 
 3h, the feedback boards' workspace form, B2b-3 (voc-mp-g's design, voc-lead.md 21:15; on B2b-2, 7.493.00): **a

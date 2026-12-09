@@ -76,9 +76,10 @@ def test_the_token_sweep_releases_the_workspaces_tokens_and_no_other(world, toke
     assert [_live(world, token) for token in tokens['mine']] == [False] * 4
     assert [_live(world, token) for token in tokens['kept']] == [True] * 4
     assert _listed_tokens(world) == []   # the malformed row too, its count kept
-    # Each listed hash: its own kind released, the other kind's DeleteItem finding no row (not released).
+    # Each listed token counted once, released (its own kind's row named the workspace); none counted as not
+    # released for the kind it lacks (7.495.00).
     assert (delete.ctx.counts.get('participant_tokens_released'), delete.ctx.counts.get('participant_tokens_not_released'),
-            delete.ctx.counts.get('participant_token_rows_malformed')) == (4, 4, 1)
+            delete.ctx.counts.get('participant_token_rows_malformed')) == (4, None, 1)
 
 
 def test_a_whole_delete_leaves_no_token_of_the_workspace(world, tokens):
@@ -90,3 +91,15 @@ def test_a_whole_delete_leaves_no_token_of_the_workspace(world, tokens):
 def test_the_token_sweep_runs_before_the_participants_index_is_dropped():
     names = [sweep.name for sweep in sweeps.SWEEPS]
     assert names.index('participant_tokens') < names.index('participants')
+
+
+@pytest.mark.usefixtures('tokens')
+def test_a_listed_token_naming_no_row_of_the_workspace_counts_once_as_not_released(world):
+    """An index row whose token is gone already (or was never the workspace's) releases nothing: counted once."""
+    world.participants.put_item(Item={'pk': participants_index_pk(workspace=SCOPE), 'sk': f'TOKEN#{"e" * 64}'})
+    row = world.workspaces.get_item(Key={'pk': 'WSDELETE', 'sk': WS})['Item']
+    delete = handler.DeleteRun(SCOPE, row, handler.RunState(phase='participant_tokens'), Budget())
+    delete._sweep(next(sweep for sweep in sweeps.SWEEPS if sweep.name == 'participant_tokens'))
+
+    assert (delete.ctx.counts.get('participant_tokens_released'),
+            delete.ctx.counts.get('participant_tokens_not_released')) == (4, 1)

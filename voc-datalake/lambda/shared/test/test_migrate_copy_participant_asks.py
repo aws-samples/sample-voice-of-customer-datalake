@@ -148,3 +148,13 @@ def test_a_meta_naming_no_listing_refuses_the_step(script):
         assert (report.get('status'), report.get('reason'), report.get('family')) == (
             'refused', script.UNKNOWN_LISTING_INDEX, 'participant_asks')
         assert copies_of(found, found.tables['voc-participants']) == {}
+
+
+def test_an_ask_partition_with_no_id_refuses_the_step(script):
+    """A row of ``ASK#`` with no id names no partition default's index can list (participants_index_key's refusal):
+    copied, it would be one default's hard delete never finds, so the step refuses, named, nothing written."""
+    for found in copy_deployment(script, (), tables={'voc-participants': [{**RECIPIENT, 'pk': 'ASK#'}]}):
+        report = run_copy_step(script, 'participant-asks', found.store, HOLDER)
+        assert (report.get('status'), report.get('reason'), report.get('family')) == (
+            'refused', script.UNLISTED_PARTITION, 'participant_asks')
+        assert copies_of(found, found.tables['voc-participants']) == {}

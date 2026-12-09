@@ -111663,6 +111663,50 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.495.00",
+      "aliases": [
+        "7.495.0"
+      ],
+      "title": "The reviews' follow-ups to the participant asks (train 31's 7.480.00 to 7.482.00, working 7.483.00 to 7.485.00).",
+      "source": {
+        "changelog": "7.495.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_listed_token_naming_no_row_of_the_workspace_counts_once_as_not_released",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2fe27b1fa8a5331dd3a8b12f03a251426ce56c4e8110e9d09b94f44881c160db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_an_ask_partition_with_no_id_refuses_the_step",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "37210b53a186e6588fba3b801657a0a1444011f89b999b1adcd475a1f6144e3e",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Review follow-ups only: a background delete job's count, a code comment and a migration test. No route, page or user flow changes.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
