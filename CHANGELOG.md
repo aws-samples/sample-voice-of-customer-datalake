@@ -18,6 +18,48 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.526.00] - 2026-12-09
+
+The D5 bug rows' follow-up (train 34's carry review, deferred to their author): an erasure's live engineering runs have
+a flag and a step of their own, off the prioritization ballots'.
+
+### Fixed
+
+- **An erasure that left an engineering run under way said its prioritization ballots were not erased.** Since
+  7.499.00 a run under way naming the person (`engineering_runs_under_way`) also made `board_ballots_complete` false,
+  so the erasure panel said "The prioritization ballots were not fully erased for this address" and asked for a rerun
+  for them, though the ballots were erased and only a run had to end. Now `board_ballots_complete` reads the ballots
+  alone again (no account holding the address unverified), and the job's row gains `engineering_runs_complete`
+  (`jobs/retention/runs.py` `board_ballots_fields`: the walk ended with no run under way naming the person), shown by
+  the erasure list (`api/settings_handler.py`). The panel gives it its own step, "N engineering runs that name this
+  person were still under way … Stop them or let them finish, then: Submit this erasure again …", in nine locales
+  (`erasureOutcome.ts` `engineeringRuns`, a rerun step of the badge's, only when a run was counted: a walk that did
+  not end leaves both flags false and the ballots' rerun asks for it), and a later completed run of the same erasure
+  proves it done by the flag true.
+
+### Upgrade notes
+
+- **Deploy:** no infrastructure change. A job row from 7.499.00 to 7.525.00 that a live run left incomplete keeps its
+  ballots step (its row has no `engineering_runs_complete`); a rerun after the run ends resolves it as before.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_engineering_runs_flag.py`, new (7): a live run naming the person leaves the ballots
+  complete and the runs not; once it ends a rerun reads both complete; another person's live run leaves both
+  complete; each flag reads its own count; a walk not ended is complete for neither; the job view passes the flag. 6
+  red on 8c3db52c0 at their own assertions (the seventh pins what held).
+- `frontend/src/components/SourcesManager/erasureEngineeringRuns.test.tsx`, new (6): the flag read; the step of its
+  own, not the ballots'; its text in the details; resolved by a later run; a walk not ended left to the ballots'
+  rerun; none without the flag. 4 red on 8c3db52c0 (the others pin what held).
+- Existing lockstep pin: `test_engineering_actor_erasure.py`'s `COMPLETE` now names `engineering_runs_complete` (its
+  run-under-way tests and test_engineering_runs_under_way.py read the runs' flag, as they meant).
+
+### Tenet check
+
+- **D5** advanced: the panel tells the admin what is left (a live run to end), not a ballots rerun that would change
+  nothing. 1-7 and D1-D4, D6-D8 untouched; no grant, route or row kind
+  is new. **S/Scale:** no read added. **What it is not:** no change to what is erased or when.
+
 ## [7.525.00] - 2026-12-09
 
 3h-M3, the cut-over, slice M3-5: the opening (an operator's script; nothing changes for anyone: `run --apply` stays

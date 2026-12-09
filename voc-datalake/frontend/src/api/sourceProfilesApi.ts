@@ -336,6 +336,9 @@ const ErasureJobSchema = z.object({
    *  apply (no user pool, an older job). */
   board_ballots_walked: optionalFlag,
   board_ballots_complete: optionalFlag,
+  /** 7.526.00: whether that walk ended with no engineering run under way naming the person
+   *  (`engineering_runs_under_way` 0; the field its own rerun rule reads); absent when the phase did not apply. */
+  engineering_runs_complete: optionalFlag,
   /** 7.93.00: the run's review registries check, whether it owes its lineage marks (with why and what happens next,
    *  the server's text) and whether it replayed what an earlier run owed. */
   review_registries: z.enum(REVIEW_REGISTRIES).optional().catch(undefined),

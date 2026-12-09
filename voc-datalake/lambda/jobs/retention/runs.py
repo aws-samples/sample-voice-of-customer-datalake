@@ -109,6 +109,9 @@ AGENT_MEMORY_COMPLETE: Final = 'agent_memory_complete'
 BOARD_BALLOTS_DUE: Final = 'board_ballots_due'
 BOARD_BALLOTS_WALKED: Final = 'board_ballots_walked'
 BOARD_BALLOTS_COMPLETE: Final = 'board_ballots_complete'
+#: (7.526.00) Whether that walk's engineering runs part (engineering_actors.py, in the same phase) ended with no run under
+#: way naming the person (``engineering_runs_under_way`` 0): on the same rows, its own flag and its own rerun rule.
+ENGINEERING_RUNS_COMPLETE: Final = 'engineering_runs_complete'
 _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, DEPLOYMENT_WALKED, PINS_WALKED, PARTICIPANTS_WALKED,
                          AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
@@ -239,17 +242,17 @@ def agent_memory_fields(run: Mapping[str, Any]) -> dict[str, Any]:
 
 def board_ballots_fields(run: Mapping[str, Any]) -> dict[str, Any]:
     """What a run that walks the prioritization boards' ballots (7.170.00) says of them on its job and audit rows:
-    ``BOARD_BALLOTS_WALKED`` and ``BOARD_BALLOTS_COMPLETE``; nothing for any other run. Since 7.499.00 an engineering
-    run naming the person left as it was because it was still under way (``engineering_runs_under_way``, 7.500.00:
-    another person's live run is not counted; engineering_actors.py, in the
-    same walk) makes it not complete too: the person is still on that run, and the rerun rule asks for the erasure
-    again (once the run has ended)."""
+    ``BOARD_BALLOTS_WALKED``, ``BOARD_BALLOTS_COMPLETE`` (walked, no account holding the address unverified) and
+    (7.526.00) ``ENGINEERING_RUNS_COMPLETE`` (walked, no engineering run naming the person left as it was because it was
+    still under way, ``engineering_runs_under_way``: engineering_actors.py, in the same walk); nothing for any other
+    run. From 7.499.00 to 7.525.00 such a run made the ballots' flag false too, so the panel asked for the ballots'
+    rerun; each now has its own flag and step."""
     if run.get(BOARD_BALLOTS_DUE) is not True:
         return {}
     walked = run.get(BOARD_BALLOTS_WALKED) is True
-    left = sum(int(run.get(counter) or 0) for counter in (BOARD_BALLOTS_NOT_ERASED_COUNTER,
-                                                         ENGINEERING_RUNS_UNDER_WAY_COUNTER))
-    return {BOARD_BALLOTS_WALKED: walked, BOARD_BALLOTS_COMPLETE: walked and not left}
+    return {BOARD_BALLOTS_WALKED: walked,
+            BOARD_BALLOTS_COMPLETE: walked and not int(run.get(BOARD_BALLOTS_NOT_ERASED_COUNTER) or 0),
+            ENGINEERING_RUNS_COMPLETE: walked and not int(run.get(ENGINEERING_RUNS_UNDER_WAY_COUNTER) or 0)}
 
 
 def _job_fields(run: Mapping[str, Any]) -> dict[str, Any]:

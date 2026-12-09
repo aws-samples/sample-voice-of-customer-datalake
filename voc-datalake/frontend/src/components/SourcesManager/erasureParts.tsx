@@ -181,6 +181,7 @@ function useFollowUpText(job: ErasureJob): (step: FollowUp) => string {
       case 'malformedProjectIds': return t('followUp.malformedProjectIds', { count: step.ids })
       case 'agentMemoryAccounts': return t('followUp.agentMemoryAccounts', { count: step.accounts })
       case 'boardBallotsAccounts': return t('followUp.boardBallotsAccounts', { count: step.accounts })
+      case 'engineeringRuns': return t('followUp.engineeringRuns', { count: step.runs, rerun: rerun(step) })
       case 'unverifiedAccounts': return t('followUp.unverifiedAccounts', { count: step.accounts })
       case 'lineageOwed': return lineage(step)
       case 'filesToReview': return t('followUp.filesToReview')

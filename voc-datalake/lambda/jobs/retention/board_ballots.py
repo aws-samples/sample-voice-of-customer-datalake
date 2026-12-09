@@ -52,7 +52,8 @@ the decision lines of their runs' journals (in the same walk), the scope's perso
 ``persona_copiers_cleared``) and, in the deployment's scope, the plans they approved (``plans``) and (7.499.00) the
 ended engineering runs they started or acted on (``engineering``, ``engineering_actors_cleared``; a run under way left,
 ``engineering_runs_under_way``): person_walks.py, engineering_actors.py.
-``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too.
+``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too, but for the engineering runs under way
+naming the person: their own flag, ``engineering_runs_complete`` (7.526.00, runs.py ``board_ballots_fields``).
 
 Not reached: a room vote (``BALLOT#{row_id}#anon:{ballot_id}``, api/ballots_handler.py): it holds no person key, and
 its optional ``display_name`` is the voter's own free text (TENETS.md D5's gap; the voter's device keeps the vote's

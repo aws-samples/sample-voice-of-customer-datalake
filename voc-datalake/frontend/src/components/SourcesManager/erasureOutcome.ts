@@ -21,6 +21,10 @@
  *   (no user pool, or a job from before 7.170.00) asks nothing. One account unverified for both the agents' memory and
  *   the ballots is one step (`unverifiedAccounts`). A workspace's own erasure is told nothing of a deployment account
  *   (the worker reads one held unverified as no account there), so the same rule reads it;
+ * - (7.526.00) the engineering runs still under way that name the person (`engineering_runs_complete` false with
+ *   `engineering_runs_under_way` above 0, the deployment's erasure with the engineering agents): stop or finish each,
+ *   then submit again (`engineeringRuns`); a walk that did not end leaves both flags false, and the ballots' rerun
+ *   already asks for it;
  * - files left to review (either list's keys or `more`, or a product document not checked), then owed lineage a later
  *   run makes.
  * What a later job resolves (`jobReport`'s `resolved`), only on positive proof from a completed job of the same scope started
@@ -31,7 +35,8 @@
  * - each rerun on its own, by a later run of the same erasure (value hash, field, source, workspace): the participants
  *   and their malformed or kept rows by `participants_complete` true with none malformed or kept, the deployment's
  *   projects by `deployment_projects_walked` true, the agents' memory (either step) by `agent_memory_complete` true,
- *   the prioritization ballots (either step) by `board_ballots_complete` true.
+ *   the prioritization ballots (either step) by `board_ballots_complete` true, the engineering runs by
+ *   `engineering_runs_complete` true.
  *   A missing field is never proof. Malformed project ids are never resolved: their counter is on the row only once
  *   above 0, so a later run's row without it proves nothing (docs/multi-workspace.md, 3g-ui).
  *
@@ -106,6 +111,7 @@ export type FollowUp =
   | { kind: 'agentMemoryAccounts'; accounts: number }
   | { kind: 'boardBallots' }
   | { kind: 'boardBallotsAccounts'; accounts: number }
+  | { kind: 'engineeringRuns'; runs: number }
   | { kind: 'unverifiedAccounts'; accounts: number }
   | { kind: 'lineageOwed'; code: ErasureJob['lineage_owed_reason']; reason: string }
   | { kind: 'filesToReview' }
@@ -114,10 +120,11 @@ type Kind = FollowUp['kind']
 /** The steps a later run of the same erasure can resolve, each by its own proof (`PROOF`); `Resolved` adds owed
  *  lineage, which a later run of any erasure of the scope can make. */
 type ResolvableKind = 'malformedRows' | 'indexRowsKeptAgain' | 'participants' | 'deploymentProjects' | 'agentMemory'
-  | 'agentMemoryAccounts' | 'boardBallots' | 'boardBallotsAccounts' | 'unverifiedAccounts'
+  | 'agentMemoryAccounts' | 'boardBallots' | 'boardBallotsAccounts' | 'unverifiedAccounts' | 'engineeringRuns'
 type Resolved = 'lineage' | ResolvableKind
 
-const RERUN_KINDS: ReadonlySet<Kind> = new Set<Kind>(['participants', 'deploymentProjects', 'agentMemory', 'boardBallots'])
+const RERUN_KINDS: ReadonlySet<Kind> = new Set<Kind>(['participants', 'deploymentProjects', 'agentMemory', 'boardBallots',
+  'engineeringRuns'])
 /** The steps an erasure by the account's verified address finishes (an account held the address unverified). */
 const VERIFIED_ADDRESS_KINDS: ReadonlySet<Kind> = new Set<Kind>(['agentMemoryAccounts', 'boardBallotsAccounts',
   'unverifiedAccounts'])
@@ -134,6 +141,7 @@ const PROOF: Record<ResolvableKind, (later: ErasureJob) => boolean> = {
   boardBallots: (later) => later.board_ballots_complete === true,
   boardBallotsAccounts: (later) => later.board_ballots_complete === true,
   unverifiedAccounts: (later) => later.agent_memory_complete === true && later.board_ballots_complete === true,
+  engineeringRuns: (later) => later.engineering_runs_complete === true,
 }
 
 function participantsDone(later: ErasureJob): boolean {
@@ -215,7 +223,11 @@ function emailSteps(job: ErasureJob, jobs: readonly ErasureJob[]): FollowUp[] {
   const projects: FollowUp[] = job.workspace_id === undefined
     && (job.deployment_projects_walked !== true || job.pins_walked !== true)
     ? [{ kind: 'deploymentProjects' }] : []
-  return [...participantSteps(job, jobs), ...projects, ...directorySteps(job)]
+  // 7.526.00: the runs under way that name the person, a step of their own (the ballots' flag no longer counts them).
+  // A walk that did not end leaves both flags false with no run counted: the ballots' rerun asks for that already.
+  const runs: FollowUp[] = job.engineering_runs_complete === false && job.engineering_runs_under_way > 0
+    ? [{ kind: 'engineeringRuns', runs: job.engineering_runs_under_way }] : []
+  return [...participantSteps(job, jobs), ...projects, ...directorySteps(job), ...runs]
 }
 
 function hasFilesToReview(job: ErasureJob): boolean {

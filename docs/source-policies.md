@@ -866,10 +866,11 @@ How it works:
   person's decision point (a spent budget, a coordinator that did not launch, a failed checkout, a flow step) until
   someone decides, and 30 days after its start it is held at the `thirty_days` point, which only a Stop ends. While
   `engineering_runs_under_way` is above 0 the erasure is not complete for that person: the job's row says
-  `board_ballots_complete: false` (the phase's flag, which already covers the people fields its walk reaches), so the
-  erasure panel asks for the erasure again, and the job's details show the count. Stop or let those runs end (the run
+  `engineering_runs_complete: false` (since 7.526.00 a flag of its own; from 7.499.00 to 7.525.00 it was
+  `board_ballots_complete`, so the panel named the ballots), the erasure panel asks for those runs to be stopped or
+  finished and the erasure submitted again, and the job's details show the count. Stop or let those runs end (the run
   monitor's Stop ends a run at any decision point), then run the erasure again; its row then says
-  `board_ballots_complete: true`. Not reached: a run started before the runs list (7.47.00 to 7.50.00), the person's
+  `engineering_runs_complete: true`. Not reached: a run started before the runs list (7.47.00 to 7.50.00), the person's
   messages in a run's conversation (`MSG#`) and a reactions read's `asked_by` (`REACTIONS#`). Cost: per listed run, one
   Query of its `META` and at least one of each of the seven prefixes, billed on each row's whole size.
 - **The email inbox's sender rows** (since 7.473.00; `lambda/jobs/retention/email_senders.py`, the `email_senders`

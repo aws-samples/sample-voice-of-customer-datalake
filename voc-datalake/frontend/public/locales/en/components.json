@@ -771,6 +771,8 @@
       "deploymentProjects": "The deployment's own projects were not searched for this address. {{rerun}}",
       "agentMemory": "The engineering agents' memory was not fully erased for this address. {{rerun}}",
       "boardBallots": "The prioritization ballots were not fully erased for this address. {{rerun}}",
+      "engineeringRuns_one": "1 engineering run that names this person was still under way, so it was left as it was. Stop it or let it finish, then: {{rerun}}",
+      "engineeringRuns_other": "{{count, number}} engineering runs that name this person were still under way, so they were left as they were. Stop them or let them finish, then: {{rerun}}",
       "unverifiedAccounts_one": "1 account holds this address unverified, so neither its agents' memory nor its prioritization ballots were erased. In Users, confirm the account is the person's and verify its email, or, if it is not theirs, change or remove the address on it; then submit this erasure again with the same address and legal basis.",
       "unverifiedAccounts_other": "{{count, number}} accounts hold this address unverified, so neither their agents' memory nor their prioritization ballots were erased. In Users, confirm each account is the person's and verify its email, or, if it is not theirs, change or remove the address on it; then submit this erasure again with the same address and legal basis.",
       "rerunWorkspace": "Submit this erasure again from this workspace with the person's address and legal basis (the job keeps only a hash of the address).",

@@ -135289,6 +135289,131 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.526.00",
+      "aliases": [
+        "7.526.0"
+      ],
+      "title": "The D5 bug rows' follow-up (train 34's carry review, deferred to their author): an erasure's live engineering runs have a flag and a step of their own, off the prioritization ballots'.",
+      "source": {
+        "changelog": "7.526.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::TestTheJobRow::test_a_live_run_naming_the_person_leaves_the_ballots_complete_and_the_runs_not",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ac1a0605a967331aa2d900e87c491b3fda01dd849eabfff294ae24deb607388c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::TestTheJobRow::test_once_the_run_ends_a_rerun_reads_both_complete",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ac1a0605a967331aa2d900e87c491b3fda01dd849eabfff294ae24deb607388c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::TestTheJobRow::test_with_no_live_run_both_are_complete",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ac1a0605a967331aa2d900e87c491b3fda01dd849eabfff294ae24deb607388c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::TestTheFields::test_each_flag_reads_its_own_count",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ac1a0605a967331aa2d900e87c491b3fda01dd849eabfff294ae24deb607388c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::TestTheFields::test_a_walk_not_ended_is_complete_for_neither",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ac1a0605a967331aa2d900e87c491b3fda01dd849eabfff294ae24deb607388c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::test_the_job_view_passes_the_flag_and_a_row_without_it_has_none",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ac1a0605a967331aa2d900e87c491b3fda01dd849eabfff294ae24deb607388c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureEngineeringRuns.test.tsx",
+          "name": "an erasure's engineering runs still under way > reads the flag from the job row, absent or malformed reading as unknown",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "74c287e08730430a77f5c9285a3228a34f7fe2c0999d6e581acc43d06f9e0ad0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureEngineeringRuns.test.tsx",
+          "name": "an erasure's engineering runs still under way > asks for the runs to end, then a rerun, as a step of its own and not the ballots'",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "74c287e08730430a77f5c9285a3228a34f7fe2c0999d6e581acc43d06f9e0ad0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureEngineeringRuns.test.tsx",
+          "name": "an erasure's engineering runs still under way > says so in the job's details",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "74c287e08730430a77f5c9285a3228a34f7fe2c0999d6e581acc43d06f9e0ad0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureEngineeringRuns.test.tsx",
+          "name": "an erasure's engineering runs still under way > is done once a later run of the same erasure reads the runs complete",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "74c287e08730430a77f5c9285a3228a34f7fe2c0999d6e581acc43d06f9e0ad0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

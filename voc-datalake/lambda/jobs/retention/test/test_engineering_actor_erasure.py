@@ -14,8 +14,8 @@ engineering runtime's own stores (runtime/runs.py ``RunStore``, board/store.py `
   too;
 - another person's run is left as it is, a rerun finds nothing, a workspace's own erasure reaches no engineering run;
 - a run still under way is left as it is (the runtime still reads its starter and its Stop's asker) and counted, and
-  the job reads not complete (``board_ballots_complete`` false, the rerun rule's), so the erasure is run again once it
-  ends;
+  the job reads not complete (``engineering_runs_complete`` false since 7.526.00, ``board_ballots_complete`` before:
+  the rerun rule's), so the erasure is run again once it ends;
 - the marker is never a person's subject: the dial reads it as no person (Human-driven) without a read;
 - every call the walk sends is one lib/stacks/retention-engineering-actors.ts grants (on retention-worker.ts' run
   partitions), asking for nothing back.
@@ -66,8 +66,8 @@ RUN_ENDED, RUN_THEIRS, RUN_LIVE, RUN_DECEMBER = ('01JE0000000000000000000001', '
 NOVEMBER: Final = int(datetime(2026, 11, 21, 9, 0, tzinfo=UTC).timestamp())
 DECEMBER: Final = int(datetime(2026, 12, 1, 9, 0, tzinfo=UTC).timestamp())
 STEP: Final = 'review'
-#: The job row's field the rerun rule reads for this walk (runs.py ``board_ballots_fields``).
-COMPLETE: Final = 'board_ballots_complete'
+#: The job row's field the rerun rule reads for this walk (runs.py ``board_ballots_fields``; its own since 7.526.00).
+COMPLETE: Final = 'engineering_runs_complete'
 
 
 def _child_of(run_id: str) -> str:

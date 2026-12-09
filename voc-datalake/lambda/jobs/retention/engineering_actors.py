@@ -37,8 +37,9 @@ of its own (its end, a Stop's closing of its tasks), so a rewrite now would chan
 person on its next rows all the same. How long that lasts has no bound of its own: a run waits at a person's decision
 point (a budget, a failed checkout, a flow step) until someone decides, and 30 days after its start the supervisor
 holds it at the ``thirty_days`` point, which only a Stop ends. While the counter is above 0 the erasure is not complete
-for that person: the job's row says ``board_ballots_complete: false`` (runs.py ``board_ballots_fields``: this walk is
-part of that phase), which asks for a rerun, and the job's details show the count; stop or finish those runs (the run
+for that person: the job's row says ``engineering_runs_complete: false`` (runs.py ``board_ballots_fields``: this walk
+is part of that phase; its own flag since 7.526.00), which asks for the runs to end and a rerun, and the job's details
+show the count; stop or finish those runs (the run
 monitor's Stop), then run the erasure again. An ended run whose Stop is still closing its tasks as the walk passes
 keeps the person on those few rows (a rerun reaches them). Two races are left (7.500.00): a run under way read clean
 on which the person then acts on a prefix the walk has passed, before the job ends, is not counted (7.499.00 counted
