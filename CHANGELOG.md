@@ -18,6 +18,75 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.490.00] - 2026-12-09
+
+3h-M3: a rerun of a delta pass keeps what its earlier attempts recorded putting (7.487.00's carry review, a must-fix
+before M3 runs on any deployment). Until now a rerun of the plugins' or a credential's pass wrote its record anew and
+forgot a put its first attempt made, so a later freeze took default's value for another writer's.
+
+### Fixed
+
+- `scripts/workspaces/migrate_copy.py`: each write of a delta pass's record (the write-ahead before its puts, and its
+  done record) keeps every whole keyed digest the record already named, `put_before`, by family: its `targets`, its
+  `digests` or `digest`, and its own earlier `put_before`. `migration_digests` reads it, so every freeze after knows
+  each put any attempt of any pass made (`is_ours`).
+  - **The credentials** (`_copy_credential`: the design tools' and the Radar Exa key's, 7.487.00 and 7.489.00): the
+    first attempt puts value A and stops before its done record. The same freeze's rerun for value B wrote its pending
+    record naming B only, so when its put failed, default held A, which no record named: a later freeze stopped
+    `design_tools_differs` (or `radar_exa_differs`).
+  - **The plugins**: the same for a plugin whose settings changed twice: the rerun's `targets` took the new digest in
+    the old one's place. Its per-key `prior` (what default held before the rerun's puts) still let a later freeze put
+    over the old list. But once the deployment dropped the plugin, or a key of its settings, the stop named the
+    migration's own copy another writer's (`plugin_differs`), not `plugin_settings_gone`. (A put again cut short
+    partway, between the list and the credentials, still reads so once the deployment drops the plugin: its
+    per-key digests are not judged when the deployment holds none. That predates this release and stops by name,
+    nothing overwritten; it is a follow-up for voc-lead.)
+- No change outside M3's delta pass: M2's records are written as before. (The pending write's carried `digest`, and
+  the plugins' plan's targets seeded from the done row, stay as they were: `put_before` now holds them too.) A credential's pass now reads its own record
+  once per pass, before its put check (it read it only before a put).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_settings.py`:
+  - the reviewer's sequence for the design tools' tokens: a first attempt puts A and stops, the deployment's value
+    changes, the same freeze's rerun names B and its put fails, default holds A, the record still names it, and a later
+    freeze puts over A;
+  - three attempts (A puts; B's and C's puts fail);
+  - a finished pass rerun whose put goes through and whose done record fails, then a third attempt;
+  - the sequence for a plugin: a later freeze puts over the first attempt's list (held already, `prior`); and once the
+    deployment drops the plugin, or its credential, it stops `plugin_settings_gone`, the copy kept.
+- `lambda/shared/test/test_migrate_copy_delta_radar_exa.py`: the sequence for the Radar Exa key, its `put_before`
+  under the key's own family.
+- 96 tests in the settings, Radar Exa and delta-items files; the breaks are in the commit message.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.490.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.490.00's regression tests registered (the plugins' later-freeze pin is
+  not: it was green before the fix; the dropped-settings test by its `[plugin]` case, as the registry takes one case
+  per test), its kind `fix` proposed (`docs/test-verdicts/7.490.00/decision.md`, `kind feature -> fix`), and its e2e
+  layer proposed `no-user-flow` (an operator's script no page runs), each holding once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1), D1 and D5:** the cut-over is no longer blocked, nor misnamed, by its own earlier put.
+  Nothing is deleted or overwritten that is not the migration's own: a value no record names still stops the step by
+  name.
+- **D4 (full audit and lineage):** each pass's record keeps every digest its attempts named, and records hold keyed
+  digests only, never a value. The set only grows: a value the migration ever put stays its own for later freezes, as
+  `targets` already made it.
+- **D8:** the records are default's own (`WS#{d}`), the change only to the migration's records of default.
+- **Tenet 6:** resumable: a rerun after any stop finishes from what its attempts recorded.
+- **Tenet 7 and Scale:** a record grows by one digest per changed value per attempt, which is small. A credential's
+  pass reads its own record once per pass (one point read). No route, scan or hot key.
+- **Tenets 2 to 5, D2, D3, D6 and D7:** untouched.
+- **What it is not:** no change to what the steps copy or when they stop. The nit from the same review (a registered
+  node carrying pytest's generated id, `secret0-expected0`) is left for the carry, since renaming it would move its
+  entry.
+
 ## [7.489.00] - 2026-12-09
 
 3h-M3, M3's delta for M2's radar-exa step (7.488.00's follow-up, on 7.487.00's seam): the cut-over's delta pass runs the

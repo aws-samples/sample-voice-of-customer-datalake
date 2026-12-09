@@ -802,16 +802,41 @@ def migration_digests(rows: Sequence[Mapping[str, Any]], single: str | None = No
     """Every keyed digest the migration recorded writing to default, by family (a plugin; the design tools,
     ``DESIGN_TOOLS``; the Radar Exa key, ``RADAR_EXA``), from a step's records (``_step_rows``): M2's and every delta
     pass's, done or not, so a later freeze knows an earlier freeze's puts (each pass records what it will put,
-    ``targets``, before it puts it). A one-digest record's ``digest`` is ``single``'s, the step the rows are of (the
-    design tools' when none is named)."""
+    ``targets``, before it puts it, and keeps what an earlier attempt of the same pass named, ``put_before``). A
+    one-digest record's ``digest`` is ``single``'s, the step the rows are of (the design tools' when none is named)."""
     found: dict[str, set[str]] = {}
     for row in rows:
         for name in ('digests', 'targets'):
             for family, digest in (row.get(name) or {}).items():
                 found.setdefault(str(family), set()).add(str(digest))
+        for family, digests in (row.get(PUT_BEFORE) or {}).items():
+            found.setdefault(str(family), set()).update(str(digest) for digest in digests)
         if row.get('digest'):  # a one-record step's record (the design tools', the Radar Exa key's): one digest
             found.setdefault(single or DESIGN_TOOLS, set()).add(str(row['digest']))
     return {family: frozenset(digests) for family, digests in found.items()}
+
+
+#: A delta pass's record (the plugins'; ``_copy_credential``'s, the design tools' and the Radar Exa key's): every whole
+#: keyed digest an earlier attempt of the same pass named (its ``targets``, its ``digests`` or ``digest``, and its own
+#: ``put_before``), by family, kept by each new write of the record. A rerun of a pass (the same freeze, after a stop)
+#: records what it will put anew; without this, a put of the first attempt that the rerun then failed to replace would
+#: be forgotten, and default holding it would read as another writer's copy (``is_ours``). A plugin's per-key digests
+#: need nothing more: each attempt records what default held before its puts (``prior``).
+PUT_BEFORE: Final = 'put_before'
+
+
+def put_before(row: Mapping[str, Any], single: str | None = None) -> dict[str, list[str]]:
+    """Every whole digest this pass's record ``row`` (as read before its new write) names, by family
+    (``PUT_BEFORE``): its ``targets``, its ``digests`` (the plugins' done record) and its earlier ``put_before``; a
+    credential's one-digest ``digest`` is ``single``'s, the credential's family."""
+    found: dict[str, set[str]] = {str(family): {str(digest) for digest in digests}
+                                  for family, digests in (row.get(PUT_BEFORE) or {}).items()}
+    for name in ('targets', 'digests'):
+        for family, digest in (row.get(name) or {}).items():
+            found.setdefault(str(family), set()).add(str(digest))
+    if single is not None and row.get('digest'):
+        found.setdefault(single, set()).add(str(row['digest']))
+    return {family: sorted(digests) for family, digests in sorted(found.items())}
 
 
 def is_ours(key: bytes, there: Mapping[str, Any], recorded: frozenset[str]) -> bool:
@@ -867,6 +892,8 @@ class _PluginPlan:
     prior: dict[str, dict[str, str]] = field(default_factory=dict)
     targets: dict[str, str] = field(default_factory=dict)
     key_targets: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Every whole digest this pass's record already named (``PUT_BEFORE``): kept by both its writes.
+    put_before: dict[str, list[str]] = field(default_factory=dict)
 
 
 def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, Any]]) -> _PluginPlan:
@@ -888,7 +915,8 @@ def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, An
                        targets={str(name): str(digest) for name, digest in
                                 {**(this_pass.get('digests') or {}), **(this_pass.get('targets') or {})}.items()},
                        key_targets={str(name): dict(digests)
-                                    for name, digests in (this_pass.get('key_targets') or {}).items()})
+                                    for name, digests in (this_pass.get('key_targets') or {}).items()},
+                       put_before=put_before(this_pass))
     strays = sorted(name for name in recorded if not is_valid_plugin_identifier(name))
     if strays:
         raise copier.FamilyDiffers(PLUGINS)  # named by the step: a stray name is never echoed into the report
@@ -973,7 +1001,8 @@ def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, 
         counts['already'] = plan.already
         key = store.migration_key(ws, True)
         digests = {plugin: copier.keyed_digest(key, copier.canonical(values)) for plugin, values in settings.items()}
-        record = {**record_key(ws, PLUGINS_RECORD_SK, store.delta), 'release': m1.checkout_version()}
+        record = {**record_key(ws, PLUGINS_RECORD_SK, store.delta), 'release': m1.checkout_version(),
+                  **({PUT_BEFORE: plan.put_before} if plan.put_before else {})}  # kept by both writes
         if store.delta and plan.put:  # before any put: a later pass knows these puts are the migration's
             store.put_checkpoint({**record, 'done': False, 'at': now().isoformat(), 'prior': plan.prior,
                                   'targets': {**plan.targets, **{plugin: digests[plugin] for plugin in plan.put}},
@@ -1109,10 +1138,13 @@ def _copy_credential(store: Store, ws: str, holder: str, report: Callable[..., d
     def copy() -> None:
         _still_migrating(store, ws)
         digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(one.value))
-        record = {**record_key(ws, one.record_sk, store.delta), 'release': m1.checkout_version()}
+        # this pass's record as an earlier attempt left it: what it named is kept by both writes (``PUT_BEFORE``)
+        earlier = (store.checkpoint(record_key(ws, one.record_sk, store.delta)) or {}) if store.delta else {}
+        before = put_before(earlier, one.family)
+        record = {**record_key(ws, one.record_sk, store.delta), 'release': m1.checkout_version(),
+                  **({PUT_BEFORE: before} if before else {})}
         if one.to_write():
             if store.delta:  # before the put: a later pass knows it is the migration's
-                earlier = store.checkpoint(record_key(ws, one.record_sk, store.delta)) or {}
                 store.put_checkpoint({**record, 'done': False, 'targets': {one.family: digest},
                                       **({'digest': earlier['digest']} if earlier.get('digest') else {}),
                                       'at': now().isoformat()}, ())  # a rerun keeps the digest it put before

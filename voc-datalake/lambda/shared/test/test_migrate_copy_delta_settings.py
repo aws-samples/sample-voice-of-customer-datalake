@@ -15,6 +15,7 @@ import pytest
 from shared.test import test_migrate_copy_design_tools as tools
 from shared.test import test_migrate_copy_plugins as plugins
 from shared.test.migrate_scripts import migrate_copy_script, rows_by_key
+from shared.test.test_migrate_copy_delta_radar_exa import done_record_fails
 
 FREEZE: Final = '2026-12-08T09:00:00+00:00'
 NEW_TOKEN: Final = 'example-token-4567'
@@ -330,6 +331,51 @@ def test_a_passs_second_attempt_keeps_what_its_first_recorded_putting(script, io
     _later_takes_the_newest_list(script, ios_copied, NEW_TOKEN)
 
 
+def _rerun_failing_over_a_first_attempts_put(script, world) -> None:
+    """7.487.00's carry review's sequence for a plugin: the first attempt puts app_reviews_ios's list and stops at the
+    enable; the deployment's list changes again, and the same freeze's rerun writes its pending row naming the new list,
+    then fails to put it. Default holds the first attempt's list."""
+    _ios_and_github(IOS_CONFIGS, NEW_TOKEN)
+    _delta_stopping_at_the_enable(script, world)
+    first = plugins._config(world, 'app_reviews_ios')
+    _ios_and_github('[{"id": "a9", "app_name": "Example nine"}]', NEW_TOKEN)
+    save = world.store.save_plugin_values
+
+    def ios_fails(ws: str, plugin: str, values: dict[str, Any]) -> None:
+        if plugin == 'app_reviews_ios':
+            raise RuntimeError('an SSM fault on the put again')
+        save(ws, plugin, values)
+
+    with pytest.raises(RuntimeError):
+        plugins._run(script, dataclasses.replace(_delta(world.store), save_plugin_values=ios_fails))
+    assert plugins._config(world, 'app_reviews_ios') == first
+
+
+def test_a_rerun_whose_plan_replaces_a_plugins_put_keeps_the_first_attempts_put(script, ios_copied):
+    """The first attempt's list is the migration's for a later freeze, which puts over it."""
+    _rerun_failing_over_a_first_attempts_put(script, ios_copied)
+    _later_takes_the_newest_list(script, ios_copied, NEW_TOKEN)
+
+
+@pytest.mark.parametrize('dropped', ['plugin', 'key'])
+def test_a_first_attempts_put_the_deployment_then_dropped_stops_as_gone_never_as_another_writers(script, ios_copied,
+                                                                                                 dropped):
+    """The rerun's row still names the first attempt's settings whole (``put_before``), so once the deployment drops the
+    plugin, or one key of its settings (its credential, the list as the first attempt put it), a later freeze stops
+    ``plugin_settings_gone`` and keeps them, never ``plugin_differs`` (another writer's)."""
+    _rerun_failing_over_a_first_attempts_put(script, ios_copied)
+    held, listed = _held(ios_copied, 'app_reviews_ios'), plugins._config(ios_copied, 'app_reviews_ios')
+    secret = {key: value for key, value in plugins.SECRET.items() if not key.startswith('app_reviews_ios_')}
+    if dropped == 'key':  # the list as the first attempt put it, its credential dropped
+        secret['app_reviews_ios_configs'] = IOS_CONFIGS
+    _set_secret('voc-api-secrets', secret)
+
+    report = plugins._run(script, _later(ios_copied.store))
+
+    assert (report.get('reason'), report.get('family')) == ('plugin_settings_gone', 'app_reviews_ios')
+    assert (_held(ios_copied, 'app_reviews_ios'), plugins._config(ios_copied, 'app_reviews_ios')) == (held, listed)
+
+
 def test_a_recorded_name_that_is_no_plugin_id_stops_the_delta_by_name(script, copied):
     key = {'pk': f'WS#{copied.ws}', 'sk': 'MIGRATION#plugins'}
     m2 = copied.workspaces.get_item(Key=key)['Item']
@@ -494,34 +540,82 @@ def test_a_finished_pass_rerun_whose_put_fails_keeps_its_earlier_tokens_known(sc
     first = {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}
     _set_secret('voc-design-integrations', first)
     assert tools._run(script, _delta(tokens_copied.store))['copied'] is True
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-6789'})
-
-    def put_fails(_ws: str, _tokens: Any) -> None:
-        raise RuntimeError('an SSM fault on the put')
-
-    with pytest.raises(RuntimeError):
-        tools._run(script, dataclasses.replace(_delta(tokens_copied.store), save_design_tools=put_fails))
+    _rerun_whose_put_fails(script, tokens_copied, 'example-figma-token-6789')
     assert tools._tokens(tokens_copied) == first
 
     _tokens_rotated_again_later(script, tokens_copied)
 
 
-def failing_at_the_done_record(put: Any) -> Any:
-    """A pass's ``put_checkpoint`` that raises where it would write the done record, every other row put."""
-    def stops_at_the_record(row: Any, records: Any) -> None:
-        if row.get('done'):
-            raise RuntimeError('a fault writing the done record')
-        put(row, records)
-
-    return stops_at_the_record
-
-
 def test_tokens_a_pass_put_before_it_stopped_are_the_migrations_for_a_later_freeze(script, tokens_copied):
     _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
-    stops_at_the_record = failing_at_the_done_record(tokens_copied.store.put_checkpoint)
+    with pytest.raises(RuntimeError):
+        tools._run(script, _stops_at_the_record(tokens_copied))
+    _tokens_rotated_again_later(script, tokens_copied)
+
+
+def test_a_rerun_of_an_unfinished_pass_keeps_the_tokens_its_first_attempt_put(script, tokens_copied):
+    """7.487.00's carry review: the first attempt puts tokens A and stops before its done record; the same freeze's
+    rerun for tokens B writes its pending row, then its put fails. Default holds A, which the row still names
+    (``put_before``), so a later freeze puts its tokens over A, never taking A for another writer's."""
+    first = {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}
+    _set_secret('voc-design-integrations', first)
+    with pytest.raises(RuntimeError):
+        tools._run(script, _stops_at_the_record(tokens_copied))
+    _rerun_whose_put_fails(script, tokens_copied, 'example-figma-token-6789')
+    assert tools._tokens(tokens_copied) == first
+    row = rows_by_key(tokens_copied.workspaces)[f'WS#{tokens_copied.ws}', f'MIGRATION#design-tools#delta#{FREEZE}']
+    assert _digest(script, tokens_copied, first) in row['put_before']['design-tools']
+
+    _tokens_rotated_again_later(script, tokens_copied)
+
+
+def _stops_at_the_record(world) -> Any:
+    """The delta pass's store with its done record's write failing (each pending write goes through)."""
+    return done_record_fails(_delta(world.store))
+
+
+def _rerun_whose_put_fails(script, world, figma_token: str) -> None:
+    """The deployment's figma token changed to ``figma_token``; the same freeze's rerun writes its pending row, then its
+    put of the tokens fails."""
+    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': figma_token})
+
+    def put_fails(_ws: str, _tokens: Any) -> None:
+        raise RuntimeError('an SSM fault on the put')
 
     with pytest.raises(RuntimeError):
-        tools._run(script, dataclasses.replace(_delta(tokens_copied.store), put_checkpoint=stops_at_the_record))
+        tools._run(script, dataclasses.replace(_delta(world.store), save_design_tools=put_fails))
+
+
+def test_three_attempts_of_a_pass_keep_the_first_attempts_tokens_known(script, tokens_copied):
+    """A puts and stops; B's put fails; C's put fails: default still holds A, which the third pending row still names
+    (the second's ``put_before`` carried), so a later freeze puts over A."""
+    first = {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}
+    _set_secret('voc-design-integrations', first)
+    with pytest.raises(RuntimeError):
+        tools._run(script, _stops_at_the_record(tokens_copied))
+    for token in ('example-figma-token-6789', 'example-figma-token-7890'):
+        _rerun_whose_put_fails(script, tokens_copied, token)
+    assert tools._tokens(tokens_copied) == first
+
+    _tokens_rotated_again_later(script, tokens_copied)
+
+
+def test_a_finished_pass_rerun_that_puts_and_then_fails_its_record_keeps_both_puts_known(script, tokens_copied):
+    """A done (its record's ``digest``); the same freeze's rerun puts B and fails its done record; then a third attempt
+    for C fails its put: default holds B, named by the second's targets carried into the third's ``put_before``, beside
+    A from the done record's ``digest``."""
+    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
+    assert tools._run(script, _delta(tokens_copied.store))['copied'] is True
+    second = {**tools.TOKENS, 'figma_token': 'example-figma-token-6789'}
+    _set_secret('voc-design-integrations', second)
+    with pytest.raises(RuntimeError):
+        tools._run(script, _stops_at_the_record(tokens_copied))
+    _rerun_whose_put_fails(script, tokens_copied, 'example-figma-token-7890')
+    assert tools._tokens(tokens_copied) == second
+    row = rows_by_key(tokens_copied.workspaces)[f'WS#{tokens_copied.ws}', f'MIGRATION#design-tools#delta#{FREEZE}']
+    assert {_digest(script, tokens_copied, {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}),
+            _digest(script, tokens_copied, second)} <= set(row['put_before']['design-tools'])
+
     _tokens_rotated_again_later(script, tokens_copied)
 
 

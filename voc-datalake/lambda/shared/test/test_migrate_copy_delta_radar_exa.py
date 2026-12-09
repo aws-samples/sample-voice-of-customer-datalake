@@ -15,7 +15,6 @@ import pytest
 
 from shared.test import test_migrate_copy_radar_exa as exa
 from shared.test.migrate_scripts import migrate_copy_script, rows_by_key
-from shared.test.test_migrate_copy_delta_settings import failing_at_the_done_record
 
 FREEZE: Final = '2026-12-08T09:00:00+00:00'
 LATER: Final = '2026-12-09T09:00:00+00:00'
@@ -159,15 +158,54 @@ def test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put(script, cop
 def test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze(script, copied):
     """The pass's targets row is written before the put: a fault after the put still leaves the key known as ours."""
     _deployment_key(ROTATED)
-    stops_at_the_record = failing_at_the_done_record(copied.store.put_checkpoint)
-
     with pytest.raises(RuntimeError):
-        exa._run(script, dataclasses.replace(_pass(copied.store), put_checkpoint=stops_at_the_record))
+        exa._run(script, _stops_at_the_record(copied))
     assert exa._default_key(copied) == {'api_key': ROTATED}
     _deployment_key(NEWEST)
 
     assert exa._run(script, _pass(copied.store, LATER))['copied'] is True
     assert exa._default_key(copied) == {'api_key': NEWEST}
+
+
+def done_record_fails(store: Any) -> Any:
+    """``store`` (a delta pass's) with its done record's write failing, each pending write going through: a step's
+    attempt stopped between its put and its done record (the settings' delta tests use it too)."""
+    put = store.put_checkpoint
+
+    def stops(row: Any, records: Any) -> None:
+        if row.get('done'):
+            raise RuntimeError('a fault writing the done record')
+        put(row, records)
+
+    return dataclasses.replace(store, put_checkpoint=stops)
+
+
+def _stops_at_the_record(world) -> Any:
+    return done_record_fails(_pass(world.store))
+
+
+def test_a_rerun_of_an_unfinished_pass_keeps_the_key_its_first_attempt_put(script, copied):
+    """7.487.00's carry review, for the Radar Exa key (7.490.00): the first attempt puts the rotated key and stops
+    before its done record; the same freeze's rerun for another key writes its pending row, then its put fails. Default
+    holds the first attempt's key, which the row still names (``put_before``, under the key's own family), so a later
+    freeze puts its key over it."""
+    _deployment_key(ROTATED)
+
+    def put_fails(_ws: str, _key: str) -> None:
+        raise RuntimeError('an SSM fault on the put')
+
+    with pytest.raises(RuntimeError):
+        exa._run(script, _stops_at_the_record(copied))
+    _deployment_key('example_exa_key_6789')
+    with pytest.raises(RuntimeError):
+        exa._run(script, dataclasses.replace(_pass(copied.store), save_default_exa_key=put_fails))
+    assert exa._default_key(copied) == {'api_key': ROTATED}
+    row = rows_by_key(copied.workspaces)[f'WS#{copied.ws}', f'MIGRATION#radar-exa#delta#{FREEZE}']
+    assert _digest(script, copied, ROTATED) in row['put_before']['radar-exa']
+    _deployment_key(NEWEST)
+
+    assert (exa._run(script, _pass(copied.store, LATER))['copied'], exa._default_key(copied)) == (
+        True, {'api_key': NEWEST})
 
 
 def test_another_steps_record_never_makes_a_key_the_migrations(script, copied):

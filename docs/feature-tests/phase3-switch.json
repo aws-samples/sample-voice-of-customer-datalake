@@ -111249,6 +111249,80 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "07e3d7e4e"
       }
+    },
+    {
+      "id": "7.490.00",
+      "aliases": [
+        "7.490.0"
+      ],
+      "title": "3h-M3: a rerun of a delta pass keeps what its earlier attempts recorded putting.",
+      "source": {
+        "changelog": "7.490.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_rerun_of_an_unfinished_pass_keeps_the_tokens_its_first_attempt_put",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6658353f46378568f8e14b80bfbe22c4ee12fab68b0c20224d7da8299372004",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_three_attempts_of_a_pass_keep_the_first_attempts_tokens_known",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6658353f46378568f8e14b80bfbe22c4ee12fab68b0c20224d7da8299372004",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_finished_pass_rerun_that_puts_and_then_fails_its_record_keeps_both_puts_known",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6658353f46378568f8e14b80bfbe22c4ee12fab68b0c20224d7da8299372004",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_first_attempts_put_the_deployment_then_dropped_stops_as_gone_never_as_another_writers[plugin]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6658353f46378568f8e14b80bfbe22c4ee12fab68b0c20224d7da8299372004",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_rerun_of_an_unfinished_pass_keeps_the_key_its_first_attempt_put",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "117ad4d9d100057d776bf18bb5a20ce09b3b40cbb242acb1a2c603e8bbe9a979",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration script run by hand from a checkout (scripts/workspaces/migrate_copy.py's plugins, design-tools and radar-exa steps in M3's delta pass, before writes open): no page, route or user flow reaches it; its unit tests run the steps against moto's DynamoDB and SSM.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
