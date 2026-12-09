@@ -26,8 +26,9 @@ decisions, the S3 client injected.
   one notification target is the product-doc extractor, on ``projects/`` and on ``ws/`` by upload suffix, and its
   handler takes only ``ws/{ws}/projects/{id}/product_docs/raw/…`` (a full match), so a copied ``.txt`` or ``.md`` under
   ``ws/{d}/raw/`` or ``ws/{d}/silver/`` invokes it and is dropped there. In the S3 import bucket (7.436.00's
-  ``processed/``) each copied ``.csv``/``.json``/``.jsonl`` fires the ingestor, which refuses a workspace that is not
-  active: M2 runs only while default is the migration's ``migrating`` one.
+  ``processed/``) each copied ``.csv``/``.json``/``.jsonl`` fires the ingestor, which never imports a ``processed/``
+  file a trigger names (only a reprocess does, 7.522.00), so a copy's event imports nothing whenever it is handled,
+  M3's delta's after default opened included; before that, a workspace that is not active is refused too.
 - **Checked by digest**: a SHA-256 of the bytes as read (never S3's composite checksum of a multipart object, which
   is not one) and of the headers above with the tags (``headers_digest``). A new copy is sent with its SHA-256
   (``ChecksumSHA256``, each part's on a multipart upload), so S3 refuses bytes that are not the ones read, and its

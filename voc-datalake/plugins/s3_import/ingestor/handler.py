@@ -21,6 +21,12 @@ whenever it names one); the deployment's own keys are ``<source>/<file>``, so no
 history row names the neutral source ``S3 - Import`` and no raw file (``raw_s3_key`` None); its file name goes into
 the error only when it has a supported extension.
 
+An archived file (``processed/...``, a workspace's ``ws/{ws}/processed/...``) is never imported from the bucket's
+trigger: an event for it (an operator archiving it, or the migration copying it into default) is skipped unread
+(``ARCHIVE_SKIPPED``, no history row), whenever it is handled. It is read only by a reprocess (``POST
+/s3-import/reprocess``), which takes ``processed/<folder>/<file>``; another archived key (``processed/<file>``,
+a deeper one) is read by no path, its rows imported when it was staged.
+
 Raw copies: the staged file as uploaded goes to ``raw/s3_import/...`` (a workspace run: ``ws/{ws}/raw/s3_import/...``)
 before it is read
 (``_shared/raw_original.py``, only when the s3_import source keeps whole files), and each item's
@@ -60,6 +66,8 @@ MAX_FILE_SIZE_MB = 50
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 # Where an operator archives ingested files by hand (`processed/<folder>/<file>`).
 PROCESSED_FOLDER = "processed"
+# The metric counting an archived file a trigger skipped unread (``process_file``).
+ARCHIVE_SKIPPED = "ImportArchiveSkipped"
 # The source of a file at the bucket's root, and of every refused file (never derived from a key that was refused).
 DEFAULT_SOURCE = "S3 - Import"
 # The first segment of a workspace's import folder (``ws/{ws}/...``, shared/ws_repo.py ``s3_prefix``).
@@ -137,7 +145,8 @@ def _get_source_from_key(key: str, *, reprocess: bool = False) -> str:
     `processed/<folder>/<file>` keeps the source of its original upload,
     `S3 - <folder>`: the processor's duplicate check keys on that label, so naming
     it `S3 - processed` would import every row again as new data. An S3 trigger
-    event keeps the plain folder rule.
+    event keeps the plain folder rule, though no trigger reaches it with a
+    `processed/` key: `process_file` skips that file first (7.522.00).
     """
     parts = key.split("/")
     if reprocess and len(parts) > 2 and parts[0] == PROCESSED_FOLDER:
@@ -361,12 +370,21 @@ class S3ImportIngestor(BaseIngestor):
     def process_file(self, bucket: str, key: str, *, reprocess: bool = False) -> int:
         """Process a single S3 file: validate, parse, normalize, and queue.
 
-        A key the run never reads (``_staged_key``) is refused before any S3 call.
+        A key the run never reads (``_staged_key``) is refused before any S3 call. An archived file (its staged key
+        under ``processed/``) is read only by a reprocess: a trigger's event for it is skipped before any S3 call.
         """
         started_at = now_iso()
         staged = self._staged_key(key)
         if staged is None:
             return self._refuse_unread_key(key, started_at)
+        if not reprocess and staged.split("/")[0] == PROCESSED_FOLDER:
+            # The rule: processed/ is never imported from a trigger; a reprocess reads processed/<folder>/<file>.
+            # Its rows were imported when the file was staged; importing it again would name them `S3 - processed`,
+            # a new source the duplicate check never matches. M3's delta copies these files into default once writes may be open,
+            # so their events can come late: skipping them whatever the timing is what makes that copy safe.
+            logger.info("Skipping an archived file: only a reprocess imports it", extra={"key": key})
+            metrics.add_metric(name=ARCHIVE_SKIPPED, unit="Count", value=1)
+            return 0
         parser = _get_parser(key)
         if not parser:
             logger.warning(f"Unsupported file type: {key}")

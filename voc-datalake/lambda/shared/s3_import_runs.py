@@ -86,8 +86,9 @@ def reprocess_event(bucket: str, key: str, run_id: str, started_by: str = '') ->
     """The ingestor's input: one S3 ObjectCreated record (the trigger's shape) plus the run id.
 
     `execution_id` is the key `POST /sources/{source}/run` passes every ingestor.
-    `reprocess: True` is the one explicit addition: it lets the ingestor name a
-    `processed/<source>/<file>` key's source `S3 - <source>`, as the original upload was.
+    `reprocess: True` is the one explicit addition: it lets the ingestor read a
+    `processed/<source>/<file>` key at all (a trigger's is skipped, 7.522.00) and name its
+    source `S3 - <source>`, as the original upload was.
     The key is URL-encoded the way S3 encodes it in a notification (a space as `+`, `/` kept).
     `started_by` is the starter's Cognito sub: the ingestor tells them when the run ends (docs/realtime.md).
     A workspace's run also names it (`start_run`, through `workspace_payload`), never here.

@@ -207,6 +207,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.518.00 | 3h-M4, [the discard](#rollback-the-30-days-the-cleanup-and-the-discard), slice 1 (nothing changes until an operator applies it, with `-c workspaceHardDelete=true`): `scripts/workspaces/migrate_discard.py`, reviewed (`reviewed_run.py`: a dry run's report and its sha256, the review's ticket id, which shows that a second person reviewed, the basis), hands the migration's default, still `migrating` and before any mark or freeze, to the workspace's hard delete (`shared/workspace_deletes.py` `request_discard`: `migrating` → `deleting` under the migration lock, the lock, the mark and the freeze checked in its one transaction, the job marked `discard`, never cancelled back to `active`); the delete sweeps each page under the migration lock and lets a waiting erasure in between pages (`jobs/workspace_delete/discard_lock.py`). Named: the D5 window (a `deleting` default is out of the erasures' reach; its delete removes every copy) and the `default` slug kept reserved (slice 2, the owner's call). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.518.00. |
 | 7.519.00 | 3h-M4: past [the cut-over mark](#the-cut-over-mark), a hard delete of the workspace the mark names (the request and a resume) answers 409 until M4's cleanup has ended, so the deployment's old keys stay verifiable against default (`shared/workspace_deletes.py` `refuse_marked_default`; no new IAM). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.519.00. |
 | 7.521.00 | 3h-M2/M3: **a copy step's row page renews its hold before its first item write, before its checkpoint, and before any other write once five minutes have passed since the last renewal** (a correctness fix found in review). The lock frees itself once stale and another holder may take it: a page run or stalled past that window found the takeover only when it had copied an object inline, so a plain page wrote its items and checkpoint under another holder. Now the next renewal stops it refused `migration_lock`, writing nothing more, its checkpoint where it was; what is left is one request in flight across the hour, as for every holder. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.521.00. |
+| 7.522.00 | 3h-M3: **a trigger never imports an archived `processed/` file, and M3's delta copies the import bucket's `processed/`** ([the cut-over mark](#the-cut-over-mark), step 2). The s3_import ingestor skips, unread, every `processed/` file (a workspace's `ws/{ws}/processed/` too) an S3 trigger names: only a reprocess imports one, its rows having been imported when it was staged. So the copies' events, handled whenever, import nothing again, and the delta runs `import-processed` (refused `delta_not_built` until now); an archived (GLACIER) source still stops it by name. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.522.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -2569,7 +2570,9 @@ reads, at the file's end, whatever the outcome (`IMPORT_RUN`, `method` `s3`, `ra
   That holds at the bucket's root, in its source folders and at `ws/`'s own level; a workspace's `ws/{ws}/…` is never
   listed.
 - In `processed/` the same rule holds for a file that changed within the trigger's retry window (7 h). The trigger
-  watches suffixes only, so an archived file is imported too; an older one's import has ended.
+  watches suffixes only; since 7.522.00 its ingestor skips an archived file unread (only a reprocess imports it),
+  so such a file gets no run record and reads waiting until the window passes. That wait is now only delay: a
+  queued event runs on the code deployed when it is handled, which skips it (a follow-up may drop the window).
 - A file being read for the first time since its last change, one whose run was killed before its record, or one
   whose run did not complete or recorded an error (`failed`, `partial`, or `completed` after a raise that followed a
   full batch: its retry may be pending), and one whose record an earlier release's 90-day ttl expired all read as
@@ -2585,8 +2588,9 @@ reads, at the file's end, whatever the outcome (`IMPORT_RUN`, `method` `s3`, `ra
     staged files are (the bucket's lifecycle expires every staged object after 90 days), until it is fixed.
   - Only a file known ingested is deleted: by `DELETE /s3-import/file/{key}` for a `<source>/<file>`, else directly in
     the versioned bucket.
-  - Never a move or a copy to another folder (`processed/` included): the trigger reads it under that folder's label,
-    and every row already stored comes back as new feedback.
+  - Never a move or a copy to another folder: the trigger reads it under that folder's label, and every row already
+    stored comes back as new feedback (into `processed/` it imports nothing since 7.522.00, but a reprocess there
+    reads it under its folder's label, so archiving stays the operator's own step).
   - `--wait` samples again.
 - Counts only, no key named.
 - Four gaps it cannot see, settled by M3's freeze of Lambda's asynchronous queue:
@@ -3150,9 +3154,18 @@ link's id.
     `object_differs`, one made before it `copy_unstamped`), and the cleanup deletes each copy on that date, so the documented 90 days hold (D2, D5), each
     delete recorded (D4) and rerun until every stamped copy is past its date (part 2, since 7.478.00:
     `scripts/workspaces/expire_processed.py`, operator-run after the cut-over, the first command of M4's
-    cleanup once that exists). Each copy into the import bucket fires its trigger, whose ingestor imports
-    only for an active workspace: M2 never runs once default is, and M3's delta must not copy `processed/` after it
-    opens default. Default's hard delete reaches both copies (each bucket's `ws/{d}/` sweep). M1's `s3_prefixes` lists
+    cleanup once that exists). Each copy into the import bucket fires its trigger, whose ingestor never imports a
+    `processed/` file (only a reprocess does, 7.522.00), so an event handled after the cut-over opened default's
+    writes imports nothing again, and M3's delta copies them too (7.522.00). Two stops the operator meets in
+    the delta, each by name and with every copy kept:
+    - `object_archived`: the lifecycle moves `processed/` to GLACIER after 30 days, and the delta lists the
+      whole prefix again, so a file M2 already copied stops it once archived, as a new one does. Before each
+      freeze, restore every archived file there (a standard restore takes hours), until the archive's digest
+      check compares such a file with its copy instead (the follow-up).
+    - `object_differs`: a file archived again under a name already copied. Delete default's copy
+      (`ws/{d}/processed/...`: default is not open yet, and the copy only serves its reprocess) and run the
+      delta again, which copies the file now there.
+    Default's hard delete reaches both copies (each bucket's `ws/{d}/` sweep). M1's `s3_prefixes` lists
     both as stepped (`import:processed/`, as it reports the import bucket's). The `memory` step names each import
     record's copy key whenever it runs (no reader uses it: both rebuild the key from the id); a `memory` walk finished
     before 7.436.00 is never walked again, so its records keep the old key.

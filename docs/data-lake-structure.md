@@ -411,8 +411,11 @@ processing failure, or to restore rows after an accidental erasure.
   holds before any Bedrock or Comprehend call. Only rows missing from the data lake are imported again.
 - **The source label must match.** That id includes the folder-derived source `S3 - <folder>`. A copy
   archived by hand as `processed/<folder>/<file>` is reprocessed as `S3 - <folder>`, like its original
-  upload (an S3 upload event under `processed/` still gets `S3 - processed`). A file moved to ANOTHER
-  folder is a new source, and its rows are imported as new feedback.
+  upload. An S3 upload event under `processed/` (a workspace's `ws/{ws}/processed/` too) imports nothing
+  since 7.522.00: only a reprocess of `processed/<folder>/<file>` reads an archived file again. So a file
+  archived before it was ever imported (its import refused or failed) is read only by its reprocess, which
+  needs it restored once the lifecycle rule has moved it to Glacier (30 days). A file moved to ANOTHER folder
+  is a new source, and its rows are imported as new feedback.
 - **Stored rows are not re-enriched.** To re-categorize feedback that is already stored, use
   *Reprocess existing feedback* in Administration → Taxonomy → Categories (`POST /settings/categories/reprocess`).
 - **The run is a source run.** `POST /s3-import/reprocess` writes `SOURCE_RUN#s3_import` / `<run id>`

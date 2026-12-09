@@ -134600,6 +134600,122 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.522.00",
+      "aliases": [
+        "7.522.0"
+      ],
+      "title": "3h-M3: a trigger never imports an archived processed/ file, and M3's delta copies the import bucket's processed/.",
+      "source": {
+        "changelog": "7.522.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_deployment_trigger_for_an_archived_file_reads_and_imports_nothing[folder]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c7fe9dff8fe4e8926da68723a88a0d712ac5d7b12375d707e9335f314e8aa9a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing[bare]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c7fe9dff8fe4e8926da68723a88a0d712ac5d7b12375d707e9335f314e8aa9a",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_an_archived_file_beside_a_staged_one_skips_only_the_archived",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c7fe9dff8fe4e8926da68723a88a0d712ac5d7b12375d707e9335f314e8aa9a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_reprocess_of_an_archived_file_still_imports_it_under_its_folders_source",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c7fe9dff8fe4e8926da68723a88a0d712ac5d7b12375d707e9335f314e8aa9a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_copies_a_file_archived_since_m2_on_its_own_checkpoint",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e822b6e9e6937b7bf12096a14f5f7718e2caa6b18d9244855704562295349ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_deltas_import_processed_dry_run_counts_the_whole_listing_and_writes_nothing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e822b6e9e6937b7bf12096a14f5f7718e2caa6b18d9244855704562295349ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_stops_by_name_on_a_file_archived_to_glacier_since_m2_writing_nothing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e822b6e9e6937b7bf12096a14f5f7718e2caa6b18d9244855704562295349ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_stops_too_on_a_file_m2_copied_once_it_has_turned_glacier",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e822b6e9e6937b7bf12096a14f5f7718e2caa6b18d9244855704562295349ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_stops_by_name_on_a_file_archived_again_under_its_name",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e822b6e9e6937b7bf12096a14f5f7718e2caa6b18d9244855704562295349ae",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Only an operator (archiving by hand) or the migration writes under the import bucket's processed/: the S3 import API refuses any upload, delete or reprocess there but a reprocess of an existing archived file, which is unchanged. So no page or user flow fires a trigger for an archived file, and M3's delta is an operator's script; the unit tests drive the ingestor's handler with the trigger's own event shape and the delta against moto.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

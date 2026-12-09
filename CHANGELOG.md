@@ -18,6 +18,113 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.522.00] - 2026-12-09
+
+3h-M3: a trigger never imports an archived `processed/` file, and M3's delta copies the import bucket's `processed/`.
+The bucket's trigger watches suffixes only, so every file written under `processed/` (an operator archiving it, M2 or M3
+copying it into default's `ws/{d}/processed/`) fired an import. That import named its rows `S3 - processed`, a source
+the duplicate check never matches, so they came back as new feedback. For M3 it ruled out the delta: a copy's event can
+be handled, or retried, after the cut-over opened default's writes. Now the ingestor skips such a file unread, whenever
+the event comes, and the delta runs `import-processed`.
+
+### Changed
+
+- `plugins/s3_import/ingestor/handler.py` `process_file`, with the rule written beside it: **`processed/` is never
+  imported from a trigger; a reprocess reads `processed/<folder>/<file>`.**
+  - A trigger's file whose staged key is under `processed/` (the deployment's `processed/...`, a workspace's
+    `ws/{ws}/processed/...`) is skipped after the scope check and before any S3 call. It counts
+    `ImportArchiveSkipped`, writes no history row, and answers 0 items.
+  - A reprocess (`POST /s3-import/reprocess`) imports `processed/<folder>/<file>` as before, under its folder's label
+    (`S3 - <folder>`). Another archived key (`processed/<file>`, a deeper one) is now read by no path; its rows were
+    imported when it was staged.
+  - Every other file is read as before, an archived one beside it in the same event included.
+  - **For operators who archive by hand:** a file archived before it was ever imported (its import refused or
+    failed) is no longer read on its own. Reprocess it, restoring it first once the lifecycle rule has moved it to
+    Glacier (30 days). Until now such a file was read again, under the wrong label.
+- `scripts/workspaces/migrate_copy.py`: `import-processed` runs in M3's delta pass, as the other object steps do: its
+  own checkpoint, the prefix listed anew, a file archived since M2 copied, one already copied compared. Until now it
+  was refused `delta_not_built`. `NO_DELTA_PREFIX_STEPS`, whose last step it was, goes.
+  - An archived (GLACIER) source still stops the step by name (`object_archived`) before its page writes, as in M2.
+    The lifecycle moves `processed/` there after 30 days, and the delta lists the whole prefix, so on a real
+    deployment this stops the delta on files M2 already copied too. So before each freeze the operator restores
+    every archived file there. **The archive's digest check (an archived source compared with its copy, not
+    stopped) is therefore needed before M3 can run in practice**: a follow-up, still open.
+  - A file archived again under a name already copied stops the walk (`object_differs`), the copy kept. The object
+    walk's note lists `processed/` among its append-only prefixes, with this one exception.
+- Docstrings in `migration_objects.py`, `migration_quiet.py`, `shared/s3_import_runs.py` and the ingestor's
+  `_get_source_from_key` no longer give the old reasons.
+
+### Tests
+
+- `plugins/s3_import/ingestor/test_s3_import_reprocess.py`, `TestATriggerNeverImportsAnArchivedFile`:
+  - a deployment trigger for an archived file (in a folder, or at `processed/`'s root): 0 items, no S3 call, nothing
+    queued, no history row, `ImportArchiveSkipped` counted;
+  - a workspace trigger for its own `ws/{ws}/processed/...` file, routed or as the bare notification a copy into
+    `ws/{d}/` fires: the same;
+  - an archived file beside a staged one in one event: only the staged one read;
+  - a reprocess of an archived file still imports it as `S3 - reviews`.
+- The same file's `TestATriggerEventIsUnchanged::test_no_run_row_is_written_and_the_folder_names_the_source` now
+  names a staged file. It pinned an archived file's trigger import as `S3 - processed`, the duplicate this removes;
+  not registered.
+- `lambda/shared/test/test_migrate_copy_s3_prefixes.py`: 7.501.00's accepted
+  `test_the_delta_refuses_import_processed_by_name_before_any_read` held the refusal this replaces. It is rewritten on
+  purpose, its replacement proposed for review (`docs/test-verdicts/7.501.00/retire-4ecc8977d90e.md`):
+  - a file archived since M2 copied by the delta on its own checkpoint (1 copied, 1 already);
+  - the delta's dry run counting the whole listing and writing nothing;
+  - a file archived to GLACIER since M2 stopping the delta by name, writing nothing;
+  - a file M2 copied, now GLACIER, stopping it the same, its copy kept;
+  - a file archived again under its name stopping it `object_differs`, its copy kept.
+- Red first: the 4 trigger tests against 7.521.00's handler, the first draft's 3 delta tests against its
+  `migrate_copy.py`. The breaks are in the commit message. Every migration and S3 import test passes.
+
+### Docs
+
+- `docs/data-lake-structure.md`: an upload event under `processed/` imports nothing; only a reprocess of
+  `processed/<folder>/<file>` reads an archived file again, and a file archived before its import is read only so.
+- `docs/multi-workspace.md`:
+  - The M2 step's note: the copies' events import nothing, and M3's delta copies them. The two stops the operator
+    meets there and their remedies: restore every archived file before each freeze (`object_archived`); delete
+    default's copy and rerun for a file archived again under its name (`object_differs`).
+  - Quiescence's `processed/` rule (a file changed within the trigger's 7-hour retry window reads waiting) is now
+    only delay. Such a file gets no run record, and a queued event runs on the code deployed when it is handled,
+    which skips it. Said there; the check is unchanged.
+  - The note on moving a file into `processed/` is corrected.
+  - 7.522.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`:
+  - 7.522.00's tests registered (one case per test), and its e2e layer proposed `no-user-flow`;
+  - 7.501.00's refusal node's replacement proposed.
+
+  Each holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1) and D2:** Silver is de-duplicated. An archived file's rows, imported when it was staged, no
+  longer come back from a trigger as new feedback under `S3 - processed`, in the deployment (an operator's archive)
+  or in a workspace. The cost, stated for operators above: a file archived before it was ever imported is read only
+  by its reprocess. Default gets its archive copied whole, or the delta stops by name.
+- **D3:** a reprocess still reads `processed/<folder>/<file>` again, as before. Archived keys outside that shape
+  were already not reprocessable; now no trigger reads them either.
+- **D4:** each skip is counted (`ImportArchiveSkipped`, tested) and logged with its key. No history row stands for
+  an import that did not happen. A reprocess records its run as before.
+- **D5:** the delta's copies are stamped and expired as M2's are (`expire_processed.py`, 7.478.00), so the documented
+  90 days hold for them too.
+- **D8:** a workspace's trigger reads only its own `ws/{ws}/` keys, as before; the skip comes after that check.
+- **Tenet 6:** fail-closed: an archived source, and a file archived again under its name, stop M3's delta by name.
+- **Tenet 7 and Scale:** one string check per trigger record, before any S3 call, and one new custom metric, emitted
+  only on a skip. No new route, read or hot key.
+- **Tenets 2 to 5, D1, D6 and D7:** untouched.
+- **What it is not:**
+  - No change to the reprocess, to the API (which refuses uploads, deletes and reprocesses of other keys under
+    `processed/`, and reserves the folder name) or to the bucket's lifecycle.
+  - Not the archive's digest check: without it the delta stops on every file the lifecycle archived, M2's copies
+    included (above). Not a recopy of a file archived again under its name.
+  - M1's quiescence check of `processed/` is unchanged, its window now only delay: a follow-up may drop it.
+  - A key with an empty first segment (`/processed/...`, writable only by the deployment's own principals) is not
+    skipped, as such a key was never refused deployment-wide: older than this change, still open.
+
 ## [7.521.00] - 2026-12-09
 
 3h-M2/M3: a copy step's row page renews its hold before its first item write, before its checkpoint, and before any

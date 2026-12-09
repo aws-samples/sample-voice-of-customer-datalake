@@ -2353,9 +2353,8 @@ WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
 FAMILY_DIFFERS: Final = 'family_differs'
-#: M3's delta pass reached what M3-3b does not handle yet (``import-processed``, ``NO_DELTA_PREFIX_STEPS``; a gone
-#: copy whose delete or expiry is not built, outside ``GONE_APPLIED``): refused by name, never a walk reported done
-#: that did not walk.
+#: M3's delta pass reached what M3-3b does not handle yet (a gone copy whose delete or expiry is not built, outside
+#: ``GONE_APPLIED``): refused by name, never a walk reported done that did not walk.
 DELTA_NOT_BUILT: Final = 'delta_not_built'
 #: An item of the step's families whose partition attribute already names a workspace (never copied).
 ITEM_NAMES_WORKSPACE: Final = 'item_names_workspace'
@@ -2888,19 +2887,18 @@ MEMORY_IMPORTS_PLAN: Final = ObjectPlan(
     copy=_bucket_copy)
 #: The S3 import bucket's ``processed/<source>/<file>`` into ``ws/{d}/processed/<source>/<file>`` in the same bucket, as
 #: they are (where default's import list and reprocess read them). An archived one (GLACIER past 30 days) stops the
-#: step, named, before its page writes. Each copy fires the bucket's trigger, whose ingestor imports only for an
-#: active workspace: M2 never runs once default is (the steps' opening check, ``_own_default_ready``).
+#: step, named, before its page writes. Each copy fires the bucket's trigger, which never imports a ``processed/``
+#: file (plugins/s3_import/ingestor/handler.py ``process_file``: only a reprocess does, 7.522.00), so an event
+#: handled after the cut-over opened default's writes imports nothing again; M3's delta copies them too.
 PROCESSED_PLAN: Final = ObjectPlan(
     step=IMPORT_PROCESSED, store_name=IMPORT_STORE, prefixes=objects.PROCESSED_PREFIXES,
     bucket=lambda store: store.import_bucket_name(), target=objects.processed_key, page=_bucket_page,
     copy=_bucket_copy, archived=objects.archived)
-#: The object steps M3's delta pass refuses (``delta_not_built``), before any read. ``import-processed``: each copy
-#: fires the import bucket's trigger, an asynchronous event the ingestor may handle (or retry) after the cut-over has
-#: opened default's writes, when it would import the file's rows again under a new source (``S3 - processed``); until
-#: the ingestor skips such keys or the cut-over waits for their events (voc-lead's call), the delta copies none.
-#: ``memory-imports`` runs: its copies fire no trigger (the raw bucket's ``ws/`` rules are the product documents'
-#: extensions), and a page is written once and never rewritten or deleted.
-NO_DELTA_PREFIX_STEPS: Final = frozenset({PROCESSED_PLAN.step})
+#: Every object step runs in M3's delta pass. ``import-processed`` since 7.522.00: its
+#: copies' trigger events, which may be handled (or retried) after the cut-over opened default's writes, import
+#: nothing, the ingestor skipping every ``processed/`` file a trigger names. ``memory-imports``: its copies fire no
+#: trigger (the raw bucket's ``ws/`` rules are the product documents' extensions), and a page is written once and
+#: never rewritten or deleted.
 
 
 def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
@@ -2946,8 +2944,6 @@ def import_processed_step(store: Store, dry_run: Callable[[], Mapping[str, Any]]
 def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool,
                  holder: str, now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
     report = Reporter(plan.step, apply, now)
-    if store.delta and plan.step in NO_DELTA_PREFIX_STEPS:  # refused before any read, never a walk reported done
-        return report(m1.REFUSED, reason=DELTA_NOT_BUILT)
     found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
@@ -3067,9 +3063,9 @@ def _copy_objects(store: Store, plan: ObjectPlan, bucket: str, ws: str, holder: 
     not walked again: an object written after the walk passed its key is M3's delta to copy, as for the rows. In M3's
     delta pass (``Store.delta``) the walk is keyed on its own checkpoint (``walk_step``), so each freeze's delta lists
     every prefix again and copies what was written since: every prefix it walks is append-only (``raw/``,
-    ``silver/``, the engineering objects, and since 7.501.00 ``memory-imports/``), so a copy unlike its source stops it
-    (``object_differs``), never put
-    again."""
+    ``silver/``, the engineering objects, since 7.501.00 ``memory-imports/`` and since 7.522.00 the import bucket's
+    ``processed/``, where a file archived again under its name is the one exception), so a copy unlike its source
+    stops it (``object_differs``), never put again."""
     names = tuple(plan.prefixes)
     key = store.migration_key(ws, True)
     row = store.checkpoint(copier.checkpoint_key(ws, plan.store_name, copier.walk_step(plan.step, store.delta)))

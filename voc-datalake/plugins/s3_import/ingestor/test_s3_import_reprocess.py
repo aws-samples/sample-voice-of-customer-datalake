@@ -3,8 +3,8 @@ trigger's event shape plus `execution_id` and `reprocess: True`.
 
 Pinned here: the run's `WS#{ws}#SOURCE_RUN#s3_import` row moves to completed / error, an
 archived `processed/<folder>/<file>` keeps the source label `S3 - <folder>` its
-original upload had (the processor's duplicate check keys on it), and an upload
-event naming its workspace behaves exactly as before. An event naming no workspace (a bare S3
+original upload had (the processor's duplicate check keys on it), an upload
+event naming its workspace behaves as before, and a trigger never imports an archived file (7.522.00). An event naming no workspace (a bare S3
 trigger, the API's reprocess) runs deployment-wide as before workspaces; one naming a malformed
 workspace is refused and touches nothing.
 """
@@ -206,18 +206,82 @@ class TestATriggerEventIsUnchanged:
     def test_no_run_row_is_written_and_the_folder_names_the_source(self, run):
         invoke, built = run
 
-        invoke(_event("processed/reviews/may.csv", execution_id=None, reprocess=False))
+        invoke(_event("reviews/may.csv", execution_id=None, reprocess=False))
 
         assert built.get("execution_id") is None
         built["table"].update_item.assert_not_called()
         [batch] = [c.args[0] for c in built["ingestor"].send_to_queue.call_args_list]
-        assert {item["source_platform_override"] for item in batch} == {"S3 - processed"}
+        assert {item["source_platform_override"] for item in batch} == {"S3 - reviews"}
+
 
     def test_an_empty_event_is_still_skipped(self, run):
         invoke, built = run
 
         assert invoke(ws_event()) == {"status": "skipped", "reason": "no records"}
         assert "ingestor" not in built
+
+
+def _upload(key: str) -> dict:
+    """The bucket's own notification of one created object at *key*: no ``workspace_id``, ``execution_id`` nor
+    ``reprocess`` (``lambda_handler`` routes it by its key)."""
+    return {"Records": [{"eventSource": "aws:s3", "eventName": "ObjectCreated:Copy",
+                         "s3": {"bucket": {"name": IMPORT_BUCKET}, "object": {"key": urllib.parse.quote_plus(key, safe="/")}}}]}
+
+
+class TestATriggerNeverImportsAnArchivedFile:
+    """7.522.00, the rule: ``processed/`` is never imported from a trigger, only by a reprocess. An archived file's rows
+    were imported when it was staged; a trigger's event for it (an operator archiving it, M3's delta copying it into
+    default, handled whenever) is skipped before any S3 call, with no history row."""
+
+    @pytest.mark.parametrize("key", ["processed/reviews/may.csv", "processed/may.csv"], ids=["folder", "root"])
+    def test_a_deployment_trigger_for_an_archived_file_reads_and_imports_nothing(self, run, key):
+        invoke, built = run
+
+        with patch.object(handler, "metrics") as metrics:
+            result = invoke(_upload(key))
+
+        metrics.add_metric.assert_any_call(name="ImportArchiveSkipped", unit="Count", value=1)
+
+        assert result["results"] == [{"file": key, "items_processed": 0}]
+        assert built["scope"] is None
+        assert built["s3"].mock_calls == []  # no head, no get, no raw copy
+        built["ingestor"].send_to_queue.assert_not_called()
+        built["table"].put_item.assert_not_called()  # no import-history row
+        built["table"].update_item.assert_not_called()
+
+    @pytest.mark.parametrize("event", [
+        _event("processed/reviews/may.csv", execution_id=None, reprocess=False),
+        _upload(f"{WS_PREFIX}processed/reviews/may.csv"),  # the bare notification a copy into ws/{ws}/ fires
+    ], ids=["routed", "bare"])
+    def test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing(self, run, event):
+        invoke, built = run
+
+        result = invoke(event)
+
+        assert result["results"] == [{"file": f"{WS_PREFIX}processed/reviews/may.csv", "items_processed": 0}]
+        assert built["s3"].mock_calls == []
+        built["ingestor"].send_to_queue.assert_not_called()
+        built["table"].put_item.assert_not_called()
+
+    def test_an_archived_file_beside_a_staged_one_skips_only_the_archived(self, run):
+        invoke, built = run
+        event = _upload("reviews/june.csv")
+        event["Records"] += _upload("processed/reviews/may.csv")["Records"]
+
+        result = invoke(event)
+
+        assert result["results"] == [{"file": "reviews/june.csv", "items_processed": 2},
+                                     {"file": "processed/reviews/may.csv", "items_processed": 0}]
+        built["s3"].get_object.assert_called_once_with(Bucket=IMPORT_BUCKET, Key="reviews/june.csv")
+
+    def test_a_reprocess_of_an_archived_file_still_imports_it_under_its_folders_source(self, run):
+        invoke, built = run
+
+        result = invoke(s3_import_runs.reprocess_event(IMPORT_BUCKET, "processed/reviews/may.csv", RUN_ID))
+
+        assert result["results"] == [{"file": "processed/reviews/may.csv", "items_processed": 2}]
+        [batch] = [c.args[0] for c in built["ingestor"].send_to_queue.call_args_list]
+        assert {item["source_platform_override"] for item in batch} == {"S3 - reviews"}
 
 
 class TestAnEventNamingAMalformedWorkspace:

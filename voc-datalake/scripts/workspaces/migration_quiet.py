@@ -753,8 +753,9 @@ def import_files_waiting(s3: Any, bucket: str, aggregates: Any, max_pages: int, 
     with no error. Read at the bucket's root, in its source folders, at ``ws/``'s own level (``ws/<file>``: the
     deployment-wide run reads it, handler.py ``_staged_key``; a workspace's ``ws/{ws}/…`` is its own runs'), and in
     ``processed/`` when it changed within ``IMPORT_RETRY_WINDOW`` of ``now``: the trigger watches suffixes only, so a
-    file put there is imported too, and its run or Lambda's async retry of it may still be under way; an older
-    archived file's import has ended (and its record may have expired).
+    file put there fires it. Since 7.522.00 the ingestor skips such a file unread (only a reprocess imports it), so
+    it gets no run record and reads waiting until the window passes: conservative, the window now only delay (a
+    follow-up may drop it); an older archived file's import has ended (and its record may have expired).
 
     The trigger leaves an ingested file where it was put, and the S3 import writes one history summary per file it
     reads, at the file's end, whatever the outcome (plugins/s3_import/ingestor/handler.py ``_record_file_run``). A file

@@ -348,19 +348,78 @@ def test_the_delta_refuses_memory_imports_once_default_is_no_longer_the_migratio
     assert not _keys(deployment.s3, RAW, f'ws/{deployment.ws}/')
 
 
-@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
-def test_the_delta_refuses_import_processed_by_name_before_any_read(script, deployment, apply):
-    """Each copy into the import bucket fires its trigger, an event the ingestor may handle after the cut-over
-    opened default's writes, and then import the file's rows again: until that is settled the delta copies none,
-    and never reports a walk done that did not walk (M2's checkpoint is not the pass's)."""
+LATER: Final = 'processed/reviews_a/2026-12-07.csv'
+
+
+def test_the_delta_copies_a_file_archived_since_m2_on_its_own_checkpoint(script, deployment):
+    """7.522.00: the ingestor never imports a ``processed/`` file a trigger names, so the
+    copy's event, handled whenever, imports nothing again, and the delta copies the import bucket's archive as the
+    other prefixes: M2's done walk is never walked again, the pass's own lists the prefix anew."""
     run_copy_step(script, 'import-processed', deployment.store, HOLDER)
-    later = 'processed/reviews_a/2026-12-07.csv'
-    deployment.s3.put_object(Bucket=IMPORT, Key=later, Body=b'id,text\n2,later\n', ContentType='text/csv')
+    deployment.s3.put_object(Bucket=IMPORT, Key=LATER, Body=b'id,text\n2,later\n', ContentType='text/csv')
+
+    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER)
+
+    assert (report['status'], report.get('outcome')) == ('ready', 'copied')
+    counts = report['families']['processed']
+    assert (counts['copied'], counts['already']) == (1, 1)
+    assert _body(deployment.s3, IMPORT, f'ws/{deployment.ws}/{LATER}') == _body(deployment.s3, IMPORT, LATER)
+
+
+def test_the_delta_stops_by_name_on_a_file_archived_to_glacier_since_m2_writing_nothing(script, deployment):
+    """Until the archive's digest check lands, an archived source stops the pass by name, as in M2, before its page
+    writes: the operator restores it and the delta runs again."""
+    run_copy_step(script, 'import-processed', deployment.store, HOLDER)
+    deployment.s3.put_object(Bucket=IMPORT, Key=LATER, Body=b'id,text\n2,later\n', StorageClass='GLACIER')
     before = (_keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/'), rows_by_key(deployment.workspaces))
 
-    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER, apply=apply)
+    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER)
 
-    assert (report['status'], report.get('reason')) == ('refused', 'delta_not_built')
+    assert (report['status'], report.get('reason')) == ('refused', 'object_archived')
+    assert (_keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/'), rows_by_key(deployment.workspaces)) == before
+
+
+def test_the_delta_stops_too_on_a_file_m2_copied_once_it_has_turned_glacier(script, deployment):
+    """The bucket's lifecycle moves ``processed/`` to GLACIER after 30 days, and the delta lists the whole prefix
+    again: a file M2 copied, the same bytes now archived, stops it by name as a new one does, its copy kept. So before
+    each freeze the operator restores every archived file there (docs/multi-workspace.md), until the archive's digest
+    check (a follow-up) compares such a file with its copy instead."""
+    run_copy_step(script, 'import-processed', deployment.store, HOLDER)
+    copied = _body(deployment.s3, IMPORT, f'ws/{deployment.ws}/{PROCESSED}')
+    deployment.s3.put_object(Bucket=IMPORT, Key=PROCESSED, Body=_body(deployment.s3, IMPORT, PROCESSED),
+                             StorageClass='GLACIER')
+
+    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER)
+
+    assert (report['status'], report.get('reason')) == ('refused', 'object_archived')
+    assert _body(deployment.s3, IMPORT, f'ws/{deployment.ws}/{PROCESSED}') == copied
+
+
+def test_the_delta_stops_by_name_on_a_file_archived_again_under_its_name(script, deployment):
+    """``processed/`` is append-only but for this: an operator archiving another file under a name already copied.
+    The copy unlike its source stops the delta (``object_differs``), the copy kept, never put again."""
+    run_copy_step(script, 'import-processed', deployment.store, HOLDER)
+    copied = _body(deployment.s3, IMPORT, f'ws/{deployment.ws}/{PROCESSED}')
+    deployment.s3.put_object(Bucket=IMPORT, Key=PROCESSED, Body=b'id,text\n9,archived again\n',
+                             ContentType='text/csv')
+
+    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER)
+
+    assert (report['status'], report.get('reason')) == ('refused', 'object_differs')
+    assert _body(deployment.s3, IMPORT, f'ws/{deployment.ws}/{PROCESSED}') == copied
+
+
+def test_the_deltas_import_processed_dry_run_counts_the_whole_listing_and_writes_nothing(script, deployment):
+    """The delta's dry run lists the whole prefix (a file copied by M2 is compared by ``--apply``) and writes no copy,
+    checkpoint or digest record."""
+    run_copy_step(script, 'import-processed', deployment.store, HOLDER)
+    deployment.s3.put_object(Bucket=IMPORT, Key=LATER, Body=b'id,text\n2,later\n', ContentType='text/csv')
+    before = (_keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/'), rows_by_key(deployment.workspaces))
+
+    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER, apply=False)
+
+    assert (report['status'], report.get('outcome')) == ('ready', 'would_copy')
+    assert report['families']['processed']['objects'] == 2  # the whole listing: what is there is compared
     assert (_keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/'), rows_by_key(deployment.workspaces)) == before
 
 
