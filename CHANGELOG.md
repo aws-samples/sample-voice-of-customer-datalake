@@ -18,6 +18,79 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.504.00] - 2026-12-09
+
+3h-M3, slice M3-5a: the open-writes steps' engine, with no caller yet (voc-mp-e's 11:0x split; M3-5 wires it into the
+cut-over's run).
+
+### Added
+
+- **`scripts/workspaces/migrate_open_writes.py` `open_writes(store, default, *, apply, guard, max_pages)`.** It runs
+  under the cut-over's hold, after the mark, M3-4's routes and the counters, before M3-5's close (the last check, the
+  listing row, the lift: M3-5's opening (voc-mp-e's, not built yet) calls it as its `opening`). `guard`, the
+  hold's renewal, is required. Its four steps, in order:
+  1. `turn_agents_on`: default's copied agents that were on at the source are turned back on.
+     - `enabled` is set true, a kept `migration_paused` is restored as the pause it was, both marks are dropped, and
+       the row is stamped (`updated_at`, `updated_by` `migration`).
+     - Each write is made only while its `migration_enabled` mark, a non-empty owner and the kept pause read are
+       there. So an agent whose owner an erasure removed stays off (only an admin turns it on, becoming its owner),
+       and one changed meanwhile is counted, never overwritten.
+     - A kept pause that is not a mapping is counted and the agent left off.
+     - The agents are found by default's registry; workflows are never read.
+  2. `clear_pending`: `migration_pending` comes off each of default's members' `USER#{sub}` / `WS#{d}` rows, each
+     conditional on the mark. A member with no such row is counted.
+  3. Default's data_version is bumped once, a backstop.
+  4. Last, `drop_saved_links`: the review links' saved deployment rows are deleted (migration_routes.py's, the lead's
+     (b)). It is the last write under the hold, as the design says, so a run that stops before it leaves M4's rollback
+     the rows it writes the links back from.
+- **Its report:** `ready` (`opened`, or `would_open` for a dry run) or `stopped` with the reason and the step it stopped
+  in (`stopped_at`), with each step's counts (`agents_enabled` among them).
+- **Behaviour:**
+  - A dry run counts and writes nothing.
+  - A rerun changes nothing more, but the bump, which only invalidates caches.
+  - The guard is called before each page, and that page's writes are made before the next one is read.
+  - A failed bump stops the run with the agents and members done and the saved links kept; a rerun finishes it.
+  - A `default` that is no workspace id is refused before anything is read.
+- **Precondition for its wiring:** at this base a workspace agent turned on is refused by the agents API
+  (`_workspace_agent_fields`), and no heartbeat walks default. 3g3-r2 (7.471.00) lifts both, so M3-5 wires the agents'
+  step only on a base that has it.
+- **Not here:** the mark, the routes, M3-5's close (the last check, the listing row, the lift) and the schedules (the
+  run's).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_open_writes.py` (15, against moto):
+  - the dry run and the open, reaching default alone;
+  - a rerun;
+  - a stop in each of the agents', the members' and the bump's steps, named, with the saved links kept;
+  - every page guarded, its writes made before the next;
+  - the page cap;
+  - a pause whose pauser retention took off;
+  - an agent an erasure turned off;
+  - a malformed kept pause;
+  - the store's own conditional writes refusing a row changed meanwhile;
+  - an agent changed meanwhile;
+  - a failed bump and its rerun;
+  - a `default` that is no workspace id.
+  - Breaking the agents' mark check turned two of them red.
+
+### Upgrade notes
+
+- None: an operator's script with no caller yet.
+
+### Tenet check
+
+- **D1 and D2:** an agent's row is changed in place, stamped by the migration, and its migration marks are dropped as
+  the copy's own scaffolding. The only rows deleted are the saved link copies, the last write, kept until then for a
+  rollback.
+- **D4:** each turned-on agent is stamped (`updated_at`, `updated_by` `migration`) and keeps who paused it; the counts
+  go into the cut-over's run record.
+- **D5:** an erasure's turn-off is never undone (an agent with no owner stays off), and a pauser retention removed is
+  not written back (the write is conditional on the kept pause read). The saved links, which hold a link's secret and
+  its reviewers' addresses and which no erasure reaches, are deleted.
+- **D8:** every step is default's own: its registry's agents, its members' rows, its counter, its saved links.
+- **What it is not:** no caller; no change to the agents API or the heartbeat (3g3-r2's).
+
 ## [7.503.00] - 2026-12-09
 
 3h-M2/M3: each page of a walk reads default's `META` again under its hold (voc-eval2's 03:15 observation on 7.501.00).

@@ -20,6 +20,9 @@ ignore_names = [
     "route_tokens", "route_voice_sessions", "route_deleted_projects", "route_forms",
     "route_plugins", "route_review_links", "drop_saved_links",
     "dynamodb_store", "unpacked_digests",
+    # M3-5a's open-writes engine (scripts/workspaces/migrate_open_writes.py): M3-5 wires it into the cut-over's run
+    # (migrate_cutover.py, voc-mp-e's); until then only its tests call it (7.504.00).
+    "open_writes",
     # voc-engineering-delivery's entry point (lib/stacks/engineering-runtime.ts, engineering/runtime/handler).
     "delivery_handler",
     # voc-engineering-start's entry point (lib/stacks/engineering-runtime.ts createStart, engineering/runtime/handler).
