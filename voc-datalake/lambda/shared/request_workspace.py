@@ -33,6 +33,11 @@ the workspace the request names (the deployment's ``admins`` group grants nothin
 caller (an MCP token, an agent or a plan step), or, for a request that names none, the deployment's ``admins`` as
 before. Both branches refuse (403), so the route-gate inventory counts it as a gate
 (lambda/api/test/test_route_admin_gates.py ``GATE_PRIMITIVES``).
+``board_page_workspace`` (7.514.00): the workspace a public board page names by its slug (``X-Board-Workspace``,
+``names_a_board_page``), with no membership: through the platform's slug guard, active only
+(shared/workspace_routing.py ``route_workspace_slug``); the boards' access (shared/feature_boards_access.py
+``scope_in``) serves it to board-pool callers alone. Its Lambda needs GetItem on ``SLUG#*`` held to the
+guard's attributes (lib/utils/workspace-resolution-grants.ts ``grantWorkspaceSlugGuardRead``) beside the status read.
 """
 from __future__ import annotations
 
@@ -62,9 +67,11 @@ from shared.workspace import (
     stored_context,
     stored_role,
 )
+from shared.workspace_routing import Unroutable, route_workspace_slug
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['current_context', 'current_members', 'current_role', 'is_current_member', 'names_a_workspace',
+__all__ = ['board_page_workspace', 'current_context', 'current_members', 'current_role',
+           'is_current_member', 'names_a_board_page', 'names_a_workspace',
            'request_workspace', 'require_settings_admin', 'require_workspace_writer', 'route_scope', 'route_workspace']
 
 #: This warm container's resolved memberships (30 s, shared/workspace.py).
@@ -102,6 +109,31 @@ def request_workspace(event: dict, public_error: str, *, fresh: bool = False,
         # A failed read, live check or entry audit row: the entry is refused, the AWS error stays in the log.
         logger.exception('Error resolving the workspace')
         raise ServiceError(public_error) from exc
+
+
+#: The header a public board page names its workspace in, by slug (7.514.00; case-insensitive, as every header; the
+#: gateway's CORS lists allow it, lib/stacks/api-gateway.ts ``BOARD_WORKSPACE_HEADER``, shared/api.py).
+BOARD_WORKSPACE_HEADER: Final = 'x-board-workspace'
+
+
+def names_a_board_page(event: Mapping[str, Any]) -> bool:
+    """Whether ``event`` carries ``X-Board-Workspace`` at all (an empty value too: it then routes nowhere)."""
+    return request_header(event, BOARD_WORKSPACE_HEADER) is not None
+
+
+def board_page_workspace(event: Mapping[str, Any], public_error: str) -> WorkspaceScope | None:
+    """The active workspace ``event``'s ``X-Board-Workspace`` slug routes to, or None when it routes nowhere (the
+    caller answers that as an unknown board). No membership is read. A failed read raises
+    ``ServiceError(public_error)``, the AWS error kept in the log."""
+    try:
+        routed = route_workspace_slug(_workspaces_table(), request_header(event, BOARD_WORKSPACE_HEADER))
+    except Unroutable:
+        return None
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('Error resolving the board page workspace')
+        raise ServiceError(public_error) from exc
+    usage_meter.attribute(routed.ws)
+    return routed.scope
 
 
 def route_workspace(app: Any) -> WorkspaceContext | None:

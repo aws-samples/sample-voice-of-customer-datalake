@@ -619,6 +619,7 @@ Built in 6.10.00 (`POST`, `PUT` and `DELETE /me/workspaces/current/members[/{sub
 | Feedback form `/feedback-forms/{id}/config\|submit\|iframe` | form id | a globally unique form id; a `FORM#{id}` lookup row gives the workspace |
 | Voting sessions | session id | the same pattern: `VOTE#{id}` gives the workspace (built in 7.301.00, in voc-aggregates with the session's `ttl`) |
 | Webhooks `/webhooks/{plugin}` | one per plugin | `/webhooks/{plugin}/{ws}`; the webhook secret lives in the workspace's secret |
+| Public board page `/board/{ws slug}/{board slug}` (board-pool visitors, never members) | board slug | the page sends `X-Board-Workspace: {ws slug}`; the platform's `SLUG#{slug}` guard gives the workspace, active only, no membership; reads only until F3 (7.514.00, the API; the page is B3c-2) |
 | Email inbox (SES) | one set of addresses | `{slug}@<inbound domain>`, routed to the workspace by the receipt rule |
 | MCP `/mcp/global` | token → user | the token row also pins one workspace (a token is minted inside a workspace) |
 | Scheduled ingestion | one rule per plugin | one tick per plugin fans out over the workspaces that enabled it |
@@ -3849,7 +3850,9 @@ A plugin's config list is not a credential and is not in SSM: it is a row of voc
   `DEPLOYMENT` for a request that names none, and `ws_repo.message_scope` names the message's workspace,
   `DEPLOYMENT` for a deployment-wide message and `UNATTRIBUTED` for a refused one; since 7.322.00 a design worker's
   event does the same (`design_references.attributed_event_scope`: the settings worker's reference refresh and
-  voc-design-capture's capture; `logo_job.run_logo_render` from its parsed request). `scope_from_message` only builds
+  voc-design-capture's capture; `logo_job.run_logo_render` from its parsed request), and since 7.514.00
+  `request_workspace.board_page_workspace` names the workspace a public board page's slug routes to (no membership
+  read; a board route's model call there, if any, is counted to it). `scope_from_message` only builds
   a scope and attributes nothing. A test pins those call sites. Every invocation starts `UNATTRIBUTED`
   (`measure_invocation_cost` resets it, so a warm container never carries the last workspace on),
   `shared/concurrency.py` runs each task in a copy of its caller's context, and a raw thread pool's tasks never

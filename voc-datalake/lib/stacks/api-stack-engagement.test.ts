@@ -11,6 +11,7 @@ import { z } from 'zod';
 import {
   apiMethods, apiTemplate, buildApiStack, methodThrottles, nonOptions, policyStatementsOf, serviceEnvironment,
 } from '../test-support/api-stack-template';
+import { SLUG_GUARD_READ_CONDITION } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 
@@ -118,6 +119,15 @@ describe('voc-engagement-api IAM', () => {
   it('only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)', () => {
     // project_request_scope.py refuse_deployment_write_in_workspace: the membership reads alone (elevate=False).
     expect([...new Set(onTable(apiTemplate(), 'Workspaces'))]).toStrictEqual(['dynamodb:GetItem']);
+  });
+
+  it('reads a slug guard only projected to its keys, workspace id and deletion (a public board page, 7.514.00)', () => {
+    const conditions = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Workspaces')))
+      .map((s) => JSON.stringify(s.condition));
+    const slugReads = conditions.filter((condition) => condition.includes('SLUG#'));
+    // The Python projection is held to the same four by core-engagement.test.ts (the trigger's spelled list) and
+    // lambda/api/test/test_feature_boards_public_workspace.py (the trigger's list equals ws_repo's).
+    expect(slugReads).toStrictEqual([JSON.stringify(SLUG_GUARD_READ_CONDITION)]);
   });
 
   it('invokes exactly itself, by name', () => {

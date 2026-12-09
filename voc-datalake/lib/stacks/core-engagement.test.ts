@@ -24,7 +24,7 @@ import { z } from 'zod';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { itemAt } from '../test-support/guards';
-import { WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
+import { SLUG_GUARD_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
 
 const EMAIL_FROM = 'noreply@voc.example.com';
@@ -237,12 +237,8 @@ describe('board user pool', () => {
         { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] } }],
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }),
         WORKSPACE_STATUS_READ_CONDITION],
-      ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }), {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SLUG#*'] },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id', 'deleted_at'] },
-        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-        Null: { 'dynamodb:Attributes': 'false' },
-      }],
+      ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }),
+        SLUG_GUARD_READ_CONDITION],
       ['kms:Decrypt', JSON.stringify({ 'Fn::GetAtt': [onlyKmsKeyId(coreWithBoard()), 'Arn'] }), null],
       [['logs:CreateLogStream', 'logs:PutLogEvents'],
         JSON.stringify({ 'Fn::GetAtt': [onlyLogGroupId(coreWithBoard(), 'BoardPreSignUpLambdaLogs'), 'Arn'] }), null],

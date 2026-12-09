@@ -29,8 +29,9 @@ ETAG_HEX_LENGTH: Final = 32
 REVALIDATE: Final = 'private, no-cache'
 NO_STORE: Final = 'private, no-store'
 # The answer depends on the caller (Authorization) and on the workspace the request acts in (X-Workspace-Id,
-# docs/multi-workspace.md): a browser must not reuse one workspace's tagged answer for another's request.
-VARY: Final = 'Authorization, X-Workspace-Id'
+# docs/multi-workspace.md; X-Board-Workspace, a public board page's, 7.514.00): a browser must not reuse one
+# workspace's tagged answer for another's request.
+VARY: Final = 'Authorization, X-Workspace-Id, X-Board-Workspace'
 NOT_MODIFIED: Final = 304
 
 # Request paths (no stage prefix in a REST proxy event) whose GET answers are live,

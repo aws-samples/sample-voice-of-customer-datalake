@@ -20,7 +20,7 @@ import {
 } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
-import { CORS_ALLOW_HEADERS, WORKSPACE_HEADER } from './api-gateway';
+import { BOARD_WORKSPACE_HEADER, CORS_ALLOW_HEADERS, WORKSPACE_HEADER } from './api-gateway';
 
 beforeAll(() => {
   apiTemplate();
@@ -86,10 +86,18 @@ describe('CORS preflight on exactly the method-bearing resources', () => {
  * `X-Workspace-Id` (docs/multi-workspace.md, "Request flow"): the web app sends it on every call inside a
  * workspace (since 6.12.00); a non-simple header, so the browser preflights it. The gateway's generated OPTIONS, its own error responses and
  * the Lambdas' CORS answer (lambda/shared/api.py `create_cors_config`) must all allow it, spelled as
- * lambda/shared/workspace.py reads it (case-insensitively).
+ * lambda/shared/workspace.py reads it (case-insensitively). So must `X-Board-Workspace`, a workspace's public board
+ * page's (7.514.00), spelled as lambda/shared/request_workspace.py reads it.
  */
-describe('the workspace header passes the preflight', () => {
-  const lower = WORKSPACE_HEADER.toLowerCase();
+/** Each request header naming a workspace, and the Python module and constant that read it (7.514.00: the public
+ *  board page's too). */
+const WORKSPACE_HEADERS: [string, string, string][] = [
+  [WORKSPACE_HEADER, 'workspace.py', 'WORKSPACE_HEADER'],
+  [BOARD_WORKSPACE_HEADER, 'request_workspace.py', 'BOARD_WORKSPACE_HEADER'],
+];
+
+describe.each(WORKSPACE_HEADERS)('the workspace header %s passes the preflight', (header, module, constant) => {
+  const lower = header.toLowerCase();
   const ParametersSchema = z.object({
     Properties: z.object({
       HttpMethod: z.string().optional(),
@@ -109,7 +117,7 @@ describe('the workspace header passes the preflight', () => {
   };
 
   it('is one of the allowed request headers, once', () => {
-    expect(CORS_ALLOW_HEADERS.filter((h) => h.toLowerCase() === lower)).toStrictEqual([WORKSPACE_HEADER]);
+    expect(CORS_ALLOW_HEADERS.filter((h) => h.toLowerCase() === lower)).toStrictEqual([header]);
   });
 
   it('is allowed by every generated preflight', () => {
@@ -130,9 +138,9 @@ describe('the workspace header passes the preflight', () => {
 
   it('is in the Lambdas own CORS answer and is the header the middleware reads', () => {
     const api = readRepoFile('lambda', 'shared', 'api.py');
-    expect(api).toContain(`"${WORKSPACE_HEADER}",`);
-    const workspace = readRepoFile('lambda', 'shared', 'workspace.py');
-    expect(/^WORKSPACE_HEADER: Final = '([^']+)'$/m.exec(workspace)?.[1]).toBe(lower);
+    expect(api).toContain(`"${header}",`);
+    const reader = readRepoFile('lambda', 'shared', module);
+    expect(new RegExp(`^${constant}: Final = '([^']+)'$`, 'm').exec(reader)?.[1]).toBe(lower);
   });
 });
 

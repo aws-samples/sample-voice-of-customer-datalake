@@ -126640,6 +126640,30 @@
               "docs/test-verdicts/7.513.00/exemption.md": "5b808f49505886096ea6b75fc37162ecadf4ef2390d8454eca64c54a061ca44c"
             }
           }
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-engagement.test.ts",
+          "name": "board user pool > the pre-sign-up trigger may read the settings rows, review links' rows, a slug's guard and a workspace's status only, decrypt and write its own logs — nothing else",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1dfe90b4292c05e8f7c6f21e5de8cde53f1abd7b25bcaa1dd20bd869dda7bc07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-engagement.test.ts",
+          "name": "board user pool > grants the slug guard's attributes the trigger projects (LOCKSTEP with board_triggers.py SLUG_GUARD_ATTRIBUTES)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1dfe90b4292c05e8f7c6f21e5de8cde53f1abd7b25bcaa1dd20bd869dda7bc07",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -126650,6 +126674,122 @@
         "proposed_by": "voc-mp-g/author",
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "ec9a1890a73410f660affbd716c5bc69e4248fd2"
+      }
+    },
+    {
+      "id": "7.514.00",
+      "aliases": [
+        "7.514.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B3c-1 (voc-mp-g's B3 design, ~/reports/voc-mp-g-b3-design.md, Q1 and Q3 as recommended; on 7.513.00): the board routes' public way into a workspace.",
+      "source": {
+        "changelog": "7.514.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitor_opens_a_workspaces_open_board_by_its_slug",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c72ace4e37c23506f6918ace1574175d718f82ff5f0328b0252f4e799e56f594",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_slug_that_routes_nowhere_answers_as_a_hidden_board[deleted-guard]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c72ace4e37c23506f6918ace1574175d718f82ff5f0328b0252f4e799e56f594",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_app_pool_caller_keeps_the_member_path[app-pool]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c72ace4e37c23506f6918ace1574175d718f82ff5f0328b0252f4e799e56f594",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_another_workspaces_board_or_request_is_never_reached_through_a_slug",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c72ace4e37c23506f6918ace1574175d718f82ff5f0328b0252f4e799e56f594",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_every_write_from_a_public_board_page_is_refused_until_f3_and_changes_nothing[own-request-edit]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c72ace4e37c23506f6918ace1574175d718f82ff5f0328b0252f4e799e56f594",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_search_and_the_insights_read_the_slugs_workspace_alone",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c72ace4e37c23506f6918ace1574175d718f82ff5f0328b0252f4e799e56f594",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_read_never_seeds_a_workspaces_boards",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c72ace4e37c23506f6918ace1574175d718f82ff5f0328b0252f4e799e56f594",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c72ace4e37c23506f6918ace1574175d718f82ff5f0328b0252f4e799e56f594",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-engagement.test.ts",
+          "name": "voc-engagement-api IAM > reads a slug guard only projected to its keys, workspace id and deletion (a public board page, 7.514.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fb88fd757aa64894bf3f115ff31235c896acdf2f7c28c8e184ce9304131ac7bb",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change is the board routes' answer to a request naming X-Board-Workspace (a workspace's public board page, by slug); no page sends that header until B3c-2 (the SPA's /board/{workspace slug}/{board slug}), so no browser flow shows it yet. The tests run the real engagement handler over moto with the cross-workspace suite's two seeded workspaces; B3c-2's e2e covers the page.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
       }
     }
   ]

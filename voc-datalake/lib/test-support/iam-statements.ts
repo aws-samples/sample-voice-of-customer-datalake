@@ -31,6 +31,16 @@ export const WORKSPACE_STATUS_READ_CONDITION = {
   Null: { 'dynamodb:Attributes': 'false' },
 } as const;
 
+/** The condition of a slug guard read (lib/utils/workspace-resolution-grants.ts `grantWorkspaceSlugGuardRead`):
+ *  GetItem of `SLUG#*` rows held to their keys, `workspace_id` and `deleted_at`, a projection required (the board
+ *  pool's PreSignUp trigger, 7.513.00, and the engagement Lambda's public board page, 7.514.00). */
+export const SLUG_GUARD_READ_CONDITION = {
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SLUG#*'] },
+  'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id', 'deleted_at'] },
+  StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  Null: { 'dynamodb:Attributes': 'false' },
+} as const;
+
 const AUDIT_ROW_GUARD_SIDS: ReadonlySet<string> = new Set([AUDIT_DENY_CHANGE_SID, AUDIT_DENY_WRITE_SID,
   AUDIT_DENY_OTHER_PARTITION_SID]);
 

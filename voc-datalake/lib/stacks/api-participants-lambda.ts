@@ -21,7 +21,7 @@ import { emailSenderOf, sesSendStatement } from '../utils/email-sender';
 import { appVersion } from '../utils/connector-version';
 import type { ApiStackContext } from './api-context';
 import { functionArnByName } from './api-assist-workers';
-import { grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
+import { grantWorkspaceMembershipReads, grantWorkspaceSlugGuardRead } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS } from './core-buckets';
 
 /** Base physical name (before `uniqueName()`); also its POWERTOOLS_SERVICE_NAME. */
@@ -59,6 +59,9 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   // members, a new person, a project's participants: lambda/shared/project_request_scope.py refuse_deployment_write_in_workspace):
   // the request's workspace resolved without a platform admin's entry, so the membership reads alone.
   const workspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, role);
+  // A workspace's public board page (7.514.00, lambda/shared/workspace_routing.py route_workspace_slug): the slug's
+  // guard, projected, then the workspace's status, which the membership reads' projections already cover.
+  grantWorkspaceSlugGuardRead(role, ctx.props.workspacesTable);
   // The board requests' enrichment: one `enrichment`-surface Converse call per request, on whichever allowlisted
   // model the picker or a capacity fallback lands on (the stack's shared managed policies: no new resource).
   grantClaudeModels(role, 'invoke');

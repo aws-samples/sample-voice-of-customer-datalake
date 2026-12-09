@@ -198,7 +198,22 @@ job's message naming the workspace, and the enrich queues its own (7.493.00); th
 own `ws/{ws}/raw/feature_requests/`, by its own saved `feature_requests` profile, never the deployment's (7.494.00).
 An erasure by email reaches every workspace's board rows, each
 changed in its own partition (7.491.00, the Erasure section). A request that names no workspace is the deployment's,
-as before. Not yet in a workspace:
+as before.
+
+**A workspace's public board page** (7.514.00) names its workspace by slug in `X-Board-Workspace`, for its
+board-pool visitors, who are never its members. The slug is only the key of the platform's slug guard
+(`SLUG#{slug}` / `META` in voc-workspaces, the one a workspace's creation writes): its `workspace_id` is the
+workspace, which must be `active`, and no membership is read (`shared/workspace_routing.py` `route_workspace_slug`,
+`shared/feature_boards_access.py` `scope_in`). Every board and request route but Promote serves it (Promote
+refuses it with its 400, as it does `X-Workspace-Id`), as for the
+deployment's board pool: each board is judged by its audience, with the workspace's own company domains. It reads
+only: every write, a visitor's own edits included, is a 400 (`not_per_workspace_yet`) until the owner's F3, and a
+visitor's read never seeds the Sales board. A slug that routes nowhere (unknown, a deleted guard, a workspace being deleted, a slug no
+workspace may have) answers `Board not found`, exactly as a board the visitor may not use (an active workspace's listing answers, so
+the answers tell at most whether a slug is an active workspace, which its pages and the sign-up show anyway). So does the header from an
+app-pool caller, who keeps the member path, and beside `X-Workspace-Id` (a visitor naming one is no member: the
+member path's 404). The page that sends it is the
+next slice, and so is the share link. Not yet in a workspace:
 
 - **a new request or +1** (a 400, `not_per_workspace_yet`, once its board or request is found; the board says so
   instead of New request and +1). An erasure by email reaches a workspace's boards, the deployment's (7.491.00)
@@ -209,8 +224,8 @@ as before. Not yet in a workspace:
   workspace;
 - Promote, which still reads only the deployment's requests and writes its participants: a request that names any
   workspace (default too) gets a 400 (`not_per_workspace_yet`);
-- the board pool's public pages, which send no workspace, so a workspace's board has no share link until
-  `/board/{workspace slug}/{board slug}`.
+- the share link: the public page `/board/{workspace slug}/{board slug}`, which sends `X-Board-Workspace`, is the
+  next slice (B3c-2), so a workspace's board has no share link yet.
 
 | Method | Path | Access | Body → answer |
 |---|---|---|---|

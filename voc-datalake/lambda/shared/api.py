@@ -324,6 +324,8 @@ def create_cors_config(allowed_origin: str | None = None) -> CORSConfig:
             # The workspace a request acts in (shared/workspace.py WORKSPACE_HEADER; the gateway's preflight
             # lists it too: lib/stacks/api-gateway.ts CORS_ALLOW_HEADERS).
             "X-Workspace-Id",
+            # A workspace's public board page names it by slug (shared/request_workspace.py BOARD_WORKSPACE_HEADER).
+            "X-Board-Workspace",
         ],
         expose_headers=["Content-Type", "ETag"],
         max_age=300,

@@ -130,6 +130,8 @@ __all__ = [
     'INBOX_LOOKUP_PREFIX',
     'OUTSIDE_ENTRY_INDEX',
     'PARTITION_ATTRIBUTES',
+    'SLUG_GUARD_READ_ATTRIBUTES',
+    'SLUG_PARTITION_PREFIX',
     'STATUS_READ_ATTRIBUTES',
     'TOMBSTONE_PARTITION_PREFIX',
     'VOTE_LOOKUP_PREFIX',
@@ -1095,6 +1097,10 @@ LISTING_PARTITION: Final = 'WORKSPACES'
 USER_PARTITION_PREFIX: Final = 'USER#'
 #: A workspace's slug guard (shared/platform_workspaces.py): kept for good, marked deleted, so no slug is reused.
 SLUG_PARTITION_PREFIX: Final = 'SLUG#'
+#: What a slug's public reader reads of its guard (shared/workspace_routing.py ``route_workspace_slug``; the board
+#: pool's PreSignUp trigger spells the same, auth/board_triggers.py ``SLUG_GUARD_ATTRIBUTES``): its keys, the
+#: workspace it names and whether that workspace is deleted, never its ``created_at``.
+SLUG_GUARD_READ_ATTRIBUTES: Final = ('pk', 'sk', WORKSPACE_FIELD, 'deleted_at')
 #: The status a workspace's hard delete runs under (shared/workspace_deletes.py ``DELETING``).
 DELETING: Final = 'deleting'
 #: A delete of a row that names its workspace in ``workspace_id``: only this workspace's, or none (already gone).

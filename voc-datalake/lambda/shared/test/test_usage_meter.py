@@ -53,6 +53,8 @@ ATTRIBUTING_FUNCTIONS = {
     # same validated ``workspace_id``.
     ('shared/design_references.py', 'attributed_event_scope'),
     ('design_capture/logo_job.py', 'run_logo_render'),
+    # 7.514.00: a workspace's public board page, the workspace its slug's guard routes to (no membership).
+    ('shared/request_workspace.py', 'board_page_workspace'),
 }
 
 

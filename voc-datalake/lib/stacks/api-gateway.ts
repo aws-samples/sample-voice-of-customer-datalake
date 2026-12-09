@@ -42,6 +42,10 @@ const MCP_TRANSPORT_HEADERS = ['MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name']
 /** The request header naming the workspace (lambda/shared/workspace.py `WORKSPACE_HEADER`, case-insensitive). */
 export const WORKSPACE_HEADER = 'X-Workspace-Id';
 
+/** The header a workspace's public board page names its workspace in, by slug (lambda/shared/request_workspace.py
+ *  `BOARD_WORKSPACE_HEADER`, case-insensitive; 7.514.00). */
+export const BOARD_WORKSPACE_HEADER = 'X-Board-Workspace';
+
 /** The REST API's name and its access-log group's, before `uniqueName`. */
 const API_NAME_BASE = 'voc-analytics-api';
 
@@ -63,6 +67,8 @@ export const CORS_ALLOW_HEADERS = [
   // in the Lambdas' own CORS answer (lambda/shared/api.py create_cors_config), pinned to this list by
   // api-stack-cors-preflight.test.ts.
   WORKSPACE_HEADER,
+  // A workspace's public board page (7.514.00), in the Lambdas' own CORS answer too, pinned the same way.
+  BOARD_WORKSPACE_HEADER,
   ...MCP_TRANSPORT_HEADERS,
 ];
 

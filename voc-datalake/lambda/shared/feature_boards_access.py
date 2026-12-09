@@ -17,6 +17,14 @@ request_workspace.py ``request_workspace``, fresh for a write; no platform-admin
 one 404), the boards and requests are the workspace's own (the stores' ``workspace=``), and a board admin is an
 app-pool member whose role there is ``admin``, never the deployment's ``admins`` group. A request that names no
 workspace is the deployment's, as before.
+
+**A workspace's public board page** (``scope_in``, 7.514.00) names its workspace by slug in
+``X-Board-Workspace``, for its board-pool visitors, who are never its members: the platform's slug guard gives the
+workspace, active only, no membership read (shared/request_workspace.py ``board_page_workspace``), and each board is
+judged by its audience as the deployment's are; it reads only (any write is a 400 ``NOT_ON_PUBLIC_BOARD_YET`` until
+F3) and never seeds the Sales board. A slug that routes nowhere answers ``BOARD_NOT_FOUND``, as a board the visitor may
+not use; so does the header from an app-pool caller (who keeps the member path) or beside a
+resolved ``X-Workspace-Id`` (a board-pool caller naming one is no member: the member path's 404 first). No board-pool caller is a board admin, and filing there waits for F3 as in any workspace.
 """
 from __future__ import annotations
 
@@ -41,7 +49,7 @@ from shared.feature_requests_store import REQUEST_NOT_FOUND, board_id_of, list_r
 from shared.ingest_tables import scoped_calls
 from shared.participants_settings import load_settings
 from shared.project_request_scope import NOT_PER_WORKSPACE_YET_CODE
-from shared.request_workspace import names_a_workspace
+from shared.request_workspace import board_page_workspace, names_a_board_page, names_a_workspace
 from shared.workspace import WorkspaceContext, is_workspace_admin
 from shared.ws_repo import WorkspaceScope, optional_scope
 
@@ -56,6 +64,10 @@ FAILED_WORKSPACE: Final = 'Failed to open the boards'
 #: de-identifies its board requests marks the artifacts citing them). The boards, their settings and every other
 #: route work there.
 NOT_FILED_IN_WORKSPACE_YET: Final = "New requests and +1s aren't available in a workspace yet."
+#: The 400 of every write from a workspace's public board page (7.514.00): a visitor's new request or +1, and the
+#: edit or removal of their own (filed on the deployment's boards before a migration moved them, for one), wait for the
+#: owner's F3 with filing; no board-pool caller is a board admin. Its reads work there.
+NOT_ON_PUBLIC_BOARD_YET: Final = "Changes on a workspace's public board aren't available yet."
 #: The 400 of Promote, the one boards route still the deployment's only (B2b-4): it writes the deployment's
 #: participants, so in any workspace (default too) it is refused, never run on the deployment's people under the
 #: workspace's name (the insights and the search act in a workspace since 7.492.00, the enrich since 7.493.00).
@@ -79,10 +91,14 @@ class BoardScope:
     None)."""
 
     def __init__(self, viewer: BoardViewer, table: Any, participants: Callable[[], Any],
-                 company_domains: Callable[[], list[str]], workspace: WorkspaceScope | None = None) -> None:
+                 company_domains: Callable[[], list[str]], workspace: WorkspaceScope | None = None, *,
+                 seeds: bool = True) -> None:
         self.viewer = viewer
         self.table = table
         self.workspace = workspace
+        #: Whether a read may seed the Sales board where there is none: never for a public board page's visitor
+        #: (7.514.00), who is no member, so a read never writes into a workspace on a non-member's call.
+        self.seeds = seeds
         self._participants = participants
         self._company_domains = company_domains
 
@@ -103,7 +119,10 @@ class BoardScope:
         return [board for board in boards if self.visible(board)]
 
     def _seed(self) -> list[dict[str, Any]]:
-        """No board at all: create the seeded Sales board (it holds every request filed before boards)."""
+        """No board at all: create the seeded Sales board (it holds every request filed before boards); nothing for a
+        scope that does not seed (a public board page's: no board, so the visitor sees none)."""
+        if not self.seeds:
+            return []
         return seed_if_empty(self.table, self._participants(),
                              lambda: len(list_requests(self.table, workspace=self.workspace)),
                              workspace=self.workspace)
@@ -140,10 +159,30 @@ def _company_domains(workspace: WorkspaceScope | None) -> list[str]:
     return list(load_settings(table, workspace=workspace).get('company_domains', []))
 
 
-def scope_for(viewer: BoardViewer, workspace: WorkspaceScope | None = None) -> BoardScope:
-    """The scope of one API call (the engagement Lambda's tables), in ``workspace`` (the deployment's when None)."""
+def scope_for(viewer: BoardViewer, workspace: WorkspaceScope | None = None, *, seeds: bool = True) -> BoardScope:
+    """The scope of one API call (the engagement Lambda's tables), in ``workspace`` (the deployment's when None);
+    ``seeds=False``: its reads never seed the Sales board."""
     return BoardScope(viewer, engagement_config.feature_requests_table(), engagement_config.participants_table,
-                      partial(_company_domains, workspace), workspace)
+                      partial(_company_domains, workspace), workspace, seeds=seeds)
+
+
+def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: WorkspaceContext | None) -> BoardScope:
+    """The scope of a board route called from a workspace's public board page (``X-Board-Workspace``: its slug): 404
+    ``BOARD_NOT_FOUND`` for an app-pool caller, beside a resolved ``X-Workspace-Id``, or for a slug that routes nowhere,
+    exactly as a board the visitor may not use (a listing of an active workspace's boards answers, so the answers tell
+    at most whether a slug is an active workspace, which its pages and the sign-up show anyway). Reads only until F3:
+    any other method is a 400 ``NOT_ON_PUBLIC_BOARD_YET`` once the slug routes. Its reads never seed the Sales board: a
+    workspace whose members never opened its boards has none for a visitor."""
+    # A board-pool caller naming X-Workspace-Id is no member, so request_workspace refused it already: the context
+    # arm is a backstop, should a board-pool subject ever hold a membership.
+    if viewer.pool == POOL_APP or context is not None:
+        raise NotFoundError(BOARD_NOT_FOUND)
+    workspace = board_page_workspace(event, FAILED_WORKSPACE)
+    if workspace is None:
+        raise NotFoundError(BOARD_NOT_FOUND)
+    if event.get('httpMethod') != 'GET':  # every board read is a GET route
+        raise ValidationError(NOT_ON_PUBLIC_BOARD_YET, code=NOT_PER_WORKSPACE_YET_CODE)
+    return scope_for(viewer, workspace, seeds=False)
 
 
 def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None) -> BoardScope:
@@ -151,8 +190,12 @@ def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None) -> Boar
     ``_scope``, shared/request_workspace.py ``request_workspace`` with ``FAILED_WORKSPACE``, fresh for a write, no
     platform-admin entry; None for a request that names none), then the caller (403 for an unknown pool or an
     unverified email); in a workspace a board admin is an app-pool member who is its admin (shared/workspace.py
-    ``is_workspace_admin``). Each admin route checks ``scope.viewer.is_admin`` itself (its module's ``_admin_scope``)."""
+    ``is_workspace_admin``). Each admin route checks ``scope.viewer.is_admin`` itself (its module's ``_admin_scope``).
+    A request from a workspace's public board page (``X-Board-Workspace``, 7.514.00) is that workspace's, through its
+    slug and with no membership, for a board-pool caller alone (``_page_scope``)."""
     viewer = board_viewer(event)
+    if names_a_board_page(event):
+        return _page_scope(event, viewer, context)
     if context is not None:
         viewer = replace(viewer, is_admin=viewer.pool == POOL_APP and is_workspace_admin(context))
     return scope_for(viewer, optional_scope(context))
@@ -161,7 +204,7 @@ def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None) -> Boar
 def share_base(scope: BoardScope) -> str:
     """The front end's address for a board's public link (``board_view`` ``frontend_url``), '' in a workspace: the
     public ``/board/{slug}`` page sends no workspace and opens the deployment's board of that slug, so a workspace's
-    board has no share link until ``/board/{workspace slug}/{board slug}`` (B3). The SPA hides Copy share link then."""
+    board has no share link until the page ``/board/{workspace slug}/{board slug}`` (B3c-2). The SPA hides Copy share link then."""
     return engagement_config.frontend_url() if scope.workspace is None else ''
 
 
@@ -170,8 +213,9 @@ def refuse_in_workspace(event: Mapping[str, Any]) -> None:
     the deployment's only: Promote (B2b-4; the insights and the search act in a workspace since 7.492.00, the enrich
     since 7.493.00). Called first in it. The header alone decides, unresolved: every caller who names one, member or
     not, reads the same 400, which says nothing of the workspace, and the route stays pending in the cross-workspace
-    suite (it resolves none) until B2b-4 moves it."""
-    if names_a_workspace(event):
+    suite (it resolves none) until B2b-4 moves it. A public board page's ``X-Board-Workspace`` names one too
+    (7.514.00), so it gets the same 400, never the deployment's Promote."""
+    if names_a_workspace(event) or names_a_board_page(event):
         raise ValidationError(NOT_IN_WORKSPACE_YET, code=NOT_PER_WORKSPACE_YET_CODE)
 
 

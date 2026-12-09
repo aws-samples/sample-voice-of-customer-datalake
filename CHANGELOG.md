@@ -18,6 +18,88 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.514.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B3c-1 (on 7.513.00): **the board routes' public way into a workspace.** A
+workspace's public board page is visited by board-pool people, who are never its members, so the member header
+(`X-Workspace-Id`) answers them the one 404. The page now names its workspace by slug in `X-Board-Workspace`. The
+slug is only the key of the platform's slug guard (`SLUG#{slug}` / `META` in voc-workspaces, the row a workspace's
+creation writes). Its `workspace_id` is the workspace, which must be `active`, and no membership is read. Each board
+is then judged by its audience, as the deployment's are. The page reads only until the owner's F3: every write is a
+400, a visitor's own edits included, and a visitor's read never seeds the workspace's Sales board. A slug that routes
+nowhere answers `Board not found`, exactly as a board the visitor may not use: an unknown slug, a deleted guard, a
+workspace being deleted, a guard naming no workspace id, or a slug no workspace may have. So does the header from an
+app-pool caller, who keeps the member path. No page sends the header yet, and a workspace's board has no share link
+yet: the public page `/board/{workspace slug}/{board slug}` and its link are B3c-2.
+
+### Added
+
+- **`shared/workspace_routing.py` `route_workspace_slug`:** a slug to its active workspace, through the guard read
+  projected to `ws_repo.SLUG_GUARD_READ_ATTRIBUTES` (`pk`, `sk`, `workspace_id`, `deleted_at`); `Unroutable`
+  otherwise, as for a form's or a webhook's lookup.
+- **`shared/request_workspace.py`:**
+  - `names_a_board_page` and `board_page_workspace`, the public page's resolver beside the member path's;
+  - it names the routed workspace for the usage meter (`usage_meter.attribute`), so a model call there is counted to
+    it.
+- **`shared/feature_boards_access.py` `scope_in`:** a request naming `X-Board-Workspace` takes that workspace for a
+  board-pool caller (`_page_scope`), after each route module's own `request_workspace`: reads only (any other method
+  a 400 `NOT_ON_PUBLIC_BOARD_YET`, `not_per_workspace_yet`), and a `BoardScope` that never seeds (`seeds=False`).
+  No route module changed, so the cross-workspace suite's rule holds: every route resolves the request's workspace
+  first.
+- **IAM:**
+  - the engagement Lambda's role gets GetItem on voc-workspaces' `SLUG#*` guards, held to the four attributes with a
+    projection required (`grantWorkspaceSlugGuardRead`, shared with the PreSignUp trigger since 7.513.00);
+  - the workspace's status read is within its membership reads' projections.
+- **CORS:** `X-Board-Workspace` is allowed by the gateway's preflight and error responses
+  (`lib/stacks/api-gateway.ts` `BOARD_WORKSPACE_HEADER`) and by the Lambdas' own CORS answer (`shared/api.py`).
+- **Promote** (`refuse_in_workspace`) refuses `X-Board-Workspace` with its 400, as it does `X-Workspace-Id`.
+- The docs: `docs/feature-requests.md` (API, a workspace's public board page), `docs/multi-workspace.md` (the
+  attribution rule, the public entry points' table) and TENETS.md's tenet 6 gap row (the engagement role's
+  slug-guard read).
+
+### Tests
+
+- `api/test/test_feature_boards_public_workspace.py`, through the engagement handler over the cross-workspace
+  suite's two seeded workspaces:
+  - a visitor opens A's `anyone` board by A's slug: the listing, the board, its requests and one request, all A's own;
+  - without the header the same visitor reads the deployment's boards, as before;
+  - a slug that routes nowhere answers the listing and a board exactly as A's hidden board does (eight cases);
+  - another workspace's board or request is never reached through a slug;
+  - an app-pool caller keeps the member path, with or without `X-Workspace-Id` beside the header;
+  - a visitor naming both headers gets the member path's 404;
+  - every write from the page is refused and changes nothing (seven: filing, the reporter's own edits and +1
+    removal, the admin writes);
+  - a visitor's read of a workspace that never opened its boards writes nothing there;
+  - the search and the insights read the slug's workspace alone;
+  - Promote refuses the public header with its 400, as it refuses `X-Workspace-Id`;
+  - the PreSignUp trigger's spelled guard projection and slug rule are the router's.
+  - The slug-shape cases have guards of their own naming A, and B's board admits anyone, so each case fails only for
+    the rule its name gives.
+  - Red without the branch in `scope_in`: 13 cases fail at their own assertions; the guards pass either way.
+- `lib/stacks/api-stack-engagement.test.ts`: the role's slug-guard read, and the projection read from `ws_repo.py`.
+- `lib/stacks/api-stack-cors-preflight.test.ts`: both workspace headers pass every preflight, error response and the
+  Lambdas' CORS answer.
+- `shared/test/test_api_mutation.py` (the CORS contract) and `shared/test/test_usage_meter.py` (the attributing
+  functions) name the new header and resolver.
+
+### Tenet check
+
+- **The B3 design's D2 advanced:** a workspace's boards are reachable by the people their audience admits, not only by
+  its members.
+- **D8 holds:**
+  - the workspace comes from the platform's own guard row, never from what the caller sent, as for a form's lookup
+    row (docs/multi-workspace.md, "Public and non-user entry points");
+  - every store call takes that workspace's scope;
+  - another workspace's ids answer the one 404.
+- **Fail closed:** a slug that routes nowhere answers as a hidden board does; the answers tell at most whether a slug
+  is an active workspace, which its pages and the sign-up (7.513.00) show anyway. No non-member's call writes in a
+  workspace: reads only, and no seeding. The member path is
+  unchanged and keeps its one 404.
+- **Tenet 6:** the engagement role's new read is any slug guard's four attributes. Only the code keeps it to the slug
+  a request names, and the guard holds no personal data.
+- **Scale:** at most two more strongly consistent GetItems per board-pool call that names a workspace (the guard and
+  the status). No query, scan, new route or index.
+
 ## [7.513.00] - 2026-12-09
 
 3h, the feedback boards' workspace form, B3b (voc-mp-g's B3 design, ~/reports/voc-mp-g-b3-design.md; D2; on

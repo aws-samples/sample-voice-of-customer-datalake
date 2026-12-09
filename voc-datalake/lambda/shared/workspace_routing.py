@@ -12,6 +12,9 @@ wrote in ``voc-workspaces``, never from what the caller sent (a header, a body o
   before;
 * a webhook ``POST /webhooks/{plugin}/{ws}``: the ``{ws}`` path value is only the key of the workspace's own
   ``WS#{ws}`` / ``META`` row (``route_workspace_id``); the scope is built from the row read, not from the path;
+* a workspace's public board page (7.514.00): its ``X-Board-Workspace`` slug is only the key of the platform's slug
+  guard ``SLUG#{slug}`` / ``META`` (shared/platform_workspaces.py), whose ``workspace_id`` names the workspace
+  (``route_workspace_slug``); a deleted guard (``deleted_at``) routes nowhere;
 * a room vote opened in a workspace has a routing row ``VOTE#{session id}`` / ``META`` in voc-aggregates naming it
   (``workspace_id``, ``created_at``, and the session's own ``ttl``), written when the vote is opened
   (``claim_vote_route``); the ballot page's public config and submit read it first (``route_vote_id``). No row: the
@@ -40,11 +43,13 @@ from botocore.exceptions import ClientError
 
 from shared.aws import consistent_item, is_conditional_check_failure
 from shared.workspace import ACTIVE, WorkspaceContext
-from shared.workspace_ids import is_workspace_id, ws_key
+from shared.workspace_ids import is_workspace_id, is_workspace_slug, ws_key
 from shared.ws_repo import (
     FORM_LOOKUP_PREFIX,
     INBOX_LOOKUP_PREFIX,
     LOOKUP_SORT_KEY,
+    SLUG_GUARD_READ_ATTRIBUTES,
+    SLUG_PARTITION_PREFIX,
     STATUS_READ_ATTRIBUTES,
     VOTE_LOOKUP_PREFIX,
     WORKSPACE_FIELD,
@@ -66,6 +71,7 @@ __all__ = [
     'route_public_id',
     'route_vote_id',
     'route_workspace_id',
+    'route_workspace_slug',
     'workspace_payload',
 ]
 
@@ -126,6 +132,21 @@ def route_public_id(table: Any, form_id: str) -> RoutedWorkspace | None:
 def route_workspace_id(table: Any, ws: object) -> RoutedWorkspace:
     """The active workspace whose own ``META`` row ``ws`` is the key of (a webhook's path value: only a lookup key),
     else ``Unroutable``."""
+    if not isinstance(ws, str) or not is_workspace_id(ws):
+        raise Unroutable
+    return _routed(table, ws)
+
+
+def route_workspace_slug(table: Any, slug: object) -> RoutedWorkspace:
+    """The active workspace a public board page names by its slug (``X-Board-Workspace``, 7.514.00): the slug is only
+    the key of the platform's guard ``SLUG#{slug}`` / ``META``, read projected to ``SLUG_GUARD_READ_ATTRIBUTES``, and
+    the workspace is the one its ``workspace_id`` names. A slug no workspace may have (never read), no guard, a deleted
+    guard, a guard naming no workspace id, or a workspace not ``active`` raise ``Unroutable``."""
+    if not is_workspace_slug(slug):
+        raise Unroutable
+    guard = consistent_item(table, {'pk': f'{SLUG_PARTITION_PREFIX}{slug}', 'sk': LOOKUP_SORT_KEY},
+                            SLUG_GUARD_READ_ATTRIBUTES)
+    ws = None if guard is None or 'deleted_at' in guard else guard.get(WORKSPACE_FIELD)
     if not isinstance(ws, str) or not is_workspace_id(ws):
         raise Unroutable
     return _routed(table, ws)

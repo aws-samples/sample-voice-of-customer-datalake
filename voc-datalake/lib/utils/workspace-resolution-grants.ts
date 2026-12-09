@@ -111,9 +111,10 @@ export function grantWorkspaceStatusRead(role: iam.IRole, workspacesTable: dynam
   grantWorkspaceAttributeRead(role, workspacesTable, WORKSPACE_STATUS_ATTRIBUTES);
 }
 
-/** What the board pool's PreSignUp trigger reads of a workspace's slug guard `SLUG#{slug}` / `META` to find the
- *  workspace a sign-up names (LOCKSTEP with lambda/auth/board_triggers.py `SLUG_GUARD_ATTRIBUTES`, 7.513.00): its keys,
- *  the workspace id and whether the workspace is deleted. Never its `created_at`. */
+/** What a reader of a workspace's slug guard `SLUG#{slug}` / `META` reads to find the workspace a slug names: the
+ *  board pool's PreSignUp trigger (LOCKSTEP with lambda/auth/board_triggers.py `SLUG_GUARD_ATTRIBUTES`, 7.513.00) and
+ *  the engagement Lambda's public board page (lambda/shared/ws_repo.py `SLUG_GUARD_READ_ATTRIBUTES`, 7.514.00): its
+ *  keys, the workspace id and whether the workspace is deleted. Never its `created_at`. */
 const SLUG_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'deleted_at'] as const;
 
 /** GetItem on voc-workspaces' `SLUG#*` guards held to {@link SLUG_GUARD_ATTRIBUTES}, a projection required: a slug
