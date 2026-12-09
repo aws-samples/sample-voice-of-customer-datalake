@@ -196,9 +196,9 @@ as before. Not yet in a workspace:
 
 - **a new request or +1** (a 400, `not_per_workspace_yet`, once its board or request is found; the board says so
   instead of New request and +1). An erasure by email reaches a workspace's boards, the deployment's (7.491.00)
-  and the workspace's own by its listing (7.506.00, D5), and their raw copies are kept there (7.494.00, D1). It waits
-  on B4c (a +1 written only while its request exists: today a +1 landing while its request is deleted outlives it
-  unlisted, where only the deployment's Scan finds it) and on the owner's call (F3). Then any member will post and +1,
+  and the workspace's own by its listing (7.506.00, D5); no +1 outlives its request unlisted (7.508.00: a new +1
+  is written only while its request stands and is not being deleted, and a delete marks the request first); and their
+  raw copies are kept there (7.494.00, D1). It waits on the owner's call (F3) and on 7.506.00's lineage must-fix (a workspace job that only de-identifies its board requests marks the artifacts citing them). Then any member will post and +1,
   a viewer too, as on the deployment's boards, where every app user may: posting feedback is not editing the
   workspace;
 - Promote, which still reads only the deployment's requests and writes its participants: a request that names any

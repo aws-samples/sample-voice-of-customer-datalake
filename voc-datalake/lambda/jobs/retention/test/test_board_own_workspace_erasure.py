@@ -85,10 +85,11 @@ def test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_addre
 
     _erase(aws, worker_context)
 
+    # Read with .get: a break that removes a field fails at the check, not inside it.
     for place in (None, WorkspaceScope(WS_TWO)):
-        meta = table.get_item(Key=request_key('fr_0000000000000ab2', workspace=place))['Item']
-        assert meta['reporter_email'] == ADDRESS
-        assert [row['email'] for row in _supports(table, place, 'fr_0000000000000ab2')] == [ADDRESS]
+        meta = table.get_item(Key=request_key('fr_0000000000000ab2', workspace=place)).get('Item') or {}
+        assert (meta.get('reporter_email'), meta.get('reporter_name')) == (ADDRESS, 'Reporter')
+        assert [row.get('email') for row in _supports(table, place, 'fr_0000000000000ab2')] == [ADDRESS]
 
 
 def test_every_page_of_the_workspaces_listing_is_walked(table, aws, worker_context):

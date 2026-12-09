@@ -49,9 +49,11 @@ ACCESS_MEMBER: Final = 'member'
 #: The one public error of a workspace the boards could not resolve (shared/request_workspace.py).
 FAILED_WORKSPACE: Final = 'Failed to open the boards'
 #: The 400 of a new request or +1 in a workspace. An erasure by email reaches a workspace's boards, the deployment's
-#: (7.491.00) and the workspace's own by its listing (7.506.00; tenet D5). Filing there waits on the owner's call (F3)
-#: and on B4c: a +1 written only while its request exists, so none outlives a deleted request unlisted, where only the
-#: deployment's Scan finds it. The boards, their settings and every other route work there.
+#: (7.491.00) and the workspace's own by its listing (7.506.00; tenet D5), and no +1 outlives its request unlisted
+#: (7.508.00: written only while its request stands, shared/feature_requests_store.py ``put_support``), so filing there
+#: waits on the owner's call (F3) and on 7.506.00's lineage must-fix (a workspace job that only de-identifies its
+#: board requests marks the artifacts citing them, retention/lineage.py). The boards, their settings and every
+#: other route work there.
 NOT_FILED_IN_WORKSPACE_YET: Final = "New requests and +1s aren't available in a workspace yet."
 #: The 400 of Promote, the one boards route still the deployment's only (B2b-4): it writes the deployment's
 #: participants, so in any workspace (default too) it is refused, never run on the deployment's people under the
@@ -168,7 +170,7 @@ def refuse_in_workspace(event: Mapping[str, Any]) -> None:
 
 
 def refuse_filing_in_workspace(scope: BoardScope) -> None:
-    """400 ``NOT_FILED_IN_WORKSPACE_YET`` for a new request or +1 in a workspace (until B4c and the owner's call,
+    """400 ``NOT_FILED_IN_WORKSPACE_YET`` for a new request or +1 in a workspace (until the owner opens filing there,
     F3), called once the route found its board or request there (another place's id is still the one 404)."""
     if scope.workspace is not None:
         raise ValidationError(NOT_FILED_IN_WORKSPACE_YET, code=NOT_PER_WORKSPACE_YET_CODE)

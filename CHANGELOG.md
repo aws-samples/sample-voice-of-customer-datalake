@@ -18,6 +18,75 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.508.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B4c (on 7.506.00; its review's first-principles finding): **a +1 never
+outlives its request.** A request's listing row is its META, so a +1 left behind by a deleted request was unlisted:
+a workspace's own erasure, which walks the listing (7.506.00), would never read it (the deployment's Scan would). A +1
+could be left so: `delete_request` read the +1s, deleted them, then the META, and a +1 that landed between the read
+and the META's delete stayed. Now nothing can: filing in a workspace waits on the owner's call (F3) and on
+7.506.00's lineage must-fix.
+
+### Changed
+
+- **`shared/feature_requests_store.py`:**
+  - `put_beside_request`, the one writer of a row beside its request (a new +1, a kept enrichment): the row only
+    where none is, and only while the request's META stands and has no `delete_started_at`, in one transaction. A
+    transaction cancelled by another write of the META is tried again (`_retry_conflict`, at most `CONFLICT_TRIES`,
+    3, after a short jittered wait); any other cancellation is raised, never answered as a condition.
+  - `put_support` writes a new +1 through it: a refused check answers the request's 404 (`REQUEST_NOT_FOUND`), a +1
+    already there still answers `already_supported`. An edit (`replacing`) is unchanged.
+  - `delete_request` first marks the META with `delete_started_at` (while it stands), then deletes every row of the
+    partition but the META, read whole (uncapped: a request with more +1s than `MAX_SUPPORTS` is deleted whole), then
+    the META. Each further read takes the new row of an erasure's re-key (boards_rekey.py) that landed between a
+    read and its deletes: a re-key commits only while the +1 it moves is there. It reads again until a read
+    finds nothing but the META (two re-keys in a row), at most `MAX_DELETE_PASSES` (5) reads, the last always after
+    the deletes before it, then stops with the request still listed. A mark that finds the request already gone (a
+    delete that finished first) ends the delete, so the board's count is not decremented again; two deletes running
+    at once still both decrement it, as before (never below 0). A delete cut short before the META leaves the request listed (new rows refused) and running it again
+    finishes. `enrichment_versions_of`, its
+    only caller gone, is removed.
+  - `request_view` hides `delete_started_at` (`_HIDDEN`).
+  - `write_meta`: a write of a request's META that met a +1's or a kept enrichment's transaction (whose check holds
+    the META: DynamoDB refuses it with `TransactionConflictException`, which botocore does not retry) is tried again
+    by the same loop; a failed condition never is. Every writer of a META goes through it: the totals recompute, an
+    edit (`update_request`), the delete's mark, the enrichment's store, claim and release, and the erasure's REMOVEs on
+    a request (jobs/retention/boards.py).
+  - A row already there beside a request that is gone or going answers the request's 404, not the row's 409.
+- **`shared/feature_requests_enrich.py`:** `keep_enrichment_version` keeps a result through `put_beside_request`, so
+  no kept result outlives its request (a version refused for a request gone or going is logged).
+- No IAM change: the engagement role's read-write grant on the table includes `ConditionCheckItem`.
+- The comments and docs: filing in a workspace waits on the owner's call (F3) and 7.506.00's lineage must-fix
+  (`feature_boards_access.py`,
+  `FilingClosedNotice.tsx`, `docs/feature-requests.md`).
+
+### Tests
+
+- `lambda/api/test/test_feature_request_support_outlives_nothing.py` (17), the deployment's and a workspace's:
+  - a +1 is written while its request stands, and only once;
+  - a +1 on a request gone or being deleted is refused and writes nothing;
+  - a +1 landing while its request is deleted (after the delete read the +1s) is refused, and the partition ends
+    empty;
+  - a delete cut short after its mark keeps the request listed, refuses new +1s, and finishes when run again;
+  - a request with more +1s than one read holds is deleted whole;
+  - an erasure's re-key (boards_rekey.rekey) landing during the delete leaves nothing behind, nor do two in a row;
+    a re-key after the delete took its row writes nothing;
+  - no enrichment is kept once its request is being deleted;
+  - a request being deleted shows no mark in its view;
+  - a +1 meeting a transaction conflict is tried again and written; one whose transaction keeps conflicting is an
+    error, never a 404 or 409;
+  - a write of the META (the totals, an edit, the delete's mark) meeting a +1's transaction is tried again;
+  - a repeated +1 on a request being deleted answers the request's 404;
+  - a delete whose rows keep changing stops at its cap with the request still listed, and finishes when run again;
+  - an edit of a request that is gone is a 404 at the first try (a failed condition is never retried); a write of
+    the META that keeps conflicting is raised after its tries.
+- Red first: the refusal and race tests red on 7.506.00 (6 cases); round 2's five red on round 1's code; the first and
+  the persistent-conflict test are guards; round 3's five red on round 2's code (the re-key after the delete a
+  guard).
+- `shared/test/test_ws_raw_access.py`: the store's raw transactions count 2 (create_request's and this one).
+- `jobs/retention/test/test_board_own_workspace_erasure.py` (7.506.00's): the guard that another place's rows are left
+  reads each field with `.get`, so a break that removes one fails at the check (voc-eval's pre-judge).
+
 ## [7.507.00] - 2026-12-09
 
 3g3-r2e: train 32's deferred nit on 7.484.00. Enable and an update with `enabled: true` now agree for an agent that is

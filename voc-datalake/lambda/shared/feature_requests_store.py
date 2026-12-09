@@ -15,12 +15,20 @@ change and written with a ``version`` condition, retried once on a conflict.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping, Sequence
+import random
+import time
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from shared.aws import is_conditional_check_failure
+from shared.aws import (
+    CONDITION_FAILED,
+    TRANSACTION_CONFLICT,
+    cancellation_codes,
+    cancelled_by_condition,
+    is_conditional_check_failure,
+)
 from shared.dynamo_paging import count_query, query_all
 from shared.dynamo_values import as_count
 from shared.engagement_common import (
@@ -53,8 +61,58 @@ ENRICHMENT_VERSION_SK_PREFIX: Final = 'ENRICH#'
 REQUEST_NOT_FOUND: Final = 'Feature request not found'
 SUPPORT_NOT_FOUND: Final = 'Support not found'
 ALREADY_SUPPORTED: Final = 'already_supported'
+#: Set on a request's META (the time) while its delete runs (7.508.00, B4c): a new +1 is refused from then on, so none lands after
+#: the delete read the +1s it deletes and outlives the request unlisted (a workspace's own erasure walks the listing).
+DELETING: Final = 'delete_started_at'
+#: ``put_beside_request``'s answers.
+WRITTEN: Final = 'written'
+ALREADY_THERE: Final = 'already_there'
+REQUEST_GONE: Final = 'request_gone'
+#: How many times a write that met a transaction on a request's META is tried: a +1's or a kept enrichment's
+#: transaction holds the META (its check), so a plain write of it then fails with ``TransactionConflictException`` and
+#: another such transaction is cancelled with ``TransactionConflict``; botocore retries neither.
+CONFLICT_TRIES: Final = 3
+_TRANSACTION_CONFLICT_ERROR: Final = 'TransactionConflictException'
+#: How many reads a delete makes of the request's rows before it gives up (each one after the deletes of the last): a
+#: re-key that moved a +1 between a read and its deletes left a new row, which the next read takes.
+MAX_DELETE_PASSES: Final = 5
+
+
+def _pause(attempt: int) -> None:
+    """A short, jittered wait before the next try of a write that met a transaction (a test patches it out)."""
+    time.sleep(random.uniform(0.02, 0.06) * (attempt + 1))  # noqa: S311 (a jitter, not a secret)
+
+
+def _retry_conflict[T](write: Callable[[], T], conflicted: Callable[[ClientError], bool]) -> T:
+    """Run ``write``, again after ``_pause`` while it fails with an error ``conflicted`` names, at most
+    ``CONFLICT_TRIES`` times; any other error (a failed condition included: never retried), and the last conflict, is
+    raised."""
+    for attempt in range(CONFLICT_TRIES):
+        try:
+            return write()
+        except ClientError as error:
+            if not conflicted(error) or attempt + 1 == CONFLICT_TRIES:
+                raise
+            _pause(attempt)
+    raise RuntimeError('unreachable: the last try returns or raises')
+
+
+def _met_a_transaction(error: ClientError) -> bool:
+    return error.response.get('Error', {}).get('Code') == _TRANSACTION_CONFLICT_ERROR
+
+
+def _cancelled_by_conflict(error: ClientError) -> bool:
+    """A transaction cancelled by another write of one of its items, none of its conditions failing."""
+    codes = cancellation_codes(error)
+    return TRANSACTION_CONFLICT in codes and CONDITION_FAILED not in codes
+
+
+def write_meta[T](write: Callable[[], T]) -> T:
+    """Run one write of a request's META (``write``), again when it met a transaction holding the META (a +1's or a
+    kept enrichment's check, ``put_beside_request``): ``_retry_conflict``. Every writer of a META goes through it."""
+    return _retry_conflict(write, _met_a_transaction)
 # Bookkeeping, not request content: the row version and the enrichment backfill's lease.
-_HIDDEN: Final = frozenset({'version', 'enrich_queued_at'})
+_HIDDEN: Final = frozenset({'version', 'enrich_queued_at', DELETING})
 # Set on a +1 an erasure re-keyed without its email (jobs/retention/boards_rekey.py): it still counts once.
 DEIDENTIFIED_FIELD: Final = 'deidentified_at'
 
@@ -233,13 +291,13 @@ def compute_totals(supports: Sequence[Mapping[str, Any]], template: str = 'sales
 
 def _write_totals(table: Any, request_id: str, totals: Mapping[str, Any], version: int,
                   workspace: WorkspaceScope | None) -> dict[str, Any]:
-    response = table.update_item(
+    response = write_meta(lambda: table.update_item(
         Key=request_key(request_id, workspace=workspace),
         UpdateExpression='SET totals = :t, version = :next, updated_at = :now',
         ConditionExpression='attribute_exists(pk) AND version = :v',
         ExpressionAttributeValues={':t': dict(totals), ':v': version, ':next': version + 1, ':now': now_iso()},
         ReturnValues='ALL_NEW',
-    )
+    ))
     return response['Attributes']
 
 
@@ -317,31 +375,35 @@ def create_request(table: Any, board: Mapping[str, Any], meta_fields: Mapping[st
 def update_request(table: Any, request_id: str, fields: Mapping[str, Any], *,
                    workspace: WorkspaceScope | None = None) -> dict[str, Any]:
     """SET ``fields`` (at least one) on META, bumping ``version`` so a concurrent recompute retries."""
-    return update_existing(table, request_key(request_id, workspace=workspace), fields, REQUEST_NOT_FOUND,
-                           bump_version=True)
-
-
-def enrichment_versions_of(table: Any, request_id: str, *,
-                           workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
-    """Every kept enrichment result of the request (``ENRICH#…`` rows), oldest first; all of them (one per
-    model result for a new text, so a delete never leaves one behind)."""
-    return query_all(table, {
-        'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :s)',
-        'ExpressionAttributeValues': {':pk': request_pk(request_id, workspace=workspace),
-                                      ':s': ENRICHMENT_VERSION_SK_PREFIX},
-        'ConsistentRead': True,
-    })
+    return write_meta(lambda: update_existing(table, request_key(request_id, workspace=workspace), fields,
+                                              REQUEST_NOT_FOUND, bump_version=True))
 
 
 def delete_request(table: Any, request: Mapping[str, Any], *, workspace: WorkspaceScope | None = None) -> None:
-    """The request, every support and kept enrichment, and one off its board's ``request_count`` (never below 0)."""
+    """The request, every support and kept enrichment, and one off its board's ``request_count`` (never below 0).
+    First its META is marked ``DELETING`` (while it still stands), so a +1 that lands from then on is refused
+    (``put_support``) and one that landed before is among the supports read next; the META goes last, so a delete cut
+    short leaves the request listed, its rows reachable, and running it again finishes."""
     request_id = str(request['request_id'])
-    rows = [*supports_of(table, request_id, workspace=workspace),
-            *enrichment_versions_of(table, request_id, workspace=workspace)]
-    with table.batch_writer() as batch:
-        for row in rows:
-            batch.delete_item(Key={'pk': row['pk'], 'sk': row['sk']})
-    table.delete_item(Key=request_key(request_id, workspace=workspace))
+    marked = write_meta(lambda: conditional_write(
+        table.update_item, Key=request_key(request_id, workspace=workspace),
+        UpdateExpression='SET #deleting = :now', ConditionExpression='attribute_exists(pk)',
+        ExpressionAttributeNames={'#deleting': DELETING}, ExpressionAttributeValues={':now': now_iso()}))
+    if not marked:
+        return  # already gone (a delete finished it): nothing to delete, no decrement of the board again
+    # Every row of the partition but the META, uncapped, read again until a read finds none: an erasure's re-key
+    # (boards_rekey.py) commits only while the +1 it moves is there, so one that landed between a read and its deletes
+    # put its new row before them, which the next read takes. New rows beside the request are refused from the mark
+    # on (``put_beside_request``). Past MAX_DELETE_PASSES the delete stops with the request still listed (its rows
+    # reachable, new ones refused), and running it again goes on; then the META.
+    for attempt in range(MAX_DELETE_PASSES):
+        rows = _partition_rows(table, request_id, workspace)
+        if not rows:
+            break
+        if attempt + 1 == MAX_DELETE_PASSES:
+            raise RuntimeError("the request's rows kept changing while it was deleted: run the delete again")
+        _delete_rows(table, rows)
+    write_meta(lambda: table.delete_item(Key=request_key(request_id, workspace=workspace)))
     conditional_write(table.update_item, Key=board_key(board_id_of(request), workspace=workspace),
                       UpdateExpression='ADD request_count :minus',
                       ConditionExpression='attribute_exists(pk) AND request_count > :zero',
@@ -358,15 +420,63 @@ def get_support(table: Any, request_id: str, support_id: str, *,
 
 def put_support(table: Any, item: Mapping[str, Any], *, replacing: bool = False) -> None:
     """Write a support row. New: only where none is (ConflictError ``already_supported`` when the
-    person's +1 landed meanwhile, ``support_id_for``). ``replacing``: only over the row that is
-    still there (NotFoundError when a concurrent delete removed it, so an edit never brings a
-    deleted +1 back)."""
+    person's +1 landed meanwhile, ``support_id_for``), and only while its request's META stands and is not being
+    deleted (NotFoundError ``REQUEST_NOT_FOUND``; 7.508.00, B4c: one transaction, so no +1 outlives its request
+    unlisted). ``replacing``: only over the row that is still there (NotFoundError when a concurrent delete removed
+    it, so an edit never brings a deleted +1 back)."""
     if not replacing:
-        if not conditional_write(table.put_item, Item=dict(item), ConditionExpression='attribute_not_exists(pk)'):
-            raise ConflictError(ALREADY_SUPPORTED)
+        _put_new_support(table, item)
         return
     if not conditional_write(table.put_item, Item=dict(item), ConditionExpression='attribute_exists(pk)'):
         raise NotFoundError(SUPPORT_NOT_FOUND)
+
+
+def _put_new_support(table: Any, item: Mapping[str, Any]) -> None:
+    """The new +1, beside its request (``put_beside_request``)."""
+    answer = put_beside_request(table, item)
+    if answer == ALREADY_THERE:
+        raise ConflictError(ALREADY_SUPPORTED)
+    if answer == REQUEST_GONE:
+        raise NotFoundError(REQUEST_NOT_FOUND)
+
+
+def put_beside_request(table: Any, item: Mapping[str, Any]) -> str:
+    """Put ``item`` (a +1, a kept enrichment: a row in its request's partition) only where none is, and only while
+    the request's META stands and is not being deleted, in one transaction (7.508.00, B4c), so no row outlives its
+    request unlisted; ``WRITTEN``, ``ALREADY_THERE`` or ``REQUEST_GONE``. A transaction cancelled by another write of
+    the META is tried again (``_retry_conflict``); any other cancellation, and the last conflict, is raised, never
+    answered as a condition."""
+    try:
+        _retry_conflict(lambda: table.meta.client.transact_write_items(TransactItems=[
+            {'Put': {'TableName': table.name, 'Item': dict(item), 'ConditionExpression': 'attribute_not_exists(pk)'}},
+            {'ConditionCheck': {'TableName': table.name, 'Key': {'pk': item['pk'], 'sk': 'META'},
+                                'ConditionExpression': 'attribute_exists(pk) AND attribute_not_exists(#deleting)',
+                                'ExpressionAttributeNames': {'#deleting': DELETING}}},
+        ]), _cancelled_by_conflict)
+    except ClientError as error:
+        # The request first: a row already there beside a request that is gone or going answers the request.
+        if cancelled_by_condition(error, 1):
+            return REQUEST_GONE
+        if cancelled_by_condition(error, 0):
+            return ALREADY_THERE
+        raise
+    return WRITTEN
+
+
+def _partition_rows(table: Any, request_id: str, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """Every row of the request's partition but its META (its +1s, kept enrichments, any other), keys only,
+    uncapped and strongly consistent: a delete reads them all, however many."""
+    rows = query_all(table, {'KeyConditionExpression': 'pk = :pk',
+                             'ExpressionAttributeValues': {':pk': request_pk(request_id, workspace=workspace)},
+                             'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
+                             'ConsistentRead': True})
+    return [row for row in rows if row.get('sk') != 'META']
+
+
+def _delete_rows(table: Any, rows: Sequence[Mapping[str, Any]]) -> None:
+    with table.batch_writer() as batch:
+        for row in rows:
+            batch.delete_item(Key={'pk': row['pk'], 'sk': row['sk']})
 
 
 def delete_support(table: Any, request_id: str, support_id: str, *, workspace: WorkspaceScope | None = None) -> None:

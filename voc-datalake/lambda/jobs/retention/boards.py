@@ -94,7 +94,7 @@ from shared.archive_keys import archive_key_stem
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
-from shared.feature_requests_store import request_key, request_pk, requests_partition
+from shared.feature_requests_store import request_key, request_pk, requests_partition, write_meta
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
 from shared.retention import BOARD_COUNTER
 from shared.scoped_keys import scoped_object_key
@@ -301,13 +301,14 @@ def _delete_folder(s3: Any, bucket: str, folder: str) -> int:
 
 def deidentify(table: Any, row: Mapping[str, Any]) -> bool:
     """REMOVE the reporter's email and name from a request row; False when the row is gone meanwhile."""
-    return remove_fields(table, row, _REPORTER_FIELDS)
+    # A request's META: a +1's transaction may hold it (write_meta tries again, 7.508.00).
+    return write_meta(lambda: remove_fields(table, row, _REPORTER_FIELDS))
 
 
 def _remove_request_contact(table: Any, row: Mapping[str, Any], spellings: Sequence[str]) -> bool:
     """REMOVE a request's ``fields.contact_email`` while it still holds one of ``spellings``; False when the row is
     gone, or its contact changed, meanwhile."""
-    return remove_fields(table, row, (f'fields.{_CONTACT}',), holding=spellings)
+    return write_meta(lambda: remove_fields(table, row, (f'fields.{_CONTACT}',), holding=spellings))
 
 
 def remove_fields(table: Any, row: Mapping[str, Any], fields: Sequence[str], holding: Sequence[str] = ()) -> bool:

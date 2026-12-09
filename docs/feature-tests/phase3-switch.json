@@ -117637,6 +117637,210 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.508.00",
+      "aliases": [
+        "7.508.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B4c (on 7.506.00; its review's first-principles finding): a +1 never outlives its request.",
+      "source": {
+        "changelog": "7.508.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_plus_one_on_a_request_gone_or_being_deleted_is_refused_and_writes_nothing[workspace-being-deleted]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8981f51a67fa3be91714b5d40e8d093b2fe53448d2833ca2d75ce276d38523b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_plus_one_landing_while_its_request_is_deleted_never_outlives_it",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8981f51a67fa3be91714b5d40e8d093b2fe53448d2833ca2d75ce276d38523b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_delete_cut_short_after_its_mark_keeps_the_request_listed_and_finishes_when_run_again",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8981f51a67fa3be91714b5d40e8d093b2fe53448d2833ca2d75ce276d38523b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_plus_one_is_written_while_its_request_stands_and_only_once[workspace]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8981f51a67fa3be91714b5d40e8d093b2fe53448d2833ca2d75ce276d38523b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_request_with_more_plus_ones_than_one_read_holds_is_deleted_whole",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e1eb32bace4b0fa18bac7d9270d61720ebaccbb807d77bfec2eb8d0ef1092bf8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_re_key_landing_during_the_delete_leaves_nothing_behind",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e1eb32bace4b0fa18bac7d9270d61720ebaccbb807d77bfec2eb8d0ef1092bf8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_request_being_deleted_shows_no_mark_in_its_view",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e1eb32bace4b0fa18bac7d9270d61720ebaccbb807d77bfec2eb8d0ef1092bf8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_plus_one_meeting_a_transaction_conflict_is_tried_again_and_written",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e1eb32bace4b0fa18bac7d9270d61720ebaccbb807d77bfec2eb8d0ef1092bf8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_plus_one_whose_transaction_keeps_conflicting_is_an_error_never_a_404_or_409",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e1eb32bace4b0fa18bac7d9270d61720ebaccbb807d77bfec2eb8d0ef1092bf8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_two_re_keys_in_a_row_during_the_delete_leave_nothing_behind",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f7207bd882cf4866d2d2bef5944716710b9fe341457b8a3cfe80766d10914f00",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_re_key_after_the_delete_took_its_row_writes_nothing",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f7207bd882cf4866d2d2bef5944716710b9fe341457b8a3cfe80766d10914f00",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_write_of_the_meta_meeting_a_plus_ones_transaction_is_tried_again[totals]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f7207bd882cf4866d2d2bef5944716710b9fe341457b8a3cfe80766d10914f00",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_repeated_plus_one_on_a_request_being_deleted_answers_the_requests_404",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f7207bd882cf4866d2d2bef5944716710b9fe341457b8a3cfe80766d10914f00",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_delete_whose_rows_keep_changing_stops_at_its_cap_with_the_request_still_listed",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be99147a2274b9235b445d151e6f06c8fbcb9245e895e95c2870c42d02e75195",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_an_edit_of_a_request_that_is_gone_is_a_404_at_the_first_try",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be99147a2274b9235b445d151e6f06c8fbcb9245e895e95c2870c42d02e75195",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_a_write_of_the_meta_that_keeps_conflicting_is_raised_after_its_tries",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be99147a2274b9235b445d151e6f06c8fbcb9245e895e95c2870c42d02e75195",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_no_enrichment_is_kept_once_its_request_is_being_deleted",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be99147a2274b9235b445d151e6f06c8fbcb9245e895e95c2870c42d02e75195",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_the_metas_last_delete_meeting_a_plus_ones_transaction_is_tried_again",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c2aa0668162e352e34316896036e24e0022be1f8c14ac8604f36e08cfbef209f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change is how the store writes a +1 and deletes a request: a +1 is refused only in the instant its request is being deleted, which no browser flow can time; the unit tests drive that race on moto, the deployment's and a workspace's.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

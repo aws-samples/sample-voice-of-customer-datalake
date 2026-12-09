@@ -1,6 +1,6 @@
 /**
  * @fileoverview A workspace's board (7.455.00): readable and administered, but closed to new requests and +1s until
- * the owner opens filing there (B4c, F3; the API's 400, lambda/shared/feature_boards_access.py
+ * the owner opens filing there (F3; the API's 400, lambda/shared/feature_boards_access.py
  * `refuse_filing_in_workspace`). Shown instead of "New request" and of a "+1".
  * @module pages/FeatureRequests/FilingClosedNotice
  */

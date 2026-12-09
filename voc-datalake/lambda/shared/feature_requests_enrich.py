@@ -31,6 +31,7 @@ import hashlib
 import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -48,7 +49,15 @@ from shared.categorization import (
 from shared.converse import converse_detailed, with_thinking_headroom
 from shared.dynamo_values import as_text
 from shared.engagement_common import conditional_write, is_id, now_iso
-from shared.feature_requests_store import ENRICHMENT_VERSION_SK_PREFIX, REQUEST_PREFIX, get_request, request_key
+from shared.feature_requests_store import (
+    ENRICHMENT_VERSION_SK_PREFIX,
+    REQUEST_GONE,
+    REQUEST_PREFIX,
+    get_request,
+    put_beside_request,
+    request_key,
+    write_meta,
+)
 from shared.llm_json import first_json_object
 from shared.logging import logger
 from shared.participants_send import JOB_FIELD
@@ -152,7 +161,7 @@ def queue(request_ids: Sequence[str], workspace: WorkspaceScope | None = None) -
 
 def _claim(table: Any, request_id: str, now: datetime, workspace: WorkspaceScope | None = None) -> bool:
     """Set ``enrich_queued_at`` unless another backfill claimed the request less than the lease ago."""
-    return conditional_write(
+    return write_meta(lambda: conditional_write(
         table.update_item,
         Key=request_key(request_id, workspace=workspace),
         UpdateExpression='SET #lease = :now',
@@ -160,7 +169,7 @@ def _claim(table: Any, request_id: str, now: datetime, workspace: WorkspaceScope
         ExpressionAttributeNames={'#lease': BACKFILL_LEASE_FIELD},
         ExpressionAttributeValues={':now': now.isoformat(),
                                    ':cutoff': (now - BACKFILL_LEASE).isoformat()},
-    )
+    ))
 
 
 def release_claims(table: Any, request_ids: Sequence[str], workspace: WorkspaceScope | None = None) -> None:
@@ -171,10 +180,10 @@ def release_claims(table: Any, request_ids: Sequence[str], workspace: WorkspaceS
     """
     for request_id in request_ids:
         try:
-            conditional_write(table.update_item, Key=request_key(request_id, workspace=workspace),
-                              UpdateExpression='REMOVE #lease',
-                              ConditionExpression='attribute_exists(pk)',
-                              ExpressionAttributeNames={'#lease': BACKFILL_LEASE_FIELD})
+            write_meta(partial(
+                conditional_write, table.update_item, Key=request_key(request_id, workspace=workspace),
+                UpdateExpression='REMOVE #lease', ConditionExpression='attribute_exists(pk)',
+                ExpressionAttributeNames={'#lease': BACKFILL_LEASE_FIELD}))
         except (ClientError, BotoCoreError):  # a refusal, or a connection / timeout error
             logger.warning('Enrichment lease not released', extra={'request_id': request_id}, exc_info=True)
 
@@ -295,11 +304,11 @@ def store_enrichment(table: Any, request: Mapping[str, Any], enrichment: Mapping
     names: dict[str, str] = {'#e': ENRICHMENT_FIELD}
     values: dict[str, Any] = {':e': dict(enrichment)}
     same = [_unchanged(names, values, request, field) for field in ('title', 'description')]
-    stored = conditional_write(
+    stored = write_meta(lambda: conditional_write(
         table.update_item, Key=request_key(str(request['request_id']), workspace=workspace),
         UpdateExpression='SET #e = :e',
         ConditionExpression=' AND '.join(['attribute_exists(pk)', *same]),
-        ExpressionAttributeNames=names, ExpressionAttributeValues=values)
+        ExpressionAttributeNames=names, ExpressionAttributeValues=values))
     # A failed call derived nothing: only a result the model gave is kept, so a request that keeps failing
     # adds no row per backfill.
     if stored and enrichment.get('status') == STATUS_OK:
@@ -316,8 +325,11 @@ def keep_enrichment_version(table: Any, request_id: str, enrichment: Mapping[str
     try:
         item = {**enrichment_version_key(request_id, enrichment, workspace), 'request_id': request_id,
                 ENRICHMENT_FIELD: dict(enrichment)}
-        conditional_write(table.put_item, Item=item, ConditionExpression='attribute_not_exists(pk)')
-    except (ClientError, BotoCoreError, ValueError):  # a refusal, a connection error, a result without its key parts
+        # Beside its request only while the request stands, not being deleted (7.508.00): never left unlisted.
+        if put_beside_request(table, item) == REQUEST_GONE:
+            logger.info('Feature request enrichment version not kept: the request is gone or being deleted',
+                        extra={'request_id': request_id})
+    except (ClientError, BotoCoreError, ValueError):  # a conflict kept up, a connection error, no key parts
         logger.warning('Feature request enrichment version not kept', extra={'request_id': request_id},
                        exc_info=True)
 

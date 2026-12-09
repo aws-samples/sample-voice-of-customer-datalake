@@ -460,7 +460,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/feature_boards_limits.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/feature_boards_store.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/feature_requests_enrich.py': (3, {'get_aggregates_table': 1}),
-    'lambda/shared/feature_requests_store.py': (3, {'batch': 1, 'meta.client': 1, 'transact': 1}),
+    # 7.508.00 (B4c): +1 transaction, a new +1 with its request's ConditionCheck (keys from the +1's own pk, in its
+    # place), beside create_request's: the deployment's calls take the raw table, so not through the layer's view.
+    'lambda/shared/feature_requests_store.py': (3, {'batch': 1, 'meta.client': 2, 'transact': 2}),
     # 3h-S8 part 2: its window's date and category partitions come from shared/feedback_partitions.py.
     'lambda/shared/feedback.py': (2, {'METRIC#': 1}),
     'lambda/shared/feedback_form_participants.py': (2, {'Table': 1}),
