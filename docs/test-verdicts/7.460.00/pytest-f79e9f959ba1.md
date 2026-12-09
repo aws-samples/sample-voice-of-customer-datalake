@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/shared/test/test_migration_mark.py::test_no_mark_names_no_workspace
-digest: 6b0bb7fefe5d3fed0caf040f3acae3b401560e01ca6be15283e2ff4339fcfe1b
+digest: 8a0ebaa6176ae4ad9ef5032aa8e9230c6ea01c9022be3981ecd8b12bf595f915
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 698db5706011bbda3d798443396de5e31dc25818
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
 checks:
   tests_item: true
   real_path: true
@@ -54,31 +54,60 @@ An absent mark answers an empty id. In the scratch tree:
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 _______________________ test_no_mark_names_no_workspace ________________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_mark.py:71: in test_no_mark_names_no_workspace
+voc-datalake/lambda/shared/test/test_migration_mark.py:72: in test_no_mark_names_no_workspace
     assert marked_workspace(workspaces) is None
 E   AssertionError: assert '' is None
 E    +  where '' = marked_workspace(dynamodb.Table(name='voc-workspaces'))
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark.py::test_no_mark_names_no_workspace
-============================== 1 failed in 0.58s ===============================
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/shared/test/test_migration_mark.py::test_no_mark_names_no_workspace
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark.py::test_no_mark_names_no_workspace
-============================== 1 passed in 0.54s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.54s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
@@ -89,3 +118,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark.py::test_no
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7), taken for voc-eval2 (voc-lead's 23:38 split): the entry moved with 7.483.00's edits to test_migration_mark.py The Break above is the recorded one, replayed; the Red and Green above are this run's.

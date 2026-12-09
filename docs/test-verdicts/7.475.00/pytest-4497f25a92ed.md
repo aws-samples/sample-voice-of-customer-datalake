@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_the_whole_source_targets_are_defaults_own_folders
-digest: 231b8450e4647f26a1677793361cf82b2c0c7af55ccc3dcb0fbc0245364e3aac
+digest: 4f9e1db596aafd215cdc428a61ffe251526a3028b01ca8f7dc00278b0fe5b007
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k/author
-sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
-tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
+sha: 698db5706011bbda3d798443396de5e31dc25818
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
 checks:
   tests_item: true
   real_path: true
@@ -47,24 +47,24 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____________ test_the_whole_source_targets_are_defaults_own_folders ____________
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:210: in test_the_whole_source_targets_are_defaults_own_folders
+voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:228: in test_the_whole_source_targets_are_defaults_own_folders
     assert (target.scope, target.prefixes) == (
 E   AssertionError: assert (None, ('raw/...xample_air/')) == (WorkspaceSco...xample_air/'))
 E     
 E     At index 0 diff: None != WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_the_whole_source_targets_are_defaults_own_folders
-========================= 2 failed, 11 passed in 2.57s =========================
+============================== 1 failed in 0.14s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -102,9 +102,10 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
 
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ## Reasons
 
 The seam the reverse reach extends (handler.py ``whole_source_targets``): a job named for default sweeps its own folders of the source; the deployment's job its own, as before. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helper's patch over a91965544 (voc-eval3's 18:4x (12-08) line in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

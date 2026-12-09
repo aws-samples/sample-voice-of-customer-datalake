@@ -1,0 +1,108 @@
+---
+item: 7.483.00
+test: voc-datalake/lambda/shared/test/test_migration_mark.py::test_a_mark_naming_another_workspace_raises_under_the_freeze
+digest: 8a0ebaa6176ae4ad9ef5032aa8e9230c6ea01c9022be3981ecd8b12bf595f915
+verdict: ACCEPT
+evaluator: voc-eval3/1
+author: voc-mp-e/m3
+sha: 698db5706011bbda3d798443396de5e31dc25818
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3, the cut-over: under the freeze, a mark naming another workspace than the slug guard's default stops a deployment erasure, named, instead of letting it miss default's copies (7.505.00's review…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migration_mark.py::test_a_mark_naming_another_workspace_raises_under_the_freeze
+```
+
+## Break
+
+In `voc-datalake/lambda/shared/platform_workspaces.py`, `if marked is not None and marked != default:` became `if False:  # voc-eval3 break`. In my scratch tree at train 31's frozen sha (698db5706) with the landing fixes staged (tree 25b4f4f7, the staged files copied in and checked equal to the index); restored and checked byte for byte.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
+--- a/voc-datalake/lambda/shared/platform_workspaces.py
++++ b/voc-datalake/lambda/shared/platform_workspaces.py
+@@ -247,7 +247,7 @@
+     ``migrating_default`` and the retention worker's reverse reach (jobs/retention/handler.py ``_as_the_deployment``).
+     One strongly consistent GetItem; a failed read raises."""
+     marked = mark_names(table)
+-    if marked is not None and marked != default:
++    if False:  # voc-eval3 break
+         raise MalformedMark('the mark names no default the slug guard holds')
+     return marked == default
+ 
+```
+
+## Red
+
+The test file run on this break; its section, red at its own assertion:
+
+```
+_________ test_a_mark_naming_another_workspace_raises_under_the_freeze _________
+voc-datalake/lambda/shared/test/test_migration_mark.py:67: in test_a_mark_naming_another_workspace_raises_under_the_freeze
+    with pytest.raises(MalformedMark, match='no default the slug guard holds'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE MalformedMark
+
+FAILED voc-datalake/lambda/shared/test/test_migration_mark.py::test_a_mark_naming_another_workspace_raises_under_the_freeze
+========================= 4 failed, 22 passed in 2.75s =========================
+```
+
+## Green
+
+Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.50s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.49s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.47s ===============================
+```
+
+## Reasons
+
+`test_a_mark_naming_another_workspace_raises_under_the_freeze`: as its name says. Real path: the strict mark reader (shared/migration_mark.py ``mark_names``, shared/platform_workspaces.py ``migrating_default`` and ``marks_the_default``) on moto's voc-workspaces; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.

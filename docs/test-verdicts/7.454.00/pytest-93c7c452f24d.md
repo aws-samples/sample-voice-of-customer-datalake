@@ -1,12 +1,12 @@
 ---
 item: 7.454.00
 test: voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_person_in_a_workspace_sees_its_own_asks
-digest: 046f77828f34d40abce01a936cd1abd4110e7eef8a044fe4fe9ee4dec20dc8ad
+digest: 1ef499c4313e8abedf30cc7f2e43948a7106d49e816c20165206a763efc9ffd0
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 698db5706011bbda3d798443396de5e31dc25818
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/lambda/shared/participants_asks.py`, `return {'ask_id': meta['a
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lambda/shared/participants_asks.py
-index 7fd22e39e..47a78aa41 100644
 --- a/voc-datalake/lambda/shared/participants_asks.py
 +++ b/voc-datalake/lambda/shared/participants_asks.py
-@@ -218,7 +218,7 @@ def _rows(table: Any, keys: list[dict[str, str]], workspace: WorkspaceScope | No
+@@ -218,7 +218,7 @@
  
  
  def _person_ask(meta: Mapping[str, Any], rcpt: Mapping[str, Any]) -> dict[str, Any]:
@@ -48,24 +47,24 @@ index 7fd22e39e..47a78aa41 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ________________ test_a_person_in_a_workspace_sees_its_own_asks ________________
-voc-datalake/lambda/shared/test/test_participant_asks_workspace.py:118: in test_a_person_in_a_workspace_sees_its_own_asks
+voc-datalake/lambda/shared/test/test_participant_asks_workspace.py:117: in test_a_person_in_a_workspace_sees_its_own_asks
     assert (asked['ask_id'], asked['status'], asked['subject']) == (ASK_ID, RCPT_QUEUED, 'How did it go?')
 E   AssertionError: assert ('ask_0123456... 'queued', '') == ('ask_0123456...w did it go?')
 E     
 E     At index 2 diff: '' != 'How did it go?'
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_person_in_a_workspace_sees_its_own_asks
-========================= 1 failed, 10 passed in 1.15s =========================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 
-============================== 1 passed in 0.45s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
-
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -103,9 +89,24 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.48s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
+
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
 
 `test_a_person_in_a_workspace_sees_its_own_asks`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.454.00, for its own evaluator, as voc-eval's 00:05 split of train 31's moved entries by file has it: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

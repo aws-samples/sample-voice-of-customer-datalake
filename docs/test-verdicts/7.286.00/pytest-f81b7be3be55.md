@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-digest: 3b650627f2b5c2070c52d6e591fcce8b52db554d3b16d1c653bedbdee686983a
+digest: b8ef6cf07401f9d4fdce465786b4d27f8ec0e8f7fbdb7c2ffb71ec5dae20b8e9
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 698db5706
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
 checks:
   tests_item: true
   real_path: true
@@ -50,39 +50,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1643: in test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
+_ test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing __
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1643: in test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
+    assert script.main(['--prefix', 'b', '--report', str(report_path)]) == 1
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xe90f910e75e0>(['--prefix', 'b', '--report', '<tmp_path>/m1.json'])
-E    +    where <function main at 0xe90f910e75e0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.main
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-========================= 1 failed, 1 warning in 0.83s =========================
+E    +  where 2 = <function main at 0xf39bb1594040>(['--prefix', 'b', '--report', '<tmp_path>/m1.json'])
+E    +    where <function main at 0xf39bb1594040> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.main
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-After `migrate_default.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 1.40s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
+============================== 1 passed in 1.28s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 1.22s =========================
+============================== 1 passed in 0.88s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.82s ===============================
+```
 
 ## Reasons
 
@@ -96,7 +89,6 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 (7.314.00 to 7.316.00, at 7b9add4b5): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/230 on voc-lead's carry of voc-mp-d's precondition 0 stream rule and M2a (7.317.00 and 7.318.00, at 6c53138ce): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
@@ -114,3 +106,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.286.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.286.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 29 (at e1b8b3850) as 7.286.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 25b4f4f7 at 698db5706 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 31 (at 698db5706) as 7.286.00, taken for voc-eval (its 00:05 split by file): a later carry edited this test's file or its chain, which moved its digest.

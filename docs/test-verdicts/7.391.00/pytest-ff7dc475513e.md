@@ -1,12 +1,12 @@
 ---
 item: 7.391.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_reads_no_workspace_and_nothing_from_aws
-digest: 3b650627f2b5c2070c52d6e591fcce8b52db554d3b16d1c653bedbdee686983a
+digest: b8ef6cf07401f9d4fdce465786b4d27f8ec0e8f7fbdb7c2ffb71ec5dae20b8e9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 43c817834b63e3e23f62b0427c0bca5eabbff28a
+sha: 698db5706011bbda3d798443396de5e31dc25818
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
 checks:
   tests_item: true
   real_path: true
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.391.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.391.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

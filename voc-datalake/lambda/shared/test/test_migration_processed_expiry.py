@@ -206,8 +206,8 @@ def test_a_copy_gone_since_its_head_is_changed_with_no_record(expiry, s3):
     s3.delete_object(Bucket=BUCKET, Key=key)
     records: list[str] = []
 
-    assert (expiry.expire(s3, BUCKET, WS, copy, lambda _copy, state: records.append(state)), records) == (
-        'changed', [])
+    outcome = expiry.expire(s3, BUCKET, WS, copy, lambda _copy, state: records.append(state))
+    assert (outcome, records) == ('changed', [])
 
 
 @pytest.mark.parametrize('after', [False, True], ids=['before-s3', 'after-s3'])

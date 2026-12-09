@@ -1,12 +1,12 @@
 ---
 item: 7.416.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
-digest: 3b650627f2b5c2070c52d6e591fcce8b52db554d3b16d1c653bedbdee686983a
+digest: b8ef6cf07401f9d4fdce465786b4d27f8ec0e8f7fbdb7c2ffb71ec5dae20b8e9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 43c817834b63e3e23f62b0427c0bca5eabbff28a
+sha: 698db5706011bbda3d798443396de5e31dc25818
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
 checks:
   tests_item: true
   real_path: true
@@ -62,25 +62,12 @@ E    call().get().__bool__(),
 E    call().get().__iter__()].
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
 Three runs after restoring (`cmp` equal), one at a time.
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.39s ===============================
-```
 
 ```
 ============================= test session starts ==============================
@@ -108,6 +95,19 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ============================== 1 passed in 0.38s ===============================
 ```
 
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.36s ===============================
+```
+
 ## Reasons
 
 - **Tests the item.** No cache reads no lifecycle.
@@ -126,3 +126,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree 1ea02c5e at e1b8b3850 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.416.00: a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

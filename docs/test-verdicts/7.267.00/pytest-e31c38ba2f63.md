@@ -1,12 +1,12 @@
 ---
 item: 7.267.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-digest: 7e3fe5c91e0e58bbcf64f5ef605d5968a5c096459b2e4cc81fa26db6d7240a82
+digest: 17b374d085327622c3c63639e5c28cdc990df6466b311b8e5ba7f6fd12893968
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 698db5706
+tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/lambda/api/radar_handler.py b/voc-datalake/lambda/api/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:790: in test_every_call_passes_its_workspace
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:787: in test_every_call_passes_its_workspace
 E   AssertionError: a project store is called without its scope: pass `workspace=` (None for the deployment, the resolved scope in a workspace): 1 calls
 E     lambda/api/radar_handler.py:414: shared.radar_reviews.stored_review is called without workspace=
 E   assert not ['lambda/api/radar_handler.py:414: shared.radar_reviews.stored_review is called without workspace=']
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-========================= 1 failed, 1 warning in 9.27s =========================
+========================= 1 failed, 1 warning in 8.07s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `radar_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.79s =========================
+========================= 1 passed, 1 warning in 8.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.87s =========================
+========================= 1 passed, 1 warning in 8.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.36s =========================
+========================= 1 passed, 1 warning in 8.32s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -108,3 +108,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.267.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.267.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 29 (at e1b8b3850) as 7.267.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.267.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_asks_query_names_what_it_reads
-digest: 78a0188ddbcbb4ec0f8218520bee0b9d08414bf77d1c5bc99c4b8d816d922891
+digest: 55c31c6461c8f651d3f0a3220dd626f02d460362c5263849a91f12ea033b9f80
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 5a86bab0d
-tree: 627bd96ca9093c6dea643de8662f532c4a137f97
+sha: 698db5706
+tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,10 @@ The asks' query reads two pages of asks at a time (`Limit=ASK_PAGE * 2`), not on
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -392,7 +392,7 @@
-         # (the job's own scope, the deployment's here: a workspace's view would refuse the deployment's listing)
-         page = table_view(job_scope(self._run), self._participants).query(
-             'gsi1pk', ASKS_PARTITION, IndexName=PARTICIPANTS_LISTING_INDEX, Select='SPECIFIC_ATTRIBUTES',
+@@ -446,7 +446,7 @@
+         # (through the scope's own view: a workspace's listing, or the deployment's, never another's)
+         page = table_view(scope, self._participants).query(
+             'gsi1pk', partition, IndexName=PARTICIPANTS_LISTING_INDEX, Select='SPECIFIC_ATTRIBUTES',
 -            ProjectionExpression='#k, #sk, #e', Limit=ASK_PAGE,
 +            ProjectionExpression='#k, #sk, #e', Limit=ASK_PAGE * 2,
              ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD}, **resume)
@@ -56,7 +56,7 @@ E
 E     At index 1 diff: 200 != 100
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_asks_query_names_what_it_reads
-========================= 1 failed, 1 warning in 0.64s =========================
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `participants.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ The query reads only the keys and the sender's address (its IAM statement's cond
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

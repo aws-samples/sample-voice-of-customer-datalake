@@ -1,0 +1,93 @@
+---
+item: 7.480.00
+test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_tokens_index_row_names_its_hash_in_the_workspaces_index
+digest: 588078338112faf1176126f32476dc79a200a4acf6822f4013c30caaa238c715
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-b/author
+sha: 698db5706
+tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The participants' tokens get their workspace form: a token row stays TOKEN#{sha} (deployment-wide by design: the emailed link carries the token alone), and a workspace's names its workspace, is liste…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_tokens_index_row_names_its_hash_in_the_workspaces_index
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 31's frozen tip (the `tree` above) with its staged landing fix (tree 25b4f4f7) overlaid, on Python 3.15.2. The author's tree was not edited. Recorded at 698db5706.
+
+## Break
+
+token_index_key no longer checks the hash shape, so token_index_key('TOKEN#x') does not raise (pytest.raises DID NOT RAISE)
+
+```diff
+diff --git a/voc-datalake/lambda/shared/participants_keys.py b/voc-datalake/lambda/shared/participants_keys.py
+--- a/voc-datalake/lambda/shared/participants_keys.py
++++ b/voc-datalake/lambda/shared/participants_keys.py
+@@ -151,7 +151,7 @@
+     """The index row naming a token of the workspace (``WS#{ws}#PARTICIPANTS`` / ``TOKEN#{sha}``), written before the
+     token's own row, so the hard delete's token sweep releases every one (7.480.00). ValueError for anything but a
+     token's hash (64 lowercase hex)."""
+-    if not SHA256_HEX_RE.fullmatch(token_hash):
++    if not token_hash:  # voc-eval break
+         raise ValueError("a token's index row names a token's hash")
+     return {'pk': participants_index_pk(workspace=workspace), 'sk': f'{TOKEN_INDEX_PREFIX}{token_hash}'}
+ 
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py F   [100%]
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:86: in test_a_tokens_index_row_names_its_hash_in_the_workspaces_index
+E   Failed: DID NOT RAISE ValueError
+FAILED voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_tokens_index_row_names_its_hash_in_the_workspaces_index
+========================= 1 failed, 1 warning in 0.38s =========================
+```
+
+## Green
+
+After `participants_keys.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.34s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.34s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.34s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A tokens index row names its hash in the workspaces index.
+- **Real path.** The real participants' token store, asks and erasure (lambda/shared/participants_asks.py, participants_keys.py, participants_erasure.py, feedback_form_participants.py) and the workspace delete's sweeps against moto; nothing of the rule under test mocked.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (token_index_key no longer checks the hash shape, so token_index_key('TOKEN#x') does not raise (pytest.raises DID NOT RAISE)), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.

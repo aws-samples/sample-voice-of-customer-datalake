@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/customer-data-deletes.test.ts::customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
-digest: 7640cae74b9df3759d5191949f791b1050bb56fd3ed062ca5cccc349478d8f11
+digest: cd341fcf2bc82655be38a77ffb086d9d9082348bd4bac9959a85ca79e5bed83b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 5a86bab0d
-tree: 627bd96ca9093c6dea643de8662f532c4a137f97
+sha: 698db5706
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
 checks:
   tests_item: true
   real_path: true
@@ -50,39 +50,35 @@ diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalak
 ## Red
 
 ```
-     × voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 10ms
- Test Files  1 failed (1)
-      Tests  1 failed | 44 skipped (45)
+   → expected { …(9) } to strictly equal { …(9) }
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
 AssertionError: expected { …(9) } to strictly equal { …(9) }
 - Expected
 + Received
--     "FORM#pf_????????????????",
-+     "FORM#*",
- ❯ lib/customer-data-deletes.test.ts:485:21
+    489|     expect(writers).toStrictEqual(WORKSPACE_WRITERS);
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
 ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
- Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
-```
-
-```
-✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
+Test Files  1 passed (1)
+Tests  1 passed | 44 skipped (45)
 ```
 
 ```
 ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
- Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
+Test Files  1 passed (1)
+Tests  1 passed | 44 skipped (45)
+```
+
+```
+✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
+Test Files  1 passed (1)
+Tests  1 passed | 44 skipped (45)
 ```
 
 ## Reasons
@@ -95,3 +91,4 @@ Over every synthesized stack, the test lists each role and policy that writes vo
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e, run on its staged tree b769940a), for its own evaluator where that is another (voc-lead's split of train 28's moved entries): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d, run on its staged tree ad970e4a), for its own evaluator where that is another (voc-lead's split of train 30's moved entries): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 31 (at 698db5706, staged tree 25b4f4f77) as 7.360.00, taken for voc-eval (its 00:05 split by file): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's.

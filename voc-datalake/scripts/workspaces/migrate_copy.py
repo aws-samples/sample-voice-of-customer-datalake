@@ -2723,9 +2723,11 @@ GONE_POLICY: Final[Mapping[str, str]] = {
 }
 #: The families a copy step copies that no policy names yet, on purpose (voc-lead.md, voc-mp-h's 00:08 shape: the
 #: lead's call): a gone source in one is refused ``delta_gone_unplaced``. Every copied family is in exactly one of the
-#: two (a test holds it), so a family a copy step gains is refused until it is placed.
+#: two (a test holds it), so a family a copy step gains is refused until it is placed. 7.482.00's participant_asks
+#: is unplaced until its delta rule is built (a gone ask refuses M3, never guessed).
 GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
-                                  'board', 'email_intake', 'participant_settings', 'category_access'})
+                                  'board', 'email_intake', 'participant_settings', 'category_access',
+                                  'participant_asks'})
 
 
 def gone_tables() -> list[str]:

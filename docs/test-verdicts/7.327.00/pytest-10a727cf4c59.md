@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-digest: 78a0188ddbcbb4ec0f8218520bee0b9d08414bf77d1c5bc99c4b8d816d922891
+digest: 55c31c6461c8f651d3f0a3220dd626f02d460362c5263849a91f12ea033b9f80
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 5a86bab0d
-tree: 627bd96ca9093c6dea643de8662f532c4a137f97
+sha: 698db5706
+tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
 checks:
   tests_item: true
   real_path: true
@@ -28,19 +28,19 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-The asks' walk switched off: the step's `if only is None and here.get(_ASKS_DONE) is not True:` made `if False:` in `jobs/retention/participants.py`. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
+The job's own scope's asks walk switched off: in ParticipantEraser.step, 'if here.get(_ASKS_DONE) is not True:' made 'if False:'. Red at 'assert _sender(people, sent) is None' (the ask still holds the erased address).
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -360,7 +360,7 @@
-             return {**here, 'ws': [], 'at': {}, _PENDING: self._resolve(scopes)}
+@@ -386,7 +386,7 @@
+             return following
          if not here.get('listing_done') and self._workspaces is not None:
              return workspaces.listing_page(self._run, self._workspaces, here, self._clock())
--        if only is None and here.get(_ASKS_DONE) is not True:
-+        if False:
-             # (a workspace's own job has no ask to reach: the asks are the deployment's only)
+-        if here.get(_ASKS_DONE) is not True:
++        if False:  # voc-eval break
+             # The job's own scope's asks: the deployment's ``ASKS``, or a workspace's own job's ``WS#{ws}#ASKS``.
              return {**here, **self._asks_page(here.get(_ASKS_AFTER))}
          saved, exists = self._saved(job_scope(self._run), only, set(refused))
 ```
@@ -50,11 +50,11 @@ diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/l
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1603: in test_every_call_on_voc_participants_is_one_iam_grants
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1615: in test_every_call_on_voc_participants_is_one_iam_grants
 E   AssertionError: assert 'partner.contact@example.com' is None
-E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_356bc319d8c7381d')
+E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_2bd4a0866e980ddb')
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-========================= 1 failed, 1 warning in 0.93s =========================
+========================= 1 failed, 1 warning in 0.90s =========================
 ```
 
 ## Green
@@ -64,19 +64,19 @@ After `participants.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 ========================= 1 passed, 1 warning in 0.85s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ The whole erasure, the asks' walk included, run through a client held to the ret
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706, run on its staged tree 25b4f4f7) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest, and the code it breaks, so the earlier Break's text is no longer there. This Break is the earlier one's rule on the code as it is now (The guard lost its 'only is None and' part (a workspace's own job now walks its own asks, 7.481.00); the whole condition is still made False). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

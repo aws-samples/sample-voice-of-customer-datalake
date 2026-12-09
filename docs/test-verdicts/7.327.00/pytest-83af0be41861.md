@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-digest: 78a0188ddbcbb4ec0f8218520bee0b9d08414bf77d1c5bc99c4b8d816d922891
+digest: 55c31c6461c8f651d3f0a3220dd626f02d460362c5263849a91f12ea033b9f80
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 5a86bab0d
-tree: 627bd96ca9093c6dea643de8662f532c4a137f97
+sha: 698db5706
+tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,10 @@ The clear's condition dropped: the address is removed whatever the ask holds now
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -417,8 +417,8 @@
+@@ -473,8 +473,8 @@
                  raise
          try:
-             table_view(job_scope(self._run), self._participants).update_item(
+             table_view(scope, self._participants).update_item(
 -                {'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='REMOVE #e', ConditionExpression='#e = :e',
 -                ExpressionAttributeNames={'#e': SENDER_EMAIL_FIELD}, ExpressionAttributeValues={':e': sender})
 +                {'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='REMOVE #e',
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:417: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
 E   AssertionError: assert 1 is None
-E    +  where 1 = <built-in method get of dict object at 0xe606d68b08c0>('ask_senders_cleared')
-E    +    where <built-in method get of dict object at 0xe606d68b08c0> = {'mode': 'erase', 'run_id': '81b072f9cbae', 'started_at': '2026-12-08T12:00:00.516582+00:00', 'generation': 0, ...}.get
-E    +      where {'mode': 'erase', 'run_id': '81b072f9cbae', 'started_at': '2026-12-08T12:00:00.516582+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xe606d681b750>._run
+E    +  where 1 = <built-in method get of dict object at 0xe3c0b781a600>('ask_senders_cleared')
+E    +    where <built-in method get of dict object at 0xe3c0b781a600> = {'mode': 'erase', 'run_id': '7fd7dfed8391', 'started_at': '2026-12-09T12:00:00.393089+00:00', 'generation': 0, ...}.get
+E    +      where {'mode': 'erase', 'run_id': '7fd7dfed8391', 'started_at': '2026-12-09T12:00:00.393089+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xe3c0b794bd90>._run
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-========================= 1 failed, 1 warning in 0.68s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `participants.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ A second erasure of the same address finds nothing to clear: the first record is
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

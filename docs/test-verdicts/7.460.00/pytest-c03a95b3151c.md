@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/shared/test/test_migration_mark.py::test_while_default_is_migrating_the_mark_is_never_read
-digest: 6b0bb7fefe5d3fed0caf040f3acae3b401560e01ca6be15283e2ff4339fcfe1b
+digest: 8a0ebaa6176ae4ad9ef5032aa8e9230c6ea01c9022be3981ecd8b12bf595f915
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 698db5706011bbda3d798443396de5e31dc25818
+tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
 checks:
   tests_item: true
   real_path: true
@@ -40,44 +40,85 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A migrating default is judged by the mark too. In the scratch tree:
+(Refitted to the code as it is now, the same rule: 7.483.00 rewrote migrating_default (the guard read once, the freeze first, the mark through marks_the_default); the same rule broken there.) A migrating default is judged by the mark too. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
+index 5d9bb856e..d4ace73f5 100644
 --- a/voc-datalake/lambda/shared/platform_workspaces.py
 +++ b/voc-datalake/lambda/shared/platform_workspaces.py
-@@ -223,2 +223,0 @@
--    if (meta or {}).get('status') == MIGRATING:
--        return ws
+@@ -232,8 +232,6 @@ def migrating_default(table: Any) -> str | None:
+     holder, status = _default_holder(table)
+     if holder is None:
+         return None   # no default at all: one read, as before the mark existed
+-    if status == MIGRATING:
+-        return holder
+     # under the freeze only, and strictly: a faulty mark raises (fails closed), never reaches nothing
+     if not deployment_frozen(table):
+         return None
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 ____________ test_while_default_is_migrating_the_mark_is_never_read ____________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_mark.py:108: in test_while_default_is_migrating_the_mark_is_never_read
+voc-datalake/lambda/shared/test/test_migration_mark.py:109: in test_while_default_is_migrating_the_mark_is_never_read
     assert migrating_default(Counting()) == ws
-E   AssertionError: assert None == 'ws_01M9ARCS73DJT1WFTEQPCF92P2'
-E    +  where None = migrating_default(<shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting object at 0xe5d41ee3acf0>)
-E    +    where <shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting object at 0xe5d41ee3acf0> = <class 'shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting'>()
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark.py::test_while_default_is_migrating_the_mark_is_never_read
-============================== 1 failed in 0.92s ===============================
+E   AssertionError: assert None == 'ws_01M9DASFWC5DW7R71E7KJCX5GA'
+E    +  where None = migrating_default(<shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting object at 0xed6237162e40>)
+E    +    where <shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting object at 0xed6237162e40> = <class 'shared.test.test_migration_mark.test_while_default_is_migrating_the_mark_is_never_read.<locals>.Counting'>()
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,400+0000","service":"test-shared","workspace_id":"ws_01M9DASFWC5DW7R71E7KJCX5GA"}
+------------------------------ Captured log call -------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/shared/test/test_migration_mark.py::test_while_default_is_migrating_the_mark_is_never_read
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark.py::test_while_default_is_migrating_the_mark_is_never_read
-============================== 1 passed in 0.54s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
+
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
@@ -88,3 +129,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark.py::test_wh
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7), taken for voc-eval2 (voc-lead's 23:38 split): the entry moved with 7.483.00's edits to test_migration_mark.py The Break above is the recorded one, replayed; the Red and Green above are this run's.

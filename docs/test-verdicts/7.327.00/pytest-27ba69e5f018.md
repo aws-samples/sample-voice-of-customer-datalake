@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_malformed_carried_position_fails_the_step[three-keys]
-digest: 78a0188ddbcbb4ec0f8218520bee0b9d08414bf77d1c5bc99c4b8d816d922891
+digest: 55c31c6461c8f651d3f0a3220dd626f02d460362c5263849a91f12ea033b9f80
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 5a86bab0d
-tree: 627bd96ca9093c6dea643de8662f532c4a137f97
+sha: 698db5706
+tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
 checks:
   tests_item: true
   real_path: true
@@ -28,21 +28,21 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-A carried position taken unchecked: `start = checked_position(carried)` made `start = carried`. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
+A carried position taken unchecked: in _scoped_asks_page, 'start = checked_position(carried, partition)' made 'start = carried'. Red with DID NOT RAISE ValueError.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -387,7 +387,7 @@
-     def _asks_page(self, carried: object) -> dict[str, Any]:
-         """One page of the asks' listing from ``carried`` (the module docstring): each ask whose sender's address is
-         the erased one recorded, then cleared; the cursor's part for the next step (where it starts, whether done)."""
--        start = checked_position(carried)
-+        start = carried
+@@ -441,7 +441,7 @@
+         address is the erased one recorded, then cleared; the cursor's part for the next step (where it starts,
+         whether done)."""
+         partition = asks_index_pk(workspace=scope)
+-        start = checked_position(carried, partition)
++        start = carried  # voc-eval break
          resume: dict[str, Any] = {'ExclusiveStartKey': start} if start else {}
-         # (the job's own scope, the deployment's here: a workspace's view would refuse the deployment's listing)
-         page = table_view(job_scope(self._run), self._participants).query(
+         # (through the scope's own view: a workspace's listing, or the deployment's, never another's)
+         page = table_view(scope, self._participants).query(
 ```
 
 ## Red
@@ -53,7 +53,7 @@ voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:427: in test_a_malformed_carried_position_fails_the_step
 E   Failed: DID NOT RAISE ValueError
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_malformed_carried_position_fails_the_step[three-keys]
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `participants.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -87,3 +87,4 @@ A carried position of the wrong shape fails the step (ValueError), never starts 
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706, run on its staged tree 25b4f4f7) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest, and the code it breaks, so the earlier Break's text is no longer there. This Break is the earlier one's rule on the code as it is now (_asks_page now delegates to _scoped_asks_page (7.481.00) and checked_position takes the partition too; the same unchecked start, in the shared page function). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

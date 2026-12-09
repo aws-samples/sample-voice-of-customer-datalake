@@ -1,0 +1,95 @@
+---
+item: 7.480.00
+test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_form_never_attributes_a_workspaces_token
+digest: 588078338112faf1176126f32476dc79a200a4acf6822f4013c30caaa238c715
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-b/author
+sha: 698db5706
+tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The participants' tokens get their workspace form: a token row stays TOKEN#{sha} (deployment-wide by design: the emailed link carries the token alone), and a workspace's names its workspace, is liste…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_form_never_attributes_a_workspaces_token
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 31's frozen tip (the `tree` above) with its staged landing fix (tree 25b4f4f7) overlaid, on Python 3.15.2. The author's tree was not edited. Recorded at 698db5706.
+
+## Break
+
+the deployment form refuses only a NULL workspace_id, so a token naming workspace A is attributed (ref returned, not None)
+
+```diff
+diff --git a/voc-datalake/lambda/shared/feedback_form_participants.py b/voc-datalake/lambda/shared/feedback_form_participants.py
+--- a/voc-datalake/lambda/shared/feedback_form_participants.py
++++ b/voc-datalake/lambda/shared/feedback_form_participants.py
+@@ -49,7 +49,7 @@
+         row = resolve_token(table, token, RESPONSE_SK)
+         # A deployment form attributes the deployment's tokens only: one naming a workspace (or anything in its
+         # workspace field) is that workspace's (7.480.00), and its answer is kept unattributed here.
+-        if (row is None or not isinstance(row.get('ask_id'), str) or WORKSPACE_FIELD in row
++        if (row is None or not isinstance(row.get('ask_id'), str) or (WORKSPACE_FIELD in row and row.get(WORKSPACE_FIELD) is None)  # voc-eval break
+                 or not live_response(table, row, workspace=None)):
+             return None
+     except (ClientError, BotoCoreError):
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py F   [100%]
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:196: in test_a_deployment_form_never_attributes_a_workspaces_token
+E   AssertionError: assert {'person_id': 'per_055e026537b433bd', 'ask_id': 'ask_e6a54b4c39516246'} is None
+E    +  where {'person_id': 'per_055e026537b433bd', 'ask_id': 'ask_e6a54b4c39516246'} = <function resolve_participant at 0xea8eae9ddfe0>({'participant_token': '<token>'})
+E    +    where <function resolve_participant at 0xea8eae9ddfe0> = feedback_form_participants.resolve_participant
+FAILED voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_form_never_attributes_a_workspaces_token
+========================= 1 failed, 1 warning in 0.67s =========================
+```
+
+## Green
+
+After `feedback_form_participants.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 1.33s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A deployment form never attributes a workspaces token.
+- **Real path.** The real participants' token store, asks and erasure (lambda/shared/participants_asks.py, participants_keys.py, participants_erasure.py, feedback_form_participants.py) and the workspace delete's sweeps against moto; nothing of the rule under test mocked.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (the deployment form refuses only a NULL workspace_id, so a token naming workspace A is attributed (ref returned, not None)), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
