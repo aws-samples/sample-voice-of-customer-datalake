@@ -3789,12 +3789,18 @@ def erasure_waiting(aggregates: Any, now: datetime) -> bool:
     return wanted_by is not None and not wanted_by.startswith(migration_lock.MIGRATION_HOLDER_PREFIX)
 
 
+def workspace_text(workspaces: Any, ws: str, attribute: str) -> str | None:
+    """One text attribute of a workspace's ``META``, read strongly consistent, that attribute only (through an alias,
+    so a reserved word such as ``name`` reads); None without one, or when it is no text."""
+    row = workspaces.get_item(Key={'pk': f'WS#{ws}', 'sk': 'META'}, ConsistentRead=True, ProjectionExpression='#a',
+                              ExpressionAttributeNames={'#a': attribute}).get('Item') or {}
+    value = row.get(attribute)
+    return value if isinstance(value, str) else None
+
+
 def workspace_created_at(workspaces: Any, ws: str) -> str | None:
-    """A workspace's ``META`` ``created_at``, read strongly consistent, that attribute only; None without one."""
-    row = workspaces.get_item(Key={'pk': f'WS#{ws}', 'sk': 'META'}, ConsistentRead=True,
-                              ProjectionExpression='created_at').get('Item') or {}
-    created = row.get('created_at')
-    return str(created) if isinstance(created, str) else None
+    """A workspace's ``META`` ``created_at`` (``workspace_text``)."""
+    return workspace_text(workspaces, ws, 'created_at')
 
 
 def lower_earliest_date(aggregates: Any, ws: str, day: str, at: str) -> None:

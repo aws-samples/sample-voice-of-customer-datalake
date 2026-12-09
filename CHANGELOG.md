@@ -18,6 +18,87 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.505.00] - 2026-12-09
+
+3h-M3, the cut-over, slice M3-5: the opening's close, step 7's last part (an operator's script; nothing changes for
+anyone: `run` reaches it only through an opening, which needs M3-4's routes, M3-3b's verify and its read-back, none of
+them built). After the last check of the deployment's side, one transaction opens writes and lets the schedules take
+default, conditional on the lock and on the mark naming default.
+
+### Added
+
+- **`scripts/workspaces/migrate_close.py`, the close's one transaction** (`close_items`, `write_close`), in its entries'
+  order, each with its refusal: the mark names default (`mark_not_default`: none, or another workspace); the migration
+  lock is this run's live hold (`lock_lost`, the mark's own check); default's `META` reads `active`
+  (`default_not_active`); default's listing row goes from `migrating` to `active`, only while it names default
+  (`listing_not_migrating`: from here the scheduled workers take default, and 7.497.00's delete belt no longer refuses
+  it); the freeze row is deleted, only while it is the one this run holds (`freeze_foreign`: from here default and the
+  deployment's old addresses take writes). A cancellation for another cause wrote nothing (`close_cancelled`); any other
+  error raises, and the step answers it (below). Its token is derived from the run's holder (`close_token`, a UUID),
+  never the mark's own (the holder: one token sent with other items is refused as a mismatch). `delete_freeze` still
+  refuses under any mark, so this is the only path from a mark to open writes. Its entries are built by the mark's own
+  builders, now shared (`migrate_mark.condition_check`, `held_freeze`, `status_move`, `live_hold_check`), and it is sent
+  by the mark's sender (`first_refusal`, `send`); the mark's transaction is unchanged in behaviour, and its unused
+  `refusal_of` is gone.
+- **`migrate_cutover.close_held`, the step**: given the run's held store and holder, first default's name for its
+  listing row's key (`Store.listing_name`, a strongly consistent read of the name alone, `read_workspace_name` through
+  M2's new `migrate_copy.workspace_text`, which `workspace_created_at` now uses too: `meta`'s read projects the status
+  and creator only; read before the expensive check, so a fault stops early; a default that is no workspace id is
+  `default_not_a_workspace`, as `mark_held` names it; a read that fails is the run's error, `default_name_unread` with
+  its code), then the last check (`last_check(held, holder)`, the deployment-side digests read again and compared with
+  M3's record: M3-3b's read-back, injected), then the store's `write_close` (`Store.write_close`, unwired by default:
+  `close_not_wired`; `store_for` wires both). Its answer is the opening's (`run_step`'s contract): ready with `outcome:
+  writes_open` and `freeze_lifted: true`; else stopped, named, nothing written, the freeze kept under the mark:
+  `default_name_unread` at `close`, `last_check_refused` at `last_check` (an error there is the run's error), the
+  transaction's refusal at `close`. A transaction sent with no answer is the run's error, `close_unanswered`, the freeze
+  row read again to say whether writes opened (`freeze_lifted`), so the run reports the lift or keeps the row, never a
+  bare error over open writes (round 1's S-1); when that read fails too, `freeze_state: unread`, kept in the run's
+  report as a code (`_opening_kept`) and in its stored record (`opening_freeze_state`), never read as the freeze
+  standing: when the run's own read after it finds the row gone under the mark (only the close deletes it there), the
+  run reports the freeze lifted. No caller yet: the opening that runs the routes, their record, the counters and
+  voc-mp-k's `open_writes` (7.504.00) before it is the next slice; until then vulture's `ignore_names` lists
+  `close_held`, as it does M3-4's routes.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_close_writer.py` (new, 17), against moto from the world the mark leaves (the mark's
+  own tests' world, the mark written through its own writer): the close opens default and lifts the freeze in one write,
+  the mark and the lock kept; each entry's refusal (no mark, a mark naming another workspace, a stale, released or
+  another run's lock, default not `active`, a listing row not `migrating` or naming another workspace, a freeze another
+  run holds), nothing written; a cancellation for another cause; any other error raises; the token is the run's own, 36
+  characters, never the mark's; a listing key needs a workspace id and a name; and through `store_for`'s own wiring
+  (round 1's B-1: its name read, the writer's arguments in order), the close opens default, a refusal writes nothing,
+  and the name read returns the name, or None for a workspace with no `META`.
+- `lambda/shared/test/test_migrate_cutover_close.py` (new, 15), through `run_step` with an opening that ends in the
+  close: ready, the run reports the freeze lifted, the close after the mark in the one hold, default's listing row by
+  its name and id; the last check first, given the run's held store and holder; a last check that finds a difference
+  stops the opening, nothing written, the freeze kept; one that errs is the run's error; a refusal of the transaction, a
+  default with no name (before the last check), a store with no writer, each named; a close with no answer that landed
+  reports the freeze lifted, one that did not keeps it, and a read-back that fails too still answers, `freeze_state:
+  unread`, kept in the run's report; a close that landed whose read-back failed is reported lifted by the run's own
+  read, the unread state in its record; a default that is no workspace id is named so, and a name read that fails is the
+  run's error, named; the close alone answers the contract.
+- Red with each of the five entries' conditions loosened, the lock's release check, the wired name read put back on
+  `meta`, the lost answer's read-back, the unread state (said, kept in the report, in the record, and read with the
+  run's own read of the row gone), the default id's own reason, the name read's error named, the name read moved after
+  the last check, and the last check's gate taken out (16 cuts, each red; the shared lock check's cuts turn the mark's
+  tests red too). Every cut-over and migration test in `lambda/shared/test/` passes.
+
+### Tenet check
+
+- **Trust:** D5 and D8 kept: writes open and the schedules take default only together, only under the run's live hold
+  and a mark naming default, and only after the last check finds the deployment's side unchanged since the verify; a
+  refusal writes nothing and keeps the freeze; a lost answer is reported as the freeze is found. T1-T6 otherwise
+  untouched (an operator's script; no route).
+- **Scale:** S1-S7 untouched: two GetItems (default's name; the freeze row only after a lost answer) and one five-entry
+  transaction, once per migration.
+- **One suite:** O1-O4 untouched. The bet: the deployment's move.
+- **What it is not:** no caller yet (the opening that runs the routes and `open_writes` before it; `open_writes`,
+  7.504.00, clears `migration_pending` off default's `USER#` rows and bumps default's `data_version` once, TENETS.md's
+  D2 row's step, before the close, and its `drop_saved_links` is the last write before it; the close bumps neither),
+  no last check's read-back (M3-3b's, injected), no hold or rollback (M4); `run --apply` stays refused from the
+  command line.
+
 ## [7.504.00] - 2026-12-09
 
 3h-M3, slice M3-5a: the open-writes steps' engine, with no caller yet (voc-mp-e's 11:0x split; M3-5 wires it into the

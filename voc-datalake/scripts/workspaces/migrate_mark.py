@@ -96,43 +96,75 @@ def mark_items(row: Mapping[str, Any], *, workspaces_table: str, aggregates_tabl
     default = str(row[MIGRATED_TO])
     return [
         {'Put': {'TableName': workspaces_table, 'Item': dict(row), 'ConditionExpression': 'attribute_not_exists(pk)'}},
-        {'ConditionCheck': {'TableName': workspaces_table, 'Key': dict(FREEZE_KEY),
-                            'ConditionExpression': '#holder = :freeze_holder',
-                            'ExpressionAttributeNames': {'#holder': 'holder'},
-                            'ExpressionAttributeValues': {':freeze_holder': freeze_holder}}},
-        {'ConditionCheck': {'TableName': aggregates_table, 'Key': dict(MIGRATION_LOCK_KEY),
-                            'ConditionExpression': ('#job = :holder AND attribute_not_exists(#released) '
-                                                    'AND #locked >= :stale'),
-                            'ExpressionAttributeNames': {'#job': 'job_id', '#released': 'released_at',
-                                                         '#locked': 'locked_at'},
-                            'ExpressionAttributeValues': {':holder': holder,
-                                                          ':stale': (now - STALE_AFTER).isoformat()}}},
-        {'Update': {'TableName': workspaces_table, 'Key': {'pk': ws_key(default), 'sk': 'META'},
-                    'UpdateExpression': 'SET #status = :active', 'ConditionExpression': '#status = :migrating',
-                    'ExpressionAttributeNames': {'#status': 'status'},
-                    'ExpressionAttributeValues': {':active': ACTIVE, ':migrating': MIGRATING}}},
+        {'ConditionCheck': {'TableName': workspaces_table, 'Key': dict(FREEZE_KEY), **held_freeze(freeze_holder)}},
+        live_hold_check(aggregates_table, holder, now),
+        status_move(workspaces_table, {'pk': ws_key(default), 'sk': 'META'}, MIGRATING),
     ]
 
 
-def refusal_of(error: Exception) -> str | None:
-    """The first failed condition's refusal (``REASONS``), or None when the cancellation is something else."""
+def condition_check(table: str, key: Mapping[str, str], condition: str, names: Mapping[str, str],
+                    values: Mapping[str, Any]) -> dict[str, Any]:
+    """A ConditionCheck entry on ``key``: ``condition`` with its names and values."""
+    return {'ConditionCheck': {'TableName': table, 'Key': dict(key), 'ConditionExpression': condition,
+                               'ExpressionAttributeNames': dict(names), 'ExpressionAttributeValues': dict(values)}}
+
+
+def held_freeze(freeze_holder: str) -> dict[str, Any]:
+    """The condition that the freeze row is the one this run holds (its ``holder``), for an entry on ``FREEZE_KEY``:
+    the mark's check of it, the close's delete of it."""
+    return {'ConditionExpression': '#holder = :freeze_holder', 'ExpressionAttributeNames': {'#holder': 'holder'},
+            'ExpressionAttributeValues': {':freeze_holder': freeze_holder}}
+
+
+def status_move(table: str, key: Mapping[str, str], from_status: str, *, condition: str = '#status = :from',
+                values: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """An Update entry turning ``key``'s ``status`` to ``active``, only from ``from_status`` (``condition`` may add
+    to it, with its own ``values``): the mark's of default's ``META``, the close's of its listing row."""
+    return {'Update': {'TableName': table, 'Key': dict(key), 'UpdateExpression': 'SET #status = :active',
+                       'ConditionExpression': condition, 'ExpressionAttributeNames': {'#status': 'status'},
+                       'ExpressionAttributeValues': {':active': ACTIVE, ':from': from_status, **(values or {})}}}
+
+
+def live_hold_check(aggregates_table: str, holder: str, now: datetime) -> dict[str, Any]:
+    """The entry that holds a transaction to this run's live hold of the migration lock: its ``job_id``, not
+    released, renewed within ``STALE_AFTER`` (the boundary as shared/migration_lock.py ``holder`` reads it). The
+    mark's and the opening's close's (scripts/workspaces/migrate_close.py) one spelling."""
+    return {'ConditionCheck': {'TableName': aggregates_table, 'Key': dict(MIGRATION_LOCK_KEY),
+                               'ConditionExpression': ('#job = :holder AND attribute_not_exists(#released) '
+                                                       'AND #locked >= :stale'),
+                               'ExpressionAttributeNames': {'#job': 'job_id', '#released': 'released_at',
+                                                            '#locked': 'locked_at'},
+                               'ExpressionAttributeValues': {':holder': holder,
+                                                             ':stale': (now - STALE_AFTER).isoformat()}}}
+
+
+def first_refusal(error: Exception, reasons: tuple[str, ...]) -> str | None:
+    """The first failed condition's refusal (``reasons``, in the transaction's entries' order), or None when the
+    cancellation is something else."""
     codes = cancellation_codes(error)
-    for index, code in enumerate(codes[:len(REASONS)]):
+    for index, code in enumerate(codes[:len(reasons)]):
         if code == CONDITION_FAILED:
-            return REASONS[index]
+            return reasons[index]
+    return None
+
+
+def send(transact: Callable[..., Any], items: list[dict[str, Any]], token: str, reasons: tuple[str, ...],
+         cancelled: str) -> str | None:
+    """Send a transaction (``transact``: the resource client's ``transact_write_items``) with ``token``: None when
+    written, else its first refusal (``reasons``), or ``cancelled`` for a cancellation for another cause (contention,
+    throttling: nothing was written); any other error raises. The mark's and the close's one sender."""
+    try:
+        transact(TransactItems=items, ClientRequestToken=token)
+    except ClientError as error:
+        refusal = first_refusal(error, reasons)
+        if refusal is not None:
+            return refusal
+        if error.response.get('Error', {}).get('Code') == TRANSACTION_CANCELED:
+            return cancelled
+        raise
     return None
 
 
 def write_mark(transact: Callable[..., Any], items: list[dict[str, Any]], holder: str) -> str | None:
-    """Send the transaction (``transact``: the resource client's ``transact_write_items``), its token the run's
-    holder: None when written, else the refusal; any other error raises."""
-    try:
-        transact(TransactItems=items, ClientRequestToken=holder)
-    except ClientError as error:
-        refusal = refusal_of(error)
-        if refusal is not None:
-            return refusal
-        if error.response.get('Error', {}).get('Code') == TRANSACTION_CANCELED:
-            return MARK_CANCELLED   # cancelled for another cause (contention, throttling): nothing was written
-        raise
-    return None
+    """Send the mark's transaction, its token the run's holder (``send``)."""
+    return send(transact, items, holder, REASONS, MARK_CANCELLED)
