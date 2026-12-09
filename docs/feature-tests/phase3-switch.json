@@ -104164,6 +104164,382 @@
         "reviewed_at": null
       },
       "uncertain": "a patch release that names no fix"
+    },
+    {
+      "id": "7.487.00",
+      "aliases": [
+        "7.487.0"
+      ],
+      "title": "3h-M3, the cut-over's delta for the plugins and design-tools steps: settings the deployment changed since the migration copied them are put again over default's copy while that copy is one of the mig…",
+      "source": {
+        "changelog": "7.487.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_plugins_settings_changed_since_m2_are_put_again_over_the_migrations_copy",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_settings_someone_else_wrote_in_default_stop_the_delta_and_are_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_settings_the_deployment_no_longer_holds_stop_the_delta_and_are_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_settings_gone_stop_the_delta_before_another_plugins_change_is_put",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_settings_holding_a_key_the_deployment_cleared_stop_as_gone_before_any_write[rotated]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_settings_holding_a_key_the_deployment_dropped_are_never_put_over"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_unchanged_settings_are_already_in_the_delta",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_m2s_rerun_never_puts_a_changed_setting_again",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_design_tokens_changed_since_m2_are_put_again",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_design_tokens_the_deployment_no_longer_holds_stop_the_delta_and_are_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_m2s_rerun_never_puts_changed_tokens_again[True]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_the_deltas_dry_run_judges_the_tokens_as_its_apply_and_writes_nothing[secret0-expected0]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "73ad31fc40901c5a4d2272d4d1fa4e6a8aa6d046dbd2f988bd69177cab45e244",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_put_of_a_pass_that_stopped_before_its_record_is_the_migrations_for_a_later_freeze",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_steps_records_are_its_own_and_its_passes_never_another_steps_sharing_the_prefix",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_put_again_records_the_new_settings_digest_and_never_a_value",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_settings_a_delta_first_copied_and_the_deployment_then_cleared_stop_a_later_delta",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_settings_gone_from_default_too_stop_nothing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_put_again_cut_short_between_the_list_and_the_credentials_is_finished_by_the_rerun",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_cut_short_put_another_writer_changed_since_stops_and_is_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_settings_gone_from_the_deployment_that_another_writer_holds_in_default_stop_as_differs",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_the_plugins_delta_dry_run_judges_as_its_apply_and_writes_nothing[changed]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_the_plugins_delta_dry_run_names_settings_another_writer_put",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_token_the_deployment_cleared_while_another_rotated_stops_and_is_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_tokens_a_pass_put_before_it_stopped_are_the_migrations_for_a_later_freeze",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_without_the_migrations_key_default_tokens_are_nobodys_and_stop_by_name",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_no_tokens_in_the_deployment_nor_in_default_is_nothing_to_do_in_the_delta",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bfa0bb69b32563f03cfb3eed44a600a7986ecf12111b419c98d9c3e28892daa4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_put_again_cut_short_in_one_freeze_is_finished_by_a_later_freezes_delta[changed-again]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ece0857410e3459b52efc3ee7eb3c57f0d326f7e27914e44be149d13314092dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_plugin_default_holds_nothing_of_is_copied_whatever_a_pass_recorded",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ece0857410e3459b52efc3ee7eb3c57f0d326f7e27914e44be149d13314092dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_passs_second_attempt_keeps_what_its_first_recorded_putting",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ece0857410e3459b52efc3ee7eb3c57f0d326f7e27914e44be149d13314092dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_recorded_name_that_is_no_plugin_id_stops_the_delta_by_name",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ece0857410e3459b52efc3ee7eb3c57f0d326f7e27914e44be149d13314092dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_m2_judges_every_plugin_before_its_first_write",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ece0857410e3459b52efc3ee7eb3c57f0d326f7e27914e44be149d13314092dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_finished_pass_rerun_keeps_what_it_put_for_a_later_freeze",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "71491bb894aa35017752adda862ebc9e349f857f2b4e2a2acff0d71023d5fc75",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_finished_pass_rerun_whose_put_fails_keeps_its_earlier_tokens_known",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "71491bb894aa35017752adda862ebc9e349f857f2b4e2a2acff0d71023d5fc75",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M3's delta for the plugins and design-tools steps, an operator's migration script run by hand from a checkout under the cut-over's freeze: no page runs it and no route changes; it puts the deployment's changed settings again over default's own copy. Its unit tests run the steps against moto (KMS, SSM, Secrets Manager, DynamoDB) through the store's real wiring.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -178,7 +178,7 @@ def test_an_item_at_defaults_key_that_is_not_the_migrations_copy_is_never_put_ov
     assert copies_of(deployment)[key]['name'] == 'Written in default'
 
 
-@pytest.mark.parametrize('step', ['plugins', 'design-tools', 'memory-imports', 'import-processed'])
+@pytest.mark.parametrize('step', ['memory-imports', 'import-processed'])  # plugins and design tools: 7.487.00
 def test_a_step_the_delta_does_not_put_again_yet_refuses_by_name_and_writes_nothing(script, deployment, step):
     """Never a walk reported done that did not walk (M2's done checkpoint taken for the delta's): refused."""
     before = rows_by_key(deployment.workspaces)

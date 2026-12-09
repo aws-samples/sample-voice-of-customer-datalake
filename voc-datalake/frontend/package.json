@@ -1,7 +1,7 @@
 {
   "name": "voc-analytics-frontend",
   "private": true,
-  "version": "7.486.1",
+  "version": "7.487.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

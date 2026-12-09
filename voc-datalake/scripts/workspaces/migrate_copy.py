@@ -100,13 +100,14 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
 import os
 import secrets
 import sys
 from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import partial
@@ -270,6 +271,9 @@ class Store:
     #: The step's checkpoint (voc-workspaces, default's control partition): read, and written after each page with
     #: the page's digests beside it.
     checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
+    #: A one-record step's records, M2's and every delta pass's (``step_records``): the plugins' and design tools'
+    #: delta judges default's copy against every digest the migration recorded.
+    step_records: Callable[[str, str], list[dict[str, Any]]] = lambda _ws, _sort_key: []
     #: Whether an erasure of the deployment's scope is waiting for the migration lock (it was refused it lately: the
     #: lock row's mark, shared/migration_lock.py ``wanted``): a step yields to it before its next page, or before the
     #: member pass.
@@ -735,14 +739,165 @@ def _refused_settings(plugin: str, values: Mapping[str, Any]) -> bool:
     return False
 
 
+#: M3's delta (``Store.delta``): settings the migration copied that the deployment no longer holds, the whole of a
+#: plugin's or one key of them, a design token: kept, the step stops by name before any write; the delta never deletes
+#: a credential (whether it should mirror the clear is voc-lead's question, 7.487.00).
+PLUGIN_SETTINGS_GONE: Final = 'plugin_settings_gone'
+DESIGN_TOOLS_GONE: Final = 'design_tools_gone'
+
+
 def _ready_outside_delta(store: Store, report: Reporter,
                          dry_run: Callable[[], Mapping[str, Any]]) -> str | dict[str, Any]:
-    """``_own_default_ready`` for a step M3's delta pass does not put again yet (the plugins' and design tools'
-    settings, each one record): in a delta pass refused ``delta_not_built`` before any read, never a walk reported
+    """``_own_default_ready`` for a step M3's delta pass does not run yet (7.436.00's prefix steps,
+    ``NO_DELTA_PREFIX_STEPS``): in a delta pass refused ``delta_not_built`` before any read, never a walk reported
     done that did not walk."""
     if store.delta:
         return report(m1.REFUSED, reason=DELTA_NOT_BUILT)
     return _own_default_ready(store, report, dry_run)
+
+
+def record_key(ws: str, sort_key: str, delta: str) -> dict[str, str]:
+    """A one-record step's record (the plugins', the design tools'): M2's, or in M3's delta pass that pass's own
+    (``walk_step``), so M2's stays as it was and each freeze's delta writes its own."""
+    return {'pk': f'WS#{ws}', 'sk': copier.walk_step(sort_key, delta)}
+
+
+def step_records(workspaces: Any, ws: str, sort_key: str) -> list[dict[str, Any]]:
+    """A one-record step's records in default's control partition (strongly consistent, every page): M2's
+    (``sort_key``) and every M3 delta pass's (``walk_step``'s ``{sort_key}#delta#{pass}``), done or not."""
+    found: list[dict[str, Any]] = []
+    start: Mapping[str, Any] | None = None
+    while True:
+        request: dict[str, Any] = {
+            'KeyConditionExpression': '#pk = :pk AND begins_with(#sk, :sk)',
+            'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
+            'ExpressionAttributeValues': {':pk': f'WS#{ws}', ':sk': sort_key},
+            'ConsistentRead': True, **({'ExclusiveStartKey': dict(start)} if start else {})}
+        response = workspaces.query(**request)
+        found.extend(row for row in response.get('Items', [])
+                     if row['sk'] == sort_key or str(row['sk']).startswith(f'{sort_key}{copier.DELTA_MARK}'))
+        start = response.get('LastEvaluatedKey')
+        if not start:
+            return found
+
+
+def _step_rows(store: Store, ws: str, sort_key: str) -> list[dict[str, Any]]:
+    """In M3's delta, a one-record step's records (``step_records``); outside it none: M2's step judges default's copy
+    by its values alone."""
+    return store.step_records(ws, sort_key) if store.delta else []
+
+
+def migration_digests(rows: Sequence[Mapping[str, Any]]) -> dict[str, frozenset[str]]:
+    """Every keyed digest the migration recorded writing to default, by family (a plugin; the design tools,
+    ``DESIGN_TOOLS``), from a step's records (``_step_rows``): M2's and every delta pass's, done or not, so a later
+    freeze knows an earlier freeze's puts (each pass records what it will put, ``targets``, before it puts it)."""
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        for name in ('digests', 'targets'):
+            for family, digest in (row.get(name) or {}).items():
+                found.setdefault(str(family), set()).add(str(digest))
+        if row.get('digest'):  # the design tools' record: one digest
+            found.setdefault(DESIGN_TOOLS, set()).add(str(row['digest']))
+    return {family: frozenset(digests) for family, digests in found.items()}
+
+
+def is_ours(key: bytes, there: Mapping[str, Any], recorded: frozenset[str]) -> bool:
+    """Whether default's ``there`` is one of the migration's own writes: its keyed digest under the migration's key is
+    one the migration recorded (docs/multi-workspace.md, "whose item it is"; nothing else writes a ``migrating``
+    default). No key yet (``b''``, none made): nothing is."""
+    if not key:
+        return False
+    digest = copier.keyed_digest(key, copier.canonical(there))
+    return any(hmac.compare_digest(digest, mine) for mine in recorded)
+
+
+def key_digests(key: bytes, values: Mapping[str, Any]) -> dict[str, str]:
+    """Each key's keyed digest (a pass's ``prior``: what default held before its put again, no value)."""
+    return {name: copier.keyed_digest(key, copier.canonical({name: value})) for name, value in values.items()}
+
+
+def migration_key_digests(rows: Sequence[Mapping[str, Any]]) -> dict[str, frozenset[str]]:
+    """Each plugin's per-key keyed digests a delta pass recorded (``prior``: what default held before its put again;
+    ``key_targets``: what it put), from every pass's record: a put again cut short in any pass is known to every later
+    one."""
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        for name in ('prior', 'key_targets'):
+            for plugin, digests in (row.get(name) or {}).items():
+                found.setdefault(str(plugin), set()).update(str(digest) for digest in dict(digests).values())
+    return {plugin: frozenset(digests) for plugin, digests in found.items()}
+
+
+def _cut_short(key: bytes, there: Mapping[str, Any], values: Mapping[str, Any], known: frozenset[str]) -> bool:
+    """Whether default's ``there`` is a put again of the migration's cut short (``WorkspaceStore.write`` saves the
+    list, then the credentials): something there, every key holding the deployment's value or one a pass recorded
+    (``known``, ``migration_key_digests``), and no key the deployment's lack."""
+    if not (key and there and known) or not set(there) <= set(values):
+        return False
+    held = key_digests(key, there)
+    return all(values[name] == value or any(hmac.compare_digest(held[name], mine) for mine in known)
+               for name, value in there.items())
+
+
+SETTINGS_COPIED: Final = 'copied'
+SETTINGS_PUT_AGAIN: Final = 'recopied'
+
+
+@dataclass
+class _PluginPlan:
+    """Every plugin's verdict, made before any write: what to put (``copied``: nothing or part there; ``recopied``:
+    the migration's own copy, the deployment's changed since), how many are ``already``, and what this pass's record
+    holds and gains: ``prior`` (each plugin's keys' digests before its put again) and ``targets`` (what it puts)."""
+
+    put: dict[str, str] = field(default_factory=dict)
+    already: int = 0
+    prior: dict[str, dict[str, str]] = field(default_factory=dict)
+    targets: dict[str, str] = field(default_factory=dict)
+    key_targets: dict[str, dict[str, str]] = field(default_factory=dict)
+
+
+def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, Any]]) -> _PluginPlan:
+    """Each plugin the deployment holds settings of, or the migration recorded, judged before anything is written (the
+    apply, and in M3's delta its dry run): the same as default's, ``already``; default's the migration's own
+    (``is_ours``) or this pass's put cut short (``_cut_short``), put again, unless default holds a key the deployment's
+    lack (``_SettingsGone``: one put writes the deployment's keys, so the key would stay; the delta deletes none);
+    nothing or part there (``_resumable``), copied; anything else ``FamilyDiffers``. A plugin recorded but no longer
+    the deployment's: ``_SettingsGone`` while default still holds the migration's copy, ``FamilyDiffers`` while it
+    holds another, nothing to do once default holds none. A recorded name that is no plugin id stops it too
+    (``FamilyDiffers``), never read as a path."""
+    key = store.migration_key(ws, False)
+    rows = _step_rows(store, ws, PLUGINS_RECORD_SK)
+    recorded, known = migration_digests(rows), migration_key_digests(rows)
+    own_sk = record_key(ws, PLUGINS_RECORD_SK, store.delta)['sk']
+    this_pass = next((row for row in rows if store.delta and row['sk'] == own_sk), {})
+    plan = _PluginPlan(prior={str(name): dict(digests) for name, digests in (this_pass.get('prior') or {}).items()},
+                       # a rerun of a finished pass keeps what it put (its done row's digests) in its new pending row
+                       targets={str(name): str(digest) for name, digest in
+                                {**(this_pass.get('digests') or {}), **(this_pass.get('targets') or {})}.items()},
+                       key_targets={str(name): dict(digests)
+                                    for name, digests in (this_pass.get('key_targets') or {}).items()})
+    strays = sorted(name for name in recorded if not is_valid_plugin_identifier(name))
+    if strays:
+        raise copier.FamilyDiffers(PLUGINS)  # named by the step: a stray name is never echoed into the report
+    for plugin in sorted(set(settings) | set(recorded)):
+        values = settings.get(plugin)
+        there = store.default_plugin_values(ws, plugin)
+        ours = is_ours(key, there, recorded.get(plugin, frozenset()))
+        if values is None:
+            if there:
+                raise _SettingsGone(plugin) if ours else copier.FamilyDiffers(plugin)
+        elif copier.canonical(there) == copier.canonical(values):
+            plan.already += 1
+        elif ours or _cut_short(key, there, values, known.get(plugin, frozenset())):
+            if set(there) - set(values):
+                raise _SettingsGone(plugin)
+            plan.put[plugin] = SETTINGS_PUT_AGAIN
+            plan.prior[plugin] = {**plan.prior.get(plugin, {}), **key_digests(key, there)}
+        elif _resumable(there, values):
+            plan.put[plugin] = SETTINGS_COPIED
+        else:
+            raise copier.FamilyDiffers(plugin)
+    return plan
 
 
 def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
@@ -753,9 +908,10 @@ def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
     (``WS#{d}#PLUGIN_CONFIG``) in default, and every plugin of the ceiling is enabled there (``PLUGIN#{p}`` /
     ``WS#{d}``), as a new workspace starts with them all (7.40.00; its admins turn off what they don't want). Not
     the schedule rules' state: M1's quiescence requires every rule off before an M2 step runs. Counted, never a value
-    printed; each plugin's settings recorded by keyed digest."""
+    printed; each plugin's settings recorded by keyed digest. In M3's delta, ``_judge_plugins`` decides, the dry run
+    too (7.487.00)."""
     report = Reporter(PLUGINS, apply, now)
-    found = _ready_outside_delta(store, report, dry_run)
+    found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
     ceiling = list(store.ceiling())
@@ -770,6 +926,17 @@ def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
     refused = sorted(plugin for plugin, values in settings.items() if _refused_settings(plugin, values))
     if refused:  # before anything is written, the dry run too
         return report(m1.REFUSED, reason=PLUGIN_SETTINGS_REFUSED, family=refused[0], workspace_id=found)
+    if not apply and store.delta:  # M3's delta: judged as the apply judges, nothing written
+        try:
+            plan = _judge_plugins(store, found, settings)
+        except copier.FamilyDiffers as differs:
+            return report(m1.REFUSED, reason=PLUGIN_DIFFERS, family=differs.family, workspace_id=found)
+        except _SettingsGone as gone:
+            return report(m1.REFUSED, reason=PLUGIN_SETTINGS_GONE, family=gone.family, workspace_id=found)
+        verdicts = list(plan.put.values())
+        return report(m1.READY, outcome=WOULD_MIGRATE_PLUGINS, workspace_id=found, enabled=on, plugins={
+            'settings': len(settings), 'already': plan.already, 'would_copy': verdicts.count(SETTINGS_COPIED),
+            'would_recopy': verdicts.count(SETTINGS_PUT_AGAIN)})
     if not apply:
         return report(m1.READY, outcome=WOULD_MIGRATE_PLUGINS, workspace_id=found,
                       plugins={'settings': len(settings)}, enabled=on)
@@ -779,39 +946,52 @@ def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
 def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, Any]], on: Sequence[str], holder: str,
                      report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
     """Under one hold of the migration lock: default read again (no longer migrating: ``default_not_migrating``,
-    nothing written), each plugin's settings compared with what default holds (the same: ``already``; nothing there,
-    or part of them, this step's own write cut short: written; anything else: the step stops, ``plugin_differs``,
-    nothing overwritten), then each plugin of the ceiling enabled, then the digests' record. An AWS fault part-way is
-    the step's error with the counts of what it had written, recorded as the run's."""
-    counts = {'copied': 0, 'already': 0, 'enabled': 0, 'enabled_already': 0}
+    nothing written), every plugin judged before any write (``_judge_plugins``: a stop writes nothing), in M3's delta
+    this pass's record written first with what it will put (``targets``) and what default held (``prior``), then
+    each plugin's settings put, each plugin of the ceiling enabled, and the record written done with every plugin's
+    digest. An AWS fault part-way is the step's error with the counts of what it had written, recorded as the run's."""
+    counts = {SETTINGS_COPIED: 0, 'already': 0, 'enabled': 0, 'enabled_already': 0,
+              **({SETTINGS_PUT_AGAIN: 0} if store.delta else {})}  # M2's report as it was
     lock = LockState()
-    digests: dict[str, str] = {}
 
     def migrate() -> None:
         _still_migrating(store, ws)
+        plan = _judge_plugins(store, ws, settings)
+        counts['already'] = plan.already
         key = store.migration_key(ws, True)
-        for plugin, values in sorted(settings.items()):
-            there = store.default_plugin_values(ws, plugin)
-            if copier.canonical(there) == copier.canonical(values):
-                counts['already'] += 1
-            elif _resumable(there, values):
-                store.save_plugin_values(ws, plugin, dict(values))
-                counts['copied'] += 1
-            else:
-                raise copier.FamilyDiffers(plugin)
-            digests[plugin] = copier.keyed_digest(key, copier.canonical(values))
+        digests = {plugin: copier.keyed_digest(key, copier.canonical(values)) for plugin, values in settings.items()}
+        record = {**record_key(ws, PLUGINS_RECORD_SK, store.delta), 'release': m1.checkout_version()}
+        if store.delta and plan.put:  # before any put: a later pass knows these puts are the migration's
+            store.put_checkpoint({**record, 'done': False, 'at': now().isoformat(), 'prior': plan.prior,
+                                  'targets': {**plan.targets, **{plugin: digests[plugin] for plugin in plan.put}},
+                                  'key_targets': {**plan.key_targets, **{plugin: key_digests(key, settings[plugin])
+                                                                         for plugin in plan.put}}}, ())
+        for plugin, verdict in sorted(plan.put.items()):
+            store.save_plugin_values(ws, plugin, dict(settings[plugin]))
+            counts[verdict] += 1
         for plugin in on:
             outcome = store.enable_plugin(ws, plugin)
             counts['enabled' if outcome == MIGRATION_PLUGIN_ENABLED else 'enabled_already'] += 1
-        store.put_checkpoint({'pk': f'WS#{ws}', 'sk': PLUGINS_RECORD_SK, 'digests': digests, 'done': True,
-                              'release': m1.checkout_version(), 'at': now().isoformat()}, ())
+        store.put_checkpoint({**record, 'digests': digests, 'done': True, 'at': now().isoformat()}, ())
 
     def stop(status: str, **more: Any) -> dict[str, Any]:
         return report(status, workspace_id=ws, plugins=dict(counts), enabled=list(on), **more, **lock.shown())
 
-    stopped = _held_or_stopped(store, holder, migrate, lock, stop,
-                               differs=lambda family: stop(m1.REFUSED, reason=PLUGIN_DIFFERS, family=family))
+    try:
+        stopped = _held_or_stopped(store, holder, migrate, lock, stop,
+                                   differs=lambda family: stop(m1.REFUSED, reason=PLUGIN_DIFFERS, family=family))
+    except _SettingsGone as gone:
+        return stop(m1.REFUSED, reason=PLUGIN_SETTINGS_GONE, family=gone.family)
     return stop(m1.READY, outcome=PLUGINS_MIGRATED) if stopped is None else stopped
+
+
+class _SettingsGone(Exception):
+    """M3's delta: the deployment no longer holds settings the migration copied, M2 or an earlier delta pass, the whole
+    or one key or token (``family``: the plugin, or the design tools)."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__(family)
+        self.family = family
 
 
 # ── M2, the design-tool tokens ───────────────────────────────────────────────
@@ -839,14 +1019,15 @@ def design_tools_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *,
                       now: Callable[[], datetime]) -> dict[str, Any]:
     """M2's design-tools step (docs/multi-workspace.md, "Design-tool tokens"): the deployment's design tokens that are
     set go to default's ``/voc/ws/{d}/credentials/_design_tools``, compared first (equal: nothing written; nothing
-    there: written whole, one put; anything else: ``design_tools_differs``, nothing overwritten), under one hold of
+    there: written whole, one put; in M3's delta, the migration's own put again, ``_design_tools_to_write``, 7.487.00;
+    anything else: ``design_tools_differs``, nothing overwritten), under one hold of
     the migration lock, default read again under it first (no longer migrating: ``default_not_migrating``, nothing
     written). The dry run reads default's tokens too: what differs refuses it as it would the apply, and
     ``would_write`` says whether the apply would put. Counted, never a value printed; recorded by keyed digest; its
     audit is the run's record (``MIGRATION#runs``), as for the other M2 steps; an AWS fault is the step's error,
     recorded."""
     report = Reporter(DESIGN_TOOLS, apply, now)
-    found = _ready_outside_delta(store, report, dry_run)
+    found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
     tokens = design_tokens(store.design_secret())
@@ -856,22 +1037,31 @@ def design_tools_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *,
         return report(m1.REFUSED, reason=DESIGN_TOOLS_REFUSED, workspace_id=found)
     if not apply:
         try:
-            would_write = _design_tools_to_write(store.default_design_tools(found), tokens)
+            would_write = _design_tools_to_write(store, found, store.default_design_tools(found), tokens)
         except copier.FamilyDiffers:
             return report(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS, workspace_id=found, tokens=len(tokens))
+        except _SettingsGone:
+            return report(m1.REFUSED, reason=DESIGN_TOOLS_GONE, workspace_id=found, tokens=len(tokens))
         return report(m1.READY, outcome=WOULD_COPY_DESIGN_TOOLS, workspace_id=found, tokens=len(tokens),
                       would_write=would_write)
     return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
 
 
-def _design_tools_to_write(there: Mapping[str, Any], tokens: Mapping[str, str]) -> bool:
-    """Whether default's tokens need the put: False when they are the deployment's; True when default holds none (and
-    the deployment has some). One put writes the tokens whole, so default holding any of its own is never this step's:
-    FamilyDiffers."""
+def _design_tools_to_write(store: Store, ws: str, there: Mapping[str, Any], tokens: Mapping[str, str]) -> bool:
+    """Whether default's tokens need the put (the apply and its dry run judge alike): False when they are the
+    deployment's; True when default holds none, or in M3's delta when default's are one of the migration's own writes
+    (``is_ours`` against every record of the step) and the deployment's changed since. One put writes the tokens
+    whole, so the migration's copy holding a token the deployment's lack is ``_SettingsGone`` (the put would delete
+    it), and default holding any others is never this step's: FamilyDiffers."""
     if copier.canonical(there) == copier.canonical(tokens):
         return False
-    if there:
+    if not there:
+        return True
+    recorded = migration_digests(_step_rows(store, ws, DESIGN_TOOLS_RECORD_SK)).get(DESIGN_TOOLS, frozenset())
+    if not is_ours(store.migration_key(ws, False), there, recorded):
         raise copier.FamilyDiffers(DESIGN_TOOLS)
+    if set(there) - set(tokens):
+        raise _SettingsGone(DESIGN_TOOLS)
     return True
 
 
@@ -882,18 +1072,26 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
 
     def copy() -> None:
         _still_migrating(store, ws)
-        if _design_tools_to_write(store.default_design_tools(ws), tokens):
+        digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(tokens))
+        record = {**record_key(ws, DESIGN_TOOLS_RECORD_SK, store.delta), 'release': m1.checkout_version()}
+        if _design_tools_to_write(store, ws, store.default_design_tools(ws), tokens):
+            if store.delta:  # before the put: a later pass knows it is the migration's
+                earlier = store.checkpoint(record_key(ws, DESIGN_TOOLS_RECORD_SK, store.delta)) or {}
+                store.put_checkpoint({**record, 'done': False, 'targets': {DESIGN_TOOLS: digest},
+                                      **({'digest': earlier['digest']} if earlier.get('digest') else {}),
+                                      'at': now().isoformat()}, ())  # a rerun keeps the digest it put before
             store.save_design_tools(ws, tokens)
             written.append(True)
-        digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(tokens))
-        store.put_checkpoint({'pk': f'WS#{ws}', 'sk': DESIGN_TOOLS_RECORD_SK, 'digest': digest, 'done': True,
-                              'release': m1.checkout_version(), 'at': now().isoformat()}, ())
+        store.put_checkpoint({**record, 'digest': digest, 'done': True, 'at': now().isoformat()}, ())
 
     def stop(status: str, **more: Any) -> dict[str, Any]:
         return report(status, workspace_id=ws, tokens=len(tokens), copied=bool(written), **more, **lock.shown())
 
-    stopped = _held_or_stopped(store, holder, copy, lock, stop,
-                               differs=lambda _family: stop(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS))
+    try:
+        stopped = _held_or_stopped(store, holder, copy, lock, stop,
+                                   differs=lambda _family: stop(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS))
+    except _SettingsGone:
+        return stop(m1.REFUSED, reason=DESIGN_TOOLS_GONE)
     return stop(m1.READY, outcome=DESIGN_TOOLS_COPIED) if stopped is None else stopped
 
 
@@ -1942,8 +2140,9 @@ WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
 FAMILY_DIFFERS: Final = 'family_differs'
-#: M3's delta pass reached what M3-3b does not put again yet (the plugins' and design tools' settings): refused by
-#: name, never a walk reported done that did not walk.
+#: M3's delta pass reached what M3-3b does not handle yet (7.436.00's prefix steps, ``NO_DELTA_PREFIX_STEPS``; a gone
+#: copy whose delete or expiry is not built, outside ``GONE_APPLIED``): refused by name, never a walk reported done
+#: that did not walk.
 DELTA_NOT_BUILT: Final = 'delta_not_built'
 #: An item of the step's families whose partition attribute already names a workspace (never copied).
 ITEM_NAMES_WORKSPACE: Final = 'item_names_workspace'
@@ -2433,7 +2632,7 @@ def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[s
                  holder: str, now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
     report = Reporter(plan.step, apply, now)
     # 7.436.00's prefix steps have no delta of their own yet (a ``processed/`` copy fires the import trigger): refused
-    # in a delta pass before any read, as the plugins' and design tools' steps are
+    # in a delta pass before any read
     ready = _ready_outside_delta if plan.step in NO_DELTA_PREFIX_STEPS else _own_default_ready
     found = ready(store, report, dry_run)
     if not isinstance(found, str):
@@ -3245,6 +3444,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         drop_pending_tombstone=lambda row: drop_pending(workspaces, row),
         pending_tombstones=lambda ws: pending_tombstones(workspaces, ws),
         checkpoint=lambda key: read_item(workspaces, key),
+        step_records=lambda ws, sort_key: step_records(workspaces, ws, sort_key),
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
         is_member=lambda ws, sub: stored_role(workspaces, ws, sub) is not None,

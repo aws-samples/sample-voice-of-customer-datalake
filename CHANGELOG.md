@@ -18,6 +18,131 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.487.00] - 2026-12-09
+
+3h-M3, the cut-over's delta for the plugins and design-tools steps: settings the deployment changed since the
+migration copied them are put again over default's copy while that copy is one of the migration's own writes, and
+anything else stops the step by name before any write, default's kept. Until now both steps refused
+`delta_not_built` in M3's delta pass, so a token rotated between M2 and the freeze reached default only by hand.
+
+### Added
+
+- **Whose copy it is** (`scripts/workspaces/migrate_copy.py` `migration_digests`, `is_ours`, `step_records`): in a
+  delta pass (`Store.delta`), default's copy of a plugin's settings or of the design tokens is the migration's own
+  when its keyed digest, under the migration's own key, is one the migration recorded writing: M2's record
+  (`WS#{d}` / `MIGRATION#plugins`, `MIGRATION#design-tools`) or any delta pass's (`…#delta#{pass}`), done or not.
+  Each pass records what it will put (`targets`) before it puts it, so a later freeze knows an earlier freeze's
+  puts, even those of a pass that stopped part-way. No key row: nothing is the migration's. Digests compare in
+  constant time.
+- **The plugins' delta** (`_judge_plugins`, before any write, the apply and its dry run alike). For each plugin the
+  deployment holds settings of, or that a record names:
+  - the same as default's: `already`;
+  - default's the migration's own, or a put again of the migration's cut short (`_cut_short`:
+    `WorkspaceStore.write` saves the list, then the credentials; something there, every key holding the deployment's
+    value or one a pass recorded, `migration_key_digests`: per-key keyed digests of what default held before, `prior`,
+    and of what was put, `key_targets`, in every pass's record, so a later freeze finishes an earlier one's): put
+    again, counted `recopied`;
+  - nothing or part there: copied, as in M2;
+  - default's the migration's own but holding a key the deployment's lack (a token or a webhook secret cleared):
+    the step stops, `plugin_settings_gone` with the plugin, kept (one put writes the deployment's keys, so the key
+    would stay, and the delta deletes none);
+  - a plugin the deployment no longer holds settings of (cleared, or gone from the ceiling): `plugin_settings_gone`
+    while default still holds the migration's copy; nothing to do once default holds none (the operator's way out
+    of the stop);
+  - anything else, another writer's: `plugin_differs`, nothing overwritten; a recorded name that is no plugin id
+    stops it too (named `plugins`, the name never echoed), never read as a parameter's path.
+- **The plugins' dry run in a delta pass** runs the same judgment and reports `already`, `would_copy` and
+  `would_recopy`, or the stop the apply would meet, writing nothing (M2's dry run is unchanged).
+- **The design tools' delta** (`_design_tools_to_write`, the apply and its dry run alike): default's tokens, the
+  migration's own, are put again whole when the deployment's changed; the migration's copy holding a token the
+  deployment's lack stops the step (`design_tools_gone`, kept: the whole put would delete it); tokens another writer
+  put stop it (`design_tools_differs`).
+- **Each pass its own record:** `MIGRATION#plugins#delta#{pass}` and `MIGRATION#design-tools#delta#{pass}`
+  (`record_key`, `walk_step`), written `done: false` with its `targets` (and the plugins' `prior` and `key_targets`)
+  before the first put, then done with every digest; M2's record stays as M2 wrote it; a rerun of a finished pass keeps,
+  in its new pending row, the digests its done row held, so a later freeze still knows what it put. Digests only, never a value.
+
+### Changed
+
+- `plugins` and `design-tools` run in a delta pass. `delta_not_built` now refuses only 7.436.00's prefix steps
+  (`memory-imports`, `import-processed`: `NO_DELTA_PREFIX_STEPS`) and the gone copies whose delete or expiry is not
+  built; `test_migrate_copy_delta_items.py`'s refusal test names the two prefix steps alone.
+- M2's plugins step judges every plugin before its first write too, so a `plugin_differs` stop writes nothing (it
+  used to stop after the plugins sorted before it were written; a rerun finished those either way).
+- The plugins' report counts `recopied` in a delta pass; M2's report is as it was (its accepted tests unchanged).
+- Outside the delta both steps are M2's: a rerun after the deployment changed a setting still stops
+  (`plugin_differs`, `design_tools_differs`), whatever the records hold.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_settings.py` (42), against moto (KMS, SSM, Secrets Manager,
+  DynamoDB) through the store's real wiring:
+  - a rotated token is put again, `recopied` 1, M2's record unchanged and the pass's own done with the new digest;
+    no value in the report or any row;
+  - a later freeze's delta puts again over an earlier delta's put, the plugins' and the tokens', and over the puts
+    of a pass that stopped before its done record;
+  - settings a delta first copied and the deployment then cleared stop a later delta;
+  - a put again cut short between the list and the credentials is finished by the rerun, and by a later freeze's
+    delta (the deployment unchanged, or its list and credential changed again); one another writer changed since
+    stops; a pass's second attempt keeps what its first recorded putting;
+    a finished pass rerun (its put again stopped, or the
+    tokens' put failing) keeping what it put before for a later freeze; a plugin default holds
+    nothing of is `copied`, whatever a pass recorded; a recorded name that is no plugin id stops by name;
+  - settings another writer put stop the delta and are kept; settings gone from the deployment stop it as gone
+    (before another plugin's change is put), as differs when default holds another writer's, and stop nothing once
+    gone from default too; a cleared key (a token kept or rotated) stops as gone, nothing written;
+  - the plugins' dry run in the delta judges as its apply (changed, gone, unchanged, another writer's) and writes
+    nothing;
+  - a design token cleared while another rotated stops (dry run and apply) and is kept; tokens another writer put,
+    or none left in the deployment, stop the delta; the tokens' dry run judges as its apply; without the migration's
+    key the dry run names the stop; no tokens anywhere is nothing to do;
+  - M2's rerun never puts a changed setting or token again (the tokens' apply and dry run); M2 judges every plugin
+    before its first write (one sorted before the one that differs is not written);
+  - a step's records are its own (not another step's sharing the prefix).
+
+  Each rule broken in a scratch copy turned a test red (33 breaks): no key taken as ours, ours never, records read
+  outside the delta, the `targets` not read, the design tools' record not read, another step's records read, a cut
+  short never resumed or always, a gone copy named gone or differs whatever its writer, a gone plugin judged with
+  default empty, the cleared-key check dropped, ours or the cut-short check alone, the recorded plugins not judged,
+  the pass's record not written before the puts, `recopied` counted as copied, the pass's record over M2's, the
+  plugins' dry run not judging, a gone stop reported ready, `would_recopy` 0, the design tools' empty-default and
+  cleared-token checks, their record not written before the put, their dry run's gone reported ready; and in round
+  2, an empty default taken for a cut short, a pass's `prior` or its `key_targets` not read, a recorded name not
+  checked, a second attempt not keeping its first's record; and in round 3, a stray recorded name echoed into the
+  report, a finished pass's rerun losing its done row's digests (the plugins' and the tokens').
+
+### Upgrade notes
+
+- None: M3 runs by hand from a checkout, and its `run --apply` refuses until M3-2's 503s exist. Nothing is deployed.
+
+### Open questions and follow-ups
+
+- **For voc-lead:** a credential the deployment's admins cleared after the migration copied it stops the delta
+  (`plugin_settings_gone`, `design_tools_gone`) while default still holds the migration's copy. The operator's way
+  out today is removing default's copy by hand. The other choice is to mirror the clear (delete default's copy when
+  it is the migration's own, with a digest record); that needs delete paths the store does not have
+  (`WorkspaceStore.write` never removes a list), so it would be a release of its own.
+- A plugin that left the ceiling after M2 stays enabled in default (its settings, if any, stop the delta as gone);
+  disabling it is a follow-up.
+- **Next:** the delta for 7.436.00's prefix steps (`memory-imports`, `import-processed`), then 3b-3.
+
+### Tenet check
+
+- **Data first (tenet 1) and D1:** a setting is put again only over one of the migration's own writes (its keyed
+  digest recorded) and only with every key it held, so nothing another writer put is overwritten; the copy it
+  replaces is the migration's, and SSM keeps the parameter's previous version. Every other case stops by name,
+  before any write, default's kept.
+- **D5:** no credential is deleted; a cleared one stops the cut-over for a person to decide (the question above).
+- **D4:** each pass records what it will put before it puts it and every digest once done (no value), M2's record
+  kept; the run record counts what was put again (`recopied`, `copied`).
+- **Build it as if it is already a service (tenet 6):** both dry runs judge as their applies and write nothing; a
+  pass cut short resumes, and a later freeze knows an earlier one's puts.
+- **Scale:** per plugin judged, two reads (its credentials parameter and its config row) and at most one save (the
+  list with its history row, then the credentials); per pass, one paged Query of the step's records, one read of its
+  own and at most two record writes; the design tools, one parameter read and at most one put. Once per freeze.
+- **What it is not:** the prefix steps' delta (next); 3b-3; a delete of a credential or a disable of a plugin; any
+  change to the deployment's secrets or to who reads default's credentials.
+
 ## [7.486.01] - 2026-12-09
 
 A test for 7.486.00, as voc-eval asked: an import run with its ttl and one without it, both gone in the same freeze.
