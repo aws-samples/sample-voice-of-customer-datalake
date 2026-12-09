@@ -24,7 +24,7 @@ The engineering agents per workspace, 3g3-c Option A, part 4: **the engineering 
 deleted, exported and erased with its engineering data.** Part 3's 409 is lifted: with both settings set, that
 workspace's hard delete also takes the scope's voc-agents families and the engineering credentials they name, its
 export carries the engineering objects' bytes, and an erasure applies the tombstones of both eras. From M3-4's mark
-on, default's hard delete must be refused until M4's cleanup ends; 7.511.00 (voc-mp-j) builds that refusal. Until it
+on, default's hard delete must be refused until M4's cleanup ends; the marked-default refusal (M4's, voc-mp-j's, not landed yet) builds that refusal. Until it
 lands nothing refuses it, but no mark is written yet: 7.476.00's writer writes one only after M3-3b's verify and with
 M3-5's opening, and neither is built. No behaviour change on a deployment
 that isn't migrating: with no `ENGINEERING_WORKSPACE`, the scope is `default`, which is no workspace's id, so no
@@ -90,7 +90,7 @@ IAM statements and variables are given only with `-c engineeringWorkspace`.
 - **The 409 is gone** (`shared/workspace_deletes.py`: `ENGINEERING_SCOPE_DELETE_REFUSED`, `ENGINEERING_SCOPE_NOT_YET`,
   `engineering_scope_refused`, `refuse_engineering_scope`). The request, a platform admin's resume and the delete job
   treat the scope's workspace as any other. A delete part 3 failed in its fence can now be resumed. c1's 409 for the
-  engineering routes in other workspaces is unchanged. From M3-4's mark on, 7.511.00's refusal
+  engineering routes in other workspaces is unchanged. From M3-4's mark on, the marked-default refusal
   answers the request and the resume for default's workspace until M4's cleanup ends.
 - **Both eras' tombstones** (`jobs/retention/engineering_lineage.py` `_erased`): a cited id is erased when the
   deployment's tombstone names it (`{id}`: every erasure before the cut-over) or, once the scope is default's id,
@@ -155,7 +155,7 @@ IAM statements and variables are given only with `-c engineeringWorkspace`.
 - Default's delete **doesn't delete the `default` originals** M2 leaves in voc-engineering, voc-eng-workspace and
   voc-agents. They stay the deployment's for M4's cleanup, which deletes each once it is verified against default's
   copy (part 3's two-scope walk takes an erasure to them meanwhile). That needs default to still exist, which
-  7.511.00's refusal holds from the mark on. This isn't one of the owner's agreed decisions.
+  the marked-default refusal holds from the mark on. This isn't one of the owner's agreed decisions.
 
 ### Upgrade notes
 
@@ -180,7 +180,7 @@ IAM statements and variables are given only with `-c engineeringWorkspace`.
 - After the cut-over, an admin's `DELETE /agents/engineering/connections/<id>` of a copied connection, or the removal
   of a copied App, deletes the parameters its `default` original shares (`engineering/connectors/connections.py`
   `remove`, `github_apps.py`; this predates part 4).
-- **M4's discard** (7.510.00) runs only before any mark, on a `migrating` default, through `request_discard` (not
+- **M4's discard** (voc-mp-j's, not landed yet) runs only before any mark, on a `migrating` default, through `request_discard` (not
   the delete route), and is refused once a mark exists. Through default's hard delete it reaches
   default's engineering copies only with both settings set: without `-c engineeringWorkspace` the job is told none of
   the engineering handles and every engineering copy (`WS#<id>#…`, `ws/<id>/…`, `CONNECTIONS#<id>…`) stays behind.
@@ -189,7 +189,7 @@ IAM statements and variables are given only with `-c engineeringWorkspace`.
   long as it is deployed: a follow-up below.
 - An export that a release from 7.424.00 until 7.509.00 handed over inside or after `engineering_objects` fails once
   with "Start a new export".
-- **No cut-over (no mark) on a deployment without 7.511.00's refusal**: 7.511.00 must land before any release that
+- **No cut-over (no mark) on a deployment without the marked-default refusal**: it (M4's, voc-mp-j's, not landed yet) must land before any release that
   lets `run --apply` write a mark.
 
 ### Tests
@@ -275,16 +275,16 @@ IAM statements and variables are given only with `-c engineeringWorkspace`.
   refused, not left (today nothing stops them while both settings are set: the upgrade notes).
 - **From M3-4's mark on, default's hard delete must be refused until M4's cleanup ends**: the cleanup deletes an old
   key of the deployment only once it is verified against default's copy, so deleting default first would leave the
-  deployment's old keys, the `default` engineering originals among them, for good. **7.511.00 (voc-mp-j) builds that
+  deployment's old keys, the `default` engineering originals among them, for good. **the marked-default refusal (M4's, voc-mp-j's, not landed yet) builds that
   refusal** (`shared/workspace_deletes.py` `refuse_marked_default`, in the request and the resume). Until it lands
   nothing refuses it, but no mark is written yet: 7.476.00's writer writes one only after M3-3b's verify and with
   M3-5's opening, and neither is built. M4's cleanup may delete `CONNECTIONS#default`'s original rows but never the
   parameters they name, which default's copies name too.
 - **An M3-5 precondition, defensive: refuse to lift the freeze while default's META isn't `active` or default has an
   unfinished delete job.** Nothing on the delete job's path reads the mark, but with 7.476.00's writer (a mark only
-  on a `migrating` META) and 7.511.00's refusal no such delete can be requested.
-- The web app's message for 7.511.00's refusal: `frontend/src/workspace/workspaceRefusals.ts` `DELETE_REFUSALS` has
-  no row for it (7.511.00's).
+  on a `migrating` META) and the marked-default refusal no such delete can be requested.
+- The web app's message for the marked-default refusal: `frontend/src/workspace/workspaceRefusals.ts` `DELETE_REFUSALS` has
+  no row for it (the marked-default refusal's).
 - The delete role's deferred keys-only reads could go to origin's managed reads policy (`WorkspaceDeleteReads`,
   `query`) too, instead of last in the inline policy.
 - Cited ids containing `#` aren't dropped before the tombstone lookup yet, so one could match another scope's
