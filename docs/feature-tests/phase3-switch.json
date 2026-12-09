@@ -103976,6 +103976,160 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.486.00",
+      "aliases": [
+        "7.486.0"
+      ],
+      "title": "3h-M3, slice M3-3b, part 3b-3a: M3's delta expires import_runs' copies whose source expired on its ttl, a run's summary only with its detail.",
+      "source": {
+        "changelog": "7.486.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_an_import_run_with_its_ttl_expires_and_one_without_stops",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b57c968bc9da2247bd6e7d89025cae8c74512d1e7ee8bac0f3aa57e52e15bcdb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_an_import_runs_summary_expires_with_its_detail",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b57c968bc9da2247bd6e7d89025cae8c74512d1e7ee8bac0f3aa57e52e15bcdb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_summary_whose_detail_is_still_in_the_deployment_waits_and_keeps_both",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b57c968bc9da2247bd6e7d89025cae8c74512d1e7ee8bac0f3aa57e52e15bcdb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_summary_with_no_detail_in_default_and_a_detail_alone_each_expire",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b57c968bc9da2247bd6e7d89025cae8c74512d1e7ee8bac0f3aa57e52e15bcdb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_detail_changed_between_its_read_and_its_delete_stops_the_family_and_is_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b57c968bc9da2247bd6e7d89025cae8c74512d1e7ee8bac0f3aa57e52e15bcdb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_summary_names_its_runs_detail_and_no_other_row_does",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b57c968bc9da2247bd6e7d89025cae8c74512d1e7ee8bac0f3aa57e52e15bcdb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_detail_whose_ttl_has_passed_goes_with_its_summary_while_its_source_lingers",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7486f076cf675086fc6b0a6a5c53edcf72dbb1d36250dbdf4ba589fb293f6489",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7486f076cf675086fc6b0a6a5c53edcf72dbb1d36250dbdf4ba589fb293f6489",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_detail_on_a_page_of_its_own_expires_once_whichever_the_walk_meets_first[detail-first]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7486f076cf675086fc6b0a6a5c53edcf72dbb1d36250dbdf4ba589fb293f6489",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_redone_page_counts_its_waiting_summary_once",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7486f076cf675086fc6b0a6a5c53edcf72dbb1d36250dbdf4ba589fb293f6489",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_row_at_the_details_key_that_is_not_the_migrations_copy_stops_the_family",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7486f076cf675086fc6b0a6a5c53edcf72dbb1d36250dbdf4ba589fb293f6489",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_ttl_that_is_no_epoch_is_never_taken_for_passed[not-a-number]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7486f076cf675086fc6b0a6a5c53edcf72dbb1d36250dbdf4ba589fb293f6489",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_ttl_passes_at_its_own_second_and_not_before",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb2b21340bc6ba9f4ec6da455e9cd3a5730e0aebd19c3923740d04902c2425cf",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M3's delta-gone step, an operator's migration script run by hand from a checkout under the cut-over's freeze: no page runs it and no route changes; it expires default's copies of import runs whose source expired on its ttl, which the import-history routes stop listing as they stopped listing the source. Its unit tests run the step against moto through the store's real wiring.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

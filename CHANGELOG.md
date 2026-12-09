@@ -18,6 +18,78 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.486.00] - 2026-12-09
+
+3h-M3, slice M3-3b, part 3b-3a: M3's delta expires `import_runs`' copies whose source expired on its ttl, a run's
+summary only with its detail. Until now a gone import run refused `delta_not_built`.
+
+### Added
+
+- **`import_runs` applied** (`scripts/workspaces/migrate_copy.py` `GONE_APPLIED`): a legacy import run's rows carry
+  the 90-day `ttl` they were written with (shared/import_runs.py), so a gone source is its expiry; the copy expires
+  too, counted `expired`, with no tombstone (an expiry, as `circuits` and `web_review_methods` since 7.466.00).
+- **A summary only with its detail** (`run_detail_of`, `_with_detail_first`): a run's summary row (`IMPORT_RUN` /
+  `{started_at}#{run_id}`) is how default's hard delete and export find its detail (`IMPORT_RUN#{run_id}` / `RUN`), so
+  before a summary's copy goes, its detail's copy in default goes first once the detail's own source is gone, or its
+  `ttl` has passed (`_ttl_passed`: the run's two rows share their ttl, so a detail past it is the same expiry, its
+  source's row only not swept yet). Only the migration's copy as read: a row at the detail's key that is not the
+  migration's copy, or one changed between its read and its delete, stops the family (`family_differs`). The detail's
+  expiry is counted once on its page however the walk meets it, and noted at once, so a stop before the summary's
+  delete keeps it. A summary whose detail is still live in the deployment is left as it is, counted `waiting`
+  (`detail_waiting`) with its page's end (so a redone page counts it once), in the report and the run record
+  (`RUN_FIELDS` gains `waiting`); its own ttl removes it from default as it removes the source.
+- A run with no ttl whose source is gone still stops M3 (`import_runs#no_ttl`, 7.466.00): no expiry explains it.
+
+### Changed
+
+- 7.466.00's `test_an_import_run_with_its_ttl_waits_for_its_part_and_one_without_stops` becomes
+  `test_an_import_run_with_its_ttl_expires_and_one_without_stops`: the ttl'd run now expires, the one with no ttl still
+  stops. Its old registry node collects no test. The applied families' test names `import_runs`.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`, against moto through the store's real wiring: a ttl'd run
+  expiring and one with no ttl stopping; a summary expiring with its detail, counted twice and no more, the detail on
+  a page of its own whichever the walk meets first; a summary whose detail's source is still there waiting, both
+  kept, the run record keeping `waiting`, a redone page counting it once; a detail past its ttl going with its summary
+  while its source lingers; a stop between the detail's delete and the summary's keeping the detail's count; a summary
+  with no detail in default and a detail alone each expiring; a detail changed between its read and its delete, and a
+  row at the detail's key that is not the migration's copy, each stopping the family; a ttl that is no epoch (a
+  text, null, none) never taken for passed, and one passing at its own second, as the history's readers take a row
+  for gone; the summary naming its run's detail and no other row doing so. The waiting tests give the detail a
+  live ttl, as a real one has.
+
+  Each rule broken in a scratch copy turned a test red (20 breaks): `import_runs` not applied, any row taken for a
+  summary, an empty run id, the detail's liveness not checked, a refused detail delete not stopping, the detail looked
+  for outside default's prefix, a detail counted twice, a detail expired uncounted, a waiting summary taken anyway,
+  `waiting` not reported, not recorded, the detail's sort key, the detail's count not noted at once, a passed ttl not
+  taken, nor compared (any ttl taken, or the boundary second missed), a row not the migration's taken, a ttl that is
+  no epoch failing, `waiting` counted per item.
+
+### Upgrade notes
+
+- None: M3 runs by hand from a checkout, and its `run --apply` refuses until M3-2's 503s exist. Nothing is deployed.
+
+### Open questions and follow-ups
+
+- **3b-3's next parts:** `memory` (an import row names its page's copy), the forms (a pin form's row lists its pins),
+  the registered families (`projects`, `docshares`, `library`) and those with row objects (`company_personas`); and
+  voc-mp-b's items for M3's owner (the participants' tokens stamped with `workspace_id`, an ask deleted since M2).
+
+### Tenet check
+
+- **Data first (tenet 1) and D1:** a copy goes only when its source is gone (or, for a detail, its shared ttl has
+  passed) and it is the migration's copy as read; this step never takes a summary before its detail (default's own
+  ttl sweep, which removes both copies on their ttl as it removes the sources, keeps no such order, nor did it before).
+- **D2's audit trail:** import history is kept for good; a legacy run written with a 90-day ttl is the one exception,
+  set by an earlier release, and the migration only mirrors that expiry in default, adding no tombstone.
+- **D5:** these rows expire on their ttl in the deployment; default's copies now expire with them, the summary never
+  leaving a detail its hard delete and export could not find.
+- **D4:** the apply counts what expired and what waits, in the report and the run record.
+- **Scale:** per gone summary, one read of its detail's copy and, when there, at most one source read (none once the
+  detail's ttl has passed), one conditional delete and one read again after a refused one. Once per freeze.
+- **What it is not:** 3b-3's other families; any change to M2's copy of import runs or to the deployment's ttl.
+
 ## [7.485.01] - 2026-12-09
 
 Option C part 2's settle, as the carry's review of 7.478.00 asked (voc-lead's 23:03): a delete's record names its
@@ -137,7 +209,7 @@ record that cannot be told stops the run by name, with its deadline, instead of 
   - a marker the same run's walk named on another record of the key, which is now `unresolved` rather than told.
 - **What it is not:** no change to what falls due, the opening checks or the walk.
 
-## [7.485.00] - 2026-12-08
+## [7.485.00] - 2026-12-09
 
 Tests and records for 7.477.00 and 7.478.00 (option C's parts 1 and 2), as voc-eval2's pre-judge of 7.477.00 asked: the
 stamp's stop test pinned case by case, and both items' e2e layer proposed as having no user flow. No behaviour changes
@@ -168,7 +240,7 @@ stamp's stop test pinned case by case, and both items' e2e layer proposed as hav
 - **Trust (tenet 1, D4):** no behaviour change; each of the stop's three cases now counts on its own.
 - **What it is not:** no change to the stamp, the copy, the expiry command or their docs.
 
-## [7.484.00] - 2026-12-08
+## [7.484.00] - 2026-12-09
 
 3g3-r2d: the six follow-ups the carries of 7.470.00 to 7.472.00 (3g3-r2a, r2b and r2c) deferred to their author.
 With the engineering scope set (default's id after the cut-over) only; without it nothing changes.

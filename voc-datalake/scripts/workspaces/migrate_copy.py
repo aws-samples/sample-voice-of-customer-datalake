@@ -551,7 +551,7 @@ MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
-                     'tokens', 'copied', 'gone', 'read', 'expired', 'deleted')
+                     'tokens', 'copied', 'gone', 'read', 'expired', 'deleted', 'waiting')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
@@ -2674,11 +2674,12 @@ GONE_EXPIRE: Final = 'expire'
 #: (``chat_handler.delete_conversation``), each copy with its tombstone and its listing row once the partition it lists
 #: is empty in default (part 3b-2). Not ``agents`` nor ``agent_runs``: the deployment never deletes one (an agent
 #: and a workflow are archived, ``agents_handler.archive_agent``), so a gone one is no owner's delete; refused
-#: ``delta_not_built`` until voc-lead places them. Every other ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own
-#: part: the forms (a pin form's row is how default's hard delete finds its ``PINS#`` partition), ``import_runs`` (a
-#: run's summary row is how the hard delete and the export find its detail partition), ``memory`` (an import row
-#: names its page's copy), the listing families, the registered ones and those with row objects.
-GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations'})
+#: ``delta_not_built`` until voc-lead places them. ``import_runs`` (3b-3): a run's summary row is how the hard delete and
+#: the export find its detail partition, so a summary expires only with its detail (``run_detail_of``). Every other
+#: ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own part: the forms (a pin form's row is how
+#: default's hard delete finds its ``PINS#`` partition), ``memory`` (an import row names its page's copy), the listing
+#: families, the registered ones and those with row objects.
+GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs'})
 #: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
 #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
 EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
@@ -2901,6 +2902,57 @@ def gone_tombstone(ws: str, family: str, source: Mapping[str, Any], key: bytes,
             'holder': holder, 'release': release, 'at': at, 'reason': TOMBSTONE_REASON, 'state': TOMBSTONE_PENDING}
 
 
+#: An import run's two rows (shared/import_runs.py): its summary at ``IMPORT_RUN`` / ``{started_at}#{run_id}`` and its
+#: detail at ``IMPORT_RUN#{run_id}`` / ``RUN``.
+IMPORT_RUN_SUMMARY_PK: Final = 'IMPORT_RUN'
+IMPORT_RUN_DETAIL_SK: Final = 'RUN'
+#: A gone summary whose run's detail is still live in the deployment: left, counted; its own ttl removes it from
+#: default as it does from the deployment. The run's two rows share their ttl, so once the summary's source is swept
+#: its detail's ttl has passed too: this is a guard for a detail that does not match (a later ttl, or none). A detail
+#: met alone while its source is live is simply not gone (``gone_apply_page`` skips it); its summary takes it later.
+DETAIL_WAITING: Final = 'detail_waiting'
+
+
+def run_detail_of(source: Mapping[str, Any]) -> dict[str, str] | None:
+    """The source key of an import run's detail row, from its summary row's source key; None for any other row."""
+    if source.get('pk') != IMPORT_RUN_SUMMARY_PK:
+        return None
+    run_id = str(source.get('sk', '')).rpartition('#')[2]
+    return {'pk': f'{IMPORT_RUN_SUMMARY_PK}#{run_id}', 'sk': IMPORT_RUN_DETAIL_SK} if run_id else None
+
+
+def _with_detail_first(store: Store, ws: str, table: str, copy: Mapping[str, Any],
+                       at: str) -> tuple[str, str] | bool:
+    """For an import run's summary copy, its detail first (the summary is how default's hard delete and export find
+    the detail): its copy in default, when there, expired too once its source is gone or its ``ttl`` has passed by
+    ``at`` (the sweep's lag: the run's two rows share their ttl, so a passed one is the same expiry; the migration's copy
+    read; one changed since stops the family). The expired detail copy's key, or True, when the summary may go; False
+    when its detail is still live in the deployment (``DETAIL_WAITING``). Any other copy: True."""
+    detail = run_detail_of(copy[copier.MIGRATED_FROM])
+    if detail is None:
+        return True
+    key = {**detail, 'pk': copier.default_prefix(ws) + detail['pk']}
+    there = store.read_copy(table, key)
+    if there is None:
+        return True
+    if copier.MIGRATED_AT not in there or there.get(copier.MIGRATED_FROM) != detail:
+        raise copier.FamilyDiffers('import_runs')  # a row at the detail's key that is not the migration's copy of it
+    if not _ttl_passed(there, at) and store.source_exists(table, detail):
+        return False
+    if not store.delete_copy(table, there) and store.read_copy(table, there) is not None:
+        raise copier.FamilyDiffers('import_runs')
+    return key['pk'], key['sk']
+
+
+def _ttl_passed(item: Mapping[str, Any], at: str) -> bool:
+    """Whether ``item``'s ``ttl`` (epoch seconds) is at or before ``at`` (an ISO time): DynamoDB's sweep will remove it,
+    and readers already take it for gone. No ttl: never."""
+    try:
+        return int(item['ttl']) <= datetime.fromisoformat(at).timestamp()
+    except (KeyError, TypeError, ValueError):  # no ttl, or one that is no epoch: never taken for passed
+        return False
+
+
 def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[str, Any]], counts: dict[str, int],
                     held: Callable[[], None], noted: Callable[[], None], run: tuple[str, str, str, bytes]) -> None:
     """Each of a page's copies in a family whose apply is built whose source is still gone (read again): the hold
@@ -2909,11 +2961,23 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
     deleted; one still there and changed is copier.FamilyDiffers, its pending tombstone removed first); the tombstone
     confirmed; counted ``{family}#{deleted|expired}`` and noted at once (``noted``: the checkpoint); then for a listing
     family its listing row dropped once the partition it lists is empty in default (``_drop_listing``)."""
+    expired_with_summary: set[tuple[str, str]] = set()  # an import run's detail its summary took on this page
+    waiting = 0
     for copy in items:
         family = gone_family(table, copy)
+        if (str(copy.get('pk')), str(copy.get('sk'))) in expired_with_summary:
+            continue
         if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
             continue
         held()
+        detail = _with_detail_first(store, ws, table, copy, run[2]) if family == 'import_runs' else True
+        if detail is False:
+            waiting += 1  # counted with the page's end, so a redone page never counts it twice
+            continue
+        if isinstance(detail, tuple):  # expired with its summary: counted once, never again on this page
+            expired_with_summary.add(detail)
+            counts[f'{family}#{EXPIRED}'] = counts.get(f'{family}#{EXPIRED}', 0) + 1
+            noted()  # at once: a stop before the summary's delete keeps the detail's count
         expired = GONE_POLICY[family] == GONE_EXPIRE
         holder, release, at, key = run
         tombstone = None if expired else gone_tombstone(ws, family, copy[copier.MIGRATED_FROM], key,
@@ -2931,6 +2995,9 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
         noted()
         if family in copier.LISTING_FAMILIES:
             _drop_listing(store, ws, table, family, copy)
+    if waiting:  # the page's waiting summaries, into the counts the page's end checkpoints
+        counted = f'import_runs#{DETAIL_WAITING}'
+        counts[counted] = counts.get(counted, 0) + waiting
 
 
 def _drop_listing(store: Store, ws: str, table: str, family: str, copy: Mapping[str, Any]) -> None:
@@ -2992,7 +3059,8 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
         # because the freeze keeps a gone source from coming back between two runs of the apply.
         store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
     return report(m1.READY, outcome=APPLIED, workspace_id=ws, read=read, pages=pages,
-                  expired=_applied(counts, EXPIRED), deleted=_applied(counts, DELETED), **lock.shown())
+                  expired=_applied(counts, EXPIRED), deleted=_applied(counts, DELETED),
+                  **({'waiting': waiting} if (waiting := _applied(counts, DETAIL_WAITING)) else {}), **lock.shown())
 
 
 #: Each step's run, by its name on the command line.

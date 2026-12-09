@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from datetime import datetime
 from typing import Any, Final
 
 import pytest
@@ -312,20 +313,226 @@ def test_a_copy_whose_source_goes_by_design_expires(script, deployment, key):
     assert not tombstones
 
 
-def test_an_import_run_with_its_ttl_waits_for_its_part_and_one_without_stops(script, deployment):
-    """A legacy run expired on its ttl: its copy waits for 3b-2 (its summary row is how the delete and the export find
-    its detail partition), refused ``delta_not_built``; one with no ttl gone is no expiry: M3 stops. Both kept."""
+def test_an_import_run_with_its_ttl_expires_and_one_without_stops(script, deployment):
+    """A legacy run expired on its ttl: its copy expires too (3b-3); one with no ttl gone is no expiry: M3 stops, both
+    the ttl'd one (already expired by the first freeze) and that one kept as they are."""
     _gone_copy(deployment, IMPORT_RUN, ttl=1700000000)
     report = _run(script, deployment.store)
-    assert (report.get('reason'), report.get('gone')) == ('delta_not_built', {'import_runs': 1})
+    assert (report['status'], report.get('outcome'), report['expired']) == ('ready', 'applied', {'import_runs': 1})
+    assert not _held(deployment, IMPORT_RUN)
 
     second = {'pk': 'IMPORT_RUN#s1', 'sk': 'RUN#2'}
     _gone_copy(deployment, second)
     report = _run(script, deployment.store, delta='frz-2')
-    assert (report.get('reason'), report.get('gone')) == ('delta_source_gone', {'import_runs': 1,
-                                                                               'import_runs#no_ttl': 1})
-    assert _held(deployment, IMPORT_RUN)
+    assert (report.get('reason'), report.get('gone')) == ('delta_source_gone', {'import_runs#no_ttl': 1})
     assert _held(deployment, second)
+
+
+SUMMARY: Final = {'pk': 'IMPORT_RUN', 'sk': '2026-01-05T10:00:00+00:00#run_a1'}
+DETAIL: Final = {'pk': 'IMPORT_RUN#run_a1', 'sk': 'RUN'}
+#: A ttl far after any run's time: a row still live.
+LATER_TTL: Final = 4102444800
+
+
+def _set_ttl(deployment, key: dict[str, str], ttl: int) -> None:
+    """``key``'s copy in default given ``ttl``."""
+    deployment.aggregates.update_item(Key=dict(zip(('pk', 'sk'), _copy_key(deployment, key), strict=True)),
+                                      UpdateExpression='SET #t = :t', ExpressionAttributeNames={'#t': 'ttl'},
+                                      ExpressionAttributeValues={':t': ttl})
+
+
+def test_an_import_runs_summary_expires_with_its_detail(script, deployment):
+    """The summary is how default's hard delete and export find the detail: both go, the detail first."""
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    _gone_copy(deployment, DETAIL, ttl=1700000000)
+
+    report = _run(script, deployment.store)
+
+    assert (report['status'], report['expired']) == ('ready', {'import_runs': 2})
+    assert (_held(deployment, SUMMARY), _held(deployment, DETAIL)) == (False, False)
+
+
+def test_a_summary_whose_detail_is_still_in_the_deployment_waits_and_keeps_both(script, deployment):
+    """The ttl sweep took the summary's source, not the detail's yet: the summary is never removed before its detail
+    (an orphan the hard delete and the export could not find), counted ``waiting``; its own ttl removes it later."""
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    _with_copy(deployment, 'voc-aggregates', DETAIL)
+    _set_ttl(deployment, DETAIL, LATER_TTL)  # a live detail, as a real one: its 90 days not yet over
+
+    report = _run(script, deployment.store)
+
+    assert (report['status'], report['expired'], report['waiting']) == ('ready', {}, {'import_runs': 1})
+    assert (_held(deployment, SUMMARY), _held(deployment, DETAIL)) == (True, True)
+    run = next(row for key, row in rows_by_key(deployment.aggregates).items() if key[0] == 'MIGRATION#runs'
+               and row.get('step') == 'delta-gone' and row.get('outcome') == 'applied')
+    assert run['waiting'] == {'import_runs': 1}
+
+
+def test_a_detail_whose_ttl_has_passed_goes_with_its_summary_while_its_source_lingers(script, deployment):
+    """The sweep's lag: the run's two rows share their ttl, so a detail past it is the same expiry, its source's row
+    not swept yet; both go, nothing waits."""
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    _with_copy(deployment, 'voc-aggregates', DETAIL)
+    _set_ttl(deployment, DETAIL, 1700000000)
+
+    report = _run(script, deployment.store)
+
+    assert (report['expired'], 'waiting' in report) == ({'import_runs': 2}, False)
+    assert (_held(deployment, SUMMARY), _held(deployment, DETAIL)) == (False, False)
+
+
+def test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count(script, deployment):
+    """The detail's expiry is noted at once: a fault on the summary's delete, then the rerun, counts both."""
+    from botocore.exceptions import ClientError
+
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    _gone_copy(deployment, DETAIL, ttl=1700000000)
+    real = deployment.store.delete_copy
+    summary_pk, _sk = _copy_key(deployment, SUMMARY)
+
+    def faults_on_the_summary(table: str, copy: Any) -> Any:
+        if copy['pk'] == summary_pk:
+            raise ClientError({'Error': {'Code': 'InternalServerError', 'Message': 'x'}}, 'DeleteItem')
+        return real(table, copy)
+
+    stopped = _run(script, dataclasses.replace(deployment.store, delete_copy=faults_on_the_summary))
+    report = _run(script, deployment.store)
+
+    assert (stopped['status'], report['expired']) == ('error', {'import_runs': 2})
+    assert (_held(deployment, SUMMARY), _held(deployment, DETAIL)) == (False, False)
+
+
+def test_a_summary_with_no_detail_in_default_and_a_detail_alone_each_expire(script, deployment):
+    other = {'pk': 'IMPORT_RUN#run_b2', 'sk': 'RUN'}
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    _gone_copy(deployment, other, ttl=1700000000)
+
+    report = _run(script, deployment.store)
+
+    assert report['expired'] == {'import_runs': 2}
+    assert (_held(deployment, SUMMARY), _held(deployment, other)) == (False, False)
+
+
+def test_a_detail_changed_between_its_read_and_its_delete_stops_the_family_and_is_kept(script, deployment):
+    """The detail expired through its summary only while it is the migration's copy read: one changed in between (the
+    read answering marks the copy no longer holds) fails the delete's condition and stops the family."""
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    _gone_copy(deployment, DETAIL, ttl=1700000000)
+    detail_pk, _sk = _copy_key(deployment, DETAIL)
+    real = deployment.store.read_copy
+
+    def stale(table: str, key: Any) -> Any:
+        found = real(table, key)
+        if found is not None and found['pk'] == detail_pk:
+            return {**found, 'migrated_at': '2000-01-01T00:00:00+00:00'}
+        return found
+
+    report = _run(script, dataclasses.replace(deployment.store, read_copy=stale))
+
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs',
+                                                                             'import_runs')
+    assert (_held(deployment, SUMMARY), _held(deployment, DETAIL)) == (True, True)
+
+
+def _in_order(deployment, keys: list[dict[str, str]]) -> Any:
+    """``scan_default`` answering voc-aggregates' copies of ``keys`` one a page, in that order (moto's own order is
+    its own); every other table as it is."""
+    real = deployment.store.scan_default
+    wanted = [_copy_key(deployment, key) for key in keys]
+
+    def scan(table: str, ws: str, cursor: Any) -> Any:
+        if table != 'voc-aggregates':
+            return real(table, ws, cursor)
+        index = int((cursor or {}).get('i', 0))
+        rows = rows_by_key(deployment.aggregates)
+        while index < len(wanted) and wanted[index] not in rows:
+            index += 1
+        if index >= len(wanted):
+            return [], None
+        return [rows[wanted[index]]], ({'i': str(index + 1)} if index + 1 < len(wanted) else None)
+
+    return scan
+
+
+@pytest.mark.parametrize('detail_first', [False, True], ids=['summary-first', 'detail-first'])
+def test_the_detail_on_a_page_of_its_own_expires_once_whichever_the_walk_meets_first(script, deployment,
+                                                                                     detail_first):
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    _gone_copy(deployment, DETAIL, ttl=1700000000)
+    order = [DETAIL, SUMMARY] if detail_first else [SUMMARY, DETAIL]
+
+    report = _run(script, dataclasses.replace(deployment.store, scan_default=_in_order(deployment, order)))
+
+    assert report['expired'] == {'import_runs': 2}
+    assert (_held(deployment, SUMMARY), _held(deployment, DETAIL)) == (False, False)
+
+
+def test_a_redone_page_counts_its_waiting_summary_once(script, deployment):
+    """A stop after the waiting summary, then the rerun: ``waiting`` is the page's, counted at its end, once."""
+    from botocore.exceptions import ClientError
+
+    passing = {'pk': 'IMPORT_RUN#run_b2', 'sk': 'RUN'}  # its delete checkpoints the page's counts mid-page
+    other = {'pk': 'IMPORT_RUN#run_c3', 'sk': 'RUN'}
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    _with_copy(deployment, 'voc-aggregates', DETAIL)
+    _set_ttl(deployment, DETAIL, LATER_TTL)
+    _gone_copy(deployment, passing, ttl=1700000000)
+    _gone_copy(deployment, other, ttl=1700000000)
+    order = _in_order(deployment, [SUMMARY, passing, other])
+    real = deployment.store.delete_copy
+    other_pk, _sk = _copy_key(deployment, other)
+    calls: list[int] = []
+
+    def faults_once(table: str, copy: Any) -> Any:
+        if copy['pk'] == other_pk and not calls:
+            calls.append(1)
+            raise ClientError({'Error': {'Code': 'InternalServerError', 'Message': 'x'}}, 'DeleteItem')
+        return real(table, copy)
+
+    def one_page(table: str, ws: str, cursor: Any) -> Any:
+        if table != 'voc-aggregates':
+            return order(table, ws, cursor)
+        rows: list[Any] = []
+        for index in range(3):
+            found, _next = order(table, ws, {'i': str(index)})
+            rows.extend(row for row in found if row not in rows)
+        return rows, None
+
+    store = dataclasses.replace(deployment.store, scan_default=one_page, delete_copy=faults_once)
+    stopped = _run(script, store)
+    report = _run(script, store)
+
+    assert (stopped['status'], report['waiting'], report['expired']) == ('error', {'import_runs': 1},
+                                                                         {'import_runs': 2})
+
+
+def test_a_row_at_the_details_key_that_is_not_the_migrations_copy_stops_the_family(script, deployment):
+    _gone_copy(deployment, SUMMARY, ttl=1700000000)
+    deployment.aggregates.put_item(Item={'pk': f'WS#{deployment.ws}#{DETAIL["pk"]}', 'sk': 'RUN', 'own': True})
+
+    report = _run(script, deployment.store)
+
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs',
+                                                                             'import_runs')
+    assert _held(deployment, SUMMARY)
+
+
+@pytest.mark.parametrize('item', [{'ttl': 'soon'}, {'ttl': None}, {}], ids=['not-a-number', 'null', 'absent'])
+def test_a_ttl_that_is_no_epoch_is_never_taken_for_passed(script, item):
+    assert script._ttl_passed(item, '2026-12-08T00:00:00+00:00') is False
+
+
+def test_a_ttl_passes_at_its_own_second_and_not_before(script):
+    """As the import history's readers take a row for gone (shared/import_runs.py: live while ``ttl > now``)."""
+    at = '2026-12-08T00:00:00+00:00'
+    epoch = int(datetime.fromisoformat(at).timestamp())
+    assert (script._ttl_passed({'ttl': epoch}, at), script._ttl_passed({'ttl': epoch + 1}, at)) == (True, False)
+
+
+def test_a_summary_names_its_runs_detail_and_no_other_row_does(script):
+    assert script.run_detail_of(SUMMARY) == DETAIL
+    assert script.run_detail_of(DETAIL) is None
+    assert script.run_detail_of({'pk': 'IMPORT_RUN', 'sk': 'no-run-id#'}) is None
 
 
 @pytest.mark.parametrize(('table', 'key', 'reason'), [
@@ -448,7 +655,7 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
                                                  'scraper_runs', 'engineering', 'feedback_forms')} == {
         'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
-    assert {'circuits', 'web_review_methods', 'conversations'} == script.GONE_APPLIED
+    assert {'circuits', 'web_review_methods', 'conversations', 'import_runs'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 
