@@ -101015,6 +101015,18 @@
               "docs/test-verdicts/7.478.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_completed_apply_settles_an_open_record_under_its_own_hold",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a03f7f657099f571077a526fbe9e67decc6faa03b2a2970812432d73a76d4aa",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_completed_apply_settles_the_records_a_stop_left_pending_as_not_current"
         }
       ],
       "e2e": [],
@@ -103620,6 +103632,350 @@
         "reviewed_at": null
       },
       "uncertain": "a patch release that names no fix"
+    },
+    {
+      "id": "7.485.01",
+      "aliases": [
+        "7.485.1"
+      ],
+      "title": "Option C part 2's settle, as the carry's review of 7.478.00 asked (voc-lead's 23:03): a delete's record names its marker, so a later run can take it off an upload it hid; a record a stop left open is…",
+      "source": {
+        "changelog": "7.485.01",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_record_names_the_marker_as_soon_as_the_delete_answers_and_keeps_it",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b913990642227649ad2de53796fd2f606773a5a43e57bb77a7c1d16b8485b9c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_open_records_keys_are_found_by_keyed_digest_over_pages",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_marker_over_the_version_read_confirms_the_delete",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b913990642227649ad2de53796fd2f606773a5a43e57bb77a7c1d16b8485b9c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_records_own_marker_over_a_later_upload_is_taken_off",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b913990642227649ad2de53796fd2f606773a5a43e57bb77a7c1d16b8485b9c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_marker_the_record_does_not_name_over_a_later_upload_is_unresolved",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_key_with_nothing_hidden_settles_not_current",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b913990642227649ad2de53796fd2f606773a5a43e57bb77a7c1d16b8485b9c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_version_read_still_current_is_left_open_as_still_current",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_taking_a_marker_off_brings_back_the_upload_it_hid",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b913990642227649ad2de53796fd2f606773a5a43e57bb77a7c1d16b8485b9c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_marker_outside_the_copies_or_with_no_version_is_never_taken_off[the-deployments]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b913990642227649ad2de53796fd2f606773a5a43e57bb77a7c1d16b8485b9c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_settles_write_is_its_own_with_the_deletes_kept_beside_it",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a03f7f657099f571077a526fbe9e67decc6faa03b2a2970812432d73a76d4aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_the_records_own_marker_over_an_upload_is_taken_off_before_the_settle",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a03f7f657099f571077a526fbe9e67decc6faa03b2a2970812432d73a76d4aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_record_that_cannot_be_told_is_left_open_and_the_run_refuses_naming_it",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "357b023bfd1757c43a5b9fe543168ac74fd1dba78c16b009e97131e9241f1b07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_settle_refused_because_the_record_changed_since_it_was_read_is_not_counted",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "357b023bfd1757c43a5b9fe543168ac74fd1dba78c16b009e97131e9241f1b07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_no_open_record_takes_no_hold_after_the_walk",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a03f7f657099f571077a526fbe9e67decc6faa03b2a2970812432d73a76d4aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_the_lock_held_or_an_erasure_waiting_at_the_settle_stops_it_by_name_settling_nothing[True-False-migration_lock]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a03f7f657099f571077a526fbe9e67decc6faa03b2a2970812432d73a76d4aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stop_after_the_marker_never_leaves_an_upload_hidden",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a03f7f657099f571077a526fbe9e67decc6faa03b2a2970812432d73a76d4aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_marker_the_record_does_not_name_is_left_with_the_record_open",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a03f7f657099f571077a526fbe9e67decc6faa03b2a2970812432d73a76d4aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_settle_is_written_only_over_the_record_as_it_was_read",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "357b023bfd1757c43a5b9fe543168ac74fd1dba78c16b009e97131e9241f1b07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_keys_listing_stops_at_its_page_cap",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_keys_history_is_its_own_entries_newest_first_over_pages",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_key_with_no_entry_left_has_no_history_and_one_outside_the_copies_is_never_read",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_records_own_marker_already_gone_from_over_a_later_upload_settles_changed_with_nothing_taken_off",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_version_read_gone_from_under_a_marker_over_an_older_one_is_unresolved",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_noncurrent_days_are_the_buckets_own",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b2d744d5495ac64fc9762101d904ab58f1ed32c367758da1f59a27388b1147",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_record_whose_delete_never_took_is_left_open_and_the_run_is_done",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "357b023bfd1757c43a5b9fe543168ac74fd1dba78c16b009e97131e9241f1b07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_the_records_are_read_again_under_the_hold_and_one_opened_since_the_listing_is_left",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "357b023bfd1757c43a5b9fe543168ac74fd1dba78c16b009e97131e9241f1b07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_keys_history_past_the_page_cap_is_unresolved_never_guessed",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "357b023bfd1757c43a5b9fe543168ac74fd1dba78c16b009e97131e9241f1b07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_keys_listing_past_the_page_cap_settles_nothing_and_names_the_open_records",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "23acdf46b1a8653167c563d633c10245e8d645eef8eff4c8f6a1b4d562197f5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_records_own_marker_under_another_latest_marker_settles_changed_with_nothing_taken_off",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6357a342c9da5bc9d4d7ca3625f33534ed3c84a8c4544fbf32535272f11c2eab",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_records_own_marker_with_no_data_left_under_it_confirms_the_delete",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6357a342c9da5bc9d4d7ca3625f33534ed3c84a8c4544fbf32535272f11c2eab",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_record_once_unresolved_is_stamped_once_and_keeps_its_stamp_when_settled",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "23acdf46b1a8653167c563d633c10245e8d645eef8eff4c8f6a1b4d562197f5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_open_records_deadline_is_none_when_its_time_does_not_read_as_one",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "23acdf46b1a8653167c563d633c10245e8d645eef8eff4c8f6a1b4d562197f5a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's command run by hand from a checkout after the cut-over (scripts/workspaces/expire_processed.py): the settle of the delete records a stop left open, under the migration lock, by each key's versions. No page runs it; the one route that lists default's processed copies (GET /s3-import/files?include_processed=true) is unchanged, and an upload a stop left under the command's own marker is listed again once settled. Its unit tests run the command's own store against moto end to end.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

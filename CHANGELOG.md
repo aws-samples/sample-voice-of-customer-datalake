@@ -18,6 +18,125 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.485.01] - 2026-12-09
+
+Option C part 2's settle, as the carry's review of 7.478.00 asked (voc-lead's 23:03): a delete's record names its
+marker, so a later run can take it off an upload it hid; a record a stop left open is settled under the migration lock
+by its key's versions as read under that hold, each settle a write of its own over the record as it was read; and a
+record that cannot be told stops the run by name, with its deadline, instead of being settled by a guess.
+
+### Fixed
+
+- `scripts/workspaces/migration_processed_expiry.py`:
+  - `expire` writes the record `marked`, naming the delete marker's version, as soon as the delete answers, and keeps
+    it in the outcome's record; the marker taken off an upload that landed since goes through `remove_marker` (by its
+    version: never a version of data, default's copies only, never an empty or `null` version).
+  - Before, a stop between the marker and the newest-version check left an upload that landed in between under the
+    marker: the walk cannot list that key (its latest entry is the marker), the settle called the record `not_current`,
+    and the upload aged out under the bucket's 7-day noncurrent rule.
+  - Now an upload under the record's own named marker is brought back by the next run's settle, if that run completes
+    within the 7 days (a `settle_more_pages` run names each open record and its deadline, for a rerun with more pages).
+    One window is left, and S3 cannot close it, since it names a marker only once it is made: a stop between the
+    delete's answer and the `marked` write leaves the record `pending` with the marker unnamed. That record is
+    `unresolved` (below), and the run says so.
+  - `key_names` finds the open records' keys by keyed digest in a listing of the copies' versions and markers, capped
+    at `--max-pages`. `history` reads one key's entries newest first and stops at the first longer key the key
+    prefixes. `settled` is the rule, a pure function. `NONCURRENT_DAYS` is the bucket's 7, tested against the stack.
+- `scripts/workspaces/expire_processed.py`: a completed apply settles each record a stop left open (`pending` or
+  `marked`), no longer outside the migration lock. Before any hold (reads only), it reads the open records and finds
+  their keys. Past the cap, the run ends `settle_more_pages`: nothing settled, each open record named in
+  `open_records` with its `act_by`. Then, under one hold (an erasure that waits yielded to first; none taken when no
+  record is open), it reads the records again (one opened since the listing is the next run's) and each record's own
+  key's history now, and settles each:
+  - `deleted`: a marker is latest over the version read, the key's newest data; or the record's own marker is there
+    with no data left under it (the version read aged out under it);
+  - `changed`: a version written since the read is above it, and the record's own marker is latest over it (taken off
+    first: the upload stands again), already gone (taken off by a run that stopped before its settle), or under
+    another marker that is latest (taking it off would bring nothing back);
+  - `not_current`: nothing of the key's is hidden (the key gone, only others' markers, or another version current);
+  - `still_current`, left open: the version read is still current (nothing hidden; a walk's delete of it rewrites
+    the record);
+  - `unresolved`, left open, never guessed: a marker the record does not name over a later version (the window above,
+    or another's delete); the version read gone from under a marker over other versions (older or later: the history
+    cannot tell, and an older version is never brought back); or the key's history past `--max-pages`.
+
+  Each settle is a conditional write over the record as it was read (the same state and the same marker, or none),
+  so a write made since stands. It carries its own holder, release, time and why (`settle_reason`), the open state
+  it was read in (`settled_from`), and the delete's who, when and release beside them (`delete_holder`,
+  `delete_release`, `delete_at`). An `unresolved` record is stamped `unresolved_at` once, still open, and keeps the
+  stamp when a later run settles it: a `not_current` after its hidden upload aged out, or after it was put back by
+  hand, still says it was unresolved. The report's and the run record's `not_current` count becomes `settled`, by
+  state.
+
+  When any record is `unresolved`, the run refuses `settle_unresolved` (exit 1) once every other record is settled.
+  `unresolved_records` names each one in the report and the run record by its digest and version (no key), with
+  `act_by`: its delete's time plus the 7 noncurrent days (none when that time does not read as one). Within those
+  days the operator finds default's `processed/` keys whose latest entry is a delete marker over a later version, and
+  takes the marker off by hand if the upload is to stand. A command to do that by digest is a follow-up.
+
+### Tests
+
+- `lambda/shared/test/test_migration_processed_expiry.py`:
+  - the record names its marker and keeps it;
+  - the open records' keys found over pages, the listing's cap, a key's own history over pages (never paged through
+    a longer key's entries), a key with no entry and one outside the copies;
+  - `settled` rule by rule, among them the record's own marker already gone, under another latest marker, or with no
+    data left under it, and an older version never brought back;
+  - a marker taken off brings back the upload it hid, and one outside the copies or with no version is never taken off;
+  - the noncurrent days are the stack's.
+
+  The two delete tests' record sequences gain `marked`, and the two stack-days tests share a helper.
+- `lambda/shared/test/test_expire_processed.py`:
+  - with fakes: the keys listed before the hold and the settle under its own hold; its own write; the record's own
+    marker taken off before it; a record that cannot be told refusing the run by name with its deadline, stamped once
+    and keeping the stamp when settled; a deadline whose time does not read; one whose delete never took left open
+    with the run done; a settle refused because the record changed not counted; the records read again under the
+    hold; the listing's cap naming the open records, and a history's cap (`unresolved`); no hold when none is open;
+    the lock held or an erasure waiting at the settle stopping it by name;
+  - on moto, end to end: a stop after the marker never leaving an upload hidden; an unnamed marker left with its record
+    open and stamped, and the run refused; a settle written only over the record as it was read (its state and its
+    marker each).
+- Both modules' docstrings say what the settle does now.
+- 96 tests in the two files; 45 breaks, each red.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.485.01's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 32 tests registered for 7.485.01; 7.478.00's renamed settle test replaced;
+  7.485.01's e2e layer proposed `no-user-flow` (an operator's command no page runs); its kind `fix` proposed
+  (`docs/test-verdicts/7.485.01/decision.md`, `kind feature -> fix`). Each holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1):** an upload under the expiry's own named marker is brought back by a run that completes
+  within the 7 days. One it cannot attribute is never guessed: its run refuses by name with the day it may be gone by,
+  and its record keeps that it was unresolved. An older version is never brought back.
+- **D1:** taking a marker off restores a version and overwrites nothing. A settle replaces its record's row in place,
+  as every record's outcome has since 7.478.00: one contentless control row per delete, keyed by its digest and
+  version, whose state moves forward only (`pending`, `marked`, then the outcome). The row keeps the delete's who,
+  when and release, the state it was read in, and an `unresolved_at`, so the replaced state is never lost.
+- **D2 and D5:** the `processed/` copies are staging (the import bucket's 90-day retention, DATA-1), not Bronze. D5
+  holds through that retention, as in 7.478.00.
+- **D4 (full audit and lineage):** the record names the marker it made. Each settle names who settled it, when, on
+  which release, why, and the state it settled from. When a settle write fails after its marker came off, the next
+  run still reads `changed` (the record's own marker gone from over a later version).
+- **D8:** every listing, history and take-off is held to `ws/{d}/processed/`, default's copies only.
+- **Tenet 6:** resumable (conditional settles, open records left for the next run), and every stop by name
+  (`settle_more_pages`, `settle_unresolved`, each with the records it leaves).
+- **Tenet 7 and Scale:** an operator-run command, nothing always on. The versions listing runs only after a stop left
+  a record open, once per run, outside the hold and capped at `--max-pages` pages of 1,000 entries (LIST requests).
+  The open records are queried twice, once before the hold and once under it. Under the hold, each open record has one
+  history listing (its key only), at most one marker take-off and one conditional write, so the hold grows with the
+  open records (only stops leave them). No route, no hot key.
+- **Follow-ups for voc-lead:**
+  - a command to settle an `unresolved` record by digest;
+  - the hold's lock renewal (the page holds, as in 7.478.00, take the lock once);
+  - a marker the same run's walk named on another record of the key, which is now `unresolved` rather than told.
+- **What it is not:** no change to what falls due, the opening checks or the walk.
+
 ## [7.485.00] - 2026-12-08
 
 Tests and records for 7.477.00 and 7.478.00 (option C's parts 1 and 2), as voc-eval2's pre-judge of 7.477.00 asked: the

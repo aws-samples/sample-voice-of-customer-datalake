@@ -1,7 +1,8 @@
 """Option C part 2's logic (scripts/workspaces/migration_processed_expiry.py): default's processed copies judged by
 their stamp (``due``, ``waiting``, ``unstamped``, ``malformed``) and a due one deleted as the bucket's rule deletes (a
-delete marker, every version kept noncurrent), only while the version read is current, its record written before and
-confirmed after, removed when the delete fails. Against moto's S3; the runner is expire_processed.py's."""
+delete marker, every version kept noncurrent), only while the version read is current, its record written before,
+naming its marker once the delete answered and confirmed after, left open when the delete fails; an open record settled
+by its key's versions (``settled``). Against moto's S3; the runner is expire_processed.py's."""
 from __future__ import annotations
 
 import re
@@ -73,11 +74,16 @@ def _current(s3, key: str) -> bytes | None:
 
 # ── the date ─────────────────────────────────────────────────────────────────
 
-def test_the_rules_days_are_the_buckets_own(expiry):
+def _stack_days(name: str) -> int:
+    """A day count the ingestion stack's bucket rules are built from (lib/stacks/ingestion-stack.ts)."""
     stack = (repo_root() / 'lib' / 'stacks' / 'ingestion-stack.ts').read_text()
-    days = re.search(r'IMPORT_STAGED_EXPIRATION_DAYS = (\d+);', stack)
+    days = re.search(rf'{name} = (\d+);', stack)
     assert days is not None
-    assert int(days.group(1)) == expiry.EXPIRY_DAYS
+    return int(days.group(1))
+
+
+def test_the_rules_days_are_the_buckets_own(expiry):
+    assert _stack_days('IMPORT_STAGED_EXPIRATION_DAYS') == expiry.EXPIRY_DAYS
 
 
 @pytest.mark.parametrize(('stamp', 'due'), [
@@ -175,8 +181,19 @@ def test_a_due_copy_goes_under_a_delete_marker_its_record_before_and_after(expir
 
     outcome = expiry.expire(s3, BUCKET, WS, copy, lambda _copy, state: seen.append((state, _current(s3, key))))
 
-    assert (outcome, seen) == ('deleted', [('pending', b'x'), ('deleted', None)])
+    assert (outcome, seen) == ('deleted', [('pending', b'x'), ('marked', None), ('deleted', None)])
     assert _versions(s3, key) == ([b'x'], 1)
+
+
+def test_the_record_names_the_marker_as_soon_as_the_delete_answers_and_keeps_it(expiry, s3):
+    """So a stop after the delete leaves a record that can tell its own marker from any other (the runner's settle)."""
+    key = _put(s3, 'old.csv', OLD)
+    seen: list[tuple[str, str | None]] = []
+
+    expiry.expire(s3, BUCKET, WS, _judged(expiry, s3, key), lambda copy, state: seen.append((state, copy.marker)))
+
+    (marker,) = [entry['VersionId'] for entry in s3.list_object_versions(Bucket=BUCKET, Prefix=key)['DeleteMarkers']]
+    assert seen == [('pending', None), ('marked', marker), ('deleted', marker)]
 
 
 def test_no_older_version_comes_back_after_the_delete(expiry, s3):
@@ -250,8 +267,141 @@ def test_an_upload_landing_with_the_delete_is_never_hidden(expiry, s3):
     s3.delete_object = lands_first
     outcome = expiry.expire(s3, BUCKET, WS, copy, lambda _copy, state: records.append(state))
 
-    assert (outcome, records, _current(s3, key)) == ('changed', ['pending', 'changed'], b'landed')
+    assert (outcome, records, _current(s3, key)) == ('changed', ['pending', 'marked', 'changed'], b'landed')
     assert _versions(s3, key) == ([b'landed', b'x'], 0)
+
+
+# ── an open record's settle ──────────────────────────────────────────────────
+
+def _hidden_upload(s3, name: str = 'old.csv') -> tuple[str, str, str]:
+    """The state a stop right after the delete leaves when an upload landed first: the version read, then the upload,
+    then the marker over both. The key, the version read and the marker."""
+    key = _put(s3, name, OLD)
+    read = s3.head_object(Bucket=BUCKET, Key=key)['VersionId']
+    s3.put_object(Bucket=BUCKET, Key=key, Body=b'landed')
+    marker = s3.delete_object(Bucket=BUCKET, Key=key)['VersionId']
+    return key, read, marker
+
+
+def test_the_open_records_keys_are_found_by_keyed_digest_over_pages(expiry, s3):
+    """A key whose latest entry is a marker too (the walk's listing leaves it out), its entries split over pages."""
+    key, _read, _marker = _hidden_upload(s3)
+    other = _put(s3, 'other.csv', OLD)
+
+    found = expiry.key_names(s3, BUCKET, WS, lambda name: f'd-{name}', {f'd-{key}'}, max_pages=10, limit=1)
+
+    assert found == {f'd-{key}': key}
+    assert f'd-{other}' not in found
+
+
+def test_the_keys_listing_stops_at_its_page_cap(expiry, s3):
+    _hidden_upload(s3)
+
+    with pytest.raises(expiry.MorePages):
+        expiry.key_names(s3, BUCKET, WS, lambda name: name, set(), max_pages=1, limit=1)
+
+
+def test_a_keys_history_is_its_own_entries_newest_first_over_pages(expiry, s3):
+    """Its latest entry (a marker here), its versions of data newest first and its markers; a longer key that the key
+    is a prefix of never mixed in."""
+    key, read, marker = _hidden_upload(s3)
+    landed = s3.list_object_versions(Bucket=BUCKET, Prefix=key)['Versions'][0]['VersionId']
+    for body in (b'one', b'two', b'three'):  # the longer key's entries, listed after the key's: never paged through
+        s3.put_object(Bucket=BUCKET, Key=f'{key}.bak', Body=body)
+
+    found = expiry.history(s3, BUCKET, WS, key, max_pages=4, limit=1)
+
+    assert found == expiry.History(key, marker, True, (landed, read), frozenset({marker}))
+
+
+def test_a_key_with_no_entry_left_has_no_history_and_one_outside_the_copies_is_never_read(expiry, s3):
+    assert expiry.history(s3, BUCKET, WS, f'ws/{WS}/processed/reviews_a/gone.csv', max_pages=10) is None
+    with pytest.raises(expiry.objects.ObjectRefused):
+        expiry.history(s3, BUCKET, WS, 'processed/reviews_a/old.csv', max_pages=10)
+
+
+def _history(expiry, latest: str | None, is_marker: bool, versions: tuple[str, ...],
+             markers: frozenset[str] = frozenset({'m1'})) -> Any:
+    return expiry.History('k', latest, is_marker, versions, markers)
+
+
+def test_a_marker_over_the_version_read_confirms_the_delete(expiry):
+    assert expiry.settled('v1', None, _history(expiry, 'm1', True, ('v1',))) == ('deleted', False)
+
+
+def test_the_records_own_marker_over_a_later_upload_is_taken_off(expiry):
+    assert expiry.settled('v1', 'm1', _history(expiry, 'm1', True, ('v2', 'v1'))) == ('changed', True)
+
+
+def test_a_records_own_marker_already_gone_from_over_a_later_upload_settles_changed_with_nothing_taken_off(expiry):
+    """Taken off before (a run stopped between the take-off and its settle): the upload current again, or another's
+    marker over it now."""
+    assert expiry.settled('v1', 'm1', _history(expiry, 'v2', False, ('v2', 'v1'), frozenset())) == ('changed', False)
+    assert expiry.settled('v1', 'm1', _history(expiry, 'm2', True, ('v2', 'v1'), frozenset({'m2'}))) == (
+        'changed', False)
+
+
+def test_a_records_own_marker_under_another_latest_marker_settles_changed_with_nothing_taken_off(expiry):
+    """Another's marker is latest over a version written since: taking the record's own off would bring nothing back."""
+    assert expiry.settled('v1', 'm1', _history(expiry, 'm2', True, ('v2', 'v1'), frozenset({'m1', 'm2'}))) == (
+        'changed', False)
+
+
+def test_a_records_own_marker_with_no_data_left_under_it_confirms_the_delete(expiry):
+    """The version read aged out under the record's own marker (its 7 noncurrent days): the delete took."""
+    assert expiry.settled('v1', 'm1', _history(expiry, 'm1', True, ())) == ('deleted', False)
+
+
+def test_a_marker_the_record_does_not_name_over_a_later_upload_is_unresolved(expiry):
+    """A stop before the record named its marker, or another's delete: which, the history cannot tell."""
+    assert expiry.settled('v1', None, _history(expiry, 'm1', True, ('v2', 'v1'))) == ('unresolved', False)
+
+
+def test_the_version_read_gone_from_under_a_marker_over_an_older_one_is_unresolved(expiry):
+    """Never the marker taken off, even the record's own: what is under it may be older than the version read (which
+    the delete never brings back) or later; the history cannot tell which."""
+    assert expiry.settled('v1', 'm1', _history(expiry, 'm1', True, ('v0',))) == ('unresolved', False)
+    assert expiry.settled('v1', None, _history(expiry, 'm1', True, ('v0',))) == ('unresolved', False)
+
+
+def test_a_key_with_nothing_hidden_settles_not_current(expiry):
+    """The key gone, only markers left, or a version other than the one read current: nothing for the settle to undo."""
+    assert expiry.settled('v1', 'm1', None) == ('not_current', False)
+    assert expiry.settled('v1', 'm1', _history(expiry, 'm2', True, (), frozenset({'m2'}))) == ('not_current', False)
+    assert expiry.settled('v1', 'm1', _history(expiry, 'v2', False, ('v2', 'v1'))) == ('not_current', False)
+
+
+def test_the_version_read_still_current_is_left_open_as_still_current(expiry):
+    """Its delete never took, nothing is hidden: left open, counted apart from what cannot be told."""
+    assert expiry.settled('v1', None, _history(expiry, 'v1', False, ('v1',), frozenset())) == ('still_current', False)
+
+
+def test_the_noncurrent_days_are_the_buckets_own(expiry):
+    assert _stack_days('IMPORT_NONCURRENT_VERSION_DAYS') == expiry.NONCURRENT_DAYS
+
+
+def test_taking_a_marker_off_brings_back_the_upload_it_hid(expiry, s3):
+    key, _read, marker = _hidden_upload(s3)
+
+    expiry.remove_marker(s3, BUCKET, WS, key, marker)
+
+    assert (_current(s3, key), _versions(s3, key)) == (b'landed', ([b'landed', b'x'], 0))
+
+
+@pytest.mark.parametrize(('key', 'marker', 'reason'), [
+    ('processed/reviews_a/old.csv', 'm1', 'outside_the_copies'),
+    (f'ws/{WS}/processed/reviews_a/old.csv', '', 'copy_unversioned'),
+    (f'ws/{WS}/processed/reviews_a/old.csv', 'null', 'copy_unversioned'),
+], ids=['the-deployments', 'no-version', 'null-version'])
+def test_a_marker_outside_the_copies_or_with_no_version_is_never_taken_off(expiry, key, marker, reason):
+    class Untouched:
+        def delete_object(self, **_request: Any) -> None:
+            raise AssertionError('no delete')
+
+    with pytest.raises(expiry.objects.ObjectRefused) as refused:
+        expiry.remove_marker(Untouched(), BUCKET, WS, key, marker)
+
+    assert refused.value.reason == reason
 
 
 @pytest.mark.parametrize('verdict', ['waiting', 'unstamped', 'malformed'])
