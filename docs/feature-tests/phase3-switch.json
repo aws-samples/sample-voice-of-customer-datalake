@@ -156290,6 +156290,70 @@
         "reviewed_at": "bd180cd86"
       },
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.550.00",
+      "aliases": [
+        "7.550.0"
+      ],
+      "title": "7.548.00's two follow-ups (its review's).",
+      "source": {
+        "changelog": "7.550.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id_case.py::test_a_restart_with_other_capitals_keeps_the_id[capitals failed, lower asked]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dcd020061e987053b3577c568d0e156ca3055e3e24c54f89f8c308f05618d6fe",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id_case.py::test_the_job_keeps_its_value_as_typed_and_the_lowered_hash_beside_it",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "87359cb5001081c512227243691af4cf3c159ced640754603531755f56b2a1d6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_boards_erasure_rule.py::test_the_rule_reaches_exactly_an_erasure_by_email_unlimited_or_limited_to_the_boards",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "17e9481ab91f3e69bb026cb60cbe5449cdff2833d66f969707bc6ae7825bf39e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py::test_an_erasure_job_row_is_exported_without_its_hashes_or_secret",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ab268f05c0d6874516077eb99ba6b1ef4f8cb90d9a73216182631d70262aa16",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "A restart's erasure id is chosen inside POST /settings/erasure from the job rows: the Settings erasure form, its answer and the job view are unchanged. Held by the registered route and rule tests on moto tables.",
+        "proposed_by": "voc-mp-i/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

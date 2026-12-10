@@ -116,7 +116,7 @@ from shared.exceptions import (
     ServiceUnavailableError,
     ValidationError,
 )
-from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
+from shared.feature_requests_raw import erasure_reaches_boards
 from shared.ingest_tables import table_view
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
@@ -2842,22 +2842,36 @@ def erasure_job_view(item: dict) -> dict:
 
 
 def _restart_source(field: object, source: object) -> str | None:
-    """(7.548.00) The source as a restart's lookup reads it: none, or the one named; an erasure by email limited to the
-    boards' own source (``feature_requests``) reads as unlimited, since both re-key the boards' +1s
-    (jobs/retention/boards.py ``applies``) and so must share their secret."""
+    """(7.548.00) The source as a restart's lookup reads it: none, or the one named; an erasure that reaches the
+    boards (shared/feature_requests_raw.py ``erasure_reaches_boards``, the worker's rule too) reads as unlimited, since
+    any such erasure re-keys the boards' +1s and so must share their secret."""
     named = source if isinstance(source, str) and source else None
-    return None if field == 'email' and named == FEATURE_REQUESTS_SOURCE else named
+    return None if erasure_reaches_boards(field, named) else named
 
 
-def _continued_erasure(request: ErasureRequest, value_hash: str, context: WorkspaceContext | None) -> str | None:
+def _restart_hash(field: str, value: str) -> str:
+    """(7.550.00) The value's hash as a restart's lookup compares it: an email's lower-cased, the spelling the erasure
+    matches beside the value as typed (shared/retention.py ``erase_filter``: ``strip().lower()``; never ``casefold``,
+    which would make one erasure of addresses ``lower`` keeps apart, ß and ss among them); any other value's as typed."""
+    return sha256_hex(value.lower() if field == 'email' else value)
+
+
+def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None) -> str | None:
     """(7.538.00) The erasure a restart continues: when the newest job of the same erasure (value hash, field and
-    source, ``_restart_source``'s) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
+    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
     None otherwise (none of the newest ``MAX_LISTED_ERASURE_JOBS``, or one completed, queued or running), so the new
     job is an erasure of its own. The list's one Query of the scope's own partition (shared/erasure_scope.py
     ``listed_jobs``)."""
-    asked = (value_hash, request.field, _restart_source(request.field, request.source))
+    lowered = _restart_hash(request.field, request.value)
+    # A row from before 7.550.00 has no restart_hash: its value_hash, of the value as typed then, matches this value as
+    # typed now, or lower-cased.
+    hashes = {lowered, sha256_hex(request.value)}
+    source = _restart_source(request.field, request.source)
     for job in listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS):
-        if (job.get('value_hash'), job.get('field'), _restart_source(job.get('field'), job.get('source'))) != asked:
+        restart_hash = job.get('restart_hash')
+        same_value = restart_hash == lowered if restart_hash is not None else job.get('value_hash') in hashes
+        if not same_value or (job.get('field'), _restart_source(job.get('field'), job.get('source'))) != (
+                request.field, source):
             continue
         if job.get('status') != 'failed':
             return None
@@ -2875,7 +2889,9 @@ def _new_erasure_job(request: ErasureRequest, event: dict, context: WorkspaceCon
         'value_hash': value_hash, 'legal_basis': request.legal_basis, 'deleted_items': 0,
         'deleted_objects': 0, 'started_by': _caller_label(event), 'created_at': now.isoformat(),
         # 7.538.00: the erasure this job runs, kept by a restart (``_continued_erasure``), else this job's own id.
-        'erasure_id': _continued_erasure(request, value_hash, context) or job_id,
+        'erasure_id': _continued_erasure(request, context) or job_id,
+        # 7.550.00: the value's hash as a restart's lookup compares it (an email's lower-cased); never in the view or an export.
+        'restart_hash': _restart_hash(request.field, request.value),
     }
     # Who to tell when the job ends (shared/job_notices.py); never in the job view (ERASURE_VIEW_FIELDS).
     starter_sub = get_caller_subject(event)

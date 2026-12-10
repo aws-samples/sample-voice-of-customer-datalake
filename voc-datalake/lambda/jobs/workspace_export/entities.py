@@ -108,9 +108,10 @@ ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs'
 #: The most one JSONL file holds (before compression): a longer entity continues in its next file.
 FILE_CAP: Final = 256 * 1024 * 1024
 #: What an export never carries of a row: a hash of a person's value (it could confirm a guessed one): an erasure's
-#: value hash, and an `account_created` audit row's email hash (shared/workspace_members.py); and an erasure's own
-#: secret (shared/retention.py ``REKEY_KEY_FIELD``: with it, anyone could tie the +1s that job re-keyed together).
-_DROPPED: Final = {'erasure_jobs': ('value_hash', REKEY_KEY_FIELD), 'audit': ('email_sha256',)}
+#: value hash and (7.550.00) its restart hash (api/settings_handler.py ``_restart_hash``), and an `account_created`
+#: audit row's email hash (shared/workspace_members.py); and an erasure's own secret (shared/retention.py
+#: ``REKEY_KEY_FIELD``: with it, anyone could tie the +1s that job re-keyed together).
+_DROPPED: Final = {'erasure_jobs': ('value_hash', 'restart_hash', REKEY_KEY_FIELD), 'audit': ('email_sha256',)}
 #: At most this many rows a feedback page (a day may hold many: the page then continues within the day).
 PAGE_LIMIT: Final = 500
 
@@ -158,7 +159,7 @@ NOT_EXPORTED: Final = {
 EXCLUDED: Final = {
     'credentials': ("A workspace's plugin credentials (SSM Parameter Store SecureStrings) are never exported: the "
                     'export job has no permission to read them. Save them again where the data is imported.'),
-    'erasure_value_hash': "An erasure job's value hash is left out of erasure_jobs.",
+    'erasure_value_hash': "An erasure job's value hashes are left out of erasure_jobs.",
     'library_passages': ("A library item's passages (LIBRARY_CHUNKS#: each an embedding and a slice of its extracted "
                          'text) are left out: derived, they are recomputed when the item is extracted again; the '
                          'text itself and the original are among the objects.'),

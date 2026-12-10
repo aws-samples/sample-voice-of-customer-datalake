@@ -18,6 +18,50 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.550.00] - 2026-12-10
+
+7.548.00's two follow-ups (its review's).
+
+### Fixed
+
+- **A restart typed with other capitals keyed apart.** An erasure by email matches the address lower-cased beside the
+  value as typed (`shared/retention.py` `erase_filter`; the boards alike), but the
+  restart's lookup (`api/settings_handler.py` `_continued_erasure`) compared the value's hash as typed, so a failed
+  erasure of `Dana@example.com` restarted as `dana@example.com` got a new erasure id and secret and could key a +1's
+  copies apart. The job row now also keeps `restart_hash` (`_restart_hash`: the hash of an email lower-cased, the
+  spelling `erase_filter` matches, never casefolded, which would make one erasure of addresses it keeps apart, ß and ss
+  among them; of any other value as typed), never in the view nor a workspace's export (`jobs/workspace_export/
+  entities.py` drops it beside `value_hash`), and the lookup compares it (a row from before, which
+  has only `value_hash`, matches a restart typed the same or one whose lower case it was). The
+  value and `value_hash`, which the worker checks the job by, stay as typed, so the erasure reaches what it did: the
+  value is not casefolded itself, since its as-typed spelling is one of the two the erasure matches.
+
+### Changed
+
+- **One rule for which erasures reach the boards:** `shared/feature_requests_raw.py` `erasure_reaches_boards` (an
+  erasure by email, unlimited or limited to `feature_requests`), read by the worker's boards phase
+  (`jobs/retention/boards.py` `applies`, which takes the re-key secret) and the restart's lookup (`_restart_source`).
+
+### Tests
+
+- `lambda/api/test/test_erasure_stable_id_case.py`, new (8): a restart with other capitals keeps the id, both ways (red
+  before this release); the job keeps its value's hash as typed and the lower-cased one beside it, out of the view (red); a
+  failure from before, without a restart hash, is found typed the same or when it was the restart's lower case; addresses `lower` keeps apart (ß
+  and ss, the long s) stay two erasures; an erasure by author keeps its capitals (these pin what held).
+- `lambda/jobs/workspace_export/test/test_erasure_job_hashes.py`, new (1): a workspace's export of an erasure job row
+  carries neither hash of the value nor the secret (red with `restart_hash` not dropped).
+- `lambda/jobs/retention/test/test_boards_erasure_rule.py`, new (8), and `lambda/api/test/test_erasure_stable_id_rule.py`,
+  new (7): the boards phase and the restart's lookup each read the one rule over every field and source; the rule
+  reaches exactly an erasure by email unlimited or limited to the boards.
+
+### Tenet check
+
+- **D5** advanced: a restart de-identifies alike whatever capitals the admin typed. **D4**, **6** untouched (no grant;
+  the job row gains one more hash of the address beside `value_hash`, both contentless, the same for a lower-case
+  address). **S/Scale:** no read added. **Named, not fixed:** a failed job from before 7.550.00 typed with capitals has
+  no `restart_hash`, so a restart whose spelling is neither that row's nor lower-cases to it (`dana@x` or `DANA@x`
+  after `Dana@x`: a hash cannot be lower-cased) keys apart (M3 refuses by name). **What it is not:** no change to what an erasure reaches.
+
 ## [7.549.00] - 2026-12-10
 
 Tests only: 7.542.00's follow-up (a review's nit). `clear_plugin_values`' `ConflictError` path

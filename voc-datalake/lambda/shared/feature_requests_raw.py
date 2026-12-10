@@ -36,9 +36,19 @@ from shared.archive_keys import archive_key_stem
 from shared.raw_copy import app_json_copy, source_permits_raw_copy
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['archive_request', 'archive_support']
+__all__ = ['archive_request', 'archive_support', 'erasure_reaches_boards']
 
 FEATURE_REQUESTS_SOURCE: Final = 'feature_requests'
+
+
+def erasure_reaches_boards(field: object, source: object) -> bool:
+    """(7.550.00) Whether an erasure of ``field`` limited to ``source`` (None or '': unlimited) walks the feedback
+    boards and re-keys their +1s: one by email, unlimited or limited to the boards' own source. The one rule both the
+    worker's boards phase (jobs/retention/boards.py ``applies``) and the restart's lookup (api/settings_handler.py
+    ``_restart_source``) read."""
+    return field == 'email' and source in (None, '', FEATURE_REQUESTS_SOURCE)
+
+
 REQUEST_CONTENT: Final = ('request_id', 'board_id', 'title', 'description', 'fields', 'reporter_email',
                           'reporter_name', 'created_at')
 # A +1's field values are top-level attributes; everything but the row's bookkeeping is content.

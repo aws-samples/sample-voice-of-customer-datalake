@@ -96,7 +96,7 @@ from shared import retention
 from shared.archive_keys import archive_key_stem
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
-from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
+from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE, erasure_reaches_boards
 from shared.feature_requests_store import erased_support_id, request_key, request_pk, requests_partition, write_meta
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
 from shared.retention import BOARD_COUNTER, REKEY_KEY_FIELD
@@ -134,7 +134,7 @@ _PAGE_START: Final = 'from'
 def applies(run: Mapping[str, Any]) -> bool:
     """An erasure by email that is not limited to another source."""
     return (run.get('mode') == MODE_ERASE and run.get('field') == ERASE_FIELD
-            and run.get('source') in (None, '', BOARDS_SOURCE))
+            and erasure_reaches_boards(ERASE_FIELD, run.get('source')))
 
 
 def _spellings(value: str) -> list[str]:
