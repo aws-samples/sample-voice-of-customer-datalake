@@ -15,13 +15,12 @@ from typing import Any, Final
 import pytest
 from botocore.exceptions import ClientError
 
+from shared.test.delta_world import delta_tables
 from shared.test.migrate_scripts import RAW_BUCKET, READY_DRY_RUN, copy_deployment, migrate_copy_script, rows_by_key
 
 HOLDER: Final = 'migration-m3-lib123'
 FREEZE: Final = '2026-12-09T18:30:00+00:00'
 AT: Final = '2026-12-01T10:00:00+00:00'
-TABLES: Final = ('voc-feedback', 'voc-participants', 'voc-memory', 'voc-conversations', 'voc-watermarks',
-                 'voc-projects', 'voc-agents', 'voc-radar', 'voc-feature-requests')
 ITEM: Final = 'lib_20261201100000_0a1b2c3d'
 ITEM_ROW: Final = {'pk': 'LIBRARY', 'sk': f'ITEM#{ITEM}'}
 SLUG_ROW: Final = {'pk': 'LIBRARY', 'sk': 'SLUG#a-guide'}
@@ -37,7 +36,7 @@ def script():
 @pytest.fixture
 def deployment(script):
     """Default, every table the step walks (empty) and the raw data bucket, versioned as the stack makes it."""
-    yield from copy_deployment(script, (), tables=dict.fromkeys(TABLES, ()), raw_bucket=True)
+    yield from copy_deployment(script, (), tables=delta_tables(script), raw_bucket=True)
 
 
 def _projects(deployment: Any) -> Any:

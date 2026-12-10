@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from shared.exceptions import NotFoundError
+from shared.test.delta_world import delta_tables
 from shared.test.migrate_scripts import (
     RAW_BUCKET,
     READY_DRY_RUN,
@@ -30,9 +31,6 @@ ASKS = [{'pk': f'ASK#ask_{n:016x}', 'sk': 'META', 'ask_id': f'ask_{n:016x}', 'su
          'status': 'sent', 'created_at': '2026-12-01T09:00:00+00:00', 'gsi1pk': 'ASKS',
          'gsi1sk': f'2026-12-01T09:00:00+00:00#ask_{n:016x}'} for n in range(3)]
 OBJECTS = ('raw/web/2026/01/01/f1/0123456789abcdef.json', 'raw/web/2026/01/01/f1/0123456789abcdf0.json')
-#: Every copy table the delta-gone step walks but voc-aggregates (copy_deployment's own).
-WALKED = ('voc-feedback', 'voc-memory', 'voc-conversations', 'voc-watermarks', 'voc-projects', 'voc-agents',
-          'voc-radar', 'voc-feature-requests')
 
 
 @pytest.fixture(scope='module')
@@ -43,8 +41,7 @@ def script():
 @pytest.fixture
 def deployment(script) -> Iterator[SimpleNamespace]:
     """Default and three asks in voc-participants, every table delta-gone walks, and two ``raw/`` objects."""
-    seeded: dict[str, list[dict[str, Any]]] = {name: [] for name in WALKED}
-    seeded['voc-participants'] = ASKS
+    seeded = delta_tables(script, {'voc-participants': ASKS})
     for found in copy_deployment(script, (), tables=seeded, raw_bucket=True):
         for key in OBJECTS:
             found.s3.put_object(Bucket=RAW_BUCKET, Key=key, Body=b'{"review": "late again"}')

@@ -13,13 +13,11 @@ from typing import Any, Final
 
 import pytest
 
+from shared.test.delta_world import delta_tables
 from shared.test.migrate_scripts import READY_DRY_RUN, copy_deployment, migrate_copy_script, rows_by_key
 
 HOLDER: Final = 'migration-m3-abc123'
 FREEZE: Final = '2026-12-07T22:00:00+00:00'
-#: Every copy table the step walks but voc-aggregates (copy_deployment's own) and the optional engineering tables.
-TABLES: Final = ('voc-feedback', 'voc-participants', 'voc-memory', 'voc-conversations', 'voc-watermarks',
-                 'voc-projects', 'voc-agents', 'voc-radar', 'voc-feature-requests')
 AT: Final = '2026-12-01T10:00:00+00:00'
 MEMORY: Final = {'pk': 'MEM#company', 'sk': 'm1'}
 
@@ -33,7 +31,7 @@ def script():
 def deployment(script):
     """The migration's default with three copies whose source is still there: a settings kind, a feedback item and a
     conversation."""
-    for found in copy_deployment(script, (), tables={name: [] for name in TABLES}):
+    for found in copy_deployment(script, (), tables=delta_tables(script)):
         found.tables['voc-aggregates'] = found.aggregates
         for table, key in (('voc-aggregates', {'pk': 'SETTINGS#brand', 'sk': 'config'}),
                            ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}),
@@ -551,7 +549,7 @@ def test_a_summary_names_its_runs_detail_and_no_other_row_does(script):
 
 
 @pytest.mark.parametrize(('table', 'key', 'reason'), [
-    ('voc-projects', {'pk': 'PROJECT#company_personas', 'sk': 'PERSONA#p1'}, 'delta_not_built'),  # a persona: avatars
+    ('voc-projects', {'pk': 'DOCSHARE#sh_1', 'sk': 'META'}, 'delta_not_built'),  # a review link: its route
     ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pp1'}, 'delta_not_built'),  # a project's persona
     ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, 'delta_source_gone'),  # kept: stop
 ])
@@ -671,7 +669,7 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
         'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
     assert {'circuits', 'web_review_methods', 'conversations', 'import_runs', 'participant_asks',
-            'feedback_forms', 'library'} == script.GONE_APPLIED
+            'feedback_forms', 'library', 'company_personas'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 
@@ -883,3 +881,13 @@ def test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_sourc
         return f"MIGRATION#tombstone#conversations#{copier.keyed_digest(data_key, text)}"
 
     assert set(_tombstones_of(deployment)) == {named(first), named(CONVERSATION_TWO)}
+
+
+def test_the_delta_world_is_every_walked_table_but_the_optional_ones_and_refuses_another(script):
+    """The worlds are built from the walk itself (shared/test/delta_world.py): every table but voc-aggregates and, unless
+    asked, the optional ones a deployment may leave out; a seeded table the world does not hold is refused."""
+    walked = set(script.gone_tables()) - {'voc-aggregates'}
+    assert set(delta_tables(script)) == walked - set(script.m1.OPTIONAL_FAMILY_TABLES)
+    assert set(delta_tables(script, optional=True)) == walked
+    with pytest.raises(ValueError, match='voc-engineering'):
+        delta_tables(script, {'voc-engineering': []})

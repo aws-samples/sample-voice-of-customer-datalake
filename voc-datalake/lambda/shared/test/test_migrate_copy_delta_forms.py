@@ -13,13 +13,12 @@ from typing import Any, Final
 
 import pytest
 
+from shared.test.delta_world import delta_tables
 from shared.test.migrate_scripts import READY_DRY_RUN, copy_deployment, migrate_copy_script, rows_by_key
 
 HOLDER: Final = 'migration-m3-frm123'
 FREEZE: Final = '2026-12-09T17:30:00+00:00'
 AT: Final = '2026-12-01T10:00:00+00:00'
-TABLES: Final = ('voc-feedback', 'voc-participants', 'voc-memory', 'voc-conversations', 'voc-watermarks',
-                 'voc-projects', 'voc-agents', 'voc-radar', 'voc-feature-requests')
 FORM_ID: Final = 'fd_0123456789abcdef0123456789abcdef'
 #: A form's rows as the forms store writes them (api/feedback_form_handler.py), and one of its test responses.
 FORM_ROWS: Final = (
@@ -44,7 +43,7 @@ def script():
 @pytest.fixture
 def deployment(script):
     """Default and every table the step walks, empty."""
-    yield from copy_deployment(script, (), tables=dict.fromkeys(TABLES, ()))
+    yield from copy_deployment(script, (), tables=delta_tables(script))
 
 
 def _with_copy(deployment: Any, key: dict[str, str]) -> tuple[str, str]:

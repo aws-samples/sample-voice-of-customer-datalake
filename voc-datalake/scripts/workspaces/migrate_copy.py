@@ -134,10 +134,13 @@ import migration_projects as project_rules  # this folder too: the projects' reg
 import migration_radar as radar_rules  # this folder too: the Radar's checks
 import migration_radar_reviews as radar_review_rules  # this folder too: the Radar reviews' rules
 import migration_row_objects as row_objects  # this folder too: the objects the projects' rows name (P2)
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import memory_store, migration_lock
 from shared.aws import is_conditional_check_failure
+from shared.company_personas import COMPANY_PERSONAS_CONTAINER
+from shared.dynamo_paging import query_all
 from shared.earliest_date import lower_watermark_request, parse_iso_date
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.feature_boards_audience import write_derived_row
@@ -154,11 +157,13 @@ from shared.participants_settings import board_audience_key
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
 from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
+from shared.project_keys import project_pk
 from shared.project_writes import is_project_tombstone, project_meta_key
 from shared.prototype_pins import PIN_FORM_SK_PREFIX, is_pin_form_id, pins_pk
 from shared.radar_exa_key import validate_exa_key
 from shared.retention import FEEDBACK_SK_PREFIX, migration_copy_key, uri_key
 from shared.retention_defaults import WINDOW_FIELDS
+from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
 from shared.workspace import stored_role
 from shared.workspace_credentials import (
@@ -228,6 +233,11 @@ ROLE_DIFFERS: Final = MIGRATION_ROLE_DIFFERS
 def _unwired_delete(_ws: str, move: row_objects.Move, _record: Callable[[str], None]) -> str:
     """A store with no object delete wired refuses rather than answer ``absent`` (``delete_row_copy``)."""
     raise objects.ObjectRefused(move.family, 'object_delete_not_wired')
+
+
+def _unwired_listing(_ws: str, _persona: str) -> list[tuple[str, str | None]]:
+    """A store with no avatar listing wired refuses rather than answer none (``persona_avatar_copies``)."""
+    raise objects.ObjectRefused('company_personas', 'object_delete_not_wired')
 
 
 @dataclass(frozen=True)
@@ -405,6 +415,11 @@ class Store:
     #: the caller (migration_row_objects.py ``delete_row_copy``). Unwired, it refuses: never a row's delete without its
     #: objects'.
     delete_row_copy: Callable[[str, row_objects.Move, Callable[[str], None]], str] = _unwired_delete
+    #: M3's delta-gone apply (7.531.00): every copy in default's folder of one persona's avatars with its owner
+    #: stamp (migration_row_objects.py ``persona_avatar_copies``). Unwired, it refuses, as the delete does.
+    persona_avatar_copies: Callable[[str, str], list[tuple[str, str | None]]] = _unwired_listing
+    #: The object records of a family's copies (``OBJECT_DELETE_SK``) in default's control partition, by prefix.
+    object_records: Callable[[str, str], list[dict[str, Any]]] = lambda _ws, _prefix: []
 
 
 class DefaultReads(Protocol):
@@ -823,6 +838,13 @@ def record_key(ws: str, sort_key: str, delta: str) -> dict[str, str]:
     """A one-record step's record (the plugins', the design tools', the Radar Exa key's): M2's, or in M3's delta pass
     that pass's own (``walk_step``), so M2's stays as it was and each freeze's delta writes its own."""
     return {'pk': f'WS#{ws}', 'sk': copier.walk_step(sort_key, delta)}
+
+
+def records_beginning(workspaces: Any, ws: str, prefix: str) -> list[dict[str, Any]]:
+    """Every row of default's control partition whose sort key begins with ``prefix``, strongly consistent, every
+    page."""
+    return query_all(workspaces, {'KeyConditionExpression': Key('pk').eq(f'WS#{ws}') & Key('sk').begins_with(prefix),
+                                  'ConsistentRead': True})
 
 
 def step_records(workspaces: Any, ws: str, sort_key: str) -> list[dict[str, Any]]:
@@ -1339,6 +1361,8 @@ FEEDBACK_STEP: Final = 'feedback'
 #: The company persona library's step and its family (migration_families.py).
 PERSONA_LIBRARY_STEP: Final = 'company-personas'
 PERSONA_LIBRARY: Final = 'company_personas'
+#: The library's partition in the deployment (shared/company_personas.py's container, ``project_pk`` of it).
+LIBRARY_PROJECT_PK: Final = project_pk(COMPANY_PERSONAS_CONTAINER, workspace=None)
 #: The Radar's step (migration_radar.py), whose page guard refuses while a scan holds its lock.
 RADAR_STEP: Final = 'radar'
 #: The Radar reviews' step (migration_radar_reviews.py): its links' objects copied as the feedback items' are, so it
@@ -3255,8 +3279,17 @@ GONE_EXPIRE: Final = 'expire'
 #: deleted. The count row is changed, never gone: the copy step's delta puts it again. The deployment's delete
 #: removes the objects before the rows and answers 503 on any version refused, so a gone row means gone objects;
 #: an object whose source still has a version is refused all the same (``source_still_there``).
+#: ``company_personas``. A company persona is a library admin's to delete
+#: (shared/company_personas_routes.py, api/projects.py ``delete_persona``): its ``PERSONA#`` row and the library's
+#: count in one transaction, then its avatars swept, best effort (the legacy flat keys and every image of its
+#: folder, each only when stamped as the library's: ``_owned_avatar_keys``), then the delete recorded. So a gone
+#: persona's copy goes after its avatars' (``_persona_avatar_first``): every copy in its folder
+#: ``ws/{d}/avatars/{id}/`` stamped as the library's, every version, each recorded as the library's objects are;
+#: one stamped as another project's, or with none, kept as the deployment keeps it. The count is a changed
+#: row: the copy step's delta puts it again. The library's other rows (``META``) no route deletes, so one gone
+#: (or a persona row whose id is not shaped like one) stops M3 (counted ``company_personas#not_a_persona``).
 GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
-                                 'participant_asks', 'feedback_forms', 'library'})
+                                 'participant_asks', 'feedback_forms', 'library', PERSONA_LIBRARY})
 #: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
 #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
 EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
@@ -3270,10 +3303,17 @@ DELTA_GONE_PINS_KEPT: Final = 'delta_gone_pins_kept'
 #: only with its passages', so M3 stops by name.
 CHUNKS_KEPT: Final = '#chunks_kept'
 DELTA_GONE_CHUNKS_KEPT: Final = 'delta_gone_chunks_kept'
+#: A gone row of the company persona library that is not a well-formed persona's (its ``META``, or a
+#: ``PERSONA#`` row whose id is not of the copy's own shape), counted ``company_personas#not_a_persona``: no
+#: route deletes a ``META``, and a malformed id's folder is no persona's, so M3 stops (``delta_source_gone``), as
+#: for a kept family. A gone ``META`` comes back by shared/company_personas.py ``ensure_company_personas_meta``
+#: (idempotent) in the deployment, then a rerun.
+NOT_A_PERSONA: Final = '#not_a_persona'
 #: The contentless record of each object copy the delta deletes (``_library_item_first``), beside the tombstones in
 #: default's control partition (``WS#{d}`` / ``MIGRATION#object_deleted#{family}#{keyed digest of the copy's key}``):
 #: ``pending``, then ``deleted``. Apart from the tombstones, which a completed apply confirms: a pending one here is
-#: settled only by its item's next run, which reads the copy again (its row goes last).
+#: settled only by its item's next run (its row goes last), which reads the copy again (the library's) or finds it
+#: no longer in its persona's folder (``_settled_pending``).
 OBJECT_DELETE_SK: Final = 'MIGRATION#object_deleted#'
 #: The apply's count of object copies deleted, by family (``objects_deleted`` in its report).
 OBJECTS_DELETED: Final = 'objects_deleted'
@@ -3368,8 +3408,9 @@ def gone_family(table: str, copy: Mapping[str, Any]) -> str | None:
 def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], gone: dict[str, int], *,
                  ws: str) -> int:
     """Each of a page's copies whose source is no longer in the deployment, counted by family into ``gone`` (a gone
-    pin form whose pins' copy in default ``ws`` holds rows as ``feedback_forms#pins_kept``, ``_pins_kept``); the
-    copies read."""
+    pin form whose pins' copy in default ``ws`` holds rows as ``feedback_forms#pins_kept``, ``_pins_kept``; a gone
+    library item whose passages stand as ``library#chunks_kept``; a gone persona library row that is not a
+    persona's as ``company_personas#not_a_persona``); the copies read."""
     read = 0
     for copy in items:
         family = gone_family(table, copy)
@@ -3382,8 +3423,20 @@ def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], g
                 counted = f'{family}{PINS_KEPT}'
             if family == 'library' and _chunks_kept(store, table, copy[copier.MIGRATED_FROM]):
                 counted = f'{family}{CHUNKS_KEPT}'
+            if family == PERSONA_LIBRARY and _library_persona(copy[copier.MIGRATED_FROM]) is None:
+                counted = f'{family}{NOT_A_PERSONA}'
             gone[counted] = gone.get(counted, 0) + 1
     return read
+
+
+def _library_persona(source: Mapping[str, Any]) -> str | None:
+    """The persona id of a company persona's row (``PROJECT#company_personas`` / ``PERSONA#{id}``, an id of the
+    copy's own shape), else None."""
+    sk = str(source.get('sk') or '')
+    persona = sk.removeprefix(row_objects.PERSONA_SK_PREFIX)
+    if source.get('pk') != LIBRARY_PROJECT_PK or persona == sk or not LONG_OPAQUE_ID_RE.fullmatch(persona):
+        return None
+    return persona
 
 
 def _pins_kept(store: Store, ws: str, table: str, source: Mapping[str, Any]) -> bool:
@@ -3419,15 +3472,16 @@ def _chunks_kept(store: Store, table: str, source: Mapping[str, Any]) -> bool:
 
 def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
     """The step's refusal for what it found (empty: none, or only families whose apply is built), by its first cause:
-    an unplaced family, then a kept family's gone sources, then a gone pin form whose pins' copy holds rows, then a
+    an unplaced family, then a kept family's gone sources (a persona library row that is not a persona's
+    among them), then a gone pin form whose pins' copy holds rows, then a
     gone library item whose passages stand in the deployment, then a family whose apply is not built yet. ``gone``
     counts every family found, by family, no key, so one walk under the freeze shows them all."""
     # Unplaced on purpose (GONE_UNPLACED) or by none: a family a copy step gained since, not in either list.
     unplaced = {family: count for family, count in gone.items()
-                if not family.endswith((NO_TTL, PINS_KEPT, CHUNKS_KEPT))
+                if not family.endswith((NO_TTL, PINS_KEPT, CHUNKS_KEPT, NOT_A_PERSONA))
                 and (family in GONE_UNPLACED or family not in GONE_POLICY)}
     kept = {family: count for family, count in gone.items()
-            if GONE_POLICY.get(family) == GONE_STOP or family.endswith(NO_TTL)}
+            if GONE_POLICY.get(family) == GONE_STOP or family.endswith((NO_TTL, NOT_A_PERSONA))}
     not_built = {family: count for family, count in gone.items()
                  if GONE_POLICY.get(family) in (GONE_DELETE, GONE_EXPIRE) and family not in GONE_APPLIED}
     found = dict(sorted(gone.items()))
@@ -3633,6 +3687,8 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
         _refuse_pins_kept(store, ws, table, family, copy[copier.MIGRATED_FROM])
         if family == 'library':  # its passages' copies first, each skipped when this page reaches it
             taken |= _library_item_first(store, ws, table, copy, counts, (held, noted, run))
+        if family == PERSONA_LIBRARY:  # its avatars' copies first
+            _persona_avatar_first(store, ws, table, copy, counts, (held, noted, run))
         detail = _with_detail_first(store, ws, table, copy, run[2]) if family == 'import_runs' else True
         if detail is False:
             waiting += 1  # counted with the page's end, so a redone page never counts it twice
@@ -3694,10 +3750,7 @@ def _library_item_first(store: Store, ws: str, table: str, copy: Mapping[str, An
     # item's copy still the migration's copy read.
     if _chunks_kept(store, table, source):
         raise ChunksKept
-    there = store.read_copy(table, copy)
-    if there is None or there.get(copier.MIGRATED_AT) != copy.get(copier.MIGRATED_AT) or (
-            there.get(copier.MIGRATED_FROM) != source):
-        raise copier.FamilyDiffers('library')
+    _still_the_copy_read(store, table, copy, 'library')
     chunks = f'{copier.default_prefix(ws)}{library_rules.LIBRARY_CHUNKS_PREFIX}{item}'
     for chunk in store.query_partition(table, chunks):  # each source in the partition just read empty
         held()
@@ -3713,15 +3766,78 @@ def _library_item_first(store: Store, ws: str, table: str, copy: Mapping[str, An
     return taken
 
 
-def _delete_object_copy(store: Store, ws: str, move: row_objects.Move, run: tuple[str, str, str, bytes]) -> str:
+def _still_the_copy_read(store: Store, table: str, copy: Mapping[str, Any], family: str) -> dict[str, Any]:
+    """``copy`` read again, strongly consistent: still the migration's copy the page read (its ``migrated_at`` and
+    ``migrated_from``), else FamilyDiffers (gone, or written since); the row as read."""
+    there = store.read_copy(table, copy)
+    if there is None or there.get(copier.MIGRATED_AT) != copy.get(copier.MIGRATED_AT) or (
+            there.get(copier.MIGRATED_FROM) != copy.get(copier.MIGRATED_FROM)):
+        raise copier.FamilyDiffers(family)
+    return dict(there)
+
+
+def _persona_avatar_first(store: Store, ws: str, table: str, copy: Mapping[str, Any], counts: dict[str, int],
+                          hold: tuple[Callable[[], None], Callable[[], None], tuple[str, str, str, bytes]]) -> None:
+    """Before a gone company persona's copy goes, as the deployment's delete sweeps its persona's folder: a library
+    row that is not a well-formed persona's refuses (``not_a_persona``: the judge stops on one first); the copy read
+    again (``_still_the_copy_read``), its own key default's prefix plus its source's (else ``object_elsewhere``) and
+    the avatar it names held to its own folder (migration_row_objects.py ``copied_avatar_key``, a check only); then
+    every copy in that folder (``persona_avatar_copies``: a regenerated persona's earlier images too) by its owner
+    stamp, all read before the first delete. A copy stamped as the library's, or a key of markers alone, is deleted
+    with every version and recorded (``_delete_object_copy``, the record naming the persona's id), counted and noted
+    at once; one stamped as another project's, or with no stamp, is kept, as the deployment's own sweep keeps it. A
+    record a stopped run left ``pending`` whose copy has no version left (no longer listed) is settled ``deleted`` and
+    counted first (``_settled_pending``). The deployment's objects are never read here: its sweep runs after the
+    row's delete, best effort, so a source left there is no reason to keep default's copy."""
+    if _library_persona(copy[copier.MIGRATED_FROM]) is None:
+        raise objects.ObjectRefused(PERSONA_LIBRARY, NOT_A_PERSONA.removeprefix('#'))
+    held, noted, run = hold
+    there = _still_the_copy_read(store, table, copy, PERSONA_LIBRARY)
+    source = there[copier.MIGRATED_FROM]
+    if (there.get('pk'), there.get('sk')) != (f"{copier.default_prefix(ws)}{source.get('pk')}", source.get('sk')):
+        raise objects.ObjectRefused(PERSONA_LIBRARY, row_objects.OBJECT_ELSEWHERE)  # its folder is another row's
+    row_objects.copied_avatar_key(there, ws, store.raw_bucket_name(), PERSONA_LIBRARY)
+    persona = row_objects.checked_persona(there, PERSONA_LIBRARY)
+    copies = store.persona_avatar_copies(ws, persona)
+    counted = f'{PERSONA_LIBRARY}#{OBJECTS_DELETED}'
+    for _settled in _settled_pending(store, ws, persona, {key for key, _owner in copies}, run[3]):
+        counts[counted] = counts.get(counted, 0) + 1
+        noted()
+    for key, owner in copies:
+        if owner not in (COMPANY_PERSONAS_CONTAINER, row_objects.MARKERS_ONLY):
+            continue  # another project's or unstamped: kept, as the deployment keeps it
+        held()
+        move = row_objects.Move(key.removeprefix(f'ws/{ws}/'), key, PERSONA_LIBRARY, check_source=False)
+        if _delete_object_copy(store, ws, move, run, persona=persona) == row_objects.COPY_DELETED:
+            counts[counted] = counts.get(counted, 0) + 1
+            noted()
+
+
+def _settled_pending(store: Store, ws: str, persona: str, listed: set[str], key: bytes) -> list[dict[str, Any]]:
+    """Each object record of ``persona``'s copies a stopped run left ``pending`` whose copy is no longer in its
+    folder (no version or marker left: the listing takes them all), saved ``deleted``; those settled. A record names
+    its copy by a keyed digest only, so a listed copy's digest is how it is told apart."""
+    digests = {copier.keyed_digest(key, each) for each in listed}
+    settled = []
+    for row in store.object_records(ws, f'{OBJECT_DELETE_SK}{PERSONA_LIBRARY}#'):
+        digest = str(row['sk']).rsplit('#', 1)[-1]
+        if row.get('persona') == persona and row.get('state') == row_objects.COPY_PENDING and digest not in digests:
+            store.save_tombstone({**row, 'state': row_objects.COPY_DELETED})
+            settled.append(row)
+    return settled
+
+
+def _delete_object_copy(store: Store, ws: str, move: row_objects.Move, run: tuple[str, str, str, bytes], *,
+                        persona: str | None = None) -> str:
     """One object copy's delete (``delete_row_copy``), its contentless record (``OBJECT_DELETE_SK``, the keyed
     digest of the copy's key; its state, who, when, why) written at each state, through the tombstones' own write
     and read (``save_tombstone``, ``checkpoint``: one row of voc-workspaces by its key). A copy no version of which
     is left with its record still ``pending`` (a stop after the delete, before the record said so) is settled
-    ``deleted``."""
+    ``deleted``. A persona's copy's record also names the persona's id (an id, no key: ``_settled_pending``)."""
     holder, release, at, key = run
     row = {'pk': f'WS#{ws}', 'sk': f'{OBJECT_DELETE_SK}{move.family}#{copier.keyed_digest(key, move.target)}',
-           'family': move.family, 'holder': holder, 'release': release, 'at': at, 'reason': TOMBSTONE_REASON}
+           'family': move.family, 'holder': holder, 'release': release, 'at': at, 'reason': TOMBSTONE_REASON,
+           **({'persona': persona} if persona else {})}
 
     def record(state: str) -> None:
         store.save_tombstone({**row, 'state': state})
@@ -4060,6 +4176,9 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
             dynamodb.Table(deployment.family_tables[PARTICIPANTS_TABLE]), row, workspace=WorkspaceScope(ws)),
         delete_row_copy=lambda ws, move, record: row_objects.delete_row_copy(aws.client('s3'), raw_bucket(), ws, move,
                                                                          record),
+        persona_avatar_copies=lambda ws, persona: row_objects.persona_avatar_copies(
+            aws.client('s3'), raw_bucket(), ws, persona, PERSONA_LIBRARY),
+        object_records=lambda ws, prefix: records_beginning(workspaces, ws, prefix),
     )
 
 

@@ -140765,6 +140765,190 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.531.00",
+      "aliases": [
+        "7.531.0"
+      ],
+      "title": "3h-M3, slice M3-3b part 3b-4: M3's delta deletes the copies of a company persona deleted in the deployment since M2, its avatars' copies first (after the library's object delete…",
+      "source": {
+        "changelog": "7.531.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_deleted_persona_goes_with_every_copy_in_its_folder_every_version_recorded",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_an_avatar_the_deployments_sweep_left_neither_stops_m3_nor_is_touched[legacy-flat]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_copy_stamped_as_another_projects_or_with_none_is_kept_and_the_row_still_goes[no-stamp]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_refused_owner_read_stops_m3_by_its_name_and_nothing_goes",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_key_of_markers_alone_goes_and_one_whose_latest_is_a_marker_is_judged_by_its_bytes",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_stop_after_a_delete_before_its_record_said_so_is_settled_by_the_next_run",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_copy_row_whose_key_is_not_its_sources_is_refused_before_any_delete",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_key_in_the_folder_that_is_not_plain_is_refused_not_skipped",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_run_stopped_between_two_avatars_is_finished_by_the_next_counting_each_once",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_persona_copy_changed_since_the_walk_stops_the_family_before_any_delete",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_gone_library_row_that_is_no_well_formed_persona_stops_m3_and_deletes_nothing[meta]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_an_avatar_copy_named_outside_its_personas_folder_is_refused_not_deleted",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_copied_avatar_anywhere_but_its_own_folder_under_default_is_refused[deployments-key]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_folder_past_the_cap_is_refused_before_any_owner_is_read",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_the_personas_are_applied_and_a_gone_meta_is_a_kept_familys_stop",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fcbd706c22e97be0105f80b4263a43d7046bf08d88a4e8db0104f855f9895fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_delta_world_is_every_walked_table_but_the_optional_ones_and_refuses_another",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "81116eb5d337251dc518d0ddcd5045e1a35a5bf541813456749ad53b559ddf6c",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration script run by hand from a checkout (scripts/workspaces/migrate_copy.py's delta-gone step in M3's delta pass, before writes open): no page, route or user flow reaches it; its unit tests run the step against moto's tables and a versioned bucket, the copies made by M2's own company-personas step.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

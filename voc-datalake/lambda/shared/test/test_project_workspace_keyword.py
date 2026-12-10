@@ -419,8 +419,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # (a product document's raw, source and extracted keys; a prototype's page), each copied under default's prefix.
     'scripts/workspaces/migration_row_objects.py': 4,
     # +1 (7.410.00, the review links): the copy reads a linked project's META at the deployment's key, whether the
-    # deployment deleted the project (its links are then refused, never copied into default).
-    'scripts/workspaces/migrate_copy.py': 1,
+    # deployment deleted the project (its links are then refused, never copied into default); +1 (7.531.00, the
+    # company personas' delta): LIBRARY_PROJECT_PK names the deployment's persona library container, the source the
+    # delta reads.
+    'scripts/workspaces/migrate_copy.py': 2,
     # +4 (7.411.00, the documents library): the copy reads an item's row, its original and its text at the
     # deployment's keys, each copied under default's prefix, and checks an item's stored key is its own original's.
     'scripts/workspaces/migration_library.py': 4,

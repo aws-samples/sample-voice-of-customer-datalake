@@ -13,6 +13,7 @@ import pytest
 
 from shared.participants_asks import asks_of_person, get_ask, recipient_rows
 from shared.participants_keys import indexed_partitions, participants_index_pk
+from shared.test.delta_world import delta_tables
 from shared.test.migrate_scripts import (
     READY_DRY_RUN,
     copies_of,
@@ -171,9 +172,6 @@ def test_an_ask_partition_with_no_id_refuses_the_step(script):
 # ── M3's delta: an ask deleted since M2 (7.502.00) ───────────────────────────
 
 FREEZE = 'frz-1'
-#: Every copy table the delta-gone step walks but voc-aggregates (copy_deployment's own), as its own tests seed them.
-WALKED = ('voc-feedback', 'voc-memory', 'voc-conversations', 'voc-watermarks', 'voc-projects', 'voc-agents',
-          'voc-radar', 'voc-feature-requests')
 #: A tombstone's attributes (migrate_copy.py ``gone_tombstone``): no key, no content.
 TOMBSTONE_FIELDS = {'pk', 'sk', 'family', 'holder', 'release', 'at', 'reason', 'state'}
 
@@ -181,8 +179,7 @@ TOMBSTONE_FIELDS = {'pk', 'sk', 'family', 'holder', 'release', 'at', 'reason', '
 @pytest.fixture
 def walked(script):
     """The asks' deployment beside every other table the delta-gone step walks (empty), its asks copied by M2."""
-    seeded = {name: [] for name in WALKED}
-    seeded['voc-participants'] = [META, RECIPIENT, MIRROR, PERSON, TOKEN, COUNT]
+    seeded = delta_tables(script, {'voc-participants': [META, RECIPIENT, MIRROR, PERSON, TOKEN, COUNT]})
     for found in copy_deployment(script, (), tables=seeded):
         found.participants = found.tables['voc-participants']
         assert run_copy_step(script, 'participant-asks', found.store, HOLDER)['status'] == 'ready'

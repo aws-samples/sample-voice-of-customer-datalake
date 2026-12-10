@@ -55,8 +55,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # share
 
 import migration_copy as copier
 import migration_objects as engine  # this folder too: M2g2's object copy
+from botocore.exceptions import ClientError
 
 from shared import s3_versions
+from shared.avatar import AVATAR_OWNER_METADATA_KEY
 from shared.product_sources import product_doc_extracted_key, product_doc_raw_key, product_doc_source_key
 from shared.project_keys import PRODUCT_DOC_SK_PREFIX, PROJECT_PREFIX
 from shared.project_keys import PROTOTYPE_SK_PREFIX as PROTOTYPE_ROW_PREFIX
@@ -111,6 +113,10 @@ class Move:
     source: str
     target: str
     family: str = FAMILY
+    #: Whether the copy's delete first refuses while a version of ``source`` stands (``source_still_there``):
+    #: an object whose row's delete removes it first (the library's). A persona's avatars go after its row, best
+    #: effort, and its copies are known by their owner stamp instead (``persona_avatar_copies``), so not theirs.
+    check_source: bool = True
 
 
 def _ws_key(ws: str, key: str) -> str:
@@ -328,14 +334,15 @@ def delete_row_copy(s3: Any, bucket: str, ws: str, move: Move, record: Callable[
     ``record(state)`` is the caller's contentless record: ``pending`` before the delete (a stop there leaves it: the
     delete may have gone through), ``deleted`` once no version of the key is left. Before any write, ObjectRefused:
     ``outside_default`` (not that exact key, a source with other than plain segments, or a ``ws`` no workspace's id)
-    or ``source_still_there`` (a version of the source stands: its row gone is no proof the object is). After the
-    delete, ObjectRefused ``copy_delete_refused`` when S3 refused a version (a missing permission: rerunning will not
-    help), ObjectChanged when a version is still there with nothing refused (written meanwhile: under M3's freeze no
-    writer but the migration's own); either way the record stays ``pending`` and the next run deletes what is left."""
+    or, for a move that checks it (``check_source``), ``source_still_there`` (a version of the source stands: its
+    row gone is no proof the object is; only read, never deleted). After the delete, ObjectRefused
+    ``copy_delete_refused`` when S3 refused a version (a missing permission: rerunning will not help), ObjectChanged
+    when a version is still there with nothing refused (written meanwhile: under M3's freeze no writer but the
+    migration's own); either way the record stays ``pending`` and the next run deletes what is left."""
     target = move.target
     if not is_workspace_id(ws) or not _plain(move.source) or target != _ws_key(ws, move.source):
         raise engine.ObjectRefused(move.family, OUTSIDE_DEFAULT)
-    if _any_version(s3, bucket, move.source):
+    if move.check_source and _any_version(s3, bucket, move.source):
         raise engine.ObjectRefused(move.family, SOURCE_STILL_THERE)
     if not _any_version(s3, bucket, target):
         return COPY_ABSENT
@@ -346,6 +353,94 @@ def delete_row_copy(s3: Any, bucket: str, ws: str, move: Move, record: Callable[
         raise engine.ObjectChanged(move.family)
     record(COPY_DELETED)
     return COPY_DELETED
+
+
+#: The most avatar copies one persona's folder may hold for its delete (regenerations each add one): past it the
+#: delete refuses (``too_many_avatars``) rather than walk an unbounded folder.
+MAX_AVATAR_COPIES: Final = 100
+#: A key in a persona's folder that holds only delete markers: no bytes, so no owner to read; its delete takes
+#: the markers alone.
+MARKERS_ONLY: Final = '#markers_only'
+#: The owner stamp of a copy could not be read: refused (a 403: the role lacks ``s3:GetObjectVersion`` on
+#: ``ws/{d}/*``, which a HEAD of one version needs).
+AVATAR_OWNER_REFUSED: Final = 'avatar_owner_refused'
+TOO_MANY_AVATARS: Final = 'too_many_avatars'
+
+
+def persona_folder(ws: str, persona: str) -> str:
+    """Default's folder of one persona's avatar copies (``ws/{ws}/avatars/{persona}/``)."""
+    return _ws_key(ws, f'{AVATAR_PREFIX}{persona}/')
+
+
+def checked_persona(copy: Mapping[str, Any], family: str) -> str:
+    """The persona id of a copied persona row (``PERSONA#{id}``, an id of the copy's own shape: no ``/`` or ``.``);
+    ObjectRefused (``object_elsewhere``) for any other row."""
+    sk = str(copy.get('sk', ''))
+    persona = sk.removeprefix(PERSONA_SK_PREFIX)
+    if persona == sk or not LONG_OPAQUE_ID_RE.fullmatch(persona):
+        raise engine.ObjectRefused(family, OBJECT_ELSEWHERE)
+    return persona
+
+
+def copied_avatar_key(copy: Mapping[str, Any], ws: str, bucket: str, family: str) -> str | None:
+    """The key the avatar of a copied persona row names (its ``avatar_url`` as the copy step rewrote it), checked to be
+    in that persona's own folder under default's prefix with plain segments; None for no avatar or one that names no
+    object (a typed URL, as ``_avatar_key``). ObjectRefused (``object_elsewhere``) for a row that is not a persona's or
+    an avatar anywhere else: the copy step never writes one, so neither the row nor what it names is the migration's
+    to delete."""
+    uri = copy.get(AVATAR_ATTRIBUTE)
+    if uri is None or uri == '' or (isinstance(uri, str) and not uri.startswith(S3_URI_PREFIX)):
+        return None
+    folder = f'{S3_URI_PREFIX}{bucket}/{persona_folder(ws, checked_persona(copy, family))}'
+    if not isinstance(uri, str) or not uri.startswith(folder):  # the folder itself: its empty segment, below
+        raise engine.ObjectRefused(family, OBJECT_ELSEWHERE)
+    key = uri.removeprefix(f'{S3_URI_PREFIX}{bucket}/')
+    if not _plain(key):
+        raise engine.ObjectRefused(family, OBJECT_ELSEWHERE)
+    return key
+
+
+def persona_avatar_copies(s3: Any, bucket: str, ws: str, persona: str, family: str) -> list[tuple[str, str | None]]:
+    """Every key in default's folder of ``persona``'s avatar copies (``persona_folder``) with any version or marker,
+    each with its owner stamp: shared/avatar.py ``AVATAR_OWNER_METADATA_KEY`` of its newest version (a HEAD of that
+    version, so a key whose latest entry is a marker is still judged by the bytes it keeps; its older versions are the
+    same key's earlier bytes, deleted with it as the deployment's sweep does), None when that version has no stamp,
+    ``MARKERS_ONLY`` for a key with markers alone. The deployment's persona delete sweeps its persona's whole folder,
+    so this is what its copy's delete reaches: every image ever copied there (a regenerated persona's earlier ones too,
+    which no row names any more). ObjectRefused: ``object_elsewhere`` for a key in the folder that is not plain,
+    ``too_many_avatars`` past ``MAX_AVATAR_COPIES`` (before any owner is read), ``avatar_owner_refused`` when a HEAD is
+    refused; any other S3 error goes up as it is (a rerun)."""
+    folder = persona_folder(ws, persona)
+    newest: dict[str, tuple[Any, str | None]] = {}
+    for page in s3.get_paginator('list_object_versions').paginate(Bucket=bucket, Prefix=folder):
+        for entry, is_marker in (*((v, False) for v in page.get('Versions') or []),
+                                 *((m, True) for m in page.get('DeleteMarkers') or [])):
+            key = entry.get('Key')
+            if not isinstance(key, str) or not key.startswith(folder) or len(key) == len(folder):
+                continue
+            if not _plain(key):
+                raise engine.ObjectRefused(family, OBJECT_ELSEWHERE)
+            seen = newest.setdefault(key, (None, None))
+            if not is_marker and (seen[0] is None or entry.get('LastModified') > seen[0]):
+                newest[key] = (entry.get('LastModified'), str(entry.get('VersionId')))
+        if len(newest) > MAX_AVATAR_COPIES:
+            raise engine.ObjectRefused(family, TOO_MANY_AVATARS)
+    return [(key, MARKERS_ONLY if version is None else _owner(s3, bucket, key, version, family))
+            for key, (_at, version) in sorted(newest.items())]
+
+
+def _owner(s3: Any, bucket: str, key: str, version: str, family: str) -> str | None:
+    """The owner stamp of one version of ``key`` (None: it has none); ObjectRefused (``avatar_owner_refused``) for a
+    refused HEAD; any other error goes up."""
+    try:
+        head = s3.head_object(Bucket=bucket, Key=key, VersionId=version)
+    except ClientError as error:
+        status = error.response.get('ResponseMetadata', {}).get('HTTPStatusCode')
+        if status == 403 or error.response.get('Error', {}).get('Code') in ('AccessDenied', '403'):
+            raise engine.ObjectRefused(family, AVATAR_OWNER_REFUSED) from error
+        raise
+    owner = (head.get('Metadata') or {}).get(AVATAR_OWNER_METADATA_KEY)
+    return owner if isinstance(owner, str) and owner else None
 
 
 def _any_version(s3: Any, bucket: str, key: str) -> bool:

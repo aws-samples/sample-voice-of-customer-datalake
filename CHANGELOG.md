@@ -18,6 +18,136 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.531.00] - 2026-12-09
+
+3h-M3, slice M3-3b part 3b-4: M3's delta deletes the copies of a company persona deleted in the deployment since M2,
+its avatars' copies first (after the library's object delete, 7.524.00). Until now a gone
+persona refused M3 (`delta_not_built`).
+
+### Changed
+
+- `scripts/workspaces/migrate_copy.py`: `company_personas` joins `GONE_APPLIED`. In the deployment a company persona
+  is a library admin's to delete (`shared/company_personas_routes.py`, `api/projects.py` `delete_persona`): its
+  `PERSONA#` row and the library's count in one transaction, then its avatars swept, best effort, then the delete
+  recorded. The sweep (`_owned_avatar_keys`) takes the legacy flat keys and every image of the persona's folder, each
+  only when it is stamped as the library's (persona ids are not unique across projects).
+  - **Its avatars' copies first, as that sweep** (`_persona_avatar_first`): the copy read again (`_still_the_copy_read`,
+    now shared with the library's apply), its own key default's prefix plus its source's (else `object_elsewhere`: the
+    folder it names would be another row's), and the avatar it names held to its own folder; then every key in
+    default's folder of that persona (`ws/{d}/avatars/{id}/`, a regenerated persona's earlier images too), each by the
+    owner stamp of its newest version, all read before the first delete:
+    - stamped as the library's (or a key of delete markers alone, no bytes): deleted with every version and recorded
+      contentless (`MIGRATION#object_deleted#company_personas#…`, the record naming the persona's id), as 7.524.00
+      deletes a library item's objects;
+    - stamped as another project's, or with no stamp: kept, as the deployment's sweep keeps it (every writer stamps
+      a company persona's avatar and M2's copy keeps the stamp, so an unstamped one is from before the stamp or by
+      hand);
+    - a refused owner read (the role lacks `s3:GetObjectVersion` on `ws/{d}/*`): M3 stops by name
+      (`avatar_owner_refused`), nothing deleted; grant it and rerun. Any other S3 error ends the run as an error, for a rerun.
+    - a key in the folder that is not plain refuses (`object_elsewhere`); past 100 keys, `too_many_avatars`.
+
+    A record a stopped run left `pending` whose copy no longer has a version (no longer in the folder) is settled
+    `deleted` by the persona's next run and counted once.
+
+    Then the row, as every gone copy.
+  - **The deployment's objects are never read or touched here.** Its sweep runs after the row's delete, best effort,
+    so an avatar it left at its source is no reason to keep default's copy: the copy goes and the source keeps its
+    bytes.
+  - **A gone library row that is not a well-formed persona's** (its `META`, which no route deletes, or a `PERSONA#`
+    row whose id is not of the copy's own shape) is counted `company_personas#not_a_persona` and stops M3
+    (`delta_source_gone`) with nothing deleted. A gone `META` comes back by `shared/company_personas.py`
+    `ensure_company_personas_meta` (idempotent) in the deployment, then a rerun; a malformed id's row only by hand.
+  - The library's count is a changed row: the copy step's delta puts it again.
+- `scripts/workspaces/migration_row_objects.py`:
+  - `persona_avatar_copies`: every key with a version or a marker in a persona's folder in default, each with the
+    owner stamp of its newest version (`MARKERS_ONLY` for markers alone), past `MAX_AVATAR_COPIES` (100) refused
+    (`too_many_avatars`) before any owner is read;
+  - `copied_avatar_key`: the key a copied persona row's avatar names, refused anywhere but that persona's own folder
+    under default's prefix (`object_elsewhere`);
+  - `Move.check_source`: a move whose delete skips the source check (`source_still_there`); a persona's copies set it
+    off, the library's keep it.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_personas.py` (new; moto, the copies made by M2's own
+  `company-personas` step):
+  - three deleted personas (a folder avatar with two versions and an earlier image no row names, a legacy flat one,
+    none) go, every copy in their folders with every version, three records, the library's `META` copy kept;
+  - an avatar the sweep left at its source (folder and flat): default's copy goes, the deployment's object untouched;
+  - a copy stamped as another project's, and one with no stamp, are kept, the row still goes; a refused owner read
+    stops M3, nothing deleted; a key of markers alone goes, one whose latest is a marker is judged by its bytes;
+  - a run stopped between two avatars, and one stopped after a delete before its record said so, are finished by
+    the next, each counted and recorded once;
+  - a copy row whose key is not its source's: `object_elsewhere` before any delete;
+  - a persona copy changed since the walk: `family_differs` before any delete;
+  - a gone `META` and a gone persona row with a malformed id: `delta_source_gone`, nothing deleted;
+  - an avatar copy named outside its persona's folder: `object_elsewhere`, nothing deleted;
+  - `copied_avatar_key`'s refusals (not a persona's row, a malformed id, the deployment's key, another workspace's,
+    a dot segment, another bucket, the folder itself), a key in the folder that is not plain, and the folder's cap,
+    reached before any owner read;
+  - the placement and the verdict.
+- `lambda/shared/test/delta_world.py` `delta_tables` (new): every delta test's world is
+  built from the step's own `gone_tables()` (voc-aggregates and the optional tables left out unless asked), so a
+  copy step's new table is in every world at once: `test_migrate_copy_delta_forms`, `_gone`, `_library`,
+  `_personas`, `_stops`, `test_migrate_copy_page_check` and `test_migrate_copy_participant_asks` use it, each
+  world as before (personas' gains train 38's `voc-feature-requests`); its own module, so the many tests that
+  import `migrate_scripts.py` keep their digests. Its own test, in `test_migrate_copy_delta_gone.py`: the worlds
+  with and without the optional tables, and a seeded table no world holds refused.
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`: the applied set gains `company_personas`; the fail-closed
+  case's first row, a company persona until now, is a review link's (`docshares`, still not built), its node id
+  unchanged.
+- Red first: the new tests fail on 7.530.00's code. 20 breaks, each red: personas not applied; a gone META not counted
+  apart; not-a-persona not a stop; a malformed id taken; no avatars first; no reread; the named avatar not checked; a
+  refused owner read taken for none; markers alone kept; an owner read on the latest entry only; no settle of a
+  pending record; the row's key not checked against its source; a non-plain key skipped; another project's copy
+  deleted; the source checked for personas; no cap; only the first copy; any folder taken; a dot segment taken; no
+  record. Every migration test passes.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.531.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.531.00's tests registered (one case of each parametrized test), and its
+  e2e layer proposed `no-user-flow`, which holds once another session reviews it. Train 38's records on the delta
+  test files this release edits (their worlds, the fail-closed case's first row) are left as they are: stale now by
+  this release as by the train's own changes, for the evaluators' replay.
+- `TENETS.md`: D5's gap column names this release's three open follow-ups (below, What it is not).
+
+### Tenet check
+
+- **Data first (tenet 1) and D5:** a company persona a library admin deleted is a person's artifact deleted, and
+  default honours it as the deployment's own delete does: its row's copy and every copy of its images stamped as
+  the library's, every version. Nothing else of a persona is in default: its notes are in its row, and the library's
+  jobs are not copied.
+- **D5's "an artifact that cited it says so":** for a company persona the deployment marks nothing (its
+  `mark_citing_documents` reads the library's own partition, which holds no documents), so there is nothing to carry.
+  A persona review's comment threads that name a company persona are not marked either, in the deployment as in
+  default: an older gap, a follow-up.
+- **D8:** default's own rows and its own `ws/{d}/avatars/{id}/` copies only, each key checked; the deployment's
+  objects are not read (tested: one left at its source keeps its version), and no other workspace's key is named.
+- **D4:** each row delete leaves its contentless tombstone, each object delete its contentless record (a
+  persona's naming the persona's id, no key), settled by the persona's next run after any stop.
+- **Tenet 6:** fail-closed and resumable: the copy read again, its key held to its source's, and every owner read
+  before the first delete, a refused read stopping by name, the row last. One new permission: the owner reads are a
+  HEAD of each copy's newest version, `s3:GetObjectVersion` on `ws/{d}/*` (M2's read-back reads the current version
+  only, `s3:GetObject`); the listing and the deletes are covered by 7.524.00's `s3:ListBucketVersions` and
+  `s3:DeleteObjectVersion`.
+- **Tenet 7 (cost) and Scale:** an operator-run script. Per gone persona: one consistent read of its copy, one
+  version listing of its folder (at most 100 keys), one HEAD per key with a version, one consistent query of the
+  library's object records, and per deleted copy three listings (before the delete, the delete's own, after) and one
+  batch delete, with its record's two writes. No route, no hot key.
+- **Tenets 2 to 5, D1 to D3, D6 and D7:** untouched.
+- **What it is not:**
+  - Not a project's personas (the `projects` family, still not built), nor projects and review links (next).
+  - The object delete cannot be undone; nothing is kept noncurrent.
+  - No change to the copy, the persona routes, the sweep or the hard delete.
+  - Not a mark on a persona review's comments (above).
+  - Not a sweep of a live persona's earlier images in default (the deployment removes them on a regeneration; M3
+    copies only what the rows name), nor of an avatar the deployment's own sweep left at its source: both follow-ups.
+  - A stop names its reason and family, not the persona (the report holds no key).
+
 ## [7.530.00] - 2026-12-09
 
 VBF-4, a trust fix (found in 7.523.00's review): a workspace's
