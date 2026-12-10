@@ -18,6 +18,114 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.535.00] - 2026-12-10
+
+The feedback boards' migration follow-up (on 7.520.00): **a supporter erased
+between M2 and M3 counts once in default, and the audience rebuild no longer refuses into a dead end.** The number is
+a working one, mapped at the carry.
+
+### Changed
+
+- **An erased +1's new id is shared and secret** (shared/feature_requests_store.py `erased_support_id`):
+  - It is `sup_` plus 16 hex of an HMAC-SHA256 over the request id and the +1's old id, under a secret the erasure job
+    keeps on its own row. That secret is 32 random bytes (`rekey_key`), set at the job's first claim only if absent
+    (jobs/retention/runs.py) and read back for every place and every retry.
+  - Because default's migrated copy keeps the deployment's old id, one job re-keys both to the same id.
+  - Two +1s of one person on one request get two ids, since their old ids differ.
+  - Without the secret nobody can rebuild or link an id: a job's id is `er_` and a millisecond time, and the board
+    shows no more.
+  - The secret is in no view, audit row, tombstone, log, answer, hand-over event or export
+    (jobs/workspace_export/entities.py drops it).
+  - jobs/retention/boards.py `erasure_key_id` is the one function that supplies it, and it raises if the secret is
+    missing.
+  - The secret lives only while its job is unfinished: the write that ends the job, completed or failed, removes it
+    (jobs/retention/runs.py `finish_erasure_job`, `drop_rekey_key`). Beside the row's `value_hash`, it would let
+    anyone who knows the address rebuild a re-keyed id. A failed job is never claimed again and a restart is a new
+    job, so a kept one would serve nothing.
+    A job that stops on an unexpected error stays unfinished, and keeps its secret until it is resumed; one never
+    resumed keeps it with no end (open, in TENETS D5's gap column: a planned follow-up removes it after 30 days).
+  - A +1's tombstone is create-only (`attribute_not_exists`): a retry or rerun of the same job finds it stored and
+    keeps the first record, its time included.
+- **Default's re-keyed copy stays the migration's copy** (jobs/retention/boards_rekey.py):
+  - Its `migrated_from` keeps the request's `pk`, and its `sk` is rewritten to the new key, so no attribute names the
+    old, email-derived id.
+  - `migrated_at` stays, because the engine takes a row for its own copy only with it (scripts/workspaces/
+    migration_copy.py `_ours`).
+  - So M3's delta puts the deployment's re-keyed +1 over the copy, and default counts that supporter once.
+  - shared/migration_writes.py's docstring names this as the one whole-row write to a new key that carries a copied
+    `migrated_at`. It is safe because voc-feature-requests has no stream; a stream added there must handle it.
+- **A workspace's +1 tombstone is keyed by its place** (`{ws}#<id>`), so one erasure record never overwrites another
+  under the shared id.
+  - The deployment's +1 tombstones and every request's tombstone keep their keys.
+  - Lineage, the workspace delete and the export were checked.
+- **The audience rebuild leaves out a listed board with no copy yet** (scripts/workspaces/migration_feature_boards.py),
+  which only narrows who may sign up.
+  - It used to refuse with `board_audience_copy_missing`, which no rerun could clear; that refusal is gone.
+  - The board is named in `boards_without_copy`, in the report and the run record (`RUN_FIELDS`).
+  - M3's delta copies it and rebuilds the row.
+- **The docs:**
+  - docs/multi-workspace.md has the boards paragraph and the M3 step's way out;
+  - docs/feature-requests.md has the re-key and the tombstone key;
+  - docs/source-policies.md has the re-key.
+
+### Named, not fixed
+
+- **A restarted erasure.** An erasure restarted after a partial failure is a new job with a new secret, so the
+  deployment's +1 and default's copy can be re-keyed by two jobs to two ids.
+  - M3's delta then refuses by name (`delta_gone_unplaced`), deleting nothing and counting nothing twice.
+  - The way out is in docs/multi-workspace.md's M3 step. Put the copy's contentless tombstone first (`gone_tombstone`),
+    delete the stale copy conditionally, mark the tombstone deleted, then rerun M3.
+  - A stable erasure id that a restart reuses (a planned follow-up) closes it, if it carries this secret.
+
+### Corrected
+
+- 7.520.00 says the erasure's re-key drops a copied +1's `migrated_from` and `migrated_at`. Since 7.535.00 it
+  rewrites `migrated_from.sk` to the new contentless key and keeps `pk` and `migrated_at`: no marker names the
+  old support id (D5), and M3's delta finds the re-keyed copy as its own.
+- 7.534.00's commit message says the hold's metric joins the retention alarm's sum. The code and that release's
+  section make it an alarm of its own, `migration-hold-past-max`, on the same topic.
+
+### Tests
+
+- **jobs/retention/test/test_board_rekey.py:**
+  - the HMAC rule;
+  - the id can't be rebuilt from public values;
+  - the copy's marker points at the new key;
+  - a never-copied +1 gets no marker.
+- **jobs/retention/test/test_handler_mutation.py:** the write that ends a job drops its secret, completed or failed;
+  the handler asks for the drop for every job it ends.
+- **jobs/retention/test/test_board_workspace_erasure.py:**
+  - one job gives both places one key, with two tombstones;
+  - a completed job's row keeps no secret, and the secret was never anywhere else;
+  - a crash before the re-key, then the same run again, leaves one tombstone and one row;
+  - two +1s of one address on one request get two keys, and the job completes.
+  - a retry keeps the first tombstone as written, its time included.
+- **api/test/test_settings_classification.py:** the job's view leaves the secret out.
+- **lambda/shared/test/test_migrate_copy_feature_boards.py:**
+  - an erasure between M2 and M3 counts once, with totals unchanged;
+  - default's re-keyed copy names the new key, never the old id;
+  - two jobs on one request keep their own keys;
+  - the M2 rerun meets its own copy (`changed`, the row unchanged);
+  - delta-gone finds every copy;
+  - the restart refuses by name;
+  - the audience rebuild with a board left out, and with none copied.
+- **Red first:**
+  - the shared-key tests failed on the skip-era code (11);
+  - with the HMAC replaced by a plain sha256, 11 tests fail at their own assertions, among them
+    `test_without_the_secret_the_id_is_not_rebuilt_from_public_values`.
+
+### Tenet check
+
+- **D5 advanced:**
+  - an erased supporter is counted once, with nothing of the person kept;
+  - no erasure record overwrites another;
+  - the re-keyed id can't be linked across requests without the job's secret, which is never shown.
+- **Fail closed:**
+  - a restart with a new job makes M3 refuse by name rather than double-count;
+  - a missing secret raises;
+  - the audience rebuild only narrows.
+- **Scale:** none. It adds one conditional attribute on the job row at its first claim, and no new route, read or index.
+
 ## [7.534.00] - 2026-12-10
 
 3h-M3, the cut-over: the alarm at the hold's end (the design's step 6; decided 2026-12-10). `run --hold` puts one

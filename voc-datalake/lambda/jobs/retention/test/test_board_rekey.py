@@ -1,4 +1,7 @@
-"""The boards phase re-keys an erased +1 (boards_rekey.py): new random id, old row gone, totals kept."""
+"""The boards phase re-keys an erased +1 (boards_rekey.py): a new id the erasure keys with its job's own secret over
+the request and the old id (shared/feature_requests_store.py ``erased_support_id``), old row gone, totals kept."""
+import hashlib
+import hmac
 from typing import Any
 from unittest.mock import patch
 
@@ -32,12 +35,17 @@ def _seed(aws, *, version: int | None = 0) -> str:
     return old_id
 
 
+JOB = 'er_0123456789ab'
+#: An erasure job's secret, as its claim sets it on the job row (runs.py ``claim_erasure_job``), and another job's.
+SECRET, OTHER_SECRET = bytes.fromhex('5a' * 32), bytes.fromhex('a5' * 32)
+#: Any re-keyed id the tests below hand ``rekey`` (the eraser's own is ``erased_support_id``).
+NEW_ID = 'sup_0123456789abcdef'
+
+
 def test_the_rekeyed_support_keeps_its_values_without_the_person(aws):
     table = aws['feature_requests']
     old_id = _seed(aws)
-    new_id = boards_rekey.new_support_id()
-    assert new_id.startswith('sup_')
-    assert new_id != old_id
+    new_id = NEW_ID
     current = boards_rekey.current_support(table, REQUEST, old_id)
     assert current is not None
     assert boards_rekey.rekey(table, current, new_id) == boards_rekey.SUPPORT_REKEYED
@@ -52,27 +60,94 @@ def test_the_rekeyed_support_keeps_its_values_without_the_person(aws):
     assert old_id not in str(row)
 
 
-def test_a_copied_supports_rekey_keeps_no_marker_holding_its_old_id(aws):
-    """B5's review: a +1 the migration copied into default carries ``migrated_from`` (its source keys: the old,
-    email-derived ``SUP#`` id) and ``migrated_at``; the re-key drops both, so no attribute of the re-keyed row holds
-    the old id or the source's key."""
+def _mark_copied(table: Any, support_id: str) -> None:
+    """The +1 as M2's feature-boards step left its copy: ``migrated_from`` (its source keys: the old, email-derived
+    ``SUP#`` id) and ``migrated_at``."""
+    from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
+
+    table.update_item(Key=support_key(REQUEST, support_id), UpdateExpression='SET #from = :from, #at = :at',
+                      ExpressionAttributeNames={'#from': MIGRATED_FROM, '#at': MIGRATED_AT},
+                      ExpressionAttributeValues={':from': {'pk': f'FR#{REQUEST}', 'sk': f'SUP#{support_id}'},
+                                                 ':at': '2026-12-09T00:00:00+00:00'})
+
+
+def test_a_copied_supports_rekey_points_its_marker_at_the_new_key(aws):
+    """B5, the shared key: a +1 the migration copied into default keeps its copy markers through the re-key, its
+    ``migrated_from.sk`` the NEW id (its ``pk`` and ``migrated_at`` as they were), so M3's delta finds the deployment's
+    re-keyed +1 at the same key as the migration's own copy; and no attribute names the old, email-derived id (D5)."""
+    from shared.feature_requests_store import erased_support_id
     from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
 
     table = aws['feature_requests']
     old_id = _seed(aws)
-    table.update_item(Key=support_key(REQUEST, old_id), UpdateExpression='SET #from = :from, #at = :at',
-                      ExpressionAttributeNames={'#from': MIGRATED_FROM, '#at': MIGRATED_AT},
-                      ExpressionAttributeValues={':from': {'pk': f'FR#{REQUEST}', 'sk': f'SUP#{old_id}'},
-                                                 ':at': '2026-12-09T00:00:00+00:00'})
+    _mark_copied(table, old_id)
     current = boards_rekey.current_support(table, REQUEST, old_id)
     assert current is not None
-    assert current[MIGRATED_FROM]['sk'] == f'SUP#{old_id}'
-    new_id = boards_rekey.new_support_id()
+    new_id = erased_support_id(SECRET, REQUEST, old_id)
     assert boards_rekey.rekey(table, current, new_id) == boards_rekey.SUPPORT_REKEYED
     row = table.get_item(Key=support_key(REQUEST, new_id))['Item']
-    assert MIGRATED_FROM not in row
-    assert MIGRATED_AT not in row
+    assert row[MIGRATED_FROM] == {'pk': f'FR#{REQUEST}', 'sk': f'SUP#{new_id}'}
+    assert row[MIGRATED_AT] == '2026-12-09T00:00:00+00:00'
     assert old_id not in str(row)
+    assert old_id.removeprefix('sup_') not in str(row)
+
+
+def test_a_rekeyed_support_never_copied_gets_no_marker(aws):
+    """The deployment's own +1 (no ``migrated_from``) is re-keyed with none: the rewrite is a copy's only."""
+    from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
+
+    table = aws['feature_requests']
+    old_id = _seed(aws)
+    current = boards_rekey.current_support(table, REQUEST, old_id)
+    assert current is not None
+    assert boards_rekey.rekey(table, current, NEW_ID) == boards_rekey.SUPPORT_REKEYED
+    row = table.get_item(Key=support_key(REQUEST, NEW_ID))['Item']
+    assert (MIGRATED_FROM in row, MIGRATED_AT in row) == (False, False)
+
+
+def test_the_erased_support_id_is_keyed_by_the_jobs_secret():
+    """``erased_support_id``: ``sup_`` + the first 16 hex of HMAC-SHA256(key = the job's secret, request id, unit
+    separator, old id), a support id as the store shapes one (``is_id``); the same for one job's secret, request and
+    old id (the deployment's +1 and default's copy share all three), another for another request, another old id
+    (two +1s of one person on one request) or another job (another secret), and nothing of the address: no part of its
+    digests, nor of the old id."""
+    from shared.engagement_common import is_id
+    from shared.feature_requests_store import SUPPORT_PREFIX, erased_support_id
+
+    old_id = support_id_for(REQUEST, 'account.manager@example.com')
+    new_id = erased_support_id(SECRET, REQUEST, old_id)
+    assert new_id == 'sup_' + hmac.new(SECRET, f'{REQUEST}\x1f{old_id}'.encode(), hashlib.sha256).hexdigest()[:16]
+    assert is_id(new_id, SUPPORT_PREFIX)
+    assert new_id == erased_support_id(SECRET, REQUEST, old_id)
+    assert new_id != erased_support_id(SECRET, 'fr_000000000002', old_id)
+    assert new_id != erased_support_id(SECRET, REQUEST, 'sup_00000000legacy01')
+    assert new_id != erased_support_id(OTHER_SECRET, REQUEST, old_id)
+    hexes = new_id.removeprefix('sup_')
+    for email in ('account.manager@example.com', 'Account.Manager@example.com'):
+        old = support_id_for(REQUEST, email).removeprefix('sup_')
+        whole = hashlib.sha256(f'{REQUEST}\n{email.lower()}'.encode()).hexdigest()
+        bare = hashlib.sha256(email.lower().encode()).hexdigest()
+        # no run of 8 hex of the id is a run of the address's digests or of the old id
+        runs = {hexes[start:start + 8] for start in range(len(hexes) - 7)}
+        assert not any(run in whole or run in bare or run in old for run in runs)
+
+
+def test_without_the_secret_the_id_is_not_rebuilt_from_public_values():
+    """What a board viewer can know of an erasure (the request's id, the +1's time, ``deidentified_at``; the job's id,
+    ``er_`` + its start in milliseconds, guessable from that time; the old id, which they may compute from an address
+    they know) rebuilds no new id: neither a plain digest of them nor an HMAC keyed by any of them, the secret aside."""
+    from shared.feature_requests_store import erased_support_id
+
+    old_id = support_id_for(REQUEST, 'account.manager@example.com')
+    new_id = erased_support_id(SECRET, REQUEST, old_id).removeprefix('sup_')
+    public = [JOB, REQUEST, old_id, '2026-12-09T10:00:00+00:00', 'er_' + f'{1765274400000:012x}']
+    guesses = set()
+    for one in public:
+        for other in public:
+            for text in (f'{one}\x1f{other}', f'{one}{other}', f'{one}\n{other}'):
+                guesses.add(hashlib.sha256(text.encode()).hexdigest()[:16])
+            guesses.add(hmac.new(one.encode(), f'{REQUEST}\x1f{other}'.encode(), hashlib.sha256).hexdigest()[:16])
+    assert new_id not in guesses
 
 
 def test_a_support_gone_meanwhile_is_not_brought_back(aws):

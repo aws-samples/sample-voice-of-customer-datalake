@@ -3317,12 +3317,39 @@ link's id.
     deployment's scope), each one's copy in default read by key, strongly consistent (`board_key` in default's scope),
     never default's listing index, which right after M3's delta put a board's copy again may still hold its older
     version and widen the row; then `derived_row` over the non-archived ones and `write_derived_row`. A listed board
-    with no copy yet refuses (`board_audience_copy_missing`, its row named; rerun), and a union past the row's bounds
+    with no copy yet (made in the deployment after the walk, which a rerun on the done checkpoint never walks again) is
+    left out of the row, which is still written from the others, and named in the report (`boards_without_copy`, its
+    ids); M3's delta copies it and rebuilds the row with it. A union past the row's bounds refuses
     `board_audience_unbuilt` (the dry run refuses it too, after its walk, over the deployment's boards read the same
-    way), each with no row written and the copies kept. So every board in the row is a copy as default holds it now:
-    the row can only narrow, never widen, against default's boards (a board made in the deployment just before the
-    run and not yet in its listing is left out). A rerun writes it again only when it differs (`board_audience`:
-    `rebuilt`, `unchanged`); a deployment with no board gets none (`no_boards`). M1 places the
+    way), with no row written and the copies kept. So every board in the row is a copy as default holds it now:
+    the row can only narrow, never widen, against default's boards (a board with no copy yet, or made in the
+    deployment just before the run and not yet in its listing, is left out). A rerun writes it again only when it
+    differs (`board_audience`: `rebuilt`, `unchanged`); a deployment with no board gets none (`no_boards`).
+    **An erased +1 counts once in default: the shared key (the double count is closed).** The erasure by email
+    re-keys a +1 to an id only that erasure can make (`shared/feature_requests_store.py` `erased_support_id`: `sup_` +
+    the first 16 hex of HMAC-SHA256 keyed by the job's own secret over the request's id and the +1's old id; nothing
+    of the person). The secret is 32 random bytes the job's first claim sets on its job row, only if absent
+    (`jobs/retention/runs.py` `claim_erasure_job`, `rekey_key`), read back by every claim of that job and by
+    nothing else: never in the job's view, its audit row, a tombstone, a hand-over's event or a workspace's export of
+    its job rows; so no one can rebuild a new id from a request id, a job id or a time and tie an erased person's +1s
+    together (`jobs/retention/boards.py` `erasure_key_id` reads it, the one function a stable erasure id will change).
+    One job walks the deployment and every workspace, and default's copy keeps the deployment's sort key (so the same
+    old id), so a +1 erased between M2 and M3 gets the same new key in both places; two +1s of one person on one
+    request get two. Default's copy keeps its markers through the re-key, `migrated_from.sk` rewritten to the new key
+    (`boards_rekey.py`; its `pk` and `migrated_at` kept: the engine takes a row at a copy's key for its own only with
+    both, `migration_copy.py` `_ours`), so no attribute names the old, address-derived id, and M3's delta finds the
+    deployment's re-keyed +1 at the key of the migration's own copy and puts it again over it (`recopied`), never as
+    a new row; `delta-gone` reads that copy as any other. Since both places' +1s share the new id, a workspace +1's
+    tombstone is keyed by its place (`AUDIT#tombstone#feature_requests` / `{ws}#{id}`, as every other workspace
+    tombstone; the deployment's `{id}` and every request's tombstone, which the lineage pass reads by request id,
+    unchanged); one job's tries share the id too, so a page read again before a +1's re-key leaves one tombstone.
+    **Named, not fixed:** an erasure started again after a partial failure is a new job (a new secret), so if the
+    first re-keyed the deployment's +1 and the second default's copy, the keys differ: M3 refuses
+    `delta_gone_unplaced` by name, deleting nothing (the cut-over's step 2 gives the operator's way out); a stable
+    erasure id that a restart keeps (a planned follow-up), carrying the first job's secret, closes it. The same holds for a job
+    naming default alone followed by the deployment's: a context resolves only for an `active` workspace
+    (`shared/erasure_scope.py`), so that needs an M4 rollback and a rerun of M3, and M3 refuses it the same way.
+    M1 places the
     family `moves`, stepped, no longer a blocker; a board or request deleted since its copy is unplaced for M3's
     delta (`GONE_UNPLACED`) until its rule is decided. Not reached in either scope, as before: a `list` board's
     `audience.emails` by the erasure by email.
@@ -3535,6 +3562,28 @@ could if the runner freed the lock while frozen.
    code erases a memory), applies that same erasure to default's copy; then the delta runs again (7.517.00). Each
    change only while default's item is still the migration's own
    ([whose item it is](#counts-digests-and-checkpoints)). Accounts and tokens added since M2 are added.
+   **An erasure restarted under a new job (B5, named, not fixed):** an erased +1's new key is keyed by its
+   erasure job's own secret (`erased_support_id`), so an erasure that failed partway after re-keying the deployment's
+   +1 and was started again (a new job, a new secret) re-keys default's copy to another key. The delta then copies the
+   deployment's +1 under the first job's key, and `delta-gone` refuses `delta_gone_unplaced` (`gone`:
+   `feedback_boards`) by name, deleting nothing: two de-identified +1s of one supporter stand in default, and M3 does
+   not go on. The way out, the freeze kept and no M3 run holding the lock (closed for good by a stable erasure id that
+   a restart keeps and that carries the first job's secret, a planned follow-up: then rerun the erasure through the route
+   instead):
+   1. find default's stale copy: in default's request partition (`WS#{d}#FR#{id}`), the de-identified `SUP#` row
+      (no `email`, `deidentified_at` set) whose `migrated_from` names a key the deployment does not hold (a
+      strongly consistent GetItem of `migrated_from` in the deployment's voc-feature-requests answers nothing); the
+      deployment's re-keyed +1 is already copied beside it, so nothing personal and no supporter is lost;
+   2. put its tombstone first, as `delta-gone`'s apply does: `migrate_copy.py` `gone_tombstone(d, 'feedback_boards',
+      <its migrated_from>, <the migration's data key>, (<holder>, <release>, <time>))` (the data key from
+      `migration_key(…, create=False)`, plaintext in that process only), put into voc-workspaces only if new
+      (`state: pending`, `WS#{d}` / `MIGRATION#tombstone#feedback_boards#{keyed digest}`);
+   3. delete the copy only while it is the copy read (conditioned on its `migrated_at` and `migrated_from`, as
+      `delete_ours` does), then put the tombstone again with `state: deleted`;
+   4. run M3 again: its delta and `delta-gone` find nothing gone.
+
+   (Not a command of its own: `delta-gone` runs only inside the cut-over's freeze and hold, and a command there that
+   names one row is past this change's size; a later row may add it.)
 3. **Verify.** Every count and digest again, the freeze still held; any difference stops M3 by name, the freeze
    kept until the operator lifts it (`--unfreeze`) or runs M3 again. (Until the mark and the opening of writes are
    built, 7.459.00, a stopped run lifts its own freeze before it releases the lock, since the erasure and the

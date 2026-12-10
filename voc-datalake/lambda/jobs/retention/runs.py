@@ -11,6 +11,7 @@ moving while the job runs, and closed with the outcome; closing it tells the adm
 
 from __future__ import annotations
 
+import secrets
 import time
 import uuid
 from collections.abc import Mapping
@@ -34,6 +35,7 @@ from shared.retention import (
     GUARD_MALFORMED_COUNTER,
     INDEX_KEPT_COUNTER,
     NOT_ERASED_COUNTER,
+    REKEY_KEY_FIELD,
 )
 from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
@@ -397,15 +399,23 @@ _UNFINISHED_JOB: Final = 'attribute_exists(pk) AND #status IN (:queued, :running
 
 def claim_erasure_job(aggregates_table: Any, job_id: str, scope: WorkspaceScope | None = None) -> dict[str, Any] | None:
     """The job ``job_id`` in ``scope``'s job partition (the deployment's ``JOB#erasure`` for None), marked running;
-    None when it is missing or already finished."""
+    None when it is missing or already finished.
+
+    The first claim also gives the row its secret (``REKEY_KEY_FIELD``: 32 random bytes, hex), set only if absent,
+    so every later claim of the same job (each hand-over's, a resumed invocation's) reads the same one back: the key
+    of every +1 the job re-keys (boards.py ``erasure_key_id``), in every place it walks. It stays on the row only:
+    never in the job's view (the settings API's allow-list), its audit row (``_AUDIT_OPTIONAL``), a hand-over's
+    event (``carried_state``) or a workspace's export of its job rows."""
     table, key = table_view(scope, aggregates_table), job_key(job_id, scope)
     try:
         response = table.update_item(
             key,
-            UpdateExpression='SET #status = :running, started_at = if_not_exists(started_at, :now)',
+            UpdateExpression=('SET #status = :running, started_at = if_not_exists(started_at, :now), '
+                              '#secret = if_not_exists(#secret, :secret)'),
             ConditionExpression=_UNFINISHED_JOB,
-            ExpressionAttributeNames={'#status': 'status'},
-            ExpressionAttributeValues={':running': STATUS_RUNNING, ':queued': STATUS_QUEUED, ':now': now_iso()},
+            ExpressionAttributeNames={'#status': 'status', '#secret': REKEY_KEY_FIELD},
+            ExpressionAttributeValues={':running': STATUS_RUNNING, ':queued': STATUS_QUEUED, ':now': now_iso(),
+                                       ':secret': secrets.token_bytes(32).hex()},
             ReturnValues='ALL_NEW',
         )
     except ClientError as e:
@@ -422,8 +432,15 @@ def _counter_sets(run: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
     return clauses, {f':{counter}': value for counter, value in counts.items()}
 
 
-def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: str, error: str | None = None) -> bool:
+def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: str, error: str | None = None, *,
+                       drop_rekey_key: bool = False) -> bool:
     """Record the job's outcome and counts (the row keeps its value_hash, never the value); whether it was written.
+
+    ``drop_rekey_key`` (the handler's, for every job it ends, completed or failed): the same write REMOVEs the job's
+    re-key secret (``REKEY_KEY_FIELD``). It lives only while the job is unfinished: with ``value_hash`` beside it, anyone
+    who could read this row and knew the address could rebuild a re-keyed +1's id, so a finished job keeps none. A failed
+    job is never claimed again (``claim_erasure_job`` takes only queued or running) and a restart is a new job, so a kept
+    secret would serve nothing; the planned stable erasure id will carry it to a restart in the same write.
 
     A workspace job's row (``run['workspace_id']``) is written only while it is unfinished (``_UNFINISHED_JOB``):
     when it already reads completed or failed (or is gone), the outcome is logged and dropped, nobody is told, and
@@ -450,6 +467,9 @@ def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: st
         values[':error'] = error
     # A finished job waits for nothing: a run that ended while it waited for the migration lock leaves no note.
     expression += f' REMOVE {WAITING_FOR}'
+    if drop_rekey_key:
+        expression += ', #rekey'
+        names['#rekey'] = REKEY_KEY_FIELD
     table, key = _job_row(aggregates_table, run)
     condition: dict[str, str] = {}
     if job_scope(run) is not None:

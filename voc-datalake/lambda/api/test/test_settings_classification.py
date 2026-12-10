@@ -498,3 +498,14 @@ class TestKnownSourcesCache:
         later = 1_000.0 + source_erasure.KNOWN_SOURCES_TTL_SECONDS + 1
         with patch.object(source_erasure.time, 'monotonic', return_value=later):
             assert source_erasure.known_sources(table, []) == ['tickets', 'web']
+
+
+def test_an_erasure_jobs_rekey_secret_is_never_in_its_view():
+    """B5: the job row's own secret (``rekey_key``, the key of the +1s it re-keys: jobs/retention/runs.py
+    ``claim_erasure_job``) is not one of the view's fields, so the settings route never answers it."""
+    secret = 'ab' * 32
+    view = settings_handler.erasure_job_view({'job_id': 'er_000000000001', 'status': 'running',
+                                              'rekey_key': secret})
+    assert view['job_id'] == 'er_000000000001'
+    assert 'rekey_key' not in view
+    assert secret not in str(view)

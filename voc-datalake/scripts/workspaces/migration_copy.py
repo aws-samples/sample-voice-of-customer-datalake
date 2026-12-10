@@ -291,8 +291,13 @@ class Counts:
 
 
 def _ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
-    """Whether the item at default's key is the migration's own earlier copy of the same source item: nothing but
-    the migration writes default while it is ``migrating``, and its ``migrated_from`` names the same source keys."""
+    """Whether the item at default's key is the migration's own earlier copy of the same source item: its
+    ``migrated_from`` names the same source keys, with ``migrated_at`` beside it. While default is ``migrating`` the
+    migration is not its only writer: the erasure by email takes a person out of default's copies in place, and its
+    re-key of a copied +1 PUTS a row this accepts (jobs/retention/boards_rekey.py ``_copy_marker``): de-identified, at
+    the new key one erasure gives the deployment's +1 too, its ``migrated_from`` rewritten to that key. Taking it for
+    the migration's own is safe: it is the copy of that same, re-keyed source, holding nothing of the person, and M3's
+    delta puts the source's own values over it."""
     return there.get(MIGRATED_FROM) == copied[MIGRATED_FROM] and MIGRATED_AT in there
 
 

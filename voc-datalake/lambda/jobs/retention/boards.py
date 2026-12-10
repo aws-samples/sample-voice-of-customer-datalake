@@ -13,14 +13,17 @@ the table with a bounded, paged Scan (no index holds the email). For each matchi
 1. a tombstone (``AUDIT#tombstone#feature_requests``; ids, the legal basis and ``deidentified_at`` only, never
    ``deleted_at``: the row stays; one PutItem, no ``ttl``), so nothing is changed without a record. A request's is
    written for the page before any row changes (its id is random and stays); a +1's right before its re-key, under
-   its NEW id only;
+   its NEW id only, keyed by its place (a workspace's ``{ws}#{new id}``, since B5's shared key: the deployment's
+   and default's +1 of one erasure share the new id);
 2. every version under the row's raw folder (the day is the row's own ``created_at``), and, while the migration
    copies into default, under that folder's copy (``ws/{d}/raw/…``, the copy of ``raw/`` M2's object copy makes;
    shared/retention.py ``migration_copy_key``);
 3. the row is DE-IDENTIFIED, not deleted. A request: its email and name are REMOVEd (conditional on
    the row still being there). A +1: its id is derived from the email, so it is RE-KEYED
-   (``boards_rekey.py``): one transaction puts it under a new random id without email and name and
-   deletes the old row, then the request's totals are recomputed (the +1 still counts). The request's
+   (``boards_rekey.py``): one transaction puts it under a new id without email and name (``erased_support_id``:
+   keyed by the job's own secret, ``erasure_key_id``, over the request and the old id; the same in every place one
+   job walks, so M3's delta meets default's copy at the deployment's key) and deletes the old row, then the
+   request's totals are recomputed (the +1 still counts). The request's
    title, description and +1 count stay: they are the board's shared content, and the erased person
    can no longer be tied to them.
 
@@ -94,9 +97,9 @@ from shared.archive_keys import archive_key_stem
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
-from shared.feature_requests_store import request_key, request_pk, requests_partition, write_meta
+from shared.feature_requests_store import erased_support_id, request_key, request_pk, requests_partition, write_meta
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
-from shared.retention import BOARD_COUNTER
+from shared.retention import BOARD_COUNTER, REKEY_KEY_FIELD
 from shared.scoped_keys import scoped_object_key
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
@@ -109,6 +112,8 @@ PAGE_SIZE: Final = 100
 #: How many times a +1's re-key is tried when the +1 changed between its read and the write (boards_rekey.rekey);
 #: past them the job fails (``boards_rekey.SupportKeptChanging``) and an admin runs it again.
 MAX_TRIES: Final = 3
+#: The length of an erasure job's secret (runs.py ``claim_erasure_job``: ``secrets.token_bytes(32)``).
+_SECRET_BYTES: Final = 32
 _SUPPORT_SK_PREFIX: Final = 'SUP#'
 # The request row's sort key, as its store writes it.
 _REQUEST_SK: Final = request_key('_')['sk']
@@ -255,11 +260,22 @@ def is_support(row: Mapping[str, Any]) -> bool:
 
 
 def _place(row: Mapping[str, Any]) -> dict[str, str]:
-    """A workspace row's ``workspace_id`` for its records (7.491.00), none for the deployment's: the record's key stays
-    the deployment's (the lineage pass reads a board request's tombstone by its id alone, lineage.py), and a
-    ``WS#`` key naming no workspace fails here (shared/retention.py ``item_scope``)."""
+    """A workspace row's ``workspace_id`` for its records (7.491.00), none for the deployment's: a request's record's
+    key stays the deployment's (the lineage pass reads a board request's tombstone by its id alone, lineage.py; a
+    +1's is keyed by its place, ``tombstone``), and a ``WS#`` key naming no workspace fails here (shared/retention.py
+    ``item_scope``)."""
     scope = retention.item_scope(row)
     return {} if scope is None else {'workspace_id': scope.ws}
+
+
+def _put_tombstone_once(aggregates: Any, record: Mapping[str, Any]) -> None:
+    """Put a +1's tombstone unless one is stored at its key: an earlier try or run of the same job wrote it, and it
+    stays as first written (its time included)."""
+    try:
+        aggregates.put_item(Item=dict(record), ConditionExpression='attribute_not_exists(pk)')
+    except ClientError as exc:
+        if not is_conditional_check_failure(exc):
+            raise
 
 
 def tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str,
@@ -267,15 +283,22 @@ def tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str,
     """One de-identified row's record: ids, the run, the legal basis and ``deidentified_at`` (nothing is deleted: no
     ``deleted_at``), and a workspace row's ``workspace_id``; never the email or any content.
 
-    A +1's record names ``new_support_id`` (its id after the re-key), never the email-derived old id."""
+    A +1's record names ``new_support_id`` (its id after the re-key), never the email-derived old id, and is keyed by
+    its place (copies.py ``tombstone_key``: the deployment's ``{id}``, a workspace's ``{ws}#{id}``): one erasure gives
+    the deployment's +1 and default's copy the same new id (``erased_support_id``), so a record keyed by the id alone
+    would put the second over the first. A request's stays keyed by its id alone (the lineage pass reads it so). Each
+    try of one job puts the same record (the same id), so a page read again after a +1's record and before its
+    re-key leaves one record, not two: the first, as the put is create-only (``_put_tombstone_once``)."""
     request_id = boards_rekey.request_id_of(row)
     if not is_support(row):
         return {**tombstone_record(run, BOARDS_SOURCE, request_id, STORE_BOARDS, now, action='deidentified'),
                 'feature_request_id': request_id, **_place(row)}
     if not new_support_id:
         raise ValueError('a +1 tombstone names the re-keyed support id')
-    return {**tombstone_record(run, BOARDS_SOURCE, new_support_id, STORE_BOARDS, now, action='deidentified'),
-            'feature_request_id': request_id, 'support_id': new_support_id, **_place(row)}
+    # Its place in its key and its ``workspace_id`` both from ``tombstone_record`` (the row's scope).
+    return {**tombstone_record(run, BOARDS_SOURCE, new_support_id, STORE_BOARDS, now, retention.item_scope(row),
+                               action='deidentified'),
+            'feature_request_id': request_id, 'support_id': new_support_id}
 
 
 def job_tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str, field: str = _CONTACT) -> dict[str, Any]:
@@ -288,6 +311,26 @@ def job_tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str, fiel
     key = f"{request_id}#{field.split('_', 1)[0]}#{secrets.token_hex(8)}"
     return {**tombstone_record(run, BOARDS_SOURCE, key, STORE_BOARDS, now, action='deidentified'),
             'feature_request_id': request_id, 'field': field, **_place(row)}
+
+
+def erasure_key_id(run: Mapping[str, Any]) -> bytes:
+    """The ONE input that makes a re-keyed +1's new id the erasure's (shared/feature_requests_store.py
+    ``erased_support_id``'s key, with the request's id and the +1's old id): the job's own secret, which its first
+    claim set on its job row and every claim reads back (runs.py ``claim_erasure_job``, ``REKEY_KEY_FIELD``), so
+    every place the job walks and every retry or resume of it key alike. ValueError when the run holds none, or one
+    that is not 32 bytes of hex: never a guessable key. An erasure started again after a partial failure is a new job
+    with a new secret (api/settings_handler.py ``_new_erasure_job``), so its keys differ (migration_feature_boards.py
+    names that case); the planned stable erasure id must carry this secret across such a restart, and only
+    this function then changes, to read it from there. The secret lives only while its job is unfinished: the write
+    that ends the job, completed or failed, removes it (runs.py ``finish_erasure_job`` ``drop_rekey_key``)."""
+    secret = run.get(REKEY_KEY_FIELD)
+    try:
+        key = bytes.fromhex(secret) if isinstance(secret, str) else b''
+    except ValueError:
+        key = b''
+    if len(key) != _SECRET_BYTES:
+        raise ValueError('an erasure re-keys a +1 only with its job row\'s own secret')
+    return key
 
 
 def _delete_folder(s3: Any, bucket: str, folder: str) -> int:
@@ -458,14 +501,18 @@ class BoardEraser:
             return False
         if not own:
             return self._erase_contact(current)
-        support_id = boards_rekey.new_support_id()
+        # The erasure's own id for this +1 (the shared key): keyed by the job's secret over the request and the old id,
+        # which default's copy shares with the deployment's +1, so both places get it, and every try of this job too.
+        support_id = erased_support_id(erasure_key_id(self._run), request_id, _item_id(row))
         for attempt in range(MAX_TRIES):
             if attempt:
                 current = boards_rekey.current_support(self._table, request_id, _item_id(row), **in_place)
                 if current is None:
-                    return False  # its tombstone names an id never stored: random, it ties nobody to the +1
-            # The same new id each try: the tombstone's put is the same key, so the +1 keeps one tombstone.
-            self._aggregates.put_item(Item=tombstone(self._run, current, now_iso(), support_id))
+                    # its tombstone names an id never stored: keyed by the job's secret, it ties nobody to the +1
+                    return False
+            # The same new id each try: the tombstone's key is the same, so the +1 keeps one tombstone, and the put is
+            # create-only (TENETS: audit and tombstone rows are never overwritten): a retry keeps the first record.
+            _put_tombstone_once(self._aggregates, tombstone(self._run, current, now_iso(), support_id))
             # The contact as the +1 holds it now (7.72.03), not as the scan saw it: one changed since keeps its value.
             also = {'also': frozenset({_CONTACT})} if self.matched(current)[1] else {}
             outcome = boards_rekey.rekey(self._table, current, support_id, **also, **in_place)

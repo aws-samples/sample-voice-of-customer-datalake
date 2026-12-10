@@ -133,7 +133,9 @@ def _erase(aws, context, value: str = ADDRESS, job_id: str = JOB_ID) -> dict[str
 
 
 def _run(**extra: Any) -> dict[str, Any]:
-    return {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS, **extra}
+    """An erasure's run as the handler holds it after its claim, the job row's secret included (``rekey_key``)."""
+    return {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
+            'rekey_key': 'cd' * 32, **extra}
 
 
 def _cut(run: Callable[[], dict[str, Any]]) -> dict[str, Any]:

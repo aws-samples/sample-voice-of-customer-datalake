@@ -23,7 +23,8 @@ each item's files copied under ``ws/{d}/library/`` once a run; migration_library
 under ``ws/{d}/avatars/`` before its row by P2's rules, no registry row and no claim; its guard
 ``PersonaLibraryObjects``), ``feature-boards`` (B5: the feedback boards, their slug guards, the seed marker and every
 request with its +1s and enrichments, in default's own listings; the rate counters left to expire; then, with
-``--apply`` once the walk ended, default's board audience rebuilt from its copied boards: migration_feature_boards.py,
+``--apply`` once the walk ended, default's board audience rebuilt from its copied boards, a listed board with no copy
+yet left out and named, ``boards_without_copy``: migration_feature_boards.py,
 ``AFTER_COPY``); then ``plugins`` (each plugin's settings and its enable in default:
 ``plugins_step``), ``design-tools`` (the design-tool tokens: ``design_tools_step``) and ``radar-exa`` (the
 deployment's Radar Exa key into default's own: ``radar_exa_step``), each under one hold of the lock, default read
@@ -630,11 +631,14 @@ def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: 
 #: deployment's own row (migration_families.py places it, kept): no workspace's export reaches it, so the operator's
 #: account and role stay out of default's rows and exports. No ``ttl``: it is the migration's audit trail.
 MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
+#: The feedback boards' rebuild's report field (``_rebuild_board_audience``): the deployment's listed boards default
+#: holds no copy of yet, left out of the row (their ids, which name no person), in the run record too.
+BOARDS_WITHOUT_COPY: Final = 'boards_without_copy'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
                      'tokens', 'copied', 'gone', 'read', 'expired', 'deleted', 'waiting', 'board_audience',
-                     'objects_deleted', 'judged')
+                     'objects_deleted', 'judged', BOARDS_WITHOUT_COPY)
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
@@ -2467,10 +2471,12 @@ def _rebuild_board_audience(store: Store, ws: str, holder: str, result: dict[str
     """B5: default's board audience rebuilt from the copies in default of the deployment's listed boards, each read by
     key, strongly consistent (migration_feature_boards.py ``rebuild_audience``: never default's listing index), under
     one hold of the migration lock, default read again under it first; the report says
-    what it did (``board_audience``: ``rebuilt``, ``unchanged``, ``no_boards``). A rerun, its walk done, does it again
-    and writes nothing when the row there says the same. A stop is the step's (refused or an error), its copies kept."""
+    what it did (``board_audience``: ``rebuilt``, ``unchanged``, ``no_boards``) and which listed boards default holds
+    no copy of yet, left out of the row (``boards_without_copy``, their ids: only narrower; M3's delta copies them and
+    rebuilds it). A rerun, its walk done, does it again and writes nothing when the row there says the same. A stop is
+    the step's (refused or an error), its copies kept."""
     lock = LockState()
-    outcome: list[str] = []
+    outcome: list[tuple[str, list[str]]] = []
 
     scope = WorkspaceScope(ws)
 
@@ -2489,7 +2495,10 @@ def _rebuild_board_audience(store: Store, ws: str, holder: str, result: dict[str
         stopped = _held_or_stopped(store, holder, rebuild, lock, stop)
     except REFUSALS as refused:
         return stop(m1.REFUSED, **_refusal_fields(refused))
-    return stopped if stopped is not None else {**result, 'board_audience': outcome[0], **lock.shown()}
+    if stopped is not None:
+        return stopped
+    done, missing = outcome[0]
+    return {**result, 'board_audience': done, BOARDS_WITHOUT_COPY: missing, **lock.shown()}
 
 
 def _board_audience_buildable(store: Store, _ws: str) -> None:

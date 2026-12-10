@@ -15,6 +15,7 @@ change and written with a ``version`` condition, retried once on a conflict.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import random
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -329,6 +330,20 @@ def support_id_for(request_id: str, email: str) -> str:
     routes still refuse those by reading). The email is already in every support view, so the
     hash discloses nothing new."""
     digest = hashlib.sha256(f'{request_id}\n{email.strip().lower()}'.encode()).hexdigest()
+    return f'{SUPPORT_PREFIX}_{digest[:ID_HEX_BYTES * 2]}'
+
+
+def erased_support_id(secret: bytes, request_id: str, old_support_id: str) -> str:
+    """The id an erasure re-keys a +1 to (jobs/retention/boards_rekey.py): ``sup_`` + the first 16 hex of
+    HMAC-SHA256(key=``secret``, the request id, unit separator, the +1's old id), shaped as every support id
+    (``is_id``). ``secret`` is the erasure job's own (jobs/retention/boards.py ``erasure_key_id``: 32 random bytes kept
+    on its job row, never shown), so no one can rebuild the id from what a board shows (a request id, a job's id, its
+    time) and tie one erased person's +1s together. One job gives the deployment's +1 and default's copy of it the same
+    id (the same secret, request and old id: the copy keeps the source's sort key), so M3's delta meets that copy at
+    the same key (scripts/workspaces/migration_feature_boards.py); two +1s of one person on one request (an old random
+    id beside an address-derived one) get two ids. The old id may derive from the address (``support_id_for``); keyed
+    by the secret, the new one discloses nothing of it."""
+    digest = hmac.new(secret, f'{request_id}\x1f{old_support_id}'.encode(), hashlib.sha256).hexdigest()
     return f'{SUPPORT_PREFIX}_{digest[:ID_HEX_BYTES * 2]}'
 
 

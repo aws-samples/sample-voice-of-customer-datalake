@@ -514,6 +514,10 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
     run.update(job_id=job_id, field=job.get('field'), source=job.get('source') or None,
                value_hash=job.get('value_hash'), legal_basis=legal_basis_or_legacy(job.get('legal_basis')),
                started_by_sub=job.get('started_by_sub'))
+    # The job's own secret, read back from its row at every claim (runs.py ``claim_erasure_job``: set once): the key of
+    # each re-keyed +1's new id (boards.py ``erasure_key_id``). In this invocation's memory only: no hand-over event,
+    # audit row or answer carries it.
+    run[retention.REKEY_KEY_FIELD] = job.get(retention.REKEY_KEY_FIELD)
     if job.get('value_hash') != sha256_hex(value):
         raise ValueError('The erasure value does not match the job')
     scope = _named_workspace(job, workspaces, aggregates_table)
@@ -1341,7 +1345,9 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
 def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str | None = None) -> dict:
     finished = True
     if run.get('job_id'):
-        finished = finish_erasure_job(aggregates_table, run, status, error)
+        # A finished job's re-key secret goes in the same write (runs.finish_erasure_job), completed or failed: a
+        # failed job is never claimed again and a restart is a new job, so nothing would read a kept one.
+        finished = finish_erasure_job(aggregates_table, run, status, error, drop_rekey_key=True)
         # Completed or failed: the next erasure of this source may start (each release frees only its own job's lock).
         _whole_source_lock_call(aggregates_table, run, release_source_lock, 'release')
         _workspace_lock_call(aggregates_table, run, release_workspace_lock, 'release')

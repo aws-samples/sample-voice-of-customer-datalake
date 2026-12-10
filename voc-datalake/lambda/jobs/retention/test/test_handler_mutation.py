@@ -134,15 +134,53 @@ class TestTheAuditRow:
 
 class TestTheErasureJobRow:
     def test_a_running_job_is_claimed_again_and_stays_running(self, aws) -> None:
-        aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S'})
+        aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S',
+                                         'rekey_key': 'ab' * 32})
         job = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
-        assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S'}
+        # the secret an earlier claim set is kept (if_not_exists): every claim of one job reads the same one
+        assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S',
+                       'rekey_key': 'ab' * 32}
 
     def test_a_queued_job_is_marked_running(self, aws) -> None:
         aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'queued'})
         with patch.object(runs, 'now_iso', return_value=NOW):
             job = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
+        assert job is not None
+        secret = str(job.pop('rekey_key', ''))
         assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': NOW}
+        assert len(bytes.fromhex(secret)) == 32  # its first claim gives the job its secret: 32 random bytes, hex
+        again = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
+        assert again is not None
+        assert again['rekey_key'] == secret
+
+    def test_the_write_that_ends_a_job_drops_its_secret_and_one_not_asked_keeps_it(self, aws) -> None:
+        """The secret lives only while the job is unfinished: the write that ends it, asked to, removes it (completed
+        or failed alike); a write not asked keeps it, so the drop is the write's own and nothing else's."""
+        for job_id, status, drop in ((JOB_ID, 'completed', True), ('er_0000000000ff', 'failed', True),
+                                     ('er_0000000000fe', 'failed', False)):
+            aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': job_id, 'status': 'queued'})
+            assert runs.claim_erasure_job(aws['aggregates'], job_id) is not None
+            run = _run(job_id=job_id, deleted_items=0, deleted_objects=0, deleted_radar_items=0, artifacts_marked=0)
+            assert runs.finish_erasure_job(aws['aggregates'], run, status, drop_rekey_key=drop) is True
+            row = aws['aggregates'].get_item(Key={'pk': 'JOB#erasure', 'sk': job_id})['Item']
+            assert ('rekey_key' in row, row['status']) == (not drop, status)
+
+    def test_the_handler_drops_the_secret_for_every_job_it_ends(self) -> None:
+        """handler._finish asks the write to drop the secret for a completed job and for a failed one."""
+        asked = []
+
+        def finish(*_args: object, drop_rekey_key: bool = False) -> bool:
+            asked.append(drop_rekey_key)
+            return True
+
+        for status in (handler.STATUS_COMPLETED, 'failed'):
+            run = _run(job_id=JOB_ID, deleted_items=0, deleted_objects=0, deleted_radar_items=0, artifacts_marked=0)
+            with patch.object(handler, 'finish_erasure_job', finish), \
+                    patch.object(handler, '_whole_source_lock_call'), patch.object(handler, '_workspace_lock_call'), \
+                    patch.object(handler.migration_hold, 'release'), patch.object(handler, 'write_audit'), \
+                    patch.object(handler, 'metrics'):
+                handler._finish(MagicMock(), run, status)
+        assert asked == [True, True]
 
     def test_another_client_error_is_raised(self) -> None:
         table = MagicMock()

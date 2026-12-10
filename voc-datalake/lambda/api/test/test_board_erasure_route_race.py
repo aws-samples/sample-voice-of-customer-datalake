@@ -52,7 +52,8 @@ def _edit_plus_one(ctx: Any, request_id: str, support_id: str, **extra: Any) -> 
 
 
 def _eraser(w: Any, s3: Any, address: str) -> boards.BoardEraser:
-    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': 'er_00000000race', 'legal_basis': 'Art. 17'}
+    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': 'er_00000000race', 'legal_basis': 'Art. 17',
+           'rekey_key': 'ef' * 32}  # the job row's secret, as the handler's claim reads it back
     return boards.BoardEraser(run, {'feature_requests': w.requests, 'aggregates': w.aggregates}, s3, RAW_BUCKET,
                               address)
 

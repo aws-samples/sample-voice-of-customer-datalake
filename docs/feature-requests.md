@@ -299,7 +299,7 @@ Table `voc-feature-requests-<suffix>` (pk/sk, index `gsi1`, the Core KMS key, po
 | `SLUG#{slug}` | `BOARD` | board_id: the slug's uniqueness guard, written in one transaction with META |
 | `BOARDS#SEEDED` | `META` | nothing but the key: the Sales board was seeded (no gsi1pk, never listed); never seed again |
 | `FR#{id}` | `META` | title, description, status, `board_id` (absent = the seeded board), `fields`, reporter email and name, totals, `enrichment`?, project_id?, list_id?, `version` (conditional writes); gsi1pk `FRS` |
-| `FR#{id}` | `SUP#{id}` | email, name, the +1's field values, is_reporter, created/updated. The id is `sup_` + the first 16 hex of sha256(request id, lowercased email); supports from releases before 5.54.01 keep random ids, and so does a +1 an erasure re-keyed (no email, `deidentified_at`) |
+| `FR#{id}` | `SUP#{id}` | email, name, the +1's field values, is_reporter, created/updated. The id is `sup_` + the first 16 hex of sha256(request id, lowercased email); supports from releases before 5.54.01 keep random ids. A +1 an erasure re-keyed (no email, `deidentified_at`) has `sup_` + the first 16 hex of HMAC-SHA256(the erasure job's own secret, request id and old id) since 7.535.00, nothing of the person and nothing anyone without that secret can rebuild: one job gives it the same id in every place it re-keys it (the deployment and a workspace's copy), and a different one on each request and for each of a person's +1s |
 | `RATE#{board_id}#{hash}#{day}` | `COUNT` | `requests`, `supports` counters of an `anyone` board, `ttl` |
 
 The participants table holds the derived sign-up row `SETTINGS` / `board_audience` (above).
@@ -427,14 +427,19 @@ without a source, or with the source `feature_requests`, also reaches the boards
 1. writes a tombstone `AUDIT#tombstone#feature_requests` (ids, `action: deidentified`, the legal basis and
    `deidentified_at`, never `deleted_at`: the row stays; a record written before 7.390.00 (7.338.00's
    follow-ups) keeps its `deleted_at`; no content, no `ttl`), one PutItem each, before the row changes. A request's
-   is keyed by its request id. A +1's is keyed by its NEW support id (step 3) and never names the old one;
+   is keyed by its request id. A +1's is keyed by its NEW support id (step 3) and never names the old one; a
+   workspace's +1's by its place too, `{ws}#{new id}` (since 7.535.00: one erasure gives the deployment's +1 and a
+   workspace's copy of it the same new id, and each keeps its own record); one job's tries put the same record;
 2. deletes every version under the row's raw-copy folder (`raw/feature_requests/{y}/{m}/{d}/<id>/`; a workspace's
    row's under its own `ws/{ws}/raw/feature_requests/…`, 7.494.00, whose exports are closed first and cleared later in
    the run, since an export copies that folder);
 3. **de-identifies** the row. A request: `reporter_email` / `reporter_name` are removed. A +1: its id is derived
    from the request and the email (above), so removing the email alone would leave an id anyone who knows the
    email can recompute. The worker therefore **re-keys** it (`lambda/jobs/retention/boards_rekey.py`): one
-   `TransactWriteItems` puts the de-identified +1 under a new random support id (same request, same field values,
+   `TransactWriteItems` puts the de-identified +1 under a new support id the erasure keys with a secret of its own
+   over the request and the old id (since 7.535.00: `erased_support_id`, HMAC-SHA256 under the job row's
+   `rekey_key`, which nothing shows; nothing of the person, and no one can rebuild it from a request id, a job id
+   or a time; the same in every place the job re-keys it, so a migration's copy and its source stay one +1; same request, same field values,
    `is_reporter` and `created_at` kept, no `email` / `name`, `deidentified_at` set) and deletes the old `SUP#` row
    (only while it still exists and, since 7.72.03, is still the row as read: its `updated_at` unchanged). The request's totals are then recomputed: a de-identified +1 still counts as one
    supporter, so the +1 count does not drop. The request's title, description and fields stay: they are the

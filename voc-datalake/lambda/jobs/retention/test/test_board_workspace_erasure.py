@@ -8,9 +8,11 @@ ws/{ws}/raw/ (7.494.00), which their sweep deletes. Another person's rows, the d
 """
 from __future__ import annotations
 
+import contextlib
 import json
 from typing import Any
 
+import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import handler
@@ -65,7 +67,8 @@ def test_the_deployments_erasure_reaches_a_workspaces_request_and_support_in_the
     meta = table.get_item(Key=request_key(REQUEST, workspace=here))['Item']
     assert ('reporter_email' in meta, 'reporter_name' in meta, meta['title']) == (False, False, 'Split invoices')
     supports = _supports(table, here)
-    # Re-keyed inside the workspace's partition: a new random id, no address, no name; the old id is gone.
+    # Re-keyed inside the workspace's partition: a new id keyed by the job's secret (erased_support_id), no address,
+    # no name; the old id is gone.
     assert [row['support_id'] != old_id for row in supports] == [True]
     assert (supports[0].get('email'), supports[0].get('name')) == (None, None)
     assert table.get_item(Key=support_key(REQUEST, old_id, workspace=here)).get('Item') is None
@@ -75,6 +78,173 @@ def test_the_deployments_erasure_reaches_a_workspaces_request_and_support_in_the
     # The workspace's request was recounted: the de-identified +1 still counts.
     assert int(table.get_item(Key=request_key(REQUEST, workspace=here))['Item']['totals']['supporters']) == 1
     assert int(result[BOARD_COUNTER]) == 2
+    assert ADDRESS not in json.dumps(table.scan()['Items'], default=str)
+
+
+#: The secret every job of these tests is given at its first claim (the autouse ``fixed_secret``): a completed job's row
+#: keeps none (runs.finish_erasure_job ``drop_rekey_key``), so a test that reads the ids afterwards keys them with this.
+FIXED_SECRET = bytes(range(32))
+
+
+@pytest.fixture(autouse=True)
+def fixed_secret(monkeypatch):
+    """runs.py's ``secrets.token_bytes`` gives this module's jobs ``FIXED_SECRET``."""
+    from types import SimpleNamespace
+
+    from jobs.retention import runs
+
+    monkeypatch.setattr(runs, 'secrets', SimpleNamespace(token_bytes=lambda n: FIXED_SECRET[:n]))
+
+
+def _job_secret(aws: dict[str, Any]) -> bytes:  # noqa: ARG001 - kept for the callers' reading
+    """The secret the job's first claim set (``FIXED_SECRET``: a completed job's row no longer holds it)."""
+    return FIXED_SECRET
+
+
+def _keyed(secret: bytes, old_id: str, request_id: str = REQUEST) -> str:
+    """``erased_support_id`` as the test spells it: HMAC-SHA256 under the job's secret over request and old id."""
+    import hashlib
+    import hmac
+
+    return 'sup_' + hmac.new(secret, f'{request_id}\x1f{old_id}'.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def test_one_job_rekeys_every_places_support_of_the_request_to_one_key(aws, worker_context):
+    """B5, the shared key (M3's delta meets default's copy at the deployment's key): the deployment's +1 and a
+    workspace's of the same address and request (one old id), re-keyed by one job, get ONE id: ``sup_`` + the first 16
+    hex of HMAC-SHA256 under the job row's own secret over the request's id and the old id, and nothing of the person:
+    not the address, not the old, address-derived id. Each place keeps its own row and its own tombstone."""
+    table = aws['feature_requests']
+    here = WorkspaceScope(WS)
+    old = {place: _seed(table, place, reporter=OTHER, supporter=ADDRESS) for place in (None, here)}
+
+    _erase(aws, worker_context)
+
+    expected = _keyed(_job_secret(aws), old[None])
+    rekeyed = {place: _supports(table, place) for place in (None, here)}
+    assert [[row['support_id'] for row in rows] for rows in rekeyed.values()] == [[expected], [expected]]
+    for place, rows in rekeyed.items():
+        assert old[place] not in json.dumps(rows, default=str)
+        assert ADDRESS not in json.dumps(rows, default=str)
+    tombstones = [row for row in aws['aggregates'].scan()['Items'] if row.get('support_id') == expected]
+    assert sorted((row['job_id'], row.get('workspace_id', '')) for row in tombstones) == [(JOB_ID, ''), (JOB_ID, WS)]
+
+
+def test_a_completed_jobs_secret_is_gone_and_was_never_anywhere_else(aws, worker_context):
+    """The secret lives only while its job is unfinished: a completed job's row keeps none (beside ``value_hash`` it
+    would let anyone who knows the address rebuild a re-keyed id). It was never anywhere else either: the job's answer,
+    its audit row, every tombstone, every other row of voc-aggregates and the boards, a workspace's export of the row."""
+    from jobs.workspace_export import entities
+
+    table = aws['feature_requests']
+    _seed(table, WorkspaceScope(WS), reporter=ADDRESS, supporter=ADDRESS)
+
+    result = _erase(aws, worker_context)
+
+    assert result['status'] == 'completed'
+    secret = FIXED_SECRET.hex()
+    job_row = aws['aggregates'].get_item(Key={'pk': 'JOB#erasure', 'sk': JOB_ID})['Item']
+    assert 'rekey_key' not in job_row
+    assert job_row.get('value_hash')  # the row itself is kept: the erasure's own record
+    others = [row for row in aws['aggregates'].scan()['Items']
+              if (row.get('pk'), row.get('sk')) != ('JOB#erasure', JOB_ID)]
+    assert others  # its audit row and tombstones among them
+    for written in (result, job_row, others, table.scan()['Items'], entities._shown('erasure_jobs', job_row)):
+        assert secret not in json.dumps(written, default=str)
+        assert 'rekey_key' not in json.dumps(written, default=str)
+
+
+def test_a_page_read_again_before_the_rekey_leaves_one_tombstone_and_one_row(aws):
+    """A job that put a +1's tombstone and stopped before its re-key (here the first ``rekey`` raises: a crash before
+    its transaction), then reads the page again with the SAME run (a resumed invocation): the same secret gives the
+    same new id, so the second try puts the same tombstone, and the +1 ends as ONE re-keyed row under that id with ONE
+    tombstone (with a random id per try it would leave two tombstones)."""
+    from unittest.mock import patch
+
+    from jobs.retention import boards, boards_rekey, runs
+
+    table = aws['feature_requests']
+    old_id = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
+    secret = bytes.fromhex('3c' * 32)
+    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
+           'rekey_key': secret.hex()}
+    eraser = boards.BoardEraser(run, {'feature_requests': table, 'aggregates': aws['aggregates']}, None, '', ADDRESS)
+    row = table.get_item(Key=support_key(REQUEST, old_id))['Item']
+    real, calls = boards_rekey.rekey, []
+
+    def crash_once(*args: Any, **kwargs: Any) -> str:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError('stopped before the transaction')
+        return real(*args, **kwargs)
+
+    with patch.object(boards_rekey, 'rekey', crash_once):
+        with contextlib.suppress(RuntimeError):
+            eraser.erase(row)
+        eraser.erase(row)
+
+    expected = _keyed(secret, old_id)
+    assert [one['support_id'] for one in _supports(table, None)] == [expected]
+    stones = [one for one in aws['aggregates'].scan()['Items'] if one.get('support_id') == expected]
+    assert len(stones) == 1
+    assert len([one for one in aws['aggregates'].scan()['Items'] if 'support_id' in one]) == 1
+
+
+def test_a_retry_keeps_the_first_tombstone_as_written(aws):
+    """The same job's second try at one +1 (a crash before the re-key, then the page again) finds its tombstone
+    stored and keeps it as first written: the record's time is the first try's, never the second's (tombstones are
+    create-only), and the +1 ends re-keyed."""
+    from unittest.mock import patch
+
+    from jobs.retention import boards, boards_rekey, runs
+
+    table = aws['feature_requests']
+    old_id = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
+    secret = bytes.fromhex('5d' * 32)
+    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
+           'rekey_key': secret.hex()}
+    eraser = boards.BoardEraser(run, {'feature_requests': table, 'aggregates': aws['aggregates']}, None, '', ADDRESS)
+    row = table.get_item(Key=support_key(REQUEST, old_id))['Item']
+    real, calls = boards_rekey.rekey, []
+    times = iter(['2026-12-10T01:00:00+00:00', '2026-12-10T02:00:00+00:00'])
+
+    def crash_once(*args: Any, **kwargs: Any) -> str:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError('stopped before the transaction')
+        return real(*args, **kwargs)
+
+    with patch.object(boards_rekey, 'rekey', crash_once), patch.object(boards, 'now_iso', lambda: next(times)):
+        with contextlib.suppress(RuntimeError):
+            eraser.erase(row)
+        eraser.erase(row)
+
+    expected = _keyed(secret, old_id)
+    [stone] = [one for one in aws['aggregates'].scan()['Items'] if one.get('support_id') == expected]
+    assert stone['deidentified_at'] == '2026-12-10T01:00:00+00:00'
+    assert [one['support_id'] for one in _supports(table, None)] == [expected]
+
+
+def test_two_supports_of_one_address_on_one_request_get_two_keys(aws, worker_context):
+    """An old random-id +1 beside the address-derived one, both of the erased address, on one request: their old ids
+    differ, so one job re-keys them to two ids, each with its own tombstone; no collision, no ``SupportKeptChanging``,
+    the job completes and no row keeps the address."""
+    table = aws['feature_requests']
+    derived = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
+    legacy = 'sup_00000000legacy01'
+    table.put_item(Item={**support_key(REQUEST, legacy), 'support_id': legacy, 'request_id': REQUEST,
+                         'email': ADDRESS, 'name': 'Supporter', 'is_reporter': False, 'created_at': CREATED,
+                         'updated_at': CREATED})
+
+    result = _erase(aws, worker_context)
+
+    assert result['status'] == 'completed'
+    secret = _job_secret(aws)
+    ids = sorted(row['support_id'] for row in _supports(table, None))
+    assert ids == sorted([_keyed(secret, derived), _keyed(secret, legacy)])
+    assert len(set(ids)) == 2
+    stones = [row for row in aws['aggregates'].scan()['Items'] if row.get('support_id') in ids]
+    assert sorted(row['support_id'] for row in stones) == ids
     assert ADDRESS not in json.dumps(table.scan()['Items'], default=str)
 
 

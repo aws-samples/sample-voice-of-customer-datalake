@@ -425,8 +425,9 @@ How it works:
   `feature_requests`) also reaches `voc-feature-requests`: the person's requests and +1s are
   tombstoned (`AUDIT#tombstone#feature_requests`), their raw copies under
   `raw/feature_requests/` deleted (every version) and the rows de-identified (email and name
-  removed; the request text stays; a +1, whose id derives from the email, is re-keyed under a
-  new random id and still counts as a supporter). Since 7.72.00 a +1 or a request that names the address as its
+  removed; the request text stays; a +1, whose id derives from the email, is re-keyed under an
+  id the erasure keys with a secret of its own over the request and the old id, nothing of the person, and still
+  counts as a supporter). Since 7.72.00 a +1 or a request that names the address as its
   customer contact (`contact_email`) gets a record of this job's (keyed by its request and a random token), its raw
   copies deleted, and that field removed while it still holds the address, its id kept. Since 7.72.03 a +1's contact
   is judged on the +1 as read again (a +1 whose own address and contact both matched is re-keyed without the contact

@@ -83,7 +83,7 @@ from shared.prototype_pins import (
     pins_pk,
 )
 from shared.prototype_validation import form_key
-from shared.retention import ERASURE_JOB_PREFIX
+from shared.retention import ERASURE_JOB_PREFIX, REKEY_KEY_FIELD
 from shared.ws_repo import (
     WorkspaceScope,
     WorkspaceTable,
@@ -108,8 +108,9 @@ ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs'
 #: The most one JSONL file holds (before compression): a longer entity continues in its next file.
 FILE_CAP: Final = 256 * 1024 * 1024
 #: What an export never carries of a row: a hash of a person's value (it could confirm a guessed one): an erasure's
-#: value hash, and an `account_created` audit row's email hash (shared/workspace_members.py).
-_DROPPED: Final = {'erasure_jobs': ('value_hash',), 'audit': ('email_sha256',)}
+#: value hash, and an `account_created` audit row's email hash (shared/workspace_members.py); and an erasure's own
+#: secret (shared/retention.py ``REKEY_KEY_FIELD``: with it, anyone could tie the +1s that job re-keyed together).
+_DROPPED: Final = {'erasure_jobs': ('value_hash', REKEY_KEY_FIELD), 'audit': ('email_sha256',)}
 #: At most this many rows a feedback page (a day may hold many: the page then continues within the day).
 PAGE_LIMIT: Final = 500
 

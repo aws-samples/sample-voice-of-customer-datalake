@@ -88,15 +88,16 @@ def script():
     yield from migrate_copy_script()
 
 
-def _boards_deployment(script, rows):
+def _boards_deployment(script, rows, *, extra: tuple[str, ...] = ()):
     """``copy_deployment`` with voc-feature-requests holding ``rows``, made again with its listing index (gsi1, as
-    core-stack.ts makes it: the stores' and the sweeps' listings read it), and an empty voc-participants."""
+    core-stack.ts makes it: the stores' and the sweeps' listings read it), an empty voc-participants, and each of
+    ``extra`` empty (the other tables a step walks)."""
     import boto3
 
     from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
     from shared.test.moto_tables import create_table_with_gsi1
 
-    deployments = copy_deployment(script, (), tables={TABLE: [], PARTICIPANTS: []})
+    deployments = copy_deployment(script, (), tables={TABLE: [], PARTICIPANTS: [], **{name: [] for name in extra}})
     dep = next(deployments)
     dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
     dynamodb.Table(TABLE).delete()
@@ -111,6 +112,27 @@ def _boards_deployment(script, rows):
 @pytest.fixture
 def deployment(script):
     yield from _boards_deployment(script, [*ROWS, RATE])
+
+
+#: Every copy table delta-gone walks but voc-aggregates (copy_deployment's own) and the optional engineering tables
+#: (test_migrate_copy_delta_gone.py's), so the step can run over a boards deployment.
+GONE_TABLES = ('voc-feedback', 'voc-memory', 'voc-conversations', 'voc-watermarks', 'voc-projects', 'voc-agents',
+               'voc-radar')
+
+
+@pytest.fixture
+def every_table(script):
+    """``deployment``'s rows with every other table delta-gone walks there too (a fixture, so moto is left whatever a
+    test's assertions do)."""
+    yield from _boards_deployment(script, ROWS, extra=GONE_TABLES)
+
+
+@pytest.fixture
+def two_boards(script):
+    """An ``anyone`` board and a ``list`` board, each with its slug guard, and nothing else."""
+    yield from _boards_deployment(script, [_board(OPEN, 'open-board', 'Open board', ANYONE), _guard('open-board', OPEN),
+                                           _board(BETA, 'beta-feedback', 'Beta feedback', LISTED),
+                                           _guard('beta-feedback', BETA)])
 
 
 # jscpd:ignore-start — each step's test opens with these two (test_migrate_copy_board.py's): the step run, its copies.
@@ -393,15 +415,54 @@ def test_a_board_narrowed_since_its_copy_gives_the_narrower_row_in_m3s_delta(scr
         assert not _admits(dep, 'someone@elsewhere.test')
 
 
-def test_a_listed_board_with_no_copy_yet_refuses_and_writes_no_row(script, deployment):
+def test_a_listed_board_with_no_copy_yet_is_left_out_and_named(script, deployment):
     """A board the deployment lists whose copy default does not hold yet (made after the walk, here between a stopped
-    rebuild and its rerun): refused ``board_audience_copy_missing``, naming its row, and no row written."""
+    rebuild and its rerun, whose walk is done and never walks again): left out of the row, which is still written from
+    the others (it can only narrow who may sign up), and named in the report (``boards_without_copy``); never a
+    refusal, which no rerun could clear. M3's delta copies it and rebuilds the row with it."""
     _run(script, _lock_taken_after(deployment.store, 1))
     deployment.boards.put_item(Item=_board(OPEN, 'open-board', 'Open board', ANYONE))
-    report = _run(script, deployment.store)
-    assert (report['status'], report.get('reason'), report.get('family'), report.get('row')) == (
-        'refused', 'board_audience_copy_missing', 'feedback_boards', {'pk': f'BOARD#{OPEN}', 'sk': 'META'}), report
-    assert _audience_row(deployment) is None
+    report = copied(_run(script, deployment.store))
+    assert (report['board_audience'], report['boards_without_copy']) == ('rebuilt', [OPEN]), report
+    row = _audience_row(deployment) or {}
+    assert {name: row.get(name) for name in ('company', 'anyone', 'domains', 'emails')} == {
+        'company': True, 'anyone': False, 'domains': ['example.org'], 'emails': ['pat@example.net']}
+    assert not _admits(deployment, 'someone@elsewhere.test')  # the open board's audience is not in the row
+    assert _run_records(deployment)[-1].get('boards_without_copy') == [OPEN]  # the run record says it too
+    delta = copied(_run(script, replace(deployment.store, delta='freeze-1')))
+    assert (delta['board_audience'], delta['boards_without_copy']) == ('rebuilt', [])
+    assert _admits(deployment, 'someone@elsewhere.test')
+
+
+def _run_records(dep) -> list[dict[str, Any]]:
+    """The deployment's records of the step's applied runs (voc-aggregates ``MIGRATION#runs``), oldest first."""
+    from boto3.dynamodb.conditions import Key
+
+    rows = dep.aggregates.query(KeyConditionExpression=Key('pk').eq('MIGRATION#runs'))['Items']
+    return [row for row in rows if row.get('step') == STEP]
+
+
+def test_with_no_listed_board_copied_the_row_is_empty_and_names_them_all(script, two_boards):
+    """Every listed board without a copy in default (here its copy gone between a stopped rebuild and its rerun): the
+    row is still written, empty (no company, no anyone, no domain, no address: it admits no one), never wider, and
+    every board is named in ``boards_without_copy``, in the report and the run record."""
+    dep = two_boards
+    _run(script, _lock_taken_after(dep.store, 1))
+    for board_id in (OPEN, BETA):
+        dep.boards.delete_item(Key={'pk': f'WS#{dep.ws}#BOARD#{board_id}', 'sk': 'META'})
+    report = copied(_run(script, dep.store))
+    assert (report['board_audience'], sorted(report['boards_without_copy'])) == ('rebuilt', sorted([OPEN, BETA]))
+    row = _audience_row(dep) or {}
+    assert {name: row.get(name) for name in ('company', 'anyone', 'domains', 'emails')} == {
+        'company': False, 'anyone': False, 'domains': [], 'emails': []}
+    assert not any(_admits(dep, email) for email in ('someone@elsewhere.test', 'pat@example.net',
+                                                      'kim@example.org', 'kim@example.com'))
+    assert sorted(_run_records(dep)[-1].get('boards_without_copy') or []) == sorted([OPEN, BETA])
+
+
+def test_a_walk_that_copied_every_listed_board_names_none_left_out(script, deployment):
+    report = copied(_run(script, deployment.store))
+    assert (report['board_audience'], report['boards_without_copy']) == ('rebuilt', [])
 
 
 #: More boards than one audience row may hold together: 21 ``list`` boards of 50 domains each, 1050 domains (the
@@ -439,6 +500,198 @@ def test_the_dry_run_writes_no_audience_row(script, deployment):
     report = _run(script, deployment.store, apply=False)
     assert 'board_audience' not in report
     assert _audience_row(deployment) is None
+
+
+# ── A +1 erased between M2 and M3: one key in both places ───────────────────
+
+JOB, OTHER_JOB, LATE_JOB, RESTART_JOB = 'er_0123456789ab', 'er_ba9876543210', 'er_00aa11bb22cc', 'er_0000ffff0000'
+SAM, PAT, KIM = 'sam@example.org', 'pat@example.net', 'kim@example.org'
+#: Each +1's id before the erasure (the fixture's: sam's, pat's, and kim's given after M2).
+SAM_OLD, PAT_OLD, KIM_OLD = 'sup_bb22', 'sup_aa11', 'sup_cc33'
+#: Each job's own secret, as its first claim sets it on its job row (jobs/retention/runs.py ``claim_erasure_job``).
+SECRETS = {JOB: '11' * 32, OTHER_JOB: '22' * 32, LATE_JOB: '33' * 32, RESTART_JOB: '44' * 32}
+
+
+def _key(job: str, old_id: str, request_id: str = REQUEST) -> str:
+    """The id an erasure job re-keys a +1 of the request to, in every place (shared/feature_requests_store.py
+    ``erased_support_id``: ``sup_`` + the first 16 hex of HMAC-SHA256 under the job's secret over the request's id,
+    a unit separator and the +1's old id)."""
+    import hashlib
+    import hmac
+
+    key = bytes.fromhex(SECRETS[job])
+    return 'sup_' + hmac.new(key, f'{request_id}\x1f{old_id}'.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def _erase(dep, email: str, job: str, *, where: str = '') -> None:
+    """The erasure by email's boards phase (jobs/retention/boards.py ``BoardEraser``) of the job ``job``, over every
+    +1 of ``email`` in every place, the deployment's and default's (one run walks both), or only one (``where``:
+    ``deployment``, ``default``: a job that stopped partway), each re-keyed in its own place and recounted there."""
+    from jobs.retention.boards import STORE_BOARDS, BoardEraser
+
+    run = {'mode': 'erase', 'run_id': 'run0000000001', 'job_id': job, 'field': 'email', 'erased_sources': [],
+           'rekey_key': SECRETS[job]}
+    eraser = BoardEraser(run, {STORE_BOARDS: dep.boards, 'aggregates': dep.aggregates}, None, '', email)
+    in_default = f'WS#{dep.ws}#'
+    for row in [row for row in rows_by_key(dep.boards).values()
+                if str(row['sk']).startswith('SUP#') and row.get('email') == email
+                and (not where or (where == 'default') == str(row['pk']).startswith(in_default))]:
+        eraser.erase(row)
+
+
+def _delta(script, dep, *, apply: bool = True) -> dict[str, Any]:
+    return _run(script, replace(dep.store, delta='freeze-1'), apply=apply)
+
+
+def _default_supports(dep) -> list[dict[str, Any]]:
+    from shared.feature_requests_store import supports_of
+
+    return supports_of(dep.boards, REQUEST, workspace=_scope(dep))
+
+
+def _default_totals(dep) -> dict[str, Any]:
+    return dep.boards.get_item(Key={'pk': f'WS#{dep.ws}#FR#{REQUEST}', 'sk': 'META'})['Item']['totals']
+
+
+def _recounted_in_default(dep) -> dict[str, Any]:
+    """Default's request's totals as its store's next recount makes them from the +1s default holds."""
+    from shared.feature_requests_store import recompute_totals
+
+    recompute_totals(dep.boards, REQUEST, 'beta', workspace=_scope(dep))
+    return _default_totals(dep)
+
+
+def _erased(supports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [row for row in supports if row.get('deidentified_at') and not row.get('email')]
+
+
+def test_a_support_erased_between_m2_and_m3_counts_once_in_default(script, deployment):
+    """M2 copies sam's +1; one erasure job then re-keys the deployment's +1 and default's copy to ONE key (the job's
+    and the request's, ``erased_support_id``), default's keeping its copy markers with ``migrated_from.sk`` the new
+    key. M3's delta finds the deployment's re-keyed +1 at that key, the migration's own copy (the engine's ``_ours``),
+    and puts it again over it (``recopied``), never as a new row: default keeps exactly one +1 for sam, and its
+    totals stay what they were before the delta."""
+    copied(_run(script, deployment.store))
+    _erase(deployment, SAM, JOB)
+    before = _default_totals(deployment)
+    [rekeyed] = _erased(_default_supports(deployment))
+    assert rekeyed['support_id'] == _key(JOB, SAM_OLD)
+
+    delta = copied(_delta(script, deployment))
+    counts = delta['families']['feedback_boards']
+    assert (counts['copied'], counts['recopied'] >= 1) == (0, True), counts
+
+    supports = _default_supports(deployment)
+    assert [row['support_id'] for row in _erased(supports)] == [_key(JOB, SAM_OLD)]
+    assert [row['email'] for row in supports if row.get('email')] == [PAT]
+    assert len(supports) == 2
+    assert _default_totals(deployment) == before
+    assert _recounted_in_default(deployment) == before
+    assert int(before['supporters']) == 2
+
+
+def test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id(script, deployment):
+    """D5, kept: no attribute of default's re-keyed +1 names the old, email-derived id; its ``migrated_from`` is the
+    deployment's new key and its ``migrated_at`` the copy's (the feature-requests table has no stream, so nothing
+    reads it there); the deployment's own re-keyed +1 has no copy marker."""
+    import json
+
+    copied(_run(script, deployment.store))
+    copy_at = _copies(deployment)[f'WS#{deployment.ws}#FR#{REQUEST}', f'SUP#{SAM_OLD}']['migrated_at']
+    _erase(deployment, SAM, JOB)
+    rows = rows_by_key(deployment.boards)
+    in_default = rows[f'WS#{deployment.ws}#FR#{REQUEST}', f'SUP#{_key(JOB, SAM_OLD)}']
+    assert in_default['migrated_from'] == {'pk': f'FR#{REQUEST}', 'sk': f'SUP#{_key(JOB, SAM_OLD)}'}
+    assert in_default['migrated_at'] == copy_at
+    assert SAM_OLD not in json.dumps(in_default, default=str)
+    assert SAM not in json.dumps(in_default, default=str)
+    in_the_deployment = rows[f'FR#{REQUEST}', f'SUP#{_key(JOB, SAM_OLD)}']
+    assert ('migrated_from' in in_the_deployment, 'migrated_at' in in_the_deployment) == (False, False)
+
+
+def test_m2_rerun_after_the_erasure_meets_its_own_copy_at_the_shared_key(script, deployment):
+    """M2 walked again after the erasure (its checkpoint gone): the deployment's re-keyed +1 meets default's at the
+    same key, the migration's own copy (``changed``, left for M3's delta), nothing written for it."""
+    copied(_run(script, deployment.store))
+    _erase(deployment, SAM, JOB)
+    deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': f'MIGRATION#{TABLE}#{STEP}'})
+    key = (f'WS#{deployment.ws}#FR#{REQUEST}', f'SUP#{_key(JOB, SAM_OLD)}')
+    held = rows_by_key(deployment.boards)[key]
+    again = copied(_run(script, deployment.store))
+    counts = again['families']['feedback_boards']
+    assert (counts['copied'], counts['changed'] >= 1) == (0, True), counts
+    assert rows_by_key(deployment.boards)[key] == held  # left as it is, for M3's delta
+    assert [row['support_id'] for row in _erased(_default_supports(deployment))] == [_key(JOB, SAM_OLD)]
+
+
+def test_two_jobs_erasing_two_supporters_of_one_request_each_keep_their_own_key(script, deployment):
+    copied(_run(script, deployment.store))
+    _erase(deployment, SAM, JOB)
+    _erase(deployment, PAT, OTHER_JOB)
+    before = _default_totals(deployment)
+    delta = copied(_delta(script, deployment))
+    assert delta['families']['feedback_boards']['copied'] == 0
+    supports = _default_supports(deployment)
+    assert sorted(str(row['support_id']) for row in _erased(supports)) == sorted([_key(JOB, SAM_OLD), _key(OTHER_JOB, PAT_OLD)])
+    assert len(supports) == 2
+    assert _recounted_in_default(deployment) == before
+
+
+def test_a_support_given_after_m2_and_erased_is_copied_under_its_new_key(script, deployment):
+    """kim's +1 is given after M2 (default holds no copy of it), then erased by its own job: only the deployment's is
+    re-keyed, and the delta copies it as any new row, beside sam's re-keyed one."""
+    copied(_run(script, deployment.store))
+    _erase(deployment, SAM, JOB)
+    deployment.boards.put_item(Item=_support('sup_cc33', KIM))
+    _erase(deployment, KIM, LATE_JOB)
+    delta = copied(_delta(script, deployment))
+    assert delta['families']['feedback_boards']['copied'] == 1
+    erased = {str(row['support_id']): row for row in _erased(_default_supports(deployment))}
+    assert sorted(erased) == sorted([_key(JOB, SAM_OLD), _key(LATE_JOB, KIM_OLD)])
+    assert erased[_key(LATE_JOB, KIM_OLD)]['migrated_from'] == {'pk': f'FR#{REQUEST}', 'sk': f'SUP#{_key(LATE_JOB, KIM_OLD)}'}
+
+
+def _delta_gone(script, dep) -> dict[str, Any]:
+    """M3's ``delta-gone`` step in the delta pass, its walk capped (``max_pages``: a fixed bound, whatever it finds)."""
+    from shared.test.migrate_scripts import READY_DRY_RUN
+
+    return script.STEP_RUNS['delta-gone'](replace(dep.store, delta='freeze-1'), lambda: READY_DRY_RUN, apply=True,
+                                          holder=HOLDER, now=script.m1.utc_now, max_pages=50)
+
+
+def test_with_the_shared_key_delta_gone_finds_every_copy_and_nothing_gone(script, every_table):
+    """The shared key keeps default's re-keyed +1 a copy (its ``migrated_from`` the deployment's new key, which the
+    deployment holds), so delta-gone reads it and finds nothing gone: M3 goes on."""
+    dep = every_table
+    copied(_run(script, dep.store))
+    _erase(dep, SAM, JOB)
+    copied(_delta(script, dep))
+    report = _delta_gone(script, dep)
+    assert (report['status'], report.get('outcome')) == ('ready', 'checked'), report
+    assert report['read'] == len([row for row in _copies(dep).values() if 'migrated_from' in row])
+    [rekeyed] = _erased(_default_supports(dep))
+    assert script.gone_family(TABLE, rekeyed) == 'feedback_boards'  # a copy, read like every other
+
+
+def test_a_restarted_erasure_under_a_new_job_makes_m3_refuse_by_name(script, every_table):
+    """Named, not fixed (until a stable erasure id: a planned follow-up): an erasure that failed partway after re-keying
+    the deployment's +1 (job J1) and was started again (a new job, J2) re-keys default's copy to another key. The
+    delta copies the deployment's +1 under J1's key, and delta-gone then finds default's J2 copy pointing at a source
+    the deployment does not hold: M3 refuses ``delta_gone_unplaced`` by name, deleting nothing, so the two +1s it
+    leaves in default never pass the cut-over unseen (the runbook's way out: docs/multi-workspace.md)."""
+    dep = every_table
+    copied(_run(script, dep.store))
+    _erase(dep, SAM, JOB, where='deployment')
+    _erase(dep, SAM, RESTART_JOB, where='default')
+    delta = copied(_delta(script, dep))
+    assert delta['families']['feedback_boards']['copied'] == 1  # the deployment's +1 under J1's key
+    before = rows_by_key(dep.boards)
+    report = _delta_gone(script, dep)
+    assert (report['status'], report.get('reason'), report.get('gone')) == (
+        'refused', 'delta_gone_unplaced', {'feedback_boards': 1}), report
+    assert rows_by_key(dep.boards) == before  # nothing deleted
+    assert sorted(row['support_id'] for row in _erased(_default_supports(dep))) == sorted(
+        [_key(JOB, SAM_OLD), _key(RESTART_JOB, SAM_OLD)])
 
 
 # ── M1's families ────────────────────────────────────────────────────────────

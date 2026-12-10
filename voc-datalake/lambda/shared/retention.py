@@ -157,6 +157,10 @@ NAMED_ERASE_FIELDS: Final = (*WORKSPACE_ERASE_FIELDS, SOURCE_FIELD)
 ERASURE_JOB_PK: Final = 'JOB#erasure'
 # Every job row's ``sk`` (and ``job_id``) starts with this; the partition's lock rows do not.
 ERASURE_JOB_PREFIX: Final = 'er_'
+# An erasure job row's own secret (32 random bytes as hex), set once by the worker's first claim and kept for the
+# job's whole run: the key of every re-keyed +1's new id (shared/feature_requests_store.py ``erased_support_id``).
+# Never in a job's view, its audit row, a tombstone, a log or an export.
+REKEY_KEY_FIELD: Final = 'rekey_key'
 _EMAIL_PATHS: Final = ('metadata.email', 'metadata.submitter_email')
 FEEDBACK_SK_PREFIX: Final = 'FEEDBACK#'
 # The counters an erasure job's row records (voc-retention writes them, Settings lists them; 0 when absent).

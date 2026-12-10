@@ -42,25 +42,50 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions.
   (``list_boards`` in the deployment's scope, long settled), each one's copy in default read by key, strongly
   consistent (``board_key`` in default's scope): never default's listing index, which right after M3's delta put a
   board's copy again may still hold its older version (an ``anyone`` board since narrowed or archived) and so widen
-  the row. A listed board with no copy yet refuses (``board_audience_copy_missing``, naming its row; rerun once the
-  walk copied it), nothing written. A row equal to the one there is not written again (``unchanged``); a deployment
-  with no board (never seeded) gets none (``no_boards``), as a workspace with no board has none; a union past the
-  row's bounds refuses (``board_audience_unbuilt``), the copies kept and no row written; the dry run refuses it too,
-  after its walk, over the deployment's own boards read the same way (``buildable``). What holds: every board in the
-  row is a copy as default holds it now, so the row admits no one default's boards do not. What can still only narrow
-  it: a board created in the deployment just before the run and not yet in its listing (left out, as one deleted in
-  the deployment since its copy is; M3's delta and the next board save in default write the row again).
+  the row. A listed board with no copy yet (made in the deployment after the walk, which a rerun never walks again)
+  is left out of the row, which is still built from the others, and named in the report (``boards_without_copy``, its
+  ids): leaving a board out only narrows who may sign up; M3's delta copies it and rebuilds the row with it. A row
+  equal to the one there is not written again (``unchanged``); a deployment with no board (never seeded) gets none
+  (``no_boards``), as a workspace with no board has none; a union past the row's bounds refuses
+  (``board_audience_unbuilt``), the copies kept and no row written; the dry run refuses it too, after its walk, over
+  the deployment's own boards read the same way (``buildable``). What holds: every board in the row is a copy as
+  default holds it now, so the row admits no one default's boards do not. What can still only narrow it: a board
+  with no copy yet (above), and one created in the deployment just before the run and not yet in its listing (left
+  out, as one deleted in the deployment since its copy is; M3's delta and the next board save in default write the
+  row again).
 - **The migration's markers in the boards' views:** each copy carries the engine's ``migrated_from`` and
   ``migrated_at`` (every step's copies do), and shared/engagement_common.py ``public_fields`` strips only the keys and
   the listing's, so a board's, a request's and a +1's views in default show them. A board's and a request's source
-  key name no person. A +1's does: its ``sk`` is the email-derived support id (``SUP#{sha256(request, email)}``), so
-  the erasure by email's re-key drops both markers with the old key (jobs/retention/boards_rekey.py ``_DROPPED``,
-  B5's review), and the re-keyed +1 is default's own row, no copy of anything. For M3's delta: a +1 erased in both the
-  deployment and default leaves no copy naming its old key (the delta finds none to call gone), and the deployment's
-  re-keyed +1, a new row under a random id, is no copy of default's either, so a delta would copy it as new: the same
-  supporter twice in default's totals. Named, not fixed: the fix (voc-lead's 20:4x, voc-mp-g's next item, before any
-  real M3 run) gives the re-keyed +1 the erasure job's id in both places and has the delta skip a deployment +1 whose
-  job id already names a de-identified +1 on the same request in default.
+  key name no person. A +1's does, before an erasure: its ``sk`` is the email-derived support id
+  (``SUP#{sha256(request, email)}``); the erasure by email's re-key rewrites it to the new key
+  (jobs/retention/boards_rekey.py ``_copy_marker``: ``migrated_from.sk`` the new id, its ``pk`` and ``migrated_at``
+  kept), so no attribute of the re-keyed +1 names the old id (D5).
+- **A +1 erased between M2 and M3 counts once in default: the shared key** (no timing rule, no
+  skip). One erasure job walks the deployment and every workspace, and re-keys each place's +1 of a request to ONE id
+  (shared/feature_requests_store.py ``erased_support_id``: ``sup_`` + 16 hex of HMAC-SHA256 keyed by the job's own
+  secret, over the request's id and the +1's old id; nothing of the person, and nothing anyone can rebuild from a
+  request id, a job id or a time without the secret, which stays on the job's row: jobs/retention/boards.py
+  ``erasure_key_id``). Default's copy keeps the deployment's sort key, so its old id is the same, and keeps its
+  markers, pointing at the deployment's new key: M3's delta finds the deployment's re-keyed +1 at the very key of the
+  migration's own copy (migration_copy.py ``_ours``) and puts it again over it (``recopied``; in M2 ``changed``),
+  never as a new row: the double count is CLOSED. delta-gone reads that copy as any other (its source, the
+  deployment's new key, is there). The +1's tombstone is keyed by its place (jobs/retention/boards.py ``tombstone``: a
+  workspace's ``{ws}#{id}``), since both places' +1s now share the id; one job's tries share it too, so a page read
+  again before a +1's re-key leaves one tombstone. Two +1s of one person on one request (an old random id beside an
+  address-derived one) have two old ids, so two new ones.
+- **Named, not fixed: an erasure restarted under a new job** (closed by a planned stable erasure id,
+  which must carry the job's secret across the restart, and which only ``erasure_key_id`` will read). An erasure
+  started again after a partial failure (``SupportKeptChanging``, or any stop its row says to start it again after)
+  is a new job, with a new secret (api/settings_handler.py ``_new_erasure_job``, jobs/retention/runs.py
+  ``claim_erasure_job``). If the first job re-keyed the deployment's +1 and the second re-keys default's copy, the two
+  keys differ: the delta copies the deployment's +1 under the first key, and delta-gone then finds default's other
+  copy pointing at a source the deployment does not hold, a ``feedback_boards`` copy, which no policy places
+  (``GONE_UNPLACED``): M3 refuses ``delta_gone_unplaced`` by name and deletes nothing, so no double count passes the
+  cut-over silently. The operator's way out is the runbook's (docs/multi-workspace.md, M3). The same holds for the
+  other case of two jobs: a job naming default alone needs default ``active`` (shared/erasure_scope.py
+  ``whole_source_in``: a context resolves only for an active workspace), so only after an M4 rollback and a rerun of
+  M3; if it re-keyed default's copy and the deployment's job then re-keys the deployment's +1 (default's, already
+  without the address, is not re-keyed again), the keys differ in the same way and M3 refuses in the same way.
 - **Not reached, said:** a ``list`` board's audience may list addresses (``audience.emails``), which the erasure by
   email reaches in neither scope (jobs/retention/boards.py reads the requests and +1s only): the copy makes a second
   one, in default's board, which default's hard delete sweeps.
@@ -112,7 +137,6 @@ ID_MISMATCH: Final = 'board_row_id_mismatch'
 ORPHAN_REQUEST_ROWS: Final = 'orphan_request_rows'
 ORPHAN_SLUG_GUARD: Final = 'orphan_slug_guard'
 AUDIENCE_UNBUILT: Final = 'board_audience_unbuilt'
-AUDIENCE_COPY_MISSING: Final = 'board_audience_copy_missing'
 #: ``rebuild_audience``'s outcomes, in the step's report as ``board_audience``.
 REBUILT: Final = 'rebuilt'
 UNCHANGED: Final = 'unchanged'
@@ -245,24 +269,27 @@ def buildable(ids: Sequence[str], read_base: Callable[[str], Mapping[str, Any] |
 
 
 def rebuild_audience(ids: Sequence[str], read_copy: Callable[[str], Mapping[str, Any] | None],
-                     there: Mapping[str, Any] | None, write: Callable[[Mapping[str, Any]], None]) -> str:
+                     there: Mapping[str, Any] | None,
+                     write: Callable[[Mapping[str, Any]], None]) -> tuple[str, list[str]]:
     """Default's board audience over the deployment's listed board ``ids``, each one's COPY in default read by key
     (``read_copy``: ``board_key(id, workspace=d)``, strongly consistent, never default's listing index, which may still
     hold a board's older version after M3's delta put it again), the non-archived ones' union (``derived_row``),
     written by ``write`` unless ``there`` (the row default holds) already says the same: ``rebuilt``, ``unchanged``,
-    or ``no_boards`` (no listed board: nothing written). Refused before any write: a listed board with no copy in
-    default yet (``board_audience_copy_missing``, naming its deployment row: rerun once the walk copied it), a union
-    past the row's bounds (``board_audience_unbuilt``)."""
+    or ``no_boards`` (no listed board: nothing written), with the listed boards that have no copy in default yet, left
+    out of the row (only narrower for it; the report's ``boards_without_copy``). Refused before any write: a union past
+    the row's bounds (``board_audience_unbuilt``)."""
     if not ids:
-        return NO_BOARDS
+        return NO_BOARDS, []
     boards: list[Mapping[str, Any]] = []
+    missing: list[str] = []
     for board_id in ids:
         copy = read_copy(board_id)
         if copy is None:
-            raise Refused(AUDIENCE_COPY_MISSING, row=board_key(board_id))
-        boards.append(copy)
+            missing.append(board_id)
+        else:
+            boards.append(copy)
     row = audience_row(boards)
     if there is not None and {name: there.get(name) for name in AUDIENCE_FIELDS} == row:
-        return UNCHANGED
+        return UNCHANGED, missing
     write(row)
-    return REBUILT
+    return REBUILT, missing

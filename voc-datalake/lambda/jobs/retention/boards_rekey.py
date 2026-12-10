@@ -2,7 +2,11 @@
 
 A +1's id is derived from the supporter's email (``support_id_for``: sha256(request id, email)), so
 removing the email alone would leave a key anyone who knows the email can recompute. The boards
-phase therefore moves the de-identified +1 to a NEW random support id, in ONE TransactWriteItems:
+phase therefore moves the de-identified +1 to a NEW support id, in ONE TransactWriteItems. The new id is the
+erasure's own (shared/feature_requests_store.py ``erased_support_id``: HMAC-SHA256 keyed by the job's secret, from
+boards.py ``erasure_key_id``, over the request's id and the old id), so no one without that secret can rebuild it
+from what a board shows, and one erasure gives every place's +1 of the request the same new key (the shared key, B5;
+default's copy keeps the deployment's sort key, so the old id is the same):
 
 - Put the de-identified row under ``SUP#{new id}`` (same request, same field values, ``is_reporter``
   and ``created_at`` kept, no email, no name, ``deidentified_at`` set), only where none is;
@@ -11,8 +15,15 @@ phase therefore moves the de-identified +1 to a NEW random support id, in ONE Tr
   again, at most ``boards.MAX_TRIES`` times, then fails the job, ``SupportKeptChanging``).
 
 The request row stores no support id (its own id is random), so nothing else carries the old id. A +1 the
-migration copied into default carries the old key in its copy marker ``migrated_from``: the re-key drops it, and
-its time (shared/migration_writes.py ``MIGRATED_AT``), so the re-keyed row is default's own (B5's review).
+migration copied into default carries the old key in its copy marker ``migrated_from``: the re-key REWRITES it to the
+new key (``migrated_from.sk`` = ``SUP#{new id}``, its ``pk`` as it was) and keeps its time (shared/migration_writes.py
+``MIGRATED_AT``), so no attribute names the old, address-derived id (D5) and the re-keyed row stays the migration's
+copy of the deployment's re-keyed +1, which one erasure re-keys to the same key: M3's delta meets it there and puts it
+again over it (scripts/workspaces/migration_feature_boards.py, "an erased +1 counts once"). The time must stay:
+the engine takes a row at a copy's key for the migration's own only with ``MIGRATED_AT`` beside a matching
+``migrated_from`` (scripts/workspaces/migration_copy.py ``_ours``), so without it the delta would stop on the shared
+key instead of putting the copy again. A row with no ``migrated_from`` (the deployment's own, or a workspace's never
+copied) gets none.
 A workspace's +1 (``WS#{ws}#FR#{id}``, 7.455.00's boards) is re-keyed inside its own partition: every read, key and
 recount here takes the row's place (``workspace``, read from its ``pk`` by the boards phase, shared/retention.py
 ``item_scope``).
@@ -28,12 +39,10 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT
-from shared.engagement_common import new_id
 from shared.exceptions import ConflictError, NotFoundError
 from shared.feature_boards_store import get_board
 from shared.feature_requests_store import (
     DEIDENTIFIED_FIELD,
-    SUPPORT_PREFIX,
     board_id_of,
     get_request,
     get_support,
@@ -41,19 +50,24 @@ from shared.feature_requests_store import (
     support_key,
 )
 from shared.logging import logger
-from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
+from shared.migration_writes import MIGRATED_FROM
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-# What the re-keyed row drops: the person, and the old key / id it is replaced under; for a +1 the migration copied
-# into default (M2's feature-boards step), also its copy markers, whose ``migrated_from`` holds the old, email-derived
-# key (``SUP#{sha256(request, email)}``): the re-keyed row is no copy of anything any more, default's own.
-_DROPPED: Final = frozenset({'email', 'name', 'pk', 'sk', 'support_id', MIGRATED_FROM, MIGRATED_AT})
+# What the re-keyed row drops: the person, and the old key / id it is replaced under. A copy's ``migrated_from``,
+# which names the old, email-derived key (``SUP#{sha256(request, email)}``), is not kept as read: it is rewritten to
+# the new key (``_copy_marker``); its time stays (the module docstring says why: migration_copy.py ``_ours``).
+_DROPPED: Final = frozenset({'email', 'name', 'pk', 'sk', 'support_id', MIGRATED_FROM})
 
 
-def new_support_id() -> str:
-    """A random support id (``sup_`` + 16 hex), never derived from the email."""
-    return new_id(SUPPORT_PREFIX)
+def _copy_marker(row: Mapping[str, Any], request_id: str, support_id: str) -> dict[str, Any]:
+    """The copy marker the re-keyed row keeps: a copy's ``migrated_from`` pointing at the new key (its ``pk``, the
+    deployment's request partition, as it was; its ``sk`` the deployment's for the new id, ``support_key``'s); none for
+    a row the migration did not copy."""
+    source = row.get(MIGRATED_FROM)
+    if not isinstance(source, Mapping) or 'pk' not in source:
+        return {}
+    return {MIGRATED_FROM: {'pk': source['pk'], 'sk': support_key(request_id, support_id)['sk']}}
 
 
 def request_id_of(row: Mapping[str, Any]) -> str:
@@ -66,11 +80,12 @@ def deidentified_support(row: Mapping[str, Any], support_id: str, also: frozense
                          workspace: WorkspaceScope | None = None) -> dict[str, Any]:
     """The +1 under ``support_id`` in its place (``workspace``, the deployment's when None): every value but the
     person's (and ``also``: its ``contact_email`` when the erased address is that too, 7.72.00), the old key and the
-    old id."""
+    old id; a copy's marker pointing at the new key (``_copy_marker``)."""
     request_id = request_id_of(row)
     now = now_iso()
     kept = {key: value for key, value in row.items() if key not in _DROPPED | also}
-    return {**kept, **support_key(request_id, support_id, workspace=workspace), 'support_id': support_id,
+    return {**kept, **_copy_marker(row, request_id, support_id),
+            **support_key(request_id, support_id, workspace=workspace), 'support_id': support_id,
             'request_id': request_id, DEIDENTIFIED_FIELD: now, 'updated_at': now}
 
 
