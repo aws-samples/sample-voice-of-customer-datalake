@@ -604,7 +604,7 @@ and Connect hide the mint form; existing tokens keep working until they expire o
 
 **Where things live.** Grants: projects table, `MCPGTOKEN` / `TOKEN#oag_<sha256(sub, client)>`
 (`shared/mcp_oauth_grants.py`, conditional writes in `mcp_oauth_store.py`). Relay and code rows:
-jobs table `MCPOAUTH#RELAY#…` / `MCPOAUTH#CODE#…` with `ttl` (the projects table has none), consumed
+jobs table `MCPOAUTH#RELAY#…` / `MCPOAUTH#CODE#…` with `ttl` (the jobs table's TTL expires them), consumed
 by a DeleteItem returning the old row. Routes: `voc-mcp-tokens-api` (`shared/mcp_oauth_routes.py`,
 `shared/mcp_oauth_consent_routes.py`); its role gains Put/Delete on `MCPOAUTH#*` only. Cognito
 resource server and clients: `lib/stacks/api-mcp-oauth.ts` on VocApiStack. `cryptography` (the

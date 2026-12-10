@@ -53,8 +53,10 @@ class Rollback:
         monkeypatch.setattr(script.routes, 'drop_saved_links', self._drop)
 
     def _unroute(self, _store: Any, ws: str, key: bytes, *, apply: bool, guard: Any = None,
-                 max_pages: int = 100) -> dict[str, Any]:
+                 max_pages: int = 100, now: Any = None) -> dict[str, Any]:
         assert (ws, key, max_pages) == (OURS, b'key-of-' + OURS.encode(), 100)
+        assert now is not None
+        assert now() == NOW.timestamp()  # the run's own clock, never the wall clock
         self.log.append(f'unroute:{"apply" if apply else "check"}')
         assert (guard is not None) == apply   # the writes renew the run's hold; the dry run holds none
         return self.answers.get('unroute', {'status': 'ready', 'routes': ROUTES})

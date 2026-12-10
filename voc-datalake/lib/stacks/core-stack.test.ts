@@ -1380,30 +1380,26 @@ describe('VocCoreStack product doc extractor', () => {
 });
 
 /**
- * TTL is configured per table, and the two tables the ABCA verification fixture
- * writes to disagree — which decides how that fixture gets cleaned up.
+ * TTL is configured per table. Aggregates expires rows on its `ttl` attribute. Projects does only with
+ * `-c enableProjectsTtl=true` (7.552.00): off by default, so a deploy without the owner's go leaves it as it was,
+ * and the verification fixture's project and document rows then need its teardown.
  *
- * `verification_fixture_provider.py` stamps a `ttl` attribute on every record it
- * writes, to both tables. On Aggregates that attribute is live and DynamoDB will
- * expire the row. On Projects there is no TTL specification at all, so the same
- * attribute is inert and an abandoned fixture project/document would persist
- * until an explicit teardown removes it.
- *
- * Pinned here because it is invisible at the call site: the provider writes the
- * attribute identically for both, and nothing in that module reveals that only
- * one of them honours it. Enabling TTL on Projects would change that, and would
- * also start expiring any OTHER item in that table carrying a stale `ttl` — so it
- * is a deliberate decision, not a tidy-up. Today the fixture provider is the only
- * writer of `ttl` to Projects.
+ * With the flag, Projects' TTL serves D5: every writer of a `ttl` there means it to expire — a review link 30 days
+ * past its expiry and its routing row (shared/document_share.py, ws_repo.py), a reviewer's daily rate row, the
+ * fixture, M2's link copies and M3's routing rows — and the deployment's readers take a link missing for gone, as
+ * M3-4's route and M4's rollback do since 7.552.00. Without it an expired link kept its audience's addresses and its
+ * rate rows' email digests outlived a deleted workspace. Rows kept on purpose (registries, pointers, projects,
+ * audit) carry no `ttl`. Before the deploy that turns it on, scripts/projects/scan_projects_ttl.py counts the live
+ * table's rows with a `ttl` by kind.
  */
-describe('DynamoDB TTL, as the verification fixture relies on it', () => {
+describe('DynamoDB TTL on the tables that expire rows', () => {
   /**
    * Bound by CONSTRUCT ID, not by a substring of the resolved TableName: names
    * carry an account/region/prefix and more than one could contain "projects",
    * which would silently bind this assertion to the wrong table.
    */
-  const ttlOf = (constructId: string) => {
-    const entries = Object.entries(synthCoreTemplate().findResources('AWS::DynamoDB::Table'))
+  const ttlOf = (constructId: string, context: Record<string, unknown> = {}) => {
+    const entries = Object.entries(synthCoreTemplate(context).findResources('AWS::DynamoDB::Table'))
       .filter(([logicalId]) => logicalId.startsWith(constructId));
     expect(entries, `expected exactly one ${constructId}`).toHaveLength(1);
     return recordAt(itemAt(entries, 0)[1], 'Properties')?.TimeToLiveSpecification;
@@ -1413,15 +1409,20 @@ describe('DynamoDB TTL, as the verification fixture relies on it', () => {
     expect(ttlOf('AggregatesTable')).toStrictEqual({ AttributeName: 'ttl', Enabled: true });
   });
 
-  it('does NOT expire Projects rows, so fixture cleanup depends on teardown', () => {
-    expect(
-      ttlOf('ProjectsTable'),
-      'Projects gained a TTL. That may well be an improvement, but it is a '
-      + 'deliberate one: it starts expiring every item in the table carrying a '
-      + 'stale `ttl`, and it changes how the verification fixture is cleaned up. '
-      + 'Update this case, docs/deployment.md and the header of '
-      + 'lambda/api/verification_fixture_provider.py together.',
-    ).toBeUndefined();
+  it('does not expire Projects rows by default: the TTL waits for the owner\'s go (enableProjectsTtl)', () => {
+    expect(ttlOf('ProjectsTable'), 'a deploy without the flag must leave the table as it was').toBeUndefined();
+    expect(ttlOf('ProjectsTable', { enableProjectsTtl: 'yes' }), 'only true or \'true\' turns it on').toBeUndefined();
+  });
+
+  it('expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5)', () => {  // one literal: the registry matches a title from its string literals
+    for (const flag of [true, 'true']) {  // CLI context arrives as a string
+      expect(
+        ttlOf('ProjectsTable', { enableProjectsTtl: flag }),
+        'with the flag on, Projects must expire on `ttl`: else expired review links keep their audience\'s addresses '
+        + 'and reviewer rate rows their email digests (TENETS.md D5). Change this case, docs/deployment.md and the '
+        + 'header of lambda/api/verification_fixture_provider.py together.',
+      ).toStrictEqual({ AttributeName: 'ttl', Enabled: true });
+    }
   });
 });
 

@@ -3423,8 +3423,9 @@ DOCSHARES: Final = link_rules.FAMILY
 #: ``docshares``. Only a project's delete removes a link's row (``delete_deployment_link``: the
 #: link's row, its series' pointer, then its registry row last; a revoke marks the link and deletes only the pointer),
 #: and only it removes a registry row (``DOCSHARE_IDS`` / ``{id}``, which has no ``ttl``); a link's ``META``
-#: (``DOCSHARE#{id}``) carries a ``ttl``, 30 days past its expiry (shared/document_share.py), but voc-projects has
-#: no TTL (lib/stacks/core-stack.ts), so today nothing sweeps it (named open in 7.543.00). So, its source
+#: (``DOCSHARE#{id}``) carries a ``ttl``, 30 days past its expiry (shared/document_share.py), which voc-projects'
+#: TTL sweeps once the deploy turns it on (lib/stacks/core-stack.ts, ``enableProjectsTtl``: the owner's go, before
+#: M3's first real run; until then nothing sweeps it, named in 7.543.00). So, its source
 #: gone (``_docshare_gone``): a link or registry row of a project whose delete has finished (its ``META`` in the
 #: deployment ``status: deleted``) is deleted with its tombstone, a registry row only once its link's source is gone
 #: too; a link of any other project gone past its copy's ``ttl`` is an expiry, its copy gone with no tombstone; one of
@@ -3437,7 +3438,9 @@ DOCSHARES: Final = link_rules.FAMILY
 #: The projects' family (migration_row_objects.py ``FAMILY``).
 PROJECTS: Final = row_objects.FAMILY
 #: ``projects``.
-#: voc-projects has no ``ttl`` (lib/stacks/core-stack.ts), so nothing of the family expires. No route deletes a
+#: No row M2 copies of the family carries a ``ttl`` (voc-projects' TTL expires only review links and their routing
+#: rows, reviewer rate rows and verification fixtures, which M2 never copies: lib/stacks/core-stack.ts), so nothing
+#: of the family's copies expires. No route deletes a
 #: project's ``META`` (its delete keeps it, ``status: deleted``; only a prefixed stack's verification fixture's
 #: teardown does, a project M2 never copies: migration_projects.py) or its ``PROJECT_IDS`` row; one gone stops M3
 #: (``projects#not_a_route``). A project's delete (api/projects.py ``delete_project``: its fence, ``deleting``,

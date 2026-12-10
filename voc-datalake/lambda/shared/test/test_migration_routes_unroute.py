@@ -101,7 +101,7 @@ def _routed(routes: ModuleType, world: dict[str, Any]) -> None:
 
 
 def _undo(unroute: ModuleType, world: dict[str, Any], *, apply: bool = True) -> dict[str, Any]:
-    return unroute.unroute(world['store'], WS, KEY, apply=apply)
+    return unroute.unroute(world['store'], WS, KEY, apply=apply, now=NOW.timestamp)  # before the links' ttl
 
 
 def test_the_undo_puts_back_every_row_the_routes_changed(routes, unroute, world):
@@ -219,7 +219,7 @@ def test_an_erasure_meanwhile_refuses_the_put_back_and_writes_no_address(routes,
         _erase_from_the_copy(world, recorded='done')
         return store.put_back(back)
 
-    answer = unroute.unroute(replace(store, put_back=erased_meanwhile), WS, KEY, apply=True)
+    answer = unroute.unroute(replace(store, put_back=erased_meanwhile), WS, KEY, apply=True, now=NOW.timestamp)
     assert (answer['reason'], answer['stopped_at']) == ('link_changed', 'review-links')
     assert rows_by_key(world['projects'])[f'DOCSHARE#{SHARE}', 'META']['workspace_id'] == WS   # never put back
     rerun = _undo(unroute, world)
@@ -243,6 +243,20 @@ def test_a_copy_gone_refuses_named(routes, unroute, world):
         'link_copy_missing', 'review-links')
 
 
+def test_a_routing_row_past_its_ttl_whose_copy_the_ttl_swept_is_left_to_expire(routes, unroute, world):
+    """voc-projects' TTL sweeps a routing row and default's copy on their own days: past the link's ttl, a copy
+    gone is an expiry, counted ``expired``, nothing put back and the undo never stopped; before it, still refused."""
+    _routed(routes, world)
+    world['projects'].delete_item(Key={'pk': f'WS#{WS}#DOCSHARE#{SHARE}', 'sk': 'META'})
+    before = unroute.unroute(world['store'], WS, KEY, apply=True, now=lambda: float(TTL - 1))
+    assert (before['status'], before['reason']) == ('stopped', 'link_copy_missing'), before
+    answer = unroute.unroute(world['store'], WS, KEY, apply=True, now=lambda: float(TTL))
+    assert answer['status'] == 'ready', answer
+    assert {name: answer['routes']['review-links'][name] for name in ('unrouted', 'expired')} == {
+        'unrouted': 0, 'expired': 1}
+    assert rows_by_key(world['projects'])[f'DOCSHARE#{SHARE}', 'META'].get('workspace_id') == WS  # left to expire
+
+
 def test_an_erasure_record_of_another_link_does_not_count(routes, unroute, world):
     _routed(routes, world)
     _erase_from_the_copy(world, recorded=None)
@@ -263,5 +277,5 @@ def test_a_lost_hold_stops_the_undo_named(routes, unroute, world):
     def lost() -> None:
         raise routes.RouteStopped('lock_lost')
 
-    answer = unroute.unroute(world['store'], WS, KEY, apply=True, guard=lost)
+    answer = unroute.unroute(world['store'], WS, KEY, apply=True, guard=lost, now=NOW.timestamp)
     assert (answer['status'], answer['reason'], answer['stopped_at']) == ('stopped', 'lock_lost', 'tokens')

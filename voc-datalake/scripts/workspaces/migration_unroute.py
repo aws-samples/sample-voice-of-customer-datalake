@@ -28,7 +28,9 @@ route is undone, each write conditional on the row still naming default:
   ``revoked``) are compared: equal, the saved row goes back as it is; different, the copy's are taken, but only when
   an erasure's own record of de-identifying that copy is there, its attempt or its outcome (jobs/retention/
   project_people.py's ``AUDIT#tombstone#workspace_projects`` / ``{d}#link#{project}#{digest of the id}#{job}``, and
-  ``…#done``), else the rollback refuses (``link_copy_changed``); no copy refuses too (``link_copy_missing``). An
+  ``…#done``), else the rollback refuses (``link_copy_changed``); no copy refuses too (``link_copy_missing``), but
+  for a routing row past its ``ttl`` whose copy voc-projects' TTL swept (``ttl_passed``): counted ``expired`` and
+  left to expire, with nothing to put back. An
   erasure of one workspace takes no migration lock, so it may change the copy while the rollback runs: each link goes
   back in one transaction that also checks the copy's fields as read, and refuses (``link_changed``) when they
   moved; the rerun takes the copy's new fields. The saved rows themselves are dropped after (migration_routes.py
@@ -46,6 +48,7 @@ id.
 from __future__ import annotations
 
 import sys
+import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -135,6 +138,8 @@ class Walk:
     apply: bool
     guard: Callable[[], None]
     max_pages: int
+    #: The undo's clock (epoch seconds): a link past its ``ttl`` whose copy the TTL swept is an expiry.
+    now: Callable[[], float] = time.time
 
 
 def _no_guard() -> None:
@@ -267,7 +272,8 @@ def unroute_forms(walk: Walk, counts: dict[str, int]) -> None:
 def unroute_review_links(walk: Walk, counts: dict[str, int]) -> None:
     """Each deployment link row that routes to default: checked against the record, its saved row there (else
     ``saved_link_missing``), what goes back worked out (``restored_link``), then (applied) put back over the routing
-    row."""
+    row. A routing row past its ``ttl`` whose copy voc-projects' TTL already swept is an expired link: counted
+    ``expired`` and left for the sweep, nothing put back."""
     recorded = recorded_digests(walk.store.routes, walk.ws, routes.ROUTE_REVIEW_LINKS, walk.max_pages)
 
     def page(rows: list[Row]) -> None:
@@ -280,6 +286,10 @@ def unroute_review_links(walk: Walk, counts: dict[str, int]) -> None:
             if routing is None or routing.get(ROUTE_WORKSPACE_FIELD) != walk.ws:
                 continue
             _recorded(walk, recorded, routing, routes.LINK_ROUTING_FIELDS)
+            if routes.ttl_passed(routing, walk.now()) and walk.store.routes.read_full(
+                    routes.PROJECTS_TABLE, workspace_link_key(share, walk.ws)) is None:
+                counts['expired'] += 1  # its copy swept: nothing to put back, left to expire
+                continue
             back = restored_link(walk, share)
             counts['unrouted'] += 1
             if back.get('scrubbed'):
@@ -328,7 +338,8 @@ UNROUTES: Final[Mapping[str, Callable[[Walk, dict[str, int]], None]]] = {
 
 def unroute_one(walk: Walk, route: str) -> dict[str, Any]:
     """One route's undo (``UNROUTES``) into its report: ``ready`` with its counts, or ``stopped`` with its reason."""
-    counts = {'read': 0, 'unrouted': 0, **({'erased_kept_out': 0} if route == routes.ROUTE_REVIEW_LINKS else {})}
+    counts = {'read': 0, 'unrouted': 0,
+              **({'erased_kept_out': 0, 'expired': 0} if route == routes.ROUTE_REVIEW_LINKS else {})}
     try:
         UNROUTES[route](walk, counts)
     except routes.RouteStopped as stopped:
@@ -337,7 +348,7 @@ def unroute_one(walk: Walk, route: str) -> dict[str, Any]:
 
 
 def unroute(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
-            max_pages: int = routes.MAX_PAGES) -> dict[str, Any]:
+            max_pages: int = routes.MAX_PAGES, now: Callable[[], float] = time.time) -> dict[str, Any]:
     """Step 5's routes undone (the module docstring): every route checked (nothing written), then, with ``apply``,
     every route undone in ``UNDONE``'s order. Ready, each route's counts by name; else stopped at the first route that
     stopped (``stopped_at``), its reason, and the counts of the routes its pass finished before it (``checked``: the
@@ -346,7 +357,7 @@ def unroute(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[
     done: dict[str, Any] = {}
     for applying in ((False, True) if apply else (False,)):
         done = {}   # each pass reports its own routes only
-        walk = Walk(store, ws, key, applying, guard, max_pages)
+        walk = Walk(store, ws, key, applying, guard, max_pages, now)
         for route in UNDONE:
             report = unroute_one(walk, route)
             if report['status'] != 'ready':

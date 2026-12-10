@@ -156832,6 +156832,201 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.552.00",
+      "aliases": [
+        "7.552.0"
+      ],
+      "title": "voc-projects can expire rows on ttl, behind the core stack's -c enableProjectsTtl=true (option (a), decided on 2026-12-10); the deploy with the flag needs the owner's go",
+      "source": {
+        "changelog": "7.552.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-stack.test.ts",
+          "name": "DynamoDB TTL on the tables that expire rows > expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5)",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d17ce7c92f214ff2bc671d159a9c1e9deeb0750d60e01881fd83a95ae8573883",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_each_kind_with_a_ttl_is_counted_and_rows_kept_on_purpose_are_not_read",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_the_scan_reads_only_the_keys_the_workspace_and_the_ttl_and_writes_nothing",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_the_report_names_no_key_id_or_value",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_a_scan_stopped_by_its_page_cap_says_its_count_is_partial_and_each_page_starts_where_the_last_ended",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_a_row_of_another_kind_is_counted_by_its_keys_shape_alone[no-keys]",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-stack.test.ts",
+          "name": "DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl)",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d17ce7c92f214ff2bc671d159a9c1e9deeb0750d60e01881fd83a95ae8573883",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_past_its_ttl_whose_copy_the_ttl_swept_first_is_counted_missing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "554ff10b5563071bae93db3e1dbbbd413d40929aca5087c74429ef248ef536a1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_routing_row_past_its_ttl_whose_copy_the_ttl_swept_is_left_to_expire",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c4e4f9a4bc669c827e8eebd941339842f8e1e6f4907f8f1d1a319cc2ed32de5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_a_whole_number_ttl_is_judged_as_a_decimal_one",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_the_command_line_reads_the_table_and_prints_the_report",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_a_page_cap_under_one_is_refused",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_whose_ttl_the_sweep_never_takes_still_stops_when_its_copy_is_gone[more-than-five-years-past]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "554ff10b5563071bae93db3e1dbbbd413d40929aca5087c74429ef248ef536a1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scan_projects_ttl_script.py::test_a_ttl_the_sweep_never_takes_is_counted_never_swept",
+          "drives": [
+            "voc-datalake/scripts/projects/scan_projects_ttl.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a76187d3a3a957dd45dc1a3b093be1319fde9e4ba4408f332fe81929038f8ab9",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "7.579.00 adds the core stack's enableProjectsTtl flag, off by default, which turns on voc-projects' DynamoDB TTL (ProjectsTable) and adds a read-only operator script (scripts/projects/scan_projects_ttl.py); no page, no route a browser calls and no API answer a person reads changes: every reader already answers a missing review link as an expired one (LINK_GONE), and a row the TTL removes is one its readers already take for gone. Below the browser, its CDK test pins the table's TTL off by default and on with the flag and its script's tests run the script on moto.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

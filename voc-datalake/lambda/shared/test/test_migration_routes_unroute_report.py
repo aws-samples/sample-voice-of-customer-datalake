@@ -13,6 +13,7 @@ from shared.test.routes_fixtures import (  # noqa: F401  (fixtures, taken by nam
 from shared.test.test_migration_routes_unroute import (  # noqa: F401  (fixtures and the world's rows, by name)
     AGGREGATE_ROWS,
     KEY,
+    NOW,
     ROWS,
     SHARE,
     WS,
@@ -29,7 +30,8 @@ def test_a_stop_in_the_writes_reports_only_the_routes_it_wrote(routes, unroute, 
     """The writes stop at ``review-links`` (its put-back's condition fails): the report names the three routes the
     writes finished, each ``unrouted``, and never ``review-links``' check counts as if it had been written."""
     _routed(routes, world)
-    answer = unroute.unroute(replace(world['store'], put_back=lambda _back: False), WS, KEY, apply=True)
+    answer = unroute.unroute(replace(world['store'], put_back=lambda _back: False), WS, KEY, apply=True,
+                             now=NOW.timestamp)
     assert (answer.get('stopped_at'), answer.get('checked')) == ('review-links', False)
     assert {route: counts.get('outcome') for route, counts in answer.get('routes', {}).items()} == dict.fromkeys(
         WRITTEN_FIRST, 'unrouted')

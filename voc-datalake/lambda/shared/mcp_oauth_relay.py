@@ -2,7 +2,7 @@
 
 Cognito matches callback URLs exactly, while a desktop MCP client listens on a random loopback port
 (RFC 8252 §7.3). So Cognito only ever sees ONE callback, ``<api>/oauth/callback``, and two short-lived
-rows in the jobs table (it has a ``ttl`` attribute; the projects table has none) carry the rest:
+rows in the jobs table (its ``ttl`` attribute expires them) carry the rest:
 
 * ``MCPOAUTH#RELAY#<relay id>`` — written by the consent API: the client, its loopback redirect URI and
   its own ``state``. The relay id (256 bits) is the ``state`` Cognito echoes to ``/oauth/callback``.

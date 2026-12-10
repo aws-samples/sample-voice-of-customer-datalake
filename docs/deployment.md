@@ -130,6 +130,7 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `voiceSessionMinutes` | `15` | With `voicePersonas=true`: one session's limit, 1 to 15 |
 | `voiceMaxConcurrent` | `8` | With `voicePersonas=true`: live sessions at once, 1 to 20 (Nova Sonic allows 20 streams per account and Region) |
 | `workspaceHardDelete` | off | `true` lets a workspace's admins delete it for good (Workspace settings → Delete workspace; `POST /me/workspaces/current/delete`, the slug typed and a reason): the `voc-workspace-delete` job sweeps everything of the workspace, its members' assistant conversations and personal memories included, which its export does not hold. It cannot be undone; until the job begins (about 21 minutes later) a platform admin can still cancel it with `POST /platform/workspaces/{ws}/delete/cancel` ([multi-workspace.md](multi-workspace.md#export-and-delete)). Off: the request answers 403 |
+| `enableProjectsTtl` | off | `true` (or `'true'`) turns DynamoDB TTL on for voc-projects (7.552.00, TENETS.md D5): expired review links (30 days past their expiry, their audience's addresses with them), their routing rows, reviewers' daily rate rows (`DCRATE#`) and verification fixtures' rows then go on their `ttl`, within DynamoDB's sweep delay. Only with the owner's go, after `scripts/projects/scan_projects_ttl.py` on the live table, and before M3's first real run (CHANGELOG 7.552.00's Upgrade notes). Record it in `voc-datalake/cdk.context.json`, `"enableProjectsTtl": true` (a local edit, never committed), so every deploy from that checkout keeps it: a deploy without it turns the TTL off again, and turning it off restores nothing already swept (only a point-in-time restore does). DynamoDB allows one TTL change an hour on a table |
 | `enableVerificationFixtureProvider`, `verificationFixtureInvokerArn` | off | Test-only fixture Lambda, never on production ([below](#verification-fixture-provider-opt-in-never-on-production)) |
 
 ## Quality Checks
@@ -752,11 +753,12 @@ partition, by the `verification_fixture_id` marker (`is_verification_fixture` in
 exact key (voting sessions and ballot writes name a single row), so those are
 unaffected.
 
-Cleanup is an explicit teardown call, and the TTL backstop is **partial**: the
-provider stamps a `ttl` attribute on every record, but only the Aggregates table
-has TTL enabled, so the prioritization row expires on its own while the fixture's
-project and document rows do not. An abandoned fixture therefore needs its
-teardown; `lib/stacks/core-stack.test.ts` pins both halves of that asymmetry.
+Cleanup is an explicit teardown call, and TTL its backstop: the provider stamps a
+`ttl` attribute on every record. Aggregates expires on it, so the prioritization
+row goes on its own; Projects does only with `-c enableProjectsTtl=true` (above),
+and without it an abandoned fixture's project and document rows need the
+teardown. `lib/stacks/core-stack.test.ts` pins Aggregates' TTL, and Projects' off
+by default and on with the flag.
 
 ### Stack Deployment Order
 

@@ -13,6 +13,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
+
 from shared.test.migrate_scripts import rows_by_key
 from shared.test.routes_fixtures import DEFAULT_WS as WS
 from shared.test.routes_fixtures import MIGRATION_KEY as KEY
@@ -107,6 +109,30 @@ def test_a_link_default_holds_no_copy_of_stops_the_route_unrouted(routes, tables
     report = _run(routes, store, apply=True)
     assert (report.get('status'), report.get('reason')) == ('stopped', 'link_not_copied'), report
     assert 'workspace_id' not in rows_by_key(projects)[f'DOCSHARE#{ROUTED}', 'META']
+
+
+def test_a_link_past_its_ttl_whose_copy_the_ttl_swept_first_is_counted_missing(routes, tables, store):
+    """voc-projects' TTL sweeps a link and default's copy of it on their own days: a deployment link past its ttl
+    whose copy is already gone is an expiry, counted ``missing`` as one swept first is, the route never stopped."""
+    projects, _workspaces = tables
+    _without(projects, (f'DOCSHARE#{ELSEWHERE}', 'META'), (f'WS#{WS}#DOCSHARE#{ROUTED}', 'META'))
+    projects.put_item(Item=_link(ROUTED, ttl=int(NOW.timestamp())))  # its ttl reached at the run's time
+    report = _run(routes, store, apply=True)
+    assert (report.get('status'), report.get('routed'), report.get('missing')) == ('ready', 0, 3), report
+    assert 'workspace_id' not in rows_by_key(projects)[f'DOCSHARE#{ROUTED}', 'META']
+
+
+@pytest.mark.parametrize('ttl', [0, int(NOW.timestamp()) - 5 * 365 * 86_400 - 1, int(NOW.timestamp()) + 1],
+                         ids=['zero', 'more-than-five-years-past', 'a-second-after-the-runs-time'])
+def test_a_link_whose_ttl_the_sweep_never_takes_still_stops_when_its_copy_is_gone(routes, tables, store, ttl):
+    """DynamoDB never sweeps a ttl of zero or one more than five years past, and has not reached one after the run's
+    time (the route's own clock, never the wall clock): its copy gone is no expiry, so the route still stops by
+    name."""
+    projects, _workspaces = tables
+    _without(projects, (f'DOCSHARE#{ELSEWHERE}', 'META'), (f'WS#{WS}#DOCSHARE#{ROUTED}', 'META'))
+    projects.put_item(Item=_link(ROUTED, ttl=ttl))
+    report = _run(routes, store, apply=True)
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'link_not_copied'), report
 
 
 def test_a_rerun_routes_nothing_twice(routes, tables, store):

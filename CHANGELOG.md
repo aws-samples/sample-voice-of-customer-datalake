@@ -18,6 +18,181 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.552.00] - 2026-12-10
+
+**voc-projects can expire rows on `ttl`** (option (a), decided on 2026-12-10). The core stack turns it on with
+`-c enableProjectsTtl=true`, and only then. With it, an expired review link goes 30 days past its expiry, with its
+audience's addresses, and a reviewer's daily rate row goes two days after its day, each within DynamoDB's sweep delay.
+Today neither is ever swept. The code lands now; **the deploy with the flag needs the owner's go** (Upgrade notes).
+
+### Upgrade notes
+
+- **The owner's go, then the flag.** A deploy of this release without `-c enableProjectsTtl=true` leaves voc-projects as
+  it was: no TTL, and the synthesized template unchanged. The deploy with the flag turns DynamoDB TTL on, and DynamoDB
+  then deletes every item whose `ttl` has passed. It works through the rows already past theirs over days, and goes on
+  with each row as its `ttl` passes. Before that deploy, with the owner's go:
+  1. **Run the read-only scan on the live table,** from `voc-datalake/`:
+     `.venv/bin/python scripts/projects/scan_projects_ttl.py`, with the operator's credentials for the deployment's
+     account. It finds the table as the other one-off scripts do (scripts/projects/one_off_cli.py): `--projects-table`,
+     else `PROJECTS_TABLE`, else the core stack's output (`--stack`, `--region` on a prefixed stack). It needs
+     `dynamodb:Scan` on voc-projects, and `cloudformation:DescribeStacks` without `--projects-table`. It counts the rows
+     with a `ttl` by kind and prints no key, id or value. Expect only these kinds:
+     - `review_link`, `review_link_route`, `workspace_review_link`, `workspace_review_link_route`: a link and its
+       routing row, 30 days past its expiry;
+     - `reviewer_rate`, `workspace_reviewer_rate`: the reviewers' daily rate rows, 2 days;
+     - `verification_fixture`: a verification fixture's rows, 6 hours, on a prefixed stack only.
+
+     Any `other:{pk}|{sk}` kind (its keys' shapes only) is a row an unknown writer gave a `ttl`. Find it with a
+     keys-only Scan filtered to that shape and `attribute_exists(ttl)`, and decide before the deploy, since it would
+     start expiring too. A `ttl` that is no number, a fraction, zero or below, or more than five years past is never
+     swept (the scan's `never_swept`). One in milliseconds is never reached either: the scan counts it in `rows`
+     only, as neither passed nor never swept.
+  2. **Deploy with `-c enableProjectsTtl=true`, before M3's first real run.** M3's delta takes a link copy gone past its
+     `ttl` for an expiry, which holds only once the TTL is live.
+  3. **Keep the flag on every later deploy:** record it in `voc-datalake/cdk.context.json`, `"enableProjectsTtl": true`
+     (a local edit, never committed; docs/deployment.md's context keys). A deploy without it turns the TTL off again,
+     which stops the sweep but brings back nothing it removed (only a point-in-time restore does), and M3's delta
+     would then take an unswept link for an expiry. DynamoDB allows one TTL change an hour on a table.
+
+### Changed
+
+- `lib/stacks/core-stack.ts`: ProjectsTable gets `timeToLiveAttribute: 'ttl'` with the context `enableProjectsTtl` (read
+  once, only `true` or `'true'`, anything else off: the verification fixture provider's rule). Every writer of a `ttl`
+  there means it to expire:
+  - a review link (`shared/document_share.py` `create_share`: 30 days past its expiry) and its routing row (`ws_repo.py`
+    `route_share_id`, the link's own);
+  - a reviewer's daily rate row (`count_reviewer_write`, 2 days);
+  - the verification fixture (6 hours);
+  - M2's link copies and M3's routing rows (the link's own).
+
+  Rows kept on purpose carry no `ttl`: the registries, the pointers, the projects, the audit rows, and M3's saved link
+  rows (in voc-workspaces, the `ttl` only inside their `link`). The deployment's own readers already take a link missing
+  for gone: the reviewer routes (`LINK_GONE`), the export (`review_links_expired`), the erasure, the deletes, and M3's
+  delta.
+- `scripts/workspaces/migration_routes.py` (M3-4's `review-links` route) and `migration_unroute.py` (M4's rollback):
+  DynamoDB sweeps a link and default's copy of it on their own days, so either may go first.
+  - **The route:** a deployment link past its `ttl` whose copy is gone is now counted `missing`, as one swept first is,
+    rather than stopping M3 (`link_not_copied`).
+  - **The rollback:** a routing row past its `ttl` whose copy is gone is counted `expired` and left for the sweep, rather
+    than stopping the rollback (`link_copy_missing`).
+  - Both take `ttl_passed`: a positive whole `ttl` at or before the run's time and within DynamoDB's five-year sweep
+    window. A `ttl` the sweep never takes (no number, a fraction, zero or below, older than the window) is no expiry,
+    so a copy gone with one still stops by name. M3-4's route reads the time once at its start; M4's rollback reads it
+    per row, from the rollback's own injected `now` (`RollbackSteps.clock`, set by `rollback_step`), never the wall
+    clock. A time with no zone is read as UTC. The rollback's report seeds `expired: 0`.
+- `lambda/api/verification_fixture_provider.py`'s header and `docs/deployment.md`: with the flag on, the fixture's rows
+  expire on both tables, and the teardown stays the cleanup.
+- `docs/project-workspace.md`'s "Every delete leaves a record": a TTL expiry under the flag is the one delete
+  with no row.
+- Comments that said the projects table has none: `lambda/shared/mcp_oauth_relay.py`, `docs/mcp.md`, and both of
+  `scripts/workspaces/migrate_copy.py`'s (the `docshares` and `projects` families').
+
+### Added
+
+- `scripts/projects/scan_projects_ttl.py`: the read-only scan above. It makes one Scan of voc-projects, projected to the
+  keys, the routing row's workspace and the `ttl`, and filtered to the rows that have one. For each kind it counts how
+  many there are, how many have passed, and how many it never sweeps (a `ttl` that is no number, a fraction, zero or
+  below, or more than five years past). A row of another kind is counted
+  under its keys' shapes alone: an upper-case word, else `?`, so no id or address is printed. It is paged to the end
+  or `--max-pages` (1 or more), and says so when its cap stopped it.
+
+### Fixed
+
+- **Call 1 is met, not open.** This corrects 7.541.00's and 7.543.00's records, which called it open and the next item;
+  their released sections are left as they are. Default's registry row of a project the deployment deleted is marked
+  `deleted_at` by M3-4's `deleted-projects` route (since 7.443.00), in the cut-over's opening, right after the mark and
+  before default turns `active`. So default's export and adoption roll-up skip it. M2's copy leaves the mark out by
+  design (P1, 7.408.00). It was confirmed on 2026-12-10, and no second marker is built. TENETS.md's D5 sentence was
+  corrected earlier on 2026-12-10.
+
+### Tests
+
+- `lib/stacks/core-stack.test.ts` ("DynamoDB TTL on the tables that expire rows"): the pin is inverted, with its reason.
+  - With no flag, or one not `true`, ProjectsTable has no TTL (a deploy without the owner's go changes nothing).
+  - With `enableProjectsTtl` `true` or `'true'`, it expires on `ttl`, as AggregatesTable does.
+  - It fails on HEAD's `core-stack.ts` for the flag-on case.
+- `lambda/shared/test/test_migration_routes_links.py`:
+  - a link past its `ttl` whose copy the sweep took first is counted `missing`, never a stop;
+  - one with a `ttl` the sweep never takes (zero, more than five years past), or one a second after the run's time
+    (the route's own clock), still stops (`link_not_copied`).
+- `lambda/shared/test/test_migrate_rollback.py`: the undo's stand-in takes `now` and checks it is the run's own clock.
+- `lambda/shared/test/test_migration_routes_unroute.py` and `test_migration_routes_unroute_report.py`:
+  - a routing row past its `ttl` whose copy the sweep took is left to expire, counted `expired`, never a stop;
+  - one second before its `ttl`, still refused;
+  - every undo runs on a fixed clock.
+- `lambda/shared/test/test_scan_projects_ttl_script.py` (new, moto):
+  - each kind with a `ttl` is counted, and the rows kept on purpose are not read;
+  - the Scan reads only the keys, the workspace and the `ttl`, and writes nothing;
+  - the report names no key, id or value;
+  - a scan stopped by its page cap says its count is partial, and each page starts where the last ended;
+  - a whole-number `ttl` is judged as a decimal one, one exactly now as passed;
+  - one the sweep never takes (zero, a fraction, more than five years past) is counted never swept;
+  - the command line reads and prints, and a page cap under 1 is refused;
+  - a row of another kind is counted by its keys' shapes alone, never a bare key or an id.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.552.00 is seeded with its tests, and an e2e `no-user-flow` exemption is
+  proposed: a table setting and operator scripts. No page, route or API answer changes, since every reader already
+  answers a missing link as an expired one. The registry's digests are per file, so 7.371.00's one accepted entry of
+  `core-stack.test.ts` (the company logo read policy) moves with the inverted pin; an evaluator records it again. The
+  route's and the rollback's test files gain a test each, and `test_migrate_rollback.py`'s stand-in takes the run's
+  clock, so their accepted entries move too (`test_migrate_rollback.py`'s 23 of 7.537.00 among them).
+- `TENETS.md`, D5's gap row: voc-projects has no TTL until a deploy with the flag, so expired links keep their
+  audience's addresses and the `DCRATE#` counters outlive their two days. Since 7.552.00 the flag turns it on. D2's
+  row names the trade-off: an expired link, an access rule, is deleted with no `AUDIT#delete` row (D4's row too).
+  D5's gap stays open until a deploy with the flag, after the owner's go and the scan and before M3's first real run,
+  and while every later deploy keeps the flag. The reviewers' threads and the link's raw id in `DOCSHARE_IDS` stay,
+  as before (and in the `SHARE` pointer while it is the current link).
+- `docs/multi-workspace.md`: 7.552.00's row.
+
+### Tenet check
+
+- **Data first (tenet 1), D5:** what a person left in a review link, their address in its audience and their address's
+  digest in a rate row, goes when its life ends, as the code always said, rather than never. A deleted workspace's rate
+  rows go too, since its hard delete leaves them to the TTL.
+- **D2 and D4, a conflict, and its basis:** a link is an access rule, and D2 keeps those. D2 heads the data lake's
+  non-negotiable tenets, whose default answer to a delete is no. An expiry deletes the link with no `AUDIT#delete`
+  row (D4), unlike a project's delete. It rests on two grounds, each met only in part:
+  - **D5's legal-obligation exception** (storage limitation: no address kept past its purpose; an expired link's
+    audience serves no reviewer). Its conditions are a stated legal basis and an approval, met once, by this
+    release's text and the owner's go. Its log and a tombstone per row are not met: the gap, named in D2's and D4's
+    rows.
+  - **The link's creator chose its expiry** (7, 30 or 90 days). The 30 days after are the code's own
+    (`KEPT_AFTER_EXPIRY_SECONDS`), not the creator's. D5's artifact rule asks that a deletion be recorded, which an
+    expiry is not.
+
+  What records the link stays: its registry row (`DOCSHARE_IDS`, no `ttl`) records that it existed, not that it
+  went. Its series' pointer does so only while it is the series' current link: a revoke deletes it and a new link
+  overwrites it. The owner's go before the deploy is the owner's agreement to this trade-off, which TENETS.md's D2
+  and D4 rows name.
+- **D1, D8:** no source row's data is changed. An expiry is DynamoDB's delete of a row already dead to every reader,
+  and the deploy with the flag closes a deleted workspace's leftover digests (D8).
+- **Tenet 6 (fail-closed):**
+  - the TTL is off unless the flag is given, and the flag waits for the owner's go;
+  - the scan shows an unknown kind before anything expires, if the operator runs it as the Upgrade notes say (nothing
+    enforces it);
+  - the route and the rollback no longer stop on a half-swept link.
+- **Tenet 7 (cost) and Scale:** TTL deletes cost nothing, and voc-projects has no stream. The scan is one paged,
+  projected Scan, run by hand once. No route, no hot key.
+- **Tenets 2 to 5, D3, D6 and D7:** untouched.
+- **What it is not:**
+  - Not turned on: the deploy with the flag waits for the owner's go.
+  - No change to what any route answers.
+  - The reviewers' threads and the link's raw id stay.
+  - The deleted project's participant links (D5) are the next item.
+  - **Two carries for when `run --apply` is lifted.**
+    - M3's precondition and M4's rollback read voc-projects' TTL (`DescribeTimeToLive`: enabled, on `ttl`) and
+      refuse by name when it is off (a deploy between M3 and M4 without the flag turns it off). The route, the rollback and the delta take a row gone past its `ttl` for an expiry, which holds only
+      with the TTL on; with it off, such a row is a hand delete.
+    - M3-3b's verify, the opening's last check, the rollback's comparison and the cleanup's comparison (not built
+      yet) must take a recorded row gone past its `ttl` for an expiry, not a late write.
+    - Both are written where the next builder reads: `migrate_cutover.py`'s `RUNS_AFTER_M3_2` comment and
+      docs/multi-workspace.md's "What waits for the maintainers".
+  - One helper for "past its `ttl`" (a follow-up): `migrate_copy.py`'s and `migration_routes.py`'s are separate
+    today. They also differ: the delta's counts a `ttl` of zero or one older than five years as an expiry, which
+    the route and the rollback refuse.
+
 ## [7.551.00] - 2026-12-10
 
 M3-2: the cut-over mark's step 1, and step 4's read-only default (docs/multi-workspace.md, "The cut-over mark").

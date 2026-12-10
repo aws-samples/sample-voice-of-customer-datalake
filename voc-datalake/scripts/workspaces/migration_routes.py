@@ -72,8 +72,9 @@ Routes:
   control partition (voc-workspaces ``WS#{d}`` / ``MIGRATION#docshare#{id}``, ``link`` the row as it was) and then
   overwritten with default's routing row (``workspace_id``, ``routed_at``, the link's ``ttl``: shared/ws_repo.py
   ``route_share_id``'s row), conditionally, so a reviewer's request reads default's copy (``read_share_route``). A
-  link whose copy default lacks, or holds unlike it, stops the route (``link_not_copied``, ``link_copy_differs``),
-  as do one routed to another workspace
+  link whose copy default lacks, or holds unlike it, stops the route (``link_not_copied``, ``link_copy_differs``;
+  a link past its ``ttl`` whose copy voc-projects' TTL swept first, ``ttl_passed``, is instead counted ``missing``,
+  an expiry), as do one routed to another workspace
   (``link_routed_elsewhere``), a ``ttl`` that is no epoch second, a saved row not equal to the link
   (``saved_link_differs``) and one routed between the read and the write (``link_changed``); a link whose deployment
   row has expired is counted ``missing``. The saved rows hold a link's secret and its reviewers' addresses: they are
@@ -87,7 +88,7 @@ import re
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
@@ -605,6 +606,9 @@ def _route_link(store: Store, ws: str, share: str, link: Row, counts: Counts, se
     ``saved_link_differs``), then overwritten with the routing row, only while it names no workspace (else
     ``link_changed``)."""
     copy = store.read_full(PROJECTS_TABLE, workspace_link_key(share, ws))
+    if copy is None and ttl_passed(link, at):  # voc-projects' TTL swept the copy first: an expired link
+        counts['missing'] += 1
+        return
     if copy is None:
         raise RouteStopped(LINK_NOT_COPIED)
     if {name: value for name, value in copy.items() if name not in COPY_KEY_FIELDS} != \
@@ -625,6 +629,27 @@ def _route_link(store: Store, ws: str, share: str, link: Row, counts: Counts, se
     if not store.put_over(PROJECTS_TABLE, routing, ROUTE_WORKSPACE_FIELD):
         raise RouteStopped(LINK_CHANGED)
     serving.append(routing)
+
+
+#: DynamoDB's TTL never deletes an item whose ``ttl`` is more than five years past.
+TTL_SWEEP_WINDOW_SECONDS: Final = 5 * 365 * 86_400
+
+
+def ttl_passed(item: Mapping[str, Any], at: str | float) -> bool:
+    """Whether voc-projects' TTL may have swept ``item`` by ``at`` (an ISO time, or epoch seconds): its ``ttl`` a
+    positive whole epoch second, at or before ``at`` and within DynamoDB's sweep window (``TTL_SWEEP_WINDOW_SECONDS``);
+    a link and its default copy are swept on their own days. A ``ttl`` that is no number, a fraction, zero or below,
+    or older than the window is never swept: False, so a row gone with such a ``ttl`` still stops by name. The run's
+    time is the caller's: M3-4's route reads it once at its start, M4's rollback per row."""
+    ttl = item.get('ttl')
+    if isinstance(ttl, bool) or not isinstance(ttl, int | Decimal) or ttl <= 0 or ttl != int(ttl):
+        return False
+    if isinstance(at, int | float):
+        now = float(at)
+    else:
+        when = datetime.fromisoformat(at)
+        now = (when if when.tzinfo else when.replace(tzinfo=UTC)).timestamp()  # a time with no zone is UTC
+    return now - TTL_SWEEP_WINDOW_SECONDS <= ttl <= now
 
 
 def drop_saved_links(store: Store, ws: str, *, apply: bool, guard: Callable[[], None] = _no_guard,

@@ -45,11 +45,11 @@ FIXTURE_TTL_SECONDS = 6 * 60 * 60
 # be deleted mid-run, so anything inside this margin is renewed rather than reused.
 # Must exceed the longest single verification run; one hour of a six-hour lifetime.
 RENEWAL_MARGIN_SECONDS = 60 * 60
-# ⚠ The `ttl` attribute written below is only HONOURED on the Aggregates table.
-# The Projects table has no TimeToLiveSpecification, so the identical attribute on
-# the project and document records is inert and those two rows are removed only by
-# an explicit teardown. Do not treat TTL as the cleanup mechanism for this fixture.
-# lib/stacks/core-stack.test.ts pins both halves of that asymmetry.
+# The `ttl` attribute written below is honoured on the Aggregates table, and on the
+# Projects table only with `-c enableProjectsTtl=true` (docs/deployment.md); without
+# it the project and document rows go only by the explicit teardown, which stays the
+# cleanup either way (DynamoDB may take a few days past a ttl to sweep a row).
+# lib/stacks/core-stack.test.ts pins Aggregates' TTL and Projects' with and without the flag.
 TRANSACTION_ATTEMPTS = 3
 
 _SLOT_RE = re.compile(r'^[a-z]\Z')

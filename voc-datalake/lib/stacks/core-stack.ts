@@ -319,7 +319,15 @@ export class VocCoreStack extends VocStack {
     });
 
     // Projects Table
-    this.projectsTable = this.createEncryptedTable('ProjectsTable', 'voc-projects');
+    // With `-c enableProjectsTtl=true` (the owner's go, after scripts/projects/scan_projects_ttl.py on the live table:
+    // CHANGELOG 7.552.00's Upgrade notes) expired rows go on their `ttl`: a review link 30 days past its expiry and
+    // its routing row, a reviewer's daily rate row, a verification fixture's rows (lambda/shared/document_share.py,
+    // ws_repo.py, api/verification_fixture_provider.py). Rows kept on purpose (registries, pointers, projects, audit)
+    // carry none. Read once, only `true`/'true' (CLI context arrives as a string): anything else is off, today's table.
+    const projectsTtlContext: unknown = this.node.tryGetContext('enableProjectsTtl');
+    const projectsTtl = projectsTtlContext === true || projectsTtlContext === 'true';
+    this.projectsTable = this.createEncryptedTable('ProjectsTable', 'voc-projects',
+      projectsTtl ? { timeToLiveAttribute: 'ttl' } : {});
     this.addKeyPairIndex(this.projectsTable, { indexName: 'gsi1-by-type', keyPrefix: 'gsi1' });
 
     // Jobs Table

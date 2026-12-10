@@ -1069,7 +1069,11 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 #: The command line's refusal of ``run --apply`` until the deployment's writes answer 503 under the freeze (M3-2):
 #: without them the delta and the counts' check read a deployment still taking writes.
 # ``run --apply`` waits for M3-2 and, under the owner's (a'), for its route split too ((e4): a moved route answers a
-# non-retryable 409 ``workspace_required``), with M3-3b's verify and M2's counters' rebuild (docs/multi-workspace.md).
+# non-retryable 409 ``workspace_required``), with M3-3b's verify and M2's counters' rebuild (docs/multi-workspace.md),
+# and 7.552.00's two carries: M3's precondition (and M4's rollback) reads voc-projects' TTL (``DescribeTimeToLive``:
+# enabled, on ``ttl``) and refuses by name when it is off, as the route, the rollback and the delta take a row gone
+# past its ``ttl`` for an expiry; and M3-3b's verify, the last check and the rollback's and cleanup's comparisons take
+# a recorded row gone past its ``ttl`` for an expiry, never a late write.
 RUNS_AFTER_M3_2: Final = 'runs_after_m3_2'
 
 

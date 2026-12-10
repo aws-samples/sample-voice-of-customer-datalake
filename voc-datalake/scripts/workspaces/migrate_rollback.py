@@ -47,8 +47,9 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
 from __future__ import annotations
 
 import sys
+import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
@@ -109,6 +110,14 @@ class RollbackSteps:
     #: else its refusal.
     unmark: Callable[[str, str, str, str], str | None]
     max_pages: int = routes.MAX_PAGES
+    #: The undo's clock (epoch seconds), set from the run's own ``now`` (``rollback_step``): a link past its ``ttl``
+    #: whose copy voc-projects' TTL swept is judged by the run's time, never the wall clock.
+    clock: Callable[[], float] | None = None
+
+
+def _clock(steps: RollbackSteps) -> Callable[[], float]:
+    """The undo's clock: the run's own (``rollback_step`` sets it), else the wall clock."""
+    return time.time if steps.clock is None else steps.clock
 
 
 def rollback_checks(store: cutover.Store) -> dict[str, Any]:
@@ -142,6 +151,7 @@ def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, hold
     """The rollback's report (the module docstring's order). A dry run checks and, for a mark that stands, runs the
     undo's check pass (reads only, no lock): ``would_roll_back`` with each route's counts."""
     report = m2.Reporter(ROLLBACK, apply, now)
+    steps = replace(steps, clock=lambda: now().timestamp())
     checked = rollback_checks(store)
     if 'status' in checked:
         return report(**checked)
@@ -151,7 +161,8 @@ def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, hold
         if checked.get(TAIL):
             return report(m1.READY, outcome=WOULD_ROLL_BACK, **shown)
         planned = unrouting.unroute(steps.unroute_store, str(checked['workspace_id']),
-                                    steps.key(str(checked['workspace_id'])), apply=False, max_pages=steps.max_pages)
+                                    steps.key(str(checked['workspace_id'])), apply=False, max_pages=steps.max_pages,
+                                    now=_clock(steps))
         if planned['status'] != 'ready':
             return report(m1.REFUSED, reason=UNROUTE_STOPPED, unroute_reason=planned['reason'],
                           unroute_step=planned['stopped_at'], **shown)
@@ -189,7 +200,7 @@ def _before_the_unmark(store: cutover.Store, held: Any, holder: str, steps: Roll
         return {'status': status, 'reason': COMPARE_REFUSED,
                 **({'compare_reason': str(why)} if why is not None else {})}
     result = unrouting.unroute(steps.unroute_store, default, steps.key(default), apply=True,
-                               guard=_guard(store, holder), max_pages=steps.max_pages)
+                               guard=_guard(store, holder), max_pages=steps.max_pages, now=_clock(steps))
     if result['status'] != 'ready':
         return {'status': m1.REFUSED, 'reason': UNROUTE_STOPPED, 'unroute_reason': result['reason'],
                 'unroute_step': result['stopped_at'], 'routes': result['routes']}
