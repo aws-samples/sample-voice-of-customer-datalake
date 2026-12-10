@@ -18,6 +18,186 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.543.00] - 2026-12-10
+
+3h-M3, slice M3-3b part 3b-6: **M3's delta for the projects** (`projects`).
+- **A project the deployment finished deleting:** every gone row's copy is taken out of default, its objects' copies
+  with it. A `META` or registry row is the exception: none ever goes, and one gone stops M3.
+- **A project whose delete is under way:** M3 stops by name.
+- **A live project:** only a child's own delete counts.
+- **A project's links to people:** these go whatever the project's state.
+
+Any other gone row stops M3.
+
+### Changed
+
+- `scripts/workspaces/migrate_copy.py`, the delta-gone step:
+  - **`projects` is applied** (`GONE_APPLIED`). voc-projects has no `ttl`, so nothing of the family expires. For each
+    copy whose source is gone, `_project_row_gone` judges as follows:
+    - **A project's link in voc-participants** (`PROJECT#{p}` / `LIST#…`, `PERSON#…`) is deleted with its tombstone
+      in any state of the project. An unlink, a list's delete and a person's erasure remove these. A project's delete
+      removes none.
+    - **Every other row** is judged by its project's state in the deployment, its `META` read strongly consistent
+      (`_project_state`, which now tells a live project from one with no `META`):
+      - **`META` or `PROJECT_IDS`:** no route deletes either. A project's delete keeps both: the `META` as its
+        tombstone, the registry row as how default's hard delete and export reach the project. So one gone stops M3
+        (`projects#not_a_route`), even once the delete has finished.
+      - **A finished delete** (`status: deleted`): every other voc-projects row's copy goes with its tombstone (call
+        7). A comment series' list row (default's `COMMENT_SERIES#{s}`) goes only once the deployment's series
+        partition is empty, as the deployment deletes `COMMENT_SERIES_IDS` last.
+      - **A delete under way:** M3 stops by name (`delta_project_deleting`, counted `projects#project_deleting`, call
+        2). Resume the delete in the deployment, then rerun.
+      - **A live project:** only a child's own route counts (`CHILD_DELETES`):
+        - a document (shared/deleted_sources.py `DOCUMENT_SORT_KEY_PREFIXES`, the document route's own list);
+        - an unmanaged document's `REVISION#` row;
+        - a persona (its delete, or a replace);
+        - a product document;
+        - a comment thread (`C#`);
+        - **the series' `SHARE` pointer** (its exact key). On a live project only a revoke deletes it (a new link
+          only overwrites it), so the link it named is not read: it may since have been replaced, or gone past
+          its `ttl`.
+
+        Any other gone row of a live project, or of a project with no `META`, stops M3 (`projects#not_a_route`). That
+        includes its product context, a proposal, a version counter and a series' list row.
+  - **Each row's objects go first** (`_project_objects_first`, call 3), as M2 copied them. Each object copy is deleted
+    with every version and recorded contentless, with no check of its source: a child's delete in the deployment takes
+    objects after its row, best effort, and a project's delete before its rows, tolerating refused versions. The
+    objects are:
+    - a prototype's page and a product document's two files (`_row_moves`: migration_row_objects.py `moves_of` on the
+      row as M2 read it);
+    - every copy in a persona's avatar folder stamped as the project's (`_project_avatars`). A persona id is not unique
+      across projects, so a copy unstamped or stamped as another project's is kept, as the deployment keeps it. A key
+      of markers alone goes too: M2 writes none, so it is what an interrupted delete of the delta's own left. A
+      persona whose id is not of the copy's shape (a legacy row, which M2 copies only with no avatar) has no folder
+      of the migration's, so its row goes alone.
+
+    A record a stopped run left `pending` for an avatar no longer listed is settled `deleted` by the rerun
+    (`_settled_pending`, now for either family). An avatar's record names its persona by the keyed digest of
+    `{project}#{persona}`, so it names no id. Before any object goes, the copy must sit at default's prefix plus its
+    source's own key (else `object_elsewhere`), so a persona's folder is always its own.
+  - **A series' list row takes its threads' copies first**, each with its tombstone. Default's hard delete reaches a
+    series' threads only through that row. The row must sit at its own key in its project, and each thread must be
+    the migration's copy of a row of that series, all checked before the first delete (else `family_differs`).
+  - **The apply judges each row again before anything of it goes** (`NotARoute`, its family named) and reads the copy
+    again (`family_differs`).
+  - **`delta_not_built` is now only a guard:** every placed `delete` or `expire` family is built, so it stops a family
+    placed later. The comments say so.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_projects.py` (new). Its worlds' copies are M2's own, from its
+  `projects`, `project_links` and `docshares` steps, objects included. It checks:
+  - **A finished delete:** it takes every copy but `META` and the registry, each with its tombstone and each object
+    recorded, and leaves the link to people.
+  - **A delete under way:** it stops by name.
+  - **A live project's child deletes:** they go with their objects, and a row's objects go before the row.
+  - **What stops M3 on a live project:** its `META`, registry, product context, a proposal, a version counter and a
+    series' list row each stop it, a `META` or registry row judged with no read.
+  - **A revoke's pointer:** it goes whether its link was revoked, replaced, or expired.
+  - **A link to people:** a list's and a person's go, on a live project, one being deleted and one deleted.
+  - **A legacy persona with no avatar:** its copy goes alone.
+  - **A key of markers alone:** it goes with its persona, its record settled.
+  - **A series' list row:**
+    - it stops while a thread stands in the deployment;
+    - met first, it takes its threads first, each with its tombstone;
+    - a thread copy that is not the migration's stops it before any delete;
+    - one not at its own key stops before any thread goes.
+  - **A copy not at its source's own key:** it stops before its objects.
+  - **Avatars:**
+    - an avatar copy stamped as another project's, or unstamped, stays;
+    - a pending avatar record is settled by the rerun.
+  - **The apply's second judgement:** it stops before the row's objects.
+  - **A deleted project's registry row gone:** it stops M3.
+- `lambda/shared/test/delta_projects_world.py` (new): what the links' and the projects' delta tests share. The links'
+  test file now takes its helpers from there.
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`:
+  - **The persona case:** `test_nothing_expires_while_any_gone_source_stops_m3`'s second case (a project's persona of
+    a project with no `META`) is now refused `delta_source_gone`, not `delta_not_built`. No earlier item registered
+    that case, so no accepted record names its old id. It is registered under 7.543.00.
+  - **The `GONE_APPLIED` pin** gains `projects`.
+  - **The module docstring** says `delta_not_built` is now a guard.
+- **Red first:** the new and changed tests fail on `migrate_copy.py` as it was before this release (carried from f26e5daad).
+- **Breaks:** each of seventeen breaks of the rule is red at its own test:
+  - a `META` or registry row deleted;
+  - a delete under way not named;
+  - a series list row before its series is empty, before its threads' copies, or off its own key;
+  - a thread copy deleted unchecked;
+  - a pointer kept;
+  - any live row taken for a child delete;
+  - a link to people kept;
+  - no objects deleted;
+  - another project's avatar deleted;
+  - no second judgement;
+  - a pending avatar record never settled;
+  - a copy's own key unchecked;
+  - a legacy persona's folder read;
+  - a markers-only key kept;
+  - no judgement nor objects before the row.
+- The links' ten breaks still hold. Every migration test passes.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`:
+  - **7.543.00 is seeded** with its tests, one entry per test function. An e2e `no-user-flow` exemption is proposed: an
+    operator's migration step, so no page, route or API answer changes.
+  - **Digests move** (all unaccepted, so refreshed): 7.541.00's entries for the links' test file move with its
+    helpers, and so do its three of `test_migrate_copy_delta_gone.py`. That file's accepted entries move again, as
+    7.541.00 says.
+- `TENETS.md`, D5's gap row, after the company personas' sentence: a project deleted before the cut-over has its rows'
+  copies deleted from default since 7.543.00, but four things stay (open):
+  - its links to lists and people, which a project's delete removes neither in the deployment nor in default (call 6;
+    an erasure and a list's delete still reach them);
+  - an object the deployment's best-effort sweep left at its source;
+  - a live project persona's earlier images after a regeneration, as a company persona's;
+  - until default's registry row of such a project carries `deleted_at` (call 1, the next item), default's export and
+    walks read it as a live project's.
+- `docs/multi-workspace.md`: 7.543.00's row.
+
+- **Named, not fixed: voc-projects has no TTL.** A review link's `META` carries a `ttl`, 30 days past its expiry
+  (shared/document_share.py), but the table has no TTL attribute set (lib/stacks/core-stack.ts), so an expired
+  link, with its reviewers' addresses, is never swept (D5). And 7.541.00's delta takes a link copy gone past its
+  `ttl` for an expiry and deletes it with no tombstone, though no sweep could have removed its source. Before M3's
+  first real run: either voc-projects gets its TTL (after checking every row kind that carries a `ttl`), or the
+  delta stops on such a link (`docshares#not_a_route`).
+
+### Tenet check
+
+- **Data first (tenet 1), D2 and D5:** a project's documents, personas, threads and files are artifacts people made,
+  which D2 keeps and D5 lets their owners delete, really. So default's copy goes only as the deployment's row went:
+  with its project's finished delete, or by its own route. Any other loss stops M3 by name, and so does a delete under
+  way. What default's hard delete reads is never removed before what it leads to: a series' list row before its
+  threads, and a project's registry row never.
+- **D5's gap row:** one sentence names four open gaps (above).
+- **D1:** a copy is removed only while it is the migration's own (`migrated_at`, `migrated_from`, its own key). An
+  object copy is removed only when stamped as the project's (avatars) or named by the row M2 copied, under
+  `ws/{d}/prototypes/`, `ws/{d}/projects/{p}/product_docs/` or `ws/{d}/avatars/`. Never a Bronze key (`raw/`,
+  `silver/`). Deleting every version is D5's artifact delete, as the deployment's own.
+- **D4:** each deleted row has its contentless tombstone, and each deleted object copy its contentless record (a keyed
+  digest, never a key, settled by a rerun when a run stopped). The run's record names what it did by family.
+- **D8:** the step reads the deployment's project `META` and series partition, which M3's operator role already reads.
+- **Tenet 6 (fail-closed):** each of these stops by name:
+  - no `META`, or an unknown row;
+  - a series not yet empty;
+  - a foreign thread copy;
+  - a copy off its own key;
+  - a refused avatar listing;
+  - an object outside its prefix.
+- **Tenet 7 (cost) and Scale:**
+  - **The judging walk:** a gone row costs one strongly consistent read of its project's `META`. A series' list row
+    also reads its deployment partition (one item). A `META` or registry row, and a link to people, is judged with
+    no read.
+  - **The apply:** it makes those reads again, plus:
+    - the copy itself;
+    - for a series' list row, a Query of default's series partition (page-capped);
+    - for a persona, an avatar folder's listing, one HEAD per avatar, and a Query of default's object records of the
+      family (`_settled_pending`; bounded by the family's own deletes);
+    - for each object copy, its version listing.
+  - Nothing is read for a row whose source stands. No route, no hot key.
+- **Tenets 2 to 5, D3, D6 and D7:** untouched.
+- **What it is not:**
+  - No `deleted_at` on default's registry row for a deleted project yet: call 1, the next item.
+  - No change to a row's copy.
+
 ## [7.542.00] - 2026-12-10
 
 M3's delta mirrors a credential the deployment cleared since M2 (the "mirror" decision, 2026-12-10 09:15; TENETS.md D5

@@ -5,7 +5,6 @@ link's copy; any other gone link row stops M3 (``delta_source_gone``, counted ``
 copies are M2's own (its ``docshares`` step), against moto (DynamoDB, KMS and S3), through the store's real wiring."""
 from __future__ import annotations
 
-import dataclasses
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -13,8 +12,16 @@ from typing import Any, Final
 
 import pytest
 
+from shared.test.delta_projects_world import (
+    delta,
+    gone,
+    live_again,
+    logging_deletes,
+    met_first,
+    tombstones,
+)
 from shared.test.delta_world import delta_tables
-from shared.test.migrate_scripts import copies_of, migrate_copy_script, projects_deployment, rows_by_key, run_copy_step
+from shared.test.migrate_scripts import copies_of, migrate_copy_script, projects_deployment, run_copy_step
 
 HOLDER: Final = 'migration-m3-dsh123'
 FREEZE: Final = '2026-12-10T09:30:00+00:00'
@@ -65,25 +72,11 @@ def _project(dep: Any, status: str | None) -> None:
                                  ExpressionAttributeValues={':s': status})
 
 
-def _gone(dep: Any, *keys: dict[str, str]) -> None:
-    for key in keys:
-        dep.projects.delete_item(Key=key)
-
-
-def _delta(script, store: Any) -> dict[str, Any]:
-    return run_copy_step(script, 'delta-gone', dataclasses.replace(store, delta=FREEZE), HOLDER)
-
-
-def _tombstones(dep: Any) -> list[dict[str, Any]]:
-    return [row for (pk, sk), row in rows_by_key(dep.workspaces).items()
-            if (pk, str(sk).rsplit('#', 1)[0]) == (f'WS#{dep.ws}', 'MIGRATION#tombstone#docshares')]
-
-
 def _stops_m3_keeping_both(script, dep: Any, rows: int, *, reason: str = 'delta_source_gone',
                            counted: str = 'not_a_route') -> None:
     """The delta-gone step run, refused by ``reason`` on ``rows`` link rows counted ``docshares#{counted}``, both
     copies kept."""
-    report = _delta(script, dep.store)
+    report = delta(script, dep.store, HOLDER, FREEZE)
     assert (report['status'], report.get('reason'), report.get('gone')) == (
         'refused', reason, {f'docshares#{counted}': rows})
     assert len(_copies(dep)) == 2
@@ -95,29 +88,29 @@ def test_a_deleted_projects_link_and_its_registry_row_go_each_with_its_tombstone
     tombstone: both copies go, each with one contentless tombstone naming no id, a link past its ttl too (its
     project's delete took it, as the deployment's own record says)."""
     _project(deployment, 'deleted')
-    _gone(deployment, LINK, REGISTRY)
+    gone(deployment, LINK, REGISTRY)
 
-    report = _delta(script, deployment.store)
+    report = delta(script, deployment.store, HOLDER, FREEZE)
 
     assert (report['status'], report.get('outcome'), report['deleted'], report['expired']) == (
         'ready', 'applied', {'docshares': 2}, {})
     assert not _copies(deployment)
-    tombstones = _tombstones(deployment)
-    assert [row['state'] for row in tombstones] == ['deleted', 'deleted']
-    assert SHARE_ID not in json.dumps(tombstones)
+    made = tombstones(deployment, 'docshares')
+    assert [row['state'] for row in made] == ['deleted', 'deleted']
+    assert SHARE_ID not in json.dumps(made)
 
 
 @pytest.mark.parametrize('deployment', [PASSED], indirect=True, ids=['expired'])
 def test_a_link_gone_past_its_ttl_expires_with_no_tombstone_and_its_registry_row_stays(script, deployment):
     """An expiry: DynamoDB swept the link 30 days past its expiry; the registry row, which has no ttl, stays in the
     deployment and so in default. The project is live."""
-    _gone(deployment, LINK)
+    gone(deployment, LINK)
 
-    report = _delta(script, deployment.store)
+    report = delta(script, deployment.store, HOLDER, FREEZE)
 
     assert (report['status'], report['expired'], report['deleted']) == ('ready', {'docshares': 1}, {})
     assert [sk for _pk, sk in _copies(deployment)] == [SHARE_ID]  # the registry row's copy alone
-    assert not _tombstones(deployment)
+    assert not tombstones(deployment, 'docshares')
 
 
 @pytest.mark.parametrize(('status', 'reason', 'counted'), [
@@ -130,7 +123,7 @@ def test_a_link_gone_before_its_ttl_of_a_project_not_deleted_stops_m3_and_delete
     """No route deletes a link before its ttl but a finished project delete (a revoke only marks it): M3 stops, both
     copies kept; by name while the project's delete is under way."""
     _project(deployment, status)
-    _gone(deployment, LINK)
+    gone(deployment, LINK)
 
     _stops_m3_keeping_both(script, deployment, 1, reason=reason, counted=counted)
 
@@ -140,7 +133,7 @@ def test_a_registry_row_gone_is_deleted_only_with_its_link_under_a_finished_dele
     """A registry row goes last in the deployment's delete, so one gone while its link stands, or of a live
     project, is no route's: M3 stops, nothing deleted."""
     _project(deployment, 'deleted' if link_left else 'active')
-    _gone(deployment, REGISTRY, *(() if link_left else (LINK,)))
+    gone(deployment, REGISTRY, *(() if link_left else (LINK,)))
 
     _stops_m3_keeping_both(script, deployment, 1 if link_left else 2)
 
@@ -151,23 +144,17 @@ def test_a_registry_row_met_first_takes_its_links_copy_before_its_own(script, de
     deletes the link's copy first, with its tombstone (past its ttl too: its project's delete took it), then the
     row, and never meets the link's copy again."""
     _project(deployment, 'deleted')
-    _gone(deployment, LINK, REGISTRY)
+    gone(deployment, LINK, REGISTRY)
     store = deployment.store
     deleted: list[str] = []
 
-    def scan_default(table: str, ws: str, cursor: Any) -> Any:
-        items, after = store.scan_default(table, ws, cursor)
-        return sorted(items, key=lambda item: 'DOCSHARE_IDS' not in str(item['pk'])), after
-
-    def delete_copy(table: str, copy: Any) -> bool:
-        deleted.append(str(copy['pk']).rsplit('#', 1)[-1])
-        return store.delete_copy(table, copy)
-
-    report = _delta(script, dataclasses.replace(store, scan_default=scan_default, delete_copy=delete_copy))
+    registry_first = met_first(store, lambda item: 'DOCSHARE_IDS' in str(item['pk']))
+    logged = logging_deletes(registry_first, deleted, lambda copy: str(copy['pk']).rsplit('#', 1)[-1])
+    report = delta(script, logged, HOLDER, FREEZE)
 
     assert (report['status'], report['deleted'], report['expired']) == ('ready', {'docshares': 2}, {})
     assert deleted == [SHARE_ID, 'DOCSHARE_IDS']  # the link's partition, then the registry's
-    assert len(_tombstones(deployment)) == 2
+    assert len(tombstones(deployment, 'docshares')) == 2
 
 
 @pytest.mark.parametrize('foreign', [{'migrated_at': None}, {'project_id': 'proj_another'}],
@@ -177,7 +164,7 @@ def test_a_row_at_the_links_key_that_is_not_its_copy_stops_the_registry_rows_del
     registry row's project: a row written there otherwise (by hand, or naming another project) stops the family
     (``family_differs``), both rows kept."""
     _project(deployment, 'deleted')
-    _gone(deployment, LINK, REGISTRY)
+    gone(deployment, LINK, REGISTRY)
     link = {'pk': f'WS#{deployment.ws}#{LINK["pk"]}', 'sk': 'META'}
     row = {**dict(deployment.projects.get_item(Key=link)['Item']), **foreign}
     deployment.projects.put_item(Item={name: value for name, value in row.items() if value is not None})
@@ -185,39 +172,25 @@ def test_a_row_at_the_links_key_that_is_not_its_copy_stops_the_registry_rows_del
         deployment.projects.put_item(Item={'pk': 'PROJECT#proj_another', 'sk': 'META', 'status': 'deleted'})
     store = deployment.store
 
-    def scan_default(table: str, ws: str, cursor: Any) -> Any:  # the registry row met first
-        items, after = store.scan_default(table, ws, cursor)
-        return sorted(items, key=lambda item: 'DOCSHARE_IDS' not in str(item['pk'])), after
-
-    report = _delta(script, dataclasses.replace(store, scan_default=scan_default))
+    report = delta(script, met_first(store, lambda item: 'DOCSHARE_IDS' in str(item['pk'])), HOLDER, FREEZE)
 
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs',
                                                                              'docshares')
     assert len(_copies(deployment)) == 2  # the registry row's copy and the row at the link's key
-    assert not _tombstones(deployment)
+    assert not tombstones(deployment, 'docshares')
 
 
 def test_a_project_no_longer_deleted_when_the_apply_reads_it_again_stops_the_apply_by_name(script, deployment):
     """The apply judges each copy again before its delete: a project the walk read as deleted that reads otherwise
     now (a restore by hand) stops it (``delta_source_gone``, the family named), the copy and no tombstone kept."""
     _project(deployment, 'deleted')
-    _gone(deployment, LINK)
-    store = deployment.store
-    reads: list[int] = []
-
-    def read_source(table: str, key: Any) -> Any:
-        row = store.read_source(table, key)
-        if key == META:
-            reads.append(1)
-            return row if len(reads) == 1 else {**dict(row or {}), 'status': 'active'}  # the walk's read, then not
-        return row
-
-    report = _delta(script, dataclasses.replace(store, read_source=read_source))
+    gone(deployment, LINK)
+    report = delta(script, live_again(deployment.store, META), HOLDER, FREEZE)
 
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'delta_source_gone',
                                                                              'docshares')
     assert len(_copies(deployment)) == 2
-    assert not _tombstones(deployment)
+    assert not tombstones(deployment, 'docshares')
 
 
 def test_the_rule_reads_the_project_and_the_links_source_as_the_deployment_holds_them(script):

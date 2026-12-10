@@ -2,7 +2,8 @@
 cut-over's step 2): ``delta-gone``, M3's delta pass only, walks every copy table's items of default, reads each copy's
 source again, and judges what is gone by family (``GONE_POLICY``): a family whose copy is kept (the feedback items)
 stops M3 (``delta_source_gone``), a family an owner may delete is refused until its delete is built
-(``delta_not_built``), a family no policy names is refused (``delta_gone_unplaced``). It reads only, resumable under
+(``delta_not_built``: since 7.543.00 every placed one is, so it guards one placed later), a family no policy
+names is refused (``delta_gone_unplaced``). It reads only, resumable under
 the pass's own checkpoints, and names no key. Against moto (DynamoDB and KMS), through the store's real wiring."""
 from __future__ import annotations
 
@@ -564,7 +565,7 @@ def test_a_summary_names_its_runs_detail_and_no_other_row_does(script):
 
 @pytest.mark.parametrize(('table', 'key', 'reason'), [
     ('voc-projects', {'pk': 'DOCSHARE#sh_1', 'sk': 'META'}, 'delta_source_gone'),  # a review link of no deleted project
-    ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pp1'}, 'delta_not_built'),  # a project's persona
+    ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pp1'}, 'delta_source_gone'),  # of a project with no META
     ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, 'delta_source_gone'),  # kept: stop
 ])
 def test_nothing_expires_while_any_gone_source_stops_m3(script, deployment, table, key, reason):
@@ -717,7 +718,7 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
         'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
     assert {'circuits', 'web_review_methods', 'conversations', 'import_runs', 'participant_asks',
-            'feedback_forms', 'library', 'company_personas', 'docshares'} == script.GONE_APPLIED
+            'feedback_forms', 'library', 'company_personas', 'docshares', 'projects'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 
