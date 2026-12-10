@@ -234,7 +234,7 @@ describe("M3's freeze read on every refusing API function", () => {
     // The stream (Node) has no Powertools service: its EMF line names its own (deployment-freeze.ts), held here.
     const stream = readFileSync(join(__dirname, '..', '..', 'lambda', 'stream', 'src', 'assistant', 'runtime',
       'deployment-freeze.ts'), 'utf-8');
-    const streamService = /^export const FREEZE_METRIC_SERVICE = '([^']+)';$/m.exec(stream)?.[1];
+    const streamService = /^(?:export )?const FREEZE_METRIC_SERVICE = '([^']+)';$/m.exec(stream)?.[1];
     expect(streamService).toBe('voc-chat-stream');
     const services = new Set([...everyRefusingFunction().filter((fn) => !CHAT_STREAM.test(fn.id))
       .map((fn) => String(fn.env.POWERTOOLS_SERVICE_NAME)), String(streamService)]);

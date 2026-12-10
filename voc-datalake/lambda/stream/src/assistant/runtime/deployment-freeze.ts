@@ -40,8 +40,8 @@ export const DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS = 60;
 const DEPLOYMENT_MOVING_MESSAGE = 'This deployment is moving into its workspace; please try again shortly.';
 /** The metric of a failed read and the service it is counted under (lambda/shared/ops_alerts.py
  *  `FREEZE_UNREADABLE_METRIC`; lib/stacks/dlq-alarms.ts names this service among the alarm's). */
-export const FREEZE_UNREADABLE_METRIC = 'DeploymentFreezeUnreadable';
-export const FREEZE_METRIC_SERVICE = 'voc-chat-stream';
+const FREEZE_UNREADABLE_METRIC = 'DeploymentFreezeUnreadable';
+const FREEZE_METRIC_SERVICE = 'voc-chat-stream';
 /** The freeze row and what is read of it (lambda/shared/migration_freeze.py `FREEZE_KEY`, `FREEZE_READ_ATTRIBUTES`). */
 export const FREEZE_KEY = { pk: 'MIGRATION#freeze', sk: 'freeze' } as const;
 export const FREEZE_READ_ATTRIBUTES = ['pk', 'sk'] as const;

@@ -73,7 +73,7 @@ function resolutionPolicy(scope: iam.Role, workspacesTable: dynamodb.ITable): ia
 /** Every attribute the resolver projects (lambda/shared/workspace.py, since 7.09.00): MEMBER_READ_ATTRIBUTES of a
  *  `MEMBER#` row and META_READ_ATTRIBUTES of a `META`, so never a member's email (no `secret_status` since 7.12.00:
  *  a workspace's credentials need no secret, decision 19). */
-export const WORKSPACE_RESOLVER_ATTRIBUTES = ['pk', 'sk', 'role', 'status', 'name', 'slug'] as const;
+const WORKSPACE_RESOLVER_ATTRIBUTES = ['pk', 'sk', 'role', 'status', 'name', 'slug'] as const;
 
 /** Only the membership reads (GetItem on `WS#*`: the caller's `MEMBER#` row and `META`, held to the resolver's
  *  projections, {@link WORKSPACE_RESOLVER_ATTRIBUTES}), for a Lambda that resolves without a platform admin's entry
@@ -289,8 +289,8 @@ function migrationMarkReadStatement(workspacesTable: dynamodb.ITable): iam.Polic
 /** The `default` slug's guard (lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY`, LOCKSTEP with
  *  `DEFAULT_GUARD_ATTRIBUTES`, and lambda/stream/src/assistant/runtime/deployment-freeze.ts `GUARD_READ_ATTRIBUTES`):
  *  its keys and the workspace it names, on its one partition (the retention worker reads the same, its own copy). */
-export const DEFAULT_GUARD_PARTITION = 'SLUG#default';
-export const DEFAULT_GUARD_READ_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
+const DEFAULT_GUARD_PARTITION = 'SLUG#default';
+const DEFAULT_GUARD_READ_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
 
 /** GetItem on the `default` slug's guard, its keys and `workspace_id` only (M3-2): a role that refuses writes
  *  under the freeze refuses those in the workspace the guard names too, mark or no mark, reading it only while the

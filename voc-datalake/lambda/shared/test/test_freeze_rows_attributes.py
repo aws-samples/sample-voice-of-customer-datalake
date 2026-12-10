@@ -30,7 +30,7 @@ KEYS = {'pk', 'sk'}
 def _resolver_attributes() -> set[str]:
     """``WORKSPACE_RESOLVER_ATTRIBUTES`` as the grants file declares it."""
     source = (repo_root() / 'lib' / 'utils' / 'workspace-resolution-grants.ts').read_text(encoding='utf-8')
-    declared = re.search(r'^export const WORKSPACE_RESOLVER_ATTRIBUTES = \[([^\]]*)\] as const;$', source,
+    declared = re.search(r'^(?:export )?const WORKSPACE_RESOLVER_ATTRIBUTES = \[([^\]]*)\] as const;$', source,
                          re.MULTILINE)
     assert declared is not None
     return set(re.findall(r"'(\w+)'", declared.group(1)))

@@ -61,7 +61,7 @@ def test_the_chat_streams_metric_is_the_alarms():
     namespace = (repo_root() / 'lambda' / 'stream' / 'src' / 'lib' / 'metric-namespace.ts').read_text(encoding='utf-8')
 
     def declared(text: str, name: str) -> str:
-        found = re.search(rf"^export const {name} = '([^']+)';$", text, re.MULTILINE)
+        found = re.search(rf"^(?:export )?const {name} = '([^']+)';$", text, re.MULTILINE)
         assert found is not None, name
         return found.group(1)
 
