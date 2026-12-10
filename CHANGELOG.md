@@ -18,6 +18,77 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.542.00] - 2026-12-10
+
+M3's delta mirrors a credential the deployment cleared since M2 (the "mirror" decision, 2026-12-10 09:15; TENETS.md D5
+and D8: the delta follows a revocation). Before, the step stopped by name (`plugin_settings_gone`,
+`design_tools_gone`, `radar_exa_gone`) and kept the revoked credential in default until an operator removed it by
+hand. One plugin key or one design token cleared beside kept ones still stops by name.
+
+### Changed
+
+- **The rule** (`scripts/workspaces/migrate_copy.py`): in M3's delta, a credential the deployment cleared is deleted
+  from default only while default's copy is still the migration's own (`is_ours` against the step's records, or what is
+  left of a clear a pass recorded: each key it still holds one that pass's record named, `cleared_keys`, never by the
+  plugin's name alone). The pass's record names it first, by the keyed digest of what default held (`cleared`) and of
+  each of its keys, then the delete. A deleted SSM parameter keeps no history: the value is gone, only its keyed digest
+  is left in the record. Another writer's value keeps its named stop (`plugin_differs`,
+  `design_tools_differs`, `radar_exa_differs`), nothing deleted. Both dry runs say `would_clear` and write nothing.
+  - **A plugin's whole settings** (`_judge_plugins`, `_migrate_plugins`): its config list deleted first, kept as a
+    history row (`shared/plugin_configs.py` `delete_configs`, one transaction conditioned on the row the step judged),
+    then its credentials parameter (`shared/workspace_credentials.py` `delete_credentials`); counted `cleared`. A
+    clear cut short between the two deletes is finished by the next pass (put again, if the deployment re-added the
+    plugin meanwhile). The delete reads default again first: credentials or a list changed since the judge stop it as
+    `plugin_differs`, nothing more deleted (SSM's delete takes no condition: the moment between that read and the
+    delete is the one window, as for a put). **One key cleared beside kept ones** still stops by name
+    (`plugin_settings_gone`): one put would leave it. **A plugin out of the ceiling or the checkout** whose keys the
+    shared secret still holds (the source turned off, not its credentials cleared) stops by name too
+    (`plugin_settings_gone`), never deleted.
+  - **The design tools' tokens** (`_design_tools_to_write`): deleted when the deployment holds none
+    (`delete_design_tools`); a token cleared beside kept ones still stops by name (`design_tools_gone`), as a
+    plugin's single key.
+  - **The Radar Exa key** (`_radar_exa_to_write`): a key the deployment removed is deleted from default
+    (`delete_radar_exa_key`). `radar_exa_gone` is gone.
+  - `_copy_credential`'s judge says `NOTHING`, `PUT` or `CLEAR`; its report gains `cleared`.
+- **M2** (outside the delta) is unchanged: it reads no record, so it never deletes.
+- `docs/multi-workspace.md`: the version table, the plugins' and design tools' delta, the radar-exa delta.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_mirror.py` (new, 23 functions, 24 cases): a plugin's whole settings
+  cleared and deleted (the record's `cleared` digest, checked exactly, never a value), its dry run, beside another
+  plugin's put again, a delta-copied plugin cleared by a later delta, a first attempt's put then dropped whole, a
+  clear cut short finished by the next pass, the deleted list kept as its history row, another writer's settings after
+  a clear never deleted, a clear beside another plugin's `plugin_differs` deleting nothing, a list or credentials
+  changed since the judge stopping the clear, what is left of a cut-short clear with a key more never deleted, and put
+  again once the deployment re-adds it, a plugin out of the ceiling, or of the checkout, whose keys the secret holds
+  stopping by name; the design tokens cleared and deleted (and the dry run), another writer's tokens never deleted;
+  each credential's clear recorded before its delete (design tools, Radar Exa), each digest checked exactly; the Radar
+  Exa key removed and deleted (and the dry run), nothing to do after it, another writer's key never deleted; M2
+  outside the delta never deleting. Red before this release (carried from fef32d8bd) in 14 of its first 19 cases; the
+  five that held there are the three of another writer's value kept, M2 unchanged, and a clear beside another plugin's
+  stop. The five cases added after round 2 each kill the mutant they are for (`any` for `all` in `_left_of_a_clear`,
+  the leftover judged on the clear branch only, the list alone checked before the delete, the ceiling's and the
+  checkout's stop dropped).
+- `lambda/shared/test/test_workspace_settings_delete.py` (new, 8): the three deletes reach their one name or row only,
+  a missing one is done, a malformed name is refused before any call, the row's delete keeps its history and is a
+  conflict when the row changed. Red before the helpers.
+- **Retired, each with its replacement in the new file** (proposed for review): 7.487.00's
+  `test_settings_the_deployment_no_longer_holds_stop_the_delta_and_are_kept`,
+  `test_settings_gone_stop_the_delta_before_another_plugins_change_is_put`,
+  `test_settings_a_delta_first_copied_and_the_deployment_then_cleared_stop_a_later_delta`,
+  `test_design_tokens_the_deployment_no_longer_holds_stop_the_delta_and_are_kept`; 7.489.00's
+  `test_a_key_the_deployment_removed_stops_the_delta_and_is_kept`; 7.490.00's
+  `test_a_first_attempts_put_the_deployment_then_dropped_stops_as_gone_never_as_another_writers[plugin]` (its `[key]`
+  case stays, one key still stops). 7.487.00's
+  `test_a_token_the_deployment_cleared_while_another_rotated_stops_and_is_kept` stays: one token still stops.
+- The two dry-run tables' cleared cases now expect the clear (their registered cases unchanged). The five files
+  of the plugins' and credentials' delta pass (116); validate-affected runs the rest.
+
+### Upgrade notes
+
+- None: the operator's migration scripts only.
+
 ## [7.541.00] - 2026-12-10
 
 3h-M3, slice M3-3b part 3b-5: **M3's delta for the review links** (`docshares`). A review link deleted

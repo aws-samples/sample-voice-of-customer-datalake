@@ -1,8 +1,8 @@
 """3h-M3, the cut-over's delta for M2's radar-exa step (7.488.00's follow-up; docs/multi-workspace.md, the cut-over's step
 2, as 7.487.00 did for the design tools): in M3's delta pass (``Store.delta``) the deployment's Exa key, changed since
 M2, is put again over default's copy only while that copy is still the migration's own (its keyed digest one the
-migration recorded); a key anything else wrote stops the step by name, and a key the deployment removed stops it too
-(``radar_exa_gone``), default's kept: the delta never deletes a credential. Each pass writes its own record, M2's left
+migration recorded); a key anything else wrote stops the step by name. A key the deployment removed is deleted from
+default (the "mirror" decision, 7.542.00: test_migrate_copy_delta_mirror.py). Each pass writes its own record, M2's left
 as it was. Against moto (KMS, SSM, DynamoDB), through the store's real wiring."""
 from __future__ import annotations
 
@@ -124,14 +124,6 @@ def test_a_key_someone_else_wrote_in_default_stops_the_delta_and_is_kept(script,
     assert exa._default_key(copied) == {'api_key': 'written_in_default_0'}
 
 
-def test_a_key_the_deployment_removed_stops_the_delta_and_is_kept(script, copied):
-    """The delta never deletes a credential (as 7.487.00's design tools): the stop names it."""
-    _deployment_key(None)
-
-    for apply in (False, True):
-        report = exa._run(script, _pass(copied.store), apply=apply)
-        assert (report['status'], report.get('reason'), report.get('key_set')) == ('refused', 'radar_exa_gone', False)
-    assert exa._default_key(copied) == {'api_key': exa.EXA_KEY}
 
 
 def test_a_malformed_value_in_default_stops_the_delta_and_is_kept(script, copied):

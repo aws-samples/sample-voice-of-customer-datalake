@@ -1,8 +1,9 @@
 """3h-M3, the cut-over's delta for the one-record steps (docs/multi-workspace.md, the cut-over's step 2): in M3's delta
 pass (``Store.delta``) the plugins' and the design tools' settings changed in the deployment since M2 are put again
 over default's copy, only while that copy is still the migration's own (its keyed digest the one M2 recorded:
-"whose item it is"); a copy anything else wrote, or settings the deployment no longer holds, stop the step by name,
-default's kept. Each pass writes its own record, M2's left as it was. Against moto (KMS, SSM, Secrets Manager,
+"whose item it is"); a copy anything else wrote, or one plugin key the deployment cleared beside kept ones, stop the
+step by name, default's kept. Settings the deployment cleared whole are deleted instead (the "mirror" decision, 7.542.00:
+test_migrate_copy_delta_mirror.py). Each pass writes its own record, M2's left as it was. Against moto (KMS, SSM, Secrets Manager,
 DynamoDB), through the store's real wiring."""
 from __future__ import annotations
 
@@ -80,28 +81,6 @@ def test_settings_someone_else_wrote_in_default_stop_the_delta_and_are_kept(scri
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'plugin_differs',
                                                                              'github_issues')
     assert _held(copied, 'github_issues')['token'] == 'written-in-default'
-
-
-def test_settings_the_deployment_no_longer_holds_stop_the_delta_and_are_kept(script, copied):
-    secret = {key: value for key, value in plugins.SECRET.items() if not key.startswith('github_issues_')}
-    _set_secret('voc-api-secrets', secret)
-
-    report = plugins._run(script, _delta(copied.store))
-
-    assert (report.get('reason'), report.get('family')) == ('plugin_settings_gone', 'github_issues')
-    assert _held(copied, 'github_issues')['token'] == plugins.TOKEN
-
-
-def test_settings_gone_stop_the_delta_before_another_plugins_change_is_put(script, copied):
-    """The gone check comes before any write: a stop never leaves default half put again."""
-    secret = {key: value for key, value in plugins.SECRET.items() if not key.startswith('github_issues_')}
-    configs = '[{"id": "a2", "app_name": "Example two"}]'
-    _set_secret('voc-api-secrets', {**secret, 'app_reviews_ios_configs': configs})
-
-    report = plugins._run(script, _delta(copied.store))
-
-    assert (report.get('reason'), report['plugins']['recopied']) == ('plugin_settings_gone', 0)
-    assert plugins._config(copied, 'app_reviews_ios') == plugins.SECRET['app_reviews_ios_configs']
 
 
 @pytest.mark.parametrize('token', [NEW_TOKEN, plugins.TOKEN], ids=['rotated', 'kept'])
@@ -190,18 +169,6 @@ def without_github(script):
     for world in plugins._deployment(script, secret):
         assert plugins._run(script, world.store)['outcome'] == 'plugins_migrated'
         yield world
-
-
-def test_settings_a_delta_first_copied_and_the_deployment_then_cleared_stop_a_later_delta(script, without_github):
-    _set_secret('voc-api-secrets', plugins.SECRET)
-    assert plugins._run(script, _delta(without_github.store))['plugins']['copied'] == 1
-    _set_secret('voc-api-secrets', {key: value for key, value in plugins.SECRET.items()
-                                    if not key.startswith('github_issues_')})
-
-    report = plugins._run(script, _later(without_github.store))
-
-    assert (report.get('reason'), report.get('family')) == ('plugin_settings_gone', 'github_issues')
-    assert plugins._parameter(without_github, 'github_issues') == GITHUB
 
 
 def test_settings_gone_from_default_too_stop_nothing(script, copied):
@@ -357,11 +324,11 @@ def test_a_rerun_whose_plan_replaces_a_plugins_put_keeps_the_first_attempts_put(
     _later_takes_the_newest_list(script, ios_copied, NEW_TOKEN)
 
 
-@pytest.mark.parametrize('dropped', ['plugin', 'key'])
+@pytest.mark.parametrize('dropped', ['key'])  # the whole plugin dropped: deleted (test_migrate_copy_delta_mirror.py)
 def test_a_first_attempts_put_the_deployment_then_dropped_stops_as_gone_never_as_another_writers(script, ios_copied,
                                                                                                  dropped):
-    """The rerun's row still names the first attempt's settings whole (``put_before``), so once the deployment drops the
-    plugin, or one key of its settings (its credential, the list as the first attempt put it), a later freeze stops
+    """The rerun's row still names the first attempt's settings whole (``put_before``), so once the deployment drops one
+    key of its settings (its credential, the list as the first attempt put it), a later freeze stops
     ``plugin_settings_gone`` and keeps them, never ``plugin_differs`` (another writer's)."""
     _rerun_failing_over_a_first_attempts_put(script, ios_copied)
     held, listed = _held(ios_copied, 'app_reviews_ios'), plugins._config(ios_copied, 'app_reviews_ios')
@@ -428,9 +395,9 @@ def test_settings_gone_from_the_deployment_that_another_writer_holds_in_default_
     ({**plugins.SECRET, 'github_issues_token': NEW_TOKEN},
      ('ready', None, {'settings': 3, 'already': 2, 'would_copy': 0, 'would_recopy': 1})),
     ({key: value for key, value in plugins.SECRET.items() if not key.startswith('github_issues_')},
-     ('refused', 'plugin_settings_gone', None)),
+     ('ready', None, {'settings': 2, 'already': 2, 'would_copy': 0, 'would_recopy': 0, 'would_clear': 1})),
     (plugins.SECRET, ('ready', None, {'settings': 3, 'already': 3, 'would_copy': 0, 'would_recopy': 0})),
-], ids=['changed', 'gone', 'unchanged'])
+], ids=['changed', 'cleared', 'unchanged'])
 def test_the_plugins_delta_dry_run_judges_as_its_apply_and_writes_nothing(script, copied, secret, expected):
     _set_secret('voc-api-secrets', secret)
     rows = rows_by_key(copied.workspaces)
@@ -493,15 +460,6 @@ def test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept(script, to
 
     assert (report['status'], report.get('reason')) == ('refused', 'design_tools_differs')
     assert tools._tokens(tokens_copied) == {'figma_token': 'written-in-default'}
-
-
-def test_design_tokens_the_deployment_no_longer_holds_stop_the_delta_and_are_kept(script, tokens_copied):
-    _set_secret('voc-design-integrations', {'unrelated_key': 'x'})
-
-    report = tools._run(script, _delta(tokens_copied.store))
-
-    assert (report['status'], report.get('reason')) == ('refused', 'design_tools_gone')
-    assert tools._tokens(tokens_copied) == tools.TOKENS
 
 
 def test_a_token_the_deployment_cleared_while_another_rotated_stops_and_is_kept(script, tokens_copied):
@@ -650,7 +608,7 @@ def test_m2s_rerun_never_puts_changed_tokens_again(script, tokens_copied, apply)
 
 @pytest.mark.parametrize(('secret', 'expected'), [
     ({**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}, ('ready', None, True)),
-    ({'unrelated_key': 'x'}, ('refused', 'design_tools_gone', None)),
+    ({'unrelated_key': 'x'}, ('ready', None, False)),  # all cleared: deleted (test_migrate_copy_delta_mirror.py)
     (dict(tools.TOKENS), ('ready', None, False)),
 ])
 def test_the_deltas_dry_run_judges_the_tokens_as_its_apply_and_writes_nothing(script, tokens_copied, secret, expected):

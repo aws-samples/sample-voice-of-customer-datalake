@@ -72,6 +72,10 @@ ALLOWED_UNUSED_EXPORTS: dict[str, frozenset[str]] = {
     # (scripts/projects/backfill_review_registries.py, outside the scanned folders) judges its writers by the same one.
     # (release_of: since 7.100.00 the switch check's and its row's reader too.)
     'lambda/shared/review_registries': frozenset({'FIRST_RELEASE'}),
+    # M3's delta mirroring a cleared credential (7.542.00, the "mirror" decision): the deletes only the operator's
+    # migration calls (scripts/workspaces/migrate_copy.py, outside the scanned folders), kept beside their saves.
+    'lambda/shared/plugin_configs': frozenset({'delete_configs'}),
+    'lambda/shared/workspace_credentials': frozenset({'delete_credentials', 'delete_design_tools'}),
 }
 
 

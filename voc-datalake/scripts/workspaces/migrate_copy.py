@@ -156,7 +156,7 @@ from shared.feedback_partitions import (
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
 from shared.participants_settings import board_audience_key
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
-from shared.plugin_configs import checked_configs, read_plugin_values
+from shared.plugin_configs import checked_configs, delete_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.project_keys import project_pk
 from shared.project_writes import PROJECT_DELETED_STATUS, is_project_tombstone, project_meta_key
@@ -173,6 +173,9 @@ from shared.workspace_credentials import (
     DESIGN_TOOLS_TOKENS,
     MalformedCredentials,
     checked_credentials,
+    delete_credentials,
+    delete_design_tools,
+    delete_radar_exa_key,
     read_design_tools,
     read_radar_exa_key,
     save_design_tools,
@@ -334,6 +337,9 @@ class Store:
     shared_secret: Callable[[], Mapping[str, Any]] = dict
     default_plugin_values: Callable[[str, str], Mapping[str, Any]] = lambda _ws, _plugin: {}
     save_plugin_values: Callable[[str, str, dict[str, Any]], None] = lambda _ws, _plugin, _values: None
+    #: M3's delta mirroring a plugin whose settings the deployment cleared (the "mirror" decision, 2026-12-10):
+    #: default's config row deleted with its history row, then its credentials parameter.
+    clear_plugin_values: Callable[[str, str, Mapping[str, Any]], None] = lambda _ws, _plugin, _held: None
     enable_plugin: Callable[[str, str], str] = lambda _ws, _plugin: ''
     #: The design-tools step: the deployment's design integrations secret's object, default's stored tokens (``{}``
     #: when none), and their write into a default that holds none (shared/workspace_credentials.py
@@ -341,6 +347,7 @@ class Store:
     design_secret: Callable[[], Mapping[str, Any]] = dict
     default_design_tools: Callable[[str], Mapping[str, Any]] = lambda _ws: {}
     save_design_tools: Callable[[str, Mapping[str, Any]], None] = lambda _ws, _tokens: None
+    clear_design_tools: Callable[[str], None] = lambda _ws: None
     #: The radar-exa step: the deployment's Exa key (``RADAR_EXA_PARAMETER``'s value, decrypted; None when none is
     #: stored), default's own (shared/workspace_credentials.py ``read_radar_exa_key``: None when none,
     #: ``MalformedCredentials`` for a value that is not ``{"api_key": text}``), and its write into a default that holds
@@ -348,6 +355,7 @@ class Store:
     deployment_exa_key: Callable[[], str | None] = lambda: None
     default_exa_key: Callable[[str], str | None] = lambda _ws: None
     save_default_exa_key: Callable[[str, str], None] = lambda _ws, _key: None
+    clear_default_exa_key: Callable[[str], None] = lambda _ws: None
     #: M2g2: one listing page of the raw data bucket's current objects under a prefix after a key (None: its start),
     #: and the last key when more follow (migration_objects.py ``listing_page``).
     object_page: Callable[[str, str | None], tuple[list[objects.Listed], str | None]] = (
@@ -836,9 +844,10 @@ def _refused_settings(plugin: str, values: Mapping[str, Any]) -> bool:
     return False
 
 
-#: M3's delta (``Store.delta``): settings the migration copied that the deployment no longer holds, the whole of a
-#: plugin's or one key of them, a design token: kept, the step stops by name before any write; the delta never deletes
-#: a credential (whether it should mirror the clear is voc-lead's question, 7.487.00).
+#: M3's delta (``Store.delta``): one key of a plugin's settings, or one design token, the migration copied that the
+#: deployment no longer holds, the rest kept: kept, the step stops by name before any write (as the "mirror" decision of
+#: 2026-12-10 keeps it for a plugin key). A plugin's whole settings, all the design tools' tokens and the Radar Exa key
+#: the deployment cleared are deleted instead, while default's copy is the migration's own.
 PLUGIN_SETTINGS_GONE: Final = 'plugin_settings_gone'
 DESIGN_TOOLS_GONE: Final = 'design_tools_gone'
 
@@ -973,6 +982,55 @@ SETTINGS_COPIED: Final = 'copied'
 SETTINGS_PUT_AGAIN: Final = 'recopied'
 
 
+def _cleared_key_digests(rows: Sequence[Mapping[str, Any]]) -> dict[str, set[str]]:
+    """Every key digest any pass recorded clearing, by plugin (``CLEARED_KEYS``), the passes' together: a clear cut
+    short between its two deletes is finished, never refused, and only while each key left holds a value one of them
+    recorded (never by the plugin's name alone)."""
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        for name, digests in (row.get(CLEARED_KEYS) or {}).items():
+            found.setdefault(str(name), set()).update(str(digest) for digest in dict(digests).values())
+    return found
+
+
+def _plan_clear(plan: _PluginPlan, key: bytes, plugin: str, there: Mapping[str, Any], ours: bool, *,
+                kept: bool) -> None:
+    """A plugin the deployment no longer holds settings of in its ceiling: nothing to do once default holds none;
+    deleted while default's is the migration's own (``ours``, or what is left of a recorded clear), with its digests and
+    what default holds noted for the record and the delete; another writer's value is ``FamilyDiffers``. One whose
+    keys the shared secret still holds (``kept``: out of the ceiling or of the checkout, the source turned off, not its
+    credentials cleared) is never deleted: ``_SettingsGone``, the step's named stop, as before the mirror."""
+    if not there:
+        return
+    if not (key and ours):
+        raise copier.FamilyDiffers(plugin)
+    if kept:
+        raise _SettingsGone(plugin)
+    plan.clear[plugin] = copier.keyed_digest(key, copier.canonical(there))
+    plan.clear_keys[plugin] = {**plan.clear_keys.get(plugin, {}), **key_digests(key, there)}
+    plan.clear_held[plugin] = dict(there)
+
+
+def _left_of_a_clear(key: bytes, there: Mapping[str, Any], recorded: set[str]) -> bool:
+    """Whether default's ``there`` is what is left of a clear a pass recorded (its list deleted, its credentials' delete
+    not yet): every key it holds has a digest a pass named (``CLEARED_KEYS``, every pass's together: each value one
+    the migration recorded clearing). Another writer's value, or any key more, is never: it stops as
+    ``plugin_differs``."""
+    if not (key and there and recorded):
+        return False
+    return all(any(hmac.compare_digest(digest, mine) for mine in recorded)
+               for digest in key_digests(key, there).values())
+
+
+#: M3's delta (the "mirror" decision, 2026-12-10): a plugin whose whole settings the deployment cleared, deleted from
+#: default while default's copy is the migration's own, or what is left of a clear a pass recorded (each key it holds
+#: one the pass's record named, ``CLEARED_KEYS``); a pass's record names each, by the keyed digest of what default held
+#: and of each of its keys, before the delete (``CLEARED``).
+SETTINGS_CLEARED: Final = 'cleared'
+CLEARED: Final = 'cleared'
+CLEARED_KEYS: Final = 'cleared_keys'
+
+
 @dataclass
 class _PluginPlan:
     """Every plugin's verdict, made before any write: what to put (``copied``: nothing or part there; ``recopied``:
@@ -986,19 +1044,30 @@ class _PluginPlan:
     key_targets: dict[str, dict[str, str]] = field(default_factory=dict)
     #: Every whole digest this pass's record already named (``PUT_BEFORE``): kept by both its writes.
     put_before: dict[str, list[str]] = field(default_factory=dict)
+    #: The plugins to delete from default (``SETTINGS_CLEARED``), each by the keyed digest of what default holds, and
+    #: what this pass's record already named clearing (kept by both its writes).
+    clear: dict[str, str] = field(default_factory=dict)
+    cleared_before: dict[str, str] = field(default_factory=dict)
+    #: Each cleared plugin's keys' digests (``CLEARED_KEYS``), and what default held, as judged (the delete checks it).
+    clear_keys: dict[str, dict[str, str]] = field(default_factory=dict)
+    clear_held: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
-def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, Any]]) -> _PluginPlan:
+def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, Any]], *,
+                   secret_names: frozenset[str]) -> _PluginPlan:
     """Each plugin the deployment holds settings of, or the migration recorded, judged before anything is written (the
     apply, and in M3's delta its dry run): the same as default's, ``already``; default's the migration's own
-    (``is_ours``) or this pass's put cut short (``_cut_short``), put again, unless default holds a key the deployment's
-    lack (``_SettingsGone``: one put writes the deployment's keys, so the key would stay; the delta deletes none);
+    (``is_ours``, or what is left of a clear a pass recorded, ``_left_of_a_clear``, the deployment's re-added since)
+    or this pass's put cut short (``_cut_short``), put again, unless default holds a key the deployment's lack
+    (``_SettingsGone``: one put writes the deployment's keys, so the key would stay; the delta deletes no single key);
     nothing or part there (``_resumable``), copied; anything else ``FamilyDiffers``. A plugin recorded but no longer
-    the deployment's: ``_SettingsGone`` while default still holds the migration's copy, ``FamilyDiffers`` while it
-    holds another, nothing to do once default holds none. A recorded name that is no plugin id stops it too
-    (``FamilyDiffers``), never read as a path, and so does a one-digest record among its records (``digest``, the
-    credentials' shape, which no plugins step writes): the step's named refusal, never ``migration_digests``' bare
-    ``ValueError``."""
+    the deployment's (its whole settings cleared): deleted from default (``clear``, the "mirror" decision, 2026-12-10)
+    while default still holds the migration's own (as above), ``FamilyDiffers`` while it holds another, nothing to do
+    once default holds none; one whose keys the shared secret still holds (``secret_names``, its non-empty names: out
+    of the ceiling or of the checkout) stops by name (``_SettingsGone``), never deleted. A recorded name that is no
+    plugin id stops it too (``FamilyDiffers``), never read as a path, and so does a one-digest record among its records
+    (``digest``, the credentials' shape, which no plugins step writes): the step's named refusal, never
+    ``migration_digests``' bare ``ValueError``."""
     key = store.migration_key(ws, False)
     rows = _step_rows(store, ws, PLUGINS_RECORD_SK)
     if any(row.get('digest') for row in rows):
@@ -1012,17 +1081,23 @@ def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, An
                                 {**(this_pass.get('digests') or {}), **(this_pass.get('targets') or {})}.items()},
                        key_targets={str(name): dict(digests)
                                     for name, digests in (this_pass.get('key_targets') or {}).items()},
-                       put_before=put_before(this_pass, single=None))
+                       put_before=put_before(this_pass, single=None),
+                       cleared_before={str(name): str(digest) for name, digest in
+                                       (this_pass.get(CLEARED) or {}).items()},
+                       clear_keys={str(name): dict(digests)
+                                   for name, digests in (this_pass.get(CLEARED_KEYS) or {}).items()})
+    clearing = _cleared_key_digests(rows)
     strays = sorted(name for name in recorded if not is_valid_plugin_identifier(name))
     if strays:
         raise copier.FamilyDiffers(PLUGINS)  # named by the step: a stray name is never echoed into the report
     for plugin in sorted(set(settings) | set(recorded)):
         values = settings.get(plugin)
         there = store.default_plugin_values(ws, plugin)
-        ours = is_ours(key, there, recorded.get(plugin, frozenset()))
+        ours = (is_ours(key, there, recorded.get(plugin, frozenset()))
+                or _left_of_a_clear(key, there, clearing.get(plugin, set())))
         if values is None:
-            if there:
-                raise _SettingsGone(plugin) if ours else copier.FamilyDiffers(plugin)
+            _plan_clear(plan, key, plugin, there, ours,
+                        kept=any(name.startswith(f'{plugin}_') for name in secret_names))
         elif copier.canonical(there) == copier.canonical(values):
             plan.already += 1
         elif ours or _cut_short(key, there, values, known.get(plugin, frozenset())):
@@ -1058,14 +1133,18 @@ def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
     # Each key given to its plugin over the whole ceiling, the deployment-only plugins and every plugin of the
     # checkout, then only the workspace plugins kept: ``s3_import_<key>`` is never read as an ``s3`` plugin's
     # ``import_<key>``, nor a plugin's that left the ceiling as a shorter id's.
-    every = plugin_namespaces(store.shared_secret(), [*ceiling, *DEPLOYMENT_ONLY_PLUGINS, *store.known_plugins()])
+    secret = store.shared_secret()
+    every = plugin_namespaces(secret, [*ceiling, *DEPLOYMENT_ONLY_PLUGINS, *store.known_plugins()])
     settings = {plugin: values for plugin, values in every.items() if plugin in on}
+    # every name the secret holds a value under: a recorded plugin with one is never cleared (out of the ceiling or of
+    # the checkout, its source turned off, not its credentials cleared); a shorter id's prefix stops too, never deletes
+    secret_names = frozenset(str(name) for name, value in secret.items() if value not in ('', None))
     refused = sorted(plugin for plugin, values in settings.items() if _refused_settings(plugin, values))
     if refused:  # before anything is written, the dry run too
         return report(m1.REFUSED, reason=PLUGIN_SETTINGS_REFUSED, family=refused[0], workspace_id=found)
     if not apply and store.delta:  # M3's delta: judged as the apply judges, nothing written
         try:
-            plan = _judge_plugins(store, found, settings)
+            plan = _judge_plugins(store, found, settings, secret_names=secret_names)
         except copier.FamilyDiffers as differs:
             return report(m1.REFUSED, reason=PLUGIN_DIFFERS, family=differs.family, workspace_id=found)
         except _SettingsGone as gone:
@@ -1073,33 +1152,40 @@ def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
         verdicts = list(plan.put.values())
         return report(m1.READY, outcome=WOULD_MIGRATE_PLUGINS, workspace_id=found, enabled=on, plugins={
             'settings': len(settings), 'already': plan.already, 'would_copy': verdicts.count(SETTINGS_COPIED),
-            'would_recopy': verdicts.count(SETTINGS_PUT_AGAIN)})
+            'would_recopy': verdicts.count(SETTINGS_PUT_AGAIN),
+            **({'would_clear': len(plan.clear)} if plan.clear else {})})
     if not apply:
         return report(m1.READY, outcome=WOULD_MIGRATE_PLUGINS, workspace_id=found,
                       plugins={'settings': len(settings)}, enabled=on)
-    return _recorded(store, holder, report, lambda: _migrate_plugins(store, found, settings, on, holder, report, now))
+    return _recorded(store, holder, report, lambda: _migrate_plugins(store, found, settings, on, holder, report, now,
+                                                                       secret_names=secret_names))
 
 
 def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, Any]], on: Sequence[str], holder: str,
-                     report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
+                     report: Callable[..., dict[str, Any]], now: Callable[[], datetime], *,
+                     secret_names: frozenset[str]) -> dict[str, Any]:
     """Under one hold of the migration lock: default read again (no longer migrating: ``default_not_migrating``,
     nothing written), every plugin judged before any write (``_judge_plugins``: a stop writes nothing), in M3's delta
-    this pass's record written first with what it will put (``targets``) and what default held (``prior``), then
-    each plugin's settings put, each plugin of the ceiling enabled, and the record written done with every plugin's
-    digest. An AWS fault part-way is the step's error with the counts of what it had written, recorded as the run's."""
+    this pass's record written first with what it will put (``targets``), what default held (``prior``) and what it
+    will delete (``cleared``), then each plugin's settings put, each cleared plugin deleted, each plugin of the ceiling
+    enabled, and the record written done with every plugin's digest. A clear whose plugin default no longer holds as
+    judged (``clear_plugin_values``) stops the step after the puts, which stay (the record names them); an AWS fault
+    part-way is the step's error with the counts of what it had written, recorded as the run's."""
     counts = {SETTINGS_COPIED: 0, 'already': 0, 'enabled': 0, 'enabled_already': 0,
-              **({SETTINGS_PUT_AGAIN: 0} if store.delta else {})}  # M2's report as it was
+              **({SETTINGS_PUT_AGAIN: 0} if store.delta else {})}  # M2's report as it was; ``cleared`` once one is
     lock = LockState()
 
     def migrate() -> None:
         _still_migrating(store, ws)
-        plan = _judge_plugins(store, ws, settings)
+        plan = _judge_plugins(store, ws, settings, secret_names=secret_names)
         counts['already'] = plan.already
         key = store.migration_key(ws, True)
         digests = {plugin: copier.keyed_digest(key, copier.canonical(values)) for plugin, values in settings.items()}
+        cleared = {**plan.cleared_before, **plan.clear}
         record = {**record_key(ws, PLUGINS_RECORD_SK, store.delta), 'release': m1.checkout_version(),
-                  **({PUT_BEFORE: plan.put_before} if plan.put_before else {})}  # kept by both writes
-        if store.delta and plan.put:  # before any put: a later pass knows these puts are the migration's
+                  **({PUT_BEFORE: plan.put_before} if plan.put_before else {}),
+                  **({CLEARED: cleared, CLEARED_KEYS: plan.clear_keys} if cleared else {})}  # kept by both writes
+        if store.delta and (plan.put or plan.clear):  # before any write: a later pass knows they are the migration's
             store.put_checkpoint({**record, 'done': False, 'at': now().isoformat(), 'prior': plan.prior,
                                   'targets': {**plan.targets, **{plugin: digests[plugin] for plugin in plan.put}},
                                   'key_targets': {**plan.key_targets, **{plugin: key_digests(key, settings[plugin])
@@ -1107,6 +1193,9 @@ def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, 
         for plugin, verdict in sorted(plan.put.items()):
             store.save_plugin_values(ws, plugin, dict(settings[plugin]))
             counts[verdict] += 1
+        for plugin in sorted(plan.clear):
+            store.clear_plugin_values(ws, plugin, plan.clear_held[plugin])
+            counts[SETTINGS_CLEARED] = counts.get(SETTINGS_CLEARED, 0) + 1
         for plugin in on:
             outcome = store.enable_plugin(ws, plugin)
             counts['enabled' if outcome == MIGRATION_PLUGIN_ENABLED else 'enabled_already'] += 1
@@ -1124,8 +1213,10 @@ def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, 
 
 
 class _SettingsGone(Exception):
-    """M3's delta: the deployment no longer holds settings the migration copied, M2 or an earlier delta pass, the whole
-    or one key or token (``family``: the plugin, or the design tools)."""
+    """M3's delta: the deployment no longer holds one key of a plugin's settings, or one design token, the migration
+    copied, M2 or an earlier delta pass, the rest kept (``family``: the plugin, or the design tools). A whole plugin's
+    settings, all the design tools' tokens and the Radar Exa key the deployment cleared are deleted instead (the
+    "mirror" decision, 2026-12-10)."""
 
     def __init__(self, family: str) -> None:
         super().__init__(family)
@@ -1175,33 +1266,44 @@ def design_tools_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *,
         return report(m1.REFUSED, reason=DESIGN_TOOLS_REFUSED, workspace_id=found)
     if not apply:
         try:
-            would_write = _design_tools_to_write(store, found, store.default_design_tools(found), tokens)
+            verdict, _held = _design_tools_to_write(store, found, store.default_design_tools(found), tokens)
         except copier.FamilyDiffers:
             return report(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS, workspace_id=found, tokens=len(tokens))
         except _SettingsGone:
             return report(m1.REFUSED, reason=DESIGN_TOOLS_GONE, workspace_id=found, tokens=len(tokens))
         return report(m1.READY, outcome=WOULD_COPY_DESIGN_TOOLS, workspace_id=found, tokens=len(tokens),
-                      would_write=would_write)
+                      would_write=verdict == PUT, **({'would_clear': True} if verdict == CLEAR else {}))
     return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
 
 
-def _design_tools_to_write(store: Store, ws: str, there: Mapping[str, Any], tokens: Mapping[str, str]) -> bool:
-    """Whether default's tokens need the put (the apply and its dry run judge alike): False when they are the
-    deployment's; True when default holds none, or in M3's delta when default's are one of the migration's own writes
-    (``is_ours`` against every record of the step) and the deployment's changed since. One put writes the tokens
-    whole, so the migration's copy holding a token the deployment's lack is ``_SettingsGone`` (the put would delete
-    it), and default holding any others is never this step's: FamilyDiffers."""
+#: What default's copy of a credential needs (``_design_tools_to_write``, ``_radar_exa_to_write``): nothing, the put,
+#: or in M3's delta its delete (the "mirror" decision, 2026-12-10: the deployment cleared it, default's the migration's).
+NOTHING: Final = ''
+PUT: Final = 'put'
+CLEAR: Final = 'clear'
+
+
+def _design_tools_to_write(store: Store, ws: str, there: Mapping[str, Any],
+                           tokens: Mapping[str, str]) -> tuple[str, Mapping[str, Any]]:
+    """What default's tokens need (the apply and its dry run judge alike), with what default holds: ``NOTHING`` when
+    they are the deployment's; ``PUT`` when default holds none, or in M3's delta when default's are one of the
+    migration's own writes (``is_ours`` against every record of the step) and the deployment's changed since;
+    ``CLEAR`` there when the deployment holds no token at all (the "mirror" decision, 2026-12-10). The migration's copy
+    holding a token the deployment cleared beside kept ones is ``_SettingsGone`` (``design_tools_gone``, as a plugin's
+    single key), and default holding any others is never this step's: FamilyDiffers."""
     if copier.canonical(there) == copier.canonical(tokens):
-        return False
+        return NOTHING, there
     if not there:
-        return True
+        return PUT, there
     recorded = migration_digests(_step_rows(store, ws, DESIGN_TOOLS_RECORD_SK),
                                  single=DESIGN_TOOLS).get(DESIGN_TOOLS, frozenset())
     if not is_ours(store.migration_key(ws, False), there, recorded):
         raise copier.FamilyDiffers(DESIGN_TOOLS)
+    if not tokens:
+        return CLEAR, there
     if set(there) - set(tokens):
         raise _SettingsGone(DESIGN_TOOLS)
-    return True
+    return PUT, there
 
 
 @dataclass(frozen=True)
@@ -1210,17 +1312,20 @@ class CredentialCopy:
     (the record's name for it, its delta ``targets``' key), whether default needs the put (``to_write``, read under the
     lock; FamilyDiffers when default holds another value, ``_SettingsGone`` when the migration's copy holds what the
     deployment's dropped), the put, the value its record digests, what the report shows of it (never a value), and its
-    record and outcomes."""
+    record and outcomes. ``to_write`` says ``NOTHING``, ``PUT`` or, in M3's delta, ``CLEAR`` (the deployment cleared the
+    credential and default's copy is the migration's: ``clear`` deletes it), with what default holds."""
 
     family: str
-    to_write: Callable[[], bool]
+    to_write: Callable[[], tuple[str, Mapping[str, Any]]]
     save: Callable[[], None]
+    clear: Callable[[], None]
     value: Mapping[str, Any]
     shown: Mapping[str, Any]
     record_sk: str
     differs: str
     copied: str
-    gone: str
+    #: The named stop of ``_SettingsGone`` (a design token cleared beside kept ones); the Radar Exa key raises none.
+    gone: str = ''
 
 
 def _copy_credential(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
@@ -1228,9 +1333,12 @@ def _copy_credential(store: Store, ws: str, holder: str, report: Callable[..., d
     """``one``'s copy under one hold of the migration lock: default read again first (no longer migrating:
     ``default_not_migrating``), the put when default needs it, the record by keyed digest (M2's, or in M3's delta that
     pass's own, ``record_key``; in a delta its ``targets`` written before the put, so a later pass knows the value is the
-    migration's); another value in default is ``one.differs``, a dropped setting ``one.gone``, nothing overwritten."""
+    migration's); a clear (M3's delta, the "mirror" decision) writes the pass's record first, naming the keyed digest of
+    what default held (``cleared``), then deletes; another value in default is ``one.differs``, nothing overwritten,
+    and a setting the deployment dropped beside kept ones (``_SettingsGone``) is ``one.gone``."""
     lock = LockState()
     written: list[bool] = []
+    removed: list[bool] = []
 
     def copy() -> None:
         _still_migrating(store, ws)
@@ -1240,17 +1348,26 @@ def _copy_credential(store: Store, ws: str, holder: str, report: Callable[..., d
         before = put_before(earlier, single=one.family)
         record = {**record_key(ws, one.record_sk, store.delta), 'release': m1.checkout_version(),
                   **({PUT_BEFORE: before} if before else {})}
-        if one.to_write():
+        verdict, held = one.to_write()
+        kept = {'digest': earlier['digest']} if earlier.get('digest') else {}  # a rerun keeps the digest it put before
+        cleared = dict(earlier.get(CLEARED) or {})
+        if verdict == PUT:
             if store.delta:  # before the put: a later pass knows it is the migration's
-                store.put_checkpoint({**record, 'done': False, 'targets': {one.family: digest},
-                                      **({'digest': earlier['digest']} if earlier.get('digest') else {}),
-                                      'at': now().isoformat()}, ())  # a rerun keeps the digest it put before
+                store.put_checkpoint({**record, 'done': False, 'targets': {one.family: digest}, **kept,
+                                      **({CLEARED: cleared} if cleared else {}), 'at': now().isoformat()}, ())
             one.save()
             written.append(True)
-        store.put_checkpoint({**record, 'digest': digest, 'done': True, 'at': now().isoformat()}, ())
+        elif verdict == CLEAR:  # before the delete: the record names what default held
+            cleared[one.family] = copier.keyed_digest(store.migration_key(ws, False), copier.canonical(held))
+            store.put_checkpoint({**record, 'done': False, CLEARED: cleared, **kept, 'at': now().isoformat()}, ())
+            one.clear()
+            removed.append(True)
+        store.put_checkpoint({**record, 'digest': digest, 'done': True, **({CLEARED: cleared} if cleared else {}),
+                              'at': now().isoformat()}, ())
 
     def stop(status: str, **more: Any) -> dict[str, Any]:
-        return report(status, workspace_id=ws, **one.shown, copied=bool(written), **more, **lock.shown())
+        return report(status, workspace_id=ws, **one.shown, copied=bool(written),
+                      **({'cleared': True} if removed else {}), **more, **lock.shown())
 
     try:
         stopped = _held_or_stopped(store, holder, copy, lock, stop,
@@ -1264,9 +1381,9 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
                        report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
     return _copy_credential(store, ws, holder, report, now, CredentialCopy(
         family=DESIGN_TOOLS, to_write=lambda: _design_tools_to_write(store, ws, store.default_design_tools(ws), tokens),
-        save=lambda: store.save_design_tools(ws, tokens), value=tokens, shown={'tokens': len(tokens)},
-        record_sk=DESIGN_TOOLS_RECORD_SK, differs=DESIGN_TOOLS_DIFFERS, copied=DESIGN_TOOLS_COPIED,
-        gone=DESIGN_TOOLS_GONE))
+        save=lambda: store.save_design_tools(ws, tokens), clear=lambda: store.clear_design_tools(ws), value=tokens,
+        shown={'tokens': len(tokens)}, record_sk=DESIGN_TOOLS_RECORD_SK, differs=DESIGN_TOOLS_DIFFERS,
+        copied=DESIGN_TOOLS_COPIED, gone=DESIGN_TOOLS_GONE))
 
 
 # ── M2, the Radar Exa key ────────────────────────────────────────────────────
@@ -1278,9 +1395,6 @@ RADAR_EXA_COPIED: Final = 'radar_exa_copied'
 RADAR_EXA_DIFFERS: Final = 'radar_exa_differs'
 #: The deployment's parameter holds a value the route would refuse (a hand edit): nothing is copied.
 RADAR_EXA_REFUSED: Final = 'radar_exa_refused'
-#: M3's delta (7.489.00): the deployment removed the key the migration copied: default's kept, the step stops (the delta
-#: never deletes a credential, as 7.487.00's design tools).
-RADAR_EXA_GONE: Final = 'radar_exa_gone'
 RADAR_EXA_RECORD_SK: Final = f'{copier.CHECKPOINT_PREFIX}radar-exa'
 
 
@@ -1296,7 +1410,8 @@ def radar_exa_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, ap
     keyed digest; its audit is the run's record (``MIGRATION#runs``); an AWS fault is the step's error, recorded. The
     deployment's own key is left where it is (its scan still reads it until the cut-over's freeze). In M3's delta
     (7.489.00, 7.487.00's seam) a key the deployment changed since is put again while default's is still the
-    migration's own (``_radar_exa_to_write``), and one it removed stops the step (``radar_exa_gone``)."""
+    migration's own (``_radar_exa_to_write``), and one it removed is deleted from default while default's is still the
+    migration's own (the "mirror" decision, 2026-12-10)."""
     report = Reporter(RADAR_EXA, apply, now)
     found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
@@ -1308,50 +1423,47 @@ def radar_exa_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, ap
         return report(m1.REFUSED, reason=RADAR_EXA_REFUSED, workspace_id=found)
     if not apply:
         try:
-            would_write = _radar_exa_to_write(store, found, key)
+            verdict, _held = _radar_exa_to_write(store, found, key)
         except copier.FamilyDiffers:
             return report(m1.REFUSED, reason=RADAR_EXA_DIFFERS, workspace_id=found, key_set=key is not None)
-        except _SettingsGone:
-            return report(m1.REFUSED, reason=RADAR_EXA_GONE, workspace_id=found, key_set=key is not None)
         return report(m1.READY, outcome=WOULD_COPY_RADAR_EXA, workspace_id=found, key_set=key is not None,
-                      would_write=would_write)
+                      would_write=verdict == PUT, **({'would_clear': True} if verdict == CLEAR else {}))
     return _recorded(store, holder, report, lambda: _copy_radar_exa(store, found, key, holder, report, now))
 
 
-def _radar_exa_to_write(store: Store, ws: str, key: str | None) -> bool:
-    """Whether default's key needs the put (the apply and its dry run judge alike): False when it is the deployment's
-    (or neither has one); True when default has none and the deployment has one, or in M3's delta when default's is one
-    of the migration's own writes (``is_ours`` against every record of the step, 7.489.00) and the deployment's
-    changed since. The migration's copy of a key the deployment removed is ``_SettingsGone`` (the delta deletes no
-    credential); default holding anything else, another writer's key or a malformed value, is never this step's:
+def _radar_exa_to_write(store: Store, ws: str, key: str | None) -> tuple[str, Mapping[str, Any]]:
+    """What default's key needs (the apply and its dry run judge alike), with what default holds: ``NOTHING`` when it
+    is the deployment's (or neither has one); ``PUT`` when default has none and the deployment has one, or in M3's
+    delta when default's is one of the migration's own writes (``is_ours`` against every record of the step, 7.489.00)
+    and the deployment's changed since; ``CLEAR`` there when the deployment removed its key (the "mirror" decision,
+    2026-12-10). Default holding anything else, another writer's key or a malformed value, is never this step's:
     FamilyDiffers."""
     try:
         there = store.default_exa_key(ws)
     except MalformedCredentials as error:
         raise copier.FamilyDiffers(RADAR_EXA) from error
+    held = {} if there is None else {'api_key': there}
     if there == key:
-        return False
+        return NOTHING, held
     if there is None:
-        return True
+        return PUT, held
     recorded = migration_digests(_step_rows(store, ws, RADAR_EXA_RECORD_SK),
                                  single=RADAR_EXA).get(RADAR_EXA, frozenset())
-    if not is_ours(store.migration_key(ws, False), {'api_key': there}, recorded):
+    if not is_ours(store.migration_key(ws, False), held, recorded):
         raise copier.FamilyDiffers(RADAR_EXA)
-    if key is None:
-        raise _SettingsGone(RADAR_EXA)
-    return True
+    return (CLEAR if key is None else PUT), held
 
 
 def _copy_radar_exa(store: Store, ws: str, key: str | None, holder: str, report: Callable[..., dict[str, Any]],
                     now: Callable[[], datetime]) -> dict[str, Any]:
     def save() -> None:
-        if key is not None:  # always: _radar_exa_to_write is True only with a key
+        if key is not None:  # always: _radar_exa_to_write says PUT only with a key
             store.save_default_exa_key(ws, key)
 
     return _copy_credential(store, ws, holder, report, now, CredentialCopy(
-        family=RADAR_EXA, to_write=lambda: _radar_exa_to_write(store, ws, key), save=save, value={'api_key': key or ''},
-        shown={'key_set': key is not None}, record_sk=RADAR_EXA_RECORD_SK, differs=RADAR_EXA_DIFFERS,
-        copied=RADAR_EXA_COPIED, gone=RADAR_EXA_GONE))
+        family=RADAR_EXA, to_write=lambda: _radar_exa_to_write(store, ws, key), save=save,
+        clear=lambda: store.clear_default_exa_key(ws), value={'api_key': key or ''}, shown={'key_set': key is not None},
+        record_sk=RADAR_EXA_RECORD_SK, differs=RADAR_EXA_DIFFERS, copied=RADAR_EXA_COPIED))
 
 
 # ── M2d: the family copies ───────────────────────────────────────────────────
@@ -4189,6 +4301,25 @@ def deployment_exa_key(ssm: Any, name: str) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def clear_plugin_values(ssm: Any, prefix: str, view: Any, plugin: str, held: Mapping[str, Any]) -> None:
+    """M3's delta mirroring a plugin whose whole settings the deployment cleared (the "mirror" decision, 2026-12-10):
+    only while default holds what the step judged (``held``: its credentials and its list, read again), its config
+    list first, in one transaction with its history row conditioned on that row (shared/plugin_configs.py
+    ``delete_configs``), then its credentials parameter. Anything else there, or a list changed meanwhile, stops the
+    step as ``plugin_differs``, nothing more deleted. SSM's delete takes no condition: a write to the parameter in the
+    moment between the read and the delete is the one window, as for a put. A stop between the two deletes is
+    finished by the next pass: the pass's record names the clear, each key's digest, before either delete."""
+    values, row = read_plugin_values(ssm, prefix, view, plugin)
+    if copier.canonical(values) != copier.canonical(held):
+        raise copier.FamilyDiffers(plugin)
+    if row is not None:
+        try:
+            delete_configs(view, plugin, replaced=row, deleted_by=MIGRATION_ACTOR)
+        except ConflictError as error:
+            raise copier.FamilyDiffers(plugin) from error
+    delete_credentials(ssm, prefix, view.scope.ws, plugin)
+
+
 def _not_deployed(deployment: m1.Deployment, table: str) -> bool:
     """Whether ``table`` is one a deployment may leave out (migrate_default.py ``OPTIONAL_FAMILY_TABLES``) and this one
     has not: its step walks nothing. Any other table missing is a KeyError when walked, as before."""
@@ -4309,15 +4440,19 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         default_plugin_values=lambda ws, plugin: read_plugin_values(
             aws.client('ssm'), parameters, ws_table(WorkspaceScope(ws), aggregates), plugin)[0],
         save_plugin_values=save_plugin_values,
+        clear_plugin_values=lambda ws, plugin, held: clear_plugin_values(
+            aws.client('ssm'), parameters, ws_table(WorkspaceScope(ws), aggregates), plugin, held),
         enable_plugin=lambda ws, plugin: enable_migration_plugin(workspaces, ws, plugin, MIGRATION_ACTOR),
         design_secret=lambda: read_secret(DESIGN_INTEGRATIONS_LOGICAL_ID),
         default_design_tools=lambda ws: read_design_tools(aws.client('ssm'), parameters, ws),
         save_design_tools=lambda ws, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored={},
                                                                values=tokens, key_id=core_key()),
+        clear_design_tools=lambda ws: delete_design_tools(aws.client('ssm'), parameters, ws),
         deployment_exa_key=lambda: deployment_exa_key(aws.client('ssm'), exa_parameter_name(prefix)),
         default_exa_key=lambda ws: read_radar_exa_key(aws.client('ssm'), parameters, ws),
         save_default_exa_key=lambda ws, key: save_radar_exa_key(aws.client('ssm'), parameters, ws, key,
                                                                 key_id=core_key()),
+        clear_default_exa_key=lambda ws: delete_radar_exa_key(aws.client('ssm'), parameters, ws),
         raw_bucket_name=raw_bucket,
         created_at=lambda ws: workspace_created_at(workspaces, ws),
         object_copied=lambda key: objects.object_exists(aws.client('s3'), raw_bucket(), key),

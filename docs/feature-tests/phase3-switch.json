@@ -153425,6 +153425,340 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "e95dcaafd"
       }
+    },
+    {
+      "id": "7.542.00",
+      "aliases": [
+        "7.542.0"
+      ],
+      "title": "M3's delta mirrors a credential the deployment cleared since M2 (the \"mirror\" decision, 2026-12-10 09:15; TENETS.md D5 and D8: the delta follows a revocation).",
+      "source": {
+        "changelog": "7.542.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_plugins_settings_the_deployment_cleared_are_deleted_from_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_the_plugins_dry_run_says_what_it_would_clear_and_writes_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_cleared_plugin_is_deleted_beside_another_plugins_put_again",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_settings_a_delta_copied_and_the_deployment_then_cleared_are_deleted_by_a_later_delta",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_first_attempts_put_the_deployment_then_dropped_whole_is_deleted_never_another_writers",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_clear_cut_short_between_its_deletes_is_finished_by_the_next_pass",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_outside_the_delta_m2_never_deletes_a_cleared_plugin",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_design_tokens_the_deployment_cleared_are_deleted_from_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_design_tokens_another_writer_holds_are_never_deleted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_key_the_deployment_removed_is_deleted_from_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_after_the_clear_a_later_delta_has_nothing_to_do",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_key_another_writer_holds_is_never_deleted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_outside_the_delta_m2_never_deletes_a_removed_key",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_the_list_a_clear_deletes_is_kept_as_its_history_row",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6cfc0a5a967d60cb86064e1437ba1b76696eb3cbb923b5ed7de1f3f7be65cf14",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_a_plugins_credentials_go_by_their_own_name_only",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ae8d9931e6aa99b11b85235420a15db6433028793cee2fb4f60e5ba90f9478f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_deleting_what_is_not_there_is_done",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ae8d9931e6aa99b11b85235420a15db6433028793cee2fb4f60e5ba90f9478f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_the_design_tokens_go_by_their_own_name_only",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ae8d9931e6aa99b11b85235420a15db6433028793cee2fb4f60e5ba90f9478f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_a_malformed_name_is_refused_before_any_call",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ae8d9931e6aa99b11b85235420a15db6433028793cee2fb4f60e5ba90f9478f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_a_config_rows_delete_keeps_its_list_as_history",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ae8d9931e6aa99b11b85235420a15db6433028793cee2fb4f60e5ba90f9478f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_a_config_row_changed_since_it_was_read_is_a_conflict_and_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ae8d9931e6aa99b11b85235420a15db6433028793cee2fb4f60e5ba90f9478f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_another_workspaces_row_is_never_reached",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ae8d9931e6aa99b11b85235420a15db6433028793cee2fb4f60e5ba90f9478f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_settings_delete.py::test_an_empty_deleter_is_refused",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ae8d9931e6aa99b11b85235420a15db6433028793cee2fb4f60e5ba90f9478f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_after_a_clear_another_writers_settings_are_never_deleted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fade93b931cfbc70ee6e27892f954b04cd6363ee9ab242f2e9e662c7fb00ca72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_clear_beside_another_plugins_differs_deletes_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fade93b931cfbc70ee6e27892f954b04cd6363ee9ab242f2e9e662c7fb00ca72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_list_changed_since_the_judge_stops_the_clear_and_keeps_the_credentials",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fade93b931cfbc70ee6e27892f954b04cd6363ee9ab242f2e9e662c7fb00ca72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_credentials_clear_is_recorded_before_its_delete[design-tools]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fade93b931cfbc70ee6e27892f954b04cd6363ee9ab242f2e9e662c7fb00ca72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_what_is_left_of_a_clear_with_a_key_more_is_never_deleted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f8770cf87e1949775c9f00b158b0e38c5e964452bf6ea14ea5309e37c2624498",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_what_is_left_of_a_clear_is_put_again_once_the_deployment_re_adds_the_plugin",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f8770cf87e1949775c9f00b158b0e38c5e964452bf6ea14ea5309e37c2624498",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_credentials_changed_since_the_judge_stop_the_clear_and_are_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f8770cf87e1949775c9f00b158b0e38c5e964452bf6ea14ea5309e37c2624498",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_plugin_out_of_the_ceiling_whose_settings_the_deployment_holds_stops_and_is_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "28892fea4ee5aa732f25832a2d87f98d09401249cf855448680f35ec42b73112",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_plugin_out_of_the_checkout_whose_keys_the_secret_holds_stops_and_is_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fc2827e335346f9b664f049da9fe537684485ab41fc9da6472fee33477a652cd",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the operator's migration script only (no route, no page, no user flow); the mirror is covered by unit tests against moto through the store's real wiring, red on the code before it.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

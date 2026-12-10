@@ -41,7 +41,8 @@ from shared.workspace_ids import (
     radar_exa_parameter_name,
 )
 
-__all__ = ['DESIGN_TOOLS_CREDENTIALS', 'DESIGN_TOOLS_TOKENS', 'MalformedCredentials', 'checked_credentials', 'delete_parameters',
+__all__ = ['DESIGN_TOOLS_CREDENTIALS', 'DESIGN_TOOLS_TOKENS', 'MalformedCredentials', 'checked_credentials',
+           'delete_credentials', 'delete_design_tools', 'delete_parameters',
            'delete_radar_exa_key', 'list_parameter_names', 'radar_exa_key_stored', 'read_credentials',
            'read_design_tools', 'read_radar_exa_key', 'read_workspace', 'save_credentials', 'save_design_tools',
            'save_radar_exa_key']
@@ -183,14 +184,32 @@ def save_radar_exa_key(client: Any, prefix: str, ws: str, key: str, *, key_id: s
                          Overwrite=True, Tier='Standard')
 
 
-def delete_radar_exa_key(client: Any, prefix: str, ws: str) -> None:
-    """Remove workspace ``ws``'s Radar Exa key; one that is not there is already removed. Every other failure raises
-    as boto3 raised it."""
+def _delete_parameter(client: Any, name: str) -> None:
+    """Delete one parameter; one that is not there is already deleted. Every other failure raises as boto3 raised it."""
     try:
-        client.delete_parameter(Name=radar_exa_parameter_name(prefix, ws))
+        client.delete_parameter(Name=name)
     except ClientError as error:
         if not _not_found(error):
             raise
+
+
+def delete_credentials(client: Any, prefix: str, ws: str, plugin: str) -> None:
+    """Delete ``plugin``'s credentials parameter in workspace ``ws`` (M3's delta mirroring a plugin whose settings the
+    deployment cleared, the 2026-12-10 "mirror" decision): that one name only, built first (a bad prefix, id or plugin id
+    is a ``ValueError`` before any call)."""
+    _delete_parameter(client, credentials_parameter_name(prefix, ws, plugin))
+
+
+def delete_design_tools(client: Any, prefix: str, ws: str) -> None:
+    """Delete workspace ``ws``'s design-tool tokens (M3's delta mirroring tokens the deployment cleared): that one name
+    only, built first."""
+    _delete_parameter(client, design_tools_parameter_name(prefix, ws))
+
+
+def delete_radar_exa_key(client: Any, prefix: str, ws: str) -> None:
+    """Remove workspace ``ws``'s Radar Exa key; one that is not there is already removed. Every other failure raises
+    as boto3 raised it."""
+    _delete_parameter(client, radar_exa_parameter_name(prefix, ws))
 
 
 def save_credentials(client: Any, prefix: str, ws: str, plugin: str, *, stored: Mapping[str, Any],

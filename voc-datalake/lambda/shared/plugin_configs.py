@@ -39,7 +39,8 @@ from shared.timestamps import now_iso
 from shared.workspace_credentials import read_credentials
 from shared.ws_repo import WorkspaceTable, plugin_config_history_key, plugin_config_key, plugin_config_pk
 
-__all__ = ['CONFIGS_KEY', 'ConfigRow', 'read_all_configs', 'read_configs', 'read_plugin_values', 'save_configs']
+__all__ = ['CONFIGS_KEY', 'ConfigRow', 'delete_configs', 'read_all_configs', 'read_configs', 'read_plugin_values',
+           'save_configs']
 
 #: The bare key a plugin's list goes under (``<plugin>_configs`` in the shared secret), and the row's attribute.
 CONFIGS_KEY: Final = 'configs'
@@ -159,6 +160,27 @@ def save_configs(table: WorkspaceTable, plugin: str, configs: object, *, replace
     if replaced is not None:
         history = _history_row(table, plugin, replaced, at=at, by=updated_by)
         entries.insert(0, {'Put': {'Item': history, 'ConditionExpression': 'attribute_not_exists(pk)'}})
+    try:
+        table.transact_write_items(entries)
+    except ClientError as error:
+        if _lost_race(error):
+            raise ConflictError(CONFIG_CHANGED) from error
+        raise
+
+
+def delete_configs(table: WorkspaceTable, plugin: str, *, replaced: ConfigRow, deleted_by: str) -> None:
+    """Delete ``plugin``'s list in the table's workspace (M3's delta mirroring a plugin whose settings the deployment
+    cleared, the 2026-12-10 "mirror" decision), keeping it as a history row, as a save keeps the list it replaces: one
+    transaction, the history row (``superseded_by_sub`` the deleter) and the row's delete conditioned on the row being
+    ``replaced``, the one the caller read (``_current_condition``). ``TypeError`` for an empty ``deleted_by``;
+    ``ConflictError`` (409, ``CONFIG_CHANGED``) when the row changed meanwhile: nothing is written."""
+    if not deleted_by:
+        raise TypeError("a config list is deleted with the deleter's id")
+    at = now_iso()
+    entries: list[dict[str, Any]] = [
+        {'Put': {'Item': _history_row(table, plugin, replaced, at=at, by=deleted_by),
+                 'ConditionExpression': 'attribute_not_exists(pk)'}},
+        {'Delete': {'Key': plugin_config_key(table.scope, plugin), **_current_condition(replaced)}}]
     try:
         table.transact_write_items(entries)
     except ClientError as error:
