@@ -110,6 +110,7 @@ from shared.plugin_identity import is_valid_plugin_identifier
 from shared.prioritization_keys import PRIORITIZATION_PK
 from shared.project_keys import (
     COMMENT_SERIES_PREFIX,
+    PROTOTYPE_SK_PREFIX,
     SERIES_ID_RE,
     ProjectPartition,
     comments_pk,
@@ -121,7 +122,14 @@ from shared.project_keys import (
     review_link_registry_pk,
 )
 from shared.project_tables import iter_registered_project_ids
-from shared.prototype_pins import PIN_FORM_SK_PREFIX, is_pin_form_id, pin_forms_pk, pins_pk
+from shared.prototype_pins import (
+    PIN_FORM_FIELD,
+    PIN_FORM_SK_PREFIX,
+    is_pin_form_id,
+    pin_forms_pk,
+    pins_pk,
+    prototype_row_form,
+)
 from shared.radar_keys import radar_owned_pk, radar_settings_key, scan_key
 from shared.radar_store import SENTIMENT_LABELS
 from shared.retention import STORE_FEEDBACK, UNKNOWN_SOURCE, item_feedback_id, item_source
@@ -465,19 +473,19 @@ def _sources(ctx: Context) -> list[str]:
 
 def _partitions_sweep(name: str, partitions: Callable[[Context], Iterable[str]], *, table: str = 'aggregates',
                       note_rows: Step | None = None, grant: str | None = None,
-                      query: Mapping[str, Any] | None = None) -> Sweep:
+                      query: Mapping[str, Any] | None = None, reads: tuple[str, ...] = ()) -> Sweep:
     """A sweep of every row of a set of partitions of ``table`` (a Context view, voc-aggregates by default; the
     inventory is always voc-aggregates'): the first step lists them (``partitions``,
     read while what they are found from still exists) under ``name`` in the inventory, then each is read and deleted
     a page at a time (``{inv, todo, start}``: the inventory page, the partitions of it still to do, the key within
-    the first)."""
+    the first). ``reads``: the grants of the tables its listing reads beside its own."""
     def pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
         if cursor is None:
             note(ctx, name, (partition for partition in partitions(ctx) if ctx.scope.owns(partition)))
             return Batch([], {'inv': None, 'todo': [], 'inv_done': False, 'start': None})
         return walk_listed(ctx, getattr(ctx, table), name, cursor, **(query or {}))
 
-    grants = ('aggregates',) if table == 'aggregates' else (grant or table, 'aggregates')
+    grants = (*(('aggregates',) if table == 'aggregates' else (grant or table, 'aggregates')), *reads)
     return Sweep(name, table, pages, delete_keys(lambda ctx: getattr(ctx, table)), note=note_rows, grants=grants)
 
 
@@ -787,15 +795,42 @@ def _scraper_runs(ctx: Context) -> list[str]:
     return [scraper_run_pk(ctx.scope, scraper_id) for scraper_id in sorted(ids)]
 
 
+#: A prototype row's key and the pin form id it stores (shared/prototype_pins.py ``PIN_FORM_FIELD``, 3h-S7).
+_PROTOTYPE_FORM: Final = {'Select': 'SPECIFIC_ATTRIBUTES', 'ProjectionExpression': '#pk, #sk, #pf',
+                          'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#pf': PIN_FORM_FIELD},
+                          'sort_condition': 'begins_with(#sk, :prototype)', 'ConsistentRead': True,
+                          'ExpressionAttributeValues': {':prototype': PROTOTYPE_SK_PREFIX}}
+
+
+def _prototype_forms(ctx: Context) -> Iterator[str]:
+    """The pin form each prototype row of the workspace's projects names (``form_id_of``: its stored form since
+    3h-S7, else the deployment's ``pin_form_id`` of its document), as voc-retention's erasure finds them
+    (jobs/retention/pins.py): each project its registry lists (``iter_registered_project_ids``; an id not shaped like
+    one names no partition, skipped), its ``PROTOTYPE#`` rows read for their key and stored form alone, strongly
+    consistent. All of it in the listing's one step, which cannot hand over: about one Query per id the registry
+    ever held, so a few thousand projects fit an invocation, and one past that restarts the listing each try (a
+    paged listing is a follow-up, most wanted for M4's discard of the migration's default, which holds every
+    project the deployment had and runs each page under the migration lock)."""
+    for project_id in iter_registered_project_ids(ctx.project_claims, workspace=ctx.scope):
+        if not LONG_OPAQUE_ID_RE.fullmatch(project_id):
+            continue
+        for row in ctx.projects.iter_query('pk', project_pk(project_id, workspace=ctx.scope), **_PROTOTYPE_FORM):
+            yield prototype_row_form(row)
+
+
 def _pin_partitions(ctx: Context) -> list[str]:
-    """``PINS#{form}`` of every pin form the workspace's forms partition keeps (7.98.00, 3g-pin: a pin form's pins live
-    in a partition of their own, which no other row names; no route writes a workspace's before the switch, 3h), before
-    the forms partition itself goes (``feedback_forms``, after this family)."""
+    """``PINS#{form}`` of every pin form the workspace has (7.98.00, 3g-pin: a pin form's pins live in a partition of
+    their own, which no other row names), found two ways, before either goes: the forms partition's ``FORM#pf_…`` rows
+    (before ``feedback_forms``, after this family), and the pin form each prototype row names (``_prototype_forms``,
+    before ``projects``). The forms page's delete removes a form's row and keeps its pins, and a project's or a
+    prototype's delete keeps its form and pins, so either way alone leaves some behind (VBF-4). Still out of reach:
+    the pins of a form deleted from the forms page whose prototype row is gone too (the erasure's own gap, 3g-pin2)."""
     forms = (str(row.get('sk') or '').removeprefix('FORM#')
              for row in ctx.aggregates.iter_query('pk', pin_forms_pk(workspace=ctx.scope), **KEYS_ONLY)
              if str(row.get('sk') or '').startswith(PIN_FORM_SK_PREFIX))
     # Only a pin form's id (the erasure's rule, jobs/retention/pins.py): a hand-made form id is no pin form.
-    return [pins_pk(form, workspace=ctx.scope) for form in sorted(set(forms)) if is_pin_form_id(form)]
+    found = {*forms, *_prototype_forms(ctx)}
+    return [pins_pk(form, workspace=ctx.scope) for form in sorted(found) if is_pin_form_id(form)]
 
 
 def _import_run_list(scope: WorkspaceScope) -> str:
@@ -1824,7 +1859,8 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     'logs': _logs,
     'scraper_runs': _scraper_runs,
     'plugin_configs': lambda ctx: [plugin_config_pk(ctx.scope), plugin_config_history_pk(ctx.scope)],
-    # The prototype pins of each pin form (7.98.00, 3g-pin), found through the forms partition, so before it goes.
+    # The prototype pins of each pin form (7.98.00, 3g-pin), found through the forms partition and the projects'
+    # prototype rows (VBF-4), so before either goes.
     'prototype_pins': _pin_partitions,
     # The forms partition and, beside it, the forms' test responses (7.55.00's AI review: their own partition, so
     # voc-retention's delete names it alone, shared/form_test_responses.py).
@@ -1866,13 +1902,16 @@ PARTITION_FAMILY_GRANTS: Final = {'feedback_boards': 'featureRequests'}
 #: What each partition family's Query adds: voc-participants' rows are read by their keys alone (``KEYS_ONLY``: the
 #: role's Query there requires it, and no address of the boards' audience is ever read).
 PARTITION_FAMILY_QUERIES: Final[Mapping[str, Mapping[str, Any]]] = {'participant_settings': KEYS_ONLY}
+#: The tables a family's listing reads beside its own, by grant: the pins' through the projects' prototype rows
+#: (``_prototype_forms``, VBF-4).
+PARTITION_FAMILY_READS: Final[Mapping[str, tuple[str, ...]]] = {'prototype_pins': ('projects',)}
 
 
 def _family(name: str) -> Sweep:
     return _partitions_sweep(name, PARTITION_FAMILIES[name], table=PARTITION_FAMILY_TABLES.get(name, 'aggregates'),
                              note_rows=_note_forms if name == 'feedback_forms' else None,
                              grant=PARTITION_FAMILY_GRANTS.get(name),
-                             query=PARTITION_FAMILY_QUERIES.get(name))
+                             query=PARTITION_FAMILY_QUERIES.get(name), reads=PARTITION_FAMILY_READS.get(name, ()))
 
 
 #: Every sweep, in the order the job runs them (docs/multi-workspace.md, "Export and delete", step 4).

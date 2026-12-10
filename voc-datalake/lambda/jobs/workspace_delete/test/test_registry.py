@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 from typing import Final
 
-from jobs.workspace_delete.sweeps import SWEEPS, WORK_PARTITION
+from jobs.workspace_delete.sweeps import PARTITION_FAMILY_READS, SWEEPS, WORK_PARTITION
 from jobs.workspace_delete.test.families import FAMILIES, MAX_GAPS
 
 # The production modules the raw-access guard scans (lambda/ and plugins/, tests and layers left out): the same set.
@@ -261,9 +261,10 @@ def test_each_entry_holds_the_grants_its_table_and_its_hooks_need():
         assert needed <= set(sweep.grants), sweep.name
         # No entry holds a grant its table and hooks do not explain, but the ones it reads or writes beside them.
         extra = set(sweep.grants) - needed
-        # (participantTokens: the participant_tokens entry's DeleteItem of TOKEN#* rows outside the workspace, 7.480.00.)
-        assert extra <= {'metricTypeIndex', 'exportJobs', 'objects', 'aggregates', 'participantTokens'}, (
-            sweep.name, extra)
+        # (participantTokens: the participant_tokens entry's DeleteItem of TOKEN#* rows outside the workspace, 7.480.00;
+        # projects: the prototype_pins entry's Query of the projects' prototype rows, VBF-4.)
+        assert extra <= {'metricTypeIndex', 'exportJobs', 'objects', 'aggregates', 'participantTokens',
+                         *PARTITION_FAMILY_READS.get(sweep.name, ())}, (sweep.name, extra)
 
 
 #: The project key builders (shared/project_keys.py, shared/project_writes.py, shared/project_tables.py) a fixed

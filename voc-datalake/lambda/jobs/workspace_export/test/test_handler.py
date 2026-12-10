@@ -14,6 +14,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from jobs.workspace_export import entities, handler
+from jobs.workspace_export import projects as export_projects
 from jobs.workspace_export.entities import FEEDBACK_START_UNKNOWN
 from jobs.workspace_export.test.conftest import (
     CREATED,
@@ -30,6 +31,8 @@ from jobs.workspace_export.test.conftest import (
     seed_memory,
 )
 from shared import export_jobs
+from shared.project_keys import project_pk, project_registry_key
+from shared.prototype_pins import pin_form_id
 from shared.ws_repo import WorkspaceScope
 
 ZIP_KEY = f'ws/{WS}/exports/{EXPORT_ID}/workspace-export.zip'
@@ -204,12 +207,9 @@ def test_a_workspaces_prototype_pins_are_exported_and_never_another_scopes(world
     assert 'pin_fields' in manifest['excluded']
 
 
-def test_a_workspaces_prototype_pins_resume_across_invocations(world):
-    """Three clock checks an invocation, so hand-overs fall inside a form's pins and between forms: their cursor (the
-    form reached, where the forms' walk resumes and the pin after the last) resumes exactly, no pin twice and none
-    lost, and the count is the rows'."""
-    seed(world)
-    _seed_pins(world)
+def _handed_pins_cursors(world: World) -> list[dict[str, Any]]:
+    """The export run to its end with three clock checks an invocation: the prototype_pins cursors it handed
+    over."""
     handed: list[dict[str, Any]] = []
     real_invoke = world.invoke.side_effect
 
@@ -220,7 +220,16 @@ def test_a_workspaces_prototype_pins_resume_across_invocations(world):
     world.invoke.side_effect = keep
     results = _run(world, queue(world), checks=3, limit=300)
     assert results[-1]['status'] == 'completed', results[-1]
-    cursors = [payload['run']['cursor'] for payload in handed if payload['run'].get('phase') == 'prototype_pins']
+    return [payload['run']['cursor'] for payload in handed if payload['run'].get('phase') == 'prototype_pins']
+
+
+def test_a_workspaces_prototype_pins_resume_across_invocations(world):
+    """Three clock checks an invocation, so hand-overs fall inside a form's pins and between forms: their cursor (the
+    form reached, where the forms' walk resumes and the pin after the last) resumes exactly, no pin twice and none
+    lost, and the count is the rows'."""
+    seed(world)
+    _seed_pins(world)
+    cursors = _handed_pins_cursors(world)
     # A hand-over inside a form's pins (after the second), and one between forms (past the form with no pins).
     assert any(cursor.get('form') and cursor.get('start') for cursor in cursors), cursors
     assert any(cursor.get('form') is None and cursor.get('forms_start') for cursor in cursors), cursors
@@ -240,6 +249,88 @@ def test_a_carried_pins_cursor_naming_no_pin_form_fails_the_export(world, form):
     assert handler.handle_event({**queue(world), 'run': run}, Budget())['status'] == 'failed'
     row = _row(world)
     assert (row['status'], row['error']) == ('failed', handler.MALFORMED_RUN)
+
+
+#: VBF-4: a live project of the workspace whose prototype rows name pin forms: the first form deleted from the
+#: forms page (no ``FORM#`` row left, its pins kept), the second the forms partition still lists (``PIN_FORMS[0]``).
+PROTOTYPE_PROJECT: Final = 'proj_vbf4'
+UNLISTED_FORM: Final = 'pf_00000000000000c3'
+#: A legacy prototype row's form (no form stored: ``pin_form_id`` of its document), the forms page's delete done.
+LEGACY_FORM: Final = pin_form_id('doc_legacy')
+#: Another workspace's prototype's form: a pin under this workspace's scope with that id is no pin of its own.
+THEIRS_FORM: Final = 'pf_00000000000000d4'
+
+
+def _seed_prototypes(world: World) -> None:
+    """``_seed_pins``, then the project (its registry row; prototype rows storing the unlisted form and a listed
+    one, and a legacy row), the unlisted and the legacy forms' pins; another workspace's project naming its own form,
+    and a pin under this workspace's scope with that form's id, which no row of this workspace names."""
+    _seed_pins(world)
+    for ws, name, form in ((WS, 'doc_gone', UNLISTED_FORM), (OTHER, 'doc_theirs', THEIRS_FORM)):
+        scope = WorkspaceScope(ws)
+        world.projects.put_item(Item={**project_registry_key(PROTOTYPE_PROJECT, workspace=scope),
+                                      'created_at': CREATED.isoformat()})
+        world.projects.put_item(Item={'pk': project_pk(PROTOTYPE_PROJECT, workspace=scope), 'sk': f'PROTOTYPE#{name}',
+                                      'document_type': 'prototype', 'pin_form_id': form})
+    own = project_pk(PROTOTYPE_PROJECT, workspace=WorkspaceScope(WS))
+    world.projects.put_item(Item={'pk': own, 'sk': 'PROTOTYPE#doc_live', 'document_type': 'prototype',
+                                  'pin_form_id': PIN_FORMS[0]})
+    world.projects.put_item(Item={'pk': own, 'sk': 'PROTOTYPE#doc_legacy', 'document_type': 'prototype'})
+    for form, pin in ((UNLISTED_FORM, 'pin_5'), (UNLISTED_FORM, 'pin_6'), (LEGACY_FORM, 'pin_7'),
+                      (THEIRS_FORM, 'pin_theirs')):
+        world.aggregates.put_item(Item=_pin(form, pin))
+
+
+def _by_form(pins: list[dict[str, Any]]) -> dict[str, list[str]]:
+    return {form: [row['pin_id'] for row in pins if row['form_id'] == form] for form in dict.fromkeys(
+        row['form_id'] for row in pins)}
+
+
+def test_the_pins_of_a_form_the_forms_page_deleted_are_exported_through_its_prototype_row(world):
+    """VBF-4: the forms page's delete removes a pin form's row and keeps its pins; the prototype row that names it
+    (one storing its form, a legacy one) brings them into prototype_pins, after the forms partition's own. A form
+    both ways is exported once; another workspace's project is never read."""
+    seed(world)
+    _seed_prototypes(world)
+    _run(world, queue(world))
+    files = _unzip(world)
+    exported = _by_form(_jsonl(files, 'prototype_pins'))
+    # The forms partition's forms first (PIN_FORMS[0] once, though its prototype names it too), then the others.
+    assert list(exported)[:2] == [PIN_FORMS[0], PIN_FORMS[2]]
+    assert exported == {PIN_FORMS[0]: ['pin_1', 'pin_2', 'pin_3'], PIN_FORMS[2]: ['pin_4'],
+                        UNLISTED_FORM: ['pin_5', 'pin_6'], LEGACY_FORM: ['pin_7']}
+    assert json.loads(files['manifest.json'])['entities']['prototype_pins']['count'] == 7
+
+
+def test_the_prototypes_stage_resumes_across_invocations(world, monkeypatch):
+    """Three clock checks an invocation, and one prototype row a page, so the walk pages a project and hand-overs
+    fall inside the prototypes' stage: its cursor (the project walk's, the forms to do, the form reached, the pin
+    after the last) resumes exactly, no pin twice, none lost."""
+    monkeypatch.setattr(export_projects, 'ID_PAGE', 1)
+    seed(world)
+    _seed_prototypes(world)
+    cursors = _handed_pins_cursors(world)
+    assert any(cursor.get('stage') == entities.PINS_FROM_PROTOTYPES and cursor.get('form') == UNLISTED_FORM
+               for cursor in cursors), cursors
+    assert any((cursor.get('walk') or {}).get('start') for cursor in cursors), cursors  # inside a project's rows
+    assert _by_form(_jsonl(_unzip(world), 'prototype_pins')) == {
+        PIN_FORMS[0]: ['pin_1', 'pin_2', 'pin_3'], PIN_FORMS[2]: ['pin_4'], UNLISTED_FORM: ['pin_5', 'pin_6'],
+        LEGACY_FORM: ['pin_7']}
+
+
+@pytest.mark.parametrize('cursor', [
+    {'stage': 'later', 'form': None},
+    {'stage': entities.PINS_FROM_PROTOTYPES, 'walk': {}, 'forms': ['FEEDBACK_FORM'], 'form': None},
+    {'stage': entities.PINS_FROM_PROTOTYPES, 'walk': {}, 'forms': 'pf_00000000000000c3', 'form': None},
+    {'stage': entities.PINS_FROM_PROTOTYPES, 'walk': 'registry', 'forms': [], 'form': None},
+    {'stage': entities.PINS_FROM_PROTOTYPES, 'walk': {'ids': ['x#y']}, 'forms': [], 'form': None},
+], ids=['stage', 'forms-entry', 'forms-not-a-list', 'walk-not-a-map', 'walk-id'])
+def test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export(world, cursor):
+    """A carried cursor of the prototypes' stage that no release wrote fails the export as a malformed run."""
+    seed(world)
+    run = {'generation': 0, 'phase': 'prototype_pins', 'cursor': {'start': None, **cursor}}
+    assert handler.handle_event({**queue(world), 'run': run}, Budget())['status'] == 'failed'
+    assert _row(world)['error'] == handler.MALFORMED_RUN
 
 
 def test_the_job_row_lock_and_notice_after_completion(world):

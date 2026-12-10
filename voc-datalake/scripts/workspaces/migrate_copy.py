@@ -3240,7 +3240,8 @@ GONE_EXPIRE: Final = 'expire'
 #: source's erasure. Each gone copy is deleted with its tombstone, as a conversation's; the family lists nothing (its
 #: partitions are the workspace's own ``FEEDBACK_FORM`` and ``FEEDBACK_FORM_TEST``). A pin form's ``FORM#pf_…`` row
 #: is how default's hard delete, its export and retention's erasure find its ``PINS#{form}`` partition
-#: (jobs/workspace_delete/sweeps.py ``_pin_partitions``), and the form's delete leaves the pins. So a gone pin form
+#: (jobs/workspace_delete/sweeps.py ``_pin_partitions``; since 7.530.00 also through a prototype row that names it,
+#: so the stop guards a form no live prototype copy names), and the form's delete leaves the pins. So a gone pin form
 #: is deleted only while its pins' copy in default holds no row; one whose pins' copy holds rows stops M3 by name
 #: (``delta_gone_pins_kept``), judged before any delete and checked again before its copy's (``_pins_kept``).
 #: ``library``. An item is its uploader's or an administrator's to delete
@@ -3261,7 +3262,8 @@ GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversation
 EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
 NO_TTL: Final = '#no_ttl'
 #: A gone pin form whose pins' copy (``WS#{d}#PINS#{form}``) still holds rows, counted ``feedback_forms#pins_kept``:
-#: deleting its copy would leave those pins where default's hard delete never looks, so M3 stops by name.
+#: deleting its copy would leave those pins where default's hard delete never looks (unless a prototype row names the
+#: form, 7.530.00), so M3 stops by name.
 PINS_KEPT: Final = '#pins_kept'
 DELTA_GONE_PINS_KEPT: Final = 'delta_gone_pins_kept'
 #: A gone library item whose passages still stand in the deployment, counted ``library#chunks_kept``: its copy goes

@@ -76,6 +76,8 @@ NOT_PROJECT_ROW_WRITERS: Final = {
     'lambda/jobs/retention/registries.py': ("the erasure's registries check (7.93.00): reads the project index and "
                                             'registry, keys only; writes only its owed lineage row in voc-aggregates '
                                             '(JOB#retention / LINEAGE_OWED)'),
+    'lambda/jobs/workspace_export/entities.py': ("the export's own entities: reads, writes no project row (its "
+                                                 "prototype_pins cursor keys look like writes, VBF-4)"),
 }
 #: How a module shows it reaches a project's partition (a key builder or a project store's writer).
 _NAMES_A_PROJECT: Final = re.compile(r'project_pk\(|project_meta_key\(|document_keys\(|put_project_item|'

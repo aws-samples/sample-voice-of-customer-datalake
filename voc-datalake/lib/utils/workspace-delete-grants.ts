@@ -47,6 +47,8 @@
  *   - `library` (the Documents Library, 7.62.00) uses the `projects` grant: Query and BatchWriteItem of
  *     `WS#{id}#LIBRARY` (its items, slug guards and count) and of the passages' partitions its items name,
  *     `WS#{id}#LIBRARY_CHUNKS#*`, keys only (sweeps.py `KEYS_ONLY`);
+ *   - `prototype_pins` uses the `projects` grant too (VBF-4): Query of the registry and of each project's partition
+ *     for its `PROTOTYPE#` rows' keys and stored pin form, to find the pins of a form the forms page deleted;
  *   - `participants`: in voc-participants, Query and BatchWriteItem of the workspace's index `WS#{id}#PARTICIPANTS`
  *     and of the partitions it names, `WS#{id}#LIST#*`, `WS#{id}#PERSON#*`, `WS#{id}#EMAIL#*` and (7.454.00)
  *     `WS#{id}#ASK#*`, and of the engagement settings' `WS#{id}#SETTINGS` (7.448.00) only, never the deployment's; every Query for the keys alone (`dynamodb:Attributes` `pk` and `sk`, named, and
@@ -103,7 +105,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   logs: ['aggregates'],
   scraper_runs: ['aggregates'],
   plugin_configs: ['aggregates'],
-  prototype_pins: ['aggregates'],
+  prototype_pins: ['aggregates', 'projects'],
   feedback_forms: ['aggregates'],
   import_runs: ['aggregates'],
   erasure_jobs: ['aggregates'],

@@ -140698,6 +140698,73 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "ecf475a6b"
       }
+    },
+    {
+      "id": "7.530.00",
+      "aliases": [
+        "7.530.0"
+      ],
+      "title": "VBF-4, a trust fix (found in 7.523.00's review): a workspace's hard delete and its export found a prototype pin form's pins only through the form's…",
+      "source": {
+        "changelog": "7.530.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_pin_forms_found.py::test_a_pin_form_deleted_from_the_forms_page_leaves_no_pins_after_the_hard_delete",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "169337595d1679bbb816abd6fcf29eeacae5cca86a6eb5d46815b555c8eb8541",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_pin_forms_found.py::test_the_pins_listing_names_each_form_once_from_both_ways",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "169337595d1679bbb816abd6fcf29eeacae5cca86a6eb5d46815b555c8eb8541",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_the_pins_of_a_form_the_forms_page_deleted_are_exported_through_its_prototype_row",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1cfc046fa8d26b9a2ad472c315b79cc501238ee987c41dc92b9af3b99d1a9eff",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_the_prototypes_stage_resumes_across_invocations",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1cfc046fa8d26b9a2ad472c315b79cc501238ee987c41dc92b9af3b99d1a9eff",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1cfc046fa8d26b9a2ad472c315b79cc501238ee987c41dc92b9af3b99d1a9eff",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -28,7 +28,8 @@ workspace layer (shared/ws_repo.py):
   fields it lists;
 * from voc-aggregates (3h-S7): ``prototype_pins``, the testers' pins (replies included) on each of the workspace's
   prototype pin forms, ``WS#{ws}#PINS#{form}``, the forms found through their ``FORM#pf_…`` rows in its forms
-  partition (which ``feedback_forms`` exports); the pins of the deployment's prototypes are not the workspace's;
+  partition (which ``feedback_forms`` exports), then (VBF-4) through its live projects' prototype rows, for a form
+  the forms page deleted; the pins of the deployment's prototypes are not the workspace's;
 * from voc-engineering and voc-eng-workspace (3g3-c part 3, jobs/workspace_export/engineering.py), for the
   engineering scope's own workspace only: ``engineering`` (its rows, the one Scan of the export: the layer's filter and row check
   keep it to that workspace's rows) and ``engineering_objects`` (its objects, copied whole by the handler as the raw
@@ -64,6 +65,7 @@ from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_k
 from jobs.workspace_export.project_fields import REFUSED
 from jobs.workspace_export.projects import DELETED_DURING, UNCLASSIFIED, ProjectSource
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
+from jobs.workspace_export.projects import check_cursor as check_project_walk
 from shared.dynamo_values import as_count, plain
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, parse_iso_date
 from shared.form_test_responses import TEST_RESPONSES_PK
@@ -71,6 +73,7 @@ from shared.import_runs import DETAIL_SK, LIST_PK
 from shared.indexes import FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_DATE_POSITION
 from shared.metric_keys import APP_FEEDBACK_SENTINEL_FIELD, DAILY_TOTAL_PK, metric_partition
 from shared.onboarding import FEEDBACK_FORM_PK
+from shared.project_walk import checked_ids
 from shared.prototype_pins import (
     AI_REPLY_FIELDS,
     PIN_FORM_SK_PREFIX,
@@ -79,6 +82,7 @@ from shared.prototype_pins import (
     pin_forms_pk,
     pins_pk,
 )
+from shared.prototype_validation import form_key
 from shared.retention import ERASURE_JOB_PREFIX
 from shared.ws_repo import (
     WorkspaceScope,
@@ -257,12 +261,14 @@ AGENTS_NOTE: Final = (
 #: What a reader of the prototypes' pins should know (7.353.00, 3h-S7).
 PINS_NOTE: Final = (
     "The testers' pins on the workspace's prototypes, with their threads (prototype_pins), found through the "
-    "workspace's pin forms (their rows are in feedback_forms). A pin outlives its prototype's and its project's "
+    "workspace's pin forms (their rows are in feedback_forms) and its live projects' prototypes. A pin outlives its prototype's and its project's "
     "delete (the workspace's own delete removes it), so a deleted project's pins are exported too. A tester's comment, "
     "text snippet, console lines and route were cleared of email addresses when stored; a reply names its writer by "
     "their id and username (a reply written before 7.48.00 may name them by their address), exported as the "
-    "workspace's own collaboration data. A pin form deleted from the forms page leaves its pins unreachable: they are "
-    'not in this export. What every pin leaves out is in excluded.')
+    "workspace's own collaboration data. A pin form deleted from the forms page keeps its pins, which are found "
+    "through its prototype while its prototype and project are live; once either is deleted too, they are not in "
+    "this export. A form deleted from the forms page while the export runs may have its pins in it twice. What "
+    'every pin leaves out is in excluded.')
 #: Where a project's product documents are (their records are in projects_documents).
 PRODUCT_DOCUMENTS_NOTE: Final = (
     "A product document's record (PRODUCT_DOC#) is in projects_documents; its upload and its extracted text are "
@@ -303,12 +309,27 @@ def pin_shown(item: Mapping[str, Any]) -> dict[str, Any]:
     return shown
 
 
+#: The prototype_pins cursor's second stage (VBF-4): the forms the projects' prototype rows name.
+PINS_FROM_PROTOTYPES: Final = 'prototypes'
+
+
 def check_pins_cursor(cursor: Mapping[str, Any]) -> None:
-    """A carried prototype_pins cursor names a pin form id or none (between forms); anything else is a run state no
-    release wrote, refused before its form id reaches a key (``Source._pins_page``)."""
+    """A carried prototype_pins cursor names a pin form id or none (between forms), a known stage, and in the
+    prototypes' stage a page of pin form ids still to do (shared/project_walk.py ``checked_ids``) and a project
+    walk's cursor, a map checked as the project entities' are (projects.py ``check_cursor``) or none once done;
+    anything else is a run state no release wrote, refused (ValueError) before any of it reaches a key
+    (``Source._pins_page``)."""
     form = cursor.get('form')
     if form is not None and not is_pin_form_id(form):
         raise ValueError('the pins cursor names no pin form')
+    if cursor.get('stage') not in (None, PINS_FROM_PROTOTYPES):
+        raise ValueError('the pins cursor names no stage')
+    checked_ids(cursor.get('forms'), is_pin_form_id, 'the pins cursor\'s forms')
+    walk = cursor.get('walk')
+    if walk is not None:
+        if not isinstance(walk, Mapping):
+            raise ValueError('the pins cursor names no project walk')
+        check_project_walk(walk)
 
 
 class ExportRefused(RuntimeError):
@@ -433,8 +454,12 @@ class Source:
     def _pins_page(self, cursor: Mapping[str, Any]) -> Page:
         """The pins of the workspace's prototype pin forms (3h-S7): its pin forms one at a time from its forms
         partition (their ``FORM#pf_…`` rows, which feedback_forms exports), each one's pins from its own partition
-        (``WS#{ws}#PINS#{form}``), a page of them at a time. The cursor names the form reached (``form``, None between
-        forms), where the forms' walk resumes (``forms_start``) and the pin after the last (``start``)."""
+        (``WS#{ws}#PINS#{form}``), a page of them at a time; then (``_prototype_pins_page``) those of each form a
+        project's prototype row names that the forms partition no longer holds. The cursor names the form reached
+        (``form``, None between forms), where the forms' walk resumes (``forms_start``), the pin after the last
+        (``start``) and, once the forms are done, its ``stage``."""
+        if cursor.get('stage') == PINS_FROM_PROTOTYPES:
+            return self._prototype_pins_page(cursor)
         form, forms_start = cursor.get('form'), cursor.get('forms_start')
         pin_start = cursor.get('start')
         if not isinstance(form, str):  # None between forms; any other value is refused by check_pins_cursor
@@ -443,21 +468,47 @@ class Source:
                                            Limit=1, **start(forms_start))
             found = items(forms)
             if not found:
-                return Page([], None)
+                return Page([], {'stage': PINS_FROM_PROTOTYPES, 'walk': {}, 'forms': [], 'form': None,
+                                 'start': None})
             form = str(found[0]['sk']).removeprefix('FORM#')
             forms_start, pin_start = key(found[0], TABLE_KEY), None
             if not is_pin_form_id(form):
                 # A hand-made id that only starts like a pin form's is no pin form: skipped, as the workspace's
                 # delete and an erasure skip it (jobs/workspace_delete/sweeps.py, jobs/retention/pins.py).
                 return Page([], {'form': None, 'forms_start': forms_start, 'start': None})
-        here = {'form': form, 'forms_start': forms_start}
-        page = self._aggregates.query('pk', pins_pk(form, workspace=self.scope),
+        return self._form_pins({'form': form, 'forms_start': forms_start}, pin_start,
+                               {'form': None, 'forms_start': forms_start, 'start': None})
+
+    def _form_pins(self, here: dict[str, Any], pin_start: object, done: dict[str, Any]) -> Page:
+        """One page of the pins of the form ``here`` names, from ``pin_start``; ``done`` once they are read."""
+        page = self._aggregates.query('pk', pins_pk(str(here['form']), workspace=self.scope),
                                       **sort_key('begins_with(#sk, :pin)', {':pin': PIN_SK_PREFIX}),
                                       **start(pin_start))
         rows = [Row(pin_shown(item), {**here, 'start': key(item, TABLE_KEY)}) for item in items(page)]
         last = last_key(page)
-        return Page(rows, {**here, 'start': last} if last else {'form': None, 'forms_start': forms_start,
-                                                                   'start': None})
+        return Page(rows, {**here, 'start': last} if last else done)
+
+    def _prototype_pins_page(self, cursor: Mapping[str, Any]) -> Page:
+        """One step of the second stage (VBF-4): the forms page's delete removes a pin form's row and keeps its pins,
+        so a form a live project's prototype row names (``ProjectSource.prototype_forms``) whose row the forms
+        partition no longer holds has its pins exported here; one it still holds was exported by the first stage.
+        Each page's forms are named once; a form two pages name (not one the code makes: each prototype has its own
+        document and so its own form), or one the forms page deletes between the two stages, is exported twice.
+        The cursor: the project walk's (``walk``, None once done), the forms still to do of its last step
+        (``forms``), the form reached (``form``) and the pin after the last (``start``)."""
+        walk, forms = cursor.get('walk'), [str(each) for each in cursor.get('forms') or []]
+        here = {'stage': PINS_FROM_PROTOTYPES, 'walk': walk, 'forms': forms}
+        form = cursor.get('form')
+        if isinstance(form, str):
+            return self._form_pins({**here, 'form': form}, cursor.get('start'), {**here, 'form': None, 'start': None})
+        if forms:
+            listed = self._aggregates.get_item(form_key(forms[0], workspace=self.scope),
+                                               ConsistentRead=True).get('Item')
+            return Page([], {**here, 'forms': forms[1:], 'form': None if listed else forms[0], 'start': None})
+        if walk is None:
+            return Page([], None)
+        named, following = self.projects.prototype_forms(walk)
+        return Page([], {**here, 'walk': following, 'forms': sorted(set(named)), 'form': None, 'start': None})
 
     # ── The counts check ────────────────────────────────────────────────────────────────────────────────────
 

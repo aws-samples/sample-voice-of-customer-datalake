@@ -18,6 +18,102 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.530.00] - 2026-12-09
+
+VBF-4, a trust fix (found in 7.523.00's review): a workspace's
+hard delete and its export found a prototype pin form's pins only through the form's row in the forms partition.
+Deleting a form on the Feedback forms page removes that row and keeps its pins. So in any workspace, the hard delete
+left `WS#{ws}#PINS#{form}` behind, and the export left those pins out. Both now also walk the projects' prototype
+rows, as voc-retention's erasure already does.
+
+### Fixed
+
+- `lambda/jobs/workspace_delete/sweeps.py`: `prototype_pins` lists each pin form found either way, once, before
+  either source goes:
+  - the forms partition's `FORM#pf_…` rows (before `feedback_forms`), as before;
+  - and, new, the pin form each prototype row of the workspace's projects names (`_prototype_forms`): each id its
+    registry lists, its `PROTOTYPE#` rows read for their key and stored form alone (before `projects`). The form is
+    `shared/prototype_pins.py` `form_id_of`: the one a row stores since 3h-S7, else `pin_form_id` of its document.
+    A registry id not shaped like a project's names no partition and is skipped.
+  - The entry now holds the `projects` grant as well (`lib/utils/workspace-delete-grants.ts`,
+    `PARTITION_FAMILY_READS`). The role already has it, so its IAM is unchanged.
+- `lambda/jobs/workspace_export/entities.py`: `prototype_pins` gains a second stage after the forms partition's
+  forms (`_prototype_pins_page`). It walks the workspace's live projects' prototype rows
+  (`projects.py` `ProjectSource.prototype_forms`, the project entities' own walk). It exports the pins of each form a
+  row names that the forms partition no longer holds (one consistent GetItem each); a form it still holds was
+  exported by the first stage. Each page's forms are named once. A form the forms page deletes between the two
+  stages is exported twice, a duplicate, never a loss; the manifest's pins note says so.
+  - The stage's cursor (the project walk's, the forms still to do, the form reached, the pin after the last) resumes
+    across hand-overs. A carried cursor fails the export as a malformed run when it names an unknown stage, more or
+    other than a page of pin form ids still to do (`checked_ids`), or a project walk that is not a map checked as
+    the project entities' cursors are (`projects.py` `check_cursor`).
+  - The manifest's pins note says what is exported now.
+- `lambda/shared/prototype_pins.py` `prototype_row_form`: the form a `PROTOTYPE#{document}` row names, the one
+  rule both finders read.
+
+### Tests
+
+- `lambda/jobs/workspace_delete/test/test_pin_forms_found.py` (new): a pin form deleted from the forms page leaves
+  no pins after the hard delete, for a prototype row that stores its form and for a legacy one; another workspace's
+  and the deployment's pins of the same form ids stay. The listing names each form once, found both ways; a
+  malformed registry id and another workspace's project name nothing.
+- `lambda/jobs/workspace_export/test/test_handler.py`: a pin form deleted from the forms page has its pins exported
+  through its prototype row (one storing its form, a legacy one), a form found both ways once, and another
+  workspace's project never read; the stage resumes across hand-overs, a project's rows paged one a page; five
+  malformed carried cursors fail the export. The two resume tests share their set-up (`_handed_pins_cursors`).
+- `lambda/jobs/workspace_delete/test/test_registry.py` and `lambda/jobs/workspace_export/test/test_project_fields.py`:
+  the entry's added grant (read from `PARTITION_FAMILY_READS`) and the export module's cursor keys, each with its
+  reason.
+- Red first: the five registered tests fail at their own assertions on train 38's finders (ecf475a6b's
+  `sweeps.py`, the export's `entities.py` and `projects.py`, the grants), as they did on the older base this was
+  first built on. 12 breaks, each red: the delete through the forms partition alone; a registry id of any shape; a
+  row's stored form ignored; no projects grant; no prototypes stage; a listed form exported twice; any carried stage;
+  any carried forms; a carried walk of any shape; a walk's ids unchecked; one page of a project; a legacy row skipped.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.530.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.530.00's tests registered, one case of each parametrized test (the
+  registry's rule), and `kind feature -> fix` proposed (`docs/test-verdicts/7.530.00/decision.md`), which holds once
+  another session reviews it.
+- `TENETS.md`: the gap column's list of what a hard delete leaves, and the export's, name the pins still out of
+  reach (below); its sentence from 7.523.00's review (the finders through the `FORM#pf_` row only, open) says what
+  is closed now and what is left.
+
+### Tenet check
+
+- **D5 and tenet 1:** a workspace's hard delete is its data controller's request to delete everything in it, and its
+  export is the copy they take first. A tester's pin is collaboration data the workspace holds, so leaving one behind
+  in either is a trust bug. Both now reach the pins of a form deleted from the forms page, while a prototype row
+  names it.
+- **D8:** the workspace's own rows only, through its scoped views; another workspace's and the deployment's pins are
+  never read or deleted (tested).
+- **D4:** unchanged: the delete's counts and audit rows, and the export's manifest.
+- **Tenet 6 and Scale:** no route and no hot key. The delete reads its registry and about one strongly consistent
+  Query of `PROTOTYPE#` rows per id the registry ever held, deleted projects included, all in the pins' listing's
+  one step. Unlike the other listings (fixed partitions), it grows with the projects and cannot hand over: a few
+  thousand projects fit the 15-minute invocation, and a workspace past that would restart the listing on each try.
+  The likeliest such workspace is the migration's `default` in M4's discard (train 38's 7.518.00 and 7.528.00):
+  it holds every project the deployment had, and each discard page first waits for the migration lock, so its
+  listing may start late in its invocation; a timed-out one keeps the lock until it is stale (about an hour). A
+  paged listing is a follow-up, wanted before the discard's first real run. The export reads the same walk a page
+  at a time, with one consistent GetItem per form a prototype names.
+- **Tenets 2 to 5, D1 to D3, D6 and D7:** untouched.
+- **What it is not:**
+  - The pins of a form deleted from the forms page whose prototype row or project is deleted (or being deleted)
+    too are still out of reach of both, as of the erasure (3g-pin2; TENETS.md's gap column now names it for the
+    delete and the export). The forms page's delete records it in the workspace's audit trail (`AUDIT#WS#{ws}` in voc-workspaces, kind `form_deleted`, with the form's id): a follow-up can find every such form there, or
+    from a keyed pointer row the delete would leave in the forms partition (no whole-partition read).
+  - Not a cleanup of earlier deletes: a workspace hard-deleted before this release, or a delete resumed past both
+    `prototype_pins` and `projects`, keeps any such pins. A one-time sweep is its own bug row.
+  - Not the retirement of M3's `delta_gone_pins_kept` stop: that stop guards the case still out of reach (above), so
+    it should narrow to a gone pin form that no live project's prototype copy in default names, rather than go. Its
+    own item, after this one lands.
+  - No change to the erasure, the forms page's delete or the pins' routes.
+
 ## [7.528.00] - 2026-12-09
 
 3h-M4: **a discard with the engineering agents on, the owner's decision 4 of 2026-12-09: its own engineering sweep,

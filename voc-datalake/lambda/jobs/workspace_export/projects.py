@@ -71,6 +71,7 @@ from shared.project_keys import (
     PRODUCT_CONTEXT_SK,
     PRODUCT_DOC_SK_PREFIX,
     PRODUCT_PROPOSAL_SK_PREFIX,
+    PROTOTYPE_SK_PREFIX,
     SERIES_ID_RE,
     comments_pk,
     project_partitions,
@@ -81,6 +82,7 @@ from shared.project_keys import (
 )
 from shared.project_tables import REGISTRY_PROJECTION, registered_project
 from shared.project_walk import ID_PAGE, checked_ids, checked_key, is_project_id, query_page, registry_page
+from shared.prototype_pins import PIN_FORM_FIELD, prototype_row_form
 from shared.review_share_audience import is_share_id
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
 from shared.tables import JOBS_TABLE_ENV
@@ -101,6 +103,9 @@ ENTITIES: Final = ('projects_documents', 'personas', 'document_versions', 'docum
 #: the secret-name check refused (project_fields.py ``REFUSED``); and, by ``projects_documents`` and ``personas``,
 #: each attribute in neither of project_fields.py's lists, left out (``UNCLASSIFIED`` + its name).
 _COUNTING: Final = ENTITIES[0]
+#: The prototypes' walk for the pins (``prototype_forms``): no entity of its own, and so never the counting one.
+_PROTOTYPE_FORMS: Final = 'prototype_forms'
+_FORM: Final = 'form_id'
 #: The count of an attribute neither exported nor excluded (project_fields.py), by name: ``unclassified:{name}``.
 UNCLASSIFIED: Final = 'unclassified:'
 #: The most unclassified entries the run's counts keep, the ``UNCLASSIFIED_MORE`` bucket among them (``add_tally``).
@@ -376,6 +381,26 @@ class ProjectSource:
         listed = [str(item.get('sk', '')).removeprefix(COMMENT_SERIES_PREFIX) for item in found]
         return Page([], {**here, 'series': [each for each in listed if SERIES_ID_RE.fullmatch(each)],
                          'series_from': last, 'series_listed': last is None, 'start': None})
+
+    # ── The prototypes' pin forms (for prototype_pins, entities.py) ─────────────────────────────────────────
+
+    def prototype_forms(self, cursor: Mapping[str, Any]) -> tuple[list[str], dict[str, Any] | None]:
+        """One step of the walk of the workspace's live projects' prototype rows (``_walk``, as the project
+        entities walk them, the company persona library last, which holds none): the pin form each row of a page
+        names (shared/prototype_pins.py ``prototype_row_form``: the one it stores since 3h-S7, else ``pin_form_id``
+        of its document), and the walk's next cursor (None: done)."""
+        found = self._walk(_PROTOTYPE_FORMS, cursor, self._prototype_page)
+        return [str(row.item[_FORM]) for row in found.rows], found.following
+
+    def _prototype_page(self, _entity: str, project_id: str, here: dict[str, Any]) -> Page:
+        """One page of the project's ``PROTOTYPE#`` rows, each read for its key and stored pin form alone; None as
+        the following cursor once they are done."""
+        found, last = query_page(self._projects, project_pk(project_id, workspace=self.scope),
+                                 checked_key(here.get('start')), Limit=ID_PAGE,
+                                 ProjectionExpression=f'sk, {PIN_FORM_FIELD}',
+                                 **_on_sk((_BEGINS, PROTOTYPE_SK_PREFIX)))
+        return Page([Row({_FORM: prototype_row_form(item)}, here) for item in found],
+                    {**here, 'start': last} if last else None)
 
     # ── The review links ────────────────────────────────────────────────────────────────────────────────────
 
