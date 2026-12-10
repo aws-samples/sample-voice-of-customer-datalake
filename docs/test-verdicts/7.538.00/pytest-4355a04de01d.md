@@ -1,12 +1,12 @@
 ---
 item: 7.538.00
 test: voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_the_first_claim_makes_it_and_the_job_row_holds_no_secret[deployment]
-digest: e8704ce6a5b8b4e89d6dcd5e24f355b0e71e65d209b2a315c8744d9a03bb6298
+digest: 0f740543b562f398303f3a1674c0fe9f4eef5515fa40ceb59de8d8e619854313
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 37139a4a83e6eec2ff176910fd5bbbbb97d55724
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: b1c802826
+tree: 921a6ec92b9df2cb4e2ebd4bf61b4f9d8d683d71
 checks:
   tests_item: true
   real_path: true
@@ -47,64 +47,43 @@ diff --git a/voc-datalake/lambda/jobs/retention/runs.py b/voc-datalake/lambda/jo
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ TestTheKeyRow.test_the_first_claim_makes_it_and_the_job_row_holds_no_secret[deployment] _
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py F          [100%]
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py:83: in test_the_first_claim_makes_it_and_the_job_row_holds_no_secret
-    assert len(bytes.fromhex(secret)) == 32
 E   AssertionError: assert 16 == 32
-E    +  where 16 = len(b'Fm\x9ar\x13\x01\xcb#H\xa7.\\\x1e\xee\x8d\xc4')
-E    +    where b'Fm\x9ar\x13\x01\xcb#H\xa7.\\\x1e\xee\x8d\xc4' = <built-in method fromhex of type object at 0xc9c1837aaea8>('466d9a721301cb2348a72e5c1eee8dc4')
-E    +      where <built-in method fromhex of type object at 0xc9c1837aaea8> = bytes.fromhex
-
+E    +  where 16 = len(b'\x14\xcc\x1c\xdfCD\xe5\xa80\xb9\xdf\xfb\x01^\xb0\xc9')
+E    +    where b'\x14\xcc\x1c\xdfCD\xe5\xa80\xb9\xdf\xfb\x01^\xb0\xc9' = <built-in method fromhex of type object at 0xbad9e26faea8>('14cc1cdf4344e5a830b9dffb015eb0c9')
+E    +      where <built-in method fromhex of type object at 0xbad9e26faea8> = bytes.fromhex
 FAILED voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_the_first_claim_makes_it_and_the_job_row_holds_no_secret[deployment]
-========================= 4 failed, 16 passed in 3.05s =========================
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `runs.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py .          [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py .          [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py .          [100%]
-
-============================== 1 passed in 0.46s ===============================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_the_first_claim_makes_it_and_the_job_row_holds_no_secret`: as its name says. This case: `deployment`. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Judged as the fix it proposes: its regression tests red with its own change reverted; the key row's own unit tests, which the revert removes, each red on a break of its rule. Pre-judged GO by me on 75c05cd9f (voc-lead.md 10:4x).
+- **Re-recorded** by voc-eval/248 on voc-lead's train 43 (at b1c802826) as 7.538.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
