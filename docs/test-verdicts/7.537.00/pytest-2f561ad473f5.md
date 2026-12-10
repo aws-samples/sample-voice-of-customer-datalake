@@ -1,0 +1,93 @@
+---
+item: 7.537.00
+test: voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_token_minted_in_another_workspace_is_never_touched
+digest: 647bbf9b04759ff667275d912d4f39aaa90c92609e6b3304c0585dc127c985d0
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-j/author
+sha: 37139a4a8
+tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+M4's rollback (7.566.00, landed as 7.537.00): `migrate_rollback.py rollback` rolls back an M3 mark whose step 7 has not
+begun (a held run, past its hold's end too, or a run stopped after its mark; a begun step 7 is refused forward only),
+under its own hold of the lock: the comparison, the routes undone (`migration_unroute.py`: tokens and voice sessions
+lose their workspace, form lookups deleted, review links written back from the saved rows, each write conditional on
+the row still naming default and checked against its route's record first; no erased address is written back), one
+transaction that deletes the mark and puts default's `META` back to `migrating`, the saved links dropped, the freeze's
+wait, the freeze lifted, the hold's alarm deleted; a rerun after the unmark finishes the tail.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_token_minted_in_another_workspace_is_never_touched
+```
+
+Every run below is this command, run from the root of a scratch tree checked out at 37139a4a8 (the train's committed
+tree, nothing unstaged). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+The tokens' undo also removes the workspace of a token naming another workspace. In the scratch tree:
+
+```diff
+--- a/voc-datalake/scripts/workspaces/migration_unroute.py
++++ b/voc-datalake/scripts/workspaces/migration_unroute.py
+@@ -192,2 +192,5 @@
+-            if row.get(WORKSPACE_ATTRIBUTE) != walk.ws:
+-                continue
++            if row.get(WORKSPACE_ATTRIBUTE) != walk.ws:
++                if walk.apply and row.get(WORKSPACE_ATTRIBUTE):
++                    walk.store.remove_if(routes.TOKENS_TABLE, {'pk': str(row['pk']), 'sk': str(row['sk'])},
++                                         WORKSPACE_ATTRIBUTE, str(row[WORKSPACE_ATTRIBUTE]))
++                continue
+```
+
+## Red
+
+```
+__________ test_a_token_minted_in_another_workspace_is_never_touched ___________
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:257: in test_a_token_minted_in_another_workspace_is_never_touched
+    assert rows_by_key(world['projects'])['MCPGTOKEN', f'TOKEN#{ELSEWHERE}'].get('workspace') == OTHER_WS
+E   AssertionError: assert None == 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+E    +  where None = <built-in method get of dict object at 0xfbcb3b2629c0>('workspace')
+E    +    where <built-in method get of dict object at 0xfbcb3b2629c0> = {'pk': 'MCPGTOKEN', 'sk': 'TOKEN#mcpg_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'secret_hash': 'h2'}.get
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_token_minted_in_another_workspace_is_never_touched
+============================== 1 failed in 0.87s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_token_minted_in_another_workspace_is_never_touched
+============================== 1 passed in 0.83s ===============================
+```
+
+```
+============================== 1 passed in 1.01s ===============================
+```
+
+```
+============================== 1 passed in 1.05s ===============================
+```
+
+## Reasons
+
+- **tests_item**: after the undo, the token minted in the other workspace still names it.
+- **real_path**: M4's rollback's own code (`scripts/workspaces/migrate_rollback.py`, `scripts/workspaces/migration_unroute.py`) through its store's real wiring on moto, with the step 5 routes applied first by the cut-over's own code.
+- **fails_on_break**: with the break above, the test is red at its own assertion (Red).
+- **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
