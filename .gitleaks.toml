@@ -65,6 +65,17 @@ regexTarget = "match"
 regexes = ['''oag_[0-9a-f]{40}\b''']
 
 [[allowlists]]
+description = """A test's re-key secret (`'rekey_key': '` + 64 hex) in the evaluator's verdict records: the erasure
+tests (7.538.00) make a fresh random 32-byte secret per run, against moto's tables, and a verdict quotes the break run's
+assertion output, where that row shows it. A test value, never a deployment's. Only those records: the rule still fires
+on one anywhere else."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^docs/test-verdicts/''']
+regexTarget = "match"
+regexes = ['''rekey_key': '[0-9a-f]{64}'''']
+
+[[allowlists]]
 description = """An S3 object key in a JSON body (`"key":"ws/…"`, a workspace-scoped key under `ws/<workspace>/`) is a
 path, not a credential: the engineering objects' migration tests (7.415.00) copy such a body byte for byte. Only the
 `ws/` prefix, and only in the Lambdas' test folders: the rule still fires on any other `"key":` value and anywhere
