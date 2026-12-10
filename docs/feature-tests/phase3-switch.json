@@ -142278,6 +142278,67 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.536.00",
+      "aliases": [
+        "7.536.0"
+      ],
+      "title": "The feedback boards' follow-ups from 7.514.00 to 7.520.00's reviews (on 7.520.00): a workspace's public board page may make only the calls whose route says it is a public read, and its header never l…",
+      "source": {
+        "changelog": "7.536.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/featureRequestsApi.test.ts",
+          "name": "the board transport > sends a workspace's public board header, as the token, only to a trusted origin (7.536.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "509fe59bbdf82f2e61b9863282043035d9a91f6e8d4d97e797ac30e91794ada4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "444ae29b2ddc654941f9021aecc0b6a73036c9dada5ee8808215392f7adaf1d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_six_board_reads_are_the_routes_that_opt_in",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "444ae29b2ddc654941f9021aecc0b6a73036c9dada5ee8808215392f7adaf1d3",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/boards-public-workspace.spec.ts",
+          "title": "a workspace's public board (/board/<workspace>/<board>) > a board-session visitor reads the workspace board, filing closed; an unknown workspace is not found",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "99a5d5b7f08de1a6717c1a11264ea417ea31a66a94f5ad8f10a22408fac734bc",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

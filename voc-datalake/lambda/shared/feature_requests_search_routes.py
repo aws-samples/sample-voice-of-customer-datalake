@@ -61,12 +61,12 @@ def _query(params: Mapping[str, str]) -> str | None:
 
 # jscpd:ignore-start — the same function as shared/feature_requests_insights_routes.py's, kept in each route module:
 # the cross-workspace detector reads one module (allowlisted for clones_struct too).
-def _scope() -> BoardScope:
+def _scope(*, public_read: bool = False) -> BoardScope:
     """The request's workspace resolved first (a non-member: the one 404), then its scope (the route's own call: the
     cross-workspace detector reads one module)."""
     event = app.current_event.raw_event
     context = request_workspace(event, FAILED_WORKSPACE, elevate=False)
-    return scope_in(event, context)
+    return scope_in(event, context, public_read=public_read)
 # jscpd:ignore-end of the accepted pair
 
 
@@ -78,7 +78,7 @@ def _board_ids(scope: BoardScope, refs: list[str] | None) -> list[str] | None:
 @app.get('/feature-requests/search')
 @tracer.capture_method
 def search_requests() -> dict[str, Any]:
-    scope = _scope()
+    scope = _scope(public_read=True)  # a public board page may read it
     params = app.current_event.query_string_parameters or {}
     limit = _int_param(params, 'limit', default=DEFAULT_LIMIT, low=1, high=MAX_LIMIT)
     days = _int_param(params, 'days', default=0, low=0, high=MAX_DAYS)  # 0 = all time

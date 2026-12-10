@@ -234,3 +234,49 @@ def test_a_workspace_slugged_like_the_sign_in_gets_no_share_link(monkeypatch, sl
     monkeypatch.setenv('FRONTEND_URL', 'https://voc.example.com')
     assert share_base(scope(WorkspaceScope(WS_A), slug)) == link
     assert share_base(scope(None, '')) == 'https://voc.example.com/board'
+
+
+
+def test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there(call, monkeypatch):
+    """7.536.00: a public board page may make only the calls whose route says it is a public read
+    (``_scope(public_read=True)``, the six board reads); any other route, a GET added later that writes included, is the
+    400 there, default deny. Shown on the board listing made to behave as a route that did not opt in."""
+    from shared import feature_boards_access, feature_boards_routes
+
+    assert call('GET', '/feature-requests/boards', headers=_in('acme'))[0] == 200
+    plain = feature_boards_access.scope_in
+    monkeypatch.setattr(feature_boards_routes, 'scope_in', lambda event, context, **_: plain(event, context))
+    status, body = call('GET', '/feature-requests/boards', headers=_in('acme'))
+    assert (status, body['error']) == (400, NOT_ON_PUBLIC_BOARD_YET)
+    # the deployment's page and a member are untouched by it
+    assert call('GET', '/feature-requests/boards', headers={})[0] == 200
+
+
+def test_the_six_board_reads_are_the_routes_that_opt_in():
+    """The routes that say they are a public read are exactly the six board reads (the listing, a board, the requests,
+    one request, the search, the insights), each a GET; no write passes ``public_read``."""
+    import ast
+    import importlib
+    import inspect
+
+    opted = {}
+    for name in ('feature_boards_routes', 'feature_requests_routes', 'feature_requests_insights_routes',
+                 'feature_requests_search_routes'):
+        module = importlib.import_module(f'shared.{name}')
+        tree = ast.parse(inspect.getsource(module))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            calls = [call for call in ast.walk(node) if isinstance(call, ast.Call)
+                     and getattr(call.func, 'id', '') == '_scope'
+                     and any(keyword.arg == 'public_read' for keyword in call.keywords)]
+            if calls:
+                routes = [(decorator.func.attr, ast.literal_eval(decorator.args[0]))
+                          for decorator in node.decorator_list
+                          if isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)
+                          and decorator.func.attr in {'get', 'post', 'put', 'delete', 'patch', 'route'}]
+                opted[node.name] = routes
+    assert sorted(route for routes in opted.values() for route in routes) == sorted([
+        ('get', '/feature-requests/boards'), ('get', '/feature-requests/boards/<board_ref>'),
+        ('get', '/feature-requests'), ('get', '/feature-requests/<request_id>'),
+        ('get', '/feature-requests/search'), ('get', '/feature-requests/insights')])

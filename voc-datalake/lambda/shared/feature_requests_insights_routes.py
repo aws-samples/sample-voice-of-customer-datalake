@@ -138,12 +138,12 @@ def _scoped_requests(scope: BoardScope, ref: str | None) -> tuple[dict[str, Any]
 
 # jscpd:ignore-start — the same two functions as shared/feature_boards_routes.py's, kept in each route module: the
 # cross-workspace detector and api/test/test_route_admin_gates.py read one module (allowlisted for clones_struct too).
-def _scope(*, write: bool = False) -> BoardScope:
+def _scope(*, write: bool = False, public_read: bool = False) -> BoardScope:
     """The request's workspace resolved first (a non-member: the one 404; fresh for a write), then its scope (the
     route's own call: the cross-workspace detector reads one module)."""
     event = app.current_event.raw_event
     context = request_workspace(event, FAILED_WORKSPACE, fresh=write, elevate=False)
-    return scope_in(event, context)
+    return scope_in(event, context, public_read=public_read)
 
 
 def _admin_scope() -> BoardScope:
@@ -160,7 +160,7 @@ def _admin_scope() -> BoardScope:
 @app.get('/feature-requests/insights')
 @tracer.capture_method
 def get_insights():
-    scope = _scope()
+    scope = _scope(public_read=True)  # a public board page may read it
     params = app.current_event.query_string_parameters or {}
     days = parse_days(params.get('days'))
     board, requests = _scoped_requests(scope, params.get('board') or None)

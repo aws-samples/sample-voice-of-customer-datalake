@@ -90,11 +90,11 @@ BOARD_FIXED: Final = 'A request cannot be moved to another board'
 
 # jscpd:ignore-start — the same two functions as shared/feature_boards_routes.py's, kept in each route module: the
 # cross-workspace detector and api/test/test_route_admin_gates.py read one module (allowlisted for clones_struct too).
-def _scope(*, write: bool = False) -> BoardScope:
+def _scope(*, write: bool = False, public_read: bool = False) -> BoardScope:
     """The request's workspace resolved first (a non-member: the one 404; fresh for a write), then its scope."""
     event = app.current_event.raw_event
     context = request_workspace(event, FAILED_WORKSPACE, fresh=write, elevate=False)
-    return scope_in(event, context)
+    return scope_in(event, context, public_read=public_read)
 
 
 def _admin_scope() -> BoardScope:
@@ -221,7 +221,7 @@ def _reporter_support(board: Mapping[str, Any], body: Mapping[str, Any], values:
 @tracer.capture_method
 def get_requests():
     """``?board=`` (slug or id; omitted = the seeded board): its requests, newest first."""
-    scope = _scope()
+    scope = _scope(public_read=True)  # a public board page may read it
     board = scope.board((app.current_event.query_string_parameters or {}).get('board'))
     template = _template(board)
     rows = requests_of_board(scope.table, str(board['board_id']), workspace=scope.workspace)
@@ -256,7 +256,7 @@ def post_request():
 @app.get('/feature-requests/<request_id>')
 @tracer.capture_method
 def get_request(request_id: str):
-    scope = _scope()
+    scope = _scope(public_read=True)  # a public board page may read it
     request, board = _scoped(scope, request_id)
     return _detail(scope, request, board)
 

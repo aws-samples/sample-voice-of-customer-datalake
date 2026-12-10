@@ -176,12 +176,15 @@ def scope_for(viewer: BoardViewer, workspace: WorkspaceScope | None = None, *, s
                       partial(_company_domains, workspace), workspace, seeds=seeds, workspace_slug=workspace_slug)
 
 
-def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: WorkspaceContext | None) -> BoardScope:
+def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: WorkspaceContext | None, *,
+                public_read: bool) -> BoardScope:
     """The scope of a board route called from a workspace's public board page (``X-Board-Workspace``: its slug): 404
     ``BOARD_NOT_FOUND`` for an app-pool caller, beside a resolved ``X-Workspace-Id``, or for a slug that routes nowhere,
     exactly as a board the visitor may not use (a listing of an active workspace's boards answers, so the answers tell
     at most whether a slug is an active workspace, which its pages and the sign-up show anyway). Reads only until F3:
-    any other method is a 400 ``NOT_ON_PUBLIC_BOARD_YET`` once the slug routes. Its reads never seed the Sales board: a
+    a route that does not say it is a public read (``public_read``, 7.536.00: the six board read routes alone, each by
+    its own ``_scope(public_read=True)``) is a 400 ``NOT_ON_PUBLIC_BOARD_YET`` once the slug routes, so a route added
+    later, a GET that writes included, is refused there until it opts in. Its reads never seed the Sales board: a
     workspace whose members never opened its boards has none for a visitor."""
     # A board-pool caller naming X-Workspace-Id is no member, so request_workspace refused it already: the context
     # arm is a backstop, should a board-pool subject ever hold a membership.
@@ -190,23 +193,24 @@ def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: Workspac
     workspace = board_page_workspace(event, FAILED_WORKSPACE)
     if workspace is None:
         raise NotFoundError(BOARD_NOT_FOUND)
-    if event.get('httpMethod') != 'GET':  # every board read is a GET route
+    if not public_read:
         raise ValidationError(NOT_ON_PUBLIC_BOARD_YET, code=NOT_PER_WORKSPACE_YET_CODE)
     return scope_for(viewer, workspace, seeds=False,
                      workspace_slug=request_header(event, BOARD_WORKSPACE_HEADER) or '')
 
 
-def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None) -> BoardScope:
+def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None, *, public_read: bool = False) -> BoardScope:
     """The scope of one board route in the workspace its route resolved FIRST (``context``: each route module's
     ``_scope``, shared/request_workspace.py ``request_workspace`` with ``FAILED_WORKSPACE``, fresh for a write, no
     platform-admin entry; None for a request that names none), then the caller (403 for an unknown pool or an
     unverified email); in a workspace a board admin is an app-pool member who is its admin (shared/workspace.py
     ``is_workspace_admin``). Each admin route checks ``scope.viewer.is_admin`` itself (its module's ``_admin_scope``).
     A request from a workspace's public board page (``X-Board-Workspace``, 7.514.00) is that workspace's, through its
-    slug and with no membership, for a board-pool caller alone (``_page_scope``)."""
+    slug and with no membership, for a board-pool caller alone (``_page_scope``), and only for a route that says it is
+    a public read (``public_read``: default deny)."""
     viewer = board_viewer(event)
     if names_a_board_page(event):
-        return _page_scope(event, viewer, context)
+        return _page_scope(event, viewer, context, public_read=public_read)
     if context is not None:
         viewer = replace(viewer, is_admin=viewer.pool == POOL_APP and is_workspace_admin(context))
     return scope_for(viewer, optional_scope(context), workspace_slug='' if context is None else context.slug)

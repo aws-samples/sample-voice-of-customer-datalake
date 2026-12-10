@@ -18,6 +18,48 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.536.00] - 2026-12-10
+
+The feedback boards' follow-ups from 7.514.00 to 7.520.00's reviews (on 7.520.00): **a workspace's public board page
+may make only the calls whose route says it is a public read, and its header never leaves the API's origin.** Two
+fixes:
+- **The read-only rule is now default deny, decided at the route.** It was "any GET", which would let a GET route
+  added later that writes (a seed or a lease) run with a non-member's scope. Now a public board page may make only the
+  calls whose route opts in: the six board reads (the listing, a board, the requests, one request, the search and the
+  insights), each with its own `_scope(public_read=True)`. Every other route is refused there, a route added later
+  included, until it opts in. The router stays the one list of paths.
+- **The header's origin is pinned by a test.** The SPA's board transport sends `X-Board-Workspace` only to a trusted
+  origin, as it does the token, and asks the origin check about each request's own URL. A unit test now holds both.
+
+The number is a working one, mapped at the carry.
+
+### Changed
+
+- **`shared/feature_boards_access.py` `scope_in(…, public_read=)`:** `_page_scope` refuses a call whose route did not
+  pass `public_read=True`, with a 400 `NOT_ON_PUBLIC_BOARD_YET` as before. The four board route modules' `_scope` pass
+  the flag through, and only their six read handlers set it.
+
+### Tests
+
+- `api/test/test_feature_boards_public_workspace.py`:
+  - a route that does not opt in is refused on the public page and still works elsewhere (the listing made to behave
+    as such a route);
+  - the routes that opt in are exactly the six board reads, each a GET, read from the modules' syntax tree;
+  - the six reads and the writes keep their existing end-to-end tests.
+- `src/api/featureRequestsApi.test.ts`: a workspace's public board header, like the token, goes only to a trusted
+  origin, and the origin check is asked about each request's own URL.
+
+- Red first: each of the three new tests fails at its own assertion on a break of its rule (a route that does not opt
+  in kept from the page scope; the search read no longer opting in; the board's headers sent to any origin).
+
+### Tenet check
+
+- **Tenet 4** (TENETS.md, rules on the server): the public page's read-only rule is decided at each route, default
+  deny, so it holds for routes not written yet.
+- **D8:** the workspace header never reaches another origin.
+- **No behaviour change for today's routes:** the six reads stay reads, and every write stays the 400.
+- **Scale:** none. A flag passed to the scope.
+
 ## [7.535.00] - 2026-12-10
 
 The feedback boards' migration follow-up (on 7.520.00): **a supporter erased

@@ -39,11 +39,11 @@ app = Router()
 STATUS_IN_USE: Final = 'status_in_use'
 
 
-def _scope(*, write: bool = False) -> BoardScope:
+def _scope(*, write: bool = False, public_read: bool = False) -> BoardScope:
     """The request's workspace resolved first (a non-member: the one 404; fresh for a write), then its scope."""
     event = app.current_event.raw_event
     context = request_workspace(event, FAILED_WORKSPACE, fresh=write, elevate=False)
-    return scope_in(event, context)
+    return scope_in(event, context, public_read=public_read)
 
 
 def _admin_scope() -> BoardScope:
@@ -71,7 +71,7 @@ def _refuse_removing_used_statuses(scope: BoardScope, board: dict[str, Any], sta
 @app.get('/feature-requests/boards')
 @tracer.capture_method
 def get_boards():
-    scope = _scope()
+    scope = _scope(public_read=True)  # a public board page may read it
     return {'boards': [_view(scope, board) for board in scope.boards()], 'viewer': scope.viewer.view()}
 
 
@@ -91,7 +91,7 @@ def post_board():
 @app.get('/feature-requests/boards/<board_ref>')
 @tracer.capture_method
 def get_board_route(board_ref: str):
-    scope = _scope()
+    scope = _scope(public_read=True)  # a public board page may read it
     return {'board': _view(scope, scope.board(board_ref))}
 
 
