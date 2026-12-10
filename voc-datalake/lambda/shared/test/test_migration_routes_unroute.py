@@ -248,13 +248,13 @@ def test_an_erasure_record_of_another_link_does_not_count(routes, unroute, world
     _erase_from_the_copy(world, recorded=None)
     other = f"{WS}#link#p1#{sha256_hex('shr_' + 'b' * 32)[:24]}#er_0123456789ab#done"
     world['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#workspace_projects', 'sk': other})
-    assert _undo(unroute, world)['reason'] == 'link_copy_changed'
+    assert _undo(unroute, world).get('reason') == 'link_copy_changed'
 
 
 def test_a_token_minted_in_another_workspace_is_never_touched(routes, unroute, world):
     _routed(routes, world)
     _undo(unroute, world)
-    assert rows_by_key(world['projects'])['MCPGTOKEN', f'TOKEN#{ELSEWHERE}']['workspace'] == OTHER_WS
+    assert rows_by_key(world['projects'])['MCPGTOKEN', f'TOKEN#{ELSEWHERE}'].get('workspace') == OTHER_WS
 
 
 def test_a_lost_hold_stops_the_undo_named(routes, unroute, world):
