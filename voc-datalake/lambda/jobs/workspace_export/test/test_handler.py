@@ -148,6 +148,40 @@ def test_a_one_invocation_export_holds_every_entity_and_its_manifest(world):
     _assert_only_this_workspaces_exports(world)
 
 
+#: A running erasure's re-key secret (32 bytes, hex), on its 7.535.00 job row: its first claim seeds the erasure's
+#: ``REKEY#`` row with it (runs.py ``take_rekey_key``), so the test knows the secret both rows hold.
+RUNNING_SECRET: Final = 'a5' * 32
+
+
+def test_a_running_erasures_secret_is_never_exported_from_its_rekey_row_or_its_job_row(world):
+    """7.538.00 moved an erasure's re-key secret to a ``REKEY#<erasure_id>`` row beside its jobs, held while the job
+    runs. With it anyone could tie the +1s that job re-keyed together, so the export holds neither that row (the
+    ``er_`` prefix never reads it) nor a job row's own ``rekey_key``: the running job is exported without it."""
+    from jobs.retention import runs
+    from shared.retention import REKEY_KEY_FIELD
+
+    seed(world)
+    job_id = 'er_0123456789ac'
+    world.aggregates.put_item(Item={'pk': f'WS#{WS}#JOB#erasure', 'sk': job_id, 'job_id': job_id, 'field': 'author',
+                                    'status': 'running', REKEY_KEY_FIELD: RUNNING_SECRET})
+    job = world.aggregates.get_item(Key={'pk': f'WS#{WS}#JOB#erasure', 'sk': job_id})['Item']
+    assert runs.take_rekey_key(world.aggregates, SCOPE, job, CREATED) == RUNNING_SECRET
+    rekey_row = world.aggregates.get_item(Key={'pk': f'WS#{WS}#JOB#erasure', 'sk': f'{runs.REKEY_ROW_PREFIX}{job_id}'})
+    assert rekey_row['Item'][REKEY_KEY_FIELD] == RUNNING_SECRET
+
+    [result] = _run(world, queue(world))
+
+    assert result['status'] == 'completed'
+    files = _unzip(world)
+    erasures = _jsonl(files, 'erasure_jobs')
+    assert [row['sk'] for row in erasures] == ['er_0123456789ab', job_id]
+    assert REKEY_KEY_FIELD not in erasures[1]
+    assert erasures[1][runs.REKEY_TAKEN] is True
+    for name, body in files.items():
+        assert RUNNING_SECRET.encode() not in body, name
+        assert runs.REKEY_ROW_PREFIX.encode() not in body, name
+
+
 #: The workspace's pin forms, in sort order: three pins, none, one; and a hand-made id only shaped like one's start.
 PIN_FORMS: Final = ('pf_00000000000000a1', 'pf_00000000000000a5', 'pf_00000000000000b2', 'pf_hand_made')
 #: A reply as the export writes it: the AI's, with its kind, model metadata and approver.

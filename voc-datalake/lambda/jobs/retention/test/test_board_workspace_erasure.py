@@ -96,7 +96,7 @@ def fixed_secret(monkeypatch):
     monkeypatch.setattr(runs, 'secrets', SimpleNamespace(token_bytes=lambda n: FIXED_SECRET[:n]))
 
 
-def _job_secret(aws: dict[str, Any]) -> bytes:  # noqa: ARG001 - kept for the callers' reading
+def _job_secret() -> bytes:
     """The secret the job's first claim set (``FIXED_SECRET``: a completed job's row no longer holds it)."""
     return FIXED_SECRET
 
@@ -120,7 +120,7 @@ def test_one_job_rekeys_every_places_support_of_the_request_to_one_key(aws, work
 
     _erase(aws, worker_context)
 
-    expected = _keyed(_job_secret(aws), old[None])
+    expected = _keyed(_job_secret(), old[None])
     rekeyed = {place: _supports(table, place) for place in (None, here)}
     assert [[row['support_id'] for row in rows] for rows in rekeyed.values()] == [[expected], [expected]]
     for place, rows in rekeyed.items():
@@ -223,7 +223,7 @@ def test_two_supports_of_one_address_on_one_request_get_two_keys(aws, worker_con
     result = _erase(aws, worker_context)
 
     assert result['status'] == 'completed'
-    secret = _job_secret(aws)
+    secret = _job_secret()
     ids = sorted(row['support_id'] for row in _supports(table, None))
     assert ids == sorted([_keyed(secret, derived), _keyed(secret, legacy)])
     assert len(set(ids)) == 2

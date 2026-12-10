@@ -18,6 +18,43 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.547.00] - 2026-12-10
+
+The boards' and the erasure's carry follow-ups (on 7.535.00 and 7.536.00): **the test of the routes a public board page
+may read now reads more of the ways to opt in, and the export's exclusion of a running erasure's secret has a test of
+its own.** Tests only; no production code changes.
+
+### Changed
+
+- **The public-read opt-in test reads more** (lambda/api/test/test_feature_boards_public_workspace.py):
+  - It used to read only four named route modules, and only `_scope(...)` calls. Now it reads every production module
+    that names shared/feature_boards_access.py, and every module naming one of those that passes `public_read` (today
+    engagement_handler.py). So a new route module is read without anyone adding it.
+  - A call opts in when it passes `public_read` anything but the literal `False`, whatever it calls: a direct
+    `scope_in(..., public_read=True)` and a variable count, and an explicit `public_read=False` does not. A `**`
+    mapping handed to `scope_in` or a `_scope` counts too.
+  - A function that is no route opts nothing in only when it hands on its own keyword-only `public_read` parameter,
+    and that parameter defaults to nothing or `False`: the modules' `_scope` and `scope_in` itself. A positional one
+    counts, since a bare `_helper(True)` shows no keyword, and so does another parameter handed on as `public_read`
+    (`public_read=write`). Any other opt-in outside a
+    route fails the test by name: a helper or a nested function by its own, and a call at module or class level (a
+    `partial`) as `<module>`.
+  - The reader has its own tests, one for each of these cases. On the reader as it was before this release, which
+    saw only `_scope` calls, named no place outside a route and read nested functions as their route's, every case
+    it could not see goes red: a direct `scope_in` opt-in, one through an attribute, an explicit `False` counted, a
+    nested function's opt-in given to its route, a `**` mapping, and every opt-in outside a route.
+  - Not read: a module two imports away from the access module, a parameter rebound before it is handed on, a `**`
+    mapping handed to a scope function under another name (an alias, a `partial`), a decorator's own keywords, and a
+    parameter's default value.
+- **The export holds no running erasure's re-key secret** (lambda/jobs/workspace_export/test/test_handler.py, a new
+  test):
+  - The test takes the secret through jobs/retention/runs.py `take_rekey_key`, as the job does. That writes the
+    erasure's `REKEY#<erasure_id>` row beside its jobs, seeded from the job row's own `rekey_key`.
+  - It then checks that neither the `REKEY#` row nor the secret is in any exported file. The running job is exported
+    without its `rekey_key`, and with the flag saying it took one.
+- **`_job_secret` loses its unused argument** (lambda/jobs/retention/test/test_board_workspace_erasure.py), and with it
+  the `noqa`.
+
 ## [7.546.00] - 2026-12-10
 
 3h-M3, 7.539.00's carry nits: the saved review link rows' erasure reads the mark strictly, and its place among the

@@ -12,7 +12,9 @@ so the header is refused for it, as it is with ``X-Workspace-Id`` beside it. The
 """
 from __future__ import annotations
 
+import ast
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import boto3
@@ -252,31 +254,166 @@ def test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there(call, mo
     assert call('GET', '/feature-requests/boards', headers={})[0] == 200
 
 
+#: The verbs a route decorator of the resolver names (``@app.get('/…')``).
+_ROUTE_VERBS = frozenset({'get', 'post', 'put', 'delete', 'patch', 'route'})
+_Function = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+def _own_calls(body: list[ast.stmt]) -> Iterator[ast.Call]:
+    """The calls in ``body`` (a function's, or a module's with its classes'), never in a function defined inside it
+    (that one is judged itself)."""
+    stack: list[ast.AST] = [*body]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, _Function):
+            continue
+        if isinstance(node, ast.Call):
+            yield node
+        stack.extend(ast.iter_child_nodes(node))
+
+
+def _routes_of(function: _Function) -> list[tuple[str, str]]:
+    return [(decorator.func.attr, ast.literal_eval(decorator.args[0])) for decorator in function.decorator_list
+            if isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)
+            and decorator.func.attr in _ROUTE_VERBS and decorator.args]
+
+
+def _closed_parameters(function: _Function) -> set[str]:
+    """``{'public_read'}`` when ``function`` has a keyword-only ``public_read`` defaulting to nothing or to the literal
+    ``False``, else nothing: handing that one on opts nothing in unless the caller names it. Never another parameter
+    (``public_read=write`` opts in every write), a ``public_read=True`` default (it opts in every call naming none),
+    or a positional one (a bare ``_helper(True)`` shows no keyword)."""
+    args = function.args
+    return {arg.arg for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True)
+            if arg.arg == 'public_read'
+            and (default is None or (isinstance(default, ast.Constant) and default.value is False))}
+
+
+#: The functions that take ``public_read``: a ``**`` mapping handed to one of them may hold it.
+_SCOPE_FUNCTIONS = frozenset({'scope_in', '_scope', '_page_scope'})
+
+
+def _called(call: ast.Call) -> str:
+    return call.func.id if isinstance(call.func, ast.Name) else call.func.attr if isinstance(
+        call.func, ast.Attribute) else ''
+
+
+def _opts_in(call: ast.Call, handed_on: set[str]) -> bool:
+    """A call that opts in: it passes ``public_read`` anything but the literal ``False`` or a parameter in
+    ``handed_on``, or hands a scope function a ``**`` mapping (which may hold it)."""
+    for keyword in call.keywords:
+        if keyword.arg is None and _called(call) in _SCOPE_FUNCTIONS:
+            return True
+        value = keyword.value
+        if keyword.arg == 'public_read' and not ((isinstance(value, ast.Constant) and value.value is False)
+                                                 or (isinstance(value, ast.Name) and value.id in handed_on)):
+            return True
+    return False
+
+
+def _public_read_opt_ins(source: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """``(the routes that opt in, the places that opt in but are no route)`` of a module's ``source``. A call opts in
+    when it passes ``public_read`` anything but the literal ``False`` (``_scope(public_read=True)``, a direct
+    ``scope_in(…, public_read=True)``, a variable) or a ``**`` mapping, whatever it calls. A function that is no route
+    and only hands on its own ``public_read`` parameter, defaulting to nothing or ``False`` (the modules' ``_scope``,
+    ``scope_in`` itself), opts nothing in; any other opt-in outside a route is named (a function by its name, a module
+    or class level call, a ``partial`` say, as ``<module>``), so a helper a route calls cannot carry one past this
+    test."""
+    tree = ast.parse(source)
+    routes: list[tuple[str, str]] = []
+    strays = ['<module>'] if any(_opts_in(call, set()) for call in _own_calls(tree.body)) else []
+    for function in ast.walk(tree):
+        if not isinstance(function, _Function):
+            continue
+        here = _routes_of(function)
+        handed_on = set() if here else _closed_parameters(function)
+        if any(_opts_in(call, handed_on) for call in _own_calls(function.body)):
+            if here:
+                routes += here
+            else:
+                strays.append(function.name)
+    return routes, strays
+
+
+def _board_modules() -> list[Path]:
+    """Every production module that can reach a board scope: shared/feature_boards_access.py, each module naming it
+    (the four route modules today; a new one tomorrow), and each module naming one of those that passes
+    ``public_read`` (one that takes a route module's ``_scope``). A module naming the access module only in prose
+    (shared/request_workspace.py, imported everywhere) passes none, so its importers are not read."""
+    lambda_root = Path(__file__).resolve().parents[2]
+    sources = {path: path.read_text(encoding='utf-8') for path in sorted(lambda_root.rglob('*.py'))
+               if 'test' not in path.relative_to(lambda_root).parts[:-1] and not path.name.startswith('test_')}
+    first = {path for path, text in sources.items()
+             if path.name == 'feature_boards_access.py' or 'feature_boards_access' in text}
+    stems = {path.stem for path in first if 'public_read=' in sources[path]}
+    return sorted(first | {path for path, text in sources.items() if any(stem in text for stem in stems)})
+
+
 def test_the_six_board_reads_are_the_routes_that_opt_in():
     """The routes that say they are a public read are exactly the six board reads (the listing, a board, the requests,
-    one request, the search, the insights), each a GET; no write passes ``public_read``."""
-    import ast
-    import importlib
-    import inspect
-
-    opted = {}
-    for name in ('feature_boards_routes', 'feature_requests_routes', 'feature_requests_insights_routes',
-                 'feature_requests_search_routes'):
-        module = importlib.import_module(f'shared.{name}')
-        tree = ast.parse(inspect.getsource(module))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.FunctionDef):
-                continue
-            calls = [call for call in ast.walk(node) if isinstance(call, ast.Call)
-                     and getattr(call.func, 'id', '') == '_scope'
-                     and any(keyword.arg == 'public_read' for keyword in call.keywords)]
-            if calls:
-                routes = [(decorator.func.attr, ast.literal_eval(decorator.args[0]))
-                          for decorator in node.decorator_list
-                          if isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)
-                          and decorator.func.attr in {'get', 'post', 'put', 'delete', 'patch', 'route'}]
-                opted[node.name] = routes
-    assert sorted(route for routes in opted.values() for route in routes) == sorted([
+    one request, the search, the insights), each a GET, in every module that can reach a board scope; no write and no
+    helper opts in."""
+    routes: list[tuple[str, str]] = []
+    strays: dict[str, list[str]] = {}
+    modules = _board_modules()
+    for path in modules:
+        found, stray = _public_read_opt_ins(path.read_text(encoding='utf-8'))
+        routes += found
+        if stray:
+            strays[path.name] = stray
+    assert {path.name for path in modules} >= {
+        'feature_boards_access.py', 'feature_boards_routes.py', 'feature_requests_routes.py',
+        'feature_requests_insights_routes.py', 'feature_requests_search_routes.py'}
+    assert strays == {}
+    assert sorted(routes) == sorted([
         ('get', '/feature-requests/boards'), ('get', '/feature-requests/boards/<board_ref>'),
         ('get', '/feature-requests'), ('get', '/feature-requests/<request_id>'),
         ('get', '/feature-requests/search'), ('get', '/feature-requests/insights')])
+
+
+_PASS_ON = '''
+def _scope(*, write=False, public_read=False):
+    return scope_in(event, context, public_read=public_read)
+'''
+_OPEN_DEFAULT = '''
+def _public(*, public_read=True):
+    return scope_in(event, context, public_read=public_read)
+'''
+_NESTED = '''
+@app.get('/a')
+def a():
+    def inner():
+        return _scope(public_read=True)
+    return inner()
+'''
+_CLASS_LEVEL = '''
+class Pages:
+    read = staticmethod(partial(scope_in, public_read=True))
+'''
+
+
+@pytest.mark.parametrize(('source', 'routes', 'strays'), [
+    ("@app.get('/a')\ndef a():\n    return _scope(public_read=True)\n", [('get', '/a')], []),
+    ("@app.get('/a')\ndef a():\n    return scope_in(event, context, public_read=True)\n", [('get', '/a')], []),
+    ("@app.post('/a')\ndef a():\n    return board.scope_in(event, context, public_read=flag)\n", [('post', '/a')], []),
+    ("@app.get('/a')\ndef a(public_read):\n    return _scope(public_read=public_read)\n", [('get', '/a')], []),
+    ("@app.get('/a')\ndef a():\n    return _scope(public_read=False)\n", [], []),
+    ("@app.get('/a')\ndef a():\n    return _scope(write=True)\n", [], []),
+    (_PASS_ON, [], []),
+    ("def _helper():\n    return scope_in(event, context, public_read=True)\n", [], ['_helper']),
+    (_NESTED, [], ['inner']),
+    (_OPEN_DEFAULT, [], ['_public']),
+    ('def _h(public_read=False):\n    return scope_in(event, context, public_read=public_read)\n', [], ['_h']),
+    ('def _scope(*, write=False):\n    return scope_in(event, context, public_read=write)\n', [], ['_scope']),
+    ('_public = partial(scope_in, public_read=True)\n', [], ['<module>']),
+    (_CLASS_LEVEL, [], ['<module>']),
+    ("@app.get('/a')\ndef a():\n    return _scope(**options)\n", [('get', '/a')], []),
+    ('def _helper(options):\n    return scope_in(event, context, **options)\n', [], ['_helper']),
+    ('def _helper(options):\n    return describe(**options)\n', [], []),
+], ids=['through-_scope', 'scope_in-direct', 'a-variable-on-a-write', 'a-route-passing-its-own-parameter',
+        'an-explicit-false', 'no-keyword', 'the-pass-on-helper', 'a-helper', 'a-nested-function',
+        'a-pass-on-defaulting-to-true', 'a-positional-pass-on', 'another-parameter-handed-on',
+        'a-module-level-partial', 'a-class-level-partial', 'a-route-unpacking-a-mapping',
+        'a-helper-unpacking-into-scope_in', 'unpacking-into-another-function'])
+def test_the_opt_in_reader_sees_every_way_to_opt_in(source, routes, strays):
+    assert _public_read_opt_ins(source) == (routes, strays)

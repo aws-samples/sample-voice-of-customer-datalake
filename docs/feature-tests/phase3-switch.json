@@ -155791,6 +155791,51 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.547.00",
+      "aliases": [
+        "7.547.0"
+      ],
+      "title": "The boards' and the erasure's carry follow-ups (on 7.535.00 and 7.536.00): the test of the routes a public board page may read now reads more of the ways to opt in, and the export's ex…",
+      "source": {
+        "changelog": "7.547.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_six_board_reads_are_the_routes_that_opt_in",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "400ea454b19bd886a65a6d840b28f9c3dd6af0628805b465fbca0816058ce293",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_running_erasures_secret_is_never_exported_from_its_rekey_row_or_its_job_row",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "864d82784a5d66ae0f1366288943c70925ff801d1a5ec3755f478304ae65de79",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Tests only: the release changes no production code, route, page or flow (a static reader of the board routes' opt-in, an export test, a test helper's argument), so there is no user flow for an end-to-end test to drive",
+        "proposed_by": "voc-mp-g",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }
