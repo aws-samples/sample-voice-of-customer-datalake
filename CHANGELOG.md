@@ -18,6 +18,31 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.548.00] - 2026-12-10
+
+7.544.00's follow-up (its review's F1).
+
+### Fixed
+
+- **A restart switching between an unlimited erasure by email and one limited to the boards keyed apart.** Both re-key
+  the boards' +1s (`jobs/retention/boards.py` `applies`), but the restart's lookup (`api/settings_handler.py`
+  `_continued_erasure`) read them as two erasures, so a restart from one to the other got a new erasure id, a new
+  secret, and could key a +1's copies apart (M3 refused by name). Now an erasure by email limited to the boards' own
+  source (`feature_requests`) reads as unlimited there (`_restart_source`), so the restart keeps the failed job's id
+  and its secret. Every other source, and every other field, stays an erasure of its own.
+
+### Tests
+
+- `lambda/api/test/test_erasure_stable_id_boards.py`, new (3): a restart from an unlimited erasure by email to one
+  limited to the boards keeps the id, and the reverse (red on b1c802826); an erasure by author limited to the boards is
+  another erasure (it pins what held).
+
+### Tenet check
+
+- **D5** advanced: a restart de-identifies a +1 alike whichever of the two it is. **D4**, **6** untouched (no grant,
+  no record). **S/Scale:** no read added. **What it is not:** no change to which erasures re-key or to the secret's
+  lifetime.
+
 ## [7.547.00] - 2026-12-10
 
 The boards' and the erasure's carry follow-ups (on 7.535.00 and 7.536.00): **the test of the routes a public board page

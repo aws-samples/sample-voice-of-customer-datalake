@@ -116,6 +116,7 @@ from shared.exceptions import (
     ServiceUnavailableError,
     ValidationError,
 )
+from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.ingest_tables import table_view
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
@@ -2840,15 +2841,23 @@ def erasure_job_view(item: dict) -> dict:
     return view
 
 
+def _restart_source(field: object, source: object) -> str | None:
+    """(7.548.00) The source as a restart's lookup reads it: none, or the one named; an erasure by email limited to the
+    boards' own source (``feature_requests``) reads as unlimited, since both re-key the boards' +1s
+    (jobs/retention/boards.py ``applies``) and so must share their secret."""
+    named = source if isinstance(source, str) and source else None
+    return None if field == 'email' and named == FEATURE_REQUESTS_SOURCE else named
+
+
 def _continued_erasure(request: ErasureRequest, value_hash: str, context: WorkspaceContext | None) -> str | None:
     """(7.538.00) The erasure a restart continues: when the newest job of the same erasure (value hash, field and
-    source) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
+    source, ``_restart_source``'s) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
     None otherwise (none of the newest ``MAX_LISTED_ERASURE_JOBS``, or one completed, queued or running), so the new
     job is an erasure of its own. The list's one Query of the scope's own partition (shared/erasure_scope.py
     ``listed_jobs``)."""
+    asked = (value_hash, request.field, _restart_source(request.field, request.source))
     for job in listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS):
-        if (job.get('value_hash'), job.get('field'), job.get('source') or None) != (
-                value_hash, request.field, request.source or None):
+        if (job.get('value_hash'), job.get('field'), _restart_source(job.get('field'), job.get('source'))) != asked:
             continue
         if job.get('status') != 'failed':
             return None

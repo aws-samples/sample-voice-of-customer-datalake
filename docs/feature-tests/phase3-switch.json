@@ -155836,6 +155836,40 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.548.00",
+      "aliases": [
+        "7.548.0"
+      ],
+      "title": "7.544.00's follow-up (its review's F1).",
+      "source": {
+        "changelog": "7.548.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id_boards.py::test_a_restart_between_unlimited_and_the_boards_keeps_the_id[unlimited failed, boards asked]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2b0d4a8032a78c0a768bc05d016024cae7cd3a5d520b1fea95273237c8ec22e",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "A restart's erasure id is chosen inside POST /settings/erasure from the job rows: the Settings erasure form and its answer are unchanged (the id was already in the job view). Held by the registered route test on moto tables.",
+        "proposed_by": "voc-mp-i/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
