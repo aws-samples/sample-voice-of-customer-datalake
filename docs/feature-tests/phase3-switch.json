@@ -148207,6 +148207,401 @@
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "b00a9ee685589fdf05ad165fd31be13e3a74c596"
       }
+    },
+    {
+      "id": "7.537.00",
+      "aliases": [
+        "7.537.0"
+      ],
+      "title": "3h-M4, the hold's rollback: the way back from a cut-over whose mark stands but whose writes never opened (an operator's script).",
+      "source": {
+        "changelog": "7.537.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_the_undo_puts_back_every_row_the_routes_changed",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_dry_run_checks_every_route_and_writes_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_rerun_after_an_undo_finds_nothing_to_undo",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_row_its_route_never_recorded_refuses_before_any_write",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_route_the_cut_over_stopped_inside_is_undone_as_far_as_it_went",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_saved_link_gone_refuses_before_any_write",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_an_address_erased_from_defaults_copy_is_never_written_back[done]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_copy_changed_with_no_erasures_record_refuses_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_an_erasure_meanwhile_refuses_the_put_back_and_writes_no_address",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_session_naming_another_project_than_its_pointer_refuses_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_copy_gone_refuses_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_an_erasure_record_of_another_link_does_not_count",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_token_minted_in_another_workspace_is_never_touched",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_lost_hold_stops_the_undo_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be4c82f27cfbdc6903e22f2a4308c980c2e3d84ce01ac79f4ef03dd3d4bba5db",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rollback_undoes_unmarks_drops_waits_lifts_and_deletes_the_alarm_in_that_order",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_freeze_is_lifted_only_after_the_wait",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_dry_run_checks_the_undo_and_writes_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_hold_past_its_end_is_rolled_back",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_run_that_stopped_after_its_mark_with_no_hold_is_rolled_back_too",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_no_mark_and_no_finished_unmark_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_mark_naming_another_workspace_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_mark_m3_did_not_write_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_no_freeze_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_freeze_m3_did_not_write_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_begun_step_7_is_refused_forward_only",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_comparison_that_is_not_ready_undoes_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_undo_that_stops_leaves_the_mark",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_unmark_refused_drops_nothing_and_lifts_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_saved_links_left_keep_the_freeze",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_hold_lost_during_the_wait_keeps_the_freeze",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_unknown_timeout_keeps_the_freeze",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_rerun_after_the_unmark_finishes_the_tail_alone",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_alarm_left_by_an_aws_error_is_said",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_command_line_refuses_the_apply_before_any_read",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_named_and_writes_nothing[another-mark]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M4's rollback is an operator's command (scripts/workspaces/migrate_rollback.py rollback and migration_unroute.py), refused with --apply until M3-3b's comparison lands; no page, route or user flow reaches it. Its unit tests run the undo and the unmark against moto's tables with the real routes applied first.",
+        "proposed_by": "voc-mp-j/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

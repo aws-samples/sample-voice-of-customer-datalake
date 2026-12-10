@@ -18,6 +18,76 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.537.00] - 2026-12-10
+
+3h-M4, the hold's rollback: the way back from a cut-over whose mark stands but whose writes never opened (an
+operator's script). `rollback --apply` stays refused from the command line until M3-3b's comparison lands; the dry
+run runs now. Nothing changes for anyone until an operator rolls back.
+
+### Added
+
+- **scripts/workspaces/migrate_rollback.py (`rollback`).**
+  - **The checks,** by the dry run and again under the lock:
+    - a mark M3 wrote, naming the guard's default;
+    - M3's freeze;
+    - step 7 not begun (`opening_begun`: forward only).
+    It takes a held run past its hold's end, and a run that stopped after its mark with no hold recorded.
+  - **Applied, under its own hold of the migration lock:**
+    1. the comparison (injected: M3-3b's digests);
+    2. step 5's routes undone;
+    3. the mark cleared and default's `META` moved back from `active` to `migrating`, in one transaction conditional
+       on the freeze row and the run's live hold (`unmark_items`);
+    4. the review links' saved rows dropped;
+    5. the wait (the freeze's own);
+    6. the freeze lifted;
+    7. the hold's alarm deleted (7.534.00's `delete_hold_schedule`).
+  - Each stop keeps the freeze. A rerun after the unmark finishes the tail alone.
+- **scripts/workspaces/migration_unroute.py:** the routes undone.
+  - Every row naming default is checked against its route's serving record first (`serving_row_not_recorded`), then
+    undone, each write conditional on the row still naming default. A route a cut-over stopped inside, or never
+    reached, is undone as far as its pages' records go (each page's record is put even when it stops).
+  - The tokens lose `workspace`. The voice sessions lose `workspace_id`; left, they would point at a workspace nobody
+    can enter, and default's discard would release the deployment's live sessions. The forms' lookups are deleted.
+  - The review links are put back from the saved rows.
+  - The deleted projects' marks and the plugin rows are left.
+- **No erased address is written back.** Through the hold an erasure by email reaches default's copy of a link, not
+  the saved row. A saved row whose audience, names or `revoked` differ from the copy's takes the copy's, but only
+  with an erasure's own record of de-identifying that copy (its attempt or its `#done` outcome). A difference without
+  one refuses (`link_copy_changed`), as does a copy gone (`link_copy_missing`).
+  - An erasure of one workspace takes no migration lock, so it may change the copy while the rollback runs. Each link
+    therefore goes back in one transaction that also checks the copy's fields as read. If they moved, it refuses
+    (`link_changed`), and the rerun takes the copy's new fields.
+
+### Tests
+
+- `shared/test/test_migration_routes_unroute.py` (new, 15, moto, the real routes applied first):
+  - every changed row put back;
+  - a dry run writes nothing, and a rerun finds nothing;
+  - an unrecorded row refuses before any write; a route stopped partway is undone as far as it went;
+  - a saved link gone, a copy gone, and a session naming another project each refuse;
+  - an erased address kept out (with the outcome, and with the attempt alone);
+  - an erasure meanwhile refuses the put-back, and the rerun keeps the address out;
+  - a changed copy with no record refused, another link's record not counted;
+  - another workspace's token untouched;
+  - a lost hold stops the undo.
+- `shared/test/test_migrate_rollback.py` (new, 26):
+  - the order, and that the freeze is lifted only after the wait;
+  - the dry run;
+  - past the hold's end, and with no hold;
+  - each refusal, and each stop keeping the freeze;
+  - the tail rerun, and the alarm left;
+  - the command line's refusal;
+  - the unmark transaction against moto: its write and its four refusals.
+
+**Named, not fixed:**
+- The comparison is M3-3b's, not built, so `--apply` is refused.
+- The run record keeps the cut-over's fields only (its outcome, reason and default), not the undo's counts.
+- A token whose `workspace` was stored null comes back absent, which reads the same.
+
+**What it is not:** no rollback after writes open (forward only); no change to the cut-over's own steps.
+
+Tenets touched: D1, D4, D5 (TENETS.md).
+
 ## [7.536.00] - 2026-12-10
 
 The feedback boards' follow-ups from 7.514.00 to 7.520.00's reviews (on 7.520.00): **a workspace's public board page

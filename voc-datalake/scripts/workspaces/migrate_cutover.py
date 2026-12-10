@@ -281,9 +281,10 @@ def freeze_row_for(holder: str, at: datetime, *, release: str, operator: str) ->
     return {**FREEZE_KEY, 'holder': holder, 'frozen_at': at.isoformat(), 'release': release, 'operator': operator}
 
 
-def _wait_frozen(store: Store, holder: str, seconds: int) -> bool:
+def wait_frozen(store: Store, holder: str, seconds: int) -> bool:
     """Sleep ``seconds`` in parts of at most ``RENEW_SECONDS``, renewing the lock after each: False when a renewal
-    finds the hold lost."""
+    finds the hold lost. The freeze's wait, and M4's rollback's before it lifts the freeze
+    (scripts/workspaces/migrate_rollback.py)."""
     left = seconds
     while left > 0:
         part = min(RENEW_SECONDS, left)
@@ -426,7 +427,7 @@ def freeze_held(store: Store, dry_run: Callable[[str | None], Mapping[str, Any]]
             return report(m1.REFUSED, reason=FREEZE_FOREIGN, **shown)
         frozen = row
     held = {**shown, 'freeze_holder': frozen['holder'], 'frozen_at': frozen.get('frozen_at')}
-    if not _wait_frozen(store, holder, wait):
+    if not wait_frozen(store, holder, wait):
         return report(m1.REFUSED, reason=LOCK_LOST, **held)
     under = dry_run(holder)
     under_freeze = {'status': under.get('status'), 'refused': m2.failed_checks(under)}

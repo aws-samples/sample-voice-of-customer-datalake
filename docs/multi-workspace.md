@@ -3702,6 +3702,30 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   before it lifts the freeze; a drop that stops leaves the rest for a rerun, default's hard delete of its control
   rows the backstop), waits as M3 does and lifts the deployment's freeze; default goes back to `migrating`, its copy
   kept for a later M3.
+  **Built (7.537.00), and where it departs from the above:** `scripts/workspaces/migrate_rollback.py` (`rollback`,
+  its own command) and `scripts/workspaces/migration_unroute.py` (the routes undone).
+  - It takes any mark M3 wrote whose step 7 has not begun: a held run's, past its hold's end too, and a run that
+    stopped after its mark with no hold recorded. A begun step 7 is refused (`opening_begun`): forward only.
+  - The comparison is injected (M3-3b's digests, not built), so `--apply` is refused from the command line
+    (`compare_not_built`) until it lands. The dry run checks and runs the undo's check pass.
+  - The routes: every row naming default is checked against its route's record first, then undone, each write
+    conditional on the row still naming default. That covers the tokens' `workspace`, the voice sessions'
+    `workspace_id` (not in the list above; left, it would point a live session at a workspace nobody can enter, and
+    default's discard would release the deployment's live session) and the forms' lookups. The review links are put back from the saved rows. The deleted projects' marks (default's own
+    registry, true) and the plugin rows are left. There is no "old webhook address" route to remove: the plugins
+    route writes no row.
+  - **No erased address is written back** (2026-12-10): through the hold an erasure by email reaches default's copy
+    of a link, not the saved row. A saved row whose erasure-judged fields differ from the copy's takes the copy's,
+    only with an erasure's own record of that copy (its attempt or its outcome); a difference without one refuses
+    (`link_copy_changed`). An erasure of one workspace takes no migration lock, so each link goes back in one
+    transaction that also checks the copy's fields as read (`link_changed` when they moved; the rerun takes them).
+  - The mark is cleared and default's `META` moved back from `active` to `migrating` in one transaction (the mark's
+    write moved it), conditional on the freeze row and the run's live hold. A rollback that stops after it is
+    finished by its rerun (no mark, M3's freeze, default `migrating`): the saved links dropped, the wait, the lift.
+  - Not done: the "refuses while any erasure or retention job runs" above. It holds the migration lock, so none runs
+    beside it. And since the hold (7.533.00) an erasure past the hold's end may have run, which the link rule above
+    accounts for.
+  - It leaves the routes' serving records; a later cut-over's routes write them again.
 - **No rollback after writes open.** Once step 7 opens writes the migration is forward-only: a problem found then
   is fixed forward in default, by a reviewed change, never by writing the deployment's rows back (M3's record of the
   link rows is deleted as writes open, step 5). A rollback after writes open is not designed (a
