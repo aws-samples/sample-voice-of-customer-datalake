@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_resume_whose_step_7_began_is_taken_past_the_holds_end
-digest: bbb28cadcb61b4d28b4c3e9a902dcc7ccf5f1a91adf73b37e9267a620ba1f1da
+digest: 912b929619930fb0539b6c1dc9d6f86e0335a40f9ea4d4ea93f1ddca3d94729e
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -28,18 +28,18 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `if isinstance(frozen.get(OPENING_BEGUN_AT), str):` became `if False:  # voc-eval3 break`. In my scratch tree at train 39's freeze (b00a9ee68) with voc-lead's landing fix staged (tree 529f652d), overlaid and checked byte for byte; restored and checked after.
+A resume whose step 7 began is no longer taken past the hold's end: it is refused like any other.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -873,7 +873,7 @@
+@@ -874,7 +874,7 @@
  def _hold_checks(frozen: Mapping[str, Any], shown: dict[str, Any], now: Callable[[], datetime]) -> dict[str, Any]:
      """``_resume_checks``' hold: a begun step 7 taken whatever the hold's end; else a readable end still ahead."""
      until = frozen.get(HOLD_UNTIL)
 -    if isinstance(frozen.get(OPENING_BEGUN_AT), str):
-+    if False:  # voc-eval3 break
++    if False:  # voc-eval break
          # step 7 began (round 1's S-2): forward-only, so it is resumed whatever the hold's end, never stranded
          return {**shown, HOLD_UNTIL: until, 'opening_begun': True}
      if not isinstance(until, str):
@@ -47,62 +47,43 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_________ test_a_resume_whose_step_7_began_is_taken_past_the_holds_end _________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_hold_report.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py:78: in test_a_resume_whose_step_7_began_is_taken_past_the_holds_end
-    assert (report['status'], report['outcome'], report['opening_begun']) == ('ready', 'resumed', True)
-                              ^^^^^^^^^^^^^^^^^
-E   KeyError: 'outcome'
-
+E   AssertionError: assert ('refused', None, None) == ('ready', 'resumed', True)
+E     
+E     At index 0 diff: 'refused' != 'ready'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_resume_whose_step_7_began_is_taken_past_the_holds_end
-========================= 1 failed, 27 passed in 0.83s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-
-============================== 1 passed in 0.41s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 Round 1's S-2: open_writes is forward-only, so a resume that stopped after it is never stranded. Real path: M3's hold and resume (scripts/workspaces/migrate_cutover.py, migrate_opening.py), the freeze row's hold reader (shared/migration_freeze.py) and voc-retention's take (jobs/retention/migration_hold.py) over moto's tables, or over the test's recording stores where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-e's 401f94716, voc-lead.md 04:0x), its breaks run again here on the freeze.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.533.00, for its own evaluator, voc-eval3, whose session was not on this train: a later carry edited this test's chain, and voc-lead's shape fix (the tuple's report.get('outcome') and report.get('opening_begun'), unstaged over the freeze) moved its digest; with it the earlier verdict's own Break (the begun step 7 no longer taken past the hold's end) fails at the test's assertion, not a KeyError. The Red and Green above are this run's. The Item and Reasons are the earlier verdict's, which still hold.

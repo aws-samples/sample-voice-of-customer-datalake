@@ -1,12 +1,12 @@
 ---
 item: 7.534.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_the_metric_has_its_own_alarm_by_the_workers_service
-digest: 2cc368696a8f3d00eba5ea44d1ac4d7fcb5761b13dba94f1253ebb637e5d620b
+digest: 7d3cbeaab0e72e5adf3addb47d80d5ae9537ae466876aba53c38034fc9f67fec
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -47,64 +47,43 @@ diff --git a/voc-datalake/lambda/shared/ops_alerts.py b/voc-datalake/lambda/shar
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-___________ test_the_metric_has_its_own_alarm_by_the_workers_service ___________
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py F   [100%]
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py:118: in test_the_metric_has_its_own_alarm_by_the_workers_service
-    assert (alarm['Namespace'], alarm['MetricName'], alarm['Dimensions']) == (
 E   AssertionError: assert ('VoC', 'Migr...: 'another'}]) == ('VoC', 'Migr...-retention'}])
 E     
 E     At index 2 diff: [{'Name': 'service', 'Value': 'another'}] != [{'Name': 'service', 'Value': 'voc-retention'}]
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_the_metric_has_its_own_alarm_by_the_workers_service
-========================= 1 failed, 10 passed in 1.02s =========================
+========================= 1 failed, 1 warning in 0.15s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `ops_alerts.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-
-============================== 1 passed in 0.09s ===============================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-
-============================== 1 passed in 0.10s ===============================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-
-============================== 1 passed in 0.09s ===============================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_the_metric_has_its_own_alarm_by_the_workers_service`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the freeze (no pre-judge).
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.534.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

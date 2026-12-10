@@ -1,12 +1,12 @@
 ---
 item: 7.486.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_an_import_runs_summary_expires_with_its_detail
-digest: f5490b387e45475c06c8b1333e0d824b82579af10fd30a973deb53b4be8fde57
+digest: ea7e7aebacc598af89b108193f9f1a18d2e9f6c4d2d71ed1789e5349bcfc0ab3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ A detail copy already expired with its summary on the same page is not skipped, 
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3722,7 +3722,7 @@
+@@ -3822,7 +3822,7 @@
      waiting = 0
      for copy in items:
          family = gone_family(table, copy)
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:367: in test_an_import_runs_summary_expires_with_its_detail
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:377: in test_an_import_runs_summary_expires_with_its_detail
 E   AssertionError: assert ('ready', {'import_runs': 3}) == ('ready', {'import_runs': 2})
 E     
 E     At index 1 diff: {'import_runs': 3} != {'import_runs': 2}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_an_import_runs_summary_expires_with_its_detail
-========================= 1 failed, 1 warning in 1.21s =========================
+========================= 1 failed, 1 warning in 1.04s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.17s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.32s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ The summary is how default's hard delete and export find the detail: both go, th
 - **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.486.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.486.00: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer applies to the code as it is now (break text found 0 times). The Break is that rule broken the same way at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.486.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.486.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

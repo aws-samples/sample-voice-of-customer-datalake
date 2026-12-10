@@ -1,12 +1,12 @@
 ---
 item: 7.486.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count
-digest: f5490b387e45475c06c8b1333e0d824b82579af10fd30a973deb53b4be8fde57
+digest: ea7e7aebacc598af89b108193f9f1a18d2e9f6c4d2d71ed1789e5349bcfc0ab3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -34,13 +34,13 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `noted()  # at once: a sto
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3739,7 +3739,7 @@
+@@ -3843,7 +3843,7 @@
          if isinstance(detail, tuple):  # expired with its summary: counted once, never again on this page
              taken.add(detail)
              counts[f'{family}#{EXPIRED}'] = counts.get(f'{family}#{EXPIRED}', 0) + 1
 -            noted()  # at once: a stop before the summary's delete keeps the detail's count
 +            pass  # voc-eval3 break
-         expired = GONE_POLICY[family] == GONE_EXPIRE
+         expired = GONE_POLICY[family] == GONE_EXPIRE if expiry is None else expiry
          _delete_gone_copy(store, ws, table, family, copy, run, expired=expired)
          outcome = f"{family}#{EXPIRED if expired else DELETED}"
 ```
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:417: in test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:427: in test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count
 E   AssertionError: assert ('error', {'import_runs': 1}) == ('error', {'import_runs': 2})
 E     
 E     At index 1 diff: {'import_runs': 1} != {'import_runs': 2}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count
-========================= 1 failed, 1 warning in 1.19s =========================
+========================= 1 failed, 1 warning in 1.04s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.16s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.14s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.14s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ The detail's expiry is noted at once: a fault on the summary's delete, then the 
 - **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.486.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.486.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.486.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.486.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

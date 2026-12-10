@@ -1,12 +1,12 @@
 ---
 item: 7.338.00
 test: voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py::test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records
-digest: 1c2cf8a7f8d6d3fbb4301917095b0e4232dbddd173e5e4b3941a421f2e2f19c0
+digest: 54e8e404d607df0c5546bc2429898d76b5acfae181761f6641acdb9895a08a44
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ diff --git a/voc-datalake/lambda/shared/source_profiles.py b/voc-datalake/lambda
  RECORD_SOURCE_IDS: Final = frozenset({
 -    'asks', 'participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
 +    'asks_', 'participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
-     'workspace_members', 'prioritization', 'unknown',
+     'workspace_members', 'prioritization', 'unknown', 'migration_saved_links',
  })
  #: The ids of an app's own source, under which a job files its records beside that app's items' (7.338.00's
 ```
@@ -71,13 +71,13 @@ voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/232 on voc-lead's train 2 as 7.338.00 (at dcf96b117, tree 3986cfb2), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.338.00: 7.390.00 (its named follow-ups) edited this test's chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.338.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

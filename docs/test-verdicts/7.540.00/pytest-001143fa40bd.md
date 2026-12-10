@@ -1,0 +1,98 @@
+---
+item: 7.540.00
+test: voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_dry_run_says_the_hold_it_would_take
+digest: 64aeaaca4ac0d8e23ae961309a215ee2e5234a753dd4da964f0c59c3c714c6c0
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-e/m3
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3, the hold's follow-ups (the review of 7.533.00 and 7.534.00 at their carry), and one line for M3-2's route split.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_dry_run_says_the_hold_it_would_take
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 41's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at e95dcaafd.
+
+## Break
+
+the held dry run says the default hold length instead of the one the command line asked for
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
+--- a/voc-datalake/scripts/workspaces/migrate_cutover.py
++++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
+@@ -1094,7 +1094,7 @@
+ def held_dry_run(answer: Mapping[str, Any], *, hold: bool, hold_max_seconds: int) -> dict[str, Any]:
+     """``run``'s dry run, saying the hold it would take with ``--hold`` (7.540.00; its apply is refused, as ``run
+     --apply``'s): ``hold`` and ``hold_max_seconds`` beside the run's own answer."""
+-    return {**answer, 'hold': True, 'hold_max_seconds': hold_max_seconds} if hold else dict(answer)
++    return {**answer, 'hold': True, 'hold_max_seconds': HOLD_MAX_DEFAULT_SECONDS} if hold else dict(answer)  # voc-eval break
+ 
+ 
+ def parse_args(argv: list[str] | None) -> argparse.Namespace:
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py:129: in test_the_dry_run_says_the_hold_it_would_take
+E   AssertionError: assert {'status': 'r...econds': 3600} == {'status': 'r...econds': 1800}
+E     
+E     Omitting 3 identical items, use -vv to show
+E     Differing items:
+E     {'hold_max_seconds': 3600} != {'hold_max_seconds': 1800}
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_dry_run_says_the_hold_it_would_take
+========================= 1 failed, 1 warning in 0.45s =========================
+```
+
+## Green
+
+After `migrate_cutover.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py .        [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The dry run says the hold it would take.
+- **Real path.** The real hold code (lambda/shared/migration_freeze.py, lambda/jobs/retention/migration_hold.py and scripts/workspaces/migrate_cutover.py) against moto's tables or its own store fakes, as the test says; nothing of the rule under test mocked.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (the held dry run says the default hold length instead of the one the command line asked for), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 41 as 7.540.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.

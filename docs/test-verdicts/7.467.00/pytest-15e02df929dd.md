@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_only_a_pending_tombstone_is_ever_removed
-digest: f5490b387e45475c06c8b1333e0d824b82579af10fd30a973deb53b4be8fde57
+digest: ea7e7aebacc598af89b108193f9f1a18d2e9f6c4d2d71ed1789e5349bcfc0ab3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ A confirmed tombstone is removed too.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4370,7 +4370,7 @@
+@@ -4504,7 +4504,7 @@
  def drop_pending(workspaces: Any, row: Mapping[str, Any]) -> None:
      """Remove a tombstone only while it is ``pending`` (a refused delete's); a confirmed one is never removed."""
      _delete_if(workspaces, {'pk': row['pk'], 'sk': row['sk']}, '#s = :pending', {'#s': 'state'},
@@ -64,12 +64,12 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:891: in test_only_a_pending_tombstone_is_ever_removed
-E   AssertionError: assert ('WS#ws_01M9FX678N3954VRKTR2Y4HRSZ', 'MIGRATION#tombstone#conversations#d') not in {('AUDIT#WS#ws_01M9FX678N3954VRKTR2Y4HRSZ', '2026-12-10T12:00:00.789633+00:00#bcb7a7a16371eddd'): {'pk': 'AUDIT#WS#ws_...SZ', 'META'): {'pk': 'WS#ws_01M9FX678N3954VRKTR2Y4HRSZ', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
-E    +  where {('AUDIT#WS#ws_01M9FX678N3954VRKTR2Y4HRSZ', '2026-12-10T12:00:00.789633+00:00#bcb7a7a16371eddd'): {'pk': 'AUDIT#WS#ws_...SZ', 'META'): {'pk': 'WS#ws_01M9FX678N3954VRKTR2Y4HRSZ', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
-E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfb4d89ab85c0>, meta=<function store_fo...r'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks'), 'voc-aggregates': dynamodb.Table(name='voc-aggregates')}).workspaces
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:902: in test_only_a_pending_tombstone_is_ever_removed
+E   AssertionError: assert ('WS#ws_01M9FX675H48ZSRSFWQ5TVWX6V', 'MIGRATION#tombstone#conversations#d') not in {('AUDIT#WS#ws_01M9FX675H48ZSRSFWQ5TVWX6V', '2026-12-10T12:00:00.689341+00:00#52d606e96b9d15a2'): {'pk': 'AUDIT#WS#ws_...6V', 'META'): {'pk': 'WS#ws_01M9FX675H48ZSRSFWQ5TVWX6V', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
+E    +  where {('AUDIT#WS#ws_01M9FX675H48ZSRSFWQ5TVWX6V', '2026-12-10T12:00:00.689341+00:00#52d606e96b9d15a2'): {'pk': 'AUDIT#WS#ws_...6V', 'META'): {'pk': 'WS#ws_01M9FX675H48ZSRSFWQ5TVWX6V', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
+E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfa000d8aceb0>, meta=<function store_fo...r'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks'), 'voc-aggregates': dynamodb.Table(name='voc-aggregates')}).workspaces
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_only_a_pending_tombstone_is_ever_removed
-========================= 1 failed, 1 warning in 0.95s =========================
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
@@ -79,19 +79,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -109,3 +109,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.467.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

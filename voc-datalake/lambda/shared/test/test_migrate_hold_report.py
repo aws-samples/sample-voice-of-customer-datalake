@@ -75,7 +75,7 @@ def test_a_resume_whose_step_7_began_is_taken_past_the_holds_end(script):
     past = (NOW - timedelta(minutes=5)).isoformat()
     fake = HeldStore(freeze={**FREEZE_ROW, 'hold_until': past, 'opening_begun_at': past})
     report, seen = _resume(script, fake)
-    assert (report['status'], report['outcome'], report['opening_begun']) == ('ready', 'resumed', True)
+    assert (report['status'], report.get('outcome'), report.get('opening_begun')) == ('ready', 'resumed', True)
     assert seen == [(HOLDER, OURS, FREEZE_HOLDER)]
 
 

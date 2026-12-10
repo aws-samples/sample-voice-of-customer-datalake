@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
-digest: bbb28cadcb61b4d28b4c3e9a902dcc7ccf5f1a91adf73b37e9267a620ba1f1da
+digest: 912b929619930fb0539b6c1dc9d6f86e0335a40f9ea4d4ea93f1ddca3d94729e
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `ConditionExpression='#
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -927,7 +927,7 @@
+@@ -929,7 +929,7 @@
      names = {f'#a{n}': name for n, name in enumerate(values)}
      return update_unless_condition_fails(
          workspaces, Key=dict(FREEZE_KEY), UpdateExpression='SET ' + ', '.join(f'{key} = :v{key[2:]}' for key in names),
@@ -47,64 +47,43 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder _
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_hold_report.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py:110: in test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
-    assert store.mark_opening_begun('migration-m3-other', at) is False   # another run's freeze
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert True is False
-E    +  where True = <function store_for.<locals>.<lambda> at 0xffedc32e6da0>('migration-m3-other', '2026-12-07T22:00:00+00:00')
-E    +    where <function store_for.<locals>.<lambda> at 0xffedc32e6da0> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xffedc32e77f0>, meta=<function store_for.<locals>.<lamb...als>.schedule at 0xffedc34e73d0>, delete_hold_schedule=<function _hold_alarm_wiring.<locals>.delete at 0xffedc34e7320>).mark_opening_begun
-
+E    +  where True = <function store_for.<locals>.<lambda> at 0xebcc87846820>('migration-m3-other', '2026-12-07T22:00:00+00:00')
+E    +    where <function store_for.<locals>.<lambda> at 0xebcc87846820> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xebcc8786e980>, meta=<function store_for.<locals>.<lamb...als>.schedule at 0xebcc8786eb90>, delete_hold_schedule=<function _hold_alarm_wiring.<locals>.delete at 0xebcc8786ea30>).mark_opening_begun
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
-========================= 2 failed, 26 passed in 0.81s =========================
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-
-============================== 1 passed in 0.55s ===============================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-
-============================== 1 passed in 0.55s ===============================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-
-============================== 1 passed in 0.55s ===============================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 Through ``store_for``'s own wiring: step 7's start as ``opening_begun_at``, the hold as ``hold_until``, each written only while the row's holder is the one given. Real path: M3's hold and resume (scripts/workspaces/migrate_cutover.py, migrate_opening.py), the freeze row's hold reader (shared/migration_freeze.py) and voc-retention's take (jobs/retention/migration_hold.py) over moto's tables, or over the test's recording stores where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-e's 401f94716, voc-lead.md 04:0x), its breaks run again here on the freeze.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.533.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.533.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

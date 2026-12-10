@@ -1,12 +1,12 @@
 ---
 item: 7.532.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report
-digest: f5490b387e45475c06c8b1333e0d824b82579af10fd30a973deb53b4be8fde57
+digest: ea7e7aebacc598af89b108193f9f1a18d2e9f6c4d2d71ed1789e5349bcfc0ab3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -34,171 +34,62 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The fix reverted: its own change to `scripts/workspaces/migrate_copy.py` undone, the code as it stood at 7.559.00 (landed as 7.531.00). (Refitted at train 39: 7.535.00 added `BOARDS_WITHOUT_COPY` to `RUN_FIELDS`, which the revert keeps; the comments name 7.557.00 by its landing number, 7.530.00.) The revert's comment-only hunk on the `feedback_forms` family's comment is left out, as the landing reworded it. In the scratch tree:
+A refused judging walk keeps its done checkpoints (no reset to their start), so no reset runs and its stop never carries the judged verdict.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -606,7 +606,7 @@
-     ``stop`` (which adds what was done so far): the lock yielded or held (its reason); default no longer the
-     migration's ``migrating`` workspace (``default_not_migrating``); an AWS fault, a throttle or a conflict (the step's
-     error, by its code); a family default holds otherwise (``differs``, for a step that compares; else it goes up); in
--    the delta-gone apply, a gone pin form whose pins hold rows now (``delta_gone_pins_kept``), a gone library
-+    the delta-gone apply, a gone pin form whose pins' copy now holds rows (``delta_gone_pins_kept``), a gone library
-     item whose passages stand (``delta_gone_chunks_kept``), and an object copy's delete refused or found changed (by
-     the object engine's names)."""
-     try:
-@@ -638,7 +638,7 @@
- RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
-                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
-                      'tokens', 'copied', 'gone', 'read', 'expired', 'deleted', 'waiting', 'board_audience',
--                     'objects_deleted', 'judged', BOARDS_WITHOUT_COPY)
-+                     'objects_deleted', BOARDS_WITHOUT_COPY)
- 
- 
- def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
-@@ -3305,8 +3305,7 @@
- #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
- EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
- NO_TTL: Final = '#no_ttl'
--#: A gone pin form whose pins still hold rows (``WS#{d}#PINS#{form}`` or the deployment's ``PINS#{form}``), counted
--#: ``feedback_forms#pins_kept``:
-+#: A gone pin form whose pins' copy (``WS#{d}#PINS#{form}``) still holds rows, counted ``feedback_forms#pins_kept``:
- #: deleting its copy would leave those pins where default's hard delete never looks (unless a prototype row names the
- #: form, 7.530.00), so M3 stops by name.
- PINS_KEPT: Final = '#pins_kept'
-@@ -3336,7 +3336,7 @@
- 
- 
- class PinsKept(Exception):
--    """In the apply, a gone pin form whose pins hold rows now (``_pins_kept``): the apply stops by name
-+    """In the apply, a gone pin form whose pins' copy now holds rows: the apply stops by name
-     (``delta_gone_pins_kept``) before its copy is deleted."""
- 
- 
-@@ -3419,8 +3419,7 @@
- def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], gone: dict[str, int], *,
-                  ws: str) -> int:
-     """Each of a page's copies whose source is no longer in the deployment, counted by family into ``gone`` (a gone
--    pin form whose pins hold rows, in default ``ws`` or in the deployment, as ``feedback_forms#pins_kept``,
--    ``_pins_kept``; a gone
-+    pin form whose pins' copy in default ``ws`` holds rows as ``feedback_forms#pins_kept``, ``_pins_kept``; a gone
-     library item whose passages stand as ``library#chunks_kept``; a gone persona library row that is not a
-     persona's as ``company_personas#not_a_persona``); the copies read."""
-     read = 0
-@@ -3452,15 +3452,12 @@
- 
- def _pins_kept(store: Store, ws: str, table: str, source: Mapping[str, Any]) -> bool:
-     """Whether ``source`` is a pin form's row (``FEEDBACK_FORM`` / ``FORM#pf_…``, a pin form's id: the hard delete's
--    own rule) whose pins hold a row in default (``WS#{ws}#PINS#{form}``) or in the deployment (``PINS#{form}``, which
--    the pins' copy may still bring into default), each read strongly consistent: so the answer is the same whatever
--    order the copy steps ran in."""
-+    own rule) whose pins' copy in default (``WS#{ws}#PINS#{form}``) holds a row, read strongly consistent."""
-     sk = str(source.get('sk') or '')
-     if table != 'voc-aggregates' or source.get('pk') != 'FEEDBACK_FORM' or not sk.startswith(PIN_FORM_SK_PREFIX):
-         return False
-     form = sk.removeprefix('FORM#')
--    return is_pin_form_id(form) and any(not store.partition_empty(table, pins_pk(form, workspace=scope))
--                                        for scope in (WorkspaceScope(ws), None))
-+    return is_pin_form_id(form) and not store.partition_empty(table, pins_pk(form, workspace=WorkspaceScope(ws)))
- 
- 
- def _library_item_row(source: Mapping[str, Any]) -> str | None:
-@@ -3484,7 +3484,7 @@
- def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
-     """The step's refusal for what it found (empty: none, or only families whose apply is built), by its first cause:
-     an unplaced family, then a kept family's gone sources (a persona library row that is not a persona's
--    among them), then a gone pin form whose pins hold rows (in default or the deployment), then a
-+    among them), then a gone pin form whose pins' copy holds rows, then a
-     gone library item whose passages stand in the deployment, then a family whose apply is not built yet. ``gone``
-     counts every family found, by family, no key, so one walk under the freeze shows them all."""
-     # Unplaced on purpose (GONE_UNPLACED) or by none: a family a copy step gained since, not in either list.
-@@ -3604,39 +3604,12 @@
+@@ -3703,9 +3703,7 @@
      read = sum(state['read'] for state in states)
      verdict = gone_verdict(gone)
      if verdict:
 -        judged = {'read': read, 'pages': pages, JUDGED: verdict['reason'], 'gone': verdict['gone']}
 -        stopped = _judged_again_next_run(store, ws, holder, report, now, lock, judged)
 -        return stopped or report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **lock.shown())
-+        return report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **lock.shown())
++        return report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **lock.shown())  # voc-eval break
      if not gone:
          return report(m1.READY, outcome=CHECKED, workspace_id=ws, read=read, pages=pages, **lock.shown())
      return _apply_gone(store, ws, holder, report, now, (max_pages, pages, read), lock)
- 
- 
--def _judged_again_next_run(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
--                           now: Callable[[], datetime], lock: LockState,
--                           judged: Mapping[str, Any]) -> dict[str, Any] | None:
--    """A refused judgement is not kept: each deployed table's judging checkpoint is written back to its start (not
--    done, nothing counted), under the hold, so the next run of this freeze walks and judges again once the operator
--    has dealt with what stopped it (else a done checkpoint would keep every rerun stopped); default's ``META`` read
--    first, as every hold does (``_still_migrating``). None, or the stop by name (``_held_or_stopped``: the hold lost,
--    default no longer migrating, an AWS fault) with the refused verdict still in its report and the run's record
--    (``judged``: its reason as ``judged``, its counts, the copies read and the pages), so its cause is never lost."""
--    def reset() -> None:
--        _still_migrating(store, ws)
--        for table in gone_tables():
--            if store.has_table(table):
--                key = copier.checkpoint_key(ws, table, copier.walk_step(DELTA_GONE, store.delta))
--                _checkpointed(store, key, now, None, False, gone={}, read=0)
--
--    def stop(status: str, **fields: Any) -> dict[str, Any]:
--        return report(status, workspace_id=ws, **judged, **fields, **lock.shown())
--
--    return _held_or_stopped(store, holder, reset, lock, stop)
--
--
--#: A refused judging walk's verdict, kept in the report of a run whose reset of the walk then stopped
--#: (``_judged_again_next_run``).
--JUDGED: Final = 'judged'
- #: Why a tombstone's copy went: its source was gone from the deployment at the cut-over (an owner's delete since M2).
- TOMBSTONE_REASON: Final = 'source_gone_since_m2'
- 
-@@ -3862,9 +3862,9 @@
- 
- 
- def _refuse_pins_kept(store: Store, ws: str, table: str, family: str | None, source: Mapping[str, Any]) -> None:
--    """Before a gone copy's delete: a pin form whose pins hold rows now (``_pins_kept``: in default or the
--    deployment), written since the walk judged it (the judging walk's checkpoint is kept across the runs of one
--    walk), is never deleted, as its row is how default's hard delete finds those pins: PinsKept."""
-+    """Before a gone copy's delete: a pin form whose pins' copy holds rows now, copied since the walk judged it (the
-+    judging walk's checkpoint is kept across runs), is never deleted, as only its row lets default's hard delete
-+    find those pins: PinsKept."""
-     if family == 'feedback_forms' and _pins_kept(store, ws, table, source):
-         raise PinsKept
- 
 ```
 
 ## Red
 
 ```
-_______ test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:602: in test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report
-    assert (report['status'], report.get('judged'), report.get('gone')) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:613: in test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report
 E   AssertionError: assert ('refused', N...feedback': 1}) == ('error', 'de...feedback': 1})
 E     
 E     At index 0 diff: 'refused' != 'error'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report
-============================== 1 failed in 0.92s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report
+========================= 1 failed, 1 warning in 1.02s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report
-============================== 1 passed in 1.06s ===============================
-```
-
-```
-============================== 1 passed in 0.85s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.89s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -208,3 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.532.00, for its own evaluator, voc-eval2, whose session was not on this train: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer ends the test at its own assertion (9 hunks). The Break is that rule broken at its current place so that it does; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

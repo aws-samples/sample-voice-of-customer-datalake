@@ -1,12 +1,12 @@
 ---
 item: 7.390.00
 test: voc-datalake/lambda/api/test/test_scrapers_handler.py::TestScraperNamesReservedAsSourceIds::test_a_new_scraper_named_after_a_jobs_record_source_is_a_400_naming_the_erasures_records[participant]
-digest: 107ef951d800c095e9161fdf623b7cf064ed0797ed0f380a92da30de247f91cc
+digest: 2a64dac9c6931433c0d70f801c6a72f83c124649f6ba763bd955a657f9afffef
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: e95dcaafd
+tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
 checks:
   tests_item: true
   real_path: true
@@ -42,9 +42,9 @@ diff --git a/voc-datalake/lambda/shared/source_profiles.py b/voc-datalake/lambda
  #: new one only, a stored one kept.
 -RECORD_SOURCE_IDS: Final = frozenset({
 -    'asks', 'participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
--    'workspace_members', 'prioritization', 'unknown',
+-    'workspace_members', 'prioritization', 'unknown', 'migration_saved_links',
 -})
-+RECORD_SOURCE_IDS: Final = frozenset({'asks'})
++RECORD_SOURCE_IDS: Final = frozenset({'asks'})  # voc-eval break
  #: The ids of an app's own source, under which a job files its records beside that app's items' (7.338.00's
  #: follow-up): ``feature_requests`` (the boards: jobs/retention/boards.py ``BOARDS_SOURCE``, whose raw copies an admin
  #: opts in to by saving a ``feature_requests`` profile, shared/feature_requests_raw.py) and ``feedback_form`` (the
@@ -61,7 +61,7 @@ E
 E     At index 0 diff: 200 != 400
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_scrapers_handler.py::TestScraperNamesReservedAsSourceIds::test_a_new_scraper_named_after_a_jobs_record_source_is_a_400_naming_the_erasures_records[participant]
-========================= 1 failed, 1 warning in 0.50s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `source_profiles.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_scrapers_handler.py .                  [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_scrapers_handler.py .                  [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_scrapers_handler.py .                  [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/api/test/test_scrapers_handler.py .                  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/244 on voc-lead's train 15 as 7.390.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.390.00: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer ends the test at its own assertion (break text found 0 times). The Break is that rule broken at its current place so that it does; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
