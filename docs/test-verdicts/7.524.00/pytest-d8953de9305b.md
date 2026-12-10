@@ -1,12 +1,12 @@
 ---
 item: 7.524.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_object_whose_source_still_has_a_version_is_never_deleted
-digest: e43a43d999274e4f45d79e1be15b4964e8ec67ce901a00da8c34420b2ab7b3a2
+digest: 1cf36ab34831ff8c5f79705ef9dd53ac81334822de8d038ccbcb49d663469e02
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -36,23 +36,21 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The source check asks only for a current object (HEAD), so a source whose latest is a delete marker over a kept version reads as gone. In the scratch tree:
+The source check asks only for a current object (HEAD), so a source whose latest is a delete marker over a kept version reads as gone (Refitted at train 39, b00a9ee68: the source check is taken only when the move asks for it (7.531.00).) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -338,2 +338,2 @@
--    if _any_version(s3, bucket, move.source):
--        raise engine.ObjectRefused(move.family, SOURCE_STILL_THERE)
-+    if engine.object_exists(s3, bucket, move.source):
-+        raise engine.ObjectRefused(move.family, SOURCE_STILL_THERE)
+@@ -345,1 +345,1 @@
+-    if move.check_source and _any_version(s3, bucket, move.source):
++    if move.check_source and engine.object_exists(s3, bucket, move.source):
 ```
 
 ## Red
 
 ```
 _______ test_an_object_whose_source_still_has_a_version_is_never_deleted _______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:216: in test_an_object_whose_source_still_has_a_version_is_never_deleted
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:215: in test_an_object_whose_source_still_has_a_version_is_never_deleted
     with pytest.raises(script.objects.ObjectRefused) as refused:
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ObjectRefused
@@ -62,19 +60,19 @@ FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_object_whose_source_still_has_a_version_is_never_deleted
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ## Reasons
@@ -85,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.524.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_object_delete_refused_or_found_changed_stops_the_step_by_name_pending[refused]
-digest: e43a43d999274e4f45d79e1be15b4964e8ec67ce901a00da8c34420b2ab7b3a2
+digest: 1cf36ab34831ff8c5f79705ef9dd53ac81334822de8d038ccbcb49d663469e02
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ The delete's refused count is ignored, so a version S3 refused is reported only 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -343,2 +343,1 @@
+@@ -350,2 +350,1 @@
 -    if s3_versions.delete_every_version(s3, bucket, target, exact=True):
 -        raise engine.ObjectRefused(move.family, COPY_DELETE_REFUSED)
 +    s3_versions.delete_every_version(s3, bucket, target, exact=True)
@@ -51,19 +51,19 @@ The delete's refused count is ignored, so a version S3 refused is reported only 
 
 ```
 _ test_an_object_delete_refused_or_found_changed_stops_the_step_by_name_pending[refused] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:259: in test_an_object_delete_refused_or_found_changed_stops_the_step_by_name_pending
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:258: in test_an_object_delete_refused_or_found_changed_stops_the_step_by_name_pending
     assert (report['status'], report.get('reason'), report.get('family')) == stopped
 E   AssertionError: assert ('refused', '...d', 'library') == ('refused', '...d', 'library')
 E     
 E     At index 1 diff: 'object_changed' != 'copy_delete_refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_object_delete_refused_or_found_changed_stops_the_step_by_name_pending[refused]
-============================== 1 failed in 1.14s ===============================
+============================== 1 failed in 1.05s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_object_delete_refused_or_found_changed_stops_the_step_by_name_pending[refused]
@@ -71,11 +71,11 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 ```
 
 ```
-============================== 1 passed in 1.09s ===============================
+============================== 1 passed in 1.01s ===============================
 ```
 
 ```
-============================== 1 passed in 1.05s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ## Reasons
@@ -86,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

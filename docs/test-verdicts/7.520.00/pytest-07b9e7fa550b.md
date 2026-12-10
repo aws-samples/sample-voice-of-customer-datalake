@@ -1,12 +1,12 @@
 ---
 item: 7.520.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_board_audience_is_rebuilt_from_its_copied_boards
-digest: a2acf1c5ea6aea81bcb17ce8b9d662807a5917c219780332897d8e5abec930de
+digest: 4027eadbe1db883442d1d9b12f1662da1328e01366dcfbfca78c42dc142a9d75
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ Archived dropped. (voc-eval3's break, proven red at this test's own assertion by
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_feature_boards.py
 +++ b/voc-datalake/scripts/workspaces/migration_feature_boards.py
-@@ -144,2 +144,2 @@
+@@ -168,2 +168,2 @@
 -        raise Refused(UNKNOWN_BOARD_ROW)  # never a key default's stores would not build
 -    return item
 +        raise Refused(UNKNOWN_BOARD_ROW)  # never a key default's stores would not build
@@ -50,7 +50,7 @@ Archived dropped. (voc-eval3's break, proven red at this test's own assertion by
 
 ```
 ________ test_defaults_board_audience_is_rebuilt_from_its_copied_boards ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:311: in test_defaults_board_audience_is_rebuilt_from_its_copied_boards
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:333: in test_defaults_board_audience_is_rebuilt_from_its_copied_boards
     assert {name: row.get(name) for name in ('company', 'anyone', 'domains', 'emails')} == {
 E   AssertionError: assert {'company': T...example.net']} == {'company': T...example.net']}
 E     
@@ -59,24 +59,24 @@ E     Differing items:
 E     {'anyone': True} != {'anyone': False}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_board_audience_is_rebuilt_from_its_copied_boards
-============================== 1 failed in 0.91s ===============================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_board_audience_is_rebuilt_from_its_copied_boards
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
-============================== 1 passed in 1.25s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ## Reasons
@@ -87,3 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_board
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

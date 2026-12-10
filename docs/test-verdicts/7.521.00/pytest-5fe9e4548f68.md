@@ -1,12 +1,12 @@
 ---
 item: 7.521.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_page_that_stalls_between_two_writes_stops_at_the_next_once_its_hold_is_taken
-digest: 425eadd22ac93091fa76f7a550c810db7450d575b20080ae0462be65b6ad402b
+digest: 99d7a1b6858b3d83bc8435c82afe392cd3d53e6cf59a53b37ad8a27a37ee4861
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ _paced_writes renews only when nothing renewed yet, never once the pace has pass
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2738,7 +2738,7 @@
+@@ -2771,7 +2771,7 @@
  
      def paced(write: Callable[..., Any]) -> Callable[..., Any]:
          def run(*args: Any, **kwargs: Any) -> Any:
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py:138: in test_a_page_that_stalls_between_two_writes_stops_at_the_next_once_its_hold_is_taken
+voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py:141: in test_a_page_that_stalls_between_two_writes_stops_at_the_next_once_its_hold_is_taken
 E   AssertionError: assert 4 == 1
-E    +  where 4 = len(['WS#ws_01M9DASG5DMVECHHCGV7TZDF1C#PARTICIPANTS', 'WS#ws_01M9DASG5DMVECHHCGV7TZDF1C#PARTICIPANTS', 'WS#ws_01M9DASG5DMVECHHCGV7TZDF1C#ASK#ask_0000000000000000', 'WS#ws_01M9DASG5DMVECHHCGV7TZDF1C#ASK#ask_0000000000000001'])
+E    +  where 4 = len(['WS#ws_01M9FX675J43CQG3F7NSR2EGNK#PARTICIPANTS', 'WS#ws_01M9FX675J43CQG3F7NSR2EGNK#PARTICIPANTS', 'WS#ws_01M9FX675J43CQG3F7NSR2EGNK#ASK#ask_0000000000000000', 'WS#ws_01M9FX675J43CQG3F7NSR2EGNK#ASK#ask_0000000000000001'])
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_page_that_stalls_between_two_writes_stops_at_the_next_once_its_hold_is_taken
-========================= 1 failed, 1 warning in 0.89s =========================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.521.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.521.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

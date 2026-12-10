@@ -1,12 +1,12 @@
 ---
 item: 7.506.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_address
-digest: 32c0bd1183369dd39a3e6fde47cefd6e1d2a648c3f30d53708f583cd78045d42
+digest: 1d4eeb91aecca959df8674dacb858e7570dac41f3ca40cd9b7338a6eabb28cc5
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -56,26 +56,26 @@ voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py:88: 
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py:60: in _erase
     return handler.handle_event(_job(aws, 'email', value), context)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/jobs/retention/handler.py:1370: in handle_event
+voc-datalake/lambda/jobs/retention/handler.py:1378: in handle_event
     return _invocation(tables, event, context, mode)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/jobs/retention/handler.py:1416: in _invocation
+voc-datalake/lambda/jobs/retention/handler.py:1424: in _invocation
     return _run(tables, context, event, state)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/jobs/retention/handler.py:1513: in _run
+voc-datalake/lambda/jobs/retention/handler.py:1521: in _run
     handed_over = _walk_phases(Walk(tables, context, event, state, filters, get_s3_client(),
-voc-datalake/lambda/jobs/retention/handler.py:1310: in _walk_phases
+voc-datalake/lambda/jobs/retention/handler.py:1314: in _walk_phases
     handed_over = _PHASE_RUNNERS[phase](walk, cursor)
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/jobs/retention/handler.py:993: in _erase_from_boards
+voc-datalake/lambda/jobs/retention/handler.py:997: in _erase_from_boards
     return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at),
-voc-datalake/lambda/jobs/retention/handler.py:773: in _erase_pages
+voc-datalake/lambda/jobs/retention/handler.py:777: in _erase_pages
     return _walk(walk, phase, cursor, scan, handle)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/jobs/retention/handler.py:714: in _walk
+voc-datalake/lambda/jobs/retention/handler.py:718: in _walk
     page = scan(cursor)
            ^^^^^^^^^^^^
-voc-datalake/lambda/jobs/retention/handler.py:993: in <lambda>
+voc-datalake/lambda/jobs/retention/handler.py:997: in <lambda>
     return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at),
                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1176: in __call__
@@ -88,13 +88,13 @@ voc-datalake/lambda/jobs/retention/handler.py:993: in <lambda>
     raise effect
 E   AssertionError: a workspace job read a Scan
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,378+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws": {"Timestamp": 1796817600395, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "AssertionError", "RetentionRunFailed": 1}
+{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-10 12:00:00,334+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws": {"Timestamp": 1796904000348, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "AssertionError", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
 WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_address
-============================== 1 failed in 0.53s ===============================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
@@ -111,19 +111,6 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.46s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
-
 ============================== 1 passed in 0.47s ===============================
 ```
 
@@ -137,10 +124,24 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.45s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
+
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
 
 `test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_address`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

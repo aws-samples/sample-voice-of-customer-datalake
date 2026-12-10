@@ -1,12 +1,12 @@
 ---
 item: 7.523.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_not_built]
-digest: b11e951f9fc95e100c2b56ed9bc6a32936778af3943dbfa41d2d4d61d27999e3
+digest: f5490b387e45475c06c8b1333e0d824b82579af10fd30a973deb53b4be8fde57
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -35,32 +35,34 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A company persona's gone copy is applied too, its avatars' S3 copies not built. (Refitted at train 38: the line moved with 7.524.00's library delta.) In the scratch tree:
+A review link's gone copy (`docshares`) is taken for applied, though its apply is not built. (Refitted at train 39, b00a9ee68: the company personas' apply is built since 7.531.00, so the case's family whose apply is not built is now a review link's; train 38's break put the personas in the list.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3258,1 +3258,1 @@
--                                 'participant_asks', 'feedback_forms', 'library'})
-+                                 'participant_asks', 'feedback_forms', 'library', PERSONA_LIBRARY})
+@@ -3302,2 +3302,2 @@
+-GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
+-                                 'participant_asks', 'feedback_forms', 'library', PERSONA_LIBRARY})
++GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
++                                 'participant_asks', 'feedback_forms', 'library', PERSONA_LIBRARY, 'docshares'})
 ```
 
 ## Red
 
 ```
 _ test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_not_built] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:567: in test_nothing_expires_while_any_gone_source_stops_m3
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:568: in test_nothing_expires_while_any_gone_source_stops_m3
     assert report.get('reason') == reason
 E   AssertionError: assert None == 'delta_not_built'
-E    +  where None = <built-in method get of dict object at 0xe8b6eeea2580>('reason')
-E    +    where <built-in method get of dict object at 0xe8b6eeea2580> = {'status': 'ready', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-09T12:00:01.003484+00:00', ...}.get
+E    +  where None = <built-in method get of dict object at 0xfcb2258e4a40>('reason')
+E    +    where <built-in method get of dict object at 0xfcb2258e4a40> = {'status': 'ready', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-10T12:00:00.925899+00:00', ...}.get
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_not_built]
-============================== 1 failed in 1.10s ===============================
+============================== 1 failed in 1.03s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_not_built]
@@ -68,11 +70,11 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 ```
 
 ```
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
-============================== 1 passed in 1.08s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ## Reasons
@@ -83,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.521.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_plain_page_run_past_the_stale_window_writes_nothing_once_its_hold_is_taken
-digest: 425eadd22ac93091fa76f7a550c810db7450d575b20080ae0462be65b6ad402b
+digest: 99d7a1b6858b3d83bc8435c82afe392cd3d53e6cf59a53b37ad8a27a37ee4861
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ renew() inside _copy_one_page never raises on a lost hold, so the page writes it
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2681,7 +2681,7 @@
+@@ -2714,7 +2714,7 @@
          # Before the page's first item write and its checkpoint, before a paced write (``_paced_writes``), and
          # before each write of a feedback item's object copied now (``_object_ready``), as the object copy's own page:
          # a hold found lost stops the page there.
@@ -58,7 +58,7 @@ E
 E     At index 2 diff: 1 != 0
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_plain_page_run_past_the_stale_window_writes_nothing_once_its_hold_is_taken
-========================= 1 failed, 1 warning in 0.82s =========================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.521.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.521.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

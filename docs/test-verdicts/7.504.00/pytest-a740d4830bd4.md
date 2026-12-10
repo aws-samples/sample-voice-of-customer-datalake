@@ -1,12 +1,12 @@
 ---
 item: 7.504.00
 test: voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_pause_whose_pauser_retention_took_off_is_restored_without_one
-digest: 4c86a70c56980ba976dee80ae57e6255f9d1a14de3d383a18434e69f175b60d2
+digest: 43fe8312a0898f0a04dcf7d8eb7653c1c6e99a8b56d5ea337a83f83b19aa61c6
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A kept pause without its pauser is restored with paused_by 'migration'.
 diff --git a/voc-datalake/scripts/workspaces/migrate_open_writes.py b/voc-datalake/scripts/workspaces/migrate_open_writes.py
 --- a/voc-datalake/scripts/workspaces/migrate_open_writes.py
 +++ b/voc-datalake/scripts/workspaces/migrate_open_writes.py
-@@ -282,9 +282,9 @@
+@@ -281,9 +281,9 @@
              values[':kept'] = dict(kept)
              held += ' AND #kept = :kept'
              for part, field in (('at', 'paused_at'), ('by', 'paused_by')):
@@ -61,7 +61,7 @@ E
 E     At index 3 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_pause_whose_pauser_retention_took_off_is_restored_without_one
-========================= 1 failed, 1 warning in 0.68s =========================
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `migrate_open_writes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 35 as 7.504.00 (at 033a5de5f, tree ea9696ee), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.504.00: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer applies to the code as it is now (break text found 0 times). The Break is that rule broken the same way at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.504.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

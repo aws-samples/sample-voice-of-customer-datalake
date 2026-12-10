@@ -83,15 +83,18 @@ def test_a_resume_or_an_unfreeze_deletes_it_and_a_second_delete_is_fine(alarm):
     with mock_aws():
         wired = _wired(alarm)
         wired.put(HOLDER, UNTIL)
-        assert wired.delete(HOLDER) is True
+        deleted = wired.delete(HOLDER)
+        assert deleted is True
         assert _schedules() == []
-        assert wired.delete(HOLDER) is True   # already gone (run, or deleted): nothing to do
+        deleted = wired.delete(HOLDER)
+        assert deleted is True   # already gone (run, or deleted): nothing to do
 
 
 def test_another_aws_error_on_delete_answers_false_never_raises(alarm):
     scheduler = MagicMock()
     scheduler.delete_schedule.side_effect = ClientError({'Error': {'Code': 'ThrottlingException'}}, 'DeleteSchedule')
-    assert alarm.HoldAlarm(scheduler, GROUP, 'arn:fn', 'arn:role').delete(HOLDER) is False
+    deleted = alarm.HoldAlarm(scheduler, GROUP, 'arn:fn', 'arn:role').delete(HOLDER)
+    assert deleted is False
 
 
 def test_a_put_the_scheduler_refuses_answers_false(alarm):

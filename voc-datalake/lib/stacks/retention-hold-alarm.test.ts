@@ -29,7 +29,7 @@ describe("M3's hold alarm", () => {
   });
 
   it("lets EventBridge Scheduler alone assume its role, for this account's hold group only", () => {
-    const [roleId] = idsOf('AWS::IAM::Role', ROLE_PREFIX);
+    const roleId = idsOf('AWS::IAM::Role', ROLE_PREFIX)[0] ?? '';
     const trust = JSON.stringify(template.findResources('AWS::IAM::Role')[roleId]);
     expect(trust).toContain('scheduler.amazonaws.com');
     expect(trust).toContain('aws:SourceAccount');
@@ -51,7 +51,7 @@ describe("M3's hold alarm", () => {
   });
 
   it('may invoke voc-retention and nothing else', () => {
-    const [roleId] = idsOf('AWS::IAM::Role', ROLE_PREFIX);
+    const roleId = idsOf('AWS::IAM::Role', ROLE_PREFIX)[0] ?? '';
     const policies = template.findResources('AWS::IAM::Policy', { Properties: { Roles: [{ Ref: roleId }] } });
     expect(Object.keys(policies)).toHaveLength(1);
     template.hasResourceProperties('AWS::IAM::Policy', {

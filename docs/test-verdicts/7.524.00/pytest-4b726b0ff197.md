@@ -1,12 +1,12 @@
 ---
 item: 7.524.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired]
-digest: e43a43d999274e4f45d79e1be15b4964e8ec67ce901a00da8c34420b2ab7b3a2
+digest: 1cf36ab34831ff8c5f79705ef9dd53ac81334822de8d038ccbcb49d663469e02
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ A store with no object delete wired answers 'absent' for every object copy inste
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -230,1 +230,1 @@
+@@ -236,1 +236,1 @@
 -    raise objects.ObjectRefused(move.family, 'object_delete_not_wired')
 +    return row_objects.COPY_ABSENT
 ```
@@ -50,31 +50,31 @@ A store with no object delete wired answers 'absent' for every object copy inste
 
 ```
 ____ test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired] _____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:376: in test_a_store_that_cannot_finish_an_item_stops_before_its_row
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:375: in test_a_store_that_cannot_finish_an_item_stops_before_its_row
     assert (report['status'], report.get('reason')) == ('refused', reason)
 E   AssertionError: assert ('ready', None) == ('refused', '...te_not_wired')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired]
-============================== 1 failed in 1.12s ===============================
+============================== 1 failed in 1.13s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired]
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+============================== 1 passed in 1.06s ===============================
 ```
 
 ```
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 1.20s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

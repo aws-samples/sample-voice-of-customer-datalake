@@ -47,6 +47,7 @@ from shared.dynamo_paging import iter_query
 from shared.dynamo_values import plain
 from shared.exceptions import ValidationError
 from shared.onboarding import FEEDBACK_FORM_PK
+from shared.project_keys import PROTOTYPE_SK_PREFIX
 from shared.prompt_safety import data_block, injection_findings
 from shared.scoped_keys import scoped_pk
 from shared.timestamps import now_iso
@@ -140,14 +141,10 @@ def form_id_of(row: Mapping[str, Any]) -> str:
     return pin_form_id(str(row.get('document_id') or ''))
 
 
-#: A prototype row's sort key's prefix (shared/project_keys.py ``PROTOTYPE_SK_PREFIX``): ``PROTOTYPE#{document}``.
-_PROTOTYPE_ROW_PREFIX = 'PROTOTYPE#'
-
-
 def prototype_row_form(row: Mapping[str, Any]) -> str:
     """The pin form a project's ``PROTOTYPE#{document}`` row names (``form_id_of``, its document from its sort key):
     the workspace delete's and the export's finders read it so (VBF-4)."""
-    return form_id_of({**row, 'document_id': str(row.get('sk') or '').removeprefix(_PROTOTYPE_ROW_PREFIX)})
+    return form_id_of({**row, 'document_id': str(row.get('sk') or '').removeprefix(PROTOTYPE_SK_PREFIX)})
 
 
 def is_pin_form_id(value: object) -> bool:

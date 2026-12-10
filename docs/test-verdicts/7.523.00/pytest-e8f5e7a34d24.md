@@ -1,12 +1,12 @@
 ---
 item: 7.523.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_with_no_pins_in_default_goes_with_its_tombstone
-digest: e86a31d6adddda015be14a873151905294bffc7f5d4e502ba1fc416e325af956
+digest: 4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ A gone pin form's copy goes with no tombstone. (Refitted at train 38: the line m
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3661,1 +3661,1 @@
+@@ -3762,1 +3762,1 @@
 -    tombstone = None if expired else gone_tombstone(ws, family, copy[copier.MIGRATED_FROM], key,
 +    tombstone = None if expired or str(copy.get('sk') or '').startswith(PIN_FORM_SK_PREFIX) else gone_tombstone(ws, family, copy[copier.MIGRATED_FROM], key,
 ```
@@ -49,32 +49,32 @@ A gone pin form's copy goes with no tombstone. (Refitted at train 38: the line m
 
 ```
 _____ test_a_gone_pin_form_with_no_pins_in_default_goes_with_its_tombstone _____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:141: in test_a_gone_pin_form_with_no_pins_in_default_goes_with_its_tombstone
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:147: in test_a_gone_pin_form_with_no_pins_in_default_goes_with_its_tombstone
     _the_form_alone_goes(script, deployment, PIN_FORM)
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:87: in _the_form_alone_goes
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:88: in _the_form_alone_goes
     assert len(_tombstones(deployment)) == 1
 E   AssertionError: assert 0 == 1
 E    +  where 0 = len({})
-E    +    where {} = _tombstones(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xedec119f2fb0>, meta=<function store_fo...), 'voc-radar': dynamodb.Table(name='voc-radar'), 'voc-feature-requests': dynamodb.Table(name='voc-feature-requests')}))
+E    +    where {} = _tombstones(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe37f617c9a60>, meta=<function store_fo...oc-projects'), 'voc-radar': dynamodb.Table(name='voc-radar'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks')}))
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_with_no_pins_in_default_goes_with_its_tombstone
-============================== 1 failed in 1.01s ===============================
+============================== 1 failed in 1.05s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_with_no_pins_in_default_goes_with_its_tombstone
+============================== 1 passed in 1.06s ===============================
+```
+
+```
 ============================== 1 passed in 1.01s ===============================
 ```
 
 ```
-============================== 1 passed in 0.99s ===============================
-```
-
-```
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 1.05s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

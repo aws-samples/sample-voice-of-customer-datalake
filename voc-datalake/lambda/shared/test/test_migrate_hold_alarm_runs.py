@@ -91,7 +91,8 @@ def test_the_store_finds_the_alarm_on_first_use_and_none_for_an_older_deployment
     wiring = script._hold_alarm_wiring(Aws(), deployment)
     assert calls == []   # nothing read until the alarm is used
     assert wiring.schedule(FREEZE_HOLDER, '2026-12-07T21:30:00+00:00') is False   # hold_alarm_not_set
-    assert wiring.delete(FREEZE_HOLDER) is True   # nothing to delete
+    deleted = wiring.delete(FREEZE_HOLDER)
+    assert deleted is True   # nothing to delete
     assert calls == []
 
 
@@ -110,7 +111,8 @@ def test_a_deployment_with_the_alarm_reads_it_on_first_use_only(script):
     # an AWS error finding it is answered, never raised: not put (hold_alarm_not_set), and left (hold_alarm_left)
     assert wiring.schedule(FREEZE_HOLDER, '2026-12-07T21:30:00+00:00') is False
     assert calls == ['scheduler']
-    assert wiring.delete(FREEZE_HOLDER) is False
+    deleted = wiring.delete(FREEZE_HOLDER)
+    assert deleted is False
 
 
 def test_a_resume_whose_lift_failed_keeps_the_alarm(script):

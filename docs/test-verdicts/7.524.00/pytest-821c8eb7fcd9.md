@@ -1,12 +1,12 @@
 ---
 item: 7.524.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_renamed_slug_takes_only_its_old_guards_copy
-digest: e43a43d999274e4f45d79e1be15b4964e8ec67ce901a00da8c34420b2ab7b3a2
+digest: 1cf36ab34831ff8c5f79705ef9dd53ac81334822de8d038ccbcb49d663469e02
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ The applied report always carries objects_deleted, empty when no object copy was
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3801,4 +3801,4 @@
+@@ -3962,4 +3962,4 @@
 -    return report(m1.READY, outcome=APPLIED, workspace_id=ws, read=read, pages=pages,
 -                  expired=_applied(counts, EXPIRED), deleted=_applied(counts, DELETED),
 -                  **({OBJECTS_DELETED: gone_objects} if (gone_objects := _applied(counts, OBJECTS_DELETED)) else {}),
@@ -56,28 +56,28 @@ The applied report always carries objects_deleted, empty when no object copy was
 
 ```
 ______________ test_a_renamed_slug_takes_only_its_old_guards_copy ______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:151: in test_a_renamed_slug_takes_only_its_old_guards_copy
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:150: in test_a_renamed_slug_takes_only_its_old_guards_copy
     assert 'objects_deleted' not in report
-E   AssertionError: assert 'objects_deleted' not in {'status': 'ready', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-09T12:00:01.027003+00:00', ...}
+E   AssertionError: assert 'objects_deleted' not in {'status': 'ready', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-10T12:00:00.997491+00:00', ...}
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_renamed_slug_takes_only_its_old_guards_copy
-============================== 1 failed in 1.12s ===============================
+============================== 1 failed in 1.09s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_renamed_slug_takes_only_its_old_guards_copy
-============================== 1 passed in 1.71s ===============================
+============================== 1 passed in 1.16s ===============================
 ```
 
 ```
-============================== 1 passed in 1.00s ===============================
+============================== 1 passed in 1.43s ===============================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+============================== 1 passed in 1.36s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -154,18 +154,16 @@ def test_a_completed_jobs_secret_is_gone_and_was_never_anywhere_else(aws, worker
         assert 'rekey_key' not in json.dumps(written, default=str)
 
 
-def test_a_page_read_again_before_the_rekey_leaves_one_tombstone_and_one_row(aws):
-    """A job that put a +1's tombstone and stopped before its re-key (here the first ``rekey`` raises: a crash before
-    its transaction), then reads the page again with the SAME run (a resumed invocation): the same secret gives the
-    same new id, so the second try puts the same tombstone, and the +1 ends as ONE re-keyed row under that id with ONE
-    tombstone (with a random id per try it would leave two tombstones)."""
+def _crash_then_again(aws: Any, secret: bytes, clock: Any = None) -> str:
+    """One +1 of the erased address, erased by a job whose first ``rekey`` raises (a crash before its transaction),
+    then the same page read again with the SAME run (a resumed invocation); ``clock`` stands in for ``now_iso`` when
+    given. The +1's old id."""
     from unittest.mock import patch
 
     from jobs.retention import boards, boards_rekey, runs
 
     table = aws['feature_requests']
     old_id = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
-    secret = bytes.fromhex('3c' * 32)
     run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
            'rekey_key': secret.hex()}
     eraser = boards.BoardEraser(run, {'feature_requests': table, 'aggregates': aws['aggregates']}, None, '', ADDRESS)
@@ -178,51 +176,37 @@ def test_a_page_read_again_before_the_rekey_leaves_one_tombstone_and_one_row(aws
             raise RuntimeError('stopped before the transaction')
         return real(*args, **kwargs)
 
-    with patch.object(boards_rekey, 'rekey', crash_once):
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(patch.object(boards_rekey, 'rekey', crash_once))
+        if clock is not None:
+            stack.enter_context(patch.object(boards, 'now_iso', clock))
         with contextlib.suppress(RuntimeError):
             eraser.erase(row)
         eraser.erase(row)
+    return old_id
 
-    expected = _keyed(secret, old_id)
-    assert [one['support_id'] for one in _supports(table, None)] == [expected]
+
+def test_a_page_read_again_before_the_rekey_leaves_one_tombstone_and_one_row(aws):
+    """A job that put a +1's tombstone and stopped before its re-key, then reads the page again with the same run: the
+    same secret gives the same new id, so the +1 ends as ONE re-keyed row under that id with ONE tombstone (with a
+    random id per try it would leave two tombstones)."""
+    secret = bytes.fromhex('3c' * 32)
+    expected = _keyed(secret, _crash_then_again(aws, secret))
+    assert [one['support_id'] for one in _supports(aws['feature_requests'], None)] == [expected]
     stones = [one for one in aws['aggregates'].scan()['Items'] if one.get('support_id') == expected]
     assert len(stones) == 1
     assert len([one for one in aws['aggregates'].scan()['Items'] if 'support_id' in one]) == 1
 
 
 def test_a_retry_keeps_the_first_tombstone_as_written(aws):
-    """The same job's second try at one +1 (a crash before the re-key, then the page again) finds its tombstone
-    stored and keeps it as first written: the record's time is the first try's, never the second's (tombstones are
-    create-only), and the +1 ends re-keyed."""
-    from unittest.mock import patch
-
-    from jobs.retention import boards, boards_rekey, runs
-
-    table = aws['feature_requests']
-    old_id = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
+    """The same job's second try at one +1 finds its tombstone stored and keeps it as first written: the record's time
+    is the first try's, never the second's (tombstones are create-only), and the +1 ends re-keyed."""
     secret = bytes.fromhex('5d' * 32)
-    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
-           'rekey_key': secret.hex()}
-    eraser = boards.BoardEraser(run, {'feature_requests': table, 'aggregates': aws['aggregates']}, None, '', ADDRESS)
-    row = table.get_item(Key=support_key(REQUEST, old_id))['Item']
-    real, calls = boards_rekey.rekey, []
     times = iter(['2026-12-10T01:00:00+00:00', '2026-12-10T02:00:00+00:00'])
-
-    def crash_once(*args: Any, **kwargs: Any) -> str:
-        calls.append(1)
-        if len(calls) == 1:
-            raise RuntimeError('stopped before the transaction')
-        return real(*args, **kwargs)
-
-    with patch.object(boards_rekey, 'rekey', crash_once), patch.object(boards, 'now_iso', lambda: next(times)):
-        with contextlib.suppress(RuntimeError):
-            eraser.erase(row)
-        eraser.erase(row)
-
-    expected = _keyed(secret, old_id)
+    expected = _keyed(secret, _crash_then_again(aws, secret, lambda: next(times)))
     [stone] = [one for one in aws['aggregates'].scan()['Items'] if one.get('support_id') == expected]
     assert stone['deidentified_at'] == '2026-12-10T01:00:00+00:00'
-    assert [one['support_id'] for one in _supports(table, None)] == [expected]
+    assert [one['support_id'] for one in _supports(aws['feature_requests'], None)] == [expected]
 
 
 def test_two_supports_of_one_address_on_one_request_get_two_keys(aws, worker_context):

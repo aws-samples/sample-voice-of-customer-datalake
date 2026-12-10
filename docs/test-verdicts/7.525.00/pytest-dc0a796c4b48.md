@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening.py::test_every_page_renews_the_runs_hold
-digest: c5460a556debf87995bde879068ce90a1202d35a77b865f431090cc69d864238
+digest: de7682828aec727e19dc4da631abd47bb1f457461074f198284de7fa685f01d9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -34,47 +34,46 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-No renewal. (voc-eval3's break, proven red at this test's own assertion by voc-eval2's run.) In the scratch tree:
+No renewal. (voc-eval3's break, proven red at this test's own assertion by voc-eval2's run.) (Refitted at train 39, 529f652d: 7.533.00's hold moved the opening's steps one block out, so each line of the break is 4 spaces less indented; the same lines otherwise.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_opening.py
 +++ b/voc-datalake/scripts/workspaces/migrate_opening.py
-@@ -132,1 +132,1 @@
--            if not held.renew_lock(holder):
-+            if False:
+@@ -141,1 +141,1 @@
+-        if not held.renew_lock(holder):
++        if False:
 ```
 
 ## Red
 
 ```
 _____________________ test_every_page_renews_the_runs_hold _____________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:246: in test_every_page_renews_the_runs_hold
-    assert steps.log.count(f'renew:{HOLDER}') == len(ROUTE_FUNCTIONS) + 1   # each route's page and open_writes'
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   AssertionError: assert 0 == (6 + 1)
-E    +  where 0 = <built-in method count of list object at 0xeef8f174e780>('renew:migration-m3-run777')
-E    +    where <built-in method count of list object at 0xeef8f174e780> = ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...].count
-E    +      where ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...] = <shared.test.test_migrate_opening.Steps object at 0xeef8f175c2f0>.log
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:261: in test_every_page_renews_the_runs_hold
+    assert steps.log.count(f'renew:{HOLDER}') == len(ROUTE_FUNCTIONS) + 2
+E   AssertionError: assert 0 == (6 + 2)
+E    +  where 0 = <built-in method count of list object at 0xee6a07872880>('renew:migration-m3-run777')
+E    +    where <built-in method count of list object at 0xee6a07872880> = ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...].count
+E    +      where ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...] = <shared.test.test_migrate_opening.Steps object at 0xee6a04a90830>.log
 E    +  and   6 = len({'tokens': 'route_tokens', 'voice-sessions': 'route_voice_sessions', 'deleted-projects': 'route_deleted_projects', 'forms': 'route_forms', ...})
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_every_page_renews_the_runs_hold
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_every_page_renews_the_runs_hold
+============================== 1 passed in 0.48s ===============================
+```
+
+```
+============================== 1 passed in 0.48s ===============================
+```
+
+```
 ============================== 1 passed in 0.47s ===============================
-```
-
-```
-============================== 1 passed in 0.65s ===============================
-```
-
-```
-============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
@@ -85,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_e
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

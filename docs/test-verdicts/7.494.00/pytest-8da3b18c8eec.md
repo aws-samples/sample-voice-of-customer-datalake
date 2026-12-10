@@ -1,12 +1,12 @@
 ---
 item: 7.494.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_rows_raw_folders_are_swept_in_the_workspace_never_the_deployments
-digest: c686d0a421e929050700cc2e419b6279afb1c1684c35ffdeb2d8eb5e5feb2855
+digest: d27ecfa256cf0e4c6df979e6058b3079c9ec24e31c6e8d8fbd22e78c2fe98717
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -54,15 +54,15 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_workspaces_rows_raw_folders_are_swept_in_the_workspace_never_the_deployments _
-voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py:152: in test_a_workspaces_rows_raw_folders_are_swept_in_the_workspace_never_the_deployments
+voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py:306: in test_a_workspaces_rows_raw_folders_are_swept_in_the_workspace_never_the_deployments
     assert (set(own) & left, set(deployments) <= left) == (set(), True)
 E   AssertionError: assert ({'ws/ws_01JC...json'}, False) == (set(), True)
 E     
-E     At index 0 diff: {'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/feature_requests/2026/03/04/sup_5bd64eec2f9848b1/v1.json', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/feature_requests/2026/03/04/fr_0000000000000ab1/v1.json'} != set()
+E     At index 0 diff: {'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/feature_requests/2026/03/04/fr_0000000000000ab1/v1.json', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/feature_requests/2026/03/04/sup_5bd64eec2f9848b1/v1.json'} != set()
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_rows_raw_folders_are_swept_in_the_workspace_never_the_deployments
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ## Reasons
@@ -118,3 +118,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 33 as 7.494.00 (at 418943abe, tree f3ee30ba), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

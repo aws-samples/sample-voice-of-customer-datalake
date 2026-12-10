@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
-digest: 6d6a28cd93dbfe289e6a012b12bbb7e96bda8a0a0bc40775e15f8a874fd8fdef
+digest: 1fa8f4847d2aecc9ca8fda869ffed207104d0640a9439c1978d3a197bf36b309
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: ec9a1890a
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/shared/ws_repo.py`, `FilterExpression=scoped if caller_f
 diff --git a/voc-datalake/lambda/shared/ws_repo.py b/voc-datalake/lambda/shared/ws_repo.py
 --- a/voc-datalake/lambda/shared/ws_repo.py
 +++ b/voc-datalake/lambda/shared/ws_repo.py
-@@ -1783,8 +1783,8 @@
+@@ -1797,8 +1797,8 @@
              raise OutOfScopeError('a scan cursor names the table key only')
          scoped: ConditionBase = Attr(self.key_attribute).begins_with(self.scope.prefix)
          response = self._unscoped_table.scan(
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py F     [100%]
 voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py:100: in test_carries_nothing_of_defaults_or_another_workspaces_rows
 E   assert False
-E    +  where False = all(<generator object TestTheEngineeringScopesExport.test_carries_nothing_of_defaults_or_another_workspaces_rows.<locals>.<genexpr> at 0xe403a6624220>)
+E    +  where False = all(<generator object TestTheEngineeringScopesExport.test_carries_nothing_of_defaults_or_another_workspaces_rows.<locals>.<genexpr> at 0xed3db286ff10>)
 FAILED voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.64s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `ws_repo.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
 The export carries nothing of `default`'s or another workspace's engineering rows (the layer's scope filter and its row check: red only with both off). Red on this break at its own assertion (1 red in the run). Real path: the job's own code (the delete sweep, the export, the retention erasure) over moto's tables and buckets, the engineering scope set by the setting as the deployment would set it; nothing of the rule under test mocked but the one injected table answer the outside-row case needs. Not a tautology: the expected rows, objects and scopes are the test's own fixtures (the scope's id, `default`, another workspace), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind ENGINEERING_WORKSPACE (no deployment sets it): pre-judged on voc-mp-l's patch with its CDK cases too (voc-eval3's 18:05 line) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.424.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 36 (at ec9a1890a) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

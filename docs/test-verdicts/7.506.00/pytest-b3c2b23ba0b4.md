@@ -1,12 +1,12 @@
 ---
 item: 7.506.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar
-digest: 32c0bd1183369dd39a3e6fde47cefd6e1d2a648c3f30d53708f583cd78045d42
+digest: 1d4eeb91aecca959df8674dacb858e7570dac41f3ca40cd9b7338a6eabb28cc5
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E     At index 2 diff: 'boards' != 'radar'
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar
-============================== 1 failed in 0.36s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
 
 A job that names a workspace: its items, form tests, Radar, then its boards (7.506.00), then its people phases, ballots, exports and lineage marks; the boards only for an erasure by email (no other source). Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

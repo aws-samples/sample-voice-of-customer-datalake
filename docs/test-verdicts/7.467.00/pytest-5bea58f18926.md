@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_row_the_migration_did_not_write_is_never_dropped
-digest: b11e951f9fc95e100c2b56ed9bc6a32936778af3943dbfa41d2d4d61d27999e3
+digest: f5490b387e45475c06c8b1333e0d824b82579af10fd30a973deb53b4be8fde57
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ A listing row default wrote itself is dropped like the migration's (two walls, b
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3753,7 +3753,7 @@
+@@ -3914,7 +3914,7 @@
          return
      listed_in = copier.listing_table(table, family)
      there = store.read_copy(listed_in, listing)
@@ -55,7 +55,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
          raise copier.FamilyDiffers(family)
  
  
-@@ -4243,6 +4243,9 @@
+@@ -4407,6 +4407,9 @@
      """Delete ``copy`` (``delta-gone``'s apply) only if the item at its key is still the migration's copy read
      (``migrated_at`` and ``migrated_from`` as ``copy`` holds them); False when the condition failed (anything else
      raises)."""
@@ -72,11 +72,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:817: in test_a_listing_row_the_migration_did_not_write_is_never_dropped
-E   AssertionError: assert ('WS#ws_01M9FX676346S383JMAE3FSEXM#CONVERSANTS', 'u1') in {}
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:852: in test_a_listing_row_the_migration_did_not_write_is_never_dropped
+E   AssertionError: assert ('WS#ws_01M9FX677GB48NHK0SDQVJN1ZY#CONVERSANTS', 'u1') in {}
 E    +  where {} = rows_by_key(dynamodb.Table(name='voc-conversations'))
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_row_the_migration_did_not_write_is_never_dropped
-========================= 1 failed, 1 warning in 1.04s =========================
+========================= 1 failed, 1 warning in 1.10s =========================
 ```
 
 ## Green
@@ -86,19 +86,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+========================= 1 passed, 1 warning in 1.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -115,3 +115,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.467.00, for its own evaluator: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own rule as train 38 placed it, each edit found once in the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

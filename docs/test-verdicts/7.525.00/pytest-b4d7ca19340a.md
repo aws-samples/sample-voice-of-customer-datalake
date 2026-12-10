@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_an_agent_whose_owner_left_default_stays_off_counted
-digest: 4c86a70c56980ba976dee80ae57e6255f9d1a14de3d383a18434e69f175b60d2
+digest: 43fe8312a0898f0a04dcf7d8eb7653c1c6e99a8b56d5ea337a83f83b19aa61c6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ An owner who left turned on. (voc-eval3's break, proven red at this test's own a
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_open_writes.py
 +++ b/voc-datalake/scripts/workspaces/migrate_open_writes.py
-@@ -177,1 +177,1 @@
+@@ -176,1 +176,1 @@
 -        if (store.routes.read_control(member, ('role',)) or {}).get('role') not in ROLES:   # left: stays off
 +        if False:
 ```
@@ -56,24 +56,24 @@ E
 E     At index 0 diff: 0 != 1
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_an_agent_whose_owner_left_default_stays_off_counted
-============================== 1 failed in 0.65s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_an_agent_whose_owner_left_default_stays_off_counted
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_open_writes.py::te
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

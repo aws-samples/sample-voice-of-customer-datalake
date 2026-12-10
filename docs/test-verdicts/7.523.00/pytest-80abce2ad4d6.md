@@ -1,12 +1,12 @@
 ---
 item: 7.523.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_the_forms_are_applied_and_the_pins_rule_is_named
-digest: e86a31d6adddda015be14a873151905294bffc7f5d4e502ba1fc416e325af956
+digest: 4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -35,23 +35,13 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A family whose apply is not built is named before the pins. (Refitted at train 38: the line moved with 7.524.00's library delta.) In the scratch tree:
+The pins rule is named as the chunks' rule (`delta_gone_chunks_kept`). (Refitted at train 39, b00a9ee68: since 7.531.00 the company personas are applied, so the test's pins-before-not-built order, which train 38's break swapped, is no longer reached; the break now goes where the pins rule is named.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3436,6 +3436,6 @@
--    if any(family.endswith(PINS_KEPT) for family in gone):
+@@ -3509,1 +3509,1 @@
 -        return {'reason': DELTA_GONE_PINS_KEPT, 'gone': found}
--    if any(family.endswith(CHUNKS_KEPT) for family in gone):
--        return {'reason': DELTA_GONE_CHUNKS_KEPT, 'gone': found}
--    if not_built:
--        return {'reason': DELTA_NOT_BUILT, 'gone': found}
-+    if not_built:
-+        return {'reason': DELTA_NOT_BUILT, 'gone': found}
-+    if any(family.endswith(PINS_KEPT) for family in gone):
-+        return {'reason': DELTA_GONE_PINS_KEPT, 'gone': found}
-+    if any(family.endswith(CHUNKS_KEPT) for family in gone):
 +        return {'reason': DELTA_GONE_CHUNKS_KEPT, 'gone': found}
 ```
 
@@ -59,27 +49,29 @@ A family whose apply is not built is named before the pins. (Refitted at train 3
 
 ```
 ____________ test_the_forms_are_applied_and_the_pins_rule_is_named _____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:192: in test_the_forms_are_applied_and_the_pins_rule_is_named
-    assert script.gone_verdict({'feedback_forms#pins_kept': 1, 'company_personas': 1})['reason'] == (
-E   AssertionError: assert 'delta_not_built' == 'delta_gone_pins_kept'
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:219: in test_the_forms_are_applied_and_the_pins_rule_is_named
+    assert script.gone_verdict({'feedback_forms#pins_kept': 1}) == {
+E   AssertionError: assert {'reason': 'd...ins_kept': 1}} == {'reason': 'd...ins_kept': 1}}
 E     
-E     - delta_gone_pins_kept
-E     + delta_not_built
+E     Omitting 1 identical items, use -vv to show
+E     Differing items:
+E     {'reason': 'delta_gone_chunks_kept'} != {'reason': 'delta_gone_pins_kept'}
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_the_forms_are_applied_and_the_pins_rule_is_named
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.70s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_the_forms_are_applied_and_the_pins_rule_is_named
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
@@ -94,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

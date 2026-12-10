@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_last_check_that_refuses_leaves_the_saved_links_for_the_rollback
-digest: c5460a556debf87995bde879068ce90a1202d35a77b865f431090cc69d864238
+digest: de7682828aec727e19dc4da631abd47bb1f457461074f198284de7fa685f01d9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ No step reason. (voc-eval3's break, proven red at this test's own assertion by v
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_opening.py
 +++ b/voc-datalake/scripts/workspaces/migrate_opening.py
-@@ -125,1 +125,1 @@
+@@ -135,1 +135,1 @@
 -            **({'step_reason': own} if own is not None else {})}
 +            }
 ```
@@ -48,7 +48,7 @@ No step reason. (voc-eval3's break, proven red at this test's own assertion by v
 
 ```
 ____ test_a_last_check_that_refuses_leaves_the_saved_links_for_the_rollback ____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:149: in test_a_last_check_that_refuses_leaves_the_saved_links_for_the_rollback
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:162: in test_a_last_check_that_refuses_leaves_the_saved_links_for_the_rollback
     assert answer == {'status': 'refused', 'reason': 'last_check_refused', 'stopped_at': 'last_check',
 E   AssertionError: assert {'status': 'r...ifted': False} == {'status': 'r...': False, ...}
 E     
@@ -57,24 +57,24 @@ E     Right contains 1 more item:
 E     {'step_reason': 'digests_differ'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_last_check_that_refuses_leaves_the_saved_links_for_the_rollback
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_last_check_that_refuses_leaves_the_saved_links_for_the_rollback
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

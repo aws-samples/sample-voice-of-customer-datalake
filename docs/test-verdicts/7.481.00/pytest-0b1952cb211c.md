@@ -1,12 +1,12 @@
 ---
 item: 7.481.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_the_deployments_erasure_clears_every_listed_workspaces_asks_senders
-digest: ae0265a9a9526c94f941905a065e09fdee32fb381c32115154a0fc5a8d296596
+digest: 1181f8f16528ac337550d863f72004300b48577b5c0d0c3fd9a19f64013d56cf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -60,9 +60,9 @@ E
 E     At index 1 diff: 'partner.contact@example.com' != None
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,584+0000","service":"test-voc","person_id":"per_3caf52d118678f31","lists":1,"asks":0,"tokens":0,"projects":1,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,634+0000","service":"test-voc","person_id":"per_6cb863903fab7e76","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,655+0000","service":"test-voc","person_id":"per_65b65b729d1827fc","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-10 12:00:00,578+0000","service":"test-voc","person_id":"per_e3a8b556a794b84e","lists":1,"asks":0,"tokens":0,"projects":1,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-10 12:00:00,630+0000","service":"test-voc","person_id":"per_d0b26d3c52fb4722","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-10 12:00:00,654+0000","service":"test-voc","person_id":"per_10fe7a81e94676d4","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:participants_erasure.py:245 Participant erased
 INFO     test-voc:participants_erasure.py:245 Participant erased
@@ -86,33 +86,33 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
 
+============================== 1 passed in 0.80s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
+
+============================== 1 passed in 0.77s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
+
 ============================== 1 passed in 0.75s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-
-============================== 1 passed in 0.76s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-
-============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
@@ -126,3 +126,4 @@ voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_sende
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.481.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

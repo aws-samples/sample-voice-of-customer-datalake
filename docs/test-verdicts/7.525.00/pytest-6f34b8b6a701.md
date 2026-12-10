@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_default_with_no_name_stops_before_any_write
-digest: c5460a556debf87995bde879068ce90a1202d35a77b865f431090cc69d864238
+digest: de7682828aec727e19dc4da631abd47bb1f457461074f198284de7fa685f01d9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -34,35 +34,27 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The routes run before default's name is read. (voc-eval2's own break: none of voc-eval3's turned this test red at its own assertion.) In the scratch tree:
+The routes run before default's name is read. (voc-eval2's own break: none of voc-eval3's turned this test red at its own assertion.) (Refitted at train 39, 529f652d: 7.533.00's hold split the opening into step functions, so the routes are put before the listing key's read in their caller, `_phases`; the same order broken.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_opening.py
 +++ b/voc-datalake/scripts/workspaces/migrate_opening.py
-@@ -137,8 +137,8 @@
--        listing = cutover.listing_key_held(steps.store, default)   # before any write (round 1's S-1)
--        if 'pk' not in listing:
--            return dict(listing)
--        key = steps.key(default)
--        for name in ROUTES:
--            routed = _route(steps, name, default, key, guard)
--            if routed.get('status') != 'ready':
--                return _stop(routed.get('reason'), name)
-+        key = steps.key(default)
-+        for name in ROUTES:
-+            routed = _route(steps, name, default, key, guard)
-+            if routed.get('status') != 'ready':
-+                return _stop(routed.get('reason'), name)
-+        listing = cutover.listing_key_held(steps.store, default)   # before any write (round 1's S-1)
-+        if 'pk' not in listing:
-+            return dict(listing)
+@@ -203,4 +203,4 @@
+-    listing = _listing_key(steps, default)
+-    if 'pk' not in listing:
+-        return listing
+-    stopped = _routed(steps, default, guard) if routes else None
++    stopped = _routed(steps, default, guard) if routes else None
++    listing = _listing_key(steps, default)
++    if 'pk' not in listing:
++        return listing
 ```
 
 ## Red
 
 ```
 ______________ test_a_default_with_no_name_stops_before_any_write ______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:167: in test_a_default_with_no_name_stops_before_any_write
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:181: in test_a_default_with_no_name_stops_before_any_write
     assert _steps_run(steps) == ['listing-name']   # no route, nothing written
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert ['tokens', 'v...w-links', ...] == ['listing-name']
@@ -71,24 +63,24 @@ E     At index 0 diff: 'tokens' != 'listing-name'
 E     Left contains 6 more items, first extra item: 'voice-sessions'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_default_with_no_name_stops_before_any_write
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_default_with_no_name_stops_before_any_write
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
@@ -99,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.522.00
 test: voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing[bare]
-digest: a0bca1b3a30d3847fc8e0fd4cff0927a0dbbb36e0e5ec1bfdd8ebcb4e2872aa5
+digest: 680cb68f05b9dde96732892f730f75a55b1df69d7647552348267ce3d525cebd
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,11 @@ diff --git a/voc-datalake/plugins/s3_import/ingestor/handler.py b/voc-datalake/p
 ```
 collected 1 item
 voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py F    [100%]
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py:264: in test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing
-E   AssertionError: assert [{'file': 'ws...rocessed': 2}] == [{'file': 'ws...rocessed': 0}]
-E     
-E     At index 0 diff: {'file': 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/processed/reviews/may.csv', 'items_processed': 2} != {'file': 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/processed/reviews/may.csv', 'items_processed': 0}
-E     Use -v to get more diff
+voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py:266: in test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing
+voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py:239: in _skips_unread
+E   AssertionError: add_metric(name='ImportArchiveSkipped', unit='Count', value=1) call not found
 FAILED voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing[bare]
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.41s =========================
 ```
 
 ## Green
@@ -68,19 +66,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +92,4 @@ voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.522.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.522.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -3843,7 +3843,7 @@ def _persona_avatar_first(store: Store, ws: str, table: str, copy: Mapping[str, 
     persona = row_objects.checked_persona(there, PERSONA_LIBRARY)
     copies = store.persona_avatar_copies(ws, persona)
     counted = f'{PERSONA_LIBRARY}#{OBJECTS_DELETED}'
-    for _settled in _settled_pending(store, ws, persona, {key for key, _owner in copies}, run[3]):
+    for _ in _settled_pending(store, ws, persona, {key for key, _owner in copies}, run[3]):
         counts[counted] = counts.get(counted, 0) + 1
         noted()
     for key, owner in copies:

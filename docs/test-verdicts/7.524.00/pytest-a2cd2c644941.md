@@ -1,12 +1,12 @@
 ---
 item: 7.524.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_passages_the_walk_reaches_before_their_item_go_as_gone_copies_and_the_item_is_still_checked
-digest: e43a43d999274e4f45d79e1be15b4964e8ec67ce901a00da8c34420b2ab7b3a2
+digest: 1cf36ab34831ff8c5f79705ef9dd53ac81334822de8d038ccbcb49d663469e02
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ The apply names its passages-standing stop delta_gone_pins_kept (the pin forms' 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -579,2 +579,2 @@
+@@ -595,2 +595,2 @@
 -    if isinstance(stopped, ChunksKept):
 -        return {'reason': DELTA_GONE_CHUNKS_KEPT}
 +    if isinstance(stopped, ChunksKept):
@@ -52,31 +52,31 @@ The apply names its passages-standing stop delta_gone_pins_kept (the pin forms' 
 
 ```
 _ test_passages_the_walk_reaches_before_their_item_go_as_gone_copies_and_the_item_is_still_checked _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:331: in test_passages_the_walk_reaches_before_their_item_go_as_gone_copies_and_the_item_is_still_checked
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py:330: in test_passages_the_walk_reaches_before_their_item_go_as_gone_copies_and_the_item_is_still_checked
     assert (report['status'], report.get('reason')) == ('refused', 'delta_gone_chunks_kept')
 E   AssertionError: assert ('refused', '...ne_pins_kept') == ('refused', '..._chunks_kept')
 E     
 E     At index 1 diff: 'delta_gone_pins_kept' != 'delta_gone_chunks_kept'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_passages_the_walk_reaches_before_their_item_go_as_gone_copies_and_the_item_is_still_checked
-============================== 1 failed in 1.07s ===============================
+============================== 1 failed in 1.05s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_passages_the_walk_reaches_before_their_item_go_as_gone_copies_and_the_item_is_still_checked
-============================== 1 passed in 1.07s ===============================
+============================== 1 passed in 1.24s ===============================
 ```
 
 ```
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 1.17s ===============================
 ```
 
 ```
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 1.24s ===============================
 ```
 
 ## Reasons
@@ -87,3 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_library
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

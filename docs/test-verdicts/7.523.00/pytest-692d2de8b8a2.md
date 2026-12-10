@@ -1,12 +1,12 @@
 ---
 item: 7.523.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_form_id_that_only_looks_like_a_pin_forms_is_a_plain_form
-digest: e86a31d6adddda015be14a873151905294bffc7f5d4e502ba1fc416e325af956
+digest: 4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ In the apply, a form is taken for a pin form by its sort key's prefix alone, not
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3631,1 +3631,3 @@
+@@ -3730,1 +3730,3 @@
 -        _refuse_pins_kept(store, ws, table, family, copy[copier.MIGRATED_FROM])
 +        _refuse_pins_kept(store, ws, table, family, copy[copier.MIGRATED_FROM])
 +        if family == 'feedback_forms' and str(copy[copier.MIGRATED_FROM].get('sk') or '').startswith(PIN_FORM_SK_PREFIX) and not store.partition_empty(table, pins_pk(str(copy[copier.MIGRATED_FROM].get('sk') or '').removeprefix('FORM#'), workspace=WorkspaceScope(ws))):
@@ -51,33 +51,33 @@ In the apply, a form is taken for a pin form by its sort key's prefix alone, not
 
 ```
 _______ test_a_form_id_that_only_looks_like_a_pin_forms_is_a_plain_form ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:180: in test_a_form_id_that_only_looks_like_a_pin_forms_is_a_plain_form
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:213: in test_a_form_id_that_only_looks_like_a_pin_forms_is_a_plain_form
     _the_form_alone_goes(script, deployment, lookalike)
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:85: in _the_form_alone_goes
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:86: in _the_form_alone_goes
     assert (report['status'], report['deleted'], copy in _copies(deployment)) == (
 E   AssertionError: assert ('ready', {}, True) == ('ready', {'f...s': 1}, False)
 E     
 E     At index 1 diff: {} != {'feedback_forms': 1}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_form_id_that_only_looks_like_a_pin_forms_is_a_plain_form
-============================== 1 failed in 1.06s ===============================
+============================== 1 failed in 1.11s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_form_id_that_only_looks_like_a_pin_forms_is_a_plain_form
-============================== 1 passed in 1.16s ===============================
+============================== 1 passed in 1.03s ===============================
 ```
 
 ```
-============================== 1 passed in 1.07s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

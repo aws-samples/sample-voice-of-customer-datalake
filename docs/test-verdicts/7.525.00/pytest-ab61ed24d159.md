@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening.py::test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close
-digest: c5460a556debf87995bde879068ce90a1202d35a77b865f431090cc69d864238
+digest: de7682828aec727e19dc4da631abd47bb1f457461074f198284de7fa685f01d9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: b00a9ee68
+tree: 529f652d9b572359259105d12d7c2a484ba15ca2
 checks:
   tests_item: true
   real_path: true
@@ -34,45 +34,45 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A stopped open writes is named by its own step, not where it stopped. (voc-eval2's own break: none of voc-eval3's turned this test red at its own assertion.) In the scratch tree:
+A stopped open writes is named by its own step, not where it stopped. (voc-eval2's own break: none of voc-eval3's turned this test red at its own assertion.) (Refitted at train 39, 529f652d: 7.533.00's hold moved the opening's steps one block out, so each line of the break is 4 spaces less indented; the same lines otherwise.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_opening.py
 +++ b/voc-datalake/scripts/workspaces/migrate_opening.py
-@@ -153,1 +153,1 @@
--            return _stop(opened.get('reason'), str(opened.get('stopped_at') or writes.OPEN_WRITES))
-+            return _stop(opened.get('reason'), str(writes.OPEN_WRITES))
+@@ -192,1 +192,1 @@
+-        return _stop(opened.get('reason'), str(opened.get('stopped_at') or writes.OPEN_WRITES))
++        return _stop(opened.get('reason'), str(writes.OPEN_WRITES))
 ```
 
 ## Red
 
 ```
 __ test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close ___
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:239: in test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:253: in test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close
     assert (answer['reason'], answer['stopped_at']) == ('lock_lost', 'clear-pending')
 E   AssertionError: assert ('lock_lost', 'open-writes') == ('lock_lost', 'clear-pending')
 E     
 E     At index 1 diff: 'open-writes' != 'clear-pending'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_o
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
