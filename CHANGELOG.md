@@ -18,6 +18,46 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.549.00] - 2026-12-10
+
+Tests only: 7.542.00's follow-up (a review's nit). `clear_plugin_values`' `ConflictError` path
+(`scripts/workspaces/migrate_copy.py`) gets a test of its own. Before, the one "list changed" test saved its list
+before the re-read, so the branch that turns a lost transaction into `plugin_differs` was never reached. No behaviour
+changes (beyond the version and its template hashes).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py` (new), one test:
+  `test_a_list_saved_between_the_re_read_and_the_delete_stops_the_clear_and_keeps_both`.
+  - **The race:** the re-read still holds what was judged. Then another writer saves a list right before the
+    delete's transaction (the script's own `delete_configs`, wrapped), so its condition fails.
+  - **What it checks:** the step stops as `plugin_differs`. The new list, its one history row (the other writer's,
+    none of the migration's) and the credentials are all kept. The wrap runs once, before the real delete.
+  - **The mutants:** it kills both mutants of the branch. Without the `except`, the `ConflictError` escapes as the
+    step's error; with it swallowed, the credentials are deleted.
+  - **Its own file:** this keeps the digest of the mirror file's accepted entries.
+- The mirror and conflict files pass (25).
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: the test registered for 7.542.00, the release whose code it proves.
+- 7.549.00 is seeded `feature` (seed's reading of a minor number; 7.486.01's patch number was read as no-behaviour).
+  Its decision is proposed (`docs/test-verdicts/7.549.00/decision.md`, `kind feature -> no-behaviour`), and its `all`
+  `no-behaviour` exemption follows once that is reviewed: the gate takes that exemption only on a no-behaviour item.
+- A number of its own: 7.543.00 has landed since 7.542.00.
+
+### Tenet check
+
+- **Trust (T5) and D4:** no behaviour change. The lost-race stop is now pinned: another writer's list, its history and
+  the credentials survive a delete that lost its race, and the step says so by name.
+- **Scale (S1-S7), One suite (O1-O4):** untouched; a test.
+- **What it is not:** no change to the delta, its policy or its docs; the other lost-race code (a concurrent
+  transaction) is the same branch, not tested apart.
+
+### Upgrade notes
+
+- None: tests only.
+
 ## [7.548.00] - 2026-12-10
 
 7.544.00's follow-up (its review's F1).

@@ -154738,6 +154738,16 @@
               "docs/test-verdicts/7.542.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py::test_a_list_saved_between_the_re_read_and_the_delete_stops_the_clear_and_keeps_both",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "11d66263ab8cf86095151863c9c83cce39d5d916b89594960a9b1a559eb1b03e",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -156214,6 +156224,23 @@
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "3fe4e1720de8947fbb9c07bf874800616e50cb44"
       }
+    },
+    {
+      "id": "7.549.00",
+      "aliases": [
+        "7.549.0"
+      ],
+      "title": "Tests only: 7.542.00's follow-up (a review's nit).",
+      "source": {
+        "changelog": "7.549.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null,
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }
