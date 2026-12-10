@@ -3328,11 +3328,13 @@ link's id.
     **An erased +1 counts once in default: the shared key (the double count is closed).** The erasure by email
     re-keys a +1 to an id only that erasure can make (`shared/feature_requests_store.py` `erased_support_id`: `sup_` +
     the first 16 hex of HMAC-SHA256 keyed by the job's own secret over the request's id and the +1's old id; nothing
-    of the person). The secret is 32 random bytes the job's first claim sets on its job row, only if absent
-    (`jobs/retention/runs.py` `claim_erasure_job`, `rekey_key`), read back by every claim of that job and by
-    nothing else: never in the job's view, its audit row, a tombstone, a hand-over's event or a workspace's export of
-    its job rows; so no one can rebuild a new id from a request id, a job id or a time and tie an erased person's +1s
-    together (`jobs/retention/boards.py` `erasure_key_id` reads it, the one function a stable erasure id will change).
+    of the person). The secret is 32 random bytes in a row of its own beside the erasure's jobs (since 7.538.00:
+    `{job partition, REKEY#<erasure_id>}`, `jobs/retention/runs.py` `take_rekey_key`, `rekey_key` and its `ttl` only),
+    made by the erasure's first claim if absent and taken by every claim of each of its jobs (a restart keeps the
+    erasure's id, so its secret), its `ttl` pushed 30 days on each time; a completed job removes it, voc-aggregates'
+    TTL one unused for 30 days. Nothing else reads it: never the job's view, its audit row, a tombstone, a hand-over's
+    event or a workspace's export (its `er_` rows only); so no one can rebuild a new id from a request id, a job id or
+    a time and tie an erased person's +1s together (`jobs/retention/boards.py` `erasure_key_id` is its one reader).
     One job walks the deployment and every workspace, and default's copy keeps the deployment's sort key (so the same
     old id), so a +1 erased between M2 and M3 gets the same new key in both places; two +1s of one person on one
     request get two. Default's copy keeps its markers through the re-key, `migrated_from.sk` rewritten to the new key
@@ -3343,10 +3345,11 @@ link's id.
     tombstone is keyed by its place (`AUDIT#tombstone#feature_requests` / `{ws}#{id}`, as every other workspace
     tombstone; the deployment's `{id}` and every request's tombstone, which the lineage pass reads by request id,
     unchanged); one job's tries share the id too, so a page read again before a +1's re-key leaves one tombstone.
-    **Named, not fixed:** an erasure started again after a partial failure is a new job (a new secret), so if the
-    first re-keyed the deployment's +1 and the second default's copy, the keys differ: M3 refuses
-    `delta_gone_unplaced` by name, deleting nothing (the cut-over's step 2 gives the operator's way out); a stable
-    erasure id that a restart keeps (a planned follow-up), carrying the first job's secret, closes it. The same holds for a job
+    **Since 7.538.00** an erasure started again after a partial failure keeps the failed job's erasure id
+    (`api/settings_handler.py` `_continued_erasure`), so its secret, and re-keys default's copy to the deployment's key.
+    **Named, not fixed:** a restart more than 30 days after the secret's last use finds it gone, so its keys differ and
+    M3 refuses `delta_gone_unplaced` by name, deleting nothing (the cut-over's step 2 gives the operator's way out). The
+    same holds for a job
     naming default alone followed by the deployment's: a context resolves only for an `active` workspace
     (`shared/erasure_scope.py`), so that needs an M4 rollback and a rerun of M3, and M3 refuses it the same way.
     M1 places the
@@ -3562,14 +3565,14 @@ could if the runner freed the lock while frozen.
    code erases a memory), applies that same erasure to default's copy; then the delta runs again (7.517.00). Each
    change only while default's item is still the migration's own
    ([whose item it is](#counts-digests-and-checkpoints)). Accounts and tokens added since M2 are added.
-   **An erasure restarted under a new job (B5, named, not fixed):** an erased +1's new key is keyed by its
-   erasure job's own secret (`erased_support_id`), so an erasure that failed partway after re-keying the deployment's
-   +1 and was started again (a new job, a new secret) re-keys default's copy to another key. The delta then copies the
+   **An erasure restarted after its secret's 30 days (B5, named, not fixed):** an erased +1's new key is keyed by its
+   erasure's own secret (`erased_support_id`), which a restart keeps since 7.538.00 (the same erasure id); one started
+   again more than 30 days after the secret's last use finds it gone (a new secret) and re-keys default's copy to
+   another key. The delta then copies the
    deployment's +1 under the first job's key, and `delta-gone` refuses `delta_gone_unplaced` (`gone`:
    `feedback_boards`) by name, deleting nothing: two de-identified +1s of one supporter stand in default, and M3 does
-   not go on. The way out, the freeze kept and no M3 run holding the lock (closed for good by a stable erasure id that
-   a restart keeps and that carries the first job's secret, a planned follow-up: then rerun the erasure through the route
-   instead):
+   not go on. The way out, the freeze kept and no M3 run holding the lock (a restart within the 30 days needs none:
+   rerun the erasure through the route instead):
    1. find default's stale copy: in default's request partition (`WS#{d}#FR#{id}`), the de-identified `SUP#` row
       (no `email`, `deidentified_at` set) whose `migrated_from` names a key the deployment does not hold (a
       strongly consistent GetItem of `migrated_from` in the deployment's voc-feature-requests answers nothing); the

@@ -146,19 +146,17 @@ class TestTheErasureJobRow:
         with patch.object(runs, 'now_iso', return_value=NOW):
             job = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
         assert job is not None
-        secret = str(job.pop('rekey_key', ''))
+        # (7.538.00) the job row holds no secret: the erasure's own row does (runs.take_rekey_key)
         assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': NOW}
-        assert len(bytes.fromhex(secret)) == 32  # its first claim gives the job its secret: 32 random bytes, hex
-        again = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
-        assert again is not None
-        assert again['rekey_key'] == secret
 
     def test_the_write_that_ends_a_job_drops_its_secret_and_one_not_asked_keeps_it(self, aws) -> None:
         """The secret lives only while the job is unfinished: the write that ends it, asked to, removes it (completed
         or failed alike); a write not asked keeps it, so the drop is the write's own and nothing else's."""
         for job_id, status, drop in ((JOB_ID, 'completed', True), ('er_0000000000ff', 'failed', True),
                                      ('er_0000000000fe', 'failed', False)):
-            aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': job_id, 'status': 'queued'})
+            # (7.538.00: a 7.535.00 job row's own secret, which only an older claim set)
+            aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': job_id, 'status': 'queued',
+                                             'rekey_key': 'ab' * 32})
             assert runs.claim_erasure_job(aws['aggregates'], job_id) is not None
             run = _run(job_id=job_id, deleted_items=0, deleted_objects=0, deleted_radar_items=0, artifacts_marked=0)
             assert runs.finish_erasure_job(aws['aggregates'], run, status, drop_rekey_key=drop) is True

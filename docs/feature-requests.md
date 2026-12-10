@@ -437,8 +437,8 @@ without a source, or with the source `feature_requests`, also reaches the boards
    from the request and the email (above), so removing the email alone would leave an id anyone who knows the
    email can recompute. The worker therefore **re-keys** it (`lambda/jobs/retention/boards_rekey.py`): one
    `TransactWriteItems` puts the de-identified +1 under a new support id the erasure keys with a secret of its own
-   over the request and the old id (since 7.535.00: `erased_support_id`, HMAC-SHA256 under the job row's
-   `rekey_key`, which nothing shows; nothing of the person, and no one can rebuild it from a request id, a job id
+   over the request and the old id (since 7.535.00: `erased_support_id`, HMAC-SHA256 under the erasure's
+   `rekey_key`, since 7.538.00 in a row of its own that a restart reuses and its TTL ends, which nothing shows; nothing of the person, and no one can rebuild it from a request id, a job id
    or a time; the same in every place the job re-keys it, so a migration's copy and its source stay one +1; same request, same field values,
    `is_reporter` and `created_at` kept, no `email` / `name`, `deidentified_at` set) and deletes the old `SUP#` row
    (only while it still exists and, since 7.72.03, is still the row as read: its `updated_at` unchanged). The request's totals are then recomputed: a de-identified +1 still counts as one

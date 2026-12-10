@@ -193,6 +193,7 @@ from jobs.retention.runs import (
     RADAR_WORKSPACES,
     carried_state,
     claim_erasure_job,
+    erasure_of,
     finish_erasure_job,
     job_scope,
     new_run,
@@ -200,6 +201,8 @@ from jobs.retention.runs import (
     note_waiting,
     optional_counts,
     record_progress,
+    spend_rekey_key,
+    take_rekey_key,
     walk_scope,
     write_audit,
 )
@@ -514,15 +517,17 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
     run.update(job_id=job_id, field=job.get('field'), source=job.get('source') or None,
                value_hash=job.get('value_hash'), legal_basis=legal_basis_or_legacy(job.get('legal_basis')),
                started_by_sub=job.get('started_by_sub'))
-    # The job's own secret, read back from its row at every claim (runs.py ``claim_erasure_job``: set once): the key of
-    # each re-keyed +1's new id (boards.py ``erasure_key_id``). In this invocation's memory only: no hand-over event,
-    # audit row or answer carries it.
-    run[retention.REKEY_KEY_FIELD] = job.get(retention.REKEY_KEY_FIELD)
     if job.get('value_hash') != sha256_hex(value):
         raise ValueError('The erasure value does not match the job')
     scope = _named_workspace(job, workspaces, aggregates_table)
     if (scope.ws if scope else None) != (partition.ws if partition else None):
         raise ValueError('The job row names another workspace than its partition')
+    # The erasure's own secret (7.538.00: its row beside the job's, runs.py ``take_rekey_key``, the same for a restart),
+    # taken at every claim of a job checked above, its ttl pushed on: the key of each re-keyed +1's new id (boards.py
+    # ``erasure_key_id``). In this invocation's memory only: no hand-over event, audit row or answer carries it. A job
+    # whose secret is gone fails here by name (``RekeyKeyGone``).
+    run['erasure_id'] = erasure_of(job)
+    run[retention.REKEY_KEY_FIELD] = take_rekey_key(aggregates_table, partition, job, datetime.now(UTC))
     if scope is None and run.get(AS_DEPLOYMENT_OF):
         raise ValueError("The deployment's own job was carried as a default's")   # only a default's job flips
     if scope is not None and _as_the_deployment(run, scope, workspaces):
@@ -1345,9 +1350,11 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
 def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str | None = None) -> dict:
     finished = True
     if run.get('job_id'):
-        # A finished job's re-key secret goes in the same write (runs.finish_erasure_job), completed or failed: a
-        # failed job is never claimed again and a restart is a new job, so nothing would read a kept one.
+        # A 7.535.00 job row's own secret goes in the same write (runs.finish_erasure_job), completed or failed; the
+        # erasure's own (7.538.00) goes once it completed, and stays for a restart after a failure (its ttl bounds it).
         finished = finish_erasure_job(aggregates_table, run, status, error, drop_rekey_key=True)
+        if finished and status == STATUS_COMPLETED:
+            spend_rekey_key(aggregates_table, run, datetime.now(UTC))
         # Completed or failed: the next erasure of this source may start (each release frees only its own job's lock).
         _whole_source_lock_call(aggregates_table, run, release_source_lock, 'release')
         _workspace_lock_call(aggregates_table, run, release_workspace_lock, 'release')

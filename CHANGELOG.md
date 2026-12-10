@@ -18,6 +18,65 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.538.00] - 2026-12-10
+
+A stable erasure id that a restart reuses, and the re-key secret in a row of its own that lives at most 30 days past its
+last use (decided 2026-12-10).
+
+### Fixed
+
+- **An erasure restarted after a partial failure re-keyed differently.** A failed erasure (a +1 that kept changing, a
+  wait that ran out) is started again as a new job, which 7.535.00 gave a new secret, so it keyed default's copy of a
+  +1 apart from the deployment's and M3 refused `delta_gone_unplaced`. Now the job row holds an `erasure_id`
+  (`api/settings_handler.py` `_new_erasure_job`): a fresh erasure's is its own job id; a restart's, when the newest job
+  of the same erasure (value hash, field, source) in the same scope failed, is that job's (`_continued_erasure`, the
+  job list's one Query; a row from before has its own job id). The job view shows it.
+- **The re-key secret no longer stays on job rows.** It moves from the job row (7.535.00) to a row of its own beside the
+  erasure's jobs, `{job partition, REKEY#<erasure_id>}`, holding only `rekey_key` and its `ttl`
+  (`jobs/retention/runs.py` `take_rekey_key`):
+  - the erasure's first claim makes it when none is live (a conditional put, so two first claims at once take one),
+    and every claim takes it and pushes its `ttl` 30 days on;
+  - a restart, the same erasure, takes the one its failed job left, so it re-keys alike;
+  - a completed job removes it at once (`spend_rekey_key`: the secret REMOVEd, the `ttl` set past, an UpdateItem, so
+    voc-retention gains no DeleteItem on the job partitions, which hold the erasure job rows D5 keeps);
+  - a job never resumed, or an erasure never restarted, loses it to voc-aggregates' TTL 30 days after its last use;
+  - a job that took it and finds it gone, or past its `ttl` though not swept yet, fails by name (`RekeyKeyGone`),
+    never keying under a new one; a restart past the 30 days gets a secret of its own.
+  A 7.535.00 job row that still holds its own `rekey_key` seeds the row with it, so a job under way across the deploy
+  keys alike; the write that ends a job still drops that legacy attribute.
+
+### Upgrade notes
+
+- **Deploy:** no infrastructure change (voc-aggregates' `ttl` attribute and the role's UpdateItem were there already).
+  An erasure whose job failed under 7.535.00 lost its secret then; its restart gets a new one, as before.
+
+### Tests
+
+- `lambda/api/test/test_erasure_stable_id.py`, new (18, parametrized): a restart after a failure carries the failed job's erasure id (or a
+  row from before's own job id); a completed, queued or running newest job, an older failure, another value, field or
+  scope gives a new one; a fresh id holds nothing of the value. Both paths (the deployment's and a workspace's). Red
+  on b00a9ee68 (no `erasure_id`).
+- `lambda/jobs/retention/test/test_rekey_key_row.py`, new (20): the first claim makes the row (the secret and its
+  `ttl` only) and the job row holds none; each claim takes the same secret and pushes the `ttl` on; a restart takes the
+  failed job's secret and keys alike; a job whose row the TTL took fails by name, through the handler too; one past its
+  `ttl` but not yet swept is gone too; a completed job removes the secret, through the handler too; a missing row is
+  never made; two first claims at once take one secret, and one that went in between fails by name; a 7.535.00 job row seeds it; the view and the export never read it. Red on b00a9ee68.
+- Existing lockstep pins: `test_handler_mutation.py`'s claim test (the job row holds no secret) and its drop test (a
+  7.535.00 job row's own secret, put by the test).
+
+### Tenet check
+
+- **D5** advanced: no standing link material (the secret goes 30 days after its last use at most, or at once when the
+  erasure completes), and a restart de-identifies alike. **D4** held: the job rows, the erasure's record, are never
+  deleted; the secret's row is not one. **6:** no grant added (UpdateItem only, no DeleteItem on the job partitions).
+  **S/Scale:** no daily read: the TTL ends it. Per claim one more conditional write in the job's own partition (two
+  on the erasure's first: the row, then the job row's mark); per POST the job list's one Query (Limit 20, the scope's
+  own partition, as the list route makes). **Named, not fixed:** a restart more than 30 days after the secret's last use,
+  or of a job that failed under 7.535.00, keys apart (M3 refuses by name); a restart finds its failed job only among
+  the scope's newest 20; two restarts of one failed job at once share its secret, and once one completes the other's
+  next claim fails `RekeyKeyGone` by name (a third gets a secret of its own); the audit row does not carry
+  `erasure_id` (the job rows tie a restart to its first job). **What it is not:** no change to the re-key's rule.
+
 ## [7.537.00] - 2026-12-10
 
 3h-M4, the hold's rollback: the way back from a cut-over whose mark stands but whose writes never opened (an

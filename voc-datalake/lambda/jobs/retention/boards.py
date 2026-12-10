@@ -315,14 +315,12 @@ def job_tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str, fiel
 
 def erasure_key_id(run: Mapping[str, Any]) -> bytes:
     """The ONE input that makes a re-keyed +1's new id the erasure's (shared/feature_requests_store.py
-    ``erased_support_id``'s key, with the request's id and the +1's old id): the job's own secret, which its first
-    claim set on its job row and every claim reads back (runs.py ``claim_erasure_job``, ``REKEY_KEY_FIELD``), so
-    every place the job walks and every retry or resume of it key alike. ValueError when the run holds none, or one
-    that is not 32 bytes of hex: never a guessable key. An erasure started again after a partial failure is a new job
-    with a new secret (api/settings_handler.py ``_new_erasure_job``), so its keys differ (migration_feature_boards.py
-    names that case); the planned stable erasure id must carry this secret across such a restart, and only
-    this function then changes, to read it from there. The secret lives only while its job is unfinished: the write
-    that ends the job, completed or failed, removes it (runs.py ``finish_erasure_job`` ``drop_rekey_key``)."""
+    ``erased_support_id``'s key, with the request's id and the +1's old id): the erasure's own secret, which every
+    claim of each of its jobs takes from its row (runs.py ``take_rekey_key``, ``REKEY_KEY_FIELD``, 7.538.00), so every
+    place the job walks, every retry or resume of it and a restart of the erasure (the same erasure id,
+    api/settings_handler.py ``_continued_erasure``) key alike. ValueError when the run holds none, or one that is not 32
+    bytes of hex: never a guessable key. The secret lives at most 30 days past its last use: a completed job removes it
+    (runs.py ``spend_rekey_key``), voc-aggregates' TTL one unused for that long."""
     secret = run.get(REKEY_KEY_FIELD)
     try:
         key = bytes.fromhex(secret) if isinstance(secret, str) else b''

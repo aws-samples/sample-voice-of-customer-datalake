@@ -92,6 +92,7 @@ SHA-256 (``value_hash``, ``shared.digests.sha256_hex``).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -157,9 +158,12 @@ NAMED_ERASE_FIELDS: Final = (*WORKSPACE_ERASE_FIELDS, SOURCE_FIELD)
 ERASURE_JOB_PK: Final = 'JOB#erasure'
 # Every job row's ``sk`` (and ``job_id``) starts with this; the partition's lock rows do not.
 ERASURE_JOB_PREFIX: Final = 'er_'
-# An erasure job row's own secret (32 random bytes as hex), set once by the worker's first claim and kept for the
-# job's whole run: the key of every re-keyed +1's new id (shared/feature_requests_store.py ``erased_support_id``).
-# Never in a job's view, its audit row, a tombstone, a log or an export.
+# (7.538.00) A job id's shape, which every erasure id has (a fresh erasure's is its own job id).
+ERASURE_ID_RE: Final = re.compile(rf'\A{ERASURE_JOB_PREFIX}[0-9a-f]{{12}}\Z')
+# An erasure's own secret (32 random bytes as hex): since 7.538.00 in a row of its own beside its jobs
+# (jobs/retention/runs.py ``take_rekey_key``), the key of every re-keyed +1's new id
+# (shared/feature_requests_store.py ``erased_support_id``). Never in a job's view, its audit row, a tombstone, a log or
+# an export.
 REKEY_KEY_FIELD: Final = 'rekey_key'
 _EMAIL_PATHS: Final = ('metadata.email', 'metadata.submitter_email')
 FEEDBACK_SK_PREFIX: Final = 'FEEDBACK#'

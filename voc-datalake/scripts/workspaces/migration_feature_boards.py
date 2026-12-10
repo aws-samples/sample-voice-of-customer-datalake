@@ -73,11 +73,10 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions.
   workspace's ``{ws}#{id}``), since both places' +1s now share the id; one job's tries share it too, so a page read
   again before a +1's re-key leaves one tombstone. Two +1s of one person on one request (an old random id beside an
   address-derived one) have two old ids, so two new ones.
-- **Named, not fixed: an erasure restarted under a new job** (closed by a planned stable erasure id,
-  which must carry the job's secret across the restart, and which only ``erasure_key_id`` will read). An erasure
-  started again after a partial failure (``SupportKeptChanging``, or any stop its row says to start it again after)
-  is a new job, with a new secret (api/settings_handler.py ``_new_erasure_job``, jobs/retention/runs.py
-  ``claim_erasure_job``). If the first job re-keyed the deployment's +1 and the second re-keys default's copy, the two
+- **An erasure restarted under a new job** keeps the failed job's erasure id since 7.538.00
+  (api/settings_handler.py ``_continued_erasure``), so its secret (jobs/retention/runs.py ``take_rekey_key``), and
+  re-keys alike. **Named, not fixed:** one started again more than 30 days after the secret's last use, or after a
+  job that failed under 7.535.00 (whose failing write dropped the secret), gets a new secret. If the first job re-keyed the deployment's +1 and the second re-keys default's copy, the two
   keys differ: the delta copies the deployment's +1 under the first key, and delta-gone then finds default's other
   copy pointing at a source the deployment does not hold, a ``feedback_boards`` copy, which no policy places
   (``GONE_UNPLACED``): M3 refuses ``delta_gone_unplaced`` by name and deletes nothing, so no double count passes the

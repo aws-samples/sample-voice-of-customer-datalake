@@ -143,6 +143,7 @@ from shared.request_body import json_body_value, json_object_body, reject_unknow
 from shared.request_workspace import request_workspace, require_settings_admin, require_workspace_writer
 from shared.retention import (
     ERASE_FIELDS,
+    ERASURE_ID_RE,
     ERASURE_JOB_COUNTERS,
     ERASURE_JOB_PK,
     ERASURE_JOB_PREFIX,
@@ -2668,6 +2669,8 @@ MAX_ERASURE_VALUE_CHARS = 1_000
 MAX_LISTED_ERASURE_JOBS = 20
 ERASURE_VIEW_FIELDS = (
     'job_id', 'status', 'field', 'source', 'value_hash', 'legal_basis', 'deleted_items', 'deleted_objects',
+    # 7.538.00: the erasure the job runs (its own id, or the failed job's a restart continues).
+    'erasure_id',
     'started_by', 'created_at', 'finished_at', 'error', 'phase', 'progress_at',
     # 7.332.00: a running job waiting for the migration lock (`migration_lock`, on the row since 7.316.00:
     # jobs/retention/runs.py `note_waiting`).
@@ -2837,13 +2840,33 @@ def erasure_job_view(item: dict) -> dict:
     return view
 
 
+def _continued_erasure(request: ErasureRequest, value_hash: str, context: WorkspaceContext | None) -> str | None:
+    """(7.538.00) The erasure a restart continues: when the newest job of the same erasure (value hash, field and
+    source) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
+    None otherwise (none of the newest ``MAX_LISTED_ERASURE_JOBS``, or one completed, queued or running), so the new
+    job is an erasure of its own. The list's one Query of the scope's own partition (shared/erasure_scope.py
+    ``listed_jobs``)."""
+    for job in listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS):
+        if (job.get('value_hash'), job.get('field'), job.get('source') or None) != (
+                value_hash, request.field, request.source or None):
+            continue
+        if job.get('status') != 'failed':
+            return None
+        carried = job.get('erasure_id') or job.get('job_id')
+        return carried if isinstance(carried, str) and ERASURE_ID_RE.match(carried) else None
+    return None
+
+
 def _new_erasure_job(request: ErasureRequest, event: dict, context: WorkspaceContext | None) -> dict:
     now = datetime.now(UTC)
     job_id = f'{ERASURE_JOB_PREFIX}{int(now.timestamp() * 1000):012x}'
+    value_hash = sha256_hex(request.value)
     item = {
         'pk': ERASURE_JOB_PK, 'sk': job_id, 'job_id': job_id, 'status': 'queued', 'field': request.field,
-        'value_hash': sha256_hex(request.value), 'legal_basis': request.legal_basis, 'deleted_items': 0,
+        'value_hash': value_hash, 'legal_basis': request.legal_basis, 'deleted_items': 0,
         'deleted_objects': 0, 'started_by': _caller_label(event), 'created_at': now.isoformat(),
+        # 7.538.00: the erasure this job runs, kept by a restart (``_continued_erasure``), else this job's own id.
+        'erasure_id': _continued_erasure(request, value_hash, context) or job_id,
     }
     # Who to tell when the job ends (shared/job_notices.py); never in the job view (ERASURE_VIEW_FIELDS).
     starter_sub = get_caller_subject(event)

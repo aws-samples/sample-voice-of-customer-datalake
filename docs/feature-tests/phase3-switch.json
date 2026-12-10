@@ -148602,6 +148602,163 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.538.00",
+      "aliases": [
+        "7.538.0"
+      ],
+      "title": "A stable erasure id that a restart reuses, and the re-key secret in a row of its own that lives at most 30 days past its last use (decided 2026-12-10).",
+      "source": {
+        "changelog": "7.538.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id.py::TestARestart::test_after_a_failure_carries_the_failed_jobs_erasure_id[deployment]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bf91cac117fc39f7d79bcae1184b631bad075b437be44b47c73299ce76f43282",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id.py::TestARestart::test_of_a_job_from_before_takes_that_jobs_own_id[deployment]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bf91cac117fc39f7d79bcae1184b631bad075b437be44b47c73299ce76f43282",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id.py::TestARestart::test_after_a_job_not_failed_gets_its_own[completed-deployment]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bf91cac117fc39f7d79bcae1184b631bad075b437be44b47c73299ce76f43282",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id.py::test_a_failure_in_another_scope_is_not_carried",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bf91cac117fc39f7d79bcae1184b631bad075b437be44b47c73299ce76f43282",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id.py::test_a_fresh_erasures_id_is_its_job_id_and_holds_nothing_of_the_value",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bf91cac117fc39f7d79bcae1184b631bad075b437be44b47c73299ce76f43282",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_the_first_claim_makes_it_and_the_job_row_holds_no_secret[deployment]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a653172f6320351458085b21bc290500ae8f4e0f54ca08ef9e50ddf1bce54bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_each_claim_takes_the_same_secret_and_pushes_the_ttl_on[workspace]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a653172f6320351458085b21bc290500ae8f4e0f54ca08ef9e50ddf1bce54bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_a_restart_takes_the_failed_jobs_secret_and_keys_alike[workspace]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a653172f6320351458085b21bc290500ae8f4e0f54ca08ef9e50ddf1bce54bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_a_job_whose_row_the_ttl_took_fails_by_name[deployment]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a653172f6320351458085b21bc290500ae8f4e0f54ca08ef9e50ddf1bce54bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_a_completed_job_removes_the_secret_at_once[deployment]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a653172f6320351458085b21bc290500ae8f4e0f54ca08ef9e50ddf1bce54bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::test_a_job_row_from_7_535_00_seeds_the_row_with_its_own_secret",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a653172f6320351458085b21bc290500ae8f4e0f54ca08ef9e50ddf1bce54bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestThroughTheHandler::test_a_resumed_job_whose_secret_the_ttl_took_fails_by_name",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a653172f6320351458085b21bc290500ae8f4e0f54ca08ef9e50ddf1bce54bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestThroughTheHandler::test_a_completed_erasure_leaves_no_secret_anywhere",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a653172f6320351458085b21bc290500ae8f4e0f54ca08ef9e50ddf1bce54bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_a_secret_past_its_ttl_is_gone_though_not_yet_swept[deployment]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2b74a4ebe383cc70ce804d0b6e2d3ec6685cfd117a8e8c2bc203302f23f9c434",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

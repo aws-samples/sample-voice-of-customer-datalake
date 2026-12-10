@@ -11,10 +11,12 @@ moving while the job runs, and closed with the outcome; closing it tells the adm
 
 from __future__ import annotations
 
+import re
 import secrets
 import time
 import uuid
 from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
@@ -23,13 +25,14 @@ from jobs.retention import registries
 from jobs.retention.exports import ERASED_WORKSPACES
 from shared import job_notices
 from shared.aws import is_conditional_check_failure
-from shared.erasure_jobs import job_key
+from shared.erasure_jobs import job_key, job_partition
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.retention import (
     AGENT_MEMORY_NOT_ERASED_COUNTER,
     BOARD_BALLOTS_NOT_ERASED_COUNTER,
     ENGINEERING_RUNS_UNDER_WAY_COUNTER,
+    ERASURE_ID_RE,
     ERASURE_JOB_COUNTERS,
     ERASURE_OPTIONAL_COUNTERS,
     GUARD_MALFORMED_COUNTER,
@@ -399,23 +402,16 @@ _UNFINISHED_JOB: Final = 'attribute_exists(pk) AND #status IN (:queued, :running
 
 def claim_erasure_job(aggregates_table: Any, job_id: str, scope: WorkspaceScope | None = None) -> dict[str, Any] | None:
     """The job ``job_id`` in ``scope``'s job partition (the deployment's ``JOB#erasure`` for None), marked running;
-    None when it is missing or already finished.
-
-    The first claim also gives the row its secret (``REKEY_KEY_FIELD``: 32 random bytes, hex), set only if absent,
-    so every later claim of the same job (each hand-over's, a resumed invocation's) reads the same one back: the key
-    of every +1 the job re-keys (boards.py ``erasure_key_id``), in every place it walks. It stays on the row only:
-    never in the job's view (the settings API's allow-list), its audit row (``_AUDIT_OPTIONAL``), a hand-over's
-    event (``carried_state``) or a workspace's export of its job rows."""
+    None when it is missing or already finished. Its re-key secret is the erasure's own row's (``take_rekey_key``,
+    7.538.00), never the job row's."""
     table, key = table_view(scope, aggregates_table), job_key(job_id, scope)
     try:
         response = table.update_item(
             key,
-            UpdateExpression=('SET #status = :running, started_at = if_not_exists(started_at, :now), '
-                              '#secret = if_not_exists(#secret, :secret)'),
+            UpdateExpression='SET #status = :running, started_at = if_not_exists(started_at, :now)',
             ConditionExpression=_UNFINISHED_JOB,
-            ExpressionAttributeNames={'#status': 'status', '#secret': REKEY_KEY_FIELD},
-            ExpressionAttributeValues={':running': STATUS_RUNNING, ':queued': STATUS_QUEUED, ':now': now_iso(),
-                                       ':secret': secrets.token_bytes(32).hex()},
+            ExpressionAttributeNames={'#status': 'status'},
+            ExpressionAttributeValues={':running': STATUS_RUNNING, ':queued': STATUS_QUEUED, ':now': now_iso()},
             ReturnValues='ALL_NEW',
         )
     except ClientError as e:
@@ -423,6 +419,113 @@ def claim_erasure_job(aggregates_table: Any, job_id: str, scope: WorkspaceScope 
             return None
         raise
     return response.get('Attributes')
+
+
+#: (7.538.00) An erasure's re-key secret has a row of its own beside its jobs, ``{job partition, REKEY#<erasure_id>}``
+#: (the job list's and the export's ``er_`` prefix never reads it), holding the secret (``REKEY_KEY_FIELD``) and its
+#: ``ttl`` only; the job row says it took one (``REKEY_TAKEN``). Every claim pushes the ``ttl`` ``REKEY_LIFETIME`` on, so
+#: voc-aggregates' TTL removes a secret no job used for that long: an erasure never restarted, a job never finished.
+REKEY_ROW_PREFIX: Final = 'REKEY#'
+REKEY_TAKEN: Final = 'erasure_secret_taken'
+REKEY_LIFETIME: Final = timedelta(days=30)
+_SECRET_HEX_RE: Final = re.compile(r'\A[0-9a-f]{64}\Z')
+
+
+class RekeyKeyGone(RuntimeError):
+    """A job that took its erasure's re-key secret finds its row gone (voc-aggregates' TTL took it, unused for
+    ``REKEY_LIFETIME``): the job fails by name, never re-keying under a new secret, which would key its +1s apart from
+    those it already re-keyed. An admin starts the erasure again: its +1s re-keyed before keep their keys."""
+
+
+def erasure_of(job: Mapping[str, Any]) -> str:
+    """The erasure a job runs: its row's ``erasure_id`` (api/settings_handler.py, kept by a restart), or its own job id
+    (a row from before 7.538.00)."""
+    erasure = job.get('erasure_id')
+    return erasure if isinstance(erasure, str) and ERASURE_ID_RE.match(erasure) else str(job.get('job_id') or job['sk'])
+
+
+def _rekey_row(erasure_id: str, scope: WorkspaceScope | None) -> dict[str, str]:
+    return {'pk': job_partition(scope), 'sk': f'{REKEY_ROW_PREFIX}{erasure_id}'}
+
+
+def take_rekey_key(aggregates_table: Any, scope: WorkspaceScope | None, job: Mapping[str, Any], now: datetime) -> str:
+    """The re-key secret of the erasure ``job`` (just claimed) runs, its row's ``ttl`` pushed ``REKEY_LIFETIME`` past
+    ``now``. A job that has not taken one yet makes it when none is live (32 random bytes, hex; a 7.535.00 job row's own
+    ``rekey_key`` seeds it, so a job under way across the deploy keys alike), so a restart (the same erasure) takes the
+    one its failed job left; then the job row says it took one. A job that took one and finds the row gone fails
+    (``RekeyKeyGone``)."""
+    table = table_view(scope, aggregates_table)
+    key = _rekey_row(erasure_of(job), scope)
+    ttl = int((now + REKEY_LIFETIME).timestamp())
+    secret = _live_secret(table, key, ttl, now)
+    if job.get(REKEY_TAKEN) is True:
+        if secret is None:
+            raise RekeyKeyGone('the erasure\'s re-key secret is gone')
+        return secret
+    if secret is None:
+        secret = _new_secret(table, key, job, ttl, now)
+    try:
+        table.update_item(job_key(str(job.get('job_id') or job['sk']), scope), UpdateExpression='SET #taken = :yes',
+                          ConditionExpression=_UNFINISHED_JOB,
+                          ExpressionAttributeNames={'#taken': REKEY_TAKEN, '#status': 'status'},
+                          ExpressionAttributeValues={':yes': True, ':queued': STATUS_QUEUED, ':running': STATUS_RUNNING})
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            raise   # (a job that finished meanwhile: nothing more is keyed under it)
+    return secret
+
+
+def _new_secret(table: Any, key: dict[str, str], job: Mapping[str, Any], ttl: int, now: datetime) -> str:
+    """None live (none yet, or one past its ttl): this job's (a 7.535.00 job row's own, else 32 random bytes), put
+    only while none is live, so of two first claims at once (a duplicated delivery) the second reads the first's."""
+    legacy = job.get(REKEY_KEY_FIELD)
+    secret = legacy if isinstance(legacy, str) and _SECRET_HEX_RE.match(legacy) else secrets.token_bytes(32).hex()
+    try:
+        table.update_item(key, UpdateExpression='SET #secret = :seed, #ttl = :ttl',
+                          ConditionExpression='attribute_not_exists(#secret) OR #ttl <= :now',
+                          ExpressionAttributeNames={'#secret': REKEY_KEY_FIELD, '#ttl': 'ttl'},
+                          ExpressionAttributeValues={':seed': secret, ':ttl': ttl, ':now': int(now.timestamp())})
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            raise
+        live = _live_secret(table, key, ttl, now)   # (another claim put one meanwhile: that one)
+        if live is None:
+            raise RekeyKeyGone('the erasure\'s re-key secret changed while it was taken') from e
+        return live
+    return secret
+
+
+def _live_secret(table: Any, key: dict[str, str], ttl: int, now: datetime) -> str | None:
+    """The secret at ``key``, its ``ttl`` pushed to ``ttl``, while it is live; None when there is none or it is past
+    its ``ttl`` (voc-aggregates' TTL deletes some time after: such a secret is never read again)."""
+    try:
+        response = table.update_item(key, UpdateExpression='SET #ttl = :ttl',
+                                     ConditionExpression='attribute_exists(#secret) AND #ttl > :now',
+                                     ExpressionAttributeNames={'#secret': REKEY_KEY_FIELD, '#ttl': 'ttl'},
+                                     ExpressionAttributeValues={':ttl': ttl, ':now': int(now.timestamp())},
+                                     ReturnValues='ALL_NEW')
+    except ClientError as e:
+        if is_conditional_check_failure(e):
+            return None
+        raise
+    return str(response['Attributes'][REKEY_KEY_FIELD])
+
+
+def spend_rekey_key(aggregates_table: Any, run: Mapping[str, Any], now: datetime) -> None:
+    """A completed job's erasure is done: its secret is REMOVEd at once and its row's ``ttl`` set to ``now``, for the
+    TTL to remove the rest (an UpdateItem: voc-retention deletes nothing in the job partitions, which hold the erasure
+    job rows D5 keeps). A row already gone is left so (never one made); any other fault is logged by type and left to
+    the ``ttl`` (the job's outcome is written already)."""
+    scope = job_scope(run)
+    try:
+        table_view(scope, aggregates_table).update_item(
+            _rekey_row(erasure_of(run), scope), UpdateExpression='REMOVE #secret SET #ttl = :now',
+            ConditionExpression='attribute_exists(pk)', ExpressionAttributeNames={'#secret': REKEY_KEY_FIELD, '#ttl': 'ttl'},
+            ExpressionAttributeValues={':now': int(now.timestamp())})
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            logger.warning('Could not remove the erasure\'s re-key secret; its ttl removes it',
+                           extra={'error_type': type(e).__name__})
 
 
 def _counter_sets(run: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -436,11 +539,10 @@ def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: st
                        drop_rekey_key: bool = False) -> bool:
     """Record the job's outcome and counts (the row keeps its value_hash, never the value); whether it was written.
 
-    ``drop_rekey_key`` (the handler's, for every job it ends, completed or failed): the same write REMOVEs the job's
-    re-key secret (``REKEY_KEY_FIELD``). It lives only while the job is unfinished: with ``value_hash`` beside it, anyone
-    who could read this row and knew the address could rebuild a re-keyed +1's id, so a finished job keeps none. A failed
-    job is never claimed again (``claim_erasure_job`` takes only queued or running) and a restart is a new job, so a kept
-    secret would serve nothing; the planned stable erasure id will carry it to a restart in the same write.
+    ``drop_rekey_key`` (the handler's, for every job it ends, completed or failed): the same write REMOVEs a 7.535.00
+    job row's own re-key secret (``REKEY_KEY_FIELD``): beside ``value_hash`` anyone who could read this row and knew the
+    address could rebuild a re-keyed +1's id. Since 7.538.00 no claim puts one there: the erasure's own row holds it
+    (``take_rekey_key``), which a completed job spends (``spend_rekey_key``) and a failed one leaves for a restart.
 
     A workspace job's row (``run['workspace_id']``) is written only while it is unfinished (``_UNFINISHED_JOB``):
     when it already reads completed or failed (or is gone), the outcome is logged and dropped, nobody is told, and
