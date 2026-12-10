@@ -179,6 +179,12 @@ def conduct(event: dict) -> dict:
     return result
 
 
+def decide_at(plan_id: str, moment: datetime) -> dict:
+    """One ``plan_decide`` of ``plan_id`` with the agents store's clock at ``moment``."""
+    with patch.object(agents_store, 'utc_now', return_value=moment):
+        return conduct({'action': 'plan_decide', 'plan_id': plan_id})
+
+
 def run_steps(env: PlanEnv, plan_id: str, step_ids: list[str]) -> None:
     """One Map: prepare → plan-step → record per step (sequentially; the order does not matter)."""
     for step_id in step_ids:

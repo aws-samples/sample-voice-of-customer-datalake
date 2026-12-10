@@ -13,7 +13,9 @@ import {
   readRepoFile, resolveMethod, serviceEnvironment,
 } from '../test-support/api-stack-template';
 import { itemAt } from '../test-support/guards';
-import { WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
+import {
+  FREEZE_REFUSAL_READS, WORKSPACE_STATUS_READ_CONDITION,
+} from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { OAUTH_RELAY_PARTITION_PREFIX } from './api-mcp-oauth';
@@ -251,6 +253,10 @@ describe('MCP token API IAM', () => {
         // A read naming no attributes (the whole row) is refused, not let through by an empty ForAllValues.
         Null: { 'dynamodb:Attributes': 'false' },
       } },
+      // M3's freeze row, its keys only (M3-2, 7.551.00): a mint, a consent or an OAuth register or token exchange
+      // outside a workspace is refused while it stands; and the cut-over's mark and the default slug's guard, such a
+      // write in default's workspace too.
+      ...FREEZE_REFUSAL_READS,
     ]);
     expect(resolverAttributes()).not.toContain('email');
   });

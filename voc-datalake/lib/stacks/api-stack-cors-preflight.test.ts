@@ -86,13 +86,14 @@ describe('CORS preflight on exactly the method-bearing resources', () => {
  * `X-Workspace-Id` (docs/multi-workspace.md, "Request flow"): the web app sends it on every call inside a
  * workspace (since 6.12.00); a non-simple header, so the browser preflights it. The gateway's generated OPTIONS, its own error responses and
  * the Lambdas' CORS answer (lambda/shared/api.py `create_cors_config`) must all allow it, spelled as
- * lambda/shared/workspace.py reads it (case-insensitively). So must `X-Board-Workspace`, a workspace's public board
- * page's (7.514.00), spelled as lambda/shared/request_workspace.py reads it.
+ * lambda/shared/deployment_freeze.py reads it (case-insensitively). So must `X-Board-Workspace`, a workspace's public
+ * board page's (7.514.00), spelled as lambda/shared/request_workspace.py reads it.
  */
 /** Each request header naming a workspace, and the Python module and constant that read it (7.514.00: the public
- *  board page's too). */
+ *  board page's too). `X-Workspace-Id`'s one home is shared/deployment_freeze.py since 7.551.00 (shared/workspace.py
+ *  imports it from there). */
 const WORKSPACE_HEADERS: [string, string, string][] = [
-  [WORKSPACE_HEADER, 'workspace.py', 'WORKSPACE_HEADER'],
+  [WORKSPACE_HEADER, 'deployment_freeze.py', 'WORKSPACE_HEADER'],
   [BOARD_WORKSPACE_HEADER, 'request_workspace.py', 'BOARD_WORKSPACE_HEADER'],
 ];
 

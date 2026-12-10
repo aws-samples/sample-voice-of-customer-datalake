@@ -12,10 +12,11 @@ from typing import Any
 
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig, Response, content_types
 
-from shared import http_cache
+from shared import deployment_freeze, deployment_freeze_routes, http_cache
 from shared.app_clients import require_app_client
 from shared.categories_key import CATEGORIES_SETTINGS_KEY
 from shared.category_override import redact_category_overrides
+from shared.deployment_freeze import DeploymentMoving
 from shared.e2e_tag import with_test_run_tag
 from shared.earliest_date import parse_iso_date
 from shared.exceptions import (
@@ -364,7 +365,7 @@ def create_api_resolver(allowed_origin: str | None = None) -> APIGatewayRestReso
 
     # Register exception handlers for consistent error responses
     _register_exception_handlers(app)
-    app.use(middlewares=[_app_clients_only, _redact_response_overrides])
+    app.use(middlewares=[_app_clients_only, _refuse_deployment_writes_while_frozen, _redact_response_overrides])
 
     return app
 
@@ -373,6 +374,44 @@ def _app_clients_only(app: APIGatewayRestResolver, next_middleware):
     """401 for a Cognito token issued to any app client but the SPA's / board's (``shared.app_clients``)."""
     require_app_client(app.current_event.raw_event)
     return next_middleware(app)
+
+
+def matched_route_key(app: APIGatewayRestResolver) -> str:
+    """``"METHOD /path/<param>"`` of the route Powertools matched (its template, as the handlers declare it)."""
+    route = app.context.get('_route')
+    template = getattr(route, 'path', '')
+    return f'{app.current_event.http_method.upper()} {template if isinstance(template, str) else ""}'
+
+
+def _refuse_deployment_writes_while_frozen(app: APIGatewayRestResolver, next_middleware):
+    """While M3's freeze stands, a write in the deployment's scope answers a retryable 503 (``DeploymentMoving``,
+    shared/deployment_freeze.py): a write that names no workspace, or one of the routes that write the deployment's
+    rows whatever the header says; the routes shared/deployment_freeze_routes.py exempts go on (their reads, the
+    control plane, and the row-routed public paths, which check their stored route themselves), but a control-plane
+    write that removes no access when its header names the marked workspace. A write that names a workspace is
+    refused when the cut-over's mark or the ``default`` slug's guard names that workspace (or either cannot be read,
+    docs/multi-workspace.md, "The cut-over mark", step 4); otherwise it goes on, marked so the projects seam refuses
+    it if it lands in the deployment's rows after all (``deployment_write_pending``). A read never reads the freeze
+    here, but for the GETs that save sessions (``deployment_freeze_routes.writes_on_read``: the voice offers and a
+    session's state), which count as writes; a GET that writes as a side effect asks for its own write itself
+    (``deployment_freeze.read_may_write``)."""
+    event = app.current_event
+    route = matched_route_key(app)
+    if event.http_method.upper() not in deployment_freeze.WRITE_METHODS and not deployment_freeze_routes.writes_on_read(
+            route):
+        return next_middleware(app)
+    workspace = deployment_freeze.named_workspace(event.raw_event)
+    if deployment_freeze_routes.exempt(route):
+        # In the marked workspace the control plane's exemption holds for what removes access only.
+        if workspace is not None and deployment_freeze_routes.refused_in_the_marked_workspace(route):
+            deployment_freeze.refuse_while_frozen(workspace)
+        return next_middleware(app)
+    if deployment_freeze_routes.always_refused(route) or workspace is None:
+        deployment_freeze.refuse_while_frozen()
+        return next_middleware(app)
+    deployment_freeze.refuse_while_frozen(workspace)
+    with deployment_freeze.deployment_write_pending():
+        return next_middleware(app)
 
 
 def _redact_response_overrides(app: APIGatewayRestResolver, next_middleware):
@@ -432,6 +471,9 @@ _EXCEPTION_ANSWERS: tuple[tuple[type[ApiError], int | None, str, str, bool], ...
     (PayloadTooLargeError, 413, 'info', 'Payload too large', True),
     # A configured quota (the participant daily send cap): the caller's answer, not a fault.
     (TooManyRequestsError, 429, 'info', 'Quota reached', False),
+    # M3's freeze (shared/deployment_freeze.py): the deployment's write refused on purpose, retryable, with
+    # Retry-After: INFO without a stack trace, like a 4xx (a freeze that could not be read is that module's WARNING).
+    (DeploymentMoving, 503, 'info', 'Deployment moving', False),
     (ApiError, None, 'exception', 'API error', False),
 )
 
@@ -448,10 +490,13 @@ def _exception_answer(status_code: int | None, log_level: str, label: str,
         body.update(getattr(ex, 'details', None) or {})
         if both_keys:
             body['message'] = ex.message
+        # An answer's own headers (DeploymentMoving's Retry-After), when the exception carries any.
+        headers = getattr(ex, 'headers', None)
         return Response(
             status_code=ex.status_code if status_code is None else status_code,
             content_type=content_types.APPLICATION_JSON,
             body=json.dumps(body),
+            headers=dict(headers) if isinstance(headers, Mapping) else None,
         )
     return answer
 

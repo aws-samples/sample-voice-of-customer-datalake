@@ -33,7 +33,7 @@ from dataclasses import replace
 from functools import cached_property, partial
 from typing import Any, Final
 
-from shared import engagement_config
+from shared import deployment_freeze, engagement_config
 from shared.engagement_identity import POOL_APP, BoardViewer, board_viewer
 from shared.exceptions import NotFoundError, ValidationError
 from shared.feature_boards_audience import audience_admits, audience_of
@@ -129,8 +129,10 @@ class BoardScope:
 
     def _seed(self) -> list[dict[str, Any]]:
         """No board at all: create the seeded Sales board (it holds every request filed before boards); nothing for a
-        scope that does not seed (a public board page's: no board, so the visitor sees none)."""
-        if not self.seeds:
+        scope that does not seed (a public board page's: no board, so the visitor sees none), nor while M3's freeze
+        holds the scope's writes (M3-2, 7.551.00, ``deployment_freeze.read_may_write``: a GET that writes skips only
+        its write; the read answers with no board, and the first read after the freeze seeds)."""
+        if not self.seeds or not deployment_freeze.read_may_write(None if self.workspace is None else self.workspace.ws):
             return []
         return seed_if_empty(self.table, self._participants(),
                              lambda: len(list_requests(self.table, workspace=self.workspace)),

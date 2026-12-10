@@ -57,6 +57,17 @@ function requestWorkspace(event: LambdaEvent): string | undefined {
   return undefined;
 }
 
+/** The workspace id the request names: its `X-Workspace-Id` trimmed, or undefined for none or a blank one, as
+ *  lambda/shared/deployment_freeze.py `named_workspace` reads it. A blank one names none: the freeze is read for the
+ *  deployment's scope, and its run is refused either way (session/workspace-member.ts `resolveSessionOwner`, the
+ *  APIs' 400). One difference from the Python copy: this reads `headers` only, while shared/http_cache.py
+ *  `request_header` falls back to `multiValueHeaders`. A run whose header only `multiValueHeaders` carried would be
+ *  read here as the deployment's, so it is refused under the freeze, never let through (fail closed). */
+export function headerWorkspace(event: LambdaEvent): string | undefined {
+  const named = requestWorkspace(event)?.trim() ?? '';
+  return named === '' ? undefined : named;
+}
+
 /** Only these claims are forwarded to internal API invocations, with the request's workspace (`voc:workspace`). */
 export function extractCallerClaims(event: LambdaEvent): CallerClaims {
   const claims = event.requestContext?.authorizer?.claims ?? {};

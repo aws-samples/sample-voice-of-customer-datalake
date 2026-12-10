@@ -156520,6 +156520,318 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "0dcb4720d"
       }
+    },
+    {
+      "id": "7.551.00",
+      "aliases": [
+        "7.551.0"
+      ],
+      "title": "M3-2: the cut-over mark's step 1, and step 4's read-only default (docs/multi-workspace.md, \"The cut-over mark\").",
+      "source": {
+        "changelog": "7.551.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_route_inventory.py::test_every_write_route_is_classified",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e635142388ba939040c3e06ad64ffd4039d6cb25fce4349b756e81ece90be796",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe26dcec2596a901b2451546598aa76aad7c154b953a77cb658dbc93664a45bf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_failed_read_refuses_the_write_logged_by_the_errors_type_and_reads_again_next_time",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe26dcec2596a901b2451546598aa76aad7c154b953a77cb658dbc93664a45bf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_read_goes_on_and_never_reads_the_freeze",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fb557b0688e6e88f0c27aacfd37335590aa923e4fe42d06be38ffc1b80cf45b5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_route_the_deployment_owns_is_refused_with_a_header_too",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fb557b0688e6e88f0c27aacfd37335590aa923e4fe42d06be38ffc1b80cf45b5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_forms.py::test_under_the_freeze_a_workspaces_form_takes_its_submission",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b6295515b2fbb584effec80c00e178508331bcaabd85a6a86ff0b162ee94d84d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_projects_and_reviews.py::test_under_the_freeze_a_reviewers_comment_on_the_deployments_link_is_refused_and_writes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "59f1864148743a427977e4d0a05eb6db9a738080df742092e65aa2726eede636",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_users_and_tokens.py::test_what_removes_access_stays_exempt_and_what_grants_it_does_not",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4bce8cc98b99f585cc1b8ff4a266b7ba53cf481d8471fbfeab5a45b96a7dd67a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_webhook_freeze.py::test_a_workspaces_delivery_goes_on_unless_its_workspace_is_marked[another-marked]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b0ee6bab5033dc7bad0fd04e2959f4d891b503443319298b8dca4d41a05963e3",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/plugins/_shared/test/test_base_webhook_freeze.py::test_a_workspaces_delivery_goes_on_and_never_reads_the_freeze"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b592cb964a8dded92906d1777db27a72bc1ec7baf253f72ae10ed34ab3a06d35",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-freeze-read.test.ts",
+          "name": "M3's freeze read on every refusing API function > lets every role of a refusing API function read the freeze row, its keys only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e490e66701240136f9a761cd40f485bbcb52565df69d150ce58616cceda94ac2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/client.deploymentMoving.test.ts",
+          "name": "the freeze's 503 deployment_moving > keeps its status, code and clear sentence",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c89f6ef7ee8b5716c052ec7c8fbf09ebd05c6a6933a10692f8d8b1cd9c64852",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_write_in_the_marked_workspace_is_refused_and_its_route_never_runs[as-sent-POST]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fb557b0688e6e88f0c27aacfd37335590aa923e4fe42d06be38ffc1b80cf45b5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_under_the_freeze_in_the_marked_workspace_each_is_refused_before_it_runs[PUT-radar-settings-exa-key]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b3e33b7e9619f877edfa2250c0cb3f7bafa3e75ac18805f4556864bd3b19a89",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_under_the_freeze_in_another_workspace_each_goes_on_to_its_scope[PUT-feature-requests-boards-board_ref]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b3e33b7e9619f877edfa2250c0cb3f7bafa3e75ac18805f4556864bd3b19a89",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_with_a_mark_that_cannot_be_read_each_is_refused_in_any_workspace[PUT-users-username-category-access]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3b3e33b7e9619f877edfa2250c0cb3f7bafa3e75ac18805f4556864bd3b19a89",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_while_frozen_the_guards_workspace_is_refused_with_or_without_the_mark[no-mark]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe26dcec2596a901b2451546598aa76aad7c154b953a77cb658dbc93664a45bf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_faulty_guard_refuses_a_write_in_any_workspace_logged_and_counted[names-no-workspace]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe26dcec2596a901b2451546598aa76aad7c154b953a77cb658dbc93664a45bf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_reads_that_write.py::test_the_design_systems_landed_logo_is_shown_and_promoted_only_where_writes_go_on[default-frozen]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c3e85fe8c8580539b2575ffef7888ffa90deb4e6c51854f53b5dc52b22619116",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_reads_that_write.py::test_a_stale_approved_plan_is_expired_only_without_the_freeze[frozen]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c3e85fe8c8580539b2575ffef7888ffa90deb4e6c51854f53b5dc52b22619116",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_freeze_rows_attributes.py::test_the_freeze_row_holds_none_of_the_merged_statements_names_but_its_keys",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57a257d85e8850ef01473ec58ef6a6b241eed6c02f5694dd887b7d80cf5c6e6f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_engagement.py::test_under_the_freeze_one_click_unsubscribe_goes_through[the-deployments-token]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "967857c661203b7fdc5f50bcd15214ad0c67ed92dfe5eca551ff4fae2ec54d3f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py::test_the_chat_streams_metric_is_the_alarms",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "41b288745d7cef900bd804b3b97ff16c5633339149518628db484410da971ada",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_with_no_freeze_and_a_mark_a_write_naming_no_workspace_goes_on_and_the_mark_is_not_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe26dcec2596a901b2451546598aa76aad7c154b953a77cb658dbc93664a45bf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_decide_stale.py::test_a_stale_plan_never_starts_when_its_expiry_writes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6da05a0695a88daa7b624e3b684f0895b9a6fae686025d22ada9a6ec7864601d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_freeze_rows_attributes.py::test_every_writer_of_the_freeze_row_leaves_none_of_the_merged_statements_names_on_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57a257d85e8850ef01473ec58ef6a6b241eed6c02f5694dd887b7d80cf5c6e6f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_reads_that_write.py::test_a_scope_with_no_board_is_seeded_only_where_writes_go_on_and_the_read_answers[default-frozen]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c3e85fe8c8580539b2575ffef7888ffa90deb4e6c51854f53b5dc52b22619116",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_platform_admins.py::test_under_the_freeze_a_revoked_platform_admins_grant_is_refused_403_not_503",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67a4eccc979b8e7eecd43061f224e8f3b7121cd9d8dc008dbc800a9fd2397c24",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The freeze row and the cut-over's mark are written only by M3's cut-over script on a deployed stack (migrate_cutover.py, a staged rehearsal first); no dev mock or e2e fixture sets them. What a person sees, the 503 deployment_moving sentence and its retry, is held by the frontend unit test client.deploymentMoving.test.ts; the live check is M3's rehearsal on a staged stack, where a write during the freeze answers the 503, a read goes on, a workspace's write goes on except in the marked workspace, and in the marked workspace only what removes access goes on.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

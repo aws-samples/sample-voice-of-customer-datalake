@@ -13,7 +13,9 @@ import { AwsSolutionsChecks } from 'cdk-nag';
 import { z } from 'zod';
 
 import { BEDROCK_FAILURE_RECORDING_RESERVE_SECONDS, pythonIntConstant } from '../test-support/cross-language-invariants';
-import { IamPolicySchema, isAttachedToRole, isAuditRowGuardStatement, statementActions } from '../test-support/iam-statements';
+import {
+  FREEZE_REFUSAL_READS, IamPolicySchema, isAttachedToRole, isAuditRowGuardStatement, statementActions,
+} from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
 import {
   RefSchema, apiTemplate, apiTemplatePrefixed, buildApiStack, serviceEnvironment, synthApiTemplate,
@@ -214,14 +216,17 @@ describe('ChatStream (AI assistant) delegation', () => {
   ])('%s reads only membership rows of voc-workspaces and writes nothing there', (prefix, attributeLists) => {
     const fn = byLogicalPrefix(functions(), prefix);
     const onWorkspaces = chatGrants(fn).filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'));
-    expect(onWorkspaces.map((statement) => ({ actions: actionsOf(statement), condition: statement.Condition }))).toStrictEqual(
-      attributeLists.map((attributes) => ({ actions: ['dynamodb:GetItem'], condition: {
+    expect(onWorkspaces.map((statement) => ({ actions: actionsOf(statement), condition: statement.Condition }))).toStrictEqual([
+      ...attributeLists.map((attributes) => ({ actions: ['dynamodb:GetItem'], condition: {
         'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
         StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
         Null: { 'dynamodb:Attributes': 'false' },
       } })),
-    );
+      // M3's freeze row, its keys only (M3-2, 7.551.00): a run or a save outside a workspace is refused while it stands;
+      // and the cut-over's mark and the default slug's guard, for one in default's workspace.
+      ...FREEZE_REFUSAL_READS,
+    ]);
     expect(JSON.stringify(fn.properties.Environment.Variables.WORKSPACES_TABLE)).toMatch(/Workspaces/);
   });
 

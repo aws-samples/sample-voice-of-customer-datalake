@@ -23,9 +23,15 @@ const member = (...members: string[]): WorkspaceMembership => ({
 });
 
 describe('the session owner', () => {
-  it('is the caller alone when the request names no workspace (a blank header names none)', async () => {
+  it('is the caller alone when the request names no workspace', async () => {
     await expect(resolveSessionOwner(member(), { sub: 'sub-a' })).resolves.toStrictEqual({ sub: 'sub-a' });
-    await expect(resolveSessionOwner(undefined, { sub: 'sub-a', 'voc:workspace': '  ' })).resolves.toStrictEqual({ sub: 'sub-a' });
+  });
+
+  // M3-2's review: a header that is there but blank names no workspace and is not the deployment's either; it is
+  // refused (lambda/shared/workspace.py `_workspace_id`'s 400), never saved in the caller's own partition.
+  it.each(['', '  '])('refuses a blank header %j with the 400 the APIs answer', async (blank) => {
+    await expect(resolveSessionOwner(member('sub-a'), { sub: 'sub-a', 'voc:workspace': blank }))
+      .rejects.toMatchObject({ statusCode: 400, message: 'The X-Workspace-Id header is required' });
   });
 
   it('is the caller inside the workspace they are a member of (the header trimmed)', async () => {

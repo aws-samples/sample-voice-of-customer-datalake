@@ -22,6 +22,32 @@ export const MIGRATION_FREEZE_READ_CONDITION = {
   Null: { 'dynamodb:Attributes': 'false' },
 } as const;
 
+/** The condition of the cut-over's mark read (lib/utils/workspace-resolution-grants.ts
+ *  `grantMigrationMarkRead`): GetItem of `MIGRATION#mark` held to `pk`, `sk` and `migrated_to`, a projection
+ *  required; written out, as the freeze's is. */
+export const MIGRATION_MARK_READ_CONDITION = {
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#mark'] },
+  'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'migrated_to'] },
+  StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  Null: { 'dynamodb:Attributes': 'false' },
+} as const;
+
+/** The condition of the `default` slug's guard read (lib/utils/workspace-resolution-grants.ts
+ *  `grantDefaultGuardRead`, M3-2): GetItem of `SLUG#default` held to `pk`, `sk` and `workspace_id`, a projection
+ *  required; written out, as the freeze's is. */
+export const DEFAULT_GUARD_READ_CONDITION = {
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SLUG#default'] },
+  'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id'] },
+  StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  Null: { 'dynamodb:Attributes': 'false' },
+} as const;
+
+/** The three reads a role that refuses writes under M3's freeze holds beside its own (M3-2: the freeze row, the
+ *  cut-over's mark, the `default` slug's guard; lib/utils/workspace-resolution-grants.ts `grantFreezeRefusalReads`),
+ *  in their order, as a pin's `{ actions, condition }` entries. */
+export const FREEZE_REFUSAL_READS = [MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION,
+  DEFAULT_GUARD_READ_CONDITION].map((condition) => ({ actions: ['dynamodb:GetItem'], condition }));
+
 /** The condition of a workspace status read (lib/utils/workspace-resolution-grants.ts `grantWorkspaceStatusRead`):
  *  GetItem of `WS#*` rows held to `pk`, `sk` and `status`, a projection required. */
 export const WORKSPACE_STATUS_READ_CONDITION = {

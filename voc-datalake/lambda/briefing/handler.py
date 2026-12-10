@@ -99,8 +99,9 @@ def run_dispatch(now: datetime) -> dict[str, Any]:
     """The schedule's tick: queue the subscribers whose brief is due (``briefing/dispatch.py``). Every brief is the
     deployment's (a workspace's comes with S10), so while the migration's freeze is set (``_deployment_frozen``, M3's
     cut-over: docs/multi-workspace.md "The scheduled jobs") nobody is queued (``BriefDispatchDeploymentFrozen``); a
-    freeze that cannot be read fails the tick, the next one tries again. A Refresh is not a schedule (the freeze's
-    write refusals are M3's own slices), and a build already queued is drained by M3's quiescence."""
+    freeze that cannot be read fails the tick, the next one tries again. A Refresh is not a schedule (the settings
+    API refuses it while frozen, shared/deployment_freeze.py), and a build already queued is drained by M3's
+    quiescence."""
     queue_url = os.environ.get('BRIEFING_QUEUE_URL', '')
     resources = tables()
     if not queue_url or resources.aggregates is None:

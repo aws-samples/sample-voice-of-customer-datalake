@@ -18,6 +18,10 @@ Two paths (docs/multi-workspace.md, "Public and non-user entry points"; docs/plu
   (``workspace_payload``, after every other field). Anything that routes nowhere (a malformed or unknown id, a
   ``deleting`` workspace, a workspace that has not enabled the plugin, a parameter missing, unreadable or without the plugin's webhook secret) gets the plugin's
   own bad-signature answer, so the answer confirms no workspace.
+
+While M3's freeze stands (shared/deployment_freeze.py), a verified deployment-wide delivery answers a retryable 503
+(``deployment_moving``, ``Retry-After``) before anything is archived or queued, and so does one routed to the
+workspace the cut-over's mark or the ``default`` slug's guard names; any other workspace's goes on.
 """
 
 import json
@@ -34,6 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.aws import clear_secret_cache, get_s3_client, get_secret, get_sqs_client, get_ssm_client
+from shared.deployment_freeze import DeploymentMoving, refusal
 from shared.exceptions import ConflictError
 from shared.logging import logger, metrics, tracer
 from shared.migration_freeze import deployment_frozen
@@ -332,6 +337,25 @@ class BaseWebhook(ABC):
         identity = request_context.get("identity", {})
         return identity.get("sourceIp", "unknown")
 
+    def _deployment_moving(self, client_ip: str, refused: DeploymentMoving) -> dict:
+        """The retryable 503 of a verified deployment-wide delivery while M3's freeze stands or cannot be read
+        (shared/deployment_freeze.py ``DeploymentMoving``'s body and ``Retry-After``), and of one routed to the
+        workspace the cut-over's mark or the ``default`` slug's guard names (or to any workspace while the mark or
+        the guard cannot be read): nothing archived or queued. Any other workspace's delivery
+        (``/webhooks/{plugin}/{ws}``) goes on. Whether the sender delivers it again is the sender's: the code host
+        does not by itself (docs/multi-workspace.md, "The public intake during the freeze")."""
+        logger.info("Webhook delivery refused: the deployment is moving into its workspace")
+        metrics.add_metric(name="WebhookDeploymentMoving", unit="Count", value=1)
+        emit_audit_event("webhook.rejected", self.source_platform, False, {
+            "reason": refused.code,
+            "ip_address": client_ip,
+        })
+        return {
+            "statusCode": refused.status_code,
+            "headers": dict(refused.headers),
+            "body": json.dumps(refused.body()),
+        }
+
     @tracer.capture_method
     def handle(self, event: dict, context: Any) -> dict:
         """
@@ -349,6 +373,9 @@ class BaseWebhook(ABC):
         client_ip = self._extract_client_ip(event)
         if self.refused or (on_workspace_path(event) and self.routed is None):
             return {"statusCode": 401, "body": json.dumps({"error": "Invalid signature"})}
+        refused = refusal(None if self.routed is None else self.routed.ws)
+        if refused is not None:
+            return self._deployment_moving(client_ip, refused)
 
         emit_audit_event("webhook.received", self.source_platform, True, {
             "ip_address": client_ip,

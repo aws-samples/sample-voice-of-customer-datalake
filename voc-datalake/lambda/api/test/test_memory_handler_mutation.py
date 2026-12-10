@@ -804,7 +804,9 @@ class TestRetrieve:
         status, body, called = self._retrieve(world, {'query': '  refunds  ', 'k': 3})
         assert (status, body) == (200, {'items': [store.summary_view(mem(supporters=4))]})
         assert called == call(world.table, 'refunds', caller_sub='sub-user', include_personal=True, k=3,
-                              scope=UNRESTRICTED, hidden=None, now=NOW, workspace=None)
+                              scope=UNRESTRICTED, hidden=None, now=NOW, workspace=None,
+                              # Marks what it returns used: no freeze here (M3-2, test_memory_retrieve_freeze.py).
+                              touch=True)
 
     @pytest.mark.parametrize(('claims', 'sub', 'personal_too'), [
         (MCP, 'sub-user', True), (MCP_NOBODY, None, False), (AGENT, 'sub-user', False)])

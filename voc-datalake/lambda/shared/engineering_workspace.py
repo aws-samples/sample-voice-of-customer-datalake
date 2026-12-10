@@ -20,11 +20,10 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
-from shared import project_request_scope
+from shared import deployment_freeze, project_request_scope
 from shared.engineering_agents import engineering_agents_on
 from shared.exceptions import ConflictError
-from shared.http_cache import request_header
-from shared.workspace import WORKSPACE_HEADER, WorkspaceContext
+from shared.workspace import WorkspaceContext
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['engineering_scope', 'refuse_engineering_not_moved']
@@ -49,11 +48,6 @@ def engineering_scope(event: Mapping[str, Any], *,
     return scope.context, scope.workspace
 
 
-def _names_a_workspace(event: Mapping[str, Any]) -> bool:
-    named = request_header(dict(event), WORKSPACE_HEADER)
-    return isinstance(named, str) and bool(named.strip())
-
-
 def refuse_engineering_not_moved(app: Any, next_middleware: Any) -> Any:
     """409 ``not_per_workspace_yet`` for an engineering route not in ``MOVED`` when the seam is on and the request
     names a workspace (where the module is on: off, its routes answer their own 404); every other request goes on
@@ -63,6 +57,6 @@ def refuse_engineering_not_moved(app: Any, next_middleware: Any) -> Any:
     # (the router takes a path with trailing slashes as the route's: `^<route>/*$`, so the check reads it the same way)
     path = (event.path or '').rstrip('/') or '/'
     if (project_request_scope.RESOLVE and engineering_agents_on() and method != 'OPTIONS' and _FAMILY.fullmatch(path)
-            and (method, path) not in MOVED and _names_a_workspace(event.raw_event)):
+            and (method, path) not in MOVED and deployment_freeze.names_a_workspace(event.raw_event)):
         raise ConflictError(NOT_MOVED, code=NOT_MOVED_CODE)
     return next_middleware(app)

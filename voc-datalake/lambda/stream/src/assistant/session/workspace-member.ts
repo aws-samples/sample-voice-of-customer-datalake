@@ -5,7 +5,8 @@
  * The request's `X-Workspace-Id` (claims `voc:workspace`, runtime/event.ts) is judged HERE before any session row is
  * read or written, as lambda/shared/workspace.py judges it for a member (LOCKSTEP; no platform admin's entry, as
  * api/chat_handler.py resolves with `elevate=False`, the other writer of these rows):
- * - no header, or a blank one: the caller's own partition outside any workspace, as before;
+ * - no header: the caller's own partition outside any workspace, as before;
+ * - a header that is there but blank: the APIs' 400, `The X-Workspace-Id header is required` (since 7.551.00);
  * - a malformed id, a service subject (`mcp:` / `agent:`), no `MEMBER#{sub}` row with a known role, or a workspace
  *   whose `META` status is not `active`: the one 404, `Workspace not found`, whatever the reason;
  * - a member: `WS#{ws}#USER#{sub}` (record.ts `callerPartition`);
@@ -20,7 +21,7 @@
  * IAM: GetItem on the `WS#*` partitions of voc-workspaces only, held to pk, sk, role and status
  * (lib/utils/workspace-resolution-grants.ts `grantWorkspaceRoleAndStatusReads`).
  */
-import { ApiError } from '../../lib/errors.js';
+import { ApiError, ValidationError } from '../../lib/errors.js';
 import { parseGroups } from '../runtime/event.js';
 import { WORKSPACE_ID } from '../../lib/workspace-id.js';
 import type { CallerClaims } from '../types.js';
@@ -28,6 +29,8 @@ import { readWorkspaceRow, readWorkspaceStatus, type StatusDocClient } from './w
 
 /** LOCKSTEP with lambda/shared/workspace.py `NOT_FOUND`. */
 export const WORKSPACE_NOT_FOUND = 'Workspace not found';
+/** LOCKSTEP with lambda/shared/workspace.py `_workspace_id`'s 400: a header that is there but blank. */
+const WORKSPACE_HEADER_REQUIRED = 'The X-Workspace-Id header is required';
 /** LOCKSTEP with lambda/shared/workspace.py `ROLES`. */
 const ROLES: ReadonlySet<string> = new Set(['viewer', 'editor', 'admin']);
 /** LOCKSTEP with lambda/shared/platform_admin.py `PLATFORM_ADMIN_GROUP`. */
@@ -83,8 +86,12 @@ export function createWorkspaceMembership(client: MembershipDocClient, tableName
  */
 export async function resolveSessionOwner(membership: WorkspaceMembership | undefined,
   claims: Pick<CallerClaims, 'sub' | 'voc:workspace' | 'cognito:groups'>): Promise<SessionOwner | undefined> {
-  const named = claims['voc:workspace']?.trim() ?? '';
-  if (named === '') return { sub: claims.sub };
+  const sent = claims['voc:workspace'];
+  if (sent === undefined) return { sub: claims.sub };
+  const named = sent.trim();
+  // A header that is there but blank: the APIs' 400 (lambda/shared/workspace.py `_workspace_id`), never the caller's
+  // partition outside any workspace (M3-2's review: it would also have slipped past the freeze).
+  if (named === '') throw new ValidationError(WORKSPACE_HEADER_REQUIRED);
   if (!WORKSPACE_ID.test(named) || SERVICE_SUBJECT_PREFIXES.some((prefix) => claims.sub.startsWith(prefix))
     || membership === undefined) {
     throw new WorkspaceNotFoundError();

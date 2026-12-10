@@ -18,6 +18,550 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.551.00] - 2026-12-10
+
+M3-2: the cut-over mark's step 1, and step 4's read-only default (docs/multi-workspace.md, "The cut-over mark").
+While M3's freeze row stands, every write in the deployment's scope answers a retryable 503, and so does every write
+in default's workspace (the one the cut-over's mark names, and the one the `default` slug's guard names); reads go
+on (but the voice offers' and a session's state GETs, which save sessions and so answer the 503 as writes), and
+every other workspace's writes go on; one-click unsubscribe goes through. This release ships the freeze half
+only (the owner, 2026-12-10 06:42 UTC, choosing option (a′): "go with your recommendations"): once M3's close
+lifts the freeze row nothing here refuses a write, so no mark is written on a real deployment until the routes are
+split, in a slice of its own before `run --apply` is lifted, its moved routes answering a non-retryable
+`409 workspace_required` and its shared routes allowed (precondition (e4)). Only M3's script writes the freeze row
+and the mark (its mark writer, 7.476.00, which `migrate_cutover.py` `run_step` calls through `mark_held`,
+unreachable from the command line, which refuses `freeze --apply`, `run --apply` and `resume --apply`), so nothing
+is refused in production until a cut-over runs. M3-5 is built on this release's base: the opening (7.525.00, with
+the open-writes engine, 7.504.00) ends in the close (7.505.00), which lifts the freeze row in the transaction that
+opens default, and the hold (7.533.00, its alarm 7.534.00, 7.540.00's follow-ups) is a stopped run whose freeze row
+stands, so these refusals hold for the whole hold, with no process running, and end at the close.
+
+### Added
+
+- **The answer** (`DeploymentMoving`, a `shared/exceptions.py` `ServiceUnavailableError` kept beside its reader in
+  `lambda/shared/deployment_freeze.py`, as `RetentionDefaultsMissing` is kept in `retention_defaults.py`):
+  - 503, code `deployment_moving`, "This deployment is moving into its workspace; please try again shortly.";
+  - `Retry-After: 60`, and the same seconds as `retry_after` in the body, for a caller that sees no headers;
+  - `shared/api.py`'s answers table has its row: logged at INFO, no stack trace, with the exception's own headers.
+- **The read** (`lambda/shared/deployment_freeze.py`):
+  - `FreezeCache` around `deployment_frozen`: at most one read per warm container in 30 seconds (the clock
+    injectable), so a freeze set inside the window is seen once it ends;
+  - the row is read for a write the freeze governs, and for the deployment's memory recall (a read that marks what it
+    returns used); any other read never reads it. Wall time (`time.time`, as the stream's `Date.now()`): M3's wait
+    assumes 30 seconds of it, and a clock that went back since the read has the row read again;
+  - a failed read, or no `WORKSPACES_TABLE`, refuses the write (logged by the error's type, counted as
+    `DeploymentFreezeUnreadable`) and is not kept, so the next write reads again. A Python API's refusal counts
+    `DeploymentWriteRefused`, a webhook's `WebhookDeploymentMoving` (it builds its 503 itself); the chat stream's
+    refusal is logged. The chat stream counts a failed read too: an EMF line of `DeploymentFreezeUnreadable` in the
+    `VoC` namespace under the service `voc-chat-stream`, the Python APIs' metric.
+- **The resolver's middleware** (`shared/api.py` `_refuse_deployment_writes_while_frozen`, on every Python API):
+  - refuses a POST, PUT, PATCH or DELETE that names no workspace (no `X-Workspace-Id`, or a blank one), and treats
+    as writes the GETs that write (`deployment_freeze_routes.py` `WRITING_READS`: the voice offers and a session's
+    state, which save the caller's `VOICE#` sessions; the projects seam refuses them with a header);
+  - refuses with a header too the routes that write the deployment's rows whatever it says
+    (`shared/deployment_freeze_routes.py` `DEPLOYMENT_EVEN_WITH_A_HEADER`): the participants and their asks (shared
+    until their own slices), a new feature request, a +1 and Promote (the deployment's alone until filing opens in a
+    workspace, F3, and B2b-4), the engineering agents and the plans, the model choice and the category generation,
+    a person's brief and onboarding, the URL analysis, the platform retention windows, the users API's writes that
+    create or raise access but the category access, and the OAuth register and token exchange;
+  - lets through with a header, refusing them without one and in the marked workspace, the routes that act in the
+    workspace the header names in 7.455.00, 7.456.00, 7.488.00 and 7.493.00
+    (`lambda/api/test/test_freeze_route_inventory.py` `HONOURS_THE_HEADER`): a feedback board's create, edit and delete,
+    and a request's edit, status, delete and a support's edit and delete (7.455.00); a member's category access in a
+    workspace (7.456.00); a workspace's own Radar Exa key, stored or removed (7.488.00); the insights' enrichment,
+    queued by the workspace's own admin for its own requests (7.493.00, B2b-2). None removes access, so none stays open
+    in the marked workspace. A workspace's public board page (7.514.00, `X-Board-Workspace`, no `X-Workspace-Id`) writes
+    nothing: its board-pool visitor reaches the six public reads alone (they never seed a board), and a write sent from
+    it names no workspace, so under the freeze it answers the deployment's 503 (else the route's 400
+    `NOT_ON_PUBLIC_BOARD_YET`);
+  - lets through its `EXEMPT` routes, each with its kind and reason: the POSTs that write nothing (the project chat
+    context, the feedback preview, a persona's evidence pack, the library context, the workflow check, the import
+    wizard's detect, the model test, the memory recall), the control plane (the workspaces API, the platform admins'
+    start theme and alarms, and of the users and the MCP credentials only what removes access and a password reset, see
+    Changed), and the row-routed public paths below.
+- **The projects seam** (`shared/project_request_scope.py` `project_scope`): while the projects' switch is off, a
+  write that named a workspace still lands in the deployment's rows, so under the freeze it is refused there
+  (`deployment_freeze.pending_deployment_write`, marked by the middleware for a governed write only): every projects
+  write, the default workspace's included, and the settings, ballots and engineering routes that take the seam. With
+  the switch on, the header decides.
+- **The agents API** reads the freeze row, the mark and the `default` slug's guard in its one membership statement
+  (`grantWorkspaceMembershipWithFreezeRead`: `WS#*`, `MIGRATION#*` and `SLUG#default`, the resolver's projections,
+  `migrated_to` and `workspace_id`): with the engineering agents on, its inline policy is at IAM's size, and a
+  statement of its own split it into an overflow policy, one resource more; naming `MIGRATION#freeze` and
+  `MIGRATION#mark` apart did too once the guard was in (measured), so the statement names `MIGRATION#*`. That is
+  safe because the freeze row and the mark are the only `MIGRATION#` partitions in voc-workspaces (its migration
+  records are sort keys under `WS#{d}`), which `lambda/shared/test/test_freeze_rows_attributes.py` pins.
+- **The row-routed public paths**, refused only when their stored route is the deployment's, before anything is
+  written:
+  - a form's submit (pins included) and beacons (`feedback_form_handler.py`, after `_public_form`);
+  - a review link's comments and replies (`shared/document_review_routes.py` `_reviewer_writing`);
+  - a voting session's ballot (`ballots_handler.py`, after `_routed_workspace`);
+  - a verified deployment-wide webhook delivery (`plugins/_shared/base_webhook.py` `handle`, so `github_issues` too),
+    after the signature check, so an unauthenticated sender still gets the bad signature's 401.
+- **The chat stream** (`lambda/stream/src/assistant/runtime/deployment-freeze.ts`, wired in `handler.ts`): a run that
+  names no workspace (and one in the marked workspace, below) answers the same 503 as JSON (`lib/streaming.ts`
+  `writeJsonResponse`) before anything runs or is saved; the same keys-only read, 30-second cache and fail-closed
+  rule.
+- **One-click unsubscribe goes through under the freeze** (the owner, 2026-12-09): `POST /unsubscribe` is an
+  opt-out, so it leaves the row-routed class for the control plane's removals (`REMOVES_ACCESS`, open in the marked
+  workspace too); it answers 200 for a known token and an unknown one alike, as before M3-2. A mail provider's
+  one-click request is sent once and never retried, so a 503 would lose it.
+- **MCP** (`lambda/api/mcp_global_handler.py`): a tool whose domain route answers `deployment_moving` gets HTTP 503
+  with `Retry-After` (the route's `retry_after`, else 60) and the JSON-RPC error `-32003` (`MCP_DEPLOYMENT_MOVING`),
+  audited `failed`, never "could not complete". Each such answer counts one `DeploymentMoving` (the MCP server's
+  metrics): the tool calls the freeze refused, one per call.
+- **Default's workspace is read-only while the freeze stands** (the design's step 4: after the
+  mark default is active, its members read, and every write in it answers the same 503 until step 7):
+  - **the mark**: voc-workspaces `MIGRATION#mark` / `mark`, `migrated_to` naming default's workspace id
+    (`scripts/workspaces/migrate_mark.py` writes it, 7.476.00, in the transaction that turns default's `META`
+    `active`; its key and its read's attributes are `shared/migration_mark.py`'s `MARK_KEY` and
+    `MARK_READ_ATTRIBUTES`, the one home every reader shares, and it is read through that module's strict reader,
+    `mark_names`); it is its own row, never the freeze row's, so the freeze's read stays keys-only;
+  - **the guard**: the `default` slug's guard, `SLUG#default` / `META`, `workspace_id`
+    (`shared/platform_workspaces.py` `guard_default`), names default from M2's create-default on. A write in the
+    workspace it names is refused while the freeze stands, mark or no mark, so a reader whose cache still says
+    "frozen, no mark" for 30 seconds after the mark's transaction refuses default's writes all the same, and the mark
+    needs no wait after it. Under the freeze the marked workspace is the guard's by construction (`mark_held` marks
+    the workspace `default_holder` gave, the guard's); the mark is still read, as defence in depth: it catches a mark
+    naming a workspace the guard does not, which M3 never writes, and fails closed;
+  - **the read**: only while the freeze stands, right after it, the mark (`pk`, `sk` and `migrated_to`) and the guard
+    (`pk`, `sk` and `workspace_id`), strongly consistent; one answer for all three (`FreezeCache.state()`, a
+    `FreezeState`: frozen, and the workspaces the mark and the guard name), the same 30 seconds; without the freeze
+    neither is read;
+  - **who refuses** (`deployment_freeze.write_refused(workspace)`, `refuse_while_frozen(workspace)`): the
+    resolver's middleware, for a write whose `X-Workspace-Id` (trimmed, `named_workspace`) is default's, and
+    for that the freeze is now read for a workspace's write too; the projects seam with its switch on, for a governed
+    write resolved into it (`pending_workspace_write`); each row-routed path whose stored route is it (a form's submit
+    and beacons, a review link's comments, a voting session's ballot); a webhook delivery routed to
+    it; the chat stream's run in it (`refusesRunIn`, a second strict GetItem through `session/workspace-status.ts`
+    `getWorkspaceRow`); and the memory recall marks nothing used in it;
+  - **fail closed**: a failed mark read while frozen, or a mark whose `migrated_to` is not a well-formed workspace id
+    (`mark_names` raises `MalformedMark` for it, never reading it as no mark; the stream's `WORKSPACE_ID`: the slug
+    `default`, a lowercased id or a typo would never equal a header and so would refuse nothing), refuses a write
+    naming any workspace, logged ("The cut-over's mark could not be read") and counted as `DeploymentFreezeUnreadable`,
+    never kept; so does a guard that cannot be read or names no workspace id while frozen (`GuardUnreadable`: a
+    freeze row exists only once M2 made default, so nothing then tells which workspace is default; logged "The default
+    slug's guard could not be read or names no workspace"), and a freeze that cannot be read, since it cannot tell
+    whether the mark or the guard names that workspace (an owner decision, below);
+  - **the control plane in the marked workspace**: its exemption holds there for what removes access
+    only (`deployment_freeze_routes.py` `REMOVES_ACCESS`: a member's removal, a user's disable or delete, a token's or
+    a grant's revoke, the OAuth revoke, the platform-admin route, whose grant its handler refuses while frozen). Every
+    other control-plane write whose header names the marked workspace is refused by the middleware
+    (`refused_in_the_marked_workspace`): a member add (an existing account's too), a role change (a promotion and a
+    demotion alike), the workspace's rename, a plugin, an export and its link, the workspace's delete, a password
+    reset, the platform admins' theme and alarms. A platform admin's delete cancel and resume, trial extend and
+    convert name the workspace by their path, so `workspaces_handler.py` `_refuse_in_the_marked_workspace` refuses
+    them itself, and the member add, the role change and the delete too. The posted reads (they write nothing) and
+    the row-routed paths (their own check) stay open;
+  - **load**: a workspace's write, the control plane's included, now reads `MIGRATION#freeze` too: at most one
+    strongly consistent GetItem per warm container per 30 seconds, and while the freeze stands one each of
+    `MIGRATION#mark` and `SLUG#default`, on three fixed keys of voc-workspaces, so at most six reads a container a
+    minute while its reads succeed (a failed read is never kept, so while one keeps failing every governed write reads
+    again, during a freeze or, for the freeze row's own read, outside one; an open follow-up: keep a failure a few
+    seconds, still failing closed): at the account's default 1,000 concurrent executions, about 33 reads a second on
+    each key, far under a partition's 3,000. No new route, no hot key that grows with use, no whole-partition read.
+- **The GETs that write**: a GET that writes as a side effect answers its read and skips only its write while
+  `write_refused` holds (`deployment_freeze.read_may_write`, reason `read`; the recall's rule, since a 503 would break
+  the page's read): the design system's landed logo is shown, not promoted (`GET /settings/design-system`, in the
+  deployment's scope or default's); a person's brief email status is shown, not saved (`GET /settings/my-briefing`); a
+  stale approved plan is shown as it is, its expiry not written (`GET /agents/plans` and `/agents/plans/<id>`); the
+  default agents are not seeded, nor memoised as seeded, by an admin's `GET /agents`; a scope with no board at all gets
+  no seeded Sales board (`shared/feature_boards_access.py` `BoardScope._seed`, in the deployment's scope or default's;
+  found at this release's carry onto 7.543.00, older than it): `GET /feature-requests/boards`, `/feature-requests/search`
+  and `/feature-requests/insights` with no `board` answer with none, and `GET /feature-requests` with no `board`, like a
+  request filed before boards existed, answers 404 until the seed. Each write happens at the first such GET after the freeze. The engineering agents' seeding is held the same way.
+  The conductor's own expiry of a stale plan is never skipped, and a plan past its 24 hours never starts
+  (`plans_store.stale`): the conductor's role reads no freeze row, so a freeze-gated expiry would be skipped every time.
+  An unconditional expiry is safe under the freeze because no stale approved plan exists under it: M1's quiescence
+  counts any approved or running plan as busy (`migration_quiet.py` `PLAN_LIVE`) and is checked again under the freeze,
+  and a plan's writes are refused whatever the header says.
+
+### Changed
+
+- **A blank `X-Workspace-Id` names no workspace**: `deployment_freeze.named_workspace` and the
+  stream's `headerWorkspace` count the header only when it is not blank once trimmed, so the freeze governs such a
+  write; the stream's `resolveSessionOwner` now refuses a header that is there but blank with the APIs' 400 ("The
+  X-Workspace-Id header is required"), where it saved the session in the caller's deployment partition. The platform
+  retention windows' route (which refused a header only when not blank) is now refused whatever the header.
+- **The users and the MCP credentials** (the members and the tokens are migrated families): only what removes access (a
+  user's disable or delete, a token's or a grant's revoke, the OAuth revoke, a platform-admin revoke) and a password
+  reset stay exempt. A platform-admin grant is refused by its handler (`users_handler.py` `put_user_platform_admin`,
+  after its live platform-admin check, so a revoked platform admin reads its 403, never the 503), and so is a
+  workspace's member add when the account would be new (`workspaces_handler.py` `add_workspace_member`, before the
+  account's audit row and `AdminCreateUser`): a new Cognito user is a member the migration copies. Adding an existing
+  account goes on. A new user, an edit, a group change, an enable, the flags and way of working are refused whatever the
+  header (those routes read none); the category access is refused without a header (the deployment's) and in the marked
+  workspace, and goes on in another workspace (its own rows since 7.456.00); a token's mint and an OAuth consent outside
+  a workspace are refused; the OAuth register and token exchange whatever the header. The users API reads the freeze
+  row, the mark and the guard through the stack's resolution policy (it attaches it since 7.456.00), the MCP tokens role
+  in its own policy.
+- **An alarm on a freeze that cannot be read** (`shared/ops_alerts.py` `deployment-freeze-unreadable`, created with
+  the other alerts when an administrator turns alerting on): `DeploymentFreezeUnreadable` above 0 in 5 minutes,
+  summed over the refusing services CDK names (`lib/stacks/dlq-alarms.ts` `DEPLOYMENT_FREEZE_API_SERVICES` and each
+  enabled webhook's, passed as `OPS_ALERTS_FREEZE_SERVICES`, at most ten services an alarm), which the CDK test
+  holds to the template's refusing functions: the APIs with a freeze grant, the webhooks, the workspaces API (its
+  role reads the whole table, so it needs no grant of its own, but its middleware and handler refuse and count), and
+  the chat stream's `voc-chat-stream`, which counts in the same namespace and metric. It alarms on any failed read,
+  of the freeze row, the mark or the guard, above 0 in one 5-minute period, and notifies the stack's ops alarm topic
+  (`voc-ops-alarms-…`, `OPS_ALERTS_TOPIC_ARN`, VocCoreStack); its text, which an operator reads, names all three.
+  It sits beside 7.534.00's `migration-hold-past-max`, which is about a held run's end, not a failed read.
+- **The recall's failed read** logs its own line ("the recall marks nothing used", `reason` `recall`; a write's says
+  `write`).
+- **The seam** refuses a governed write that resolves to the deployment's with the projects' switch on too.
+- **The webhooks' 503 body** is `DeploymentMoving.body()`, the APIs' shape (`success: false` included).
+- **The memory recall** (`POST /memory/retrieve`) goes on under the freeze but marks nothing used in the
+  deployment's memories, nor in the marked workspace's (`memory_store.retrieve`'s new `touch`): its `touch_used` is a
+  write.
+- **IAM** (`lib/utils/workspace-resolution-grants.ts`): the freeze read (GetItem of `MIGRATION#freeze`, keys only, a
+  projection required), the mark read and the guard read join the stack's one `WorkspaceResolutionPolicy`, so the APIs
+  that attach it (metrics, feedback edit, integrations, scrapers, manual and S3 import, data explorer, settings, radar,
+  logs, forms, projects, memory, and the users API since 7.456.00) grow no inline policy and the stack no resource. The
+  engagement, ballots, chat, agents and MCP tokens APIs and the chat stream get the three in their own policy, through
+  the helpers the scheduled jobs and the webhooks already use (`grantMigrationFreezeRead`, `grantMigrationMarkRead`) and
+  the guard's new one (`grantDefaultGuardRead`); the agents API's within its membership statement; the engagement API's
+  guard read is its slug guard read (7.514.00's public board page, `SLUG#*`, the guard's three attributes and
+  `deleted_at`), with no second statement. The webhooks' role reads the first two since 7.465.00 (the old address's
+  route) and gains the guard's. Every API keeps its `WORKSPACES_TABLE`. Beside each freeze read, in the same policy, a
+  GetItem of `MIGRATION#mark` held to exactly `pk`, `sk` and `migrated_to`, and one of `SLUG#default` held to `pk`, `sk`
+  and `workspace_id` (`dynamodb:Attributes`, `dynamodb:Select` `SPECIFIC_ATTRIBUTES`, a projection required); the agents
+  API's join its one membership statement (`WS#*`, `MIGRATION#*`, `SLUG#default`, the resolver's attributes,
+  `migrated_to` and `workspace_id`), since a statement of its own split that role into an overflow policy (measured);
+  `MIGRATION#*` reaches the freeze row and the mark only, the table's only `MIGRATION#` partitions
+  (`test_freeze_rows_attributes.py` pins it). That statement allows each of those names on each of those rows, so the
+  rows' writers must not put the resolver's names on any of them (the freeze row no `migrated_to` or `workspace_id`
+  either, the mark no `workspace_id`, the guard no `migrated_to`; pinned as built). The scheduled jobs' freeze reads
+  (`grantMigrationFreezeRead`) are unchanged: they never read the mark or the guard.
+- **`APP_VERSION` on every refusing function**: the chat and MCP tokens APIs name no voc-aggregates table, so the
+  app's aspect gave them none; they carry it now, so M1's release check holds every function that refuses a write
+  under the freeze to the checkout's release (the workspaces API names voc-aggregates, so the aspect gives it its
+  own).
+
+### Tests
+
+- New `lambda/api/test/test_freeze_route_inventory.py`, on `test_route_admin_gates.py`'s parse: every write route is
+  exempt, refused whatever its header says, or refused without one (each file's or route's reason). Every class
+  lists its routes one by one, no file whole, so a new write route in any file fails until it is
+  placed in a class. A route classed as honouring the header must also reach a call that decides its scope from the
+  header (`request_workspace`, `route_scope`, `_request_scope`, `held_scope`, `request_scope`, `project_scope`,
+  `pinned_context`, `engineering_scope`, `require_erasure_admin`, or `context`/`scope` on the module's own
+  `RequestWorkspace` / `ResolvedRoutes` instance), itself or through a middleware its module installs that does (the
+  shared `ResolvedRoutes` middleware counts because it resolves before it hands on; the projects API's counts only
+  for the routes it does not skip, never the Library's or a reviewer's). A check that the header is merely there
+  counts for nothing. The check is a backstop to the hand-made classes, not a proof. An entry for a route that is
+  gone fails; route keys are unique across the API; every route is declared as `@app.<method>("<literal>")` (no
+  `app.route`, no computed path, no `include_router` prefix), so the parse sees it; every route file is behind the
+  refusing resolver; every row-routed route reaches its own check, and each check names its stored route's workspace
+  (`refuse_while_frozen(<ws or None>)`); only they, the two handler-refused control-plane routes and the
+  workspaces API's routes that refuse in the marked workspace themselves (the member add, the role change, the
+  delete, and the four platform routes that name the workspace by their path) reach it; the handlers' own posted
+  reads are exempt; the GETs that write are GETs their file declares; the APIs with no freeze grant of their own
+  (the workspaces API, whose role reads the whole table, metrics, the MCP server) serve no write the middleware
+  would read the freeze for outside the control plane; the users' and the MCP credentials' routes are pinned route
+  by route (`test_freeze_users_and_tokens.py`, `test_users_platform_admins.py`, `test_workspaces_members_routes.py`).
+- New `lambda/shared/test/test_deployment_freeze.py`: the cache (wall time; at most one read in 30 seconds, two calls
+  at one instant read once, a freeze set inside the window seen after it, a clock gone back read again, a failed
+  read not kept); the mark read right after the freeze and kept with it the same 30 seconds, never read without the
+  freeze, a failed one raised as `MarkUnreadable` and not kept; the refusal matrix by freeze, mark and workspace
+  (`write_refused`); the 503 and its counters, for the deployment's and the marked workspace's write; a failed freeze
+  or mark read refusing a write in any workspace, logged and counted; the real reads' keys and projections; a mark
+  whose `migrated_to` is absent, blank, not text, the slug `default`, a lowercased id, a typo or padded is
+  unreadable; no table; the header rule (`named_workspace`, trimmed); the pending mark; the projects seam with its
+  switch on, refusing in the marked workspace and not in another.
+- New `test_api_freeze.py` (the middleware): each write method naming no workspace refused with `Retry-After` and the
+  route never run; a write naming the marked workspace refused the same, padded too; a read, an exempt read and a
+  row-routed path go on; another workspace's write goes on, and with the freeze but no mark every workspace's; marked
+  without the freeze, everything goes on and the mark is never read; a failed read, or a failed mark read, refuses a
+  write and never a read; a deployment-owned route refused with a header; the control plane in the marked workspace
+  refused but for its removals, and open in another workspace and without a header; one freeze and one mark read in
+  30 seconds; a workspace's write marked for the projects seam (with the switch off: refused frozen, allowed
+  without the freeze, a mark or none, the mark never read).
+- New per-path suites, each "refused and nothing written / another workspace's goes on / a read goes on / as before
+  without the freeze", for the deployment's route and for the marked workspace's: `lambda/api/test/
+  test_freeze_projects_and_reviews.py` (a review link), `test_freeze_forms.py`, `test_freeze_ballots.py`,
+  `test_freeze_engagement.py` (`/unsubscribe` going through), `test_memory_retrieve_freeze.py` (the recall marks nothing
+  used in the deployment's memories or the marked workspace's, and the route hands `store.retrieve` the touch for the
+  request's own workspace), `test_freeze_marked_control_plane.py` (every workspaces-API control-plane write in the
+  marked workspace answers 503 and writes nothing, by its header or, for the platform routes, its path; the member add,
+  the role change and the delete refuse in the handler too; a member's removal goes on; the same writes in another
+  workspace go on), `test_mcp_global_deployment_moving.py`, `plugins/_shared/test/test_base_webhook_freeze.py` (a
+  delivery routed to the marked workspace, or with the mark unreadable, refused; another's goes on),
+  `plugins/github_issues/test/test_github_issues_webhook_freeze.py`.
+- New `lambda/api/test/test_freeze_workspace_scoped_routes.py`: each route that acts in the header's workspace in
+  7.455.00, 7.456.00, 7.488.00 and 7.493.00 (the boards and a request's edits, the category access, the Exa key, the
+  insights' enrichment), through its real handler: classed as honouring the header and removing no access; under the
+  freeze refused without a header and in the marked workspace before its scope is resolved; with a mark that cannot
+  be read (`MalformedMark`) refused in any workspace; in another workspace, and without the freeze, handed on to its
+  route.
+- New `lambda/api/test/test_freeze_reads_that_write.py`: each GET that writes shows its read and skips its write under
+  the freeze, in the deployment's scope and in default's (the guard's), and writes as before in another workspace and
+  without the freeze; the default agents are not memoised as seeded; a scope with no board gets no seeded Sales
+  board under the freeze, and its board listing answers with none.
+- `lambda/api/test/test_users_platform_admins.py`: under the freeze a revoked platform admin's grant reads 403, not
+  the 503 (the live check comes first).
+- New `lambda/shared/test/test_freeze_rows_attributes.py`: the freeze row's, the mark's and the guard's writers put
+  none of the resolver's attribute names on their rows (read from the grants file), the freeze row no `migrated_to`
+  or `workspace_id`, the mark no `workspace_id`, the guard no `migrated_to` (the freeze row as `freeze_row_for` puts
+  it and as the hold's `record_hold` and step 7's `mark_opening_begun` update it, `set_freeze_attributes`, both run
+  on moto; the guard as `platform_workspaces.create_default` writes it, M2's create-default step's one writer of it).
+- `agents/test/test_plan_decide_stale.py` (a stale plan expired by the conductor frozen or with the freeze
+  read failing, never started when its expiry writes nothing, the API's reads alone skipping the expiry);
+  `test_freeze_reads_that_write.py` (the engineering agents' seeding skipped under the freeze, done without it);
+  `test_deployment_freeze.py` (with no freeze and a mark, a write naming no workspace goes on and the mark is not
+  read: the freeze half only, the owner's (a′), 2026-12-10).
+- `test_deployment_freeze.py` and `deployment-freeze.test.ts` gain the guard: read third under the freeze, with its
+  three attributes, never without the freeze; its workspace refused with no mark, with the mark naming it and with a
+  mark naming another; another workspace's write goes on; a guard that cannot be read, or names no workspace, refuses
+  every workspace's write, logged and counted, never kept. `api-stack-freeze-read.test.ts` pins the guard's grant on
+  every refusing role and `APP_VERSION` on every refusing function, the workspaces API's included.
+- New `lambda/stream/src/assistant/runtime/deployment-freeze.test.ts` (the same cache, read and fail-closed rule as
+  the Python copy, the mark included: read after the freeze with its three attributes, kept with it, never without
+  it; a run in the marked workspace and the deployment's refused, another's not, a failed, wordless or malformed mark
+  refusing every run); `handler.test.ts` (the 503 and nothing run, for the deployment's run and the marked
+  workspace's; a workspace's run asked by its trimmed id; the read wired to the one client and table; the freeze
+  module stubbed for the existing cases, which set no `WORKSPACES_TABLE`); `lib/streaming.extended.test.ts`
+  (`writeJsonResponse`).
+- New `lib/stacks/api-stack-freeze-read.test.ts`: every API function that refuses with a grant of its own, the
+  webhooks and the chat stream can read the freeze row, keys only, the mark, its keys and `migrated_to`, and the
+  guard, its keys and `workspace_id`, in the same policy, each in a statement held to exactly those; the agents API's
+  one merged statement (`WS#*`, `MIGRATION#*` and `SLUG#default`, the resolver's attributes, `migrated_to` and
+  `workspace_id`) is pinned exactly (`MIGRATION#*` reaching the freeze row and the mark only:
+  `test_freeze_rows_attributes.py` pins them the table's only `MIGRATION#` partitions); the three reads (the freeze,
+  the mark and the guard) sit once each in the resolution policy and never again inline for a role that attaches it;
+  no API role splits into an overflow policy with the engineering agents on. The exact-grant pins of the ballots,
+  webhooks, chat, MCP tokens and resolution-policy roles name the mark and the guard reads beside the freeze read
+  (`FREEZE_REFUSAL_READS`); the users role reads all three through the resolution policy. The alarm's services, the
+  workspaces table's name and `APP_VERSION` are held over those functions and the workspaces API, which refuses
+  without a grant of its own (its role reads the whole table).
+- `test_freeze_engagement.py`: an unsubscribe going through under the freeze (the deployment's token, an unknown one,
+  the marked workspace's); `deployment-freeze.test.ts`: the metric line on each failed read and none on a good one;
+  `test_deployment_freeze_alarm.py`: the stream's metric, namespace and service held to the alarm's, and
+  `api-stack-freeze-read.test.ts`: the stream's service among the alarm's.
+- `lambda/conftest.py` and `plugins/conftest.py` stand in for the read ("not frozen") in every other test;
+  `lambda/shared/test/freeze_fixtures.py` holds the suites' `freeze` / `frozen` fixtures and the refusal's body.
+- New `frontend/src/api/client.deploymentMoving.test.ts`: the SPA has no 503 handler of its own; its generic path
+  (`api/client.ts` `apiErrorFor`, `lib/errors.ts`, `api/queryPolicies.ts`) already keeps the code and the sentence,
+  shows it where a page shows the server's reason, reads it as worth trying again and retries a query as for any
+  503. Pinned, no SPA code changed.
+
+### Not in it
+
+- **The writes no request reaches:** the queue and stream consumers, the job and assist workers and email intake,
+  which the freeze's wait (the longest function timeout plus twice the cache) and the drain of every queue cover
+  (step 1). Quiescence already waits on every Step Functions execution (the document, research and agent-run
+  machines; the plans by their `PLAN#` rows). What neither the 503 nor the wait covers is a **self-invoke that
+  records no row M1 reads**: it waits in Lambda's asynchronous queue, up to six hours by default, and can run after
+  the wait. An M1 refusal precondition, below.
+- **The engineering function URLs** (the engineering board API and the engineering broker, which the engineering
+  agents call with IAM auth): no middleware runs there, so they do not refuse under the freeze, and quiescence does not
+  count a live engineering run; owed, precondition (c) below.
+- **The agents and plan runtimes get the 503 from inside a run** when a step writes in the deployment's scope through
+  an API during the freeze: that step fails as it would on any 503, the run is not paused.
+- **A workspace's chat calling the agents API**: the assistant sends no workspace header to the agents API (but for
+  a plan's calls, `lambda/stream/src/assistant/tools/internal-api.ts` `deploymentScoped`), so a workspace's agents tool
+  writes are the deployment's and are refused during the freeze. "A workspace's writes go on" is not wholly true for
+  the assistant.
+- **A workspace's delete records into the shared `AUDIT#delete` partition** during the freeze (the deployment's
+  audit partition, naming the workspace): the workspace's write goes on, and so does its audit row there.
+- **The MCP server writes deployment rows while frozen** (docs/multi-workspace.md, "The cut-over mark", step 1): a
+  refused tool call still writes its `MCPAUDIT#` row (kept), and every authenticated request stamps the token's
+  `MCPGTOKEN` row (`last_used_at`, `rate_count`, `rate_window`, and the engineering acts' `eng_window`, `eng_count`;
+  the tokens move), refused or not. Precondition (a) below, and an owner decision.
+- **An OAuth client's token exchange is refused during the freeze, its refresh included:** both are
+  `POST /oauth/token` (the OAuth facade's writes are the deployment's whatever the header). So not only a new sign-in
+  is affected: a sign-in inside a workspace dead-ends (its consent is accepted, in the workspace, then the exchange
+  is refused) and is done again once writes open, and a connected client whose access token expires during the
+  freeze cannot refresh it until then.
+- **GitHub does not redeliver a failed delivery by itself** (`plugins/github_issues/webhook/handler.py`): a 503 to a
+  deployment-wide delivery is not sent again. The design's sentence that every sender redelivers is corrected
+  (docs/multi-workspace.md, "The public intake during the freeze").
+- M3's script, which writes and removes the row, is built in its own slices.
+- **A late opt-out at the participants' split:** precondition (i) below (the split's slice, not M3's).
+- **After the close, nothing here refuses a write** (the owner's (a′), 2026-12-10): a write naming no workspace
+  lands in the deployment's old keys, which default no longer reads, so no mark may be written on a real deployment
+  until the route split lands (precondition (e4)). The close is M3-5's (`scripts/workspaces/migrate_close.py`,
+  7.505.00, the opening's last step, 7.525.00), and its text agrees with this freeze half: its transaction deletes
+  the freeze row, "from here default and the deployment's old addresses take writes (M3-2's middleware answers 503
+  only under the freeze row)".
+- **(g) `run --apply` and `resume --apply` stay refused** (`migrate_cutover.py` `run_apply_refused`, reason
+  `runs_after_m3_2`; and `freeze --apply`, `freeze_runs_with_the_cut_over`): the deployed stack, not the checkout,
+  decides whether writes answer 503, so the refusal is lifted only by the slice that lets `run` mark (M3-3b's full
+  verify, with M2's counters' rebuild, which M3's opening, 7.525.00, takes injected), only once the route split of
+  (e4) has landed (precondition (e4) below), and then only against a deployment whose functions report 7.551.0 or
+  later and, once the split has landed, its release (the floor M1's check holds to; M1's release check,
+  `migrate_default.py`, holds every function that carries `APP_VERSION` to the checkout's; every refusing function
+  carries it, the chat stream and the webhooks through the app's aspect). `migrate_cutover.py`'s and
+  `migrate_mark.py`'s docstrings are origin's, not this release's; the comment on `RUNS_AFTER_M3_2`
+  says the same: `run --apply` waits for M3-2, its route split ((e4)), M3-3b's verify and M2's counters' rebuild.
+- **(h) A GET that writes, found by review only:** the five found skip their write under the freeze (Added; the
+  fifth, the boards' seed, found at this release's carry); a test that walks every GET route's calls for a write is
+  a follow-up.
+- **Preconditions M3-2's review found for M3-3 to M4** (docs/multi-workspace.md, "The cut-over mark", its
+  preconditions list), against what is built: the mark's writer (7.476.00), which `migrate_cutover.py` `run_step`
+  reaches through `mark_held` (the command line cannot reach it while it refuses `run --apply`); M3-4's routes
+  (`migration_routes.py`, 7.441.00 to 7.463.00); M3-5's opening, close and hold (7.525.00, 7.505.00, 7.533.00, the
+  open-writes engine 7.504.00, the hold's alarm 7.534.00); M4's rollback (`migrate_rollback.py`, 7.537.00, its
+  `--apply` refused until M3-3b's comparison lands):
+  - **(a) MCP's stamps (M3-3b's verify and read-back, and the comparison M4's rollback is given):**
+    `mcp_global_handler.py` stamps `MCPGTOKEN` on every request and `mcp_tokens` moves, so a polling client changes
+    its token between the delta and the verify, and again before step 7's last check: either stops M3 unless the
+    stamps are skipped while frozen or the stamp fields are left out of the token's digest there and in the
+    rollback's comparison of default's items (an owner decision, below). M3-4's token route is not affected: it sets
+    only the row's `workspace`, conditional on the row being there and naming none, and its serving record digests
+    the routing fields alone (`TOKEN_ROUTING_FIELDS`, never `last_used_at` or the rate counters), so the stamps
+    neither stop it nor change the serving rows the hold's rollback compares.
+  - **(b) The last check and the record (M3-3b's read-back, the check the opening runs and hands the close):** M3's
+    opening runs step 7's last check, injected (`steps.last_check`), before `open_writes`, and gives its answer to the
+    close; M3-3b's read-back, not built, is that check. They cover the families that move only. Kept rows written during
+    the freeze stay out of both: `AUDIT#delete`, which every workspace's delete writes (all kept), `MCPAUDIT#` (every
+    MCP call, kept), and a platform admin's entry audit row (`AUDIT#WS#{ws}`), which a GET writes when a platform admin
+    enters a workspace (kept). And the removals the freeze leaves open in families that move (one-click unsubscribe on
+    the participants, a member's removal, a token's or a grant's revoke) change rows after M3's delta: step 7's last
+    check must expect them and carry each into default's copy rather than stop on it (nor bring back what one removed).
+    Owed by M3's last check (the check the opening runs, M3-3b's).
+  - **(c) The self-invokes (an M1 refusal):** quiescence waits on every Step Functions execution and on every job
+    that records a row M1 reads; the uncovered set is the asynchronous invokes that record none (from the invoke
+    sites: the engineering runtime's continuations and the engineering bus's deliveries, Radar's on-demand scan, the
+    design capture, the feature-request enrichment, a Library item's processing, an ask's send; M1's audit names the
+    full set). M1 refuses while one is uncovered; the fix is `MaximumEventAgeInSeconds` below M3's wait, or a freeze
+    read at the function's start. Owed here too, **the engineering function URLs**: the engineering board API
+    (`lib/stacks/engineering-bus.ts`, `voc-engineering-board`) and the engineering broker
+    (`lib/stacks/engineering-broker.ts`, `voc-engineering-broker`), Lambda function URLs with IAM auth that the
+    engineering agents call, run no resolver middleware and are not in the route inventory, so neither refuses under
+    the freeze, and quiescence does not count a live engineering run as busy (`migration_quiet.py` `WORK` has no
+    engineering kind). Two code locks block a cut-over today, and it needs both lifted: M1 refuses every deployment
+    on precondition 2, `family_forms` (`scripts/workspaces/migrate_default.py` `DECLARED`, until 3g3-c), and
+    `migrate_cutover.py`'s command line refuses `run --apply` and `resume --apply` (`runs_after_m3_2`, (g)). Before
+    the first is lifted, quiescence must count a live engineering run as busy, or both endpoints must refuse their
+    deployment writes under the freeze. Owed here too, **the voice relay** (`lib/stacks/voice-relay.ts`, an AgentCore
+    Runtime, with `-c voicePersonas=true`): a conversation lives up to 20 minutes (`MaxLifetime` 1,200 s), longer
+    than M3's wait (the longest Lambda timeout, 900 s, plus twice the cache: `longest_function_timeout` reads Lambda
+    functions only), and through it the relay updates its session's `VOICE#<id>` row in voc-projects and the
+    month's `VOICEUSE#` meter in voc-aggregates, with no freeze read and no header. No conversation of the
+    deployment's or default's starts under the freeze (its voice offer is a GET the freeze refuses as a write), but
+    one begun before it can write past the wait, and quiescence does not count a live one (`WORK` has no voice kind).
+    The fix: the wait takes the relay's `MaxLifetime`, quiescence counts live voice sessions, or the relay reads the
+    freeze.
+  - **(d) The hold's `--hold-max`: settled (7.533.00, decided 2026-12-09).** M1's sender lists give every sender
+    0 s, so the bound is a rule of its own: `run --hold` ends after step 5's routes, the freeze and the mark standing,
+    with the hold's start and end on the freeze row (`held_at`, `hold_until`); `--hold-max` is an hour by default,
+    at most four hours (`hold_max_too_long`), and past it `resume` refuses (`hold_past_max`), the way back
+    being M4's rollback; the alarm at its end (7.534.00) fires while that hold still stands. A held run is a stopped
+    run: no process holds the freeze, its row does, so this release's refusals stand through the hold, and a
+    `resume` (refused `--apply` with `run`'s, above) or the rollback ends it.
+  - **(e) Default's writes after the mark, the request paths: settled for the freeze; after the close see (e4).** The
+    API's, the seam's, the row-routed paths', the webhooks' and the stream's writes in default's workspace are refused
+    while the freeze stands, by the mark and by the guard (Added); the mark's writer needs no flag of its own. Still
+    owed:
+  - **(e1) The schedules (the opening):** the mark's transaction keeps default's listing row `migrating` until M3-5's
+    close (7.505.00), so every job that fans out from the platform's listing (`workspace_listing.active_workspaces`)
+    takes default only once writes open. Default's agents' heartbeat walks default by its own way (7.471.00), but finds
+    none of its agents on until `open_writes` turns them on in step 7 (M2 copies each off, 7.504.00's `turn_agents_on`),
+    and none can be turned on meanwhile (the agents API's writes in default answer this release's 503). What is still to
+    check is any other scheduled job that reaches default by its `META` alone (base_ingestor's `workspace_active` guards
+    a run it was handed): none may run default's branch during the hold.
+  - **(e2) The 30 seconds after the mark: settled here** by the guard (Added): no wait after the mark is needed.
+  - **(e3) The rollback's mirror (M4): built** (7.537.00): the rollback clears the mark and puts default's `META`
+    back to `migrating` in one transaction, under the freeze, then waits the freeze's own wait before it lifts the
+    freeze row, so no reader sees default active and unmarked under the freeze, and default's writes stay refused by
+    the guard until the lift.
+  - **(e4) After the close, the deployment's old keys: a precondition on lifting `run --apply`** (the owner, 2026-12-10
+    06:42 UTC, choosing option (a′): "go with your recommendations"). M3-5's close (7.505.00) lifts the freeze in the
+    transaction that opens default, and 7.551.00 ships the freeze half only, so from then on a write naming no workspace
+    lands in the deployment's old keys, which default no longer reads. So no mark is written on a real deployment until
+    the route split, a slice of its own, lands before `run --apply` is lifted: its moved routes
+    answer a non-retryable `409 workspace_required`, and its shared routes (the stores default still reads in the
+    deployment's keys until their own split, the platform's own routes) stay allowed. Where the split starts: the write
+    routes' inventory built here, `lambda/api/test/test_freeze_route_inventory.py`'s classes (exempt, refused whatever
+    the header, and `HONOURS_THE_HEADER`) over `lambda/shared/deployment_freeze_routes.py`'s
+    `DEPLOYMENT_EVEN_WITH_A_HEADER` and `EXEMPT`, each route placed as moved (the 409) or shared (allowed). What else it
+    covers, outside that inventory: the chat stream's run with no workspace (`headerWorkspace` undefined,
+    `lambda/stream/src/assistant/runtime/event.ts`, read in `lambda/stream/src/handler.ts`), the assistant's calls
+    without the header (`lambda/stream/src/assistant/tools/internal-api.ts` `deploymentScoped`), the MCP server
+    (`lambda/api/mcp_global_handler.py`: its tools' routes and its own `MCPGTOKEN` and `MCPAUDIT#` writes, (a)), and the
+    scheduled jobs: they skip the deployment's branch only while the freeze row stands (`deployment_frozen`), so once
+    the close lifts it their deployment branch writes the old keys again.
+  - **(e5) The rows' attributes (M3-4, the opening, M4):** the agents API reads the freeze row, the mark and the guard
+    through its membership statement, which allows the resolver's names, `migrated_to` and `workspace_id` on each,
+    so no writer of those rows may put an attribute of the resolver's names on its row (pinned as built, every writer
+    on this release's base: `test_freeze_rows_attributes.py` holds the freeze row's put, `freeze_row_for`, and its two
+    updates, the hold's `hold_until` and `held_at` and step 7's `opening_begun_at`, the mark's `mark_row_for` and the
+    guard's `create_default`; the others delete the mark or the guard, M4's rollback and its discard, or set only the
+    guard's `deleted_at`, a workspace's hard delete, `ws_repo.mark_slug_deleted`).
+  - **A removal during the hold (M4):** what removes access stays open in default's workspace, so a member removed
+    from default (or a token or grant revoked) during the hold changes default's rows after step 5's record; the
+    comparison M4's rollback is given (`compare`, injected, M3-3b's) needs a rule for a recorded removal (expected,
+    not a difference that refuses the rollback). A revoke changes a serving token's `revoked_at`, one of its routing
+    fields, so the serving record's comparison needs the same rule.
+  - **(f) The accounts a workspace's invite creates (M3-3b's verify)** are in neither group, so M3's verify
+    (`members_counts`) does not count one made between M2 and the freeze (none can be made during it: the member
+    add refuses a new account).
+  - **(i) A late opt-out (the participants' split, `SHARED_STORES_SPLIT`):** until the split, default reads the
+    deployment's participant rows, so an opt-out during the freeze or after the close is not lost then: one-click
+    unsubscribe goes through (Added) and writes the person's `status` and `unsubscribed_at` in the row its token
+    names (`participants_store.mark_unsubscribed`), and a token whose `workspace_id` names no workspace keeps writing
+    the deployment's person row after the close, the row default reads until the split. The loss comes at the split:
+    every participant change after M3's delta lands in the deployment's keys and is stale in default's copies
+    (`WS#{d}#PARTICIPANTS` and the partitions it lists), opt-outs included. So the split's slice reconciles `status`
+    and `unsubscribed_at` from the deployment's rows at its flip, an opt-out always winning over a re-copy. (An
+    opt-out during the freeze is also one of the removals step 7's last check must expect and carry, (b).)
+  - **Step 5's rewrite (M3-4's routes): settled as built.** A token's or a grant's route sets only its `workspace`,
+    conditional on the row being there and naming none (`migration_routes.py` `set_if_absent`), so a revoke made
+    during the freeze (it removes access, which the freeze leaves open) is never brought back, and a row deleted
+    meanwhile stops the route (`token_changed`) rather than being written again; step 5 rewrites no member row.
+  - **(j) A freeze left standing (before `run --apply` is lifted):** a run killed before its lift, or after its mark
+    and before step 7 outside a hold, leaves the freeze row, so the deployment's writes and default's stay refused,
+    with no alarm: `deployment-freeze-unreadable` counts failed reads only, and the hold's alarm (7.534.00) is put
+    only by `run --hold`, for a held run's end. An alarm on the freeze row's age (docs/multi-workspace.md's
+    follow-ups name it) is owed before `run --apply` is lifted.
+- **Owner decisions** this release leaves open:
+  - queuing the webhooks' deliveries during the freeze instead of refusing them (the code host's are not sent again);
+  - failing closed outside a migration, now for workspace writes too: with no freeze row and no migration running, a
+    voc-workspaces read failure or an IAM fault on the freeze's (or, while frozen, the mark's or the guard's) GetItem
+    refuses the deployment's writes and every workspace's (`DeploymentFreezeUnreadable`, alarmed), the same as during
+    one; the narrower option for the owner is to refuse a workspace's write on a failed read only when this
+    container's last good read showed the freeze (the deployment's writes would still fail closed every time);
+  - whether the MCP server may stamp its tokens and write its audit rows during the freeze, or is held to the 503
+    (precondition (a));
+  - accepting that, during the freeze, a workspace's assistant agents tools (sent without the workspace header) and
+    its OAuth sign-ins (and every client's token refresh) dead-end until writes open;
+  - (decided: one-click unsubscribe goes through under the freeze, and the stream counts a failed read under the
+    existing alarm, 2026-12-09; after the close nothing here refuses a write, and no mark is written on a real
+    deployment until the route split, option (a′), 2026-12-10.)
+
+### Upgrade notes
+
+- After M3 opens writes, redeliver the freeze window's GitHub deliveries from the App's (or the repository hook's)
+  recent deliveries; the plugin's scheduled poll also picks the issues up on its next run, but only where its
+  schedule has been turned on (it ships off).
+- From this deploy on, outside any migration too, every write reads the freeze row (at most once a container in 30
+  seconds): if that read fails (an IAM fault, a throttled or missing voc-workspaces), every write in every workspace
+  answers 503 until it reads again (fail closed, the owner decision above). Turn alerting on (Settings → Logs →
+  Alerts) so `deployment-freeze-unreadable` is watched; the chat stream's failed reads count under it too (service
+  `voc-chat-stream`).
+- No freeze row or mark is written by this release, so until a cut-over runs nothing is refused by the freeze
+  itself.
+
+### Tenet check
+
+- **Data first (tenet 1):** no deployment write lands while M3 copies and verifies (after the close, the route
+  split's slice holds the old keys: (e4)); a freeze that cannot be read refuses rather than writes, and an opt-out
+  is never lost to a 503. A person who leaves a form during the freeze loses that submission, the gap the design
+  names. No account and no platform-admin grant appears while M3 copies the members, the GETs that save voice
+  sessions wait too, and the five GETs that write as a side effect (the boards' seed among them, found at the
+  carry) skip only their write. Not yet held: a voice conversation begun before the freeze, which can write past
+  M3's wait ((c)).
+- **Build it as if it is already a service (tenet 6):** every write route is classified by a test, with its reason;
+  the answer is one retryable code with `Retry-After` across the APIs, the stream, the webhooks and MCP.
+- **D8:** every read goes on (but the GETs that save sessions), and every workspace's write but the marked workspace's;
+  the control plane stays open for the operator, but in the marked workspace (default, from the mark to step 7), which
+  is read-only as the design says, only what removes access stays open there.
+- **Scale:** a write now reads the freeze row at most once per warm container in 30 seconds (and the mark and the
+  guard while the freeze stands): about 33 reads a second on each fixed key at the account's default
+  concurrency, no hot partition that grows with use, no new route (the load note in Added). The stream's failed-read
+  line is one EMF line a failure, no new resource (the alarm is the existing one, created at runtime).
+- **What it is not:** no change to the freeze row, the mark, M1, M2, M3's scripts or any job; no new resource in the
+  API stack; it lifts no refusal of M3's script (`run --apply` stays refused).
+
 ## [7.550.00] - 2026-12-10
 
 7.548.00's two follow-ups (its review's).

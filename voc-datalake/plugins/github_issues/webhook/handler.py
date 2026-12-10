@@ -31,6 +31,13 @@ the processor keeps one item, refreshed in place by whichever copy is newer
 real time; see ``shared/source_updates.py``). Deliveries for a repo that is not configured, for
 pull requests, bot comments, deletions or other event types are acknowledged
 (200) and dropped.
+
+While M3's freeze stands, a verified delivery to ``/webhooks/github_issues`` (the deployment's) answers the retryable
+503 of ``_shared/base_webhook.py`` (``deployment_moving``, ``Retry-After``), after the checks above, so an
+unauthenticated request still learns nothing. GitHub does not redeliver it by itself: the operator redelivers that
+window's deliveries from the App's or the hook's recent deliveries once writes open (docs/multi-workspace.md, "The
+public intake during the freeze"); the scheduled poll also picks the issues up, but only where its schedule is on
+(it ships off).
 """
 
 import base64

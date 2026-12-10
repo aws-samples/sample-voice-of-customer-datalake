@@ -34,7 +34,7 @@ from typing import Any, Final
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import ai_mode, category_access, user_admin_guard, user_flags, workspace_members
+from shared import ai_mode, category_access, deployment_freeze, user_admin_guard, user_flags, workspace_members
 from shared.api import (
     DEFAULT_CATEGORIES,
     api_handler,
@@ -643,7 +643,8 @@ def put_user_platform_admin(username: str):
 
     Only an administrator can be granted it (400 otherwise); a revoke that would leave no enabled platform admin,
     the caller's own included, is 409. Asking for what already holds changes nothing and records nothing; every
-    grant and revoke writes its audit row first (``_audit_platform_admin``).
+    grant and revoke writes its audit row first (``_audit_platform_admin``). Under M3's freeze (M3-2) a grant waits
+    (503 ``deployment_moving``): it raises access the migration's member pass copies; a revoke goes on.
     """
     event = app.current_event.raw_event
     require_admin(event)
@@ -652,6 +653,8 @@ def put_user_platform_admin(username: str):
     # The token's group is not enough: a revoked platform admin must not be able to grant it back (live check).
     if not _caller_is_platform_admin(event, FAILED_UPDATE_PLATFORM_ADMIN):
         raise AuthorizationError('Platform admin access required')
+    if grant:   # after the live check, so a revoked platform admin reads its 403, never the freeze's 503
+        deployment_freeze.refuse_while_frozen()
     groups = _groups_or_fail(username, 'Error updating platform admin membership', FAILED_UPDATE_PLATFORM_ADMIN)
     answer = {'success': True, 'username': username, 'platform_admin': grant}
     if grant == (PLATFORM_ADMIN_GROUP in groups):

@@ -38,8 +38,8 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import ClientError
 
+from shared import deployment_freeze, document_series, document_share
 from shared import document_comments as comments
-from shared import document_series, document_share
 from shared.ai_writing import KIND_AUTONOMOUS, writing_kind
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import actor_from_event, delete_target, record_delete
@@ -284,6 +284,16 @@ def _reviewer(share_id: str) -> tuple[BoardViewer, dict[str, Any], WorkspaceScop
     return viewer, share, workspace
 
 
+def _reviewer_writing(share_id: str) -> tuple[BoardViewer, dict[str, Any], WorkspaceScope | None]:
+    """``_reviewer`` for a reviewer's write: refused with the retryable 503 while M3's freeze stands when the link is
+    the deployment's or in the workspace the cut-over's mark or the ``default`` slug's guard names
+    (shared/deployment_freeze.py), before anything is written; any other workspace's link goes on. The comment box
+    keeps its text, and the reviewer sends it again."""
+    viewer, share, workspace = _reviewer(share_id)
+    deployment_freeze.refuse_while_frozen(None if workspace is None else workspace.ws)
+    return viewer, share, workspace
+
+
 def _review_document(share: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     document = document_series.latest_version(
         _table(), str(share['project_id']), str(share['document_type']), str(share['base_title']),
@@ -317,7 +327,7 @@ def get_review(share_id: str):
 @app.post('/review/<share_id>/comments')
 @tracer.capture_method
 def create_review_comment(share_id: str):
-    viewer, share, workspace = _reviewer(share_id)
+    viewer, share, workspace = _reviewer_writing(share_id)
     values = comments.validate_new_comment(json_object_body(app))
     document = _review_document(share, workspace=workspace)
     document_share.count_reviewer_write(_table(), share_id, viewer.email, workspace=workspace)
@@ -335,7 +345,7 @@ def reply_review_comment(share_id: str, comment_id: str):
     """A reply on one of the caller's OWN threads (404 for any other). The shared document must still exist, as for
     every other reviewer route (7.148.00: a reply never reached it, so a link outliving its document or project took
     replies into the deleted series)."""
-    viewer, share, workspace = _reviewer(share_id)
+    viewer, share, workspace = _reviewer_writing(share_id)
     text = comments.validate_reply(json_object_body(app))
     _review_document(share, workspace=workspace)
     thread = comments.get_thread(_table(), str(share['project_id']), str(share['series_id']), comment_id,

@@ -904,10 +904,13 @@ def visible_to(scope: CategoryScope | None, row: Mapping[str, Any], hidden: Hidd
 def retrieve(table, query: str, *, caller_sub: str | None, include_personal: bool, k: int,
              scope: CategoryScope | None = None, now: datetime | None = None,
              related_floor: float = 0.2, kinds: Iterable[str] | None = None,
-             hidden: HiddenNames | None = None, workspace: WorkspaceScope | None) -> list[dict]:
+             hidden: HiddenNames | None = None, workspace: WorkspaceScope | None,
+             touch: bool = True) -> list[dict]:
     """Top-``k`` active memories (company + the caller's personal) by the policy score.
 
-    Marks the returned memories used. ``related_floor`` drops vectors that are
+    Marks the returned memories used, unless ``touch`` is False (while M3's freeze stands, the recall in the
+    deployment's memories or in the workspace the cut-over's mark or the ``default`` slug's guard names:
+    api/memory_handler.py). ``related_floor`` drops vectors that are
     nowhere near the query, so a sparse store returns nothing rather than noise.
     ``kinds`` (when given) keeps only memories of those kinds, BEFORE ranking, so
     a filtered recall still returns up to ``k`` and touches only what it returns.
@@ -929,7 +932,8 @@ def retrieve(table, query: str, *, caller_sub: str | None, include_personal: boo
             scored.append((policy.score_memory(row, similarity, moment), row))
     scored.sort(key=lambda pair: pair[0], reverse=True)
     top = [row for _, row in scored[:k]]
-    touch_used(table, top, now=moment)
+    if touch:
+        touch_used(table, top, now=moment)
     return top
 
 

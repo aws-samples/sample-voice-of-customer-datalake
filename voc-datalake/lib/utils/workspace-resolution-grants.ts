@@ -58,6 +58,14 @@ function resolutionPolicy(scope: iam.Role, workspacesTable: dynamodb.ITable): ia
         actions: ['dynamodb:PutItem'], resources: [workspacesTable.tableArn],
         conditions: leadingKeys([WORKSPACE_AUDIT_PARTITION]),
       }),
+      // M3's freeze (M3-2, 7.551.00): every API that attaches this policy refuses a deployment write while the row
+      // stands (lambda/shared/deployment_freeze.py), so it reads the row's keys here, not in its own inline policy;
+      // and the cut-over's mark, read only while the freeze stands, to refuse a write in the workspace it names.
+      // Nothing is refused after the close.
+      migrationFreezeReadStatement(workspacesTable),
+      migrationMarkReadStatement(workspacesTable),
+      // And the default slug's guard (M3-2): default's writes are refused from the freeze on, mark or no mark.
+      defaultGuardReadStatement(workspacesTable),
     ],
   });
 }
@@ -65,7 +73,7 @@ function resolutionPolicy(scope: iam.Role, workspacesTable: dynamodb.ITable): ia
 /** Every attribute the resolver projects (lambda/shared/workspace.py, since 7.09.00): MEMBER_READ_ATTRIBUTES of a
  *  `MEMBER#` row and META_READ_ATTRIBUTES of a `META`, so never a member's email (no `secret_status` since 7.12.00:
  *  a workspace's credentials need no secret, decision 19). */
-const WORKSPACE_RESOLVER_ATTRIBUTES = ['pk', 'sk', 'role', 'status', 'name', 'slug'] as const;
+export const WORKSPACE_RESOLVER_ATTRIBUTES = ['pk', 'sk', 'role', 'status', 'name', 'slug'] as const;
 
 /** Only the membership reads (GetItem on `WS#*`: the caller's `MEMBER#` row and `META`, held to the resolver's
  *  projections, {@link WORKSPACE_RESOLVER_ATTRIBUTES}), for a Lambda that resolves without a platform admin's entry
@@ -211,9 +219,12 @@ const MIGRATION_FREEZE_READ_ATTRIBUTES = ['pk', 'sk'] as const;
  *  7.533.00): the keys, the freeze's holder, and M3's hold's start and end, so a run of the deployment's scope
  *  waits while M3's hold stands (TENETS.md D5: at most the hold, four hours). */
 const MIGRATION_HOLD_READ_ATTRIBUTES = ['pk', 'sk', 'holder', 'held_at', 'hold_until'] as const;
+/** voc-workspaces' migration partitions, the freeze row's and the mark's (the agents API's merged statement). */
+const MIGRATION_PARTITIONS = 'MIGRATION#*';
 
 /** GetItem on the freeze row's one partition, its keys only: a scheduled job skips the deployment's branch while M3's
- *  freeze is set. Nothing else of the table, and never a write. */
+ *  freeze is set, and (M3-2, 7.551.00) a role that refuses writes under the freeze reads it beside
+ *  {@link grantMigrationMarkRead}. Nothing else of the table, and never a write. */
 export function grantMigrationFreezeRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_FREEZE_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
 }
@@ -243,13 +254,16 @@ export function savedReviewLinksStatement(workspacesTable: dynamodb.ITable, part
   });
 }
 
-/** The migration's mark (lambda/shared/migration_mark.py `MARK_KEY`, LOCKSTEP with `MARK_READ_ATTRIBUTES`): its keys
- *  and where the deployment moved (`migrated_to`), on its one partition. */
+/** The migration's mark (lambda/shared/migration_mark.py `MARK_KEY`, LOCKSTEP with `MARK_READ_ATTRIBUTES`, and
+ *  lambda/stream/src/assistant/runtime/deployment-freeze.ts `MARK_READ_ATTRIBUTES`): its keys and where the deployment
+ *  moved (`migrated_to`), on its one partition. */
 export const MIGRATION_MARK_PARTITION = 'MIGRATION#mark';
 export const MIGRATION_MARK_READ_ATTRIBUTES = ['pk', 'sk', 'migrated_to'] as const;
 
 /** GetItem on the mark's one partition, its keys and `migrated_to` only: the old webhook address delivers into the
- *  workspace the mark names once writes open (plugins/_shared/base_webhook.py, 7.465.00). Never a write. */
+ *  workspace the mark names once writes open (plugins/_shared/base_webhook.py, 7.465.00), and (M3-2, 7.551.00) a
+ *  role that refuses writes under the freeze refuses those in the workspace the mark names, reading the mark only
+ *  while the freeze stands (lambda/shared/deployment_freeze.py); nothing is refused after the close. Never a write. */
 export function grantMigrationMarkRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]);
 }
@@ -259,6 +273,74 @@ export function grantMigrationMarkRead(role: iam.IRole, workspacesTable: dynamod
  *  lambda/jobs/retention/migration_hold.py). One key, GetItem only, never a write. */
 export function migrationHoldReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
   return workspaceAttributeReadStatement(workspacesTable, MIGRATION_HOLD_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
+}
+
+/** {@link grantMigrationFreezeRead}'s statement, its keys only, which the stack's workspace-resolution policy holds
+ *  (M3-2, 7.551.00; the retention worker's migration policy holds {@link migrationHoldReadStatement}, 7.533.00). */
+function migrationFreezeReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
+  return workspaceAttributeReadStatement(workspacesTable, MIGRATION_FREEZE_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
+}
+
+/** {@link grantMigrationMarkRead}'s statement, which the stack's workspace-resolution policy holds (M3-2). */
+function migrationMarkReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
+  return workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]);
+}
+
+/** The `default` slug's guard (lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY`, LOCKSTEP with
+ *  `DEFAULT_GUARD_ATTRIBUTES`, and lambda/stream/src/assistant/runtime/deployment-freeze.ts `GUARD_READ_ATTRIBUTES`):
+ *  its keys and the workspace it names, on its one partition (the retention worker reads the same, its own copy). */
+export const DEFAULT_GUARD_PARTITION = 'SLUG#default';
+export const DEFAULT_GUARD_READ_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
+
+/** GetItem on the `default` slug's guard, its keys and `workspace_id` only (M3-2): a role that refuses writes
+ *  under the freeze refuses those in the workspace the guard names too, mark or no mark, reading it only while the
+ *  freeze stands (lambda/shared/deployment_freeze.py). Never a write. */
+export function grantDefaultGuardRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
+  role.addToPrincipalPolicy(defaultGuardReadStatement(workspacesTable));
+}
+
+/** The three reads of a role that refuses writes under M3's freeze and does not attach the resolution policy:
+ *  {@link grantMigrationFreezeRead}, {@link grantMigrationMarkRead} and {@link grantDefaultGuardRead}, in that order,
+ *  each its own statement (a thin sequence of the existing helpers, M3-2). */
+export function grantFreezeRefusalReads(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
+  grantMigrationFreezeRead(role, workspacesTable);
+  grantMigrationMarkRead(role, workspacesTable);
+  grantDefaultGuardRead(role, workspacesTable);
+}
+
+/** {@link grantDefaultGuardRead}'s statement, which the stack's workspace-resolution policy holds too. */
+function defaultGuardReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
+  return workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_READ_ATTRIBUTES, [DEFAULT_GUARD_PARTITION]);
+}
+
+/**
+ * {@link grantWorkspaceMembershipReads}, the freeze row, the cut-over's mark and the `default` slug's guard in ONE
+ * statement: GetItem on `WS#*`, `MIGRATION#*` and `SLUG#default`, held to the union of the resolver's projections,
+ * `migrated_to` and `workspace_id`. For the agents API only (M3-2): with the engineering agents on, its inline policy
+ * is at IAM's size, and a statement of its own for any of the three splits it into an overflow policy, one resource
+ * more (lib/stacks/api-stack-freeze-read.test.ts pins both); naming the freeze row's and the mark's partitions apart
+ * does too, once the guard is in (measured), so the two are `MIGRATION#*`: voc-workspaces has no other
+ * `MIGRATION#` partition (its migration records are sort keys under `WS#{d}`; scripts/workspaces/migration_families.py
+ * places every form, and lambda/shared/test/test_freeze_rows_attributes.py pins that these two are the only ones).
+ * Returns `WORKSPACES_TABLE`.
+ *
+ * The union means the role may read any of those names on any of those rows, so what keeps it to what the code reads
+ * is what each row holds (lambda/shared/test/test_freeze_rows_attributes.py pins the writers): the freeze row holds
+ * its keys, `holder`, `frozen_at`, `release` and `operator` (scripts/workspaces/migrate_cutover.py `freeze_row_for`),
+ * and, set on it later (7.533.00, `set_freeze_attributes`), the hold's `hold_until` and `held_at` and step 7's
+ * `opening_begun_at`;
+ * the mark its keys, `migrated_to`, `release`, `summary`, `marked_at`, `operator` and `holder`
+ * (scripts/workspaces/migrate_mark.py `mark_row_for`); the guard its keys, `workspace_id` and `created_at`. None holds
+ * `role`, `status`, `name` or `slug`, the freeze row no `migrated_to` or `workspace_id`, the mark no `workspace_id`
+ * and the guard no `migrated_to`, so the role reads nothing of them but what the code reads (their keys, `migrated_to`
+ * of the mark, `workspace_id` of the guard). On `WS#*` it may read a `migrated_to` or a `workspace_id` on any `WS#`
+ * row that holds one (no `META` or `MEMBER#` row does).
+ */
+export function grantWorkspaceMembershipWithFreezeRead(workspacesTable: dynamodb.ITable, role: iam.IRole): Record<string, string> {
+  role.addToPrincipalPolicy(workspaceAttributeReadStatement(workspacesTable,
+    [...new Set([...WORKSPACE_RESOLVER_ATTRIBUTES, ...MIGRATION_MARK_READ_ATTRIBUTES, ...DEFAULT_GUARD_READ_ATTRIBUTES])],
+    ['WS#*', MIGRATION_PARTITIONS, DEFAULT_GUARD_PARTITION]));
+  return { WORKSPACES_TABLE: workspacesTable.tableName };
 }
 
 /** {@link grantWorkspaceAttributeRead}'s statement, for a customer-managed policy to hold instead of a role's own one

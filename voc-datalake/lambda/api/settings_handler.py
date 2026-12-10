@@ -34,6 +34,7 @@ from shared import (
     company_context,
     company_logo,
     custom_models,
+    deployment_freeze,
     design_assets,
     design_icons,
     design_logo,
@@ -1714,13 +1715,17 @@ def _uploaded(key: str) -> bool:
 
 
 def _current_logo_key(table, workspace: WorkspaceScope | None) -> str | None:
-    """The logo object of ``workspace``'s design system to show, promoting a pending upload that has landed."""
+    """The logo object of ``workspace``'s design system to show, promoting a pending upload that has landed. Under
+    M3's freeze, in the deployment's scope or default's (shared/deployment_freeze.py ``read_may_write``), the landed
+    upload is shown but not promoted: the GET answers as before, and its write waits for the freeze to lift."""
     if not RAW_DATA_BUCKET:
         return None
     item = company_context.get_design_system_row(table, workspace=workspace)
     current = company_logo.uploaded_logo_key(item.get(LOGO_KEY_ATTR), workspace)
     pending = company_logo.uploaded_logo_key(item.get(LOGO_PENDING_KEY_ATTR), workspace)
     if pending and _uploaded(pending):
+        if not deployment_freeze.read_may_write(None if workspace is None else workspace.ws):
+            return pending
         try:
             table_view(workspace, table).update_item(
                 company_context.design_system_key(workspace=workspace),

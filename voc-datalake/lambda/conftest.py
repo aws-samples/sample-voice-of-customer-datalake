@@ -215,6 +215,17 @@ def _reset_source_profiles():
 
 
 
+@pytest.fixture(autouse=True)
+def the_deployment_is_not_frozen(monkeypatch):
+    """The migration's freeze is not set: every write the freeze governs (shared/deployment_freeze.py, the API
+    resolver's middleware and the row-routed public paths) reads "not frozen" without a voc-workspaces read, as
+    before M3-2. A test of the freeze puts its own ``FreezeCache`` there (lambda/shared/test/test_deployment_freeze.py)."""
+    from shared import deployment_freeze
+
+    monkeypatch.setattr(deployment_freeze, 'FREEZE', deployment_freeze.FreezeCache(
+        lambda: False, read_mark=lambda: None, read_guard=lambda: None))
+
+
 #: The random tail every `shared.ids.timestamped_id` gets under `fixed_id_suffix`.
 FIXED_ID_SUFFIX = 'a1b2c3d4'
 

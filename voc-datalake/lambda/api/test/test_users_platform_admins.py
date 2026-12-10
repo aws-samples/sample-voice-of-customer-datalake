@@ -17,6 +17,11 @@ from users_table_fixtures import cognito_users, users_aggregates_table
 
 import users_handler
 from shared import user_admin_guard
+from shared.test import freeze_fixtures
+from shared.test.freeze_fixtures import MOVING
+
+frozen = freeze_fixtures.frozen
+freeze = freeze_fixtures.freeze
 
 PLATFORM = 'platform-admins'
 PLATFORM_CALLER = {'sub': 'sub-root', 'cognito:username': 'root', 'cognito:groups': '[admins, platform-admins]'}
@@ -238,12 +243,39 @@ def test_the_audit_row_is_an_audit_partition_with_a_time_and_random_key(api_gate
     assert (len(row['sk'].split('#')[1]), row['at']) == (16, '2026-11-12T08:00:00+00:00')
 
 
-def test_a_revoke_removes_the_group_and_is_audited(api_gateway_event, lambda_context, table):
+@pytest.mark.parametrize('under_the_freeze', [False, True], ids=['open', 'frozen'])
+def test_a_revoke_removes_the_group_and_is_audited(api_gateway_event, lambda_context, table, freeze,
+                                                   under_the_freeze):
+    """Under M3's freeze too (M3-2): a revoke removes access, so it goes on."""
+    freeze(under_the_freeze)
     pool = _pool()
     status, answer, _ = _call(api_gateway_event, lambda_context, pool, 'PUT', '/users/pia/platform-admin',
                               {'platform_admin': False})
     assert (status, answer['message'], pool.groups['pia']) == (200, 'Platform admin revoked', ['admins'])
     assert _audit(table) == [(users_handler.PLATFORM_ADMIN_REVOKE, 'platform_admin_route', 'sub-pia', 'sub-root')]
+
+
+@pytest.mark.usefixtures('frozen')
+def test_under_the_freeze_a_grant_is_refused_and_changes_nothing(api_gateway_event, lambda_context, table):
+    """M3-2 (7.551.00): a grant raises access the migration's member pass copies, so it waits for the freeze."""
+    pool = _pool()
+    status, answer, cognito = _call(api_gateway_event, lambda_context, pool, 'PUT', '/users/ada/platform-admin',
+                                    {'platform_admin': True})
+    assert (status, answer, pool.groups['ada'], _audit(table)) == (503, MOVING, ['admins'], [])
+    cognito.admin_add_user_to_group.assert_not_called()
+
+
+@pytest.mark.usefixtures('frozen', 'table')
+def test_under_the_freeze_a_revoked_platform_admins_grant_is_refused_403_not_503(api_gateway_event, lambda_context):
+    """The live platform-admin check comes before the freeze's refusal: a caller whose group was taken away reads
+    why it may not, never "try again shortly"."""
+    pool = _pool()
+    pool.groups['root'] = ['admins']   # revoked; the token still says platform-admins
+    status, answer, cognito = _call(api_gateway_event, lambda_context, pool, 'PUT', '/users/ada/platform-admin',
+                                    {'platform_admin': True})
+    assert status == 403
+    assert answer.get('code') != MOVING['code']
+    cognito.admin_add_user_to_group.assert_not_called()
 
 
 @pytest.mark.usefixtures('table')

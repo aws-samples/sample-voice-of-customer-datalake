@@ -14,7 +14,10 @@ import type { Template } from 'aws-cdk-lib/assertions';
 
 import { actionsWithPrefix, apiTemplateAllPlugins, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import { IamPolicySchema, statementActions } from '../test-support/iam-statements';
+import {
+  DEFAULT_GUARD_READ_CONDITION, IamPolicySchema, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION,
+  statementActions,
+} from '../test-support/iam-statements';
 import { WORKSPACE_AUDIT_PARTITION, WORKSPACE_RESOLUTION_POLICY_ID } from '../utils/workspace-resolution-grants';
 
 const holder: { api?: Template } = {};
@@ -82,6 +85,14 @@ describe('voc-settings-api resolves the workspace of a request', () => {
         condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*', WORKSPACE_AUDIT_PARTITION] } } },
       { actions: ['dynamodb:PutItem'],
         condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_AUDIT_PARTITION] } } },
+      // M3's freeze row, its keys only (M3-2, 7.551.00): every API attaching this policy refuses a deployment write
+      // while it stands. A read, so the audit row above stays the only write.
+      { actions: ['dynamodb:GetItem'], condition: MIGRATION_FREEZE_READ_CONDITION },
+      // And the cut-over's mark (its keys and migrated_to), read while the freeze stands: a write naming the marked
+      // workspace is refused too.
+      { actions: ['dynamodb:GetItem'], condition: MIGRATION_MARK_READ_CONDITION },
+      // And the default slug's guard (M3-2: default's writes refused from the freeze on, mark or no mark).
+      { actions: ['dynamodb:GetItem'], condition: DEFAULT_GUARD_READ_CONDITION },
     ]);
   });
 

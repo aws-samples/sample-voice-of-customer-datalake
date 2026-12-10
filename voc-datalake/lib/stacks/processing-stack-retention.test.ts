@@ -15,7 +15,8 @@ import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/l
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { itemAt } from '../test-support/guards';
 import {
-  IamPolicySchema, allowedActions, isAttachedToRole, isAuditRowGuardStatement, roleStatements, statementActions,
+  DEFAULT_GUARD_READ_CONDITION, IamPolicySchema, allowedActions, isAttachedToRole, isAuditRowGuardStatement,
+  roleStatements, statementActions,
 } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
 import { expectSelfInvokeOnly, findWorkerFunction } from '../test-support/worker-function';
@@ -114,12 +115,9 @@ describe('voc-retention worker', () => {
   it('reads the default slug\'s guard for its workspace id only (7.345.00: the migration\'s default while it copies)', () => {
     const guardReads = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
       .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('SLUG#'));
-    expect(guardReads.map((statement) => [statement.Action, statement.Condition])).toStrictEqual([['dynamodb:GetItem', {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SLUG#default'] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id'] },
-      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      Null: { 'dynamodb:Attributes': 'false' },
-    }]]);
+    // The same condition the API roles' guard read holds (M3-2; lib/test-support/iam-statements.ts).
+    expect(guardReads.map((statement) => [statement.Action, statement.Condition]))
+      .toStrictEqual([['dynamodb:GetItem', DEFAULT_GUARD_READ_CONDITION]]);
     // The function waits for the policy, as for its walks' (a first run before it is attached would fail its read).
     const DependsOnSchema = z.object({ DependsOn: z.array(z.string()).optional() });
     const waits = Object.values(template.findResources('AWS::Lambda::Function'))

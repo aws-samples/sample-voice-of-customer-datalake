@@ -1432,7 +1432,7 @@ def _visible_plan(plan_id: str, caller: Caller) -> dict:
     meta = plans_store.get_meta(_agents_table(), plan_id) if is_plan_id(plan_id) else None
     if meta is None or (meta.get('approver_sub') != caller.subject and not caller.is_admin):
         raise NotFoundError(PLAN_NOT_FOUND)
-    return plans_store.expire_if_stale(_agents_table(), meta, now=store.utc_now())
+    return plans_store.expire_if_stale(_agents_table(), meta, now=store.utc_now(), while_reading=True)
 
 
 def _plan_response(plan_id: str) -> dict:
@@ -1480,7 +1480,7 @@ def list_plans():
     limit = validate_int(_query('limit'), default=plans_store.DEFAULT_LIST_LIMIT, min_val=1,
                          max_val=plans_store.MAX_LIST_LIMIT)
     table, now = _agents_table(), store.utc_now()
-    rows = [plans_store.expire_if_stale(table, row, now=now)
+    rows = [plans_store.expire_if_stale(table, row, now=now, while_reading=True)
             for row in plans_store.list_plans(table, caller.subject, limit=limit)] if caller.subject else []
     return {'plans': [plans_store.plan_summary_view(row) for row in rows]}
 

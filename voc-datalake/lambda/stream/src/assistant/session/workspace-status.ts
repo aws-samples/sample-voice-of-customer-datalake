@@ -50,17 +50,23 @@ export interface WorkspaceStatusCheck {
 
 const itemSchema = z.object({ Item: z.record(z.string(), z.unknown()).optional() }).loose();
 
-/** One voc-workspaces row's `attributes`, read strongly consistent (the role's GetItem is held to named attributes
- *  and refuses a read that names none, so every read sends its projection); `{}` when there is no row. */
-export async function readWorkspaceRow(client: StatusDocClient, tableName: string, key: { pk: string; sk: string },
-  attributes: readonly string[]): Promise<Record<string, unknown>> {
+/** The raw answer of one strongly consistent GetItem of a voc-workspaces row's `attributes` (the role's GetItem is
+ *  held to named attributes and refuses a read that names none, so every read sends its projection). Its callers
+ *  parse it: `readWorkspaceRow` leniently, the freeze read (runtime/deployment-freeze.ts) strictly. */
+export async function getWorkspaceRow(client: StatusDocClient, tableName: string, key: { pk: string; sk: string },
+  attributes: readonly string[]): Promise<unknown> {
   // Every attribute through a name placeholder (`role` and `status` are reserved words).
   const names = Object.fromEntries(attributes.map((attribute, index) => [`#a${String(index)}`, attribute]));
-  const response = await client.send(new GetCommand({
+  return client.send(new GetCommand({
     TableName: tableName, Key: key, ConsistentRead: true,
     ProjectionExpression: Object.keys(names).join(', '), ExpressionAttributeNames: names,
   }));
-  const parsed = itemSchema.safeParse(response);
+}
+
+/** One voc-workspaces row's `attributes` (`getWorkspaceRow`); `{}` when there is no row. */
+export async function readWorkspaceRow(client: StatusDocClient, tableName: string, key: { pk: string; sk: string },
+  attributes: readonly string[]): Promise<Record<string, unknown>> {
+  const parsed = itemSchema.safeParse(await getWorkspaceRow(client, tableName, key, attributes));
   return parsed.success ? parsed.data.Item ?? {} : {};
 }
 

@@ -338,7 +338,7 @@ describe("a workspace's webhook endpoint", () => {
     expect(JSON.stringify(workspace.Integration.Uri)).toBe(JSON.stringify(deployment.Integration.Uri));
   });
 
-  it('reads only the routing attributes of WS#* rows, the key of PLUGIN#* rows, the mark and the freeze row, and writes none', () => {
+  it('reads only the routing attributes of WS#* rows, the key of PLUGIN#* rows, the mark, the freeze row and the guard, and writes none', () => {
     // IAM, not only the code, keeps a MEMBER# row's email and name out of the webhook's reach; a read naming no
     // attributes is refused (Null), and of a PLUGIN# row (the workspace enabled the plugin, 7.14.00) only its key.
     // The old address's route (7.465.00): M3's mark (its keys and where the deployment moved) and the freeze row
@@ -350,9 +350,13 @@ describe("a workspace's webhook endpoint", () => {
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       Null: { 'dynamodb:Attributes': 'false' },
     } })
+    // M3-2 (7.551.00) reads three: those two and the default slug's guard. A deployment-wide delivery is refused while
+    // the freeze stands, and so is one routed to the workspace the mark or the guard names; no statement more.
     expect(onWorkspaces.map((s) => ({ actions: actionsOf(s), condition: s.Condition })))
       .toStrictEqual([attributeRead('WS#*', ['pk', 'sk', 'status']), attributeRead('PLUGIN#*', ['pk', 'sk']),
-        attributeRead('MIGRATION#mark', ['pk', 'sk', 'migrated_to']), attributeRead('MIGRATION#freeze', ['pk', 'sk'])]);
+        attributeRead('MIGRATION#mark', ['pk', 'sk', 'migrated_to']), attributeRead('MIGRATION#freeze', ['pk', 'sk']),
+        // The default slug's guard (M3-2): a delivery routed to default refused from the freeze on, mark or no mark.
+        attributeRead('SLUG#default', ['pk', 'sk', 'workspace_id'])]);
   });
 
   it("grants the mark's and the freeze row's reads exactly the attributes their Python reads project", () => {

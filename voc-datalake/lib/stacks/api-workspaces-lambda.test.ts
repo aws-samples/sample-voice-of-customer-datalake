@@ -234,6 +234,8 @@ describe('the users API on voc-workspaces (a deleted user\'s memberships)', () =
       { actions: ['dynamodb:ConditionCheckItem'], condition: keys(['WS#*']) },
       { actions: ['dynamodb:DeleteItem'], condition: keys(['USER#*', 'WS#*']) },
       { actions: ['dynamodb:GetItem'], condition: keys(['AUDIT#WS#*', 'WS#*']) },
+      // M3's freeze row, the cut-over's mark and the default slug's guard (M3-2) are not here: the users role reads
+      // them through the stack's resolution policy, which it attaches since 7.456.00 (api-stack-freeze-read.test.ts).
       { actions: ['dynamodb:PutItem'], condition: keys(['AUDIT#WS#*']) },
       { actions: ['dynamodb:Query'], condition: keys(['USER#*', 'WS#*']) },
     ]);

@@ -47,6 +47,14 @@ What is alarmed, and from where, comes from CDK as environment variables:
   above 0:
   a delete a platform admin can no longer resume, M4's discard of the migration's default among them (the owner's
   decision, 2026-12-09: an alarm and the runbook's manual step now, an automatic way out after the switch).
+* ``OPS_ALERTS_FREEZE_SERVICES`` — the Powertools service names of the functions that refuse a write under M3's
+  freeze (7.551.00, shared/deployment_freeze.py; lib/stacks/dlq-alarms.ts ``DEPLOYMENT_FREEZE_API_SERVICES`` and each
+  enabled webhook's): metric math alarms (ten services each) SUM their ``DeploymentFreezeUnreadable`` (namespace
+  ``VoC``) over 5 minutes above 0. Any failed read counts: the freeze row's (every deployment write answered 503),
+  and, while the freeze stands, the cut-over's mark's or the ``default`` slug's guard's (every workspace's write
+  answered 503); outside a migration any count is a fault (a missing grant or ``WORKSPACES_TABLE``). The chat stream
+  (Node) counts its failed reads too, in an EMF line of the same metric and namespace under the service
+  ``voc-chat-stream`` (lambda/stream/src/assistant/runtime/deployment-freeze.ts), which is among the services.
 """
 from __future__ import annotations
 
@@ -97,6 +105,10 @@ MIGRATION_HOLD_PAST_MAX_METRIC: Final = 'MigrationHoldPastMax'
 WORKSPACE_DELETE_METRICS_NAMESPACE: Final = 'VoC'
 WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC: Final = 'WorkspaceDeleteNeedsOperator'
 
+# M3's freeze that cannot be read (shared/deployment_freeze.py, M3-2): any count is a fault outside a migration.
+FREEZE_METRICS_NAMESPACE: Final = 'VoC'
+FREEZE_UNREADABLE_METRIC: Final = 'DeploymentFreezeUnreadable'
+
 # Deliberately simple and linear (every repetition is bounded or separated by a
 # literal): a local part, one `@`, then two or more dot-separated domain labels.
 # SNS sends the recipient a confirmation mail, which is the real check.
@@ -125,6 +137,7 @@ class AlertTargets:
     engineering_services: tuple[str, ...] = ()
     retention_service: str = ''
     workspace_delete_service: str = ''
+    freeze_services: tuple[str, ...] = ()
 
 
 def _csv(raw: str | None) -> list[str]:
@@ -158,6 +171,7 @@ def load_targets(env: Mapping[str, str] | None = None) -> AlertTargets | None:
         engineering_services=tuple(_csv(source.get('OPS_ALERTS_ENGINEERING_SERVICES'))),
         retention_service=source.get('OPS_ALERTS_RETENTION_SERVICE', '').strip(),
         workspace_delete_service=source.get('OPS_ALERTS_WORKSPACE_DELETE_SERVICE', '').strip(),
+        freeze_services=tuple(_csv(source.get('OPS_ALERTS_FREEZE_SERVICES'))),
     )
 
 
@@ -322,6 +336,29 @@ def _migration_hold_alarm(targets: AlertTargets) -> dict[str, Any]:
     }
 
 
+_FREEZE_DESCRIPTION: Final = (
+    "M3's freeze row, the cut-over's mark or the default slug's guard could not be read, so writes answered 503 "
+    "deployment_moving (the deployment's, and every workspace's while the freeze, the mark or the guard could not be "
+    'read). Outside a migration this is a fault: check the function has WORKSPACES_TABLE and its GetItems of '
+    'MIGRATION#freeze, MIGRATION#mark and SLUG#default in voc-workspaces (logs: "could not be read"; the chat stream '
+    'counts under its service voc-chat-stream).')
+
+
+def _freeze_unreadable_alarm(targets: AlertTargets, slug: str, services: list[str]) -> dict[str, Any]:
+    return {
+        **_base(targets, slug, _FREEZE_DESCRIPTION),
+        'Metrics': _summed(FREEZE_METRICS_NAMESPACE, FREEZE_UNREADABLE_METRIC, 'service', services,
+                           'Unreadable freeze'),
+        **_ANY_IN_ONE_PERIOD,
+    }
+
+
+def _chunks(values: Iterable[str]) -> list[list[str]]:
+    """``values`` in alarms of at most ``MAX_METRICS_PER_ALARM`` metrics."""
+    items = list(values)
+    return [items[start:start + MAX_METRICS_PER_ALARM] for start in range(0, len(items), MAX_METRICS_PER_ALARM)]
+
+
 def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
     """Every alarm alerting creates, as ``PutMetricAlarm`` arguments."""
     alarms = [_queue_alarm(targets, slug, queue) for slug, queue in targets.queues]
@@ -344,6 +381,9 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_migration_hold_alarm(targets))   # 7.534.00
     if targets.workspace_delete_service:
         alarms.append(_workspace_delete_alarm(targets))
+    for number, chunk in enumerate(_chunks(targets.freeze_services), start=1):
+        slug = 'deployment-freeze-unreadable' if number == 1 else f'deployment-freeze-unreadable-{number}'
+        alarms.append(_freeze_unreadable_alarm(targets, slug, chunk))
     return alarms
 
 

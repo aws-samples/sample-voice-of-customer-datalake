@@ -6,6 +6,11 @@ While the row is there, every scheduled job of the deployment's scope skips **th
 workspace's: the schedules are shared, one rule per job or plugin that fans out to the deployment and to each
 workspace, and after the mark the deployment has no branch at all (default runs as one of the workspaces).
 
+While it is there, every write in the deployment's scope also answers a retryable 503 (shared/deployment_freeze.py,
+M3-2, the API's, the webhooks' and the chat stream's refusals, behind a 30-second cache), and so does every write in
+the workspace the cut-over's mark names (shared/migration_mark.py) or the ``default`` slug's guard names
+(shared/platform_workspaces.py ``guard_default``), both read only while this row stands.
+
 Only M3 writes the row: scripts/workspaces/migrate_cutover.py's freeze (7.431.00), which runs only as part of the
 whole cut-over, under one hold of the migration lock (its command line refuses ``freeze --apply`` until that one
 process is built), and ``unfreeze``, which lifts M3's own row before any mark. Until a cut-over runs, nothing sets
@@ -17,6 +22,19 @@ but voc-retention, which also reads M3's hold on it (below).
 free, the hold's end (``hold_until``) on the row. A run of the deployment's scope that finds the lock free reads the
 row's holder and that end (``held_until``; voc-retention alone, ``migrationHoldReadStatement``, LOCKSTEP with
 ``HOLD_READ_ATTRIBUTES``) and waits while the hold stands, at most ``HOLD_CAP_SECONDS`` past its start (TENETS.md D5).
+
+The API's, the webhooks' and the chat stream's readers (M3-2, 7.551.00) read the row's keys only; the row carries
+more (its holder, when, the release and the operator; the hold's ``held_at`` and ``hold_until``; step 7's
+``opening_begun_at``). The agents role's freeze, mark and ``default`` guard reads are merged into its
+workspace-resolution statement (M3-2, ``grantWorkspaceMembershipWithFreezeRead``, so the role keeps one policy), and
+that statement lets it read the resolver's attribute names, ``migrated_to`` and ``workspace_id`` on this key, the
+mark's and the guard's. So M3 puts no attribute named ``role``, ``status``, ``name``, ``slug``, ``migrated_to`` or
+``workspace_id`` on this row, and none of the first four on the mark or the guard; the mark has no ``workspace_id``
+and the guard no ``migrated_to`` (the mark names default by ``migrated_to``, the guard by ``workspace_id``). M3
+writes this row and the mark; the guard is M2's, written by its create-default step (shared/platform_workspaces.py
+``create_default``), never M3's (a precondition, docs/multi-workspace.md, (e5);
+shared/test/test_freeze_rows_attributes.py pins every writer of the three rows as built: the freeze row's put and
+its two updates, the hold's and step 7's).
 """
 from __future__ import annotations
 

@@ -25,6 +25,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import briefing_prefs as prefs
 from shared import briefing_store as store
+from shared import deployment_freeze
 from shared.digests import sha256_hex
 from shared.exceptions import ConfigurationError, ServiceError, ValidationError
 from shared.logging import logger
@@ -167,7 +168,9 @@ def _without_none(item: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def get_preferences(table: Any, sub: str) -> dict[str, Any]:
-    """The caller's preferences; a pending email subscription is re-checked with SNS."""
+    """The caller's preferences; a pending email subscription is re-checked with SNS. The status SNS reports is shown
+    either way, and saved unless M3's freeze holds the deployment's writes (a person's brief row is the deployment's:
+    shared/deployment_freeze.py ``read_may_write``), when the next GET after the freeze saves it."""
     row = table.get_item(Key=prefs.preferences_key(sub)).get('Item')
     if isinstance(row, dict) and row.get('subscription_arn') and row.get('email_status') == prefs.EMAIL_PENDING:
         status = confirmation_status(str(row['subscription_arn']))
@@ -176,7 +179,8 @@ def get_preferences(table: Any, sub: str) -> dict[str, Any]:
             changes = ({'email_status': status} if status else
                        {'email_status': prefs.EMAIL_OFF, 'subscription_arn': None, 'email': False})
             row = _without_none({**row, **changes})
-            table.put_item(Item=row)
+            if deployment_freeze.read_may_write(None):
+                table.put_item(Item=row)
     return prefs.preferences_view(row)
 
 

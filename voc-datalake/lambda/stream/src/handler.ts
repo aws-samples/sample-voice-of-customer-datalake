@@ -9,14 +9,17 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
-import { startHeartbeat, streamifyResponse, wrapStreamWithHeaders } from './lib/streaming.js';
+import { startHeartbeat, streamifyResponse, wrapStreamWithHeaders, writeJsonResponse } from './lib/streaming.js';
 import { measureInvocationCost } from './lib/invocation-cost.js';
 import { converseStream } from './bedrock/converse-stream.js';
 import { resolveModelOverride } from './bedrock/model-override.js';
 import { isWebSearchConfigured } from './tools/web-search.js';
 import { getAssistantToolset, toolGuidance } from './assistant/tools/registry.js';
 import { createStreamEmitter } from './assistant/runtime/emitter.js';
-import { parseLambdaEvent, type LambdaEvent } from './assistant/runtime/event.js';
+import { headerWorkspace, parseLambdaEvent, type LambdaEvent } from './assistant/runtime/event.js';
+import {
+  createDeploymentFreeze, deploymentMovingBody, DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS,
+} from './assistant/runtime/deployment-freeze.js';
 import { runAssistant, type RunLimits, type RuntimeDeps } from './assistant/runtime/run.js';
 import { invocationDeadlineMs } from './lib/lambda-deadline.js';
 import { createCompanyBriefLoader } from './assistant/runtime/company-brief.js';
@@ -48,6 +51,9 @@ const CONVERSATIONS_TABLE = process.env.CONVERSATIONS_TABLE ?? '';
 const WORKSPACES_TABLE = process.env.WORKSPACES_TABLE ?? '';
 // Push notifications (docs/realtime.md): unset = none, the SPA polls.
 const notify = createRealtimePublisher({ host: process.env.REALTIME_HTTP_DNS, region: process.env.AWS_REGION });
+// M3's freeze and, while it stands, the cut-over's mark and the default slug's guard, read for every run (kept 30 s;
+// without WORKSPACES_TABLE, read as frozen).
+const deploymentFreeze = createDeploymentFreeze(docClient, WORKSPACES_TABLE);
 
 const deps: RuntimeDeps = {
   converse: converseStream,
@@ -99,6 +105,15 @@ async function runAndClose(event: LambdaEvent, stream: NodeJS.WritableStream, li
 async function streamRun(rawEvent: unknown, responseStream: NodeJS.WritableStream, context: unknown): Promise<void> {
   const deadlineMs = invocationDeadlineMs(context, Date.now());
   const event = parseLambdaEvent(rawEvent);
+  // A run in the deployment's scope while M3's freeze stands (or cannot be read), or in the workspace the cut-over's
+  // mark or the default slug's guard names: the retryable 503, before anything runs or is saved
+  // (assistant/runtime/deployment-freeze.ts).
+  if (await deploymentFreeze.refusesRunIn(headerWorkspace(event))) {
+    console.info('A chat run refused: the deployment is moving into its workspace');
+    writeJsonResponse(responseStream, 503, { 'Retry-After': String(DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS) },
+      deploymentMovingBody());
+    return;
+  }
   const { persisted } = await runAndClose(event, wrapStreamWithHeaders(responseStream), deadlineMs === undefined ? {} : { deadlineMs });
   // The client already has every event; the last session write lands after
   // the stream is closed, and before the invocation ends (a frozen Lambda

@@ -183,6 +183,8 @@ MODULE_FLOORS: dict[str, int] = {
     # test_mcp_protocol unit-tests shared/mcp_protocol.py on its own.
     # 194 -> 197 (6.10.00): a renamed tool name over the 2026-07-28 era; an old name counted and logged.
     'test_mcp_global_handler_mutation': 197,
+    # 7.551.00 (M3-2): a domain route's 503 deployment_moving passed through as retryable, with Retry-After.
+    'test_mcp_global_deployment_moving': 12,
     # 17 -> 23 (5.63.00): Mcp-Name on prompts/get and resources/read.
     'test_mcp_protocol': 23,
     'test_mcp_delegate_mutation': 68,

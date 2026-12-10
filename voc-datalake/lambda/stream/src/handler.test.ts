@@ -6,9 +6,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { PutCommand } from '@aws-sdk/lib-dynamodb';
 
-const { mockConverseStream, mockResolveModelOverride, mockIsWebSearchConfigured, mockStartHeartbeat, mockStopHeartbeat, mockDocFrom, docSend, fakeDocClient } = vi.hoisted(() => {
+const {
+  mockConverseStream, mockResolveModelOverride, mockIsWebSearchConfigured, mockStartHeartbeat, mockStopHeartbeat, mockDocFrom,
+  docSend, fakeDocClient, mockFrozen, mockCreateFreeze, mockWriteJson,
+} = vi.hoisted(() => {
   // The handler's one document client, so its options and the session writes are visible.
   const send = vi.fn();
+  const frozen = vi.fn();
   return {
     mockConverseStream: vi.fn(),
     mockResolveModelOverride: vi.fn(),
@@ -18,8 +22,17 @@ const { mockConverseStream, mockResolveModelOverride, mockIsWebSearchConfigured,
     mockDocFrom: vi.fn(),
     docSend: send,
     fakeDocClient: { send },
+    // M3's freeze (deployment-freeze.ts, tested on its own): not frozen unless a test says so.
+    mockFrozen: frozen,
+    mockCreateFreeze: vi.fn(() => ({ refusesRunIn: frozen })),
+    mockWriteJson: vi.fn(),
   };
 });
+
+vi.mock('./assistant/runtime/deployment-freeze.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./assistant/runtime/deployment-freeze.js')>()),
+  createDeploymentFreeze: mockCreateFreeze,
+}));
 
 vi.mock('@aws-sdk/lib-dynamodb', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@aws-sdk/lib-dynamodb')>()),
@@ -29,6 +42,7 @@ vi.mock('@aws-sdk/lib-dynamodb', async (importOriginal) => ({
 vi.mock('./lib/streaming.js', () => ({
   streamifyResponse: (handler: unknown) => handler,
   wrapStreamWithHeaders: (stream: NodeJS.WritableStream) => stream,
+  writeJsonResponse: mockWriteJson,
   writeSSE: (stream: NodeJS.WritableStream, payload: unknown) => stream.write(`data: ${JSON.stringify(payload)}\n\n`),
   startHeartbeat: mockStartHeartbeat,
 }));
@@ -74,6 +88,7 @@ function primeMocks(): void {
     yield { messageStop: { stopReason: 'end_turn' } };
   });
   docSend.mockResolvedValue({});
+  mockFrozen.mockResolvedValue(false);
 }
 
 const signedInEvent = { body: JSON.stringify(body), requestContext: { authorizer: { claims: { sub: 'u1' } } } };
@@ -142,6 +157,68 @@ describe('handler', () => {
   });
 });
 
+describe("handler under M3's freeze (deployment-freeze.ts)", () => {
+  beforeEach(() => {
+    primeMocks();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+  });
+
+  it("answers a run in the deployment's scope the retryable 503 and runs nothing", async () => {
+    mockFrozen.mockResolvedValue(true);
+    const stream = mockStream();
+    await handler(signedInEvent, stream);
+
+    expect(mockWriteJson).toHaveBeenCalledExactlyOnceWith(stream, 503, { 'Retry-After': '60' }, expect.any(String));
+    expect(JSON.parse(String(mockWriteJson.mock.calls[0]?.[3]))).toStrictEqual({
+      success: false, error: 'This deployment is moving into its workspace; please try again shortly.',
+      code: 'deployment_moving', retry_after: 60,
+    });
+    // Nothing ran: no model call, no heartbeat, no event frame.
+    expect([mockConverseStream.mock.calls.length, mockStartHeartbeat.mock.calls.length, stream.write.mock.calls.length])
+      .toStrictEqual([0, 0, 0]);
+  });
+
+  it('asks for a run in a workspace by its trimmed id, and lets it go on when that workspace is not refused', async () => {
+    mockFrozen.mockImplementation((workspace: unknown) => Promise.resolve(workspace === undefined));
+    const stream = mockStream();
+    await handler({ ...signedInEvent, headers: { 'X-Workspace-Id': ' ws_0123456789abcdef ' } }, stream);
+
+    expect(mockFrozen).toHaveBeenCalledExactlyOnceWith('ws_0123456789abcdef');
+    expect(mockWriteJson).not.toHaveBeenCalled();
+    expect(frames(stream)[0]).toMatchObject({ type: 'RUN_STARTED' });
+  });
+
+  // The cut-over's mark (docs/multi-workspace.md, "The cut-over mark", step 4): a run in the marked workspace is
+  // answered as the deployment's, before anything runs.
+  it('answers a run in the workspace the mark names the retryable 503 and runs nothing', async () => {
+    mockFrozen.mockImplementation((workspace: unknown) => Promise.resolve(workspace === 'ws_0123456789abcdef'));
+    const stream = mockStream();
+    await handler({ ...signedInEvent, headers: { 'x-workspace-id': 'ws_0123456789abcdef' } }, stream);
+
+    expect(mockWriteJson).toHaveBeenCalledExactlyOnceWith(stream, 503, { 'Retry-After': '60' }, expect.any(String));
+    expect([mockConverseStream.mock.calls.length, stream.write.mock.calls.length]).toStrictEqual([0, 0]);
+  });
+
+  // M3-2's review: a header that is there but blank names no workspace: the freeze is read, and the run refused.
+  it.each(['', '  '])('refuses a run whose header is blank (%j) like one with none', async (blank) => {
+    mockFrozen.mockResolvedValue(true);
+    const stream = mockStream();
+    await handler({ ...signedInEvent, headers: { 'X-Workspace-Id': blank } }, stream);
+
+    expect(mockFrozen).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(mockWriteJson).toHaveBeenCalledExactlyOnceWith(stream, 503, { 'Retry-After': '60' }, expect.any(String));
+  });
+
+  it("runs the deployment's run as before when the freeze is not set", async () => {
+    const stream = mockStream();
+    await handler(signedInEvent, stream);
+
+    expect(mockFrozen).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(mockWriteJson).not.toHaveBeenCalled();
+    expect(frames(stream).at(-1)).toMatchObject({ type: 'RUN_FINISHED' });
+  });
+});
+
 describe('handler wiring read at module load', () => {
   const NOW = new Date('2026-03-04T05:06:07.000Z');
 
@@ -177,6 +254,12 @@ describe('handler wiring read at module load', () => {
     expect(puts.length).toBeGreaterThanOrEqual(1);
     expect(puts.map((command) => command.input.TableName)).toStrictEqual(puts.map(() => 'voc-conversations'));
     expect(puts.at(-1)?.input.Item).toMatchObject({ pk: 'USER#u1', created_at: NOW.toISOString() });
+  });
+
+  it("reads M3's freeze through the one document client, in the configured workspaces table", async () => {
+    await freshHandler({ WORKSPACES_TABLE: 'voc-workspaces' });
+
+    expect(mockCreateFreeze).toHaveBeenCalledExactlyOnceWith(fakeDocClient, 'voc-workspaces');
   });
 
   it('saves nothing when no conversations table is configured', async () => {

@@ -126,8 +126,8 @@ from typing import TYPE_CHECKING, Any
 from aws_lambda_powertools.event_handler import Response, content_types
 from botocore.exceptions import ClientError
 
+from shared import deployment_freeze, project_access, project_gate, project_request_scope
 from shared import prioritization_axes as axes_mod
-from shared import project_access, project_gate, project_request_scope
 from shared.api import (
     api_handler,
     create_api_resolver,
@@ -1630,6 +1630,11 @@ def submit_ballot(session_id: str):
     # routed first (its board's setup, from the server's routing row), and a route
     # that leads nowhere is answered as an unknown session, after the body's check.
     routable, workspace = _routed_workspace(validated_session) if validated_session else (False, None)
+    if routable:
+        # A ballot on the deployment's board while M3's freeze stands, or on a board of the workspace the cut-over's
+        # mark or the `default` slug's guard names: the retryable 503 (shared/deployment_freeze.py), before anything
+        # is read or written; any other workspace's session goes on.
+        deployment_freeze.refuse_while_frozen(None if workspace is None else workspace.ws)
     setup_axes = _scoring_axes(workspace) if routable else axes_mod.default_axes()
     try:
         body = json_object_body(app)

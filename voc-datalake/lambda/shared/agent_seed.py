@@ -36,7 +36,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import agents_store as store
-from shared import engineering_templates, workflow_schema
+from shared import deployment_freeze, engineering_templates, workflow_schema
 from shared.aws import is_conditional_check_failure
 from shared.logging import logger
 from shared.project_access import Caller
@@ -226,7 +226,10 @@ def _release(table: Any, key: Mapping[str, str] = SEED_KEY) -> None:
 
 
 def _ensure(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], seed: Seed) -> str | None:
-    """Seed ``seed`` once per deployment; the new agent's id, or None. Never raises."""
+    """Seed ``seed`` once per deployment; the new agent's id, or None. Never raises. A read makes this write (an
+    admin's GET /agents), so under M3's freeze, which holds the deployment's rows, nothing is seeded and nothing is
+    memoised: the listing answers as before, and a listing after the freeze seeds (shared/deployment_freeze.py
+    ``read_may_write``)."""
     memo = (str(getattr(table, 'name', '')), seed.key['pk'])
     if memo in _settled:
         return None
@@ -234,6 +237,8 @@ def _ensure(table: Any, caller: Caller, categories_config: Callable[[], list[dic
     try:
         if _settled_marker(table, seed.key):
             _settled.add(memo)
+            return None
+        if not deployment_freeze.read_may_write(None):
             return None
         if not _claim(table, caller, seed.key):
             return None  # another request is seeding right now; not memoised, it may still fail

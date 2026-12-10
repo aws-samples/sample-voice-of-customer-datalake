@@ -9,7 +9,9 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
-import { IamPolicySchema, managedPolicies, statementActions } from '../test-support/iam-statements';
+import {
+  FREEZE_REFUSAL_READS, IamPolicySchema, managedPolicies, statementActions,
+} from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
 import { claudeRoleGrantOf, missingModelGrants, statementsWithoutStream } from '../test-support/bedrock-grants';
 import { MODELS_PER_POLICY } from '../utils/claude-model-grant';
@@ -739,7 +741,10 @@ describe('ballots Lambda IAM grants', () => {
         StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
         Null: { 'dynamodb:Attributes': 'false' },
       },
-    }]);
+    // And M3's freeze row, its keys only (M3-2, 7.551.00): a ballot or an open on the deployment's board is refused
+    // while it stands; and the cut-over's mark and the default slug's guard, a ballot on default's board too. Still
+    // GetItem alone, so the three actions above are unchanged.
+    }, ...FREEZE_REFUSAL_READS]);
     expect(lambdaEnv(apiTemplate(), 'ballots_handler.lambda_handler')).toHaveProperty('WORKSPACES_TABLE');
   });
 

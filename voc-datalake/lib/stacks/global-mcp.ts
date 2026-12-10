@@ -43,11 +43,14 @@ import { LOG_RETENTION } from '../utils/log-retention';
 import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import { Construct } from 'constructs';
 
+import { appVersion } from '../utils/connector-version';
 import { nonNegativeIntegerContext } from '../utils/context-flag';
 import { GLOBAL_MCP_SERVICE_NAME } from '../utils/function-names';
 import { snapStartFunctionProps, snapStartInvokeTarget } from '../utils/snapstart';
 import { workerRole } from '../utils/worker-lambda';
-import { grantWorkspaceAttributeRead, grantWorkspaceMembershipReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import {
+  grantFreezeRefusalReads, grantWorkspaceAttributeRead, grantWorkspaceMembershipReads, grantWorkspaceStatusRead,
+} from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { PROJECT_CLAIM_READ_ATTRIBUTES } from './core-product-doc-extractor';
 import { PROJECT_CLAIM_PARTITIONS } from './workspace-delete-worker';
@@ -210,7 +213,11 @@ export class GlobalMcp extends Construct {
     const role = this.role('TokensApiRole');
     // A token minted inside a workspace pins it: the mint resolves the caller's own membership there (no
     // platform-admin entry: no Cognito look-up and no audit row, so only the membership reads).
+    // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2): a mint, a consent, a register or a
+    // token exchange outside a workspace is refused while the freeze stands, and so is one in the workspace the mark or
+    // the guard names.
     const workspaceResolutionEnv = grantWorkspaceMembershipReads(workspacesTable, role);
+    grantFreezeRefusalReads(role, workspacesTable);
     // BatchGetItem: "my tokens" reads the token rows its creator pointers name
     // (same partition). The mint's TransactWriteItems is authorised as PutItem.
     role.addToPolicy(leadingKeys(projectsTable, ['Query', 'GetItem', 'BatchGetItem', 'PutItem', 'UpdateItem'],
@@ -231,6 +238,9 @@ export class GlobalMcp extends Construct {
       // grant goes with it, so a later call that did elevate would be refused, not silently elevated.
       USER_POOL_ID: userPool.userPoolId,
       ...workspaceResolutionEnv,
+      // Its release (M3-2, 7.551.00): it refuses writes under M3's freeze, and M1 holds every function that says its
+      // release to the checkout's before M3 runs (scripts/workspaces/migrate_default.py); one that says none is not.
+      APP_VERSION: appVersion(),
     }, 1024, snapStartFunctionProps(this)); // 1024: CPU-bound (98 % p95 at 512 MB, docs/lambda-sizing.md); SnapStart (opt-in): GET /connect/tokens cold start
   }
 

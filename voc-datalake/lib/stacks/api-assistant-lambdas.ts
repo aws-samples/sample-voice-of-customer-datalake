@@ -22,7 +22,8 @@ import {
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 import { appVersion } from '../utils/connector-version';
 import {
-  grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution, grantWorkspaceSharingReads,
+  grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipWithFreezeRead, grantWorkspaceResolution,
+  grantWorkspaceSharingReads,
 } from '../utils/workspace-resolution-grants';
 import type { ApiStackContext } from './api-context';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
@@ -376,7 +377,10 @@ export function createAssistantLambdas(
   agentRunStateMachine.grantStartExecution(agentsRole);
   // A plan approved in a workspace: the approver's membership there, resolved as every route resolves it but
   // without a platform admin's entry (lambda/api/agents_handler.py `_approval_workspace`, `elevate=False`; 7.29.00).
-  const agentsWorkspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, agentsRole);
+  // And M3's freeze row, the cut-over's mark and the default slug's guard, in the same membership statement (M3-2,
+  // lambda/shared/deployment_freeze.py): a deployment write here, or one in default's workspace (the one the mark or
+  // the guard names), is refused while the freeze stands.
+  const agentsWorkspaceEnv = grantWorkspaceMembershipWithFreezeRead(ctx.props.workspacesTable, agentsRole);
   const agentExecutionsArn = stack.formatArn({
     service: 'states',
     resource: 'execution',
@@ -554,9 +558,12 @@ export function createAssistantLambdas(
   // the workspace still shares the deployment's data, the server's rule, read once per run in a workspace). Never a
   // name or a member's email.
   if (chatStreamLambda.role === undefined) throw new Error('The chat stream Lambda has no role');
-  for (const [name, value] of Object.entries(grantWorkspaceSharingReads(ctx.props.workspacesTable, chatStreamLambda.role))) {
-    chatStreamLambda.addEnvironment(name, value);
-  }
+  const streamWorkspaceEnv = grantWorkspaceSharingReads(ctx.props.workspacesTable, chatStreamLambda.role);
+  for (const [name, value] of Object.entries(streamWorkspaceEnv)) chatStreamLambda.addEnvironment(name, value);
+  // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2,
+  // lambda/stream/src/assistant/runtime/deployment-freeze.ts): a run outside a workspace is refused while the freeze
+  // stands, and so is a run in default's workspace (the one the mark or the guard names).
+  grantFreezeRefusalReads(chatStreamLambda.role, ctx.props.workspacesTable);
   // No projects-table grant: the assistant is read-only server-side and
   // reaches project data only through the Projects API below.
   // Read-only server tools delegate to the canonical domain APIs (internal

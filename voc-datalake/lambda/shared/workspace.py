@@ -71,6 +71,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import usage_meter
 from shared.api import get_caller_subject
 from shared.audit_rows import put_new_audit_row
+from shared.deployment_freeze import WORKSPACE_HEADER
 from shared.dynamo_paging import iter_query
 from shared.exceptions import AuthorizationError, NotFoundError, ServiceError, ValidationError
 from shared.http_cache import request_header
@@ -84,8 +85,8 @@ from shared.timestamps import now_iso
 from shared.workspace_ids import ACTIVE, is_workspace_id, ws_key
 from shared.ws_repo import scope_of
 
-#: The request header that names the workspace (HTTP header names are case-insensitive).
-WORKSPACE_HEADER: Final = 'x-workspace-id'
+# WORKSPACE_HEADER, the request header that names the workspace (HTTP header names are case-insensitive), has its one
+# home in shared/deployment_freeze.py, which the resolver's own middleware imports without this module.
 ROLES: Final = frozenset({'viewer', 'editor', 'admin'})
 #: On a ``USER#{sub}`` / ``WS#{ws}`` row the migration's member pass wrote (M2c): True until M3 opens default, and
 #: until then ``list_my_workspaces`` leaves the row out.

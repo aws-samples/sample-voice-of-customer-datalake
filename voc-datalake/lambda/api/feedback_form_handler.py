@@ -51,7 +51,7 @@ from aws_lambda_powertools.event_handler import Response
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import category_access, feedback_category, form_theme, null_origin_cors, prototype_pins
+from shared import category_access, deployment_freeze, feedback_category, form_theme, null_origin_cors, prototype_pins
 from shared import forms_recall as recall
 from shared import forms_v2 as fv2
 from shared import forms_v2_csv as fcsv
@@ -427,6 +427,15 @@ def _public_form(raw_id: Any, failure_message: str) -> tuple[str, dict, RoutedWo
     if fv2.imported_of(form) is not None:
         raise NotFoundError('Form not found')  # an imported form has no public link (7.67.00)
     return form_id, form, routed
+
+
+def _refuse_a_deployment_form_while_frozen(routed: RoutedWorkspace | None) -> None:
+    """A public submission (or beacon) to a deployment form while M3's freeze stands answers the retryable 503
+    (shared/deployment_freeze.py), before anything is written, and so does one to a form of the workspace the
+    cut-over's mark or the ``default`` slug's guard names (its lookup row); any other workspace's form goes on. The
+    widget keeps the answers in the open page and offers Try again (docs/multi-workspace.md, "The public intake
+    during the freeze")."""
+    deployment_freeze.refuse_while_frozen(None if routed is None else routed.ws)
 
 
 # ============================================
@@ -1863,6 +1872,7 @@ def submit_form_feedback(form_id: str):
     text = _validated_envelope(body, v2)
     widget_dimensions = _widget_dimensions(body)
     form_id, form, routed = _public_form(form_id, 'Failed to load form configuration')
+    _refuse_a_deployment_form_while_frozen(routed)
     scope = routed.scope if routed is not None else None
     test_mode = _open_form(form, body)
     # Only a genuine pin form takes the pin path: its type AND its `pf_` id, which no forms route mints (they mint
@@ -3127,6 +3137,7 @@ def record_form_event(form_id: str):
     event_body = _public_body(code='submission_invalid')
     event = _validated_event(event_body)
     form_id, form, routed = _public_form(form_id, 'Failed to load form configuration')
+    _refuse_a_deployment_form_while_frozen(routed)
     scope = routed.scope if routed is not None else None
     return _record_event(form_id, form, scope, _open_form(form, event_body), event)
 

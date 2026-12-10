@@ -42,6 +42,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from shared import deployment_freeze
 from shared.exceptions import AuthorizationError, ValidationError
 from shared.project_access import WorkspaceMembership
 from shared.request_workspace import current_members, current_role, request_workspace
@@ -115,13 +116,25 @@ DEPLOYMENT: Final = ProjectScope(workspace=None, membership=None)
 
 def project_scope(event: Mapping[str, Any], *, fresh: bool) -> ProjectScope:
     """The request's ``ProjectScope``: ``DEPLOYMENT`` while ``RESOLVE`` is off (today) or the request names no
-    workspace; else its resolved workspace and the caller's membership (see the module docstring)."""
+    workspace; else its resolved workspace and the caller's membership (see the module docstring).
+
+    While M3's freeze stands, a write that named a workspace but lands here in the deployment's rows (the switch
+    off) is refused (shared/deployment_freeze.py ``pending_deployment_write``: a retryable 503), before anything is
+    read: the header makes no write a workspace's while ``RESOLVE`` is off, default's included. With ``RESOLVE`` on,
+    such a write resolved into the workspace the cut-over's mark or the ``default`` slug's guard names is refused the
+    same way, after it is resolved (``pending_workspace_write``; docs/multi-workspace.md, "The cut-over mark",
+    step 4)."""
     if not RESOLVE:
+        deployment_freeze.pending_deployment_write()
         return DEPLOYMENT
     # A fault while resolving answers the resolver's fixed 500 (the AWS text stays in the log).
     context = request_workspace(dict(event), WORKSPACE_FAULT, fresh=fresh, elevate=False)
     if context is None:
+        # (the middleware refused such a write already: it named no workspace; a backstop, inside its requests only)
+        deployment_freeze.pending_deployment_write()
         return DEPLOYMENT
+    # (the middleware refused a write by a header naming default's workspace already; a backstop on the resolved one)
+    deployment_freeze.pending_workspace_write(context.ws)
     return ProjectScope(workspace=scope_of(context), membership=membership_of(context), context=context)
 
 

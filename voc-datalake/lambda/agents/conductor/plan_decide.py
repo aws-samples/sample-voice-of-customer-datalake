@@ -249,9 +249,10 @@ def _directive(state: PlanState) -> dict:
 
 
 def _start(state: PlanState) -> PlanState:
-    """An approved plan (not stale) → ``running``; the state as it now is."""
+    """An approved plan (not stale) → ``running``; the state as it now is. A plan past START_TTL never starts,
+    whatever its expiry's write did (shared/plans_store.py ``stale``)."""
     meta = ps.expire_if_stale(plan_state.table(), state.meta, now=state.now)
-    if meta.get('status') != ps.PLAN_APPROVED:
+    if meta.get('status') != ps.PLAN_APPROVED or ps.stale(meta, now=state.now):
         return plan_state.load(state.plan_id, state.now) or state
     started = ps.update_meta(plan_state.table(), state.plan_id, ps.Change(
         {'status': ps.PLAN_RUNNING, 'started_at': iso(state.now)}, (ps.PLAN_APPROVED,)), now=state.now)

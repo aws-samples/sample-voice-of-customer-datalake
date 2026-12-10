@@ -44,7 +44,7 @@ from typing import Any, Final
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import agents_store, methodology
+from shared import agents_store, deployment_freeze, methodology
 from shared.agents_store import AGENTS_INDEX, META_SK, iso
 from shared.aws import CONDITION_FAILED, cancellation_codes, consistent_item, is_conditional_check_failure
 from shared.dynamo_paging import iter_query
@@ -448,10 +448,24 @@ def hide_plan(table: Any, plan_id: str, *, hidden_by: str, now: datetime) -> dic
     ), now=now)
 
 
-def expire_if_stale(table: Any, meta: dict, *, now: datetime) -> dict:
-    """An approved plan that has not started within START_TTL is ``expired`` (written once, conditionally)."""
+def stale(meta: Mapping[str, Any], *, now: datetime) -> bool:
+    """Whether ``meta`` is an approved plan that has not started within START_TTL (never startable from then on)."""
     created = parse_iso(meta.get('created_at'))
-    if meta.get('status') != PLAN_APPROVED or created is None or now - created < START_TTL:
+    return meta.get('status') == PLAN_APPROVED and created is not None and now - created >= START_TTL
+
+
+def expire_if_stale(table: Any, meta: dict, *, now: datetime, while_reading: bool = False) -> dict:
+    """An approved plan that has not started within START_TTL is ``expired`` (written once, conditionally). The
+    API's reads make this write too (GET /agents/plans and /agents/plans/<id>, ``while_reading``): under M3's freeze,
+    which holds the deployment's ``PLAN#`` rows, they show the plan as it is and leave its expiry for later
+    (shared/deployment_freeze.py ``read_may_write``). The conductor's call (agents/conductor/plan_decide.py ``_start``)
+    always expires it, its role reading no freeze row, and refuses a stale plan whatever this wrote (``stale``). That
+    is safe under the freeze because no stale approved plan exists under it: M1's quiescence counts any approved or
+    running plan as busy (scripts/workspaces/migration_quiet.py ``PLAN_LIVE``) and is checked again under the freeze,
+    and a plan's writes are refused while it stands whatever the header says, so no plan is approved meanwhile."""
+    if not stale(meta, now=now):
+        return meta
+    if while_reading and not deployment_freeze.read_may_write(None):
         return meta
     expired = _end_plan(table, str(meta['plan_id']), {
         'status': PLAN_EXPIRED, 'finished_at': iso(now),

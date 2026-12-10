@@ -13,7 +13,9 @@ from moto_helpers import invoke, pk_sk_table, rest_event
 
 import workspaces_handler
 from shared import platform_admin_gate
+from shared.test import freeze_fixtures
 from shared.test.cognito_doubles import live_cognito
+from shared.test.freeze_fixtures import MOVING
 from shared.workspace import MembershipCache
 from shared.workspace_members import NEW_ACCOUNT_ADMINS_ONLY
 
@@ -28,6 +30,8 @@ VIC = {'sub': 'sub-vic', 'cognito:username': 'vic', 'cognito:groups': 'users'}
 NOR = {'sub': 'sub-nor', 'cognito:username': 'nor', 'cognito:groups': 'admins'}
 PAT = {'sub': 'sub-pat', 'cognito:username': 'pat', 'cognito:groups': '[admins, platform-admins]'}
 ACCOUNTS = {'nia@example.com': ('sub-nia', 'Nia Park'), 'ada@example.com': ('sub-ada', 'Ada Moss')}
+frozen = freeze_fixtures.frozen
+freeze = freeze_fixtures.freeze
 FAULT = ClientError({'Error': {'Code': 'InternalErrorException', 'Message': 'us-east-1_pool arn'}}, 'ListUsers')
 
 
@@ -250,6 +254,25 @@ def test_a_new_account_whose_audit_row_cannot_be_written_is_never_created(world,
         status, _ = _call(world, lambda_context, 'POST', MEMBERS, claims=ADA_DEPLOYMENT_ADMIN,
                           body={'email': 'new@example.com', 'role': 'viewer'})
     assert status == 500
+    world.cognito.admin_create_user.assert_not_called()
+
+
+@pytest.mark.parametrize('answer', [True, FAULT], ids=['frozen', 'unreadable'])
+def test_under_the_freeze_a_new_email_creates_no_account_and_adds_nothing(world, lambda_context, freeze, answer):
+    """M3-2 (7.551.00): a new Cognito account is a member the migration's member pass copies, so it waits; the
+    route stays exempt for an existing account (below)."""
+    freeze(answer)
+    status, body = _call(world, lambda_context, 'POST', MEMBERS, claims=ADA_DEPLOYMENT_ADMIN,
+                         body={'email': 'new@example.com', 'role': 'viewer'})
+    assert (status, body, _role(world, 'sub-new'), _audit_kinds(world)) == (503, MOVING, None, [])
+    world.cognito.admin_create_user.assert_not_called()
+
+
+@pytest.mark.usefixtures('frozen')
+def test_under_the_freeze_an_existing_account_is_still_added(world, lambda_context):
+    status, body = _call(world, lambda_context, 'POST', MEMBERS, claims=ADA_DEPLOYMENT_ADMIN,
+                         body={'email': 'nia@example.com', 'role': 'editor'})
+    assert (status, body['member']['account'], _role(world, 'sub-nia')) == (201, 'existing', 'editor')
     world.cognito.admin_create_user.assert_not_called()
 
 

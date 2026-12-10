@@ -191,6 +191,12 @@ def the_deployment_is_not_frozen(monkeypatch):
     from _shared import base_ingestor
 
     monkeypatch.setattr(base_ingestor, '_deployment_frozen', lambda: False)
+    # The webhooks' and the API's write refusals (shared/deployment_freeze.py) read "not frozen" too, without a
+    # voc-workspaces read, unless a test puts its own FreezeCache there (_shared/test/test_base_webhook_freeze.py).
+    from shared import deployment_freeze
+
+    monkeypatch.setattr(deployment_freeze, 'FREEZE', deployment_freeze.FreezeCache(
+        lambda: False, read_mark=lambda: None, read_guard=lambda: None))
 
 
 @pytest.fixture(autouse=True)

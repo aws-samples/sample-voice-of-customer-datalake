@@ -36,7 +36,9 @@ Every ``tools/call`` by an authenticated token writes one audit row (tool, time,
 project id, outcome — never arguments or content; ``shared.mcp_global_tokens``).
 Every authenticated request is also counted against the token's per-minute budget
 (``RATE_LIMIT_PER_MINUTE``, on the token row itself); past it the answer is a 429
-with ``Retry-After``.
+with ``Retry-After``. A tool whose domain route answers M3's freeze refusal (503 ``deployment_moving``) gets the same
+kind of answer: a 503 with ``Retry-After`` and the JSON-RPC error ``MCP_DEPLOYMENT_MOVING``, never "could not
+complete".
 
 Own role: GetItem/UpdateItem on the projects table's ``MCPGTOKEN`` partition,
 PutItem on the jobs table's ``MCPAUDIT#…`` partitions, AdminGetUser +
@@ -61,6 +63,7 @@ from shared import mcp_global_prompts as mpp
 from shared import mcp_global_tokens as gt
 from shared import mcp_protocol as mp
 from shared.aws import get_cognito_idp_client as _cognito_client
+from shared.deployment_freeze import DEPLOYMENT_MOVING_CODE, DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS
 from shared.e2e_tag import with_test_run_tag
 from shared.invocation_cost import measure_invocation_cost
 from shared.mcp_credentials import CredentialBackendUnavailable, authenticate_oauth, looks_like_jwt
@@ -117,6 +120,11 @@ MCP_UNAUTHORIZED: Final = -32001
 # The 401 message; the ACCESS_DENIED gateway response sends the same body (MCP_UNAUTHORIZED_BODY, api-mcp.ts).
 MCP_UNAUTHORIZED_MESSAGE: Final = 'Unauthorized: invalid, expired or revoked token'
 MCP_RATE_LIMITED: Final = -32002
+#: A tool's write refused while M3's freeze stands (the domain route's 503 ``deployment_moving``): retry after the
+#: answer's Retry-After (docs/multi-workspace.md, "The cut-over mark", step 1).
+MCP_DEPLOYMENT_MOVING: Final = -32003
+#: A route's retry_after past this (an hour) is not believed: the default is sent instead.
+MAX_RETRY_AFTER_SECONDS: Final = 3600
 
 # Per-token admission: at most this many authenticated requests per UTC minute.
 # The stage throttle (20 rps / 40) is shared by EVERY token, so without this one
@@ -582,10 +590,40 @@ def _with_follow_ups(payload: Any, call: ToolCall, row: Mapping[str, Any]) -> An
     return joined
 
 
+class DeploymentMovingRoute(Exception):
+    """The domain route refused a write while M3's freeze stands, in the deployment's scope or in default's (the
+    workspace the cut-over's mark or the ``default`` slug's guard names): its 503 ``deployment_moving``
+    (shared/deployment_freeze.py ``DeploymentMoving``), retryable after ``retry_after`` seconds."""
+
+    def __init__(self, message: str, retry_after: int) -> None:
+        super().__init__(message)
+        self.message = message
+        self.retry_after = retry_after
+
+
+def _deployment_moving(result: DomainResult) -> DeploymentMovingRoute | None:
+    """The route's ``deployment_moving`` refusal, read from its body (the delegated call returns no headers: the
+    body carries the same ``retry_after`` as its ``Retry-After``), or None for any other answer."""
+    payload = result.payload
+    if result.status_code != 503 or not isinstance(payload, Mapping) or payload.get('code') != DEPLOYMENT_MOVING_CODE:
+        return None
+    seconds = payload.get('retry_after')
+    retry_after = DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS
+    if isinstance(seconds, int) and not isinstance(seconds, bool) and 0 < seconds <= MAX_RETRY_AFTER_SECONDS:
+        retry_after = seconds
+    message = payload.get('error')
+    return DeploymentMovingRoute(message if isinstance(message, str) and message else 'The deployment is moving',
+                                 retry_after)
+
+
 def _run_tool(call: ToolCall, row: Mapping[str, Any]) -> tuple[dict, str]:
-    """(MCP tool result, audit outcome). Raises DelegationUnavailable for a server fault."""
+    """(MCP tool result, audit outcome). Raises DelegationUnavailable for a server fault, and DeploymentMovingRoute
+    for the freeze's retryable refusal."""
     tool = call.tool
     result = _call_route(tool.build(call.arguments, call.project_id), _claims_for(call, row), row)
+    moving = _deployment_moving(result)
+    if moving is not None:
+        raise moving
     if result.status_code >= 500:
         raise DelegationUnavailable(f'route answered {result.status_code}')
     if not result.ok:
@@ -635,6 +673,13 @@ def _tools_call(req_id: Any, params: Mapping[str, Any], row: Mapping[str, Any]) 
     except DelegationUnavailable:
         _audit(row, tool=tool.name, project_id=project_id, outcome=gt.OUTCOME_FAILED)
         return _response(200, _error(req_id, JSONRPC_INTERNAL_ERROR, f'Internal error: {tool.name} could not complete'))
+    except DeploymentMovingRoute as moving:
+        # Passed through as retryable, the way a rate limit is: HTTP 503 with Retry-After, never "could not complete".
+        _audit(row, tool=tool.name, project_id=project_id, outcome=gt.OUTCOME_FAILED)
+        metrics.add_metric(name='DeploymentMoving', unit='Count', value=1)
+        return _response(503, _error(req_id, MCP_DEPLOYMENT_MOVING, moving.message,
+                                     data={'code': DEPLOYMENT_MOVING_CODE, 'retry_after': moving.retry_after}),
+                         retry_after=moving.retry_after)
     _audit(row, tool=tool.name, project_id=project_id, outcome=outcome)
     return _response(200, _result(req_id, content))
 

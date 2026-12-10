@@ -144,7 +144,7 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler import Response, content_types
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import project_request_scope
+from shared import deployment_freeze, project_request_scope
 from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin, require_admin
 from shared.aws import (
     get_cognito_idp_client,
@@ -303,6 +303,16 @@ def _workspace(event: dict, public_error: str, *, fresh: bool = False) -> Worksp
         raise ServiceError(public_error) from exc
 
 
+def _refuse_in_the_marked_workspace(ws: str) -> None:
+    """The retryable 503 for a control-plane write in the workspace the cut-over's mark or the ``default`` slug's
+    guard names while the freeze stands (shared/deployment_freeze.py; docs/multi-workspace.md, "The cut-over mark",
+    step 4: default read-only until step 7), before anything is written: for the routes that name the workspace by
+    their path, which the middleware does not see, and for the member add, the role change and the delete, for a
+    caller outside it. A member's removal never asks (what removes access stays open,
+    shared/deployment_freeze_routes.py ``REMOVES_ACCESS``)."""
+    deployment_freeze.refuse_while_frozen(ws)
+
+
 @app.get('/me/workspaces/current')
 def current_workspace() -> dict:
     event = app.current_event.raw_event
@@ -383,15 +393,22 @@ def add_workspace_member():  # a Response: the resolver validates a return annot
     new = parse_new_member(json_object_body(app))
     context = _workspace(event, FAILED_ADD_MEMBER, fresh=True)
     require_workspace_admin(context)
+    _refuse_in_the_marked_workspace(context.ws)
     table = get_workspaces_table()
     try:
         # A new account only for a deployment administrator (platform admins are ones): until the data path is keyed
         # by workspace, every account reads the whole deployment (shared/workspace_members.py).
         actor = get_caller_subject(event)
-        account = find_or_create_account(
-            get_cognito_idp_client(), _user_pool(), new.email, may_create=is_admin(event),
+
+        def before_create() -> None:
+            # Under M3's freeze (M3-2) a new account waits (503 deployment_moving, an ApiError, so not caught below):
+            # a Cognito user is a member the migration's member pass copies. An existing account is still added.
+            deployment_freeze.refuse_while_frozen()
             # A new account is recorded before it exists, so a failed add never leaves one unrecorded (D4).
-            before_create=lambda: audit_account_creation(table, context, actor, new.email))
+            audit_account_creation(table, context, actor, new.email)
+
+        account = find_or_create_account(get_cognito_idp_client(), _user_pool(), new.email,
+                                         may_create=is_admin(event), before_create=before_create)
         member = add_member(table, context, account, new.role, actor, new.playbook)
     except (ClientError, BotoCoreError, MemberAccountError) as exc:
         # A Cognito fault, a failed audit row (nothing added) or a failed transaction.
@@ -414,6 +431,7 @@ def change_workspace_member_role(sub: str) -> dict:
     role = parse_role_change(json_object_body(app))
     context = _workspace(event, FAILED_CHANGE_ROLE, fresh=True)
     require_workspace_admin(context)
+    _refuse_in_the_marked_workspace(context.ws)
     try:
         member = change_role(get_workspaces_table(), context, target, role, get_caller_subject(event))
     except (ClientError, BotoCoreError) as exc:
@@ -555,6 +573,7 @@ def delete_workspace():  # a Response: the resolver validates a return annotatio
     request = parse_delete_request(json_object_body(app))
     context = _workspace(event, FAILED_START_DELETE, fresh=True)
     require_workspace_admin(context)
+    _refuse_in_the_marked_workspace(context.ws)
     if not DELETE_FUNCTION:
         # Before the locks: a deployment that cannot start the job never holds a workspace's export or erasure.
         raise ConfigurationError('Delete function not configured')
@@ -575,6 +594,7 @@ def cancel_workspace_delete(ws: str) -> dict:
     require_admin(event)
     require_platform_admin(event)
     require_live_platform_admin(event, FAILED_CANCEL_DELETE)
+    _refuse_in_the_marked_workspace(ws)
     try:
         job = cancel_delete(get_workspaces_table(), _workspace_aggregates, ws, get_caller_subject(event),
                             datetime.now(UTC))
@@ -591,6 +611,7 @@ def resume_workspace_delete(ws: str) -> dict:
     require_admin(event)
     require_platform_admin(event)
     require_live_platform_admin(event, FAILED_RESUME_DELETE)
+    _refuse_in_the_marked_workspace(ws)
     if not DELETE_FUNCTION:
         raise ConfigurationError('Delete function not configured')
     try:
@@ -643,6 +664,7 @@ def extend_workspace_trial(ws: str) -> dict:
     require_admin(event)
     require_platform_admin(event)
     require_live_platform_admin(event, FAILED_EXTEND_TRIAL)
+    _refuse_in_the_marked_workspace(ws)
     days = parse_extension(json_object_body(app))
     try:
         trial = extend_trial(get_workspaces_table(), ws, days, get_caller_subject(event), resume=_resume,
@@ -659,6 +681,7 @@ def convert_workspace_trial(ws: str) -> dict:
     require_admin(event)
     require_platform_admin(event)
     require_live_platform_admin(event, FAILED_CONVERT_TRIAL)
+    _refuse_in_the_marked_workspace(ws)
     try:
         trial = convert_trial(get_workspaces_table(), ws, get_caller_subject(event), resume=_resume,
                               now=datetime.now(UTC))

@@ -248,6 +248,24 @@ function watchedQueues(inputs: OpsAlertsInputs): string {
   return queues.map(([slug, base]) => `${slug}=${inputs.uniqueName(base)}`).join(',');
 }
 
+/** The Powertools service of every Python API function that refuses a deployment write under M3's freeze
+ *  (lambda/shared/deployment_freeze.py), the assist twins sharing their API's, the workspaces API's (its middleware
+ *  and handler refuse in the marked workspace and before a new account; its role reads the whole table, so it has no
+ *  freeze grant of its own, but it counts a failed read all the same), and the chat stream's (Node: its EMF line names
+ *  `voc-chat-stream`, lambda/stream/src/assistant/runtime/deployment-freeze.ts `FREEZE_METRIC_SERVICE`). */
+const DEPLOYMENT_FREEZE_API_SERVICES = [
+  'voc-agents-api', 'voc-ballots-api', 'voc-chat-api', 'voc-chat-stream', 'voc-data-explorer-api', 'voc-engagement-api',
+  'voc-feedback-edit-api', 'voc-feedback-form-api', 'voc-integrations-api', 'voc-logs-api', 'voc-manual-import-api',
+  'voc-mcp-tokens-api', 'voc-memory-api', 'voc-projects-api', 'voc-radar-api', 'voc-s3-import-api', 'voc-scrapers-api',
+  'voc-settings-api', 'voc-users-api', 'voc-workspaces-api',
+] as const;
+
+/** The refusing APIs' services and each enabled webhook's (`voc-webhook-<plugin>`, api-stack.ts). */
+function deploymentFreezeServices(enabledPlugins: PluginManifest[]): string[] {
+  const webhooks = enabledPlugins.filter((p) => p.infrastructure.webhook?.enabled).map((p) => `voc-webhook-${p.id}`);
+  return [...DEPLOYMENT_FREEZE_API_SERVICES, ...webhooks];
+}
+
 /**
  * The environment and least-privilege grants the logs API needs to run alerting
  * (lambda/shared/ops_alerts.py reads the same variable names). Every resource is
@@ -282,6 +300,10 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       // lambda/jobs/workspace_delete/handler.py `NEEDS_OPERATOR_METRIC`, shared/ops_alerts.py `_workspace_delete_alarm`).
       ...(workspaceHardDeleteEnabled(stack)
         ? { OPS_ALERTS_WORKSPACE_DELETE_SERVICE: WORKSPACE_DELETE_FUNCTION_BASE_NAME } : {}),
+      // M3-2 (7.551.00): the functions that refuse a deployment write under M3's freeze, and so print
+      // DeploymentFreezeUnreadable when the row cannot be read (shared/ops_alerts.py `_freeze_unreadable_alarm`; held to
+      // the template's functions by api-stack-freeze-read.test.ts).
+      OPS_ALERTS_FREEZE_SERVICES: deploymentFreezeServices(inputs.enabledPlugins).join(','),
       // Only with the engineering agents: one alarm on their workspace readers' denied reads (shared/ops_alerts.py).
       ...(engineeringAgentsEnabled(stack)
         ? { OPS_ALERTS_ENGINEERING_SERVICES: ENGINEERING_WORKSPACE_READER_SERVICES.join(',') } : {}),

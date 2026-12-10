@@ -41,9 +41,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from aws_lambda_powertools.event_handler import Response, content_types
 
+from shared import deployment_freeze, user_flags
 from shared import memory_policy as policy
 from shared import memory_store as store
-from shared import user_flags
 from shared.api import api_handler, create_api_resolver, validate_int
 from shared.aws import get_dynamodb_resource, get_s3_client, get_sqs_client
 from shared.category_access import CategoryScope
@@ -674,10 +674,19 @@ def retrieve_memories():
     # its owner but which must not read the owner's private notes.
     include_personal = bool(caller.subject) and not caller.agent_id
     scope, hidden = _reader(caller)
+    workspace = _workspace()
     rows = store.retrieve(get_memory_table(), query, caller_sub=caller.subject or None,
                           include_personal=include_personal, k=k, scope=scope, hidden=hidden, now=_now(),
-                          workspace=_workspace())
+                          workspace=workspace, touch=_may_mark_used(workspace))
     return {'items': [store.summary_view(r) for r in rows]}
+
+
+def _may_mark_used(workspace: WorkspaceScope | None) -> bool:
+    """Whether a recall may mark what it returns used (a write, though the route reads): not while M3's freeze
+    stands, or cannot be read, in the deployment's memories or in the workspace the cut-over's mark or the
+    ``default`` slug's guard names (or any workspace while the mark or the guard cannot be read;
+    shared/deployment_freeze.py ``write_refused``), so the recall goes on and writes nothing there."""
+    return not deployment_freeze.write_refused(None if workspace is None else workspace.ws, reason='recall')
 
 
 def _conflict_statement() -> str:

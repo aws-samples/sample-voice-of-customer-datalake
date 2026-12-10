@@ -254,8 +254,11 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
       migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, M3's cut-over): then that run is
       skipped (``IngestorDeploymentFrozen``, ``{"status": "skipped", "reason": "deployment_frozen"}``) and only the
       workspaces run. A freeze that cannot be read raises. Only the tick reads it: a Run now, a reprocess or an upload
-      that names no workspace is not a schedule: the freeze's write refusals in the deployment's scope
-      (docs/multi-workspace.md, "The cut-over mark", step 1) are M3's slices, not built yet.
+      that names no workspace is not a schedule: the API that starts it refuses it in the deployment's scope while
+      frozen (shared/deployment_freeze.py, M3-2), and one already queued is drained by M3's wait. An upload URL
+      issued before the freeze can still be used during it, since S3 does not ask the API: the object lands and its
+      processing writes as queued work does, so one that lands after M3's wait and drain is a late write, the kind
+      step 7's last check is there to find (docs/multi-workspace.md, "The cut-over mark").
     """
     # The scope the event names (shared/ws_repo.py message_scope, as the feedback processor reads its messages):
     # None when it names none, refused when its workspace_id is not a workspace id (never run deployment-wide).

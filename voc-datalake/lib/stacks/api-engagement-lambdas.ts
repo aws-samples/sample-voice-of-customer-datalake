@@ -15,7 +15,9 @@ import { FEEDBACK_FORM_API_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } fr
 import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump } from '../utils/cache-version-grants';
 import { appVersion } from '../utils/connector-version';
 import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites, grantWrites } from '../utils/table-write-grants';
-import { grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
+import {
+  grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution,
+} from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import type { ApiStackContext } from './api-context';
 import { OPS_ALERTS_NAG_REASON, opsAlertsWiring } from './dlq-alarms';
@@ -189,6 +191,10 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // and a save bumps that workspace's own config version. The row's put is the table-wide PutItem above.
   grantWorkspaceResolution(ctx.props.workspacesTable, usersRole);
   grantWorkspaceCacheVersionBump(aggregatesTable, usersRole);
+  // M3's freeze row, the cut-over's mark and the default slug's guard (M3-2, 7.551.00) come with that policy (the
+  // stack's one workspace-resolution policy holds the three reads): a write that creates or raises access is refused
+  // while the freeze stands, and so is a write that names default's workspace, the one the mark or the guard names
+  // (the resolver's middleware).
   kmsKey.grantEncryptDecrypt(usersRole);
 
   const usersLambda = new lambda.Function(stack, 'UsersApi', {
@@ -361,7 +367,11 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // seam (shared/project_request_scope.py, off until the flip; no platform-admin entry, so no Cognito grant), and a
   // phone's routed vote checks its workspace is still active (shared/workspace_routing.py `route_vote_id`). Reads of
   // the role and status attributes only; the VOTE#{id} routing row is in voc-aggregates, under the grant above.
+  // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2): a facilitator's or a phone's write on
+  // the deployment's board, or on a board of default's workspace (the one the mark or the guard names), is refused
+  // while the freeze stands.
   const ballotsWorkspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, ballotsRole);
+  grantFreezeRefusalReads(ballotsRole, ctx.props.workspacesTable);
 
   const ballotsLambda = new lambda.Function(stack, 'BallotsApi', {
     functionName: ctx.uniqueName('voc-ballots-api'),
@@ -403,7 +413,10 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   kmsKey.grantEncryptDecrypt(chatRole);
   // Inside a workspace the caller's conversations are theirs there: the routes resolve the caller's own membership
   // (no platform-admin entry, as the stream Lambda: no Cognito look-up and no audit row, so only the membership reads).
+  // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2): a save outside a workspace, or in
+  // default's workspace (the one the mark or the guard names), is refused while the freeze stands.
   const chatWorkspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, chatRole);
+  grantFreezeRefusalReads(chatRole, ctx.props.workspacesTable);
 
   const chatLambda = new lambda.Function(stack, 'ChatApi', {
     functionName: ctx.uniqueName('voc-chat-api'),
@@ -420,6 +433,9 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
       // Cognito grant goes with it, so a later call that did elevate would be refused, not silently elevated.
       USER_POOL_ID: userPool.userPoolId,
       ...chatWorkspaceEnv,
+      // Its release (M3-2, 7.551.00): it refuses writes under M3's freeze, and M1 holds every function that says its
+      // release to the checkout's before M3 runs (scripts/workspaces/migrate_default.py); one that says none is not.
+      APP_VERSION: appVersion(),
     },
     layers: [apiLayer],
     logGroup: ctx.logGroup('ChatApiLogs', ctx.uniqueName('voc-chat-api')),

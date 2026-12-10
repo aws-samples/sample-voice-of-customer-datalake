@@ -1,0 +1,437 @@
+"""``shared/deployment_freeze.py`` (M3-2, 7.551.00): the freeze read the write refusals share. At most one read per
+30 seconds, a freeze set inside the window seen once it ends; a failed read fails closed and is not kept. The
+cut-over's mark and the default slug's guard are read only while the freeze stands (one answer with the freeze row,
+the same 30 seconds): under the freeze a write in the deployment's scope and in default's workspace (the mark's or
+the guard's) is refused, a failed mark or guard read refusing a write in any workspace. Without the freeze neither is
+read and nothing is refused, mark or no mark: nothing is refused after the close (the owner's choice (a'),
+2026-12-10)."""
+from __future__ import annotations
+
+import time
+from unittest.mock import MagicMock, patch
+
+import pytest
+from botocore.exceptions import ClientError
+
+from shared import deployment_freeze
+from shared.deployment_freeze import (
+    DEPLOYMENT_MOVING_CODE,
+    DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS,
+    DeploymentMoving,
+    FreezeCache,
+    FreezeState,
+    MarkUnreadable,
+)
+from shared.exceptions import ServiceUnavailableError
+from shared.migration_mark import MalformedMark
+from shared.test import freeze_fixtures
+from shared.test.freeze_fixtures import Clock as _Clock
+from shared.test.freeze_fixtures import Reads as _Reads
+from shared.test.freeze_fixtures import cache_over
+from shared.workspace import WorkspaceContext
+
+#: The module's cache over a test's answers (shared/test/freeze_fixtures.py).
+freeze = freeze_fixtures.freeze
+
+#: The workspace the mark names (default's, after M3's cut-over mark), and another.
+MARKED = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+
+
+def _denied() -> ClientError:
+    return ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no'}}, 'GetItem')
+
+
+def _cache(*answers: bool | Exception, clock: _Clock | None = None, mark: str | Exception | None = None
+           ) -> tuple[FreezeCache, _Reads, _Reads]:
+    reads, marks = _Reads(*answers), _Reads(mark)
+    return cache_over(reads, marks, clock), reads, marks
+
+
+def test_the_cache_keeps_wall_time_as_the_streams_copy_does():
+    """M3's wait assumes 30 seconds of wall time; a monotonic clock is not guaranteed across a sandbox's freeze and
+    restore, and the stream's copy reads Date.now()."""
+    assert FreezeCache(lambda: False, read_mark=lambda: None, read_guard=lambda: None)._clock is time.time
+
+
+def test_the_30_seconds_are_one_number_across_the_readers_and_m3s_wait():
+    """M3's wait (scripts/workspaces/migrate_cutover.py ``CACHE_SECONDS``, migration_people.py
+    ``FREEZE_CACHE_SECONDS``) assumes the readers' cache: this module's and the chat stream's (``FREEZE_CACHE_MS``)."""
+    import re
+
+    from shared.test.repo_paths import repo_root
+
+    def declared(path: str, pattern: str) -> int:
+        found = re.search(pattern, (repo_root() / path).read_text(encoding='utf-8'), re.MULTILINE)
+        assert found is not None, path
+        return int(found.group(1).replace('_', ''))
+
+    stream = declared('lambda/stream/src/assistant/runtime/deployment-freeze.ts',
+                      r'^export const FREEZE_CACHE_MS = ([\d_]+);$')
+    cutover = declared('scripts/workspaces/migrate_cutover.py', r'^CACHE_SECONDS: Final = (\d+)$')
+    people = declared('scripts/workspaces/migration_people.py', r'^FREEZE_CACHE_SECONDS: Final = (\d+)$')
+    assert (deployment_freeze.CACHE_SECONDS, stream / 1000, cutover, people) == (30.0, 30.0, 30, 30)
+
+
+def test_a_clock_that_goes_back_reads_the_row_again():
+    clock = _Clock()
+    cache, reads, _marks = _cache(False, True, clock=clock)
+    assert cache.state().frozen is False
+    clock.now -= 1       # the wall clock stepped back (an NTP correction): the answer is not trusted
+    assert cache.state().frozen is True
+    assert reads.count == 2
+
+
+def test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it():
+    clock = _Clock()
+    cache, reads, _marks = _cache(False, True, clock=clock)
+    assert cache.state().frozen is False
+    clock.now += 10      # the freeze row is written now (the second answer), inside the window
+    assert cache.state().frozen is False
+    clock.now += 19.999
+    assert cache.state().frozen is False
+    assert reads.count == 1
+    clock.now += 0.001   # 30 seconds after the first read
+    assert cache.state().frozen is True
+    assert reads.count == 2
+    assert deployment_freeze.CACHE_SECONDS == 30.0
+
+
+def test_two_calls_at_the_same_instant_read_once():
+    """The window's lower edge: a second call at the read's own instant is inside it, not a clock that
+    went back (LOCKSTEP with the stream's deployment-freeze.test.ts)."""
+    cache, reads, _marks = _cache(False, True, clock=_Clock())
+    assert (cache.state().frozen, cache.state().frozen, reads.count) == (False, False, 1)
+
+
+def test_a_failed_read_raises_and_is_not_kept():
+    cache, reads, _marks = _cache(_denied(), True, clock=_Clock())
+    with pytest.raises(ClientError):
+        cache.state()
+    assert cache.state().frozen is True
+    assert reads.count == 2
+
+
+# ── The cut-over's mark, read with the freeze ───────────────────────────────────────────────────────────────────
+
+
+def test_while_frozen_the_mark_is_read_once_with_the_freeze_and_kept_the_same_30_seconds():
+    clock = _Clock()
+    cache, reads, marks = _cache(True, clock=clock, mark=MARKED)
+    held = FreezeState(frozen=True, marked=MARKED, guarded=freeze_fixtures.GUARDED)   # the guard read with them
+    assert cache.state() == held
+    clock.now += 29.999
+    assert cache.state() == held
+    assert (reads.count, marks.count) == (1, 1)
+    clock.now += 0.001
+    assert cache.state() == held
+    assert (reads.count, marks.count) == (2, 2)
+
+
+def test_without_the_freeze_the_mark_is_never_read():
+    cache, reads, marks = _cache(False, clock=_Clock(), mark=MARKED)
+    assert cache.state() == FreezeState(frozen=False, marked=None)
+    assert (reads.count, marks.count) == (1, 0)
+
+
+def test_a_failed_mark_read_raises_mark_unreadable_and_is_not_kept():
+    clock = _Clock()
+    reads, marks = _Reads(True), _Reads(_denied(), MARKED)
+    cache = cache_over(reads, marks, clock)
+    with pytest.raises(MarkUnreadable) as unreadable:
+        cache.state()
+    assert isinstance(unreadable.value.__cause__, ClientError)
+    # the next call reads them again (the guard too: shared/test/freeze_fixtures.py's GUARDED)
+    assert cache.state() == FreezeState(frozen=True, marked=MARKED, guarded=freeze_fixtures.GUARDED)
+    assert (reads.count, marks.count) == (2, 2)
+
+
+@pytest.mark.parametrize(('frozen', 'mark', 'workspace', 'refused'), [
+    (True, MARKED, MARKED, True),       # a write in the marked workspace
+    (True, MARKED, OTHER, False),       # another workspace's
+    (True, MARKED, None, True),         # the deployment's scope, as before
+    (True, None, MARKED, False),        # frozen, no mark yet: a workspace's write goes on
+    (True, None, None, True),
+    (False, MARKED, MARKED, False),     # no freeze: nothing is refused (and the mark is not read)
+    (False, MARKED, None, False),
+])
+def test_write_refused_by_the_freeze_and_the_mark(freeze, frozen, mark, workspace, refused):
+    reads = freeze(frozen, mark=mark)
+    assert deployment_freeze.write_refused(workspace) is refused
+    assert reads.marks is not None
+    assert reads.marks.count == (1 if frozen else 0)
+
+
+def test_with_no_freeze_and_a_mark_a_write_naming_no_workspace_goes_on_and_the_mark_is_not_read(freeze):
+    """The owner's choice (a'), 2026-12-10: 7.551.00 ships the freeze half only. After the close (a mark, no freeze)
+    nothing refuses a write, a malformed mark neither: the mark is read only while the freeze stands (no mark may be
+    written on a real deployment until the route split, docs/multi-workspace.md (e4))."""
+    for mark in (MARKED, MalformedMark()):
+        reads = freeze(False, mark=mark)
+        assert deployment_freeze.refuse_while_frozen() is None
+        assert deployment_freeze.write_refused(None) is False
+        assert deployment_freeze.read_may_write(None) is True
+        assert reads.marks is not None
+        assert reads.marks.count == 0
+
+
+def test_refuse_while_frozen_refuses_a_write_in_the_marked_workspace_and_counts_it(freeze):
+    freeze(True, mark=MARKED)
+    with patch('shared.logging.logger') as logger, patch('shared.logging.metrics') as metrics, \
+            pytest.raises(DeploymentMoving):
+        deployment_freeze.refuse_while_frozen(MARKED)
+    logger.info.assert_called_once_with(
+        "A write in a workspace refused (default's, or the freeze's reads could not clear it): the deployment is "
+        'moving into its workspace', extra={})
+    metrics.add_metric.assert_called_once_with(name='DeploymentWriteRefused', unit='Count', value=1)
+    assert deployment_freeze.refuse_while_frozen(OTHER) is None
+
+
+def test_a_failed_mark_read_refuses_a_write_in_any_workspace_logged_and_counted(freeze):
+    reads = freeze(True, mark=_denied())
+    with patch('shared.logging.logger') as logger, patch('shared.logging.metrics') as metrics:
+        assert deployment_freeze.write_refused(OTHER) is True
+    logger.warning.assert_called_once_with(
+        "The cut-over's mark could not be read: the write in a workspace is refused",
+        extra={'error_type': 'ClientError', 'reason': 'write'})
+    metrics.add_metric.assert_called_once_with(name='DeploymentFreezeUnreadable', unit='Count', value=1)
+    with pytest.raises(DeploymentMoving):
+        deployment_freeze.refuse_while_frozen(OTHER)
+    assert reads.count == 2   # the failure was not kept
+
+
+# ── The default slug's guard, read with the freeze (the 30 seconds after the mark) ──────────────────────────────
+
+#: The workspace the ``default`` slug's guard names (default's, before and after the mark).
+GUARDED = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA'
+
+
+@pytest.mark.parametrize(('mark', 'workspace', 'refused'), [
+    (None, GUARDED, True),        # frozen, no mark yet (or a cache that has not seen it): default's write refused
+    (GUARDED, GUARDED, True),     # frozen with the mark naming it
+    (MARKED, GUARDED, True),      # a mark naming another workspace still leaves the guard's refused
+    (MARKED, MARKED, True),
+    (None, OTHER, False),         # another workspace's write goes on
+    (GUARDED, OTHER, False),
+    (None, None, True),           # the deployment's scope, as before
+], ids=['no-mark', 'marked-it', 'marked-another-guarded', 'marked-another', 'other', 'other-marked', 'deployment'])
+def test_while_frozen_the_guards_workspace_is_refused_with_or_without_the_mark(freeze, mark, workspace, refused):
+    """A reader whose cache says "frozen, no mark" for 30 seconds after the mark's transaction made default active
+    refuses default's writes all the same: the guard names default from M2's create-default on."""
+    reads = freeze(True, mark=mark, guard=GUARDED)
+    assert deployment_freeze.write_refused(workspace) is refused
+    assert reads.guards is not None
+    assert reads.guards.count == 1
+
+
+def test_without_the_freeze_the_guard_is_never_read(freeze):
+    reads = freeze(False, mark=MARKED, guard=GUARDED)
+    assert deployment_freeze.write_refused(GUARDED) is False
+    assert reads.guards is not None
+    assert reads.guards.count == 0
+
+
+@pytest.mark.parametrize('guard', [None, 'failed'], ids=['names-no-workspace', 'read-failed'])
+def test_a_faulty_guard_refuses_a_write_in_any_workspace_logged_and_counted(freeze, guard):
+    """No guard naming a workspace under the freeze is a fault (a freeze row exists only once M2 made default): nothing
+    tells which workspace is default, so every workspace's write is refused, and the failure is not kept."""
+    reads = freeze(True, mark=None, guard=_denied() if guard == 'failed' else None)
+    with patch('shared.logging.logger') as logger, patch('shared.logging.metrics') as metrics:
+        assert deployment_freeze.write_refused(OTHER) is True
+    logger.warning.assert_called_once_with(
+        "The default slug's guard could not be read or names no workspace: the write in a workspace is refused",
+        extra={'error_type': 'ClientError' if guard == 'failed' else 'GuardUnreadable', 'reason': 'write'})
+    metrics.add_metric.assert_called_once_with(name='DeploymentFreezeUnreadable', unit='Count', value=1)
+    assert deployment_freeze.write_refused(OTHER) is True
+    assert reads.count == 2   # the failure was not kept
+
+
+def test_the_real_guard_read_is_its_three_attributes_strongly_consistent(monkeypatch):
+    table = MagicMock()
+    table.get_item.return_value = {'Item': {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': GUARDED}}
+    monkeypatch.setattr('shared.tables.get_workspaces_table', lambda: table)
+    assert deployment_freeze._read_guard_row() == GUARDED
+    names = {'#a0': 'pk', '#a1': 'sk', '#a2': 'workspace_id'}
+    table.get_item.assert_called_once_with(Key={'pk': 'SLUG#default', 'sk': 'META'}, ConsistentRead=True,
+                                           ProjectionExpression='#a0, #a1, #a2', ExpressionAttributeNames=names)
+
+
+@pytest.mark.parametrize('item', [{}, {'pk': 'SLUG#default', 'sk': 'META'},
+                                  {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'default'}],
+                         ids=['no-row', 'no-workspace', 'not-an-id'])
+def test_a_guard_naming_no_workspace_reads_as_none(monkeypatch, item):
+    table = MagicMock()
+    table.get_item.return_value = {'Item': item} if item else {}
+    monkeypatch.setattr('shared.tables.get_workspaces_table', lambda: table)
+    assert deployment_freeze._read_guard_row() is None
+
+
+def test_a_failed_freeze_read_refuses_a_write_in_a_workspace_too(freeze):
+    """It cannot tell whether the freeze stands, nor so whether the mark names that workspace: fail closed."""
+    reads = freeze(_denied())
+    assert deployment_freeze.write_refused(MARKED) is True
+    assert reads.marks is not None
+    assert reads.marks.count == 0
+
+
+def test_the_real_mark_read_is_the_marks_three_attributes_strongly_consistent(monkeypatch):
+    table = MagicMock()
+    table.get_item.return_value = {'Item': {'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': MARKED}}
+    monkeypatch.setattr('shared.tables.get_workspaces_table', lambda: table)
+    assert deployment_freeze._read_mark_row() == MARKED
+    names = {'#a0': 'pk', '#a1': 'sk', '#a2': 'migrated_to'}
+    table.get_item.assert_called_once_with(Key={'pk': 'MIGRATION#mark', 'sk': 'mark'}, ConsistentRead=True,
+                                           ProjectionExpression='#a0, #a1, #a2', ExpressionAttributeNames=names)
+
+
+def test_no_mark_row_is_no_mark(monkeypatch):
+    table = MagicMock()
+    table.get_item.return_value = {}
+    monkeypatch.setattr('shared.tables.get_workspaces_table', lambda: table)
+    assert deployment_freeze._read_mark_row() is None
+
+
+@pytest.mark.parametrize('item', [
+    {'pk': 'MIGRATION#mark', 'sk': 'mark'}, {'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': ''},
+    {'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': 7},
+    {'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': 'default'},
+    {'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': MARKED.lower()},
+    {'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': MARKED[:-1]},
+    {'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': f' {MARKED} '},
+], ids=['no-workspace', 'blank', 'not-text', 'the-slug', 'lowercased', 'a-typo', 'padded'])
+def test_a_mark_that_names_no_workspace_is_unreadable(monkeypatch, item):
+    """Read as unreadable (every write in a workspace refused), never as no mark: a ``migrated_to`` that is not a
+    well-formed workspace id (``is_workspace_id``) would never equal a header's, so it would refuse nothing."""
+    table = MagicMock()
+    table.get_item.return_value = {'Item': item}
+    monkeypatch.setattr('shared.tables.get_workspaces_table', lambda: table)
+    with pytest.raises(MalformedMark):
+        deployment_freeze._read_mark_row()
+
+
+def test_the_mark_is_the_cut_over_scripts_lockstep():
+    from shared.migration_mark import MARK_KEY, MARK_READ_ATTRIBUTES
+    assert (MARK_KEY, MARK_READ_ATTRIBUTES) == ({'pk': 'MIGRATION#mark', 'sk': 'mark'}, ('pk', 'sk', 'migrated_to'))
+
+
+# ── The refusal ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_refuse_while_frozen_raises_the_retryable_503_and_counts_it(freeze):
+    freeze(True)
+    with patch('shared.logging.metrics') as metrics, pytest.raises(DeploymentMoving) as refused:
+        deployment_freeze.refuse_while_frozen()
+    error = refused.value
+    assert isinstance(error, ServiceUnavailableError)
+    assert (error.status_code, error.code, error.details, error.headers) == (
+        503, 'deployment_moving', {'retry_after': 60}, {'Retry-After': '60'})
+    assert error.message == 'This deployment is moving into its workspace; please try again shortly.'
+    assert (DEPLOYMENT_MOVING_CODE, DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS) == ('deployment_moving', 60)
+    metrics.add_metric.assert_called_once_with(name='DeploymentWriteRefused', unit='Count', value=1)
+
+
+def test_refuse_while_frozen_lets_a_write_through_without_the_freeze(freeze):
+    reads = freeze(False)
+    assert deployment_freeze.refuse_while_frozen() is None
+    assert reads.count == 1
+
+
+def test_a_failed_read_refuses_the_write_logged_by_the_errors_type_and_reads_again_next_time(freeze):
+    reads = freeze(_denied(), False)
+    with patch('shared.logging.logger') as logger, patch('shared.logging.metrics') as metrics, \
+            pytest.raises(DeploymentMoving):
+        deployment_freeze.refuse_while_frozen()
+    logger.warning.assert_called_once_with(
+        "The migration's freeze could not be read: the deployment's write is refused",
+        extra={'error_type': 'ClientError', 'reason': 'write'})   # the reason, as the recall's line has its own
+    assert [c.kwargs['name'] for c in metrics.add_metric.call_args_list] == [
+        'DeploymentFreezeUnreadable', 'DeploymentWriteRefused']
+    assert deployment_freeze.refuse_while_frozen() is None
+    assert reads.count == 2
+
+
+def test_the_real_read_is_the_freeze_rows_keys_strongly_consistent(monkeypatch):
+    table = MagicMock()
+    table.get_item.return_value = {'Item': {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}}
+    monkeypatch.setattr('shared.tables.get_workspaces_table', lambda: table)
+    assert deployment_freeze._read_freeze_row() is True
+    table.get_item.assert_called_once_with(Key={'pk': 'MIGRATION#freeze', 'sk': 'freeze'}, ConsistentRead=True,
+                                           ProjectionExpression='pk, sk')
+
+
+def test_without_a_workspaces_table_the_write_is_refused(monkeypatch):
+    monkeypatch.setattr('shared.tables.get_workspaces_table', lambda: None)
+    monkeypatch.setattr(deployment_freeze, 'FREEZE', FreezeCache(deployment_freeze._read_freeze_row,
+                                                                 read_mark=deployment_freeze._read_mark_row,
+                                                                 read_guard=deployment_freeze._read_guard_row))
+    assert deployment_freeze.write_refused() is True
+    assert deployment_freeze.write_refused(MARKED) is True
+    with pytest.raises(DeploymentMoving):
+        deployment_freeze.refuse_while_frozen()
+
+
+@pytest.mark.parametrize(('headers', 'named'), [
+    ({'X-Workspace-Id': 'ws_0123456789abcdef'}, 'ws_0123456789abcdef'),
+    ({'X-Workspace-Id': ' ws_0123456789abcdef '}, 'ws_0123456789abcdef'),
+    # Blank (as the stream's copy): it names no workspace, so the freeze governs the write. A route
+    # that resolves the header answers it 400; one that ignores it would write the deployment's rows past the freeze.
+    ({'x-workspace-id': ''}, None),
+    ({'X-Workspace-Id': '   '}, None),
+    ({'Content-Type': 'application/json'}, None),
+    (None, None),
+])
+def test_names_a_workspace_counts_a_header_that_is_not_blank(headers, named):
+    """The id trimmed, as the resolver trims it (shared/workspace.py), so it is compared with the mark's as sent."""
+    assert deployment_freeze.named_workspace({'headers': headers}) == named
+    assert deployment_freeze.names_a_workspace({'headers': headers}) is (named is not None)
+
+
+def test_the_header_is_the_resolvers_lockstep():
+    from shared.workspace import WORKSPACE_HEADER
+    assert deployment_freeze.WORKSPACE_HEADER == WORKSPACE_HEADER
+
+
+def test_the_seam_refuses_a_pending_deployment_write_with_its_switch_on_too(freeze, monkeypatch):
+    """With ``RESOLVE`` on, a scope that resolves to the deployment's (no workspace named) is refused
+    for a governed write, as with the switch off."""
+    from shared import project_request_scope
+    freeze(True)
+    monkeypatch.setattr(project_request_scope, 'RESOLVE', True)
+    with deployment_freeze.deployment_write_pending(), pytest.raises(DeploymentMoving):
+        project_request_scope.project_scope({'headers': {}}, fresh=True)
+    assert project_request_scope.project_scope({'headers': {}}, fresh=True) is project_request_scope.DEPLOYMENT
+
+
+def _context(ws: str) -> WorkspaceContext:
+    return WorkspaceContext(ws=ws, role='editor', name='Default', slug='default', platform_admin=False, sub='s1')
+
+
+def test_the_seam_with_its_switch_on_refuses_a_pending_write_in_the_marked_workspace(freeze, monkeypatch):
+    """With ``RESOLVE`` on the request's workspace is its own scope: a governed write resolved into the marked
+    workspace answers the 503 there too (the middleware refused it by its header already; kept for a caller outside
+    it), another workspace's goes on, and a read is never refused."""
+    from shared import project_request_scope
+    freeze(True, mark=MARKED)
+    monkeypatch.setattr(project_request_scope, 'RESOLVE', True)
+    resolved = {MARKED: _context(MARKED), OTHER: _context(OTHER)}
+    monkeypatch.setattr(project_request_scope, 'request_workspace',
+                        lambda event, _error, **_kw: resolved[event['headers']['X-Workspace-Id']])
+    with deployment_freeze.deployment_write_pending():
+        with pytest.raises(DeploymentMoving):
+            project_request_scope.project_scope({'headers': {'X-Workspace-Id': MARKED}}, fresh=True)
+        scope = project_request_scope.project_scope({'headers': {'X-Workspace-Id': OTHER}}, fresh=True)
+        assert scope.workspace is not None
+        assert scope.workspace.ws == OTHER
+    read = project_request_scope.project_scope({'headers': {'X-Workspace-Id': MARKED}}, fresh=True)
+    assert read.workspace is not None
+    assert read.workspace.ws == MARKED
+
+
+def test_a_pending_write_is_refused_only_inside_a_governed_request(freeze):
+    reads = freeze(True, True)
+    assert deployment_freeze.pending_deployment_write() is None   # outside a request: nothing read
+    assert reads.count == 0
+    with deployment_freeze.deployment_write_pending(), pytest.raises(DeploymentMoving):
+        deployment_freeze.pending_deployment_write()
+    assert deployment_freeze.pending_deployment_write() is None   # the mark ends with its request
+    assert reads.count == 1

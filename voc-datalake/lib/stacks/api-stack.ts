@@ -8,7 +8,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
 import {
-  grantMigrationFreezeRead, grantMigrationMarkRead,
+  grantDefaultGuardRead, grantMigrationFreezeRead, grantMigrationMarkRead,
   grantWorkspaceAttributeRead, grantWorkspaceStatusRead, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS,
 } from '../utils/workspace-resolution-grants';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
@@ -544,9 +544,13 @@ export class VocApiStack extends VocStack {
     grantWorkspaceStatusRead(role, workspacesTable);
     // Since 7.14.00 a delivery is taken in only for a workspace that enabled the plugin: its PLUGIN# row's key.
     grantWorkspaceAttributeRead(role, workspacesTable, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS);
-    // The old address's route (7.465.00): a delivery on /webhooks/{plugin} reads M3's mark and freeze row.
+    // The old address's route (7.465.00): a delivery on /webhooks/{plugin} reads M3's mark and freeze row. Those two
+    // and the default slug's guard serve M3's freeze (M3-2, 7.551.00, plugins/_shared/base_webhook.py): a
+    // deployment-wide delivery answers a retryable 503 while the freeze stands, and so does one routed to the
+    // workspace the mark or the guard names.
     grantMigrationMarkRead(role, workspacesTable);
     grantMigrationFreezeRead(role, workspacesTable);
+    grantDefaultGuardRead(role, workspacesTable);
     return grantWorkspaceParameterRead(this, role, this.prefixed(WORKSPACE_PARAMETER_BASE_PATH), kmsKey, pluginIds);
   }
 
