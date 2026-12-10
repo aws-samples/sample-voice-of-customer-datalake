@@ -94,8 +94,11 @@
  *   - workspaces: Scan (an erasure by email finds the membership rows that hold the email: the table has no email
  *     index; a paged, time-budgeted Scan once per job, never on a request path, lambda/jobs/retention/members.py) and
  *     UpdateItem pinned to `WS#*` and to the attributes `email` and `name` (REMOVEd from a `MEMBER#` row; IAM cannot
- *     pin the sort key, so `META` is in reach of IAM and kept out by the code), and (7.539.00) `link` of default's
- *     saved review link rows — no Put, no Delete, no other attribute; the audit-row guard denies it any write of an `AUDIT#` row there; GetItem of a `META`'s status
+ *     pin the sort key, so `META` is in reach of IAM and kept out by the code) — no Put, no Delete, no other
+ *     attribute; the audit-row guard denies it any write of an `AUDIT#` row there; (7.539.00, in
+ *     `RetentionMigrationPolicy`, not the inline policy) GetItem and UpdateItem of a `WS#{ws}` row's keys and `link`
+ *     only, every attribute named, no values returned (`savedReviewLinksStatement`: default's saved review link
+ *     rows, lambda/jobs/retention/saved_links.py); GetItem of a `META`'s status
  *     only (`workspaceStatusReadStatement`, in `RetentionMigrationPolicy` since the D5 row of 7.447.00's fix: an erasure
  *     creates no export lock for a workspace that is not active); and
  *     (7.43.00) Query of the `WORKSPACES` listing partition only (an erasure by email walks every listed workspace);

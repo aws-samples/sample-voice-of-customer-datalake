@@ -14,13 +14,15 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import handler, saved_links
 from jobs.retention.deidentify import RowKeptChanging
+from jobs.retention.email_senders import STORE_WATERMARKS
 from jobs.retention.members import STORE_MEMBERS
+from jobs.retention.participants import STORE_PARTICIPANTS
 from jobs.retention.runs import new_run
 from jobs.retention.test.test_form_tests import _job
 from jobs.retention.test.test_form_tests_past_the_mark import _active_default
 from shared.ingest_tables import table_view
 from shared.migration_freeze import FREEZE_KEY
-from shared.migration_mark import MARK_KEY, MIGRATED_TO
+from shared.migration_mark import MARK_KEY, MIGRATED_TO, MalformedMark
 from shared.project_keys import review_link_registry_pk
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope
@@ -120,6 +122,18 @@ def test_without_the_mark_nothing_is_walked(aws):
     assert JANE in _link(aws, key)['audience']['emails']
 
 
+def test_a_mark_naming_no_workspace_under_the_freeze_stops_the_walk(aws):
+    """The strict reader (7.546.00): a mark row naming no workspace id is a fault the job stops on, never read as no
+    mark, whatever phase ran before; the saved row is left as it was and nothing is recorded."""
+    _frozen_and_marked(aws, marked=False)
+    aws['workspaces'].put_item(Item={**MARK_KEY, MIGRATED_TO: 'not-a-workspace'})
+    key = _saved(aws)
+    before = _link(aws, key)
+    with pytest.raises(MalformedMark):
+        saved_links.SavedLinkEraser(_run(), _tables(aws), JANE).step(None)
+    assert (_link(aws, key), _records(aws)) == (before, [])
+
+
 def test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded(aws):
     _frozen_and_marked(aws)
     key = _saved(aws, audience={'mode': 'list', 'emails': ['sam@example.com'], 'domains': []})
@@ -150,7 +164,7 @@ def test_a_row_that_keeps_changing_fails_the_job():
     tables = {STORE_MEMBERS: table, 'aggregates': MagicMock(), 'projects': MagicMock()}
     eraser = saved_links.SavedLinkEraser(_run(), tables, JANE)
     with patch.object(saved_links, 'deployment_frozen', return_value=True), \
-            patch.object(saved_links, 'marked_workspace', return_value=DEFAULT), \
+            patch.object(saved_links, 'mark_names', return_value=DEFAULT), \
             patch.object(saved_links, 'query_page', return_value=([{'sk': SHARE}], None)), pytest.raises(RowKeptChanging):
         eraser.step(None)
 
@@ -163,7 +177,7 @@ def test_a_row_deleted_meanwhile_is_skipped():
     table.update_item.side_effect = ClientError({'Error': {'Code': 'ConditionalCheckFailedException'}}, 'UpdateItem')
     tables = {STORE_MEMBERS: table, 'aggregates': MagicMock(), 'projects': MagicMock()}
     with patch.object(saved_links, 'deployment_frozen', return_value=True), \
-            patch.object(saved_links, 'marked_workspace', return_value=DEFAULT), \
+            patch.object(saved_links, 'mark_names', return_value=DEFAULT), \
             patch.object(saved_links, 'query_page', return_value=([{'sk': SHARE}], None)):
         assert saved_links.SavedLinkEraser(_run(), tables, JANE).step(None) is None
 
@@ -175,9 +189,18 @@ def _walk_of(aws: dict[str, Any], run: dict[str, Any]) -> handler.Walk:
 
 
 def test_the_deployments_erasure_by_email_walks_them_after_its_projects_a_workspaces_job_never(aws):
-    walk = _walk_of(aws, _run())
-    phases = handler._phases(walk)
-    assert phases.index(handler.PHASE_SAVED_LINKS) == phases.index(handler.PHASE_WORKSPACE_PROJECTS) + 1
+    """After every people phase that walks the live links (the projects, the participants, the inbox's senders), on
+    the worker's tables with all of them (7.546.00: the carry's nit), before the ballots, the exports and lineage."""
+    tables = {**_tables(aws), STORE_PARTICIPANTS: MagicMock(), STORE_WATERMARKS: MagicMock()}
+    walk = handler.Walk(tables=tables, context=MagicMock(), event={}, run=_run(), filters=MagicMock(), s3=MagicMock(),
+                        time_left=MagicMock())
+    with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
+        phases = handler._phases(walk)
+    at = phases.index(handler.PHASE_SAVED_LINKS)
+    assert phases[at - 3:at + 2] == [handler.PHASE_WORKSPACE_PROJECTS, handler.PHASE_PARTICIPANTS,
+                                     handler.PHASE_EMAIL_SENDERS, handler.PHASE_SAVED_LINKS,
+                                     handler.PHASE_BOARD_BALLOTS]
+    assert {handler.PHASE_EXPORTS, handler.PHASE_LINEAGE} <= set(phases[at + 1:])
     assert handler.PHASE_SAVED_LINKS not in handler._phases(_walk_of(aws, {**_run(), 'workspace_id': DEFAULT}))
     assert handler.PHASE_SAVED_LINKS not in handler._phases(_walk_of(aws, {**_run(), 'field': 'author'}))
 
@@ -217,7 +240,7 @@ def test_a_registry_row_naming_no_link_reads_no_saved_row():
     table = MagicMock()
     tables = {STORE_MEMBERS: table, 'aggregates': MagicMock(), 'projects': MagicMock()}
     with patch.object(saved_links, 'deployment_frozen', return_value=True), \
-            patch.object(saved_links, 'marked_workspace', return_value=DEFAULT), \
+            patch.object(saved_links, 'mark_names', return_value=DEFAULT), \
             patch.object(saved_links, 'query_page', return_value=([{'sk': 'MIGRATION#marker'}], None)):
         assert saved_links.SavedLinkEraser(_run(), tables, JANE).step(None) is None
     table.get_item.assert_not_called()
@@ -256,7 +279,7 @@ def _row(*emails: str) -> dict[str, Any]:
 def _step_once(table: MagicMock, run: dict[str, Any]) -> None:
     tables = {STORE_MEMBERS: table, 'aggregates': MagicMock(), 'projects': MagicMock()}
     with patch.object(saved_links, 'deployment_frozen', return_value=True), \
-            patch.object(saved_links, 'marked_workspace', return_value=DEFAULT), \
+            patch.object(saved_links, 'mark_names', return_value=DEFAULT), \
             patch.object(saved_links, 'query_page', return_value=([{'sk': SHARE}], None)):
         saved_links.SavedLinkEraser(run, tables, JANE).step(None)
 

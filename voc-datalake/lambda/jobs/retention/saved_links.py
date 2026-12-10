@@ -20,7 +20,8 @@ row stands and the mark names default (``applies`` and the first step's reads):
 A page of default's link registry a step (voc-projects ``WS#{d}#DOCSHARE_IDS``, the ids the route walked: one
 strongly consistent Query, its sort keys only), each id's saved row read by its exact key (GetItem, its keys and
 ``link`` only: voc-workspaces is never queried beyond its listing); the cursor carried across hand-overs. No freeze
-row, or no mark: nothing to walk (the rows exist only from the mark to step 7 or the rollback).
+row, or no mark: nothing to walk (the rows exist only from the mark to step 7 or the rollback); a mark naming no
+workspace id under the freeze stops the job (``MalformedMark``, 7.546.00: the strict reader).
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ from shared.aws import is_conditional_check_failure
 from shared.digests import sha256_hex
 from shared.ingest_tables import table_view
 from shared.migration_freeze import deployment_frozen
-from shared.migration_mark import marked_workspace
+from shared.migration_mark import mark_names
 from shared.project_keys import review_link_registry_pk
 from shared.project_walk import ID_PAGE, checked_key, query_page
 from shared.retention import PROJECT_COUNTER
@@ -85,7 +86,9 @@ class SavedLinkEraser:
         if not self._wanted:
             return None
         if not cursor:
-            default = marked_workspace(self._workspaces) if deployment_frozen(self._workspaces) else None
+            # the strict reader (7.546.00): a mark naming no workspace id stops the job (MalformedMark), never read
+            # as no mark, whatever phase ran before this one
+            default = mark_names(self._workspaces) if deployment_frozen(self._workspaces) else None
             if default is None:
                 return None   # no freeze, or no mark: no saved row exists
             here: dict[str, Any] = {'ws': default}

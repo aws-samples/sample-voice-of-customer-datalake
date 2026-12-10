@@ -72,7 +72,10 @@ A run walks its PHASES in order, each paged and time-budgeted:
    no tombstone (a counter is no item, its only name the hash), and the inbox's other rows left to their ttl
    (``email_senders.py``): after the participants, with the other people phases, before the exports and the lineage
    passes, which it changes nothing for (an export never carries voc-watermarks, nothing cites a counter); then
-   ``agent_memory`` —
+   ``saved_links`` — the deployment's erasure by email without a source, when ``WORKSPACES_TABLE`` and
+   ``PROJECTS_TABLE`` are set (7.539.00): while M3's freeze row stands and its mark names default, the address is
+   removed from default's saved review link rows (``WS#{d}`` / ``MIGRATION#docshare#{id}``, kept for M4's rollback)
+   as from the live links, after them (``saved_links.py``); then ``agent_memory`` —
    the deployment's erasure by email without a source and (3g3-c part 4) the engineering scope's own workspace's,
    with ``ENGINEERING_TABLE`` and ``USER_POOL_ID`` set (-c engineeringAgents=true, since 7.84.00): the address's
    verified account in the user pool, its ``sub`` saved first,
@@ -1209,7 +1212,7 @@ def _phases(walk: Walk) -> list[str]:
     ``EMAIL_SENDERS_TABLE``) and (7.170.00, with the user pool) its prioritization
     board's ballots, its exports and its projects' lineage marks only (the engineering scope's own workspace also the
     agents' memory and the engineering marks, 3g3-c part 4); the deployment's erasure by email walks
-    ``email_senders`` right after the participants, and
+    ``email_senders`` right after the participants, then (7.539.00) ``saved_links``, and
     ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
     and the lineage passes. The feedback boards: the deployment's Scan reaches every workspace's rows (7.491.00),
     and a job that names a workspace walks its own by its listing, no Scan (7.506.00); the workspace memberships are
@@ -1266,7 +1269,8 @@ def _phases(walk: Walk) -> list[str]:
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
         phases.append(PHASE_MEMBERS)
     phases.extend(projects_phase)
-    # 7.539.00: default's saved review link rows (saved_links.py), while M3's freeze stands, after the live links
+    # 7.539.00: default's saved review link rows (saved_links.py), while M3's freeze stands, after the people phases
+    # that walk the live links (the projects, the participants, the inbox's senders)
     if saved_links.applies(walk.run, walk.tables):
         phases.append(PHASE_SAVED_LINKS)
     # With -c engineeringAgents=true (7.84.00): the agents' memory of the address's person, on the deployment's job and

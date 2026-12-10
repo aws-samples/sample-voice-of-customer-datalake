@@ -18,6 +18,39 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.546.00] - 2026-12-10
+
+3h-M3, 7.539.00's carry nits: the saved review link rows' erasure reads the mark strictly, and its place among the
+phases is said and pinned on the worker's full people tables.
+
+### Changed
+
+- **`saved_links.py` reads the mark through the strict `mark_names`**, not the lenient `marked_workspace`: under the
+  freeze, a mark row naming no workspace id stops the job (`MalformedMark`, its what-to-do), never read as no mark.
+  Before, the phases ahead of it stopped such a run first, so it was safe only while the order held.
+- **The handler's phase lists name `saved_links`** (the module docstring and `_phases`'): the deployment's erasure by
+  email without a source, after the projects, the participants and the inbox's senders, before the ballots.
+- Comments: `retention-worker.ts`'s header gives 7.539.00's grant its own words: GetItem and UpdateItem of a
+  `WS#{ws}` row's keys and `link` only, in `RetentionMigrationPolicy`, not the inline policy beside the memberships'.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_saved_links.py`: `test_a_mark_naming_no_workspace_under_the_freeze_stops_the_walk`
+  (new); 7.539.00's `test_the_deployments_erasure_by_email_walks_them_after_its_projects_a_workspaces_job_never` on
+  the worker's tables with the participants and the inbox's senders (its fixture had neither, so "right after the
+  projects" held only there), its title kept; four tests' stubs of the mark reader follow the strict one.
+- Red with each of 4 cuts: the lenient reader, `saved_links` between the projects and the participants, before every
+  people phase, and after the ballots.
+
+### Tenet check
+
+- **Data lake tenets:** D5 kept: no faulty mark lets the erasure pass default's saved rows by, whatever the phase
+  order. D1-D4, D6-D8 untouched.
+- **Product tenets:** 6: the worker's header says which policy holds the saved rows' grant, and the phase order is
+  pinned where it matters. 1-5 and 7 untouched.
+- **What it is not:** no grant changed (the CDK baseline's four hashes move with the version's `APP_VERSION` only);
+  not M3's `run --apply`.
+
 ## [7.545.00] - 2026-12-10
 
 3h-M4, the rollback's follow-up (7.537.00's carry). A report and a docstring; nothing it does changes.
