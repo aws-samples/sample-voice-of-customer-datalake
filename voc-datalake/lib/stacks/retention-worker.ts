@@ -148,13 +148,12 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
+import { createHoldAlarmSchedules } from './retention-hold-alarm';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 
 import {
-  grantCacheVersionBump,
-  RADAR_VERSION_PARTITION,
-  WORKSPACE_RADAR_SETTINGS_PARTITION,
+  grantCacheVersionBump, RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION,
 } from '../utils/cache-version-grants';
 import { hardCapDenyStatement, issueTriageDenyStatement } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
@@ -874,6 +873,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   fn.node.addDependency(walks, reads, migration, peopleFields);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
 
+  createHoldAlarmSchedules(worker, uniqueName, functionName);   // 7.534.00: the alarm at M3's hold's end
   scheduleWorker(worker, 'RetentionSchedule', fn, uniqueName('voc-retention-schedule'),
     // 04:15 UTC — after the memory retention run (03:15), off the quarter-hour ticks.
     events.Schedule.cron({ hour: '4', minute: '15' }),

@@ -18,6 +18,96 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.534.00] - 2026-12-10
+
+3h-M3, the cut-over: the alarm at the hold's end (the design's step 6; decided 2026-12-10). `run --hold` puts one
+one-time EventBridge Scheduler entry at the hold's end; voc-retention's check raises an alarm only if the hold still
+stands then. It costs nothing unless a hold outlives its end: then one invocation. The cut-over's `run --apply` and
+`resume --apply` stay refused.
+
+### Added
+
+- **`scripts/workspaces/migrate_hold_alarm.py`** (new): the hold's one schedule, in the deployment's hold group,
+  named for the freeze's holder (`m3-hold-<holder>`), `at` the hold's end in UTC rounded up to the second (never
+  due before the end the check compares against), deleting itself once run
+  (`ActionAfterCompletion` DELETE), its target voc-retention with the hold it was made for (`migration_hold_check`,
+  the freeze's holder, `hold_until`), two retries of a failed invocation. Put again for the same freeze it moves;
+  deleted once gone (already gone is fine). Found from the deployment's resources (the worker, the scheduler's role,
+  the group: `alarm_for`), none for a deployment built before 7.534.00. The store answers any AWS error, finding the
+  alarm included: a put not made is `hold_alarm_not_set`, a delete not made `hold_alarm_left`; never raised over a
+  step's own outcome.
+- **The cut-over's store** gains `schedule_hold` and `delete_hold_schedule`, wired from the deployment on first use
+  only. The held opening puts the schedule before it records the hold: not put, it stops `hold_alarm_not_set` at
+  `hold` with nothing recorded (no hold stands without its alarm). `resume` deletes it once step 7 has opened writes
+  and the freeze is lifted (a stopped resume, or a lift that did not land, keeps it) and `unfreeze` once it lifted
+  the freeze; a delete an AWS error refused is said in the
+  report and record (`hold_alarm_left`: the schedule fires, finds the hold lifted and prints nothing).
+- **voc-retention's hold check** (`lambda/jobs/retention/migration_hold.py` `check_hold`, the handler's
+  `migration_hold_check` mode): `MigrationHoldPastMax` once (`error_type` `hold_past_max`) only when M3's freeze row
+  stands with the event's holder and `hold_until` and that end has passed; nothing for a row gone or lifted,
+  another's, a hold recorded again since, an end still ahead or an event naming no hold. It writes nothing and takes
+  no lock. A failed read is counted (`hold_unread`) before it raises: the schedule's invocation is asynchronous and
+  the worker never retries, so the alarm fails closed. `shared/migration_freeze.py` `hold_row` is the one read of
+  the row both the take's wait and the check use.
+- **The `migration-hold-past-max` alarm** (`lambda/shared/ops_alerts.py`, with the retention worker's, once an admin
+  turns alerting on): `VoC` `MigrationHoldPastMax` of the worker's service, Sum > 0 over 5 minutes, one more alarm
+  metric. Its own alarm rather than one more in the retention alarm's sum, which costs the same one metric and keeps
+  that alarm's description and its tests as they are. `docs/deployment.md`: its row and the runbook "A hold past its
+  end" (resume or roll back at once).
+- **CDK** (`lib/stacks/retention-hold-alarm.ts`, new, beside voc-retention): the schedule group
+  (`voc-migration-holds`, no cost) and EventBridge Scheduler's own role for it, assumed by scheduler.amazonaws.com for
+  this account's group only, which may invoke voc-retention and nothing else. IAM cannot hold a schedule's input
+  to the check's event, so the operator's scheduler and PassRole permissions amount to invoking voc-retention with
+  any event: granted only to a principal that may already (M3's operator; TENETS.md tenet 6's row).
+
+### Changed
+
+- `docs/multi-workspace.md` step 6: the alarm, as built; its follow-up row narrowed to a run that stops outside a hold.
+- TENETS.md tenet 6's row: the scheduler's role and the operator's permissions (`scheduler:CreateSchedule`,
+  `scheduler:UpdateSchedule` and `scheduler:DeleteSchedule` on the group's schedules, `iam:PassRole` on that one role
+  to scheduler.amazonaws.com).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_hold_alarm.py` (new, 10, moto): one schedule at the hold's end, its target the
+  retention check; put again it moves; a resume's or an unfreeze's delete, and a second delete; another AWS error on
+  delete answers False; a put refused answers False; no alarm without its resources; the end in UTC, and rounded up
+  to the second; a holder making no schedule name; the check's mode the worker's.
+- `lambda/shared/test/test_migrate_hold_alarm_runs.py` (new, 8): a resume whose close lifted the freeze deletes it,
+  one that stops keeps it, one whose lift did not land keeps it; a delete refused is said; an unfreeze deletes its
+  freeze's, a refused one nothing; the store finds the alarm on first use only (a deployment with it, and one
+  without), and answers an AWS error finding it.
+- `lambda/jobs/retention/test/test_migration_hold_check.py` (new, 11): firing while the hold stands past its end
+  emits once; after the lift nothing; another run's row, a hold recorded again, before the end, an event naming no
+  hold, an end that cannot be read: nothing (an event naming no hold reading nothing); a failed read counted then
+  raised;
+  the handler routes the schedule's event; the alarm by the worker's
+  service.
+- `lambda/shared/test/test_migrate_opening_hold.py` (7.533.00's): the schedule put before the hold is recorded, and a
+  hold whose alarm is not put stops before it.
+- `lib/stacks/retention-hold-alarm.test.ts` (new, 4): one group; the role assumed by the scheduler for that group in
+  this account only; the worker, the role and the group named as the script finds them (LOCKSTEP with its logical id
+  prefixes); the role may invoke voc-retention and nothing else.
+- Red with each of 23 cuts: the schedule's self-delete, its UTC end rounded up, its input, a put moving it, a put
+  refused, an already-gone delete, the resources it needs; the opening putting it first; resume's delete and only once
+  lifted, unfreeze's, a delete left, the wiring answering an AWS error on put and on delete;
+  the wiring's first-use read; the check's holder, end, past-the-end, failed-read count and empty
+  event; the handler's route; the alarm. The CDK baseline regenerated: the hold group's name added, every other
+  name unchanged.
+
+### Tenet check
+
+- **Data lake tenets:** D5 kept: an operator is told when a hold outlives its end, the moment erasures run again past
+  the saved link rows; the check writes nothing. D4: a delete that left the schedule is recorded. D1-D3, D6-D8
+  untouched.
+- **Product tenets:** 7 (fully serverless, cost-optimised): no recurring check; one at-time schedule per hold, which
+  runs only if the hold outlives its end, and deletes itself; the alarm exists only once alerting is on. 6 (built as a
+  service): the scheduler's role may invoke one function, the operator's permissions are named. 1-5 untouched.
+- **What it is not:** the erasure's reach into the saved link rows (before M3's first real run, the next slice); a
+  check, before the freeze, that the deployment has the alarm's resources (named: when `run --hold` is wired with
+  `run --apply`, so a deployment without them never stops at `hold_alarm_not_set` after its mark);
+  M4's rollback deleting the schedule (its own, with `delete_hold_schedule` for it); `run --apply`.
+
 ## [7.533.00] - 2026-12-10
 
 3h-M3, the cut-over, slice M3-5: the hold, the design's step 6 (an operator's script; `run --apply` and `resume

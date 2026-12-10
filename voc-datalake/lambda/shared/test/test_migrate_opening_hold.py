@@ -30,9 +30,14 @@ STEP_7 = ['counters', f'last-check:{HOLDER}', 'opening-begun', 'open-writes', 'c
 class HoldingStore(CutoverStore):
     """The cut-over's store recording the hold (``recorded``: its answer), each call logged."""
 
-    def __init__(self, log: list[str], *, recorded: bool = True) -> None:
+    def __init__(self, log: list[str], *, recorded: bool = True, scheduled: bool = True) -> None:
         super().__init__(log)
-        self.recorded, self.holds = recorded, []
+        self.recorded, self.holds, self.scheduled, self.schedules = recorded, [], scheduled, []
+
+    def schedule_hold(self, freeze_holder: str, until: str) -> bool:
+        self.log.append('schedule-hold')
+        self.schedules.append((freeze_holder, until))
+        return self.scheduled
 
     def record_hold(self, freeze_holder: str, until: str, at: str) -> bool:
         self.log.append('record-hold')
@@ -77,7 +82,9 @@ def test_a_held_opening_routes_records_the_hold_and_ends_before_step_7(script, m
     steps = _steps(script, monkeypatch)
     answer = _held(script, steps)
     assert answer == {'status': 'ready', 'outcome': 'held', 'freeze_lifted': False, 'hold_until': UNTIL}
-    assert _steps_run(steps) == ['listing-name', *ROUTE_FUNCTIONS, 'record-hold']   # nothing of step 7
+    # the alarm first (7.534.00), then the hold; nothing of step 7
+    assert _steps_run(steps) == ['listing-name', *ROUTE_FUNCTIONS, 'schedule-hold', 'record-hold']
+    assert _holding(steps).schedules == [(FREEZE_HOLDER, UNTIL)]   # at the hold's end, for the held run's freeze
     assert _holding(steps).holds == [(FREEZE_HOLDER, UNTIL, NOW.isoformat())]   # on the row the held run holds
 
 
@@ -177,3 +184,12 @@ def test_a_hold_lost_before_step_7s_mark_stops_named_never_raises(script, monkey
     answer = steps.opening(script)(losing_after(steps.log, len(ROUTE_FUNCTIONS)), HOLDER, DEFAULT, FREEZE_HOLDER)
     assert (answer['reason'], answer['stopped_at']) == ('lock_lost', 'opening-begun')
     assert 'opening-begun' not in _steps_run(steps)
+
+
+def test_a_hold_whose_alarm_is_not_put_stops_before_it_is_recorded(script, monkeypatch):
+    """7.534.00: no hold stands without its alarm at its end."""
+    steps = _steps(script, monkeypatch)
+    _holding(steps).scheduled = False
+    answer = _held(script, steps)
+    assert (answer['status'], answer['reason'], answer['stopped_at']) == ('refused', 'hold_alarm_not_set', 'hold')
+    assert _holding(steps).holds == []

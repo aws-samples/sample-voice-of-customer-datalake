@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "7911fe1d4fac650062b41094b2f60a5fc38aab84be4d82548ba54852c7a48c1d",
+      "templateSha256": "ba409317c378325258f3563d5df0060e9fdc32079078d9ce1d333ec2edba111c",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -192,7 +192,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "2a2fa1ee1c792a9bee75dc5beac5a943f2fe801f2ee1b092dea3f6b6a31e04cc",
+      "templateSha256": "7d5628ec1b3807a7635b9e58f8c2cb202e4ce89021c67a2e680b1c038c91f502",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -294,7 +294,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "8667f71e134ee4f2f6c329d0d71f210bc320c199258984275a652265a01fd36e",
+      "templateSha256": "8bf8c7053261e35c09f42465243619b34eda1930435db80adbbed22229afdca3",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::BrowserCustom Name = voc_web_reviews",
@@ -365,7 +365,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "0543fe1c2edc3a2459d5d9b0192e3ea6950e60806c0a19d5e6c42c6ccb20e79b",
+      "templateSha256": "973e74b64b21d059cda7356bea245e9611d6f1f4fa7c7eaab3bbb2e5252bd1de",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",
@@ -423,6 +423,7 @@
           "AWS::SQS::Queue QueueName = voc-briefing-dlq-<AWS::AccountId>-<AWS::Region>",
           "AWS::SQS::Queue QueueName = voc-memory-extract-<AWS::AccountId>-<AWS::Region>",
           "AWS::SQS::Queue QueueName = voc-memory-extract-dlq-<AWS::AccountId>-<AWS::Region>",
+          "AWS::Scheduler::ScheduleGroup Name = voc-migration-holds-<AWS::AccountId>-<AWS::Region>",
           "AWS::StepFunctions::StateMachine StateMachineName = voc-agent-run-<AWS::AccountId>-<AWS::Region>",
           "AWS::StepFunctions::StateMachine StateMachineName = voc-research-workflow-<AWS::AccountId>-<AWS::Region>"
         ],

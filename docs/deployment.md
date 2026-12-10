@@ -1081,6 +1081,7 @@ missing, the alarms themselves say whether alerting is on.
 | `engineering-dlq` (only with `-c engineeringAgents=true`) | `voc-engineering-dlq` (Processing): the engineering bus rule's undelivered events, the router's, the delivery function's and the report builder's failed invocations, the supervisor's undelivered ticks | Max of `ApproximateNumberOfMessagesVisible` > 0 over one 5-minute period |
 | `engineering-denied-reads` (only with `-c engineeringAgents=true`) | `VoC` `EngineeringWorkspaceDeniedReads` of the engineering workspace's readers (`voc-agents-api`, `voc-engineering-board`, `voc-engineering-reports`, `voc-engineering-runtime`: a run's retrospective reading its gate records), one metric-math `SUM`: reads S3 denied that they took as missing | Sum over 5 minutes > 20 (a plain missing object counts too; a broken bucket or KMS key policy shows well above that). The service names are the same in every deployment, so two deployments with the module in one account and region share the count (see "CloudWatch metrics co-mingle") |
 | `workspace-delete-needs-operator` (only with `-c workspaceHardDelete=true`; one more alarm metric) | `VoC` `WorkspaceDeleteNeedsOperator` of `voc-workspace-delete`: a workspace's hard delete with no resume left (10 resumes used), M4's discard of the migration's default among them: printed by the job when it ends `failed`, and by the resume route when it refuses a stopped delete (one that died without ending failed is seen there) or its last resume's invoke fails | Sum > 0 over 5 minutes; then [A delete that needs an operator](#a-delete-that-needs-an-operator) |
+| `migration-hold-past-max` (with the retention worker's; one more alarm metric) | `VoC` `MigrationHoldPastMax` of `voc-retention`: M3's hold past its end (the migration into default, stopped at step 6 with its freeze and mark standing), printed by the worker's check that the hold's one-time schedule invokes at its end, only while that hold still stands; `error_type` `hold_unread` when the check could not read it | Sum > 0 over 5 minutes; then [A hold past its end](#a-hold-past-its-end) |
 
 Planned: an alarm on `VoC` `EngineeringPullRequestUnrecorded` of `voc-engineering-broker` (7.09.00: a run's pull
 request the broker could not record; the readers take it from the write's done claim meanwhile,
@@ -1088,6 +1089,20 @@ request the broker could not record; the readers take it from the write's done c
 yet.
 
 Missing data is never breaching, so an idle queue or function stays OK.
+
+#### A hold past its end
+
+The `migration-hold-past-max` alarm means M3's cut-over is held at step 6 (its freeze and mark standing, default
+read-only) past the hold's end (`--hold-max`, an hour by default, four at most). From then on erasures and retention
+windows run again. An erasure by email does not yet reach step 5's saved review link rows (`MIGRATION#docshare#…` in
+default's partition); that is planned before M3's first real run (TENETS.md D5's row). Act at once:
+
+1. Read the freeze row (voc-workspaces `MIGRATION#freeze` / `freeze`: `holder`, `held_at`, `hold_until`,
+   `opening_begun_at`) and the run's record. With `error_type` `hold_unread` the check could not read it: read it
+   yourself.
+2. Past the end the way back is M4's rollback (docs/multi-workspace.md): `resume` refuses then (`hold_past_max`),
+   except when step 7 had already begun (`opening_begun_at` on the row), which `resume` finishes (a dry run first).
+3. Resume or roll back before the hold's end next time: the alarm is the late warning, not the plan.
 
 #### A delete that needs an operator
 

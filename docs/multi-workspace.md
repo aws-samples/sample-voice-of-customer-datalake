@@ -215,6 +215,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.531.00 | 3h-M3, slice M3-3b part 3b-4: **M3's delta deletes a deleted company persona's copies** ([the cut-over mark](#the-cut-over-mark), step 2). `company_personas` joins the applied families. As the deployment's persona delete sweeps its persona's folder, a gone persona's copies go first: every copy in default's `ws/{d}/avatars/{id}/` stamped as the library's (a regenerated persona's earlier images too), every version, each recorded contentless in `WS#{d}`; one stamped as another project's, or with no stamp, is kept, as the deployment keeps it; a refused owner read stops M3 (`avatar_owner_refused`: grant `s3:GetObjectVersion` on `ws/{d}/*`, and rerun). The operator's role for M3 needs that permission now: each owner read is a HEAD of a copy's newest version. Then its row. The deployment's objects are not read: an avatar its best-effort sweep left at its source is no reason to keep default's copy. A gone library row that is not a well-formed persona's (`META`, or a malformed id) stops M3 (`delta_source_gone`); a `META` comes back by `ensure_company_personas_meta` in the deployment. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.531.00. |
 | 7.532.00 | 3h-M3, M3-3b's delta-gone step ([the cut-over mark](#the-cut-over-mark), step 2), two fixes from the reviews: a gone pin form stops M3 while its pins hold a row in default or in the deployment (`PINS#{form}`, which the pins' copy may still bring), so the stop no longer depends on the steps' order; and a refused judging walk writes its checkpoints back to their start, so the next run of the freeze judges again once the operator has dealt with the cause. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.532.00. |
 | 7.533.00 | 3h-M3, the cut-over, M3-5's hold (an operator's script, its `run --apply` and `resume --apply` still refused; and voc-retention's lock take, which now reads the hold): [the cut-over mark](#the-cut-over-mark)'s step 6 as a stopped run. `run --hold` ends after the routes with the freeze and the mark standing and the hold's end on the freeze row; `resume` takes step 7 in a new run under its own hold, refused without a mark naming the guard's default, M3's freeze, a recorded hold, or past the hold's end (the way back is M4's rollback). `--hold-max`: an hour by default, four at most (precondition (d), decided 2026-12-09). While the hold stands, an erasure or a retention window of the deployment's scope that finds the lock free waits (the freeze row M3's, its hold's end ahead, at most four hours past the hold's start: TENETS.md D5; voc-retention reads the row's holder, `held_at` and `hold_until`). Step 7's start is marked on the freeze row before `open_writes`, so a resume that stopped after it is taken whatever the hold's end. Step 0's stops are named `listing-key`. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.533.00. |
+| 7.534.00 | 3h-M3, the alarm at the hold's end ([the cut-over mark](#the-cut-over-mark)'s step 6; an operator's script, its `run --apply` still refused; voc-retention gains a check mode and an alarm): `run --hold` puts one one-time EventBridge Scheduler entry at the hold's end, in the deployment's `voc-migration-holds` group, before it records the hold; it invokes voc-retention in `migration_hold_check` mode, which prints `MigrationHoldPastMax` (its own alarm, `migration-hold-past-max`) only while M3's freeze row, with that holder and that end, stands past it, and counts a failed read too. `resume` and `unfreeze` delete it; it deletes itself once run. The scheduler's role may invoke voc-retention only (TENETS.md tenet 6's row). Nothing runs unless a hold outlives its end. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.534.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3607,8 +3608,13 @@ could if the runner freed the lock while frozen.
    0 s windows: no sender M1 listed retries a refused write, so every minute of a hold refuses writes nobody resends,
    and the hold is the operator's check, kept short): operator-set, an hour by default, at most four hours, refused
    above that. Past it `resume` refuses (`hold_past_max`): the way back is the rollback, and if that is refused it
-   stays frozen and alarms as above. An alarm at the hold's end, one schedule a hold, is the next slice (the
-   follow-ups below).
+   stays frozen and alarms as above. **The alarm at the hold's end** (7.534.00): `run --hold` puts one one-time
+   EventBridge Scheduler entry at `hold_until`, in the deployment's hold group, before it records the hold (not put:
+   `hold_alarm_not_set`, no hold recorded); it invokes voc-retention's hold check, which raises the
+   `migration-hold-past-max` alarm only while that hold still stands past its end (M3's freeze row, its holder and
+   its `hold_until` the schedule's), and a failed read raises it too. `resume` (once writes are open) and `unfreeze`
+   delete it; it deletes itself once run. Nothing runs, and nothing costs anything, unless a hold outlives its end:
+   then one invocation ([docs/deployment.md](deployment.md#a-hold-past-its-end)).
 7. **Open writes.** First, one last check: the deployment-side digests are read again and compared with M3's
    record; any difference (a late write after step 3) stops step 7, everything stays frozen and alarms, as in step 6.
    Then default takes writes, the schedules take default as one of their workspaces, the public routes, forms,
@@ -3807,8 +3813,8 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
   quiescence.
 - A late write found after writes open: reported by the cleanup's comparison; its handling is a reviewed design
   decision for M4.
-- M3's script dies after the mark and before step 7 (the hold included; since 7.533.00 `resume` takes a held run):
-  an alarm on the freeze row's age.
+- M3's script dies after the mark and before step 7 outside a hold (a held run has `resume`, 7.533.00, and its
+  alarm, 7.534.00): an alarm on the freeze row's age.
 - The families an owner may delete beyond the delta's list, deleted between M2's copy and the freeze.
 - The migration lock's lease renewed at each hand-over, and never taken over a live job row.
 - Addition 1's interleaving test for each kind of erasure (by email, author, source id, CSV row, window).

@@ -107,6 +107,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_copy and mig
 
 import migrate_close as closer  # this folder too: the opening's close, its one transaction (M3-5)
 import migrate_copy as m2  # this folder: M2's steps (own_default, the lock's run wrapper, the run record)
+import migrate_hold_alarm as hold_alarm  # this folder too: the alarm at the hold's end (7.534.00)
 import migrate_mark as mark_writer  # this folder too: the mark's one transaction (M3-4 part 2)
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -205,7 +206,8 @@ RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'works
                      'frozen_at', 'wait_seconds', 'resumed', 'under_freeze', 'operator', 'freeze_lifted',
                      'delta_steps', 'delta_step', 'delta_reason', 'delta_status', 'changed', 'verify_reason',
                      'marked_at', 'freeze_kept', 'opening_reason', 'opening_stopped_at', 'opening_freeze_state',
-                     'opening_step_reason', 'opening_held', HOLD_UNTIL, 'opening_begun')
+                     'opening_step_reason', 'opening_held', HOLD_UNTIL, 'opening_begun',
+                     'hold_alarm_left')
 
 
 @dataclass(frozen=True)
@@ -256,6 +258,12 @@ class Store:
     #: Mark step 7 begun (``opening_begun_at``) on the freeze row, only while its holder is the one given: False when
     #: not (round 1's S-2). Unwired marks nothing: the opening stops ``opening_not_marked`` before ``open_writes``.
     mark_opening_begun: Callable[[str, str], bool] = lambda _freeze_holder, _at: False
+    #: The alarm at the hold's end (7.534.00, scripts/workspaces/migrate_hold_alarm.py): its one-time schedule put for
+    #: the freeze's holder at the hold's end (False when not: the held run stops ``hold_alarm_not_set`` before it
+    #: records the hold), and deleted (False when an AWS error left it: it then fires and finds the hold lifted).
+    #: Unwired puts nothing, and deletes nothing (True: nothing to delete).
+    schedule_hold: Callable[[str, str], bool] = lambda _freeze_holder, _until: False
+    delete_hold_schedule: Callable[[str], bool] = lambda _freeze_holder: True
 
 
 def new_holder() -> str:
@@ -624,6 +632,12 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
                          lambda: lifted(store, holder, work, keep=lambda: marking['unanswered']))
 
 
+def _alarm_deleted(store: Store, freeze_holder: str) -> dict[str, Any]:
+    """The hold's alarm deleted once its hold is over (resumed, or unfrozen), for the report: ``hold_alarm_left``
+    when an AWS error left it (it fires, finds the hold lifted and prints nothing)."""
+    return {} if store.delete_hold_schedule(freeze_holder) else {'hold_alarm_left': True}
+
+
 def _opening_stop_fields(kept: Mapping[str, Any]) -> dict[str, Any]:
     """A stopped opening's fields in the run's and the resume's report and record alike (round 1's S-4): its reason
     and step, the freeze's state a lost close read back, an injected step's own reason, the opening's codes."""
@@ -828,7 +842,15 @@ def resume_step(store: Store, m2_store: m2.Store, *, apply: bool, holder: str, n
             return report(status, reason=reason, **_opening_stop_fields(kept), **shown)
         return report(m1.READY, outcome=RESUMED, opening=kept, **shown)
 
-    return m2.under_lock(store, holder, report, lambda: lifted(store, holder, work))
+    def resumed() -> dict[str, Any]:
+        # the hold's alarm deleted only once the freeze is lifted (7.534.00): a lift that failed keeps the row, and
+        # its alarm with it
+        result = lifted(store, holder, work)
+        if result.get('outcome') == RESUMED and result.get('freeze_lifted') is True:
+            return {**result, **_alarm_deleted(store, str(result.get('freeze_holder')))}
+        return result
+
+    return m2.under_lock(store, holder, report, resumed)
 
 
 def _resume_checks(store: Store, now: Callable[[], datetime]) -> dict[str, Any]:
@@ -883,7 +905,7 @@ def unfreeze_step(store: Store, *, apply: bool, holder: str, now: Callable[[], d
             return report(m1.REFUSED, reason=MARKED, **shown)
         if not store.delete_freeze(HOLDER_PREFIX):  # the delete's own mark check, or its holder's: named by which
             return report(m1.REFUSED, reason=MARKED if store.mark_row() is not None else FREEZE_FOREIGN, **shown)
-        return report(m1.READY, outcome=UNFROZEN, **shown)
+        return report(m1.READY, outcome=UNFROZEN, **shown, **_alarm_deleted(store, str(frozen['holder'])))
 
     return m2.under_lock(store, holder, report, lift)
 
@@ -958,6 +980,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
     workspaces = dynamodb.Table(deployment.tables['workspaces'])
     aggregates = dynamodb.Table(deployment.family_tables['voc-aggregates'])
     lock = m2.lock_wiring(aggregates, now)
+    alarm = _hold_alarm_wiring(aws, deployment)
     return Store(
         default_holder=lambda: m1.slug_holder(workspaces, m2.DEFAULT_WORKSPACE_SLUG),
         meta=lambda ws: m1.workspace_meta(workspaces, ws),
@@ -986,7 +1009,44 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         record_hold=lambda freeze_holder, until, at: set_freeze_attributes(
             workspaces, freeze_holder, {HOLD_UNTIL: until, HELD_AT: at}),
         mark_opening_begun=lambda freeze_holder, at: set_freeze_attributes(workspaces, freeze_holder,
-                                                                           {OPENING_BEGUN_AT: at}))
+                                                                           {OPENING_BEGUN_AT: at}),
+        schedule_hold=alarm.schedule, delete_hold_schedule=alarm.delete)
+
+
+@dataclass(frozen=True)
+class HoldAlarmWiring:
+    """The store's two alarm callables (``Store.schedule_hold``, ``Store.delete_hold_schedule``)."""
+
+    schedule: Callable[[str, str], bool]
+    delete: Callable[[str], bool]
+
+
+def _hold_alarm_wiring(aws: Any, deployment: m1.Deployment) -> HoldAlarmWiring:
+    """``schedule_hold`` and ``delete_hold_schedule`` over the deployment's hold alarm, found on first use (no AWS
+    call before it); a deployment without it puts nothing (``hold_alarm_not_set``) and has nothing to delete."""
+    found: list[hold_alarm.HoldAlarm | None] = []
+
+    def alarm() -> hold_alarm.HoldAlarm | None:
+        """The deployment's alarm (None: it has none); an AWS error finding it raises, for its caller to answer."""
+        if not found:
+            found.append(hold_alarm.alarm_for(aws, deployment.resources))
+        return found[0]
+
+    def schedule(freeze_holder: str, until: str) -> bool:
+        try:
+            wired = alarm()
+        except (ClientError, BotoCoreError):
+            return False   # not put: the held run stops hold_alarm_not_set
+        return wired is not None and wired.put(freeze_holder, until)
+
+    def delete(freeze_holder: str) -> bool:
+        try:
+            wired = alarm()
+        except (ClientError, BotoCoreError):
+            return False   # left: said in the report, never raised over the step's own outcome
+        return wired is None or wired.delete(freeze_holder)
+
+    return HoldAlarmWiring(schedule, delete)
 
 
 #: The report's file name, before its step and time (M2's ``report_path`` builds it).

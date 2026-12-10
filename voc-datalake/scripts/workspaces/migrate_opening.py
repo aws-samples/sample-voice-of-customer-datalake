@@ -65,6 +65,8 @@ STEP_LISTING_KEY: Final = 'listing-key'
 STEP_HOLD: Final = 'hold'
 HELD: Final = 'held'
 HOLD_NOT_RECORDED: Final = 'hold_not_recorded'
+#: The alarm at the hold's end not put (7.534.00): the hold is not recorded.
+HOLD_ALARM_NOT_SET: Final = 'hold_alarm_not_set'
 #: Step 7's start marked on the freeze row (round 1's S-2), and its stop when it could not be.
 STEP_OPENING_BEGUN: Final = 'opening-begun'
 OPENING_NOT_MARKED: Final = 'opening_not_marked'
@@ -223,7 +225,7 @@ def held_opening_for(steps: OpeningSteps, *,
     end in the answer, the freeze and the mark standing (``freeze_lifted`` false), for ``resume`` to take step 7 or
     M4's rollback the way back. Stopped at ``hold``, the freeze kept under the mark as for any stop: a freeze row
     gone or another's (``freeze_foreign``), a hold the rule refuses (``hold_max_too_long``), the hold lost
-    (``lock_lost``), or not recorded (``hold_not_recorded``)."""
+    (``lock_lost``), its alarm not put (``hold_alarm_not_set``, 7.534.00), or not recorded (``hold_not_recorded``)."""
     def opening(held: Any, holder: str, default: str, freeze_holder: str) -> dict[str, Any]:
         return _phases(steps, held, holder, default, routes=True,
                        then=lambda _listing, guard: _hold(steps, freeze_holder, hold_max_seconds, guard))
@@ -244,6 +246,10 @@ def _hold(steps: OpeningSteps, freeze_holder: str, hold_max_seconds: int, guard:
         return _stop(LOCK_LOST, STEP_HOLD)
     held_at = steps.now()
     hold_until = cutover.hold_until_for(held_at.isoformat(), hold_max_seconds)
+    # 7.534.00: the alarm at the hold's end first, so no hold stands without it (a schedule left by a record that
+    # failed fires, finds no such hold and prints nothing)
+    if not steps.store.schedule_hold(freeze_holder, hold_until):
+        return _stop(HOLD_ALARM_NOT_SET, STEP_HOLD)
     if not steps.store.record_hold(freeze_holder, hold_until, held_at.isoformat()):
         return _stop(HOLD_NOT_RECORDED, STEP_HOLD)
     return {'status': cutover.m1.READY, 'outcome': HELD, 'freeze_lifted': False, cutover.HOLD_UNTIL: hold_until}

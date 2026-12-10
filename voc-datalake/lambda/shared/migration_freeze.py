@@ -66,12 +66,21 @@ def held_until(workspaces: Any, now: datetime) -> datetime | None:
     no hold's end (a run that stopped, not held), or no ``held_at`` to cap it by: nothing held. A failed read raises
     (never read as not held:
     the job fails, named, and an admin reruns it; a window, the next day's run)."""
-    row = workspaces.get_item(Key=dict(FREEZE_KEY), ConsistentRead=True,
-                              ProjectionExpression=', '.join(HOLD_READ_ATTRIBUTES)).get('Item')
-    if not row or not str(row.get('holder') or '').startswith(M3_HOLDER_PREFIX):
+    row = hold_row(workspaces)
+    if row is None:
         return None
     until, held_at = aware_time(row.get(HOLD_UNTIL)), aware_time(row.get(HELD_AT))
     if until is None or held_at is None:
         return None
     until = min(until, held_at + timedelta(seconds=HOLD_CAP_SECONDS))
     return until if until > now else None
+
+
+def hold_row(workspaces: Any) -> dict[str, Any] | None:
+    """M3's freeze row as the hold's readers read it (``HOLD_READ_ATTRIBUTES``, one strongly consistent GetItem), or
+    None when there is no row or it is not M3's own (``M3_HOLDER_PREFIX``). A failed read raises."""
+    row = workspaces.get_item(Key=dict(FREEZE_KEY), ConsistentRead=True,
+                              ProjectionExpression=', '.join(HOLD_READ_ATTRIBUTES)).get('Item')
+    if not row or not str(row.get('holder') or '').startswith(M3_HOLDER_PREFIX):
+        return None
+    return dict(row)

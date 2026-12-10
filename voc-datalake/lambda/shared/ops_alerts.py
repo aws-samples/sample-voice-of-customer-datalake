@@ -88,6 +88,9 @@ ENGINEERING_DENIED_READS_THRESHOLD: Final = 20   # per 5 minutes, across the rea
 # The retention worker's failures and owed lineage passes (jobs/retention/registries.py FAILED_METRIC, OWED_METRIC).
 RETENTION_METRICS_NAMESPACE: Final = 'VoC'
 RETENTION_ALARM_METRICS: Final = ('RetentionRunFailed', 'RetentionLineageOwed')
+# M3's hold past its end (7.534.00: jobs/retention/migration_hold.py HOLD_PAST_MAX_METRIC, printed by the retention
+# worker in its hold alarm's check), alarmed on its own, by the same service.
+MIGRATION_HOLD_PAST_MAX_METRIC: Final = 'MigrationHoldPastMax'
 
 # A workspace's hard delete that failed with no resume left (jobs/workspace_delete/handler.py NEEDS_OPERATOR_METRIC):
 # M4's discard among them, which leaves default `deleting`, out of every erasure's reach, until an operator acts.
@@ -306,6 +309,19 @@ def _workspace_delete_alarm(targets: AlertTargets) -> dict[str, Any]:
     }
 
 
+def _migration_hold_alarm(targets: AlertTargets) -> dict[str, Any]:
+    description = ("M3's hold is past its end (the migration into default: the cut-over stopped at step 6, its freeze "
+                   'and mark standing), or its end could not be read. Erasures wait no longer, and the saved review '
+                   'link rows are not reached by them: resume the cut-over or roll it back now, as the runbook says '
+                   '("A hold past its end"). The metric\'s error_type says which: hold_past_max or hold_unread.')
+    return {
+        **_base(targets, 'migration-hold-past-max', description),
+        **_single_metric(RETENTION_METRICS_NAMESPACE, MIGRATION_HOLD_PAST_MAX_METRIC,
+                         ('service', targets.retention_service), 'Sum'),
+        **_ANY_IN_ONE_PERIOD,
+    }
+
+
 def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
     """Every alarm alerting creates, as ``PutMetricAlarm`` arguments."""
     alarms = [_queue_alarm(targets, slug, queue) for slug, queue in targets.queues]
@@ -325,6 +341,7 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_engineering_denied_reads_alarm(targets))
     if targets.retention_service:
         alarms.append(_retention_alarm(targets))
+        alarms.append(_migration_hold_alarm(targets))   # 7.534.00
     if targets.workspace_delete_service:
         alarms.append(_workspace_delete_alarm(targets))
     return alarms

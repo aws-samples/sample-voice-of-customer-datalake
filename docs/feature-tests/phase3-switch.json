@@ -141638,6 +141638,378 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.534.00",
+      "aliases": [
+        "7.534.0"
+      ],
+      "title": "3h-M3, the cut-over: the alarm at the hold's end (the design's step 6; decided 2026-12-10). `run --hold` puts one one-time EventBridge Scheduler entry at the hold's end; voc-retention's check raises an alarm only if the hold still stands then. It costs nothing unless a hold outlives its end: then one invocation. The cut-over's `run --apply` and `resume --apply` stay refused.",
+      "source": {
+        "changelog": "7.534.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_one_schedule_at_the_holds_end_its_target_the_retention_check",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_a_hold_put_again_for_the_same_freeze_moves_its_one_schedule",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_a_resume_or_an_unfreeze_deletes_it_and_a_second_delete_is_fine",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_another_aws_error_on_delete_answers_false_never_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_a_put_the_scheduler_refuses_answers_false",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_a_deployment_without_the_alarms_resources_has_no_alarm",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_the_end_is_written_in_utc",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_a_holder_that_makes_no_schedule_name_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_the_check_mode_is_the_retention_workers",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d3e7ac56ce4309ec6f1a443d25b25ed36529dd6bc8c0bc5b0e6a3c95f7592194",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_a_resume_that_opened_writes_deletes_the_holds_alarm",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61800636f901a845e11a5814e21f5aaf30ecd4bc77cc20f017d6b1b0ca1a6639",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_a_resume_that_stops_keeps_the_alarm",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61800636f901a845e11a5814e21f5aaf30ecd4bc77cc20f017d6b1b0ca1a6639",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_an_alarm_an_aws_error_left_is_said_in_the_report",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61800636f901a845e11a5814e21f5aaf30ecd4bc77cc20f017d6b1b0ca1a6639",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_an_unfreeze_deletes_the_alarm_of_the_freeze_it_lifted",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61800636f901a845e11a5814e21f5aaf30ecd4bc77cc20f017d6b1b0ca1a6639",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_an_unfreeze_refused_deletes_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61800636f901a845e11a5814e21f5aaf30ecd4bc77cc20f017d6b1b0ca1a6639",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_store_finds_the_alarm_on_first_use_and_none_for_an_older_deployment",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61800636f901a845e11a5814e21f5aaf30ecd4bc77cc20f017d6b1b0ca1a6639",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_a_deployment_with_the_alarm_reads_it_on_first_use_only",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61800636f901a845e11a5814e21f5aaf30ecd4bc77cc20f017d6b1b0ca1a6639",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_firing_while_the_hold_stands_past_its_end_emits_once",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_firing_after_the_lift_emits_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_a_freeze_row_of_another_run_emits_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_a_hold_recorded_again_since_emits_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_before_its_end_it_emits_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_an_event_naming_no_hold_emits_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_an_event_naming_no_hold_reads_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_a_failed_read_is_counted_then_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_the_handler_routes_the_schedules_event_to_the_check",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_the_metric_has_its_own_alarm_by_the_workers_service",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6cc2714bfacf8f16aaa9dc2445e1e3a05b4e5f2d7d28eae0233920fe50ee76f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_hold_whose_alarm_is_not_put_stops_before_it_is_recorded",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c3ad2c0174afbe90a8e23ef447f3ab1a892a425f168aff94086a0efc8785108c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-hold-alarm.test.ts",
+          "name": "M3's hold alarm > has one schedule group, named for the deployment",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ee5d2de6bea928901fcf02063c9f9c94d802f9d61dc0c2eee736714a76e1c14f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-hold-alarm.test.ts",
+          "name": "M3's hold alarm > lets EventBridge Scheduler alone assume its role, for this account's hold group only",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ee5d2de6bea928901fcf02063c9f9c94d802f9d61dc0c2eee736714a76e1c14f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-hold-alarm.test.ts",
+          "name": "M3's hold alarm > may invoke voc-retention and nothing else",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ee5d2de6bea928901fcf02063c9f9c94d802f9d61dc0c2eee736714a76e1c14f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_an_end_within_a_second_is_rounded_up_never_due_before_it",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3d8613057a9a2c781ecbf066bba0f1d73d374fbd8d4927dce885d9de451b8b9f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_a_resume_whose_lift_failed_keeps_the_alarm",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "145c29fb62071cf4afcdfd28f7cd550b654500a6f5a7622db2ef700e1894139d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_an_end_that_cannot_be_read_emits_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "22835841f4c1c19e3f7ae407fd8ecaee59b669c318754b87189996ab04f1e3cb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-hold-alarm.test.ts",
+          "name": "M3's hold alarm > names the worker, the role and the group as the operator's script finds them",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e1e3c7dc01feea5ffadeb3271196a1d2047eddcefdc64a7d3ba7051e586e1f5",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: the hold's alarm is an operator's script step (its apply still refused), a scheduled check of the retention worker and an alarm alerting creates. Pinned at the unit layer: the schedule against moto, the check against moto and through its handler, the cut-over's steps against stubs, the CDK role and group by synth. The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

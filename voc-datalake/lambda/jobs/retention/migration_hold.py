@@ -19,6 +19,14 @@ day's run covers the same windows; only an erasure, which nothing starts again, 
 that takes the lock while that hold stands (shared/migration_freeze.py ``held_until``: the freeze row M3's, its hold's
 end ahead, at most four hours past the hold's start) frees it again and counts as held: the run waits as above, so an
 erasure waits at most the hold, then runs; a daily window starting skips the day.
+
+**The alarm at the hold's end** (7.534.00): ``run --hold`` leaves one one-time EventBridge Scheduler entry at the
+hold's end, which invokes this worker in ``migration_hold_check`` mode with the hold it was made for
+(``check_hold``). It prints ``MigrationHoldPastMax`` (its own alarm, shared/ops_alerts.py) only while
+that hold still stands past its end: M3's freeze row, its holder and its ``hold_until`` the schedule's, the end
+passed. Anything else (the row gone or lifted, another run's, a hold recorded again since) prints nothing. It writes
+nothing and takes no lock. A failed read prints the metric too (``hold_unread``), then raises: the schedule invokes
+the worker asynchronously and the worker never retries, so the alarm fails closed rather than silent.
 """
 from __future__ import annotations
 
@@ -32,7 +40,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from jobs.retention import registries
 from jobs.retention.exports import erasure_holder
 from jobs.retention.runs import WAITING_FOR_MIGRATION, walk_scope
-from shared import migration_freeze, migration_lock
+from shared import migration_freeze, migration_lock, ops_alerts
 from shared.logging import logger
 
 #: How long a run waits between two tries of a held lock.
@@ -142,3 +150,34 @@ def renew(table: Any, run: dict[str, Any]) -> None:
 def release(table: Any, run: dict[str, Any]) -> None:
     """At the finish, completed or failed: free the run's hold (a no-op when another holder has it)."""
     _quietly(migration_lock.release, table, run, 'release')
+
+
+#: The schedule's mode (handler.py) and the metric it prints, its error type the hold's reason (7.534.00).
+MODE_HOLD_CHECK: Final = 'migration_hold_check'
+HOLD_PAST_MAX_METRIC: Final = ops_alerts.MIGRATION_HOLD_PAST_MAX_METRIC   # its alarm's, one home
+HOLD_PAST_MAX: Final = 'hold_past_max'
+HOLD_UNREAD: Final = 'hold_unread'
+
+
+def check_hold(workspaces: Any, event: dict[str, Any], now: datetime) -> dict[str, str]:
+    """The alarm's check (``MODE_HOLD_CHECK``): ``HOLD_PAST_MAX_METRIC`` once, and ``hold_past_max``, only when M3's
+    freeze row stands with the event's ``freeze_holder`` and ``hold_until`` and that end has passed; else
+    ``nothing_to_do`` (an event naming no hold, no voc-workspaces, the row gone or another's, a hold recorded again
+    since, or the end still ahead). A failed read is counted (``HOLD_UNREAD``), then raises."""
+    holder, until = event.get('freeze_holder'), event.get('hold_until')
+    if workspaces is None or not isinstance(holder, str) or not isinstance(until, str):
+        return {'status': 'nothing_to_do'}
+    try:
+        row = migration_freeze.hold_row(workspaces)
+    except Exception as error:
+        registries.emit(HOLD_PAST_MAX_METRIC, HOLD_UNREAD)
+        logger.warning("M3's hold could not be read at its end", extra={'error_type': type(error).__name__})
+        raise
+    end = migration_freeze.aware_time(until)
+    if row is None or row.get('holder') != holder or row.get(migration_freeze.HOLD_UNTIL) != until or end is None:
+        return {'status': 'nothing_to_do'}
+    if end > now:
+        return {'status': 'nothing_to_do'}
+    registries.emit(HOLD_PAST_MAX_METRIC, HOLD_PAST_MAX)
+    logger.warning('M3\'s hold is past its end: resume or roll back', extra={'freeze_holder': holder[:64]})
+    return {'status': HOLD_PAST_MAX}

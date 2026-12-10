@@ -1362,6 +1362,8 @@ def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str 
 def handle_event(event: dict[str, Any], context: Any) -> dict:
     """One invocation of either mode (see the module docstring)."""
     mode = event.get('mode') or MODE_RETENTION
+    if mode == migration_hold.MODE_HOLD_CHECK:   # 7.534.00: the alarm at M3's hold's end (its one-time schedule)
+        return migration_hold.check_hold(_tables().get(members.STORE_MEMBERS), event, datetime.now(UTC))
     if mode not in (MODE_RETENTION, MODE_ERASE):
         logger.error('Retention event with an unknown mode', extra={'mode': str(mode)[:32]})
         return {'status': 'ignored'}
