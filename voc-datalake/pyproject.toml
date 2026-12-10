@@ -24,6 +24,8 @@ ignore_names = [
     # open_writes and close_held: `run --apply` takes it once M3-3b's verify and the counters' rebuild land; until
     # then only its tests do.
     "opening_for",
+    # 3h-M3-5's hold (7.533.00): `run --hold` and `resume`'s openings, taken once `run --apply` is lifted.
+    "held_opening_for", "resumed_opening_for",
     # voc-engineering-delivery's entry point (lib/stacks/engineering-runtime.ts, engineering/runtime/handler).
     "delivery_handler",
     # voc-engineering-start's entry point (lib/stacks/engineering-runtime.ts createStart, engineering/runtime/handler).

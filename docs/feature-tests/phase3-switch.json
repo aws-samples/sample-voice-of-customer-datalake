@@ -141044,6 +141044,600 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.533.00",
+      "aliases": [
+        "7.533.0"
+      ],
+      "title": "3h-M3, the cut-over, slice M3-5: the hold, the design's step 6 (an operator's script; `run --apply` and `resume --apply` stay refused from the command line until M3-3b's verify and its read-back and M2's counters' rebuild land). The hold is a stopped run: `run --hold` ends after step 5's routes with the freeze and the mark standing, and `resume` takes step 7 in a new run, within `--hold-max`, or M4's rollback takes the way back. A stopped run frees the migration lock, so the erasure and the retention window now read the hold and wait while it stands (TENETS.md D5's row).",
+      "source": {
+        "changelog": "7.533.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_holds_end_is_the_freeze_plus_its_max",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_hold_of_no_time_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_negative_hold_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_hold_over_four_hours_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_command_lines_hold_max_rule_is_the_same",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_four_hours_is_the_longest_hold",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_resume_takes_step_7_under_its_own_hold_for_the_held_runs_freeze",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_dry_run_says_what_it_would_resume_and_takes_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_no_mark_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_mark_naming_another_workspace_than_the_guards_default_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_no_freeze_row_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_freeze_that_is_not_m3s_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_freeze_no_hold_recorded_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_hold_past_its_end_is_refused_for_the_rollback",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_checks_are_read_again_under_the_lock",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_hold_is_recorded_on_m3s_freeze_row_only_while_its_holder_is_the_runs",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_command_line_takes_hold_hold_max_and_resume",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_held_runs_report_says_it_held",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_retention_hold_reader_is_lockstep_with_the_runs_holder_and_cap",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b564858f5857db6053ad7ff6e4dc94bae0019cdb1480845659e0b8093b3855d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_held_opening_routes_records_the_hold_and_ends_before_step_7",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_hold_not_recorded_stops_named_at_the_hold",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_route_that_stops_ends_a_held_opening_before_the_hold_is_recorded",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_resumed_opening_reads_the_key_again_and_runs_step_7_alone",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_resumed_opening_with_no_name_stops_before_any_write",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_freeze_row_gone_or_anothers_stops_at_the_hold",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_hold_lost_before_the_record_stops_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_step_7s_start_is_marked_on_the_freeze_row_before_open_writes",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_step_7s_start_not_marked_stops_before_open_writes",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_hold_lost_before_step_7s_mark_stops_named_never_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5c2feab551763915790784e3c3d065830335dc507aeceab22907ed61a79be12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_main_refuses_a_hold_over_four_hours_before_any_read",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abcdfc9818a71ded02554d71c600d4e5f4845ef102131bb9a3209874d47b2aec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_main_checks_hold_max_only_for_a_held_run",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abcdfc9818a71ded02554d71c600d4e5f4845ef102131bb9a3209874d47b2aec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_held_run_reports_its_hold_and_its_end_and_keeps_the_freeze",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abcdfc9818a71ded02554d71c600d4e5f4845ef102131bb9a3209874d47b2aec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_naive_hold_end_is_refused_unreadable",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abcdfc9818a71ded02554d71c600d4e5f4845ef102131bb9a3209874d47b2aec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_malformed_hold_end_is_refused_unreadable",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abcdfc9818a71ded02554d71c600d4e5f4845ef102131bb9a3209874d47b2aec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_resume_whose_step_7_began_is_taken_past_the_holds_end",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abcdfc9818a71ded02554d71c600d4e5f4845ef102131bb9a3209874d47b2aec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_a_resume_whose_close_lost_its_answer_keeps_the_runs_fields",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abcdfc9818a71ded02554d71c600d4e5f4845ef102131bb9a3209874d47b2aec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abcdfc9818a71ded02554d71c600d4e5f4845ef102131bb9a3209874d47b2aec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_run_waits_while_m3s_hold_stands_and_leaves_the_lock_free",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_run_takes_the_lock_once_the_hold_has_ended",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_with_no_freeze_row_nothing_changes",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_freeze_row_that_is_not_m3s_holds_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_freeze_row_with_no_hold_holds_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_hold_past_the_cap_holds_only_to_the_cap",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_naive_hold_end_holds_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_hold_found_by_a_run_that_already_held_the_lock_frees_it",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_hold_is_never_marked_wanted",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_an_erasure_waits_through_the_hold_deleting_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_failed_read_of_the_freeze_row_raises_and_takes_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_any_fault_of_the_hold_read_frees_the_lock_and_raises_its_own_error",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "85d8f39b55d251c107bf71cdaf5cc48522def645f5e13cceea783d70ad35ce1a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze_hold.py::test_the_hold_is_read_strongly_consistent_its_projection_only_and_lockstep_with_the_grant",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4c900b4d77580e7a47d528eef0bfd3e8a668b476d88267b3c10c2aad4bdfc4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze_hold.py::test_a_failed_hold_read_raises_never_read_as_not_held",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4c900b4d77580e7a47d528eef0bfd3e8a668b476d88267b3c10c2aad4bdfc4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze_hold.py::test_a_hold_ending_now_holds_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4c900b4d77580e7a47d528eef0bfd3e8a668b476d88267b3c10c2aad4bdfc4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_run_longer_than_the_hold_still_holds_the_whole_hold_after_its_routes",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2b5cdae513b4a857ad83803a291d810af6cc4087b7a4370653964cd9f8855ce4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_hold_max_the_rule_refuses_stops_before_the_record",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2b5cdae513b4a857ad83803a291d810af6cc4087b7a4370653964cd9f8855ce4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_a_freeze_older_than_the_cap_still_holds_a_hold_recorded_since",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f43a97ce7b63af5768c8a7ea7adedae86c7c80acb078de0e869b344038879bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze_hold.py::test_a_hold_with_no_start_holds_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d05247488cfcda9db88fec8176948a68fe1d913f6e48328a37617cb050ea09a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: the hold and resume are an operator's script steps whose apply stays refused, and voc-retention's wait during M3's hold is a scheduled job's. Pinned at the unit layer: resume's every refusal and its run against stubs, the hold's row against moto, the openings' phases each stubbed, the retention take against moto and through its handler. The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

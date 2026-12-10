@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
@@ -22,6 +23,8 @@ DEFAULT = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 HOLDER, FREEZE_HOLDER = 'migration-m3-run777', 'migration-m3-run555'   # distinct: a swap shows
 LISTING = {'pk': 'WORKSPACES', 'sk': f'default#{DEFAULT}'}
 READY = {'status': 'ready'}
+NOW = datetime(2026, 12, 7, 19, 30, tzinfo=UTC)
+FROZEN_AT = '2026-12-07T19:00:00+00:00'   # the freeze row's, half an hour before NOW
 ROUTE_FUNCTIONS = {'tokens': 'route_tokens', 'voice-sessions': 'route_voice_sessions',
                    'deleted-projects': 'route_deleted_projects', 'forms': 'route_forms', 'plugins': 'route_plugins',
                    'review-links': 'route_review_links'}
@@ -46,10 +49,20 @@ class Held:
 
 
 class CutoverStore:
-    """The cut-over's store as the opening reads it: default's name (``name``: a text, None, or an exception)."""
+    """The cut-over's store as the opening reads it: default's name (``name``: a text, None, or an exception), the
+    freeze row (``freeze``) and step 7's mark on it (``begun``: its answer), each call logged."""
 
     def __init__(self, log: list[str], name: object = 'Default') -> None:
-        self.log, self.name = log, name
+        self.log, self.name, self.begun, self.marks = log, name, True, []
+        self.freeze: dict[str, Any] | None = {'holder': FREEZE_HOLDER, 'frozen_at': FROZEN_AT}
+
+    def freeze_row(self) -> dict[str, Any] | None:
+        return self.freeze
+
+    def mark_opening_begun(self, freeze_holder: str, at: str) -> bool:
+        self.log.append('opening-begun')
+        self.marks.append((freeze_holder, at))
+        return self.begun
 
     def listing_name(self, ws: str) -> str | None:
         self.log.append('listing-name')
@@ -109,7 +122,7 @@ class Steps:
         return script.opening_for(script.OpeningSteps(
             store=self.store, writes_store=SimpleNamespace(routes=None), key=lambda ws: b'key-of-' + ws.encode(),
             plugins=('plugin-a',),
-            now=lambda: None, counters=lambda _held, _ws: (self.log.append('counters'), self.answers.get(
+            now=lambda: NOW, counters=lambda _held, _ws: (self.log.append('counters'), self.answers.get(
                 'counters', READY))[1],
             last_check=lambda _held, holder: (self.log.append(f'last-check:{holder}'), self.answers.get(
                 'last_check', READY))[1]))
@@ -127,8 +140,8 @@ def test_the_opening_runs_its_steps_in_order_and_answers_the_close(script, monke
     steps = Steps(script, monkeypatch)
     answer = _opened(script, steps)
     assert answer == {'status': 'ready', 'outcome': 'writes_open', 'freeze_lifted': True}
-    assert _steps_run(steps) == ['listing-name', *ROUTE_FUNCTIONS, 'counters', f'last-check:{HOLDER}', 'open-writes',
-                                 'close']
+    assert _steps_run(steps) == ['listing-name', *ROUTE_FUNCTIONS, 'counters', f'last-check:{HOLDER}',
+                                 'opening-begun', 'open-writes', 'close']
     assert {name: steps.close_call[name] for name in ('holder', 'default', 'freeze_holder', 'listing')} == {
         'holder': HOLDER, 'default': DEFAULT, 'freeze_holder': FREEZE_HOLDER, 'listing': LISTING}
 
@@ -163,7 +176,8 @@ def test_a_default_with_no_name_stops_before_any_write(script, monkeypatch):
     """Round 1's S-1: the listing key read first, so a fault there never stops the close after the links' delete."""
     steps = Steps(script, monkeypatch, name=None)
     answer = _opened(script, steps)
-    assert (answer['status'], answer['reason'], answer['stopped_at']) == ('refused', 'default_name_unread', 'close')
+    assert (answer['status'], answer['reason'], answer['stopped_at']) == (   # step 0's own step (7.533.00)
+        'refused', 'default_name_unread', 'listing-key')
     assert _steps_run(steps) == ['listing-name']   # no route, nothing written
 
 
@@ -179,7 +193,7 @@ def test_a_name_read_that_fails_is_the_runs_error_before_any_write(script, monke
 def test_a_default_that_is_no_workspace_id_stops_before_anything_is_read(script, monkeypatch):
     steps = Steps(script, monkeypatch)
     answer = _opened(script, steps, default='not-a-workspace')
-    assert (answer['reason'], answer['stopped_at']) == ('default_not_a_workspace', 'close')
+    assert (answer['reason'], answer['stopped_at']) == ('default_not_a_workspace', 'listing-key')
     assert _steps_run(steps) == []
 
 
@@ -243,7 +257,8 @@ def test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close(sc
 def test_every_page_renews_the_runs_hold(script, monkeypatch):
     steps = Steps(script, monkeypatch)
     _opened(script, steps)
-    assert steps.log.count(f'renew:{HOLDER}') == len(ROUTE_FUNCTIONS) + 1   # each route's page and open_writes'
+    # each route's page, step 7's mark and open_writes'
+    assert steps.log.count(f'renew:{HOLDER}') == len(ROUTE_FUNCTIONS) + 2
 
 
 def test_a_lost_hold_stops_the_real_tokens_route_lock_lost(script, monkeypatch):
@@ -253,3 +268,4 @@ def test_a_lost_hold_stops_the_real_tokens_route_lock_lost(script, monkeypatch):
     answer = _opened(script, steps, lost=True)
     assert (answer['status'], answer['reason'], answer['stopped_at']) == ('refused', 'lock_lost', 'tokens')
     assert _steps_run(steps) == ['listing-name']
+

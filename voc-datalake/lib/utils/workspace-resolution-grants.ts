@@ -207,6 +207,10 @@ export function grantWorkspaceAttributeRead(
  *  scheduled jobs"). */
 const MIGRATION_FREEZE_PARTITION = 'MIGRATION#freeze';
 const MIGRATION_FREEZE_READ_ATTRIBUTES = ['pk', 'sk'] as const;
+/** What voc-retention reads of the freeze row (LOCKSTEP with lambda/shared/migration_freeze.py `HOLD_READ_ATTRIBUTES`,
+ *  7.533.00): the keys, the freeze's holder, and M3's hold's start and end, so a run of the deployment's scope
+ *  waits while M3's hold stands (TENETS.md D5: at most the hold, four hours). */
+const MIGRATION_HOLD_READ_ATTRIBUTES = ['pk', 'sk', 'holder', 'held_at', 'hold_until'] as const;
 
 /** GetItem on the freeze row's one partition, its keys only: a scheduled job skips the deployment's branch while M3's
  *  freeze is set. Nothing else of the table, and never a write. */
@@ -225,10 +229,11 @@ export function grantMigrationMarkRead(role: iam.IRole, workspacesTable: dynamod
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]);
 }
 
-/** {@link grantMigrationFreezeRead}'s statement, for a customer-managed policy to hold (the retention worker's migration
- *  policy, 7.460.00: its reach past the mark lasts only while the freeze row stands). */
-export function migrationFreezeReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
-  return workspaceAttributeReadStatement(workspacesTable, MIGRATION_FREEZE_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
+/** The retention worker's read of the freeze row, for its migration policy to hold: its keys (7.460.00: its reach
+ *  past the mark lasts only while the freeze row stands) and M3's hold (7.533.00: `MIGRATION_HOLD_READ_ATTRIBUTES`,
+ *  lambda/jobs/retention/migration_hold.py). One key, GetItem only, never a write. */
+export function migrationHoldReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
+  return workspaceAttributeReadStatement(workspacesTable, MIGRATION_HOLD_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
 }
 
 /** {@link grantWorkspaceAttributeRead}'s statement, for a customer-managed policy to hold instead of a role's own one

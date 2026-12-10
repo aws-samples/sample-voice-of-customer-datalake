@@ -60,6 +60,14 @@ from shared.workspace_ids import is_workspace_id
 #: The opening's own step names (``stopped_at``) beside the routes' and ``open_writes``' own.
 STEP_COUNTERS: Final = 'counters'
 STEP_LAST_CHECK: Final = cutover.STEP_LAST_CHECK
+#: Step 0's own step name (7.525.00's deferral (a)), the hold's, and the hold's outcome and its one stop (7.533.00).
+STEP_LISTING_KEY: Final = 'listing-key'
+STEP_HOLD: Final = 'hold'
+HELD: Final = 'held'
+HOLD_NOT_RECORDED: Final = 'hold_not_recorded'
+#: Step 7's start marked on the freeze row (round 1's S-2), and its stop when it could not be.
+STEP_OPENING_BEGUN: Final = 'opening-begun'
+OPENING_NOT_MARKED: Final = 'opening_not_marked'
 #: The counters' rebuild answered anything but ready.
 COUNTERS_REFUSED: Final = 'counters_refused'
 LAST_CHECK_REFUSED: Final = cutover.LAST_CHECK_REFUSED
@@ -125,34 +133,127 @@ def _injected_stop(answer: Mapping[str, Any], reason: str, at: str) -> dict[str,
             **({'step_reason': own} if own is not None else {})}
 
 
-def opening_for(steps: OpeningSteps) -> Callable[[Any, str, str, str], dict[str, Any]]:
-    """``run_step``'s ``opening`` (the module docstring's order)."""
-    def opening(held: Any, holder: str, default: str, freeze_holder: str) -> dict[str, Any]:
-        def guard() -> None:
-            if not held.renew_lock(holder):
-                raise routes.RouteStopped(LOCK_LOST)
+def _guard_for(held: Any, holder: str) -> Callable[[], None]:
+    """A page's guard: the run's hold renewed (the held store's ``renew_lock``), a lost hold stopping ``lock_lost``."""
+    def guard() -> None:
+        if not held.renew_lock(holder):
+            raise routes.RouteStopped(LOCK_LOST)
+    return guard
 
-        if not is_workspace_id(default):
-            return _stop(cutover.DEFAULT_NOT_A_WORKSPACE, cutover.STEP_CLOSE)
-        listing = cutover.listing_key_held(steps.store, default)   # before any write (round 1's S-1)
-        if 'pk' not in listing:
-            return dict(listing)
-        key = steps.key(default)
-        for name in ROUTES:
-            routed = _route(steps, name, default, key, guard)
-            if routed.get('status') != 'ready':
-                return _stop(routed.get('reason'), name)
-        counted = steps.counters(held, default)
-        if counted.get('status') != cutover.m1.READY:
-            return _injected_stop(counted, COUNTERS_REFUSED, STEP_COUNTERS)
-        checked = steps.last_check(held, holder)
-        if checked.get('status') != cutover.m1.READY:   # before open_writes drops the saved links (7.505.00's carry)
-            return _injected_stop(checked, LAST_CHECK_REFUSED, STEP_LAST_CHECK)
-        opened = writes.open_writes(steps.writes_store, default, apply=True, guard=guard, max_pages=steps.max_pages)
-        if opened.get('status') != 'ready':
-            return _stop(opened.get('reason'), str(opened.get('stopped_at') or writes.OPEN_WRITES))
-        # the check's answer handed to the close, never taken again after the saved links' delete
-        return cutover.close_held(steps.store, held, holder, default, freeze_holder,
-                                  last_check=lambda _held, _holder: checked, listing=listing)
+
+def _renewed(guard: Callable[[], None]) -> bool:
+    """The hold renewed outside a route's pages: False for a lost hold (the guard's stop as an answer)."""
+    try:
+        guard()
+    except routes.RouteStopped:
+        return False
+    return True
+
+
+def _listing_key(steps: OpeningSteps, default: str) -> dict[str, Any]:
+    """Step 0, before any write: default's listing row's key, or the opening's stop at ``listing-key`` (its own step,
+    7.525.00's deferral (a): a stop here is not the close's)."""
+    if not is_workspace_id(default):
+        return _stop(cutover.DEFAULT_NOT_A_WORKSPACE, STEP_LISTING_KEY)
+    listing = cutover.listing_key_held(steps.store, default)
+    return listing if 'pk' in listing else {**listing, 'stopped_at': STEP_LISTING_KEY}
+
+
+def _routed(steps: OpeningSteps, default: str, guard: Callable[[], None]) -> dict[str, Any] | None:
+    """Step 5's routes in order (``ROUTES``): None when every one is ready, else the stop at the first that is not."""
+    key = steps.key(default)
+    for name in ROUTES:
+        routed = _route(steps, name, default, key, guard)
+        if routed.get('status') != 'ready':
+            return _stop(routed.get('reason'), name)
+    return None
+
+
+def _opened(steps: OpeningSteps, held: Any, holder: str, default: str, freeze_holder: str,
+            listing: Mapping[str, str], guard: Callable[[], None]) -> dict[str, Any]:
+    """Step 7: the counters, the last check (before ``open_writes`` drops the saved links, 7.505.00's carry),
+    ``open_writes``, then the close, handed the listing key and the check's answer."""
+    counted = steps.counters(held, default)
+    if counted.get('status') != cutover.m1.READY:
+        return _injected_stop(counted, COUNTERS_REFUSED, STEP_COUNTERS)
+    checked = steps.last_check(held, holder)
+    if checked.get('status') != cutover.m1.READY:   # before open_writes drops the saved links (7.505.00's carry)
+        return _injected_stop(checked, LAST_CHECK_REFUSED, STEP_LAST_CHECK)
+    # 7.533.00 (round 1's S-2): from here step 7 is forward-only; the freeze row says so, so a resume that stops
+    # after it is resumed again whatever the hold's end (the rollback cannot undo a begun open_writes)
+    if not _renewed(guard):
+        return _stop(LOCK_LOST, STEP_OPENING_BEGUN)
+    if not steps.store.mark_opening_begun(freeze_holder, steps.now().isoformat()):
+        return _stop(OPENING_NOT_MARKED, STEP_OPENING_BEGUN)
+    opened = writes.open_writes(steps.writes_store, default, apply=True, guard=guard, max_pages=steps.max_pages)
+    if opened.get('status') != 'ready':
+        return _stop(opened.get('reason'), str(opened.get('stopped_at') or writes.OPEN_WRITES))
+    # the check's answer handed to the close, never taken again after the saved links' delete
+    return cutover.close_held(steps.store, held, holder, default, freeze_holder,
+                              last_check=lambda _held, _holder: checked, listing=listing)
+
+
+def _phases(steps: OpeningSteps, held: Any, holder: str, default: str, *, routes: bool,
+            then: Callable[[Mapping[str, str], Callable[[], None]], dict[str, Any]]) -> dict[str, Any]:
+    """An opening's run: the hold's guard, step 0's listing key, the routes when ``routes``, then ``then`` (handed the
+    listing key and the guard); the first stop is the answer."""
+    guard = _guard_for(held, holder)
+    listing = _listing_key(steps, default)
+    if 'pk' not in listing:
+        return listing
+    stopped = _routed(steps, default, guard) if routes else None
+    return stopped if stopped is not None else then(listing, guard)
+
+
+def opening_for(steps: OpeningSteps) -> Callable[[Any, str, str, str], dict[str, Any]]:
+    """``run_step``'s ``opening`` (the module docstring's order), steps 5 and 7 in one run."""
+    def opening(held: Any, holder: str, default: str, freeze_holder: str) -> dict[str, Any]:
+        return _phases(steps, held, holder, default, routes=True, then=lambda listing, guard: _opened(
+            steps, held, holder, default, freeze_holder, listing, guard))
+
+    return opening
+
+
+def held_opening_for(steps: OpeningSteps, *,
+                     hold_max_seconds: int) -> Callable[[Any, str, str, str], dict[str, Any]]:
+    """``run --hold``'s ``opening`` (7.533.00, the design's step 6): the listing key and the routes, then the hold's
+    end (``hold_until``: when the hold is recorded, ``held_at``, plus ``hold_max_seconds``, so the run's freeze, drain
+    and delta never shorten it) recorded on the freeze row this run holds (``store.record_hold``,
+    conditional on its holder, the hold renewed first), and the run ends there: ready, ``outcome: held``, the hold's
+    end in the answer, the freeze and the mark standing (``freeze_lifted`` false), for ``resume`` to take step 7 or
+    M4's rollback the way back. Stopped at ``hold``, the freeze kept under the mark as for any stop: a freeze row
+    gone or another's (``freeze_foreign``), a hold the rule refuses (``hold_max_too_long``), the hold lost
+    (``lock_lost``), or not recorded (``hold_not_recorded``)."""
+    def opening(held: Any, holder: str, default: str, freeze_holder: str) -> dict[str, Any]:
+        return _phases(steps, held, holder, default, routes=True,
+                       then=lambda _listing, guard: _hold(steps, freeze_holder, hold_max_seconds, guard))
+
+    return opening
+
+
+def _hold(steps: OpeningSteps, freeze_holder: str, hold_max_seconds: int, guard: Callable[[], None]) -> dict[str, Any]:
+    """Step 6 (``held_opening_for``'s): the hold starts now (``held_at``) and ends ``hold_max_seconds`` later, both
+    recorded on the freeze row this run holds (the decision of 2026-12-10: the run's freeze, drain and delta never eat
+    into the operator's check)."""
+    frozen = steps.store.freeze_row()
+    if frozen is None or frozen.get('holder') != freeze_holder:
+        return _stop(cutover.FREEZE_FOREIGN, STEP_HOLD)
+    if not cutover.hold_max_valid(hold_max_seconds):
+        return _stop(cutover.HOLD_MAX_TOO_LONG, STEP_HOLD)
+    if not _renewed(guard):
+        return _stop(LOCK_LOST, STEP_HOLD)
+    held_at = steps.now()
+    hold_until = cutover.hold_until_for(held_at.isoformat(), hold_max_seconds)
+    if not steps.store.record_hold(freeze_holder, hold_until, held_at.isoformat()):
+        return _stop(HOLD_NOT_RECORDED, STEP_HOLD)
+    return {'status': cutover.m1.READY, 'outcome': HELD, 'freeze_lifted': False, cutover.HOLD_UNTIL: hold_until}
+
+
+def resumed_opening_for(steps: OpeningSteps) -> Callable[[Any, str, str, str], dict[str, Any]]:
+    """``resume``'s ``opening`` (7.533.00): the listing key read again, then step 7 (the routes ran in the held run;
+    their record stands for the rollback and the cleanup)."""
+    def opening(held: Any, holder: str, default: str, freeze_holder: str) -> dict[str, Any]:
+        return _phases(steps, held, holder, default, routes=False, then=lambda listing, guard: _opened(
+            steps, held, holder, default, freeze_holder, listing, guard))
 
     return opening

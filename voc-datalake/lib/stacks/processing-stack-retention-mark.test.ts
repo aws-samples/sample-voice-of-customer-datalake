@@ -24,6 +24,7 @@ function statementsOfPolicy(synthesized: Template, idPrefix: string, role: strin
 }
 
 describe('the retention worker past the mark', () => {
+  // 7.533.00: the freeze row's read also names M3's hold (its holder, held_at, hold_until); the title kept, 7.460.00's
   it('reads the mark\'s one key for where the deployment moved only, and the freeze row\'s keys, in its migration policy', () => {
     const role = findWorkerFunction(template, 'voc-retention-').Role['Fn::GetAtt'][0];
     const reads = statementsOfPolicy(template, 'RetentionWorkerRetentionMigrationPolicy', role)
@@ -36,6 +37,8 @@ describe('the retention worker past the mark', () => {
     }];
     // the reach past the mark lasts only while the freeze row stands (lambda/shared/platform_workspaces.py)
     expect(reads.map((statement) => [statement.Action, statement.Condition])).toStrictEqual([
-      read('MIGRATION#mark', ['pk', 'sk', 'migrated_to']), read('MIGRATION#freeze', ['pk', 'sk'])]);
+      read('MIGRATION#mark', ['pk', 'sk', 'migrated_to']),
+      // 7.533.00: and M3's hold, so an erasure waits while it stands (migration_hold.py)
+      read('MIGRATION#freeze', ['pk', 'sk', 'holder', 'held_at', 'hold_until'])]);
   });
 });

@@ -1,0 +1,179 @@
+"""``scripts/workspaces/migrate_opening.py``'s held and resumed openings (7.533.00, the design's step 6): ``run
+--hold``'s runs the listing key and the routes, records the hold's end on the freeze row the run holds and ends,
+ready, ``held``, with nothing of step 7 run; ``resume``'s reads the listing key again and runs step 7 alone (the
+routes ran in the held run). Each step stubbed as in test_migrate_opening.py, every stub bound to its real
+function's signature."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+from shared.test.test_migrate_opening import (  # noqa: F401  (script: a fixture, taken by name)
+    DEFAULT,
+    FREEZE_HOLDER,
+    HOLDER,
+    NOW,
+    ROUTE_FUNCTIONS,
+    CutoverStore,
+    Held,
+    Steps,
+    _opened,
+    _steps_run,
+    opening_script,
+)
+
+UNTIL = '2026-12-07T20:30:00+00:00'   # NOW (19:30, when the hold is recorded) plus an hour
+HOUR = 3600
+STEP_7 = ['counters', f'last-check:{HOLDER}', 'opening-begun', 'open-writes', 'close']
+
+
+class HoldingStore(CutoverStore):
+    """The cut-over's store recording the hold (``recorded``: its answer), each call logged."""
+
+    def __init__(self, log: list[str], *, recorded: bool = True) -> None:
+        super().__init__(log)
+        self.recorded, self.holds = recorded, []
+
+    def record_hold(self, freeze_holder: str, until: str, at: str) -> bool:
+        self.log.append('record-hold')
+        self.holds.append((freeze_holder, until, at))
+        return self.recorded
+
+
+def _steps(script, monkeypatch, *, recorded: bool = True) -> Steps:
+    steps = Steps(script, monkeypatch)
+    steps.store = HoldingStore(steps.log, recorded=recorded)
+    return steps
+
+
+def _run(steps: Steps, opening) -> dict[str, Any]:
+    return opening(Held(steps.log), HOLDER, DEFAULT, FREEZE_HOLDER)
+
+
+def _held(script, steps: Steps, seconds: int = HOUR) -> dict[str, Any]:
+    return _run(steps, script.held_opening_for(steps_of(script, steps), hold_max_seconds=seconds))
+
+
+def _holding(steps: Steps) -> HoldingStore:
+    store = steps.store
+    assert isinstance(store, HoldingStore)
+    return store
+
+
+def losing_after(log: list[str], renewals: int) -> Held:
+    """The run's held store whose hold is lost after ``renewals`` renewals (each route's page renews it once)."""
+    left = {'count': renewals}
+
+    class Losing(Held):
+        def renew_lock(self, holder: str) -> bool:
+            self.log.append(f'renew:{holder}')
+            left['count'] -= 1
+            return left['count'] >= 0
+
+    return Losing(log)
+
+
+def test_a_held_opening_routes_records_the_hold_and_ends_before_step_7(script, monkeypatch):
+    steps = _steps(script, monkeypatch)
+    answer = _held(script, steps)
+    assert answer == {'status': 'ready', 'outcome': 'held', 'freeze_lifted': False, 'hold_until': UNTIL}
+    assert _steps_run(steps) == ['listing-name', *ROUTE_FUNCTIONS, 'record-hold']   # nothing of step 7
+    assert _holding(steps).holds == [(FREEZE_HOLDER, UNTIL, NOW.isoformat())]   # on the row the held run holds
+
+
+def test_a_hold_not_recorded_stops_named_at_the_hold(script, monkeypatch):
+    steps = _steps(script, monkeypatch, recorded=False)
+    answer = _held(script, steps)
+    assert (answer['status'], answer['reason'], answer['stopped_at']) == ('refused', 'hold_not_recorded', 'hold')
+
+
+def test_a_route_that_stops_ends_a_held_opening_before_the_hold_is_recorded(script, monkeypatch):
+    steps = _steps(script, monkeypatch)
+    steps.answers['forms'] = {'status': 'stopped', 'reason': 'row_changed'}
+    answer = _held(script, steps)
+    assert (answer['reason'], answer['stopped_at']) == ('row_changed', 'forms')
+    assert 'record-hold' not in _steps_run(steps)
+
+
+def test_a_resumed_opening_reads_the_key_again_and_runs_step_7_alone(script, monkeypatch):
+    steps = _steps(script, monkeypatch)
+    answer = _run(steps, script.resumed_opening_for(steps_of(script, steps)))
+    assert answer == {'status': 'ready', 'outcome': 'writes_open', 'freeze_lifted': True}
+    assert _steps_run(steps) == ['listing-name', *STEP_7]   # no route run again
+    assert steps.close_call['freeze_holder'] == FREEZE_HOLDER
+
+
+def test_a_resumed_opening_with_no_name_stops_before_any_write(script, monkeypatch):
+    steps = _steps(script, monkeypatch)
+    steps.store.name = None
+    answer = _run(steps, script.resumed_opening_for(steps_of(script, steps)))
+    assert (answer['reason'], answer['stopped_at']) == ('default_name_unread', 'listing-key')
+    assert _steps_run(steps) == ['listing-name']
+
+
+def steps_of(script, steps: Steps):
+    """The opening's steps over the stubs (``Steps.opening``'s own, with the holding store)."""
+    return script.OpeningSteps(
+        store=steps.store, writes_store=SimpleNamespace(routes=None), key=lambda ws: b'key-of-' + ws.encode(),
+        plugins=('plugin-a',), now=lambda: NOW,
+        counters=lambda _held, _ws: (steps.log.append('counters'),
+                                     steps.answers.get('counters', {'status': 'ready'}))[1],
+        last_check=lambda _held, holder: (steps.log.append(f'last-check:{holder}'), {'status': 'ready'})[1])
+
+
+def test_a_run_longer_than_the_hold_still_holds_the_whole_hold_after_its_routes(script, monkeypatch):
+    """The decision of 2026-12-10: the hold starts when it is recorded, so a run whose freeze, drain and delta took
+    longer than --hold-max (frozen three hours before) still holds the full --hold-max after its routes."""
+    steps = _steps(script, monkeypatch)
+    steps.store.freeze = {'holder': FREEZE_HOLDER, 'frozen_at': '2026-12-07T16:30:00+00:00'}
+    answer = _held(script, steps, 1800)
+    assert (answer['status'], answer['hold_until']) == ('ready', '2026-12-07T20:00:00+00:00')
+    assert _holding(steps).holds == [(FREEZE_HOLDER, '2026-12-07T20:00:00+00:00', NOW.isoformat())]
+
+
+def test_a_hold_max_the_rule_refuses_stops_before_the_record(script, monkeypatch):
+    steps = _steps(script, monkeypatch)
+    answer = _held(script, steps, 4 * 3600 + 1)
+    assert (answer['status'], answer['reason'], answer['stopped_at']) == ('refused', 'hold_max_too_long', 'hold')
+    assert _holding(steps).holds == []
+
+
+def test_a_freeze_row_gone_or_anothers_stops_at_the_hold(script, monkeypatch):
+    for freeze in (None, {'holder': 'migration-m3-other', 'frozen_at': '2026-12-07T19:00:00+00:00'}):
+        steps = _steps(script, monkeypatch)
+        steps.store.freeze = freeze
+        answer = _held(script, steps)
+        assert (answer['reason'], answer['stopped_at']) == ('freeze_foreign', 'hold')
+        assert _holding(steps).holds == []
+
+
+def test_a_hold_lost_before_the_record_stops_named(script, monkeypatch):
+    steps = _steps(script, monkeypatch)
+    opening = script.held_opening_for(steps_of(script, steps), hold_max_seconds=HOUR)
+    answer = opening(losing_after(steps.log, len(ROUTE_FUNCTIONS)), HOLDER, DEFAULT, FREEZE_HOLDER)
+    assert (answer['reason'], answer['stopped_at'], _holding(steps).holds) == ('lock_lost', 'hold', [])
+
+
+def test_step_7s_start_is_marked_on_the_freeze_row_before_open_writes(script, monkeypatch):
+    """Round 1's S-2 (7.533.00): from open_writes on, step 7 is forward-only; the held run's freeze row says so first,
+    so a resume that stops after it is resumed whatever the hold's end."""
+    steps = Steps(script, monkeypatch)
+    _opened(script, steps)
+    assert steps.store.marks == [(FREEZE_HOLDER, NOW.isoformat())]
+
+
+def test_step_7s_start_not_marked_stops_before_open_writes(script, monkeypatch):
+    steps = Steps(script, monkeypatch)
+    steps.store.begun = False
+    answer = _opened(script, steps)
+    assert (answer['status'], answer['reason'], answer['stopped_at']) == (
+        'refused', 'opening_not_marked', 'opening-begun')
+    assert 'open-writes' not in _steps_run(steps)   # the saved links never dropped
+
+
+def test_a_hold_lost_before_step_7s_mark_stops_named_never_raises(script, monkeypatch):
+    """The renewal before the mark (outside any route's page) answers ``lock_lost``, as a page's would."""
+    steps = Steps(script, monkeypatch)
+    answer = steps.opening(script)(losing_after(steps.log, len(ROUTE_FUNCTIONS)), HOLDER, DEFAULT, FREEZE_HOLDER)
+    assert (answer['reason'], answer['stopped_at']) == ('lock_lost', 'opening-begun')
+    assert 'opening-begun' not in _steps_run(steps)

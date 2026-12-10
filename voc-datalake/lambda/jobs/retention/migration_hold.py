@@ -14,6 +14,11 @@ handler.py's ``MAX_LOCK_WAITS`` (2000 of about 13 minutes: at least 17 days), pa
 while it waits, nothing when no run waits). A daily retention window starting (its first invocation) makes a single
 try and no sleep: held, it completes having run nothing (``skipped: migration_lock`` on its audit row), since the next
 day's run covers the same windows; only an erasure, which nothing starts again, keeps waiting.
+
+**M3's hold** (7.533.00, TENETS.md D5): M3's ``run --hold`` ends with its freeze standing and the lock free. A try
+that takes the lock while that hold stands (shared/migration_freeze.py ``held_until``: the freeze row M3's, its hold's
+end ahead, at most four hours past the hold's start) frees it again and counts as held: the run waits as above, so an
+erasure waits at most the hold, then runs; a daily window starting skips the day.
 """
 from __future__ import annotations
 
@@ -27,7 +32,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from jobs.retention import registries
 from jobs.retention.exports import erasure_holder
 from jobs.retention.runs import WAITING_FOR_MIGRATION, walk_scope
-from shared import migration_lock
+from shared import migration_freeze, migration_lock
 from shared.logging import logger
 
 #: How long a run waits between two tries of a held lock.
@@ -66,22 +71,41 @@ HELD_AFTER_WAIT: Final = 'held_after_wait'
 LOCKED_OUT: Final = 'locked_out'
 
 
+def _take_once(table: Any, run: dict[str, Any], now: datetime, *, mark: bool, workspaces: Any) -> None:
+    """One try: the lock taken, then, M3's hold standing (read only now, the lock free), freed again and
+    ``MigrationLockHeld`` (a hold is no holder of the lock: nothing to mark wanted). A failed read of the row
+    frees the lock and raises (fails closed, never read as not held: the job fails, named, and an admin reruns it)."""
+    migration_lock.take(table, holder_id(run), now, mark=mark)
+    if workspaces is None:
+        return
+    try:
+        held = migration_freeze.held_until(workspaces, now) is not None
+    except Exception:
+        # a failed read takes nothing: the lock freed, best effort, and the read's own error raised
+        release(table, run)
+        raise
+    if held:
+        release(table, run)   # best effort: a lock left taken goes stale, never held through the whole hold
+        raise migration_lock.MigrationLockHeld
+
+
 def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
          sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = True,
-         now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str:
+         now: Callable[[], datetime] = lambda: datetime.now(UTC), workspaces: Any = None) -> str:
     """Take the lock for the run, waiting while another holder has it: ``HELD`` taken at once (or for a run that does
     not hold it), ``HELD_AFTER_WAIT`` taken after a wait with time left (the caller checks its job again first),
     ``HELD_LATE`` taken after a wait with too little of the invocation left, ``LOCKED_OUT`` when another holder still
     has it. At most ``tries`` tries (``MAX_TRIES``; a daily window starting asks one: it skips rather than waits). A
     refused try marks the lock as wanted (shared/migration_lock.py: a migration step yields to it before its next
     page) unless ``mark`` is False: a daily window starting, which skips the day rather than try again, so a step
-    yielding to it would stop for nothing. An AWS error raises (the run fails as for any other read)."""
+    yielding to it would stop for nothing. With ``workspaces`` (voc-workspaces), a lock taken while M3's hold stands
+    is freed and the try is refused (``_take_once``). An AWS error raises (the run fails as for any other read)."""
     if not holds(run):
         return HELD
     tries = max(1, min(tries, MAX_TRIES))
     for attempt in range(tries):
         try:
-            migration_lock.take(table, holder_id(run), now(), mark=mark)
+            _take_once(table, run, now(), mark=mark, workspaces=workspaces)
         except migration_lock.MigrationLockHeld:
             if attempt == tries - 1 or not time_left():
                 break

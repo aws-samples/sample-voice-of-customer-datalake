@@ -18,6 +18,138 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.533.00] - 2026-12-10
+
+3h-M3, the cut-over, slice M3-5: the hold, the design's step 6 (an operator's script; `run --apply` and `resume
+--apply` stay refused from the command line until M3-3b's verify and its read-back and M2's counters' rebuild land).
+The hold is a stopped run: `run --hold` ends after step 5's routes with the freeze and the mark standing, and `resume`
+takes step 7 in a new run, within `--hold-max`, or M4's rollback takes the way back. A stopped run frees the migration
+lock, so the erasure and the retention window now read the hold and wait while it stands (TENETS.md D5's row).
+
+### Added
+
+- **`scripts/workspaces/migrate_opening.py`, the opening's phases:** `held_opening_for(steps, hold_max_seconds=…)`
+  runs step 0 (default's listing key) and the routes, then the hold: it starts when it is recorded (`held_at`) and
+  ends `hold_max_seconds` later (`hold_until`; the decision of 2026-12-10: the run's freeze, drain and delta never
+  shorten the operator's check), both recorded on the freeze row the run holds after the hold is renewed
+  (`Store.record_hold`, one update conditional on the row's holder), and the run ends ready, `outcome: held`, the
+  hold's end in the answer. Stopped at `hold`, the freeze kept under the mark: the row gone or another's
+  (`freeze_foreign`), a hold the rule refuses (`hold_max_too_long`), the hold lost (`lock_lost`), not recorded
+  (`hold_not_recorded`). `resumed_opening_for(steps)` reads the listing key
+  again and runs step 7 alone (the routes ran in the held run; their record stands for the rollback and the
+  cleanup). `opening_for` runs both phases in one run, as before.
+- **Step 7's start on the freeze row:** after the last check and before `open_writes`, the hold renewed, the row the
+  run holds gets `opening_begun_at` (`Store.mark_opening_begun`, conditional on its holder; not written:
+  `opening_not_marked` at `opening-begun`, the saved links never dropped). From there step 7 is forward-only.
+- **`scripts/workspaces/migrate_cutover.py` `resume_step`:** a held run's step 7 in a new process, under its own hold
+  of the lock, the close's freeze holder the held run's. Refused, nothing written: no mark (`not_marked`), a mark
+  naming another workspace than the guard's default (`mark_not_default`), no freeze row (`not_frozen`) or another's
+  (`freeze_foreign`), a freeze no hold recorded (`not_held`: a run that stopped is not a held one), a hold's end with
+  no offset or malformed (`hold_unreadable`), a hold past its end (`hold_past_max`: the way back is M4's rollback);
+  each read again under the lock. A freeze whose step 7 began is taken whatever the hold's end (`opening_begun` in
+  the report), never stranded halfway. A dry run says `would_resume`, the hold's end and the freeze's holder. A
+  stopped resume reports what a stopped run does (`_opening_stop_fields`: the opening's reason and step, a lost
+  close's freeze state, an injected step's own reason).
+- **`--hold-max`** (precondition (d), decided 2026-12-09, from M1's 0 s sender windows: nothing resends
+  a refused write, so a hold is the operator's check, kept short): operator-set, `HOLD_MAX_DEFAULT_SECONDS` an hour,
+  at most `HOLD_MAX_CAP_SECONDS` four hours (`hold_max_valid`; `run --hold` refuses any other before any read,
+  `hold_max_too_long`). The command line takes `run --hold [--hold-max N]` and a `resume` step; their `--apply`
+  stays refused (`runs_after_m3_2`), and `resume`'s dry run reads.
+- The run's report and record keep a held opening (`opening_held`) and the hold's end (`hold_until`).
+- **The erasure and the retention window wait during M3's hold** (`lambda/shared/migration_freeze.py` `held_until`,
+  `lambda/jobs/retention/migration_hold.py`; decided 2026-12-09): a try that takes the migration lock reads
+  the freeze row (one strongly consistent GetItem, only then: the lock free) and, while the row is M3's and its
+  `hold_until`, capped at its `held_at` plus four hours, is ahead, frees the lock again and counts as held: an
+  erasure waits as for a held lock (never marking it wanted), a daily window starting skips the day. No freeze row,
+  another's, no hold's end or no `held_at`: nothing held. A failed read frees the lock (best effort) and raises its own
+  error (fails closed, never hangs: the job fails, named, and an admin reruns it; a window, the next day's run), as
+  the lock's own read does. The run and the
+  reader parse a hold's end with one function (`migration_freeze.aware_time`).
+- **voc-retention's migration policy** reads the freeze row's `holder`, `held_at` and `hold_until` beside its keys
+  (`lib/utils/workspace-resolution-grants.ts` `migrationHoldReadStatement`, LOCKSTEP with `HOLD_READ_ATTRIBUTES`),
+  in place of its keys alone; every other reader of the row keeps its keys only.
+
+### Changed
+
+- **Step 0's stops have their own step name** (7.525.00's carry, deferral (a)): `default_not_a_workspace` and
+  `default_name_unread` before any write stop at `listing-key`, no longer at `close`.
+- `docs/multi-workspace.md`'s step 6: the hold is a stopped run, the erasure's wait, step 7's start, `--hold-max`'s
+  rule as decided; step 5's gap names `resume`. TENETS.md's D5 row (its gaps, not the tenet's text): during M3's
+  hold an erasure waits at most `--hold-max` (four hours), then runs.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_hold.py` (new, 20): the hold's end and its cap; `resume` under its own hold for
+  the held run's freeze, its dry run taking nothing, each refusal and the checks read again under the lock; a
+  resumed step 7 that stops keeps the freeze; the hold recorded only while the row's holder is the run's (moto); the
+  command line's `--hold`, `--hold-max` and `resume`; a held run's report; the retention reader's holder prefix and
+  cap the run's.
+- `lambda/shared/test/test_migrate_hold_report.py` (new, 8): `main` refusing a hold over four hours before any read,
+  and `--hold-max` read only for `run --hold`; a held run through `run_step` keeping its end and the freeze; a naive
+  or malformed end refused; a resume whose step 7 began taken past the end; a resume whose close lost its answer
+  keeping the run's fields; step 7's mark and the hold through `store_for`'s wiring, each only for the row's
+  holder (moto).
+- `lambda/shared/test/test_migrate_opening_hold.py` (new, 12): a held opening routes, records the hold (its start
+  and end) and ends before step 7; a run longer than the hold still holds the whole `--hold-max` after its routes;
+  each stop at `hold` (not recorded, a route's stop first, the row gone or another's, a hold the rule refuses, the
+  hold lost); a resumed opening reads the key
+  again and runs step 7 alone; with no name it stops before any write; step 7's mark before `open_writes`, not
+  written stopping before it, a hold lost there stopping named.
+- `lambda/jobs/retention/test/test_migration_hold_m3.py` (new, 13): a run waits while M3's hold stands, leaving the
+  lock free; takes it once the hold has ended; unchanged with no freeze row; a row not M3's, or with no hold's end, or
+  a naive one, holds nothing; a hold past the cap holds to the cap only, the cap counted from `held_at` (a freeze
+  older than four hours still holds a hold recorded since); a run that already held the lock frees it;
+  a hold is never marked wanted; a failed read of the row, AWS's or any other fault, raises and takes nothing;
+  an erasure through the handler waits, deleting nothing.
+- `lambda/shared/test/test_migration_freeze_hold.py` (new, 4): the hold's read (strongly consistent, its projection,
+  LOCKSTEP with the grant), a failed read raising, no `held_at` or an end now holding nothing.
+- `lambda/shared/test/test_migrate_opening.py` (7.525.00's): step 0's two stops expect `listing-key`;
+  the opening's order and its renewals count step 7's mark (its fake store marks it); that item's verdicts are to
+  be recorded again by the evaluators on the changed file.
+- `lib/stacks/processing-stack-retention-mark.test.ts` (7.460.00's): the migration policy's freeze row read with the
+  hold's attributes; 7.460.00's verdict is to be recorded again by the evaluators. `lib/test-support/baseline.json`
+  regenerated: the templates' hashes only (the policy's statement, the Lambdas' code), every name unchanged.
+- Red with each of 40 cuts: each refusal of `resume` and its checks read again, the dry run, the freeze's holder, the
+  hold's rule and its row condition, the hold's end from when it is recorded, its record, its renewal and each stop,
+  step 7's mark, its renewal and its attribute through `store_for`, a begun step 7 past the end, the naive end, the
+  resume's stop fields, the held run's end in its report, `--hold-max` scoped to `run --hold`, step 0's step name; the
+  retention try's read, its lock freed on a hold and on any failed read, the handler's table, and the reader's holder,
+  cap, end, consistency and missing end; `opening_begun` in the run's record.
+
+### Corrected
+
+- **7.525.00's tenet check** (deferral (b) of its carry; its released section unchanged): read with VoC's own tenet
+  ids, its Trust bullet is D5 and D8 kept (the opening opens default only after every route, the counters and the
+  last check, in the run's hold, under a mark naming default; a refused last check keeps the saved links for the
+  rollback; an agent whose owner left is never turned on, D8) and D4 (a lost close reported as found); its Scale
+  bullet is product tenet 7 (one GetItem per copied agent and the turn-on a two-entry transaction, once per
+  migration); its One suite bullet names no VoC tenet (6: each stop named for the operator; 1-5 untouched).
+
+### Named, not fixed
+
+- **Before M3's first real run** (the decision of 2026-12-10, the next slice after the alarm): while M3's freeze row
+  stands, the erasure by email also reaches default's saved `MIGRATION#docshare#{id}` rows (step 5's review-links
+  route), removing the person's address from them with its contentless tombstone, as it does for the live review
+  links. Until then a hold past its cap lets an erasure run without reaching those rows (TENETS.md's D5 row; the
+  runbook: resume or roll back before the hold's end), and M4's rollback re-checks the erasure tombstones so it never
+  writes an erased address back into a link row (M4's own follow-up).
+
+### Tenet check
+
+- **Data lake tenets:** D5 kept, and written down: an erasure that finds the lock free during M3's hold waits at
+  most that hold (four hours at the longest), then runs, well inside the legal deadline; before this an erasure
+  could run during a hold, which a stopped run would have left open. D8 kept: the hold writes only the hold's end and
+  step 7's start on M3's own freeze row; a resume starts only within the hold (or after a begun step 7), under
+  its own live hold of the lock and a mark naming the guard's default, and erasures wait for it while it runs;
+  voc-retention's new read is one key's three attributes, no write. D4: the run's record keeps the hold, its end
+  and a begun step 7. D1-D3, D6, D7 untouched.
+- **Product tenets:** 7 (fully serverless, cost-optimised): the hold is a stopped run, no process waits for hours,
+  and the erasure's wait is the existing one (its sleeps within an invocation, its hand-overs). 6: each refusal and
+  stop is named for the operator. 1-5 untouched.
+- **What it is not:** the alarm at the hold's end (one EventBridge Scheduler entry a hold, deleted by `resume` and
+  the rollback: the next slice); M4's rollback; `run --apply` (refused until M3-3b's verify and its read-back,
+  M2's counters' rebuild, and the route split if the owner chooses it).
+
 ## [7.532.00] - 2026-12-10
 
 3h-M3, M3-3b's delta-gone step, the follow-up from the reviews of 7.521.00

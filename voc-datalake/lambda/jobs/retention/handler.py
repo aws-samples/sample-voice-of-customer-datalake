@@ -1483,7 +1483,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         starting_window = mode == MODE_RETENTION and state['generation'] == 0
         held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
                                    tries=1 if starting_window else migration_hold.MAX_TRIES,
-                                   mark=not starting_window)
+                                   mark=not starting_window, workspaces=tables.get(members.STORE_MEMBERS))
         if held == migration_hold.LOCKED_OUT and starting_window:
             # A daily window that cannot take it at its start is skipped at once, never queued nor slept on: the next
             # day's run covers the same windows, and a chain of waiting windows would bill its sleep and repeat their

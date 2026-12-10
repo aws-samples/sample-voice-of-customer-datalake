@@ -173,7 +173,7 @@ import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
 import {
-  MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationFreezeReadStatement,
+  MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement,
   WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement, workspaceStatusReadStatement,
 } from '../utils/workspace-resolution-grants';
 
@@ -747,7 +747,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // past its size margin (the reads policy is at its quota).
   const migration = new iam.ManagedPolicy(worker, 'RetentionMigrationPolicy', {
     description: 'The retention worker\'s reads of the migration into default: the default slug\'s guard, its '
-      + 'workspace id only, and M3\'s mark, where the deployment moved only, and the freeze row, its keys only; '
+      + 'workspace id only, and M3\'s mark, where the deployment moved only, and the freeze row, its keys and M3\'s '
+      + 'hold only; '
       + 'and of a workspace\'s status',
     roles: [role],
     statements: [
@@ -755,7 +756,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       // 7.460.00: and past the mark, once M3's mark names that workspace (one key, three attributes), only while the
       // freeze row stands (its keys only): from the mark to the opening of writes.
       workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]),
-      migrationFreezeReadStatement(workspacesTable),
+      // 7.533.00: and M3's hold on that row (its holder, held_at, hold_until): a run of the deployment's scope
+      // waits while it stands (lambda/jobs/retention/migration_hold.py, TENETS.md D5).
+      migrationHoldReadStatement(workspacesTable),
       workspaceStatusReadStatement(workspacesTable),
       // 7.506.00: and a workspace's own erasure's Query of its board listing, keys alone (retention-board-grants.ts).
       workspaceBoardListingStatement(featureRequestsTable),
