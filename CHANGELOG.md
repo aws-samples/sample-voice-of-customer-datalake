@@ -18,6 +18,31 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.545.00] - 2026-12-10
+
+3h-M4, the rollback's follow-up (7.537.00's carry). A report and a docstring; nothing it does changes.
+
+### Fixed
+
+- **scripts/workspaces/migration_unroute.py `unroute`:** a stopped undo reports the routes its own pass finished,
+  and no others. Before, a stop in the writes also listed the later routes with the check pass's counts, as if they
+  had been written. With `checked` false it names the routes the writes finished, with their counts. With `checked`
+  true it names the routes the check pass finished (nothing written).
+- **scripts/workspaces/migration_routes.py's docstring** (the serving record) now says how the rollback reads it:
+  every page's digests, whatever the closing record says. Before, it said "the pages a done closing record names",
+  which 7.537.00's fix changed.
+
+### Tests
+
+- `shared/test/test_migration_routes_unroute_report.py` (new, 2; on test_migration_routes_unroute.py's world, which
+  stays as it is, so no registered digest moves):
+  - a stop in the writes reports only the three routes they wrote, each `unrouted`; red with the fix taken out;
+  - a stop in the checks reports the routes it checked, each `would_unroute`.
+
+**What it is not:** no change to what the undo writes.
+
+Tenets touched: D4 (TENETS.md: the report says what was done).
+
 ## [7.544.00] - 2026-12-10
 
 7.538.00's follow-ups from its carry.

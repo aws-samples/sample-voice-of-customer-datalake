@@ -155560,6 +155560,50 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.545.00",
+      "aliases": [
+        "7.545.0"
+      ],
+      "title": "3h-M4, the rollback's follow-up (7.537.00's carry).",
+      "source": {
+        "changelog": "7.545.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute_report.py::test_a_stop_in_the_writes_reports_only_the_routes_it_wrote",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aeacc9493ee8706d1a70101b0874a26e4d1fe0b35edf60187dee3e8895290ae9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_unroute_report.py::test_a_stop_in_the_checks_reports_the_routes_it_checked_as_checks",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aeacc9493ee8706d1a70101b0874a26e4d1fe0b35edf60187dee3e8895290ae9",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M4's rollback undo is an operator's command (scripts/workspaces/migration_unroute.py, through migrate_rollback.py), refused with --apply until M3-3b's comparison lands; this changes only what its report names after a stop and a docstring. No page, route or user flow reaches it.",
+        "proposed_by": "voc-mp-j/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -8,8 +8,10 @@ under its lock and freeze, after the mark, once it lands; this module holds the 
   ones that send a request to default and decide what it may do, never one a read rewrites, such as a token's
   ``last_used_at``, since reads go on during the hold), one record a page in default's control partition
   (``WS#{d}`` / ``MIGRATION#serving#{route}#{page}``), and a closing record (``…#end``: the pages and ``done``), put
-  not done when a walk starts and done when it ends. The hold's rollback compares the serving rows against the pages
-  a done closing record names, and the cleanup never deletes one while it serves. Digests only: no secret, no
+  not done when a walk starts and done when it ends. M4's rollback (scripts/workspaces/migration_unroute.py
+  ``recorded_digests``) checks each row naming default against every page's digests, whatever the closing record
+  says (a page's record is put even when the page stops, so a route stopped partway is undone as far as it went),
+  and the cleanup never deletes one while it serves. Digests only: no secret, no
   address, no key of a row is kept in it. A page holds a fixed number of rows (``page_rows``) of a partition no write
   changes under the freeze, so a rerun pages it alike.
 - **A route stops by name** (``RouteStopped``, its report ``stopped`` with its ``reason``): the run's guard (the lock

@@ -340,9 +340,12 @@ def unroute(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[
             max_pages: int = routes.MAX_PAGES) -> dict[str, Any]:
     """Step 5's routes undone (the module docstring): every route checked (nothing written), then, with ``apply``,
     every route undone in ``UNDONE``'s order. Ready, each route's counts by name; else stopped at the first route that
-    stopped (``stopped_at``), its reason and the checks' or writes' counts."""
+    stopped (``stopped_at``), its reason, and the counts of the routes its pass finished before it (``checked``: the
+    check pass, nothing written; else the writes', the routes it wrote): never a check's counts for a route the
+    writes did not reach."""
     done: dict[str, Any] = {}
     for applying in ((False, True) if apply else (False,)):
+        done = {}   # each pass reports its own routes only
         walk = Walk(store, ws, key, applying, guard, max_pages)
         for route in UNDONE:
             report = unroute_one(walk, route)
