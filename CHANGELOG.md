@@ -18,6 +18,124 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.541.00] - 2026-12-10
+
+3h-M3, slice M3-3b part 3b-5: **M3's delta for the review links** (`docshares`). A review link deleted
+with its project since M2, or expired, is taken out of default. A link row whose project's delete is under way stops
+M3 by name, and one no route deletes stops M3.
+
+The rule rests on one reading, confirmed (decided 2026-12-10): a link gone before its `ttl` stops M3 only for a
+live project. A deleted project's link gone before its `ttl` is deleted with its tombstone, as for a tombstoned
+project; stopping there would hold M3 for good, since a finished delete is never reopened.
+
+### Changed
+
+- At the carry: the delta-gone walk's no-ttl gate uses the same numbers-only rule (`_has_ttl`, shared with
+  `_ttl_passed`), so an import run's copy whose `ttl` is a string or a bool counts as no ttl and stops M3, never
+  taken for an expiry and deleted untombstoned. Test: `test_migrate_copy_delta_gone.py`
+  `test_an_import_run_whose_ttl_is_no_number_is_no_expiry_and_stops` (red with the old truthiness test).
+- `scripts/workspaces/migrate_copy.py`, the delta-gone step:
+  - **`docshares` is applied** (`GONE_APPLIED`). For each copy whose source is gone, `_docshare_gone` judges by its
+    project's state in the deployment, its `META` read strongly consistent (`_project_state`):
+    - **A finished delete** (`status: deleted`): the link's copy is deleted with its contentless tombstone (call 7),
+      whether or not it was past its `ttl`. So is the registry row's copy, once its link's source is gone too.
+    - **Any other project, a link past its copy's `ttl`:** an expiry. The copy goes, with no tombstone. A link's
+      `META` carries a `ttl` 30 days past its expiry.
+    - **A delete under way** (`deleting`, or a deletion mark, not yet `deleted`): M3 stops by name
+      (`delta_project_deleting`, counted `docshares#project_deleting`). Resume the delete in the deployment, then
+      rerun (call 2).
+    - **Anything else:** M3 stops (`delta_source_gone`, counted `docshares#not_a_route`). That covers a live
+      project, a project with no `META`, and a registry row whose link stands. No route deletes these: a revoke
+      marks the link and deletes only its series' pointer.
+  - **The registry row goes after its link** (`_link_first`), as the deployment's delete orders them: a page that
+    meets a gone registry row first deletes the link's copy before it, with its tombstone. The registry row is how
+    default's hard delete finds a link. That link copy must be the migration's copy of the link and name the registry
+    row's project, else the family stops (`family_differs`).
+  - **The apply judges each link row again before its delete:** one that no longer qualifies stops the apply by its
+    reason, its family named (`NotARoute`). The copy is kept.
+  - The judging walk now reads the run's time, for the link's `ttl`.
+  - **`_ttl_passed` takes only a number as a `ttl`** (an `int` or a `Decimal`, not a bool). DynamoDB's sweep ignores
+    any other value, so a string such as `'0'` is never taken for passed. This holds for `import_runs` too.
+- `NOT_A_ROUTE` (`#not_a_route`) is the count of a gone row no route deletes as it stands. `PROJECT_DELETING`
+  (`#project_deleting`) is a row of a project whose delete is under way, and its stop is `delta_project_deleting`.
+  `projects` will use both (calls 2 and 4).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_docshares.py` (new). Its worlds' copies are M2's own, from the
+  `docshares` copy step. It checks:
+  - a deleted project's link and registry row go, each with its tombstone, before and past the link's `ttl`;
+  - an expired link of a live project goes with no tombstone, its registry row kept;
+  - a link gone before its `ttl` stops M3: by name for a delete under way, `delta_source_gone` for a live project
+    or none;
+  - a gone registry row stops M3 while its link stands or its project is live;
+  - a registry row met first takes its link's copy first, before and past the `ttl`;
+  - a row at the link's key that is not its copy, or names another project, stops the family;
+  - the apply's second judgement stops it;
+  - the rule on its own, its stub answering every key.
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`:
+  - **Two accepted tests whose expectations move with this release:**
+    - `test_nothing_expires_while_any_gone_source_stops_m3`'s review-link case: a gone link with no project is now
+      refused `delta_source_gone`, not `delta_not_built`. The case's id holds its expected reason, so its id changes.
+    - `test_the_policy_places_the_expiring_and_the_kept_runs_families`: `GONE_APPLIED` gains `docshares`.
+  - **New cases:** `test_a_ttl_that_is_no_epoch_is_never_taken_for_passed` gains a string number and a bool.
+- **Red first:** the new and changed tests fail on `migrate_copy.py` as it was before this release.
+- **Breaks:** each of ten breaks of the rule is red at its own test:
+  - the registry row not after its link;
+  - no second judgement;
+  - a delete under way taken for a finished one;
+  - a delete under way not named;
+  - the registry row without its link's source read;
+  - no expiry by `ttl`;
+  - an expired link given a tombstone;
+  - a deleted project's link past its `ttl` taken for an expiry;
+  - the link copy's project unchecked;
+  - a `ttl` that is no number taken for one.
+- Every migration test passes.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`:
+  - **7.541.00 is seeded** with twelve tests: one entry per test function of the new file, plus the moved and new
+    cases above. An e2e `no-user-flow` exemption is proposed: an operator's migration step, so no page, route or API
+    answer changes.
+  - **The 49 accepted entries of `test_migrate_copy_delta_gone.py` move.** The registry's digests are per file, so
+    the file's changed tests move them all, and an evaluator records them again.
+  - **One of the 49 cannot be recorded under its old name.** 7.523.00's `[voc-projects-key0-delta_not_built]` case
+    now runs as `[voc-projects-key0-delta_source_gone]`. Its retirement is proposed
+    (`docs/test-verdicts/7.523.00/retire-1b80a20c68c5.md`, for another session to review). The new id is registered
+    under 7.541.00, and under 7.523.00 once the retirement is agreed (the registry never replaces an accepted entry).
+- `docs/multi-workspace.md`: 7.541.00's row.
+
+### Tenet check
+
+- **Data first (tenet 1), D2 and D5:** a review link is an artifact a person made, which D2 keeps. D5 lets its project's
+  delete really delete it. So default's copy goes only as the deployment's link went: with its project's finished
+  delete, or by its expiry. A loss before the link's `ttl` that no finished delete explains stops M3 by name, and so
+  does a delete under way. The registry row default's hard delete reads is never removed before its link.
+- **D5's gap row** (TENETS.md: `DOCSHARE_IDS` keeps each link's raw id after the link expires on a live project) now
+  holds in default as in the deployment: an expired link's registry row is kept, as the deployment keeps it.
+- **D1:** a copy is removed only while it is the migration's own (`migrated_at`, `migrated_from`, and for a registry
+  row's link its project).
+- **D4:** each deleted copy has its contentless tombstone (a keyed digest, never the link id, which is the link's
+  secret), a deleted project's link past its `ttl` too. An expiry has none, as for the other families that expire.
+  The run's record names what it did by family.
+- **D8:** the step reads the deployment's project `META` and link rows, which M3's operator role already reads.
+- **Tenet 6 (fail-closed):** a delete under way, no `META`, no project named, an odd `ttl` or a foreign row at the
+  link's key each stop by name.
+- **Tenet 7 (cost) and Scale:** per gone link row, in the judging walk one strongly consistent read of its project's
+  `META` (a registry row also one of its link's source). The apply makes those reads again, and a registry row also
+  reads its link's copy in default. Nothing is read for a link whose source stands. No route, no hot key.
+- **Tenets 2 to 5, D3, D6 and D7:** untouched.
+- **TENETS.md:** no line in this release. Call 6's D5 gap line (a deleted project's participant links stay in
+  default, as in the deployment) lands with `projects`.
+- **What it is not:**
+  - No change to a link's copy or to M3-4's routing, which counts an expired link `missing`.
+  - The projects' own rows are the next items: call 4's order, calls 2 and 3, and the registry's `deleted_at` (call 1).
+  - One finding for `projects`: a revoke since M2 deletes the series' `SHARE` pointer of a live project, a
+    `projects` row. As call 4 reads, every such revoke would stop M3, and no operator can undo a revoke. That item
+    deletes a gone pointer whose link's copy is revoked or replaced.
+
 ## [7.540.00] - 2026-12-10
 
 3h-M3, the hold's follow-ups (the review of 7.533.00 and 7.534.00 at their carry), and one line for M3-2's route split.

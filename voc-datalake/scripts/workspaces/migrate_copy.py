@@ -159,11 +159,12 @@ from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, 
 from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.project_keys import project_pk
-from shared.project_writes import is_project_tombstone, project_meta_key
+from shared.project_writes import PROJECT_DELETED_STATUS, is_project_tombstone, project_meta_key
 from shared.prototype_pins import PIN_FORM_SK_PREFIX, is_pin_form_id, pins_pk
 from shared.radar_exa_key import validate_exa_key
 from shared.retention import FEEDBACK_SK_PREFIX, migration_copy_key, uri_key
 from shared.retention_defaults import WINDOW_FIELDS
+from shared.review_share_audience import SHARE_PK_PREFIX, SHARE_SK
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
 from shared.workspace import stored_role
@@ -588,12 +589,16 @@ def _held_for_a_page(store: Store, holder: str, work: Callable[[], Any], state: 
 def _apply_stop(stopped: Exception) -> dict[str, Any]:
     """The delta-gone apply's stop as its report names it: a gone pin form's pins copied since the walk judged it
     (``delta_gone_pins_kept``), a gone library item's passage standing in the deployment (``delta_gone_chunks_kept``),
+    a gone row no route deletes as it stands now, or of a project whose delete is under way (``delta_source_gone``,
+    ``delta_project_deleting``, its family named: ``NotARoute``),
     an item's passages past the step's page cap, nothing of the item deleted yet (``page_cap``), or an object copy's
     delete refused or found changed (by the object engine's names)."""
     if isinstance(stopped, PinsKept):
         return {'reason': DELTA_GONE_PINS_KEPT}
     if isinstance(stopped, ChunksKept):
         return {'reason': DELTA_GONE_CHUNKS_KEPT}
+    if isinstance(stopped, NotARoute):
+        return {'reason': stopped.reason, 'family': stopped.family}
     if isinstance(stopped, m1.PageCapReached):
         return {'reason': PAGE_CAP}
     return _object_stop(stopped)
@@ -3299,8 +3304,24 @@ GONE_EXPIRE: Final = 'expire'
 #: one stamped as another project's, or with none, kept as the deployment keeps it. The count is a changed
 #: row: the copy step's delta puts it again. The library's other rows (``META``) no route deletes, so one gone
 #: (or a persona row whose id is not shaped like one) stops M3 (counted ``company_personas#not_a_persona``).
+#: The review links' family (migration_links.py ``FAMILY``).
+DOCSHARES: Final = link_rules.FAMILY
+#: ``docshares``. Only a project's delete removes a link's row (``delete_deployment_link``: the
+#: link's row, its series' pointer, then its registry row last; a revoke marks the link and deletes only the pointer),
+#: and only it removes a registry row (``DOCSHARE_IDS`` / ``{id}``, which has no ``ttl``); a link's ``META``
+#: (``DOCSHARE#{id}``) also goes by its ``ttl``, 30 days past its expiry (shared/document_share.py). So, its source
+#: gone (``_docshare_gone``): a link or registry row of a project whose delete has finished (its ``META`` in the
+#: deployment ``status: deleted``) is deleted with its tombstone, a registry row only once its link's source is gone
+#: too; a link of any other project gone past its copy's ``ttl`` is an expiry, its copy gone with no tombstone; one of
+#: a project whose delete is under way (``deleting``) stops M3 by name (``delta_project_deleting``, counted
+#: ``docshares#project_deleting``: resume the delete in the deployment, then a rerun); any other stops M3, counted
+#: ``docshares#not_a_route`` (``delta_source_gone``): no route deletes it for a live project, or one with no
+#: ``META``. A registry row's copy goes after its link's (``_link_first``), as the deployment's delete orders them:
+#: it is how default's hard delete finds the link. M2 copies no link of a deleted project (migration_links.py
+#: ``deleted_project_link``), and M3-4's routing counts an expired link ``missing``.
 GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
-                                 'participant_asks', 'feedback_forms', 'library', PERSONA_LIBRARY})
+                                 'participant_asks', 'feedback_forms', 'library', PERSONA_LIBRARY,
+                                 DOCSHARES})
 #: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
 #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
 EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
@@ -3321,6 +3342,15 @@ DELTA_GONE_CHUNKS_KEPT: Final = 'delta_gone_chunks_kept'
 #: for a kept family. A gone ``META`` comes back by shared/company_personas.py ``ensure_company_personas_meta``
 #: (idempotent) in the deployment, then a rerun.
 NOT_A_PERSONA: Final = '#not_a_persona'
+#: A gone row of a family whose rows only some routes delete, gone where no route deletes it as it stands now (for
+#: ``docshares``, a link or registry row of a live project or one with no ``META``), counted
+#: ``{family}#not_a_route``: M3 stops (``delta_source_gone``), as for a kept family.
+NOT_A_ROUTE: Final = '#not_a_route'
+#: A gone row of a project whose delete is under way in the deployment (its ``META`` fenced, not yet the
+#: ``deleted`` tombstone: a delete cut short), counted ``{family}#project_deleting``: M3 stops by name, so the operator
+#: resumes the delete there, then reruns.
+PROJECT_DELETING: Final = '#project_deleting'
+DELTA_PROJECT_DELETING: Final = 'delta_project_deleting'
 #: The contentless record of each object copy the delta deletes (``_library_item_first``), beside the tombstones in
 #: default's control partition (``WS#{d}`` / ``MIGRATION#object_deleted#{family}#{keyed digest of the copy's key}``):
 #: ``pending``, then ``deleted``. Apart from the tombstones, which a completed apply confirms: a pending one here is
@@ -3341,8 +3371,20 @@ class PinsKept(Exception):
     (``delta_gone_pins_kept``) before its copy is deleted."""
 
 
+class NotARoute(Exception):
+    """In the apply, a gone row no route deletes as it stands now, judged again before its delete: the apply stops
+    by ``reason`` (``delta_source_gone``, or ``delta_project_deleting`` for a delete under way), ``family`` named, the
+    copy kept."""
+
+    def __init__(self, family: str, reason: str) -> None:
+        super().__init__(family, reason)
+        self.family = family
+        self.reason = reason
+
+
 #: What stops the delta-gone apply's page by name (``_apply_stop``).
-_APPLY_STOPS: Final = (PinsKept, ChunksKept, objects.ObjectRefused, objects.ObjectChanged, m1.PageCapReached)
+_APPLY_STOPS: Final = (PinsKept, ChunksKept, NotARoute, objects.ObjectRefused, objects.ObjectChanged,
+                       m1.PageCapReached)
 #: The apply's own walk (checkpoints ``MIGRATION#{table}#delta-gone-apply#delta#{pass}``), after the judging walk ended
 #: with nothing that stops M3.
 DELTA_GONE_APPLY: Final = 'delta-gone-apply'
@@ -3418,12 +3460,14 @@ def gone_family(table: str, copy: Mapping[str, Any]) -> str | None:
 
 
 def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], gone: dict[str, int], *,
-                 ws: str) -> int:
+                 ws: str, at: str) -> int:
     """Each of a page's copies whose source is no longer in the deployment, counted by family into ``gone`` (a gone
     pin form whose pins hold rows, in default ``ws`` or in the deployment, as ``feedback_forms#pins_kept``,
     ``_pins_kept``; a gone
     library item whose passages stand as ``library#chunks_kept``; a gone persona library row that is not a
-    persona's as ``company_personas#not_a_persona``); the copies read."""
+    persona's as ``company_personas#not_a_persona``; a gone review link or registry row no route deletes as it
+    stands at ``at``, the run's time, as ``docshares#not_a_route``, or of a project whose delete is under way as
+    ``docshares#project_deleting``: ``_docshare_gone``); the copies read."""
     read = 0
     for copy in items:
         family = gone_family(table, copy)
@@ -3431,15 +3475,62 @@ def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], g
             continue
         read += 1
         if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
-            counted = f'{family}{NO_TTL}' if family in EXPIRES_BY_TTL and not copy.get('ttl') else family
+            counted = f'{family}{NO_TTL}' if family in EXPIRES_BY_TTL and not _has_ttl(copy) else family
             if family == 'feedback_forms' and _pins_kept(store, ws, table, copy[copier.MIGRATED_FROM]):
                 counted = f'{family}{PINS_KEPT}'
             if family == 'library' and _chunks_kept(store, table, copy[copier.MIGRATED_FROM]):
                 counted = f'{family}{CHUNKS_KEPT}'
             if family == PERSONA_LIBRARY and _library_persona(copy[copier.MIGRATED_FROM]) is None:
                 counted = f'{family}{NOT_A_PERSONA}'
+            if family == DOCSHARES and (stop := _docshare_gone(store, copy, at)) in (NOT_A_ROUTE, PROJECT_DELETING):
+                counted = f'{family}{stop}'
             gone[counted] = gone.get(counted, 0) + 1
     return read
+
+
+def _docshare_gone(store: Store, copy: Mapping[str, Any], at: str) -> str:
+    """What a gone ``docshares`` copy gets (``DOCSHARES``' rule above), its source gone, by its project's state
+    (``_project_state``): ``DELETED`` for a link, or a registry row whose link's source is gone too (read strongly
+    consistent), of a project whose delete has finished; ``EXPIRED`` for a link of any other project whose copy's
+    ``ttl`` has passed by ``at``; ``PROJECT_DELETING`` for a row of a project whose delete is under way; else
+    ``NOT_A_ROUTE``."""
+    source = copy[copier.MIGRATED_FROM]
+    pk, sk = str(source.get('pk') or ''), str(source.get('sk') or '')
+    if pk == link_rules.LINK_REGISTRY_PK:
+        state = _project_state(store, copy)
+        link = {'pk': f'{SHARE_PK_PREFIX}{sk}', 'sk': SHARE_SK}
+        if state == PROJECT_DELETED_STATUS and not store.source_exists(PROJECTS_TABLE, link):
+            return DELETED
+    elif pk.startswith(SHARE_PK_PREFIX) and sk == SHARE_SK:
+        state = _project_state(store, copy)
+        if state == PROJECT_DELETED_STATUS:
+            return DELETED
+        if _ttl_passed(copy, at):
+            return EXPIRED
+    else:  # M2 copies no other row of the family (migration_links.py ``check_row``)
+        state = None
+    return PROJECT_DELETING if state == PROJECT_DELETING_STATE else NOT_A_ROUTE
+
+
+#: ``_project_state``'s answer for a project whose delete is under way: its ``META`` fenced (a deletion mark or the
+#: ``deleting`` status, shared/project_writes.py ``is_project_tombstone``), not yet the ``deleted`` tombstone.
+PROJECT_DELETING_STATE: Final = 'deleting'
+
+
+def _project_state(store: Store, copy: Mapping[str, Any]) -> str | None:
+    """The deployment's state of the project ``copy`` names (``project_id``), its ``META`` read strongly
+    consistent: ``PROJECT_DELETED_STATUS`` once its delete has finished (``status: deleted``, the tombstone the delete
+    keeps); ``PROJECT_DELETING_STATE`` while it is under way (``is_project_tombstone``, not yet ``deleted``); None for a
+    live project, no ``META`` or no project named."""
+    project = copy.get('project_id')
+    if not isinstance(project, str) or not project:
+        return None
+    meta = store.read_source(PROJECTS_TABLE, project_meta_key(project, workspace=None))  # deployment: the source's
+    if meta is None:
+        return None
+    if meta.get('status') == PROJECT_DELETED_STATUS:
+        return PROJECT_DELETED_STATUS
+    return PROJECT_DELETING_STATE if is_project_tombstone(dict(meta)) else None
 
 
 def _library_persona(source: Mapping[str, Any]) -> str | None:
@@ -3488,16 +3579,17 @@ def _chunks_kept(store: Store, table: str, source: Mapping[str, Any]) -> bool:
 
 def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
     """The step's refusal for what it found (empty: none, or only families whose apply is built), by its first cause:
-    an unplaced family, then a kept family's gone sources (a persona library row that is not a persona's
-    among them), then a gone pin form whose pins hold rows (in default or the deployment), then a
-    gone library item whose passages stand in the deployment, then a family whose apply is not built yet. ``gone``
+    an unplaced family, then a kept family's gone sources (a persona library row that is not a persona's and a
+    review link's row no route deletes among them), then a row of a project whose delete is under way, then a gone
+    pin form whose pins hold rows (in default or the deployment), then a gone library item whose passages stand in
+    the deployment, then a family whose apply is not built yet. ``gone``
     counts every family found, by family, no key, so one walk under the freeze shows them all."""
     # Unplaced on purpose (GONE_UNPLACED) or by none: a family a copy step gained since, not in either list.
     unplaced = {family: count for family, count in gone.items()
-                if not family.endswith((NO_TTL, PINS_KEPT, CHUNKS_KEPT, NOT_A_PERSONA))
+                if not family.endswith((NO_TTL, PINS_KEPT, CHUNKS_KEPT, NOT_A_PERSONA, NOT_A_ROUTE, PROJECT_DELETING))
                 and (family in GONE_UNPLACED or family not in GONE_POLICY)}
     kept = {family: count for family, count in gone.items()
-            if GONE_POLICY.get(family) == GONE_STOP or family.endswith((NO_TTL, NOT_A_PERSONA))}
+            if GONE_POLICY.get(family) == GONE_STOP or family.endswith((NO_TTL, NOT_A_PERSONA, NOT_A_ROUTE))}
     not_built = {family: count for family, count in gone.items()
                  if GONE_POLICY.get(family) in (GONE_DELETE, GONE_EXPIRE) and family not in GONE_APPLIED}
     found = dict(sorted(gone.items()))
@@ -3505,6 +3597,8 @@ def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
         return {'reason': DELTA_GONE_UNPLACED, 'gone': found}
     if kept:
         return {'reason': DELTA_SOURCE_GONE, 'gone': found}
+    if any(family.endswith(PROJECT_DELETING) for family in gone):
+        return {'reason': DELTA_PROJECT_DELETING, 'gone': found}
     if any(family.endswith(PINS_KEPT) for family in gone):
         return {'reason': DELTA_GONE_PINS_KEPT, 'gone': found}
     if any(family.endswith(CHUNKS_KEPT) for family in gone):
@@ -3592,7 +3686,7 @@ def _walk_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[st
 
     def judge(table: str, cursor: Any, state: dict[str, Any], key: Mapping[str, str]) -> Any:
         items, after = store.scan_default(table, ws, cursor)
-        state['read'] += gone_on_page(store, table, items, state['gone'], ws=ws)
+        state['read'] += gone_on_page(store, table, items, state['gone'], ws=ws, at=now().isoformat())
         _checkpointed(store, key, now, after, after is None, gone=dict(state['gone']), read=state['read'])
         return after
 
@@ -3700,13 +3794,17 @@ def _with_detail_first(store: Store, ws: str, table: str, copy: Mapping[str, Any
     return key['pk'], key['sk']
 
 
+def _has_ttl(item: Mapping[str, Any]) -> bool:
+    """Whether ``item`` holds a ``ttl`` DynamoDB's sweep acts on: a number of epoch seconds. A string or a bool is
+    none (the sweep ignores it), so a copy holding one is never taken for an expiry."""
+    ttl = item.get('ttl')
+    return isinstance(ttl, (int, Decimal)) and not isinstance(ttl, bool)
+
+
 def _ttl_passed(item: Mapping[str, Any], at: str) -> bool:
-    """Whether ``item``'s ``ttl`` (epoch seconds) is at or before ``at`` (an ISO time): DynamoDB's sweep will remove it,
-    and readers already take it for gone. No ttl: never."""
-    try:
-        return int(item['ttl']) <= datetime.fromisoformat(at).timestamp()
-    except (KeyError, TypeError, ValueError):  # no ttl, or one that is no epoch: never taken for passed
-        return False
+    """Whether ``item``'s ``ttl`` (epoch seconds, a number) is at or before ``at`` (an ISO time): DynamoDB's sweep
+    will remove it, and readers already take it for gone. No ttl, or one that is no number (``_has_ttl``): never."""
+    return _has_ttl(item) and item['ttl'] <= datetime.fromisoformat(at).timestamp()
 
 
 def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[str, Any]], counts: dict[str, int],
@@ -3716,8 +3814,10 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
     only while it is the migration's copy read (``delete_copy``; one gone already, its own ttl's sweep, counts as
     deleted; one still there and changed is copier.FamilyDiffers, its pending tombstone removed first); the tombstone
     confirmed; counted ``{family}#{deleted|expired}`` and noted at once (``noted``: the checkpoint); then for a listing
-    family its listing row dropped once the partition it lists is empty in default (``_drop_listing``)."""
-    # an import run's detail its summary took on this page, and a library item's passages its row took
+    family its listing row dropped once the partition it lists is empty in default (``_drop_listing``). A review
+    link's row is judged again first, and a registry row's link copy goes before it (``_link_first``)."""
+    # an import run's detail its summary took on this page, a library item's passages its row took, and a link's copy
+    # its registry row took
     taken: set[tuple[str, str]] = set()
     waiting = 0
     for copy in items:
@@ -3732,6 +3832,10 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
             taken |= _library_item_first(store, ws, table, copy, counts, (held, noted, run))
         if family == PERSONA_LIBRARY:  # its avatars' copies first
             _persona_avatar_first(store, ws, table, copy, counts, (held, noted, run))
+        expiry = None
+        if family == DOCSHARES:  # a registry row's link first; each judged again as it stands now
+            expiry, link = _link_first(store, ws, table, copy, counts, (held, noted, run))
+            taken |= link
         detail = _with_detail_first(store, ws, table, copy, run[2]) if family == 'import_runs' else True
         if detail is False:
             waiting += 1  # counted with the page's end, so a redone page never counts it twice
@@ -3740,7 +3844,7 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
             taken.add(detail)
             counts[f'{family}#{EXPIRED}'] = counts.get(f'{family}#{EXPIRED}', 0) + 1
             noted()  # at once: a stop before the summary's delete keeps the detail's count
-        expired = GONE_POLICY[family] == GONE_EXPIRE
+        expired = GONE_POLICY[family] == GONE_EXPIRE if expiry is None else expiry
         _delete_gone_copy(store, ws, table, family, copy, run, expired=expired)
         outcome = f"{family}#{EXPIRED if expired else DELETED}"
         counts[outcome] = counts.get(outcome, 0) + 1
@@ -3769,6 +3873,36 @@ def _delete_gone_copy(store: Store, ws: str, table: str, family: str, copy: Mapp
         raise copier.FamilyDiffers(family)  # still there, and no longer the copy read
     if tombstone is not None:
         store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
+
+
+def _link_first(store: Store, ws: str, table: str, copy: Mapping[str, Any], counts: dict[str, int],
+                hold: tuple[Callable[[], None], Callable[[], None], tuple[str, str, str, bytes]]
+                ) -> tuple[bool, set[tuple[str, str]]]:
+    """Before a gone ``docshares`` copy goes: judged again as it stands now (``_docshare_gone``; a stop: NotARoute,
+    nothing deleted); for a registry row (its project's delete finished), its link's copy in default first, when
+    there (the migration's copy of the link's source naming the registry row's project, else FamilyDiffers),
+    deleted with its tombstone, counted and noted at once, so default's hard delete, which finds a link through its
+    registry row, never loses one. Whether ``copy`` expires, and the link's copy it deleted, for the page to skip."""
+    held, noted, run = hold
+    outcome = _docshare_gone(store, copy, run[2])
+    if outcome in (NOT_A_ROUTE, PROJECT_DELETING):
+        raise NotARoute(DOCSHARES, DELTA_SOURCE_GONE if outcome == NOT_A_ROUTE else DELTA_PROJECT_DELETING)
+    source = copy[copier.MIGRATED_FROM]
+    if source.get('pk') != link_rules.LINK_REGISTRY_PK:
+        return outcome == EXPIRED, set()
+    link = {'pk': f"{SHARE_PK_PREFIX}{source.get('sk')}", 'sk': SHARE_SK}
+    there = store.read_copy(table, {**link, 'pk': copier.default_prefix(ws) + link['pk']})
+    if there is None:
+        return False, set()
+    if (copier.MIGRATED_AT not in there or there.get(copier.MIGRATED_FROM) != link
+            or there.get('project_id') != copy.get('project_id')):
+        raise copier.FamilyDiffers(DOCSHARES)  # a row at the link's key that is not the migration's copy of it
+    held()
+    _delete_gone_copy(store, ws, table, DOCSHARES, there, run, expired=False)  # its project's delete took it
+    outcome = f'{DOCSHARES}#{DELETED}'
+    counts[outcome] = counts.get(outcome, 0) + 1
+    noted()
+    return False, {(str(there['pk']), str(there['sk']))}
 
 
 def _library_item_first(store: Store, ws: str, table: str, copy: Mapping[str, Any], counts: dict[str, int],

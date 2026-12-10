@@ -330,6 +330,16 @@ def test_an_import_run_with_its_ttl_expires_and_one_without_stops(script, deploy
     assert _held(deployment, IMPORT_RUN_TWO)
 
 
+@pytest.mark.parametrize('ttl', ['0', True], ids=['string', 'bool'])
+def test_an_import_run_whose_ttl_is_no_number_is_no_expiry_and_stops(script, deployment, ttl):
+    """A gone import run whose copy's ``ttl`` is a string or a bool, which DynamoDB's sweep ignores: no expiry could
+    have taken it, so it counts as one with no ttl and M3 stops, the copy kept, never deleted untombstoned."""
+    _gone_copy(deployment, IMPORT_RUN_TWO, ttl=ttl)
+    report = _run(script, deployment.store)
+    assert (report.get('reason'), report.get('gone')) == ('delta_source_gone', {'import_runs#no_ttl': 1})
+    assert _held(deployment, IMPORT_RUN_TWO)
+
+
 def test_a_ttld_and_a_no_ttl_import_run_gone_in_one_freeze_stop_and_keep_both(script, deployment):
     """Both gone in the same freeze: the walk's verdict comes before any apply, so M3 stops on the one with no ttl, the
     ttl'd one kept too, nothing expired (the refusal has no ``expired`` count at all)."""
@@ -533,7 +543,8 @@ def test_a_row_at_the_details_key_that_is_not_the_migrations_copy_stops_the_fami
     assert _held(deployment, SUMMARY)
 
 
-@pytest.mark.parametrize('item', [{'ttl': 'soon'}, {'ttl': None}, {}], ids=['not-a-number', 'null', 'absent'])
+@pytest.mark.parametrize('item', [{'ttl': 'soon'}, {'ttl': None}, {}, {'ttl': '0'}, {'ttl': True}],
+                         ids=['not-a-number', 'null', 'absent', 'a-string-number', 'a-bool'])
 def test_a_ttl_that_is_no_epoch_is_never_taken_for_passed(script, item):
     assert script._ttl_passed(item, '2026-12-08T00:00:00+00:00') is False
 
@@ -552,7 +563,7 @@ def test_a_summary_names_its_runs_detail_and_no_other_row_does(script):
 
 
 @pytest.mark.parametrize(('table', 'key', 'reason'), [
-    ('voc-projects', {'pk': 'DOCSHARE#sh_1', 'sk': 'META'}, 'delta_not_built'),  # a review link: its route
+    ('voc-projects', {'pk': 'DOCSHARE#sh_1', 'sk': 'META'}, 'delta_source_gone'),  # a review link of no deleted project
     ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pp1'}, 'delta_not_built'),  # a project's persona
     ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, 'delta_source_gone'),  # kept: stop
 ])
@@ -706,7 +717,7 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
         'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
     assert {'circuits', 'web_review_methods', 'conversations', 'import_runs', 'participant_asks',
-            'feedback_forms', 'library', 'company_personas'} == script.GONE_APPLIED
+            'feedback_forms', 'library', 'company_personas', 'docshares'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 
