@@ -1,12 +1,12 @@
 ---
 item: 7.539.00
 test: voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
-digest: 09d3f800240f0e5b346f2aa8871b37e566623408d893afa369512615a38652b0
+digest: 0f1c417b2f3f5683e3160ff24931d9ba98e9668c4081a7e74111caa751a735da
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 3fe4e1720
+tree: ce6e795515e61a649f60569b83625ee5d3213a41
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the attempt is recorded before the link's changes are worked out, so a link that
 diff --git a/voc-datalake/lambda/jobs/retention/saved_links.py b/voc-datalake/lambda/jobs/retention/saved_links.py
 --- a/voc-datalake/lambda/jobs/retention/saved_links.py
 +++ b/voc-datalake/lambda/jobs/retention/saved_links.py
-@@ -126,10 +126,10 @@
+@@ -129,10 +129,10 @@
              link = current.get(SAVED_LINK_ATTRIBUTE)
              if not isinstance(link, Mapping):
                  return
@@ -53,40 +53,33 @@ diff --git a/voc-datalake/lambda/jobs/retention/saved_links.py b/voc-datalake/la
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py F            [100%]
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py:128: in test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
+___ test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded ____
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py:142: in test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
+    assert (_link(aws, key), _records(aws)) == (before, [])
 E   AssertionError: assert ({'pk': 'DOCS...links', ...}]) == ({'pk': 'DOCS...am', ...}, [])
 E     
-E     At index 1 diff: [{'pk': 'AUDIT#tombstone#migration_saved_links', 'sk': 'link#a71363d057ca5c843eb67cbb#7cc18f43fa67', 'source': 'migration_saved_links', 'store': 'migration_saved_links', 'mode': 'erase', 'run_id': '7cc18f43fa67', 'legal_basis': 'not recorded (set before 6.00.00)', 'started_at': '2026-12-10T12:00:00.357504+00:00', 'action': 'deidentifying', 'kind': 'saved_link'}] != []
+E     At index 1 diff: [{'pk': 'AUDIT#tombstone#migration_saved_links', 'sk': 'link#a71363d057ca5c843eb67cbb#73682d08c401', 'source': 'migration_saved_links', 'store': 'migration_saved_links', 'mode': 'erase', 'run_id': '73682d08c401', 'legal_basis': 'not recorded (set before 6.00.00)', 'started_at': '2026-12-10T12:00:00.318523+00:00', 'action': 'deidentifying', 'kind': 'saved_link'}] != []
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
-========================= 1 failed, 1 warning in 0.46s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
 
-After `saved_links.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,5 @@ voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.539.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree ce6e7955 at 3fe4e1720 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 44 (at 3fe4e1720) as 7.539.00, taken for voc-eval/248 (voc-lead's 17:35 split: 7.539.00's moved test_saved_links.py entries): a later carry edited this test's file or its chain, which moved its digest.

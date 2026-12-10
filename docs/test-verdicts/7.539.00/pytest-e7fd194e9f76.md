@@ -1,12 +1,12 @@
 ---
 item: 7.539.00
 test: voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_deleted_meanwhile_is_skipped
-digest: 09d3f800240f0e5b346f2aa8871b37e566623408d893afa369512615a38652b0
+digest: 0f1c417b2f3f5683e3160ff24931d9ba98e9668c4081a7e74111caa751a735da
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 3fe4e1720
+tree: ce6e795515e61a649f60569b83625ee5d3213a41
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ a saved row deleted meanwhile hands the page back for another step instead of be
 diff --git a/voc-datalake/lambda/jobs/retention/saved_links.py b/voc-datalake/lambda/jobs/retention/saved_links.py
 --- a/voc-datalake/lambda/jobs/retention/saved_links.py
 +++ b/voc-datalake/lambda/jobs/retention/saved_links.py
-@@ -101,8 +101,8 @@
+@@ -104,8 +104,8 @@
          for share in (str(row.get('sk', '')) for row in rows):
              if is_share_id(share):   # the registry's own other rows (a backfill's marker) name no link
                  row = self._saved({'pk': f'WS#{default}', 'sk': f'{SAVED_LINK_SK_PREFIX}{share}'})
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/saved_links.py b/voc-datalake/la
          return {'ws': default, 'after': after} if after else None
  
      def _saved(self, key: Mapping[str, str]) -> dict[str, Any] | None:
-@@ -122,7 +122,7 @@
+@@ -125,7 +125,7 @@
          current: Mapping[str, Any] | None = row
          for _try in range(MAX_TRIES):
              if not current:
@@ -61,42 +61,35 @@ diff --git a/voc-datalake/lambda/jobs/retention/saved_links.py b/voc-datalake/la
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py F            [100%]
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py:168: in test_a_row_deleted_meanwhile_is_skipped
+___________________ test_a_row_deleted_meanwhile_is_skipped ____________________
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py:182: in test_a_row_deleted_meanwhile_is_skipped
+    assert saved_links.SavedLinkEraser(_run(), tables, JANE).step(None) is None
 E   AssertionError: assert {'ws': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'after': None} is None
 E    +  where {'ws': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'after': None} = step(None)
-E    +    where step = <jobs.retention.saved_links.SavedLinkEraser object at 0xe33ab5945d30>.step
-E    +      where <jobs.retention.saved_links.SavedLinkEraser object at 0xe33ab5945d30> = <class 'jobs.retention.saved_links.SavedLinkEraser'>({'mode': 'erase', 'run_id': '610ee651468e', 'started_at': '2026-12-10T12:00:00.064657+00:00', 'generation': 0, ...}, {'workspace_members': <MagicMock id='249841294003904'>, 'aggregates': <MagicMock id='249841294005920'>, 'projects': <MagicMock id='249841294
+E    +    where step = <jobs.retention.saved_links.SavedLinkEraser object at 0xe285f42b2120>.step
+E    +      where <jobs.retention.saved_links.SavedLinkEraser object at 0xe285f42b2120> = <class 'jobs.retention.saved_links.SavedLinkEraser'>({'mode': 'erase', 'run_id': '2860975ac477', 'started_at': '2026-12-10T12:00:00.049068+00:00', 'generation': 0, ...}, {'workspace_members': <MagicMock id='249064954991280'>, 'aggregates': <MagicMock id='249064954993296'>, 'projects': <MagicMock id='249064954993632'>}, 'jane@example.com')
 E    +        where <class 'jobs.retention.saved_links.SavedLinkEraser'> = saved_links.SavedLinkEraser
-E    +        and   {'mode': 'erase', 'run_id': '610ee651468e', 'started_at': '2026-12-10T12:00:00.064657+00:00', 'generation': 0, ...} = _run()
-FAILED voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_deleted_meanwhile_is_skipped
-========================= 1 failed, 1 warning in 0.17s =========================
+E    +        and   {'mode': 'erase', 'run_id': '2860975ac477', 'started_at': '2026-12-10T12:00:00.049068+00:00', 'generation': 0, ...} = _run()
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_deleted_meanwhile_is_skipped
+============================== 1 failed in 0.15s ===============================
 ```
 
 ## Green
 
-After `saved_links.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.12s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.12s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_deleted_meanwhile_is_skipped
+============================== 1 passed in 0.11s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.12s =========================
+============================== 1 passed in 0.11s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.11s ===============================
+```
 
 ## Reasons
 
@@ -107,3 +100,5 @@ voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.539.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree ce6e7955 at 3fe4e1720 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 44 (at 3fe4e1720) as 7.539.00, taken for voc-eval/248 (voc-lead's 17:35 split: 7.539.00's moved test_saved_links.py entries): a later carry edited this test's file or its chain, which moved its digest.

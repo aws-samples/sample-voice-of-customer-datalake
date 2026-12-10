@@ -1,12 +1,12 @@
 ---
 item: 7.536.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there
-digest: 444ae29b2ddc654941f9021aecc0b6a73036c9dada5ee8808215392f7adaf1d3
+digest: 400ea454b19bd886a65a6d840b28f9c3dd6af0628805b465fbca0816058ce293
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 3fe4e1720
+tree: ce6e795515e61a649f60569b83625ee5d3213a41
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/shared/feature_boards_access.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py F   [100%]
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:246: in test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:248: in test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there
 E   assert 400 == 200
 FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there
-========================= 1 failed, 1 warning in 0.86s =========================
+========================= 1 failed, 1 warning in 0.92s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `feature_boards_access.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 39 as 7.536.00 (at b00a9ee68, tree ce31f891), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 44 (at 3fe4e1720) as 7.536.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

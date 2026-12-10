@@ -1,12 +1,12 @@
 ---
 item: 7.539.00
 test: voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_changed_meanwhile_is_written_again_on_its_new_read
-digest: 09d3f800240f0e5b346f2aa8871b37e566623408d893afa369512615a38652b0
+digest: 0f1c417b2f3f5683e3160ff24931d9ba98e9668c4081a7e74111caa751a735da
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 3fe4e1720
+tree: ce6e795515e61a649f60569b83625ee5d3213a41
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ after a refused write the row is not read again, so the retry is conditioned on 
 diff --git a/voc-datalake/lambda/jobs/retention/saved_links.py b/voc-datalake/lambda/jobs/retention/saved_links.py
 --- a/voc-datalake/lambda/jobs/retention/saved_links.py
 +++ b/voc-datalake/lambda/jobs/retention/saved_links.py
-@@ -134,7 +134,7 @@
+@@ -137,7 +137,7 @@
                  self._record(f'{record}#done', 'deidentified')
                  workspaces.count(self._run, COUNTER)
                  return
@@ -50,41 +50,35 @@ diff --git a/voc-datalake/lambda/jobs/retention/saved_links.py b/voc-datalake/la
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py F            [100%]
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py:270: in test_a_row_changed_meanwhile_is_written_again_on_its_new_read
+________ test_a_row_changed_meanwhile_is_written_again_on_its_new_read _________
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py:293: in test_a_row_changed_meanwhile_is_written_again_on_its_new_read
+    assert second[':old'] == changed['link']   # conditioned on the new read
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert {'audience': ...xample.org']}} == {'audience': ...xample.org']}}
 E     
 E     Differing items:
 E     {'audience': {'mode': 'list', 'emails': ['jane@example.com'], 'domains': ['example.org']}} != {'audience': {'mode': 'list', 'emails': ['jane@example.com', 'kim@example.com'], 'domains': ['example.org']}}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_changed_meanwhile_is_written_again_on_its_new_read
-========================= 1 failed, 1 warning in 0.16s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_changed_meanwhile_is_written_again_on_its_new_read
+============================== 1 failed in 0.15s ===============================
 ```
 
 ## Green
 
-After `saved_links.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.11s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.11s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_changed_meanwhile_is_written_again_on_its_new_read
+============================== 1 passed in 0.12s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
-========================= 1 passed, 1 warning in 0.12s =========================
+============================== 1 passed in 0.12s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.12s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +89,5 @@ voc-datalake/lambda/jobs/retention/test/test_saved_links.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.539.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree ce6e7955 at 3fe4e1720 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 44 (at 3fe4e1720) as 7.539.00, taken for voc-eval/248 (voc-lead's 17:35 split: 7.539.00's moved test_saved_links.py entries): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.530.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
-digest: 1cfc046fa8d26b9a2ad472c315b79cc501238ee987c41dc92b9af3b99d1a9eff
+digest: 864d82784a5d66ae0f1366288943c70925ff801d1a5ec3755f478304ae65de79
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 3fe4e1720
+tree: ce6e795515e61a649f60569b83625ee5d3213a41
 checks:
   tests_item: true
   real_path: true
@@ -49,27 +49,27 @@ A carried prototypes' stage's forms are not checked. In the scratch tree:
 
 ```
 _ test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry] _
-<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:332: in test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export
+<scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:366: in test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export
     assert handler.handle_event({**queue(world), 'run': run}, Budget())['status'] == 'failed'
 E   AssertionError: assert 'completed' == 'failed'
 E     
 E     - failed
 E     + completed
 FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
-============================== 1 failed in 0.83s ===============================
+============================== 1 failed in 1.79s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_carried_prototypes_stage_naming_no_pin_form_fails_the_export[forms-entry]
-============================== 1 passed in 0.30s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ce6e7955 at 3fe4e1720 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

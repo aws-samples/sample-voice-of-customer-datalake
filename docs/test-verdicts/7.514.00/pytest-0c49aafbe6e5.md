@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_app_pool_caller_keeps_the_member_path[app-pool]
-digest: 444ae29b2ddc654941f9021aecc0b6a73036c9dada5ee8808215392f7adaf1d3
+digest: 400ea454b19bd886a65a6d840b28f9c3dd6af0628805b465fbca0816058ce293
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 3fe4e1720de8947fbb9c07bf874800616e50cb44
+tree: ce6e795515e61a649f60569b83625ee5d3213a41
 checks:
   tests_item: true
   real_path: true
@@ -51,20 +51,20 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___________ test_an_app_pool_caller_keeps_the_member_path[app-pool] ____________
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:128: in test_an_app_pool_caller_keeps_the_member_path
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:130: in test_an_app_pool_caller_keeps_the_member_path
     assert call('GET', f'/feature-requests/boards/{OPEN_SLUG}', headers=headers, caller=APP_ADA) == (
 E   AssertionError: assert (200, {'board...n': '', ...}}) == (404, {'succe...d not found'})
 E     
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-10 12:00:00,668+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='246607913151728'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='246607913152736'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='246607913153072'>","cpu_ms":12.0,"wall_ms":12.0,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796904000669,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='246607913151728'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-10 12:00:00,697+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274879541669104'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274879541670112'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274879541670448'>","cpu_ms":12.0,"wall_ms":12.0,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796904000698,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274879541669104'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_app_pool_caller_keeps_the_member_path[app-pool]
-============================== 1 failed in 0.77s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ## Reasons
@@ -115,3 +115,4 @@ voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 Ada is A's admin, but the public header is the board pool's only: the one 404; she opens A by membership. This case: `app-pool`. Real path: the engagement API through its handler (the boards' routes, shared/feature_boards_access.py and shared/workspace_routing.py's slug guard) over moto's tables with the cross-workspace suite's two seeded workspaces; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged by another evaluator on the helper's own patch; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

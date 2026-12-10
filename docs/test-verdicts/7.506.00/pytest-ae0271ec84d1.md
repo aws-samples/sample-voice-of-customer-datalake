@@ -1,12 +1,12 @@
 ---
 item: 7.506.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_every_page_of_the_workspaces_listing_is_walked
-digest: 1d4eeb91aecca959df8674dacb858e7570dac41f3ca40cd9b7338a6eabb28cc5
+digest: 2ed18f0f0e1e5a0ea57d3f53686f06e2646ff535ebf32acdd6ab40379ad7aeac
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 3fe4e1720de8947fbb9c07bf874800616e50cb44
+tree: ce6e795515e61a649f60569b83625ee5d3213a41
 checks:
   tests_item: true
   real_path: true
@@ -56,12 +56,12 @@ voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py:108:
     assert 'reporter_email' not in table.get_item(Key=request_key(request_id, workspace=here))['Item']
 E   AssertionError: assert 'reporter_email' not in {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#FR#fr_00000000000000c1', 'sk': 'META', 'request_id': 'fr_00000000000000c1', 'board_id': 'brd_sales', ...}
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-10 12:00:00,393+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-10 12:00:00,333+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_every_page_of_the_workspaces_listing_is_walked
-============================== 1 failed in 0.58s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
@@ -78,20 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.54s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -107,8 +94,22 @@ voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [1
 ============================== 1 passed in 0.52s ===============================
 ```
 
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py . [100%]
+
+============================== 1 passed in 0.50s ===============================
+```
+
 ## Reasons
 
 `test_every_page_of_the_workspaces_listing_is_walked`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
