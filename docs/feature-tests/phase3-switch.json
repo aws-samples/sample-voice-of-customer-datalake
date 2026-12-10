@@ -135401,6 +135401,16 @@
               "docs/test-verdicts/7.521.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_hold_taken_while_the_page_writes_still_puts_its_item_and_leaves_its_checkpoint_unwritten",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "99d7a1b6858b3d83bc8435c82afe392cd3d53e6cf59a53b37ad8a27a37ee4861",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -135473,8 +135483,6 @@
           "digest": "a0bca1b3a30d3847fc8e0fd4cff0927a0dbbb36e0e5ec1bfdd8ebcb4e2872aa5",
           "verdict": "docs/test-verdicts/7.522.00/pytest-de37b5c748d6.md",
           "rejections": [],
-          "replaced_by": "voc-mp-h",
-          "replaces": "voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing",
           "judged": {
             "files_checked": {
               "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
@@ -136215,6 +136223,16 @@
               "docs/test-verdicts/7.523.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_pins_the_deployment_still_holds_keep_a_pin_form_whatever_the_steps_order",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -140949,6 +140967,83 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.532.00",
+      "aliases": [
+        "7.532.0"
+      ],
+      "title": "3h-M3, M3-3b's delta-gone step, the follow-up from the reviews of 7.521.00 to 7.524.00.",
+      "source": {
+        "changelog": "7.532.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_pins_the_deployment_still_holds_keep_a_pin_form_whatever_the_steps_order",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_deleted_forms_copy_leaves_no_routing_row",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_judgement_is_judged_again_by_the_next_run_once_its_cause_is_gone",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "311fa9765ef30b863e6438261b7a6c94f39a27dbb7e0d5cb12a0d52787f8fe7a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_pins_copied_after_the_walk_judged_a_pin_form_stop_the_apply_before_its_delete",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "311fa9765ef30b863e6438261b7a6c94f39a27dbb7e0d5cb12a0d52787f8fe7a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "311fa9765ef30b863e6438261b7a6c94f39a27dbb7e0d5cb12a0d52787f8fe7a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

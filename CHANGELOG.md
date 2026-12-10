@@ -18,6 +18,73 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.532.00] - 2026-12-10
+
+3h-M3, M3-3b's delta-gone step, the follow-up from the reviews of 7.521.00
+to 7.524.00. Two behaviours change, both in what stops M3; the rest is tests and records.
+
+### Fixed
+
+- `scripts/workspaces/migrate_copy.py`:
+  - **The pins rule no longer depends on the copy steps' order** (`_pins_kept`). A gone pin form stops M3
+    (`delta_gone_pins_kept`) while its pins hold a row in default (`WS#{d}#PINS#{form}`) or, new, in the deployment
+    (`PINS#{form}`), which the pins' copy may still bring into default. Before, pins not copied yet kept nothing, so a
+    pin form's copy could go before its pins were copied, leaving them where default's hard delete looks only through
+    a prototype row.
+  - **A refused judgement is judged again on the next run** (`_judged_again_next_run`). When the judging walk's
+    verdict refuses, each deployed table's judging checkpoint is written back to its start (not done, nothing
+    counted), under the hold and after default's `META` is read again (`_still_migrating`). Before, the done
+    checkpoints kept their counts, so every rerun of that freeze refused again even after the operator had dealt with
+    the cause. A reset that stops (the hold lost, default no longer migrating, a fault) keeps the refused verdict in
+    its report and the run's record (`judged`, its counts, the copies read, the pages).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_forms.py`:
+  - pins the deployment still holds keep a pin form (`test_pins_the_deployment_still_holds_keep_a_pin_form_whatever_the_steps_order`,
+    in place of the test that pinned the opposite; registered under 7.523.00 in its place, unaccepted on this line);
+  - the apply's recheck now reads default's pins, then the deployment's;
+  - a deleted form's copy leaves no routing row: the delta deletes it, then M3-4's `route_forms` gives only the kept
+    form its lookup (coverage of the order the two steps already have, not red before).
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`: a refused judgement is judged again once its cause is gone;
+  a fault in the reset keeps the verdict in its report; the resume test (7.440.00's, accepted) now finds the refused
+  walk's checkpoint back at its start, its assertion flipped by this release, so it needs re-judging.
+- `lambda/shared/test/test_migrate_copy_page_renew.py`: the test of a hold taken mid-page is named for what it shows,
+  `..._still_puts_its_item_and_leaves_its_checkpoint_unwritten`, and asserts it: the item is put after the takeover
+  too (no renewal stands between two puts of one page), only the checkpoint stays unwritten. Registered under
+  7.521.00 in place of its old name, unaccepted on this line.
+- `plugins/s3_import/ingestor/test_s3_import_reprocess.py`: the workspace archived-file test checks what the deployment
+  one does (the skip metric, no update of a history row).
+- Red first: the new and changed tests of the two fixes fail on 7.531.00's `migrate_copy.py`. Every migration test
+  passes.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.532.00's tests registered and `kind feature -> fix` proposed
+  (`docs/test-verdicts/7.532.00/decision.md`); the five tests that fail on 7.531.00 and the routing coverage test
+  registered under it; the two renamed tests registered in place of their old names (nothing accepted is retired by
+  hand), `replaces`/`replaced_by` kept off them, and taken off 7.522.00's one new entry that carried them. Train 38's
+  other records on these files are left for the evaluators, 7.440.00's resume test among them.
+- `docs/multi-workspace.md`: 7.532.00's row.
+
+### Tenet check
+
+- **D5 and tenet 6 (fail-closed):** a pin form's copy now waits for its pins wherever they are, so default's hard
+  delete never loses them to the order the steps ran in; and a refusal is no longer sticky, so M3 stops only while the
+  cause stands.
+- **D4:** a refused walk writes only its own checkpoints back to their start; its verdict stays in the run's record
+  (`MIGRATION#runs`), also when the reset itself stops (`judged`).
+- **D8:** touched and held: the pins rule reads the deployment's own `PINS#{form}` to decide about default's copy,
+  a read M3's operator role already makes of every source.
+- **Tenet 7 (cost) and Scale:** at most one more strongly consistent one-row read per gone pin form (the
+  deployment's partition, only when default's is empty); on a refusal one hold renewal and one checkpoint write per
+  deployed table, and the next run walks every table again. No route, no hot key.
+- **Tenets 1 to 5, D1 to D3, D6 and D7:** untouched.
+- **What it is not:** no change to which families are applied or how they delete; the stop for a pin form no live
+  prototype names is to be narrowed in a later item, not retired: to a gone pin form whose pins hold rows and that no
+  live prototype copy names (since 7.530.00 the hard delete reaches the others). Today it still stops on every gone
+  pin form whose pins hold rows.
+
 ## [7.531.00] - 2026-12-09
 
 3h-M3, slice M3-3b part 3b-4: M3's delta deletes the copies of a company persona deleted in the deployment since M2,

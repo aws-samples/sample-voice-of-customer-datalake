@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any, Final
 
 import pytest
+from botocore.exceptions import ClientError
 
 from shared.test.delta_world import delta_tables
 from shared.test.migrate_scripts import READY_DRY_RUN, copy_deployment, migrate_copy_script, rows_by_key
@@ -136,7 +137,9 @@ def test_the_walk_resumes_from_the_passs_own_checkpoints(script, deployment):
             break
     assert (last.get('reason'), last.get('gone'), last['read']) == ('delta_source_gone', {'feedback': 2}, 4)
     key = script.copier.checkpoint_key(deployment.ws, 'voc-feedback', f'delta-gone#delta#{FREEZE}')
-    assert rows_by_key(deployment.workspaces)[key['pk'], key['sk']]['done'] is True
+    # refused, the walk's checkpoint is back at its start (7.532.00): the next run judges again
+    row = rows_by_key(deployment.workspaces)[key['pk'], key['sk']]
+    assert (row['done'], row['gone'], row['read'], 'cursor' in row) == (False, {}, 0, False)
 
 
 def test_a_dry_run_names_the_tables_and_writes_nothing(script, deployment):
@@ -564,6 +567,40 @@ def test_nothing_expires_while_any_gone_source_stops_m3(script, deployment, tabl
 
     assert report.get('reason') == reason
     assert _held(deployment, CIRCUIT)
+
+
+def test_a_refused_judgement_is_judged_again_by_the_next_run_once_its_cause_is_gone(script, deployment):
+    """A refused walk leaves no done checkpoint behind: once the operator has dealt with what stopped it (here the
+    gone source back), the next run of the same freeze walks and judges again and applies, rather than refusing for
+    good on the counts it kept."""
+    key = {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}
+    _with_copy(deployment, 'voc-feedback', key)
+    _gone(deployment, 'voc-feedback', key)
+    assert _run(script, deployment.store).get('reason') == 'delta_source_gone'
+    deployment.tables['voc-feedback'].put_item(Item={**key, 'text': 'source'})  # the operator's restore
+
+    again = _run(script, deployment.store)
+
+    assert (again['status'], again.get('outcome')) == ('ready', 'checked')
+
+
+def test_a_reset_that_stops_keeps_the_refused_verdict_in_its_report(script, deployment):
+    """A fault while the refused walk's checkpoints are written back to their start ends the run as an error with
+    the verdict still in its report (``judged``, the counts): the cause of M3's stop is never lost."""
+    key = {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}
+    _with_copy(deployment, 'voc-feedback', key)
+    _gone(deployment, 'voc-feedback', key)
+    store = deployment.store
+
+    def put_checkpoint(row: Any, records: Any) -> Any:
+        if row.get('gone') == {} and row.get('done') is False and 'cursor' not in row:  # the reset's write
+            raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'PutItem')
+        return store.put_checkpoint(row, records)
+
+    report = _run(script, dataclasses.replace(store, put_checkpoint=put_checkpoint))
+
+    assert (report['status'], report.get('judged'), report.get('gone')) == (
+        'error', 'delta_source_gone', {'feedback': 1})
 
 
 def test_a_rerun_after_the_apply_expires_nothing_more_and_reports_the_same(script, deployment):

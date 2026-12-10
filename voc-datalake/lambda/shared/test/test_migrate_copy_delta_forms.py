@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from datetime import UTC, datetime
 from typing import Any, Final
 
 import pytest
 
 from shared.test.delta_world import delta_tables
 from shared.test.migrate_scripts import READY_DRY_RUN, copy_deployment, migrate_copy_script, rows_by_key
+from shared.test.routes_fixtures import MIGRATION_KEY, routes, routes_store  # noqa: F401  (routes: a fixture)
 
 HOLDER: Final = 'migration-m3-frm123'
 FREEZE: Final = '2026-12-09T17:30:00+00:00'
@@ -118,6 +120,14 @@ def test_a_test_response_deleted_alone_takes_only_its_own_copy(script, deploymen
     assert set(kept) <= _copies(deployment)
 
 
+def _stops_pins_kept(script, deployment: Any, **also: int) -> dict[str, Any]:
+    """The delta-gone step run, refused by the pins' stop, its counts the pin form's and ``also``'s."""
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('gone')) == (
+        'refused', 'delta_gone_pins_kept', {**also, 'feedback_forms#pins_kept': 1})
+    return report
+
+
 def test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing(script, deployment):
     """The pin form's row is how default's hard delete finds its pins; its delete leaves them, so its copy stays and
     M3 stops by name, a breaker's copy that would expire beside it kept too."""
@@ -126,10 +136,7 @@ def test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes
     circuit = _with_copy(deployment, CIRCUIT)
     _gone(deployment, PIN_FORM, CIRCUIT)
 
-    report = _run(script, deployment.store)
-
-    assert (report['status'], report.get('reason'), report.get('gone')) == (
-        'refused', 'delta_gone_pins_kept', {'circuits': 1, 'feedback_forms#pins_kept': 1})
+    report = _stops_pins_kept(script, deployment, circuits=1)
     assert {form, pin, circuit} <= _copies(deployment)
     assert not _tombstones(deployment)
     assert PIN_FORM_ID not in json.dumps(report)
@@ -140,17 +147,43 @@ def test_a_gone_pin_form_with_no_pins_in_default_goes_with_its_tombstone(script,
     _the_form_alone_goes(script, deployment, PIN_FORM)
 
 
-def test_pins_only_in_the_deployment_never_keep_a_pin_form_whose_pins_copy_is_empty(script, deployment):
-    """The rule reads default's own pins partition, ``WS#{d}#PINS#{form}``: pins the deployment still holds, never
-    copied into default, keep nothing there for the hard delete to lose, so the pin form's copy goes."""
-    _with_copy(deployment, PIN_FORM)
+def test_pins_the_deployment_still_holds_keep_a_pin_form_whatever_the_steps_order(script, deployment):
+    """The rule reads the deployment's pins too (``PINS#{form}``): pins not copied into default yet, which the pins'
+    copy may still bring there, keep the pin form's copy as pins already copied do, so the stop does not depend on
+    which copy step ran first."""
+    form = _with_copy(deployment, PIN_FORM)
     deployment.aggregates.put_item(Item={**PIN, 'text': 'source'})  # the deployment's pin, no copy in default
-    _the_form_alone_goes(script, deployment, PIN_FORM)
+    _gone(deployment, PIN_FORM)
+
+    _stops_pins_kept(script, deployment)
+    assert form in _copies(deployment)
+
+
+def test_a_deleted_forms_copy_leaves_no_routing_row(script, deployment, request):
+    """M3-4's forms route (migration_routes.py ``route_forms``) runs after the delta and gives each of default's
+    routable forms its lookup: a form deleted in the deployment has its copy deleted by the delta first, so no lookup
+    routes a public submission to it."""
+    kept_form, gone_form = ({'pk': 'FEEDBACK_FORM', 'sk': f'FORM#ff_{n * 32}'} for n in 'ab')
+    for form in (kept_form, gone_form):
+        _with_copy(deployment, form)
+    _gone(deployment, gone_form)
+    assert _run(script, deployment.store)['status'] == 'ready'
+    assert (f"WS#{deployment.ws}#FEEDBACK_FORM", gone_form['sk']) not in _copies(deployment)  # the delta's delete
+
+    route_script = request.getfixturevalue('routes')  # migration_routes.py, loaded by its own fixture
+    store = routes_store(route_script, (deployment.tables['voc-projects'], deployment.workspaces))
+    report = route_script.route_forms(store, deployment.ws, MIGRATION_KEY, apply=True,
+                                now=lambda: datetime(2026, 12, 10, 2, 0, tzinfo=UTC))
+
+    assert report['status'] == 'ready'
+    lookups = {pk for (pk, sk) in rows_by_key(deployment.workspaces) if pk.startswith('FORM#ff_') and sk == 'META'}
+    assert lookups == {f"FORM#{kept_form['sk'].removeprefix('FORM#')}"}
 
 
 def test_pins_copied_after_the_walk_judged_a_pin_form_stop_the_apply_before_its_delete(script, deployment):
-    """The apply reads the pins again before the pin form's copy goes: pins copied into default between the judging
-    walk (its checkpoint kept across runs) and the apply stop it by name, the copy and its pins kept."""
+    """The apply reads the pins again before the pin form's copy goes: a pin that appears after the judging walk
+    read both partitions empty (a writer the freeze should have stopped) stops the apply by name, the copy and its
+    pins kept."""
     form = _with_copy(deployment, PIN_FORM)
     _gone(deployment, PIN_FORM)
     store = deployment.store
@@ -158,14 +191,15 @@ def test_pins_copied_after_the_walk_judged_a_pin_form_stop_the_apply_before_its_
 
     def partition_empty(table: str, pk: str) -> bool:
         reads.append(pk)
-        if len(reads) == 2:  # the apply's read: a pin copied meanwhile
+        if len(reads) == 3:  # the apply's first read (the judge read default's and the deployment's): a pin copied
             _with_copy(deployment, PIN)
         return store.partition_empty(table, pk)
 
     report = _run(script, dataclasses.replace(store, partition_empty=partition_empty))
 
     assert (report['status'], report.get('reason')) == ('refused', 'delta_gone_pins_kept')
-    assert reads == [f'WS#{deployment.ws}#PINS#{PIN_FORM_ID}'] * 2
+    default_pins, deployment_pins = f'WS#{deployment.ws}#PINS#{PIN_FORM_ID}', f'PINS#{PIN_FORM_ID}'
+    assert reads == [default_pins, deployment_pins, default_pins]  # the apply stops at default's, now holding one
     assert form in _copies(deployment)
     assert not [row for row in _tombstones(deployment).values() if row['state'] == 'deleted']
 

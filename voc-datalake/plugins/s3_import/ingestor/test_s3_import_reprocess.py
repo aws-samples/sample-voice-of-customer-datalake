@@ -231,6 +231,19 @@ def _upload(key: str) -> dict:
                          "s3": {"bucket": {"name": IMPORT_BUCKET}, "object": {"key": urllib.parse.quote_plus(key, safe="/")}}}]}
 
 
+def _skips_unread(invoke, built: dict, event: dict, key: str) -> None:
+    """``event`` skipped as an archived file's trigger: counted, nothing read, queued or recorded."""
+    with patch.object(handler, "metrics") as metrics:
+        result = invoke(event)
+
+    metrics.add_metric.assert_any_call(name="ImportArchiveSkipped", unit="Count", value=1)
+    assert result["results"] == [{"file": key, "items_processed": 0}]
+    assert built["s3"].mock_calls == []  # no head, no get, no raw copy
+    built["ingestor"].send_to_queue.assert_not_called()
+    built["table"].put_item.assert_not_called()  # no import-history row
+    built["table"].update_item.assert_not_called()
+
+
 class TestATriggerNeverImportsAnArchivedFile:
     """7.522.00, the rule: ``processed/`` is never imported from a trigger, only by a reprocess. An archived file's rows
     were imported when it was staged; a trigger's event for it (an operator archiving it, M3's delta copying it into
@@ -240,17 +253,8 @@ class TestATriggerNeverImportsAnArchivedFile:
     def test_a_deployment_trigger_for_an_archived_file_reads_and_imports_nothing(self, run, key):
         invoke, built = run
 
-        with patch.object(handler, "metrics") as metrics:
-            result = invoke(_upload(key))
-
-        metrics.add_metric.assert_any_call(name="ImportArchiveSkipped", unit="Count", value=1)
-
-        assert result["results"] == [{"file": key, "items_processed": 0}]
+        _skips_unread(invoke, built, _upload(key), key)
         assert built["scope"] is None
-        assert built["s3"].mock_calls == []  # no head, no get, no raw copy
-        built["ingestor"].send_to_queue.assert_not_called()
-        built["table"].put_item.assert_not_called()  # no import-history row
-        built["table"].update_item.assert_not_called()
 
     @pytest.mark.parametrize("event", [
         _event("processed/reviews/may.csv", execution_id=None, reprocess=False),
@@ -259,12 +263,7 @@ class TestATriggerNeverImportsAnArchivedFile:
     def test_a_workspace_trigger_for_its_archived_file_reads_and_imports_nothing(self, run, event):
         invoke, built = run
 
-        result = invoke(event)
-
-        assert result["results"] == [{"file": f"{WS_PREFIX}processed/reviews/may.csv", "items_processed": 0}]
-        assert built["s3"].mock_calls == []
-        built["ingestor"].send_to_queue.assert_not_called()
-        built["table"].put_item.assert_not_called()
+        _skips_unread(invoke, built, event, f"{WS_PREFIX}processed/reviews/may.csv")
 
     def test_an_archived_file_beside_a_staged_one_skips_only_the_archived(self, run):
         invoke, built = run

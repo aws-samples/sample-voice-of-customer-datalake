@@ -76,9 +76,11 @@ def test_a_plain_page_run_past_the_stale_window_writes_nothing_once_its_hold_is_
     assert migration_lock.holder(deployment.aggregates, script.m1.utc_now()) == OTHER  # its lock, untouched
 
 
-def test_a_hold_taken_while_the_page_writes_leaves_its_checkpoint_unwritten(script, deployment):
-    """The takeover happens after the page's first put, at the page's usual pace (no paced renewal due): the page
-    stops at the renewal before its checkpoint, which stays unwritten."""
+def test_a_hold_taken_while_the_page_writes_still_puts_its_item_and_leaves_its_checkpoint_unwritten(script, deployment):
+    """The takeover happens after the page's first put (its listing row), at the page's usual pace (no paced
+    renewal due): the page's item is still put, under a hold another holder now has (no renewal stands between two
+    puts of one page: the copy is the migration's own and a rerun finds it equal), and the page stops at the renewal
+    before its checkpoint, which stays unwritten."""
     store = deployment.store
     puts: list[str] = []
 
@@ -93,6 +95,7 @@ def test_a_hold_taken_while_the_page_writes_leaves_its_checkpoint_unwritten(scri
         store, scan_page=one_row_a_page(store.scan_page), put_copy=put_copy), HOLDER)
 
     assert (report['status'], report.get('reason'), report['pages']) == ('refused', 'migration_lock', 0)
+    assert [pk.rsplit('#', 1)[-1] for pk in puts] == ['PARTICIPANTS', 'ask_0000000000000000']  # after it too
     assert _checkpoints(deployment) == []
 
 
