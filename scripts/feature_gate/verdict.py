@@ -288,7 +288,13 @@ def _red_problems(body: str, name: str) -> list[str]:
 
 
 def _passing_line(run: str, name: str) -> bool:
-    return any(name in line and PASS_MARK_RE.search(line) and not FAILURE_RE.search(line) for line in run.split('\n'))
+    """A line of ``run`` naming the test, with a pass mark and no failure mark or word, both judged outside the test's
+    own title (a title may hold "failed", as "answers 503 on a failed read", or "passed")."""
+    for line in run.split('\n'):
+        rest = line.replace(name, ' ')
+        if name in line and PASS_MARK_RE.search(rest) and not FAILURE_RE.search(rest):
+            return True
+    return False
 
 
 def _green_ok(run: str, name: str, runner: str) -> bool:

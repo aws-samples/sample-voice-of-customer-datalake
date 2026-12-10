@@ -18,6 +18,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.553.00] - 2026-12-10
+
+The feature gate's tooling: a vitest test's own title no longer decides whether its line passes. A title with a failure
+word is accepted, and a title with a pass word no longer passes a line by itself.
+
+### Fixed
+
+- **A vitest green run whose test title holds "failed", "Error" or "FAIL" was never a passing line**
+  (`scripts/feature_gate/verdict.py` `_passing_line`). The check refused a line that matched `FAILURE_RE` anywhere, the
+  title included, so a test named "fails closed on a failed read, …" failed every green run, though each showed its ✓
+  and 1 passed. It now looks for a failure mark or word only outside the test's own title. A ✗ or × line, a `FAIL`
+  line and a ✓ line with `AssertionError` after the title still fail.
+- **The mirror hole: a title holding "passed" gave its own line the pass mark** (`PASS_MARK_RE` matched the title). So
+  vitest's skipped `↓` line of such a test counted as passing. The pass mark is now judged outside the title too.
+
+### Tests
+
+- `scripts/feature_gate/test/test_verdict.py`, over three titles that hold "failed", "Error" and "FAIL":
+  - `test_a_vitest_title_that_holds_a_failure_word_passes_on_its_passing_line` (3 cases, red before this release);
+  - `test_a_vitest_title_that_holds_a_failure_word_still_fails_on_a_failing_line` (12 cases);
+  - `test_a_vitest_title_that_holds_a_pass_word_gives_its_line_no_pass_mark` (2 cases: the skipped `↓` line, red before
+    this release, and the ✓ line).
+- The feature gate's own suite passes.
+
+### Tenet check
+
+- **Tenet 1 and D4 hold:** no verdict is accepted that the check refused before for a real failure. A vitest green
+  still needs exactly 1 passed and 0 failed, its title on a line whose pass mark, and no failure mark or word, are
+  outside the title.
+- **Scale and cost:** untouched; internal tooling, nothing deployed.
+- **What it is not:** no change to the Red section's check, the counts, or pytest's and Playwright's green rules.
+
 ## [7.552.00] - 2026-12-10
 
 **voc-projects can expire rows on `ttl`** (option (a), decided on 2026-12-10). The core stack turns it on with

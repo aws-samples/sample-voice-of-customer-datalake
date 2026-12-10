@@ -101,6 +101,40 @@ def test_a_vitest_green_needs_exactly_one_pass_no_failure_and_its_own_passing_li
         "Green: run 1 does not show exactly 1 passed, 0 failed and 'counts' on a passing line"]
 
 
+
+FAILED_TITLE = 'fails closed on a failed read, logs its name only, and reads again next time'
+ERROR_TITLE = 'says Error to the reader when the store refuses'
+FAIL_TITLE = 'marks the upload FAIL when the bucket is gone'
+PASSING_RUN = ' \N{CHECK MARK} src/freeze.test.ts > createDeploymentFreeze > {title} 3ms\n Tests  1 passed | 37 skipped (38)'
+
+
+def vitest_titled(title: str, first: str) -> list[str]:
+    """A vitest verdict for ``title`` whose first Green run shows ``first`` (the other two pass)."""
+    good = PASSING_RUN.format(title=title)
+    runs = '\n'.join(f'```\n{run}\n```' for run in (first, good, good))
+    red = f'```\n \N{BALLOT X} src/freeze.test.ts > createDeploymentFreeze > {title}\n Tests  1 failed | 37 skipped\n```'
+    parsed = verdict.parse(text(test=planted.VITEST_ID, sections={'Green': runs, 'Red': red}))
+    return verdict.evidence_problems(parsed, COMMAND, title, 'vitest')
+
+
+@pytest.mark.parametrize('title', [FAILED_TITLE, ERROR_TITLE, FAIL_TITLE], ids=['failed', 'error', 'fail'])
+def test_a_vitest_title_that_holds_a_failure_word_passes_on_its_passing_line(title: str):
+    assert vitest_titled(title, PASSING_RUN.format(title=title)) == []
+
+
+@pytest.mark.parametrize('title', [FAILED_TITLE, ERROR_TITLE, FAIL_TITLE], ids=['failed', 'error', 'fail'])
+@pytest.mark.parametrize('line', [
+    ' \N{BALLOT X} src/freeze.test.ts > createDeploymentFreeze > {title} 3ms',
+    ' \N{MULTIPLICATION SIGN} src/freeze.test.ts > createDeploymentFreeze > {title} 3ms',
+    ' FAIL  src/freeze.test.ts > createDeploymentFreeze > {title}',
+    ' \N{CHECK MARK} src/freeze.test.ts > createDeploymentFreeze > {title} 3ms AssertionError',
+], ids=['ballot-x', 'times', 'fail-word', 'assertion-after'])
+def test_a_vitest_title_that_holds_a_failure_word_still_fails_on_a_failing_line(title: str, line: str):
+    first = line.format(title=title) + '\n Tests  1 passed | 37 skipped (38)'
+    assert vitest_titled(title, first) == [
+        f'Green: run 1 does not show exactly 1 passed, 0 failed and {title!r} on a passing line']
+
+
 @pytest.mark.parametrize('runner', ['pytest', 'playwright'])
 def test_pytest_and_playwright_keep_no_skip(runner: str):
     parsed = verdict.parse(text(sections={'Green': green_with(f'{planted.PYTEST_ID} PASSED\n1 passed, 3 skipped')}))
@@ -276,3 +310,17 @@ def test_the_verdict_path_follows_the_convention():
 ])
 def test_a_normal_repository_path(path: str, normal: bool):
     assert verdict.normal_path(path) is normal
+
+
+PASSED_TITLE = 'counts the uploads that passed'
+
+
+@pytest.mark.parametrize(('line', 'passing'), [
+    (' \N{DOWNWARDS ARROW} src/freeze.test.ts > createDeploymentFreeze > {title}', False),   # skipped: no pass mark
+    (' \N{CHECK MARK} src/freeze.test.ts > createDeploymentFreeze > {title} 3ms', True),
+], ids=['skipped', 'check'])
+def test_a_vitest_title_that_holds_a_pass_word_gives_its_line_no_pass_mark(line: str, passing: bool):
+    first = line.format(title=PASSED_TITLE) + '\n Tests  1 passed | 37 skipped (38)'
+    want = [] if passing else [
+        f'Green: run 1 does not show exactly 1 passed, 0 failed and {PASSED_TITLE!r} on a passing line']
+    assert vitest_titled(PASSED_TITLE, first) == want
