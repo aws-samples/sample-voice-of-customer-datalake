@@ -112,7 +112,7 @@ PAGE_SIZE: Final = 100
 #: How many times a +1's re-key is tried when the +1 changed between its read and the write (boards_rekey.rekey);
 #: past them the job fails (``boards_rekey.SupportKeptChanging``) and an admin runs it again.
 MAX_TRIES: Final = 3
-#: The length of an erasure job's secret (runs.py ``claim_erasure_job``: ``secrets.token_bytes(32)``).
+#: The length of an erasure's secret (runs.py ``take_rekey_key``: ``secrets.token_bytes(32)``, 7.538.00).
 _SECRET_BYTES: Final = 32
 _SUPPORT_SK_PREFIX: Final = 'SUP#'
 # The request row's sort key, as its store writes it.

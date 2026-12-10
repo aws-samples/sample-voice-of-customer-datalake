@@ -525,11 +525,13 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
     if (scope.ws if scope else None) != (partition.ws if partition else None):
         raise ValueError('The job row names another workspace than its partition')
     # The erasure's own secret (7.538.00: its row beside the job's, runs.py ``take_rekey_key``, the same for a restart),
-    # taken at every claim of a job checked above, its ttl pushed on: the key of each re-keyed +1's new id (boards.py
+    # taken at each claim of a job checked above that re-keys (below), its ttl pushed on: the key of each re-keyed +1's new id (boards.py
     # ``erasure_key_id``). In this invocation's memory only: no hand-over event, audit row or answer carries it. A job
-    # whose secret is gone fails here by name (``RekeyKeyGone``).
+    # whose secret is gone fails here by name (``RekeyKeyGone``). Only an erasure that re-keys +1s takes one
+    # (``boards.applies``, 7.544.00): the others never run the boards phase, its one reader.
     run['erasure_id'] = erasure_of(job)
-    run[retention.REKEY_KEY_FIELD] = take_rekey_key(aggregates_table, partition, job, datetime.now(UTC))
+    run[retention.REKEY_KEY_FIELD] = (take_rekey_key(aggregates_table, partition, job, datetime.now(UTC))
+                                      if boards.applies(run) else None)
     if scope is None and run.get(AS_DEPLOYMENT_OF):
         raise ValueError("The deployment's own job was carried as a default's")   # only a default's job flips
     if scope is not None and _as_the_deployment(run, scope, workspaces):

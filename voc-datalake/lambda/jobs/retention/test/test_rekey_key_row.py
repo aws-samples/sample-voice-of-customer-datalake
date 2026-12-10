@@ -199,9 +199,9 @@ def test_a_row_without_an_erasure_id_keys_by_its_own_job_id(aws):
 class TestThroughTheHandler:
     def _erase(self, aws: dict[str, Any], worker_context: Any) -> dict:
         aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'job_id': JOB_ID, 'status': 'queued',
-                                         'field': 'author', 'value_hash': sha256_hex('Jane'),
+                                         'field': 'email', 'value_hash': sha256_hex('dana@example.com'),
                                          'legal_basis': 'GDPR art. 17', 'erasure_id': JOB_ID})
-        return handler.handle_event({'mode': 'erase', 'job_id': JOB_ID, 'value': 'Jane'}, worker_context)
+        return handler.handle_event({'mode': 'erase', 'job_id': JOB_ID, 'value': 'dana@example.com'}, worker_context)
 
     def test_a_completed_erasure_leaves_no_secret_anywhere(self, aws, worker_context):
         result = self._erase(aws, worker_context)
@@ -214,11 +214,11 @@ class TestThroughTheHandler:
 
     def test_a_resumed_job_whose_secret_the_ttl_took_fails_by_name(self, aws, worker_context):
         aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'job_id': JOB_ID, 'status': 'running',
-                                         'field': 'author', 'value_hash': sha256_hex('Jane'),
+                                         'field': 'email', 'value_hash': sha256_hex('dana@example.com'),
                                          'legal_basis': 'GDPR art. 17', 'erasure_id': JOB_ID,
                                          'erasure_secret_taken': True})
 
-        handler.handle_event({'mode': 'erase', 'job_id': JOB_ID, 'value': 'Jane'}, worker_context)
+        handler.handle_event({'mode': 'erase', 'job_id': JOB_ID, 'value': 'dana@example.com'}, worker_context)
 
         row = _job_row(aws)
         assert (row['status'], row['error']) == ('failed', 'Run failed (RekeyKeyGone)')

@@ -155516,6 +155516,50 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "90e5b3a68"
       }
+    },
+    {
+      "id": "7.544.00",
+      "aliases": [
+        "7.544.0"
+      ],
+      "title": "7.538.00's follow-ups from its carry.",
+      "source": {
+        "changelog": "7.544.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_rekey_key_when_rekeying.py::test_an_erasure_that_reaches_no_board_takes_no_secret[author-Jane Doe-None]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b7efa41bcbc897d2b57c920c67d628bbcb7e1790495f466adf70a999f2a440e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_erasure_stable_id_source.py::test_a_failure_of_another_source_gives_a_new_id[a source failed, none asked]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d8c199ceffb34a4e5d851e7d9270b45a509dbf9c1db7795419236c1490460ddf",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An erasure's re-key secret is made, or not, inside the voc-retention worker: no page, route answer or flow changes. The erasure is started by the existing Settings form, unchanged. Held by the registered pytest units on moto tables.",
+        "proposed_by": "voc-mp-i/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

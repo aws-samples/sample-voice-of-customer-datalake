@@ -18,6 +18,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.544.00] - 2026-12-10
+
+7.538.00's follow-ups from its carry.
+
+### Fixed
+
+- **Every erasure took a re-key secret, though only one by email re-keys.** 7.538.00 made the erasure's secret row
+  (`REKEY#<erasure_id>`, `jobs/retention/runs.py` `take_rekey_key`) at the first claim of every erasure job. Now only
+  an erasure the boards phase walks, one by email not limited to another source (`jobs/retention/boards.py`
+  `applies`), takes one (`handler.py` `_erase_setup`). The others make no secret row and mark no job row; the
+  boards phase, the secret's one reader (`erasure_key_id`), never runs for them.
+- `boards.py`'s `_SECRET_BYTES` comment names `take_rekey_key`, not 7.535.00's `claim_erasure_job`.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_rekey_key_when_rekeying.py`, new (4): an erasure by author, and one by email limited
+  to another source, take no secret (red on da8918afd); one by email, unlimited or limited to the boards' own source,
+  takes one, spent once it completed.
+- `lambda/api/test/test_erasure_stable_id_source.py`, new (3): a failure of another source (or of none, for a request
+  naming one) gives a new erasure id; one of the same source is carried. It pins what held: the source is in the
+  erasure's identity (`_continued_erasure`).
+- Existing lockstep pin: `test_rekey_key_row.py`'s two handler jobs are erasures by email, the kind that takes a secret.
+
+### Tenet check
+
+- **D5** advanced: no secret is made where nothing is re-keyed, so less link material exists. **D4** and **6**
+  untouched (no grant, no record changed). **S/Scale:** for every other erasure, three conditional writes fewer at its
+  first claim and one at each later one. **Named, not fixed (7.538.00's):** a failed unlimited erasure by email
+  restarted as one limited to the boards' own source (or the reverse) is another erasure to the restart's lookup, so a
+  new secret, though both re-key the boards: their keys can differ (M3 refuses by name). **What it is not:** no change to
+  the re-key itself or to a restart's id.
+
 ## [7.543.00] - 2026-12-10
 
 3h-M3, slice M3-3b part 3b-6: **M3's delta for the projects** (`projects`).
