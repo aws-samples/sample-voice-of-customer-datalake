@@ -154743,11 +154743,53 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py::test_a_list_saved_between_the_re_read_and_the_delete_stops_the_clear_and_keeps_both",
           "written_by": "voc-mp-c/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "11d66263ab8cf86095151863c9c83cce39d5d916b89594960a9b1a559eb1b03e",
-          "verdict": null,
-          "rejections": []
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "bd180cd86",
+          "digest": "0ed757c96cc4fe1d47b89a747214c1b104f04754554bddbe1f0294a6b5cade74",
+          "verdict": "docs/test-verdicts/7.542.00/pytest-d920924f8fcf.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/exceptions.py": "89bc867221b364db48f794d1293ac45a40879ed12f94e219e08f32b2a1bd1ce6",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "7ce28d1874f7d3a580c5dfa2b50ecbda467ebd214b8493d85e2ad908406b7938",
+              "voc-datalake/lambda/shared/plugin_configs.py": "db74eddd18d7bb4c2e2e9b32343bac96af09e9b9b817bf2b7be79ffd4aa7475a",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "ac247ce6b0a55c79e124102f62ce4e6e0b186d232e84993766696daa72395373",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py": "a57e7d2131448947f5fe0873f7405f66e614cb408297f4c9d6b16bd36b852e23",
+              "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py": "8b4dc5bbe1777fb78fcac7b3ff9741577a8b957899bdc17540a5dc0c6e86fdc3",
+              "voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py": "edd5713bf9da9155506c58e5165274de8a6cc722f507ba07077be8bd783cd5a1",
+              "voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py": "0d364e8c0d9ef0092f13e3214b7e557da3e9b2f9fba561687e6fe45157f8bee7",
+              "voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py": "e5e10cafe27db993b5af331fc0b09fa7a1887cc8285d085f0a3119595f869cdc",
+              "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py": "e3283d2f519db398132e8442ad23a2f3f719760ec3b2df7653d1229144dd52b8",
+              "voc-datalake/lambda/shared/workspace_plugin_settings.py": "1598f7037c4314726e8dac6cf558ad5db10e45b6c6afb487e13f7153e74ad212",
+              "voc-datalake/scripts/workspaces/migrate_copy.py": "3a8049074528a7d0f38b2c6d79d4e2d4b98ac47a1758da0da38f011ab4220c18",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "85be46a234456531318a50d824afbccdcbe6aa33c7d9431b6661d573faeab3aa",
+              "module": "a9d580560379d65b426878350590dbd1bc502f83ba27cd386984524634b7d5d0"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "57cbf103633a63c2ebb06ee57861da24edf3bbf44358e91aa03b486550ba23a2",
+              "item.exemption": "b32d331ce9fa4bc3dcde3efda30f0c1c64cb43b7712392ba09104827bc6b2884",
+              "docs/test-verdicts/7.542.00/decision.md": null,
+              "docs/test-verdicts/7.542.00/exemption.md": "276551d091eaded3b0622ce8435d53ba52206a214609ecc34563f9f71ed9346f"
+            }
+          }
         }
       ],
       "e2e": [],
@@ -156235,11 +156277,18 @@
         "changelog": "7.549.00",
         "doc": null
       },
-      "kind": "feature",
+      "kind": "no-behaviour",
       "status": "done",
       "unit": [],
       "e2e": [],
-      "exemption": null,
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: one test of clear_plugin_values' ConflictError path (scripts/workspaces/migrate_copy.py), registered under 7.542.00, the release whose code it proves; plus its records, the versions and the CDK baseline's hashes they move. No production file changes, so nothing a route, page, job or stored row does changes, and 7.549.00 has no behaviour of its own for a unit or end-to-end test to prove.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": "voc-eval/248",
+        "reviewed_at": "bd180cd86"
+      },
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
