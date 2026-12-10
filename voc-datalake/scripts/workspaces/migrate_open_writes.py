@@ -1,4 +1,4 @@
-"""M3-5a: the open-writes steps (docs/multi-workspace.md, "The cut-over mark", step 7; voc-mp-e's 11:0x split of M3-5).
+"""M3-5a: the open-writes steps (docs/multi-workspace.md, "The cut-over mark", step 7; the first part of M3-5).
 
 ``open_writes(store, default, *, apply, guard, max_pages)`` opens default to its people once M3's mark names it as
 where the deployment moved, and before the freeze row's lift. Its caller is M3-5's opening
@@ -20,9 +20,8 @@ function:
    is the one read; any of those changed meanwhile is counted, never overwritten. A kept pause that
    is not a mapping is counted (``malformed``) and the agent left off. Default's agents are found by its registry
    (``WS#{d}#AGENT_REGISTRY``); workflows are never read (M2 copied them as they were).
-   **Precondition for the caller:** a workspace agent turned on is refused by the agents API at this base
-   (api/agents_handler.py ``_workspace_agent_fields``, until 3g3-r2's 7.471.00 lifts it) and no heartbeat walks
-   default before 3g3-r2's; M3-5 wires this step only on a base that has them.
+   **Precondition for the caller, met:** an agent turned on in default is woken by the heartbeat there and may be
+   turned on through the agents API (api/agents_handler.py ``_workspace_agent_fields``), both since 3g3-r2's 7.471.00.
 2. ``clear_pending``: ``migration_pending`` comes off each of default's members' ``USER#{sub}`` / ``WS#{d}`` rows (M2's
    members step wrote it, shared/workspace_members.py ``add_migration_member``; shared/workspace.py
    ``list_my_workspaces`` hides default from them while it is there), found by default's ``MEMBER#`` rows. A member
@@ -30,7 +29,7 @@ function:
 3. ``bump_version``: default's data_version is bumped once (shared/data_version.py): a backstop, so a read cached
    before the opening is not served after it (the counters' rebuild bumps its own).
 4. ``drop_saved_links``: the review links' saved deployment rows (``WS#{d}`` / ``MIGRATION#docshare#{id}``, 7.449.00's
-   route) are deleted, the lead's (b) (migration_routes.py, 7.463.00): **the last write under the hold**, as the design
+   route) are deleted (migration_routes.py, 7.463.00): **the last write under the hold**, as the design
    says, so a run that stops before it still leaves M4's rollback the rows it writes the links back from.
 
 A dry run (``apply`` false) counts what it would change and writes nothing. Each step changes only what is still to

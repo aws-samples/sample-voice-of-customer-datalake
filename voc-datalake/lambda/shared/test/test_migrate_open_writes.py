@@ -1,9 +1,9 @@
-"""M3-5a, the open-writes steps (scripts/workspaces/migrate_open_writes.py; voc-mp-e's 11:0x split): run under the
+"""M3-5a, the open-writes steps (scripts/workspaces/migrate_open_writes.py): run under the
 cut-over's hold once M3's mark names default and before the freeze row's lift, they open default to its people:
 
 1. default's copied agents that were on at the source are turned back on (``migration_enabled``: ``enabled`` true; a
    ``migration_paused`` restored as the pause it was; both marks dropped; stamped), each only while its mark, an owner
-   and the kept pause read are there;
+   still one of default's members (7.525.00) and the kept pause read are there;
 2. ``migration_pending`` comes off default's members' ``USER#{sub}`` / ``WS#{d}`` rows, so default lists for them;
 3. default's data_version is bumped once;
 4. last, the review links' saved deployment rows are deleted (``WS#{d}`` / ``MIGRATION#docshare#…``), so a stop before
