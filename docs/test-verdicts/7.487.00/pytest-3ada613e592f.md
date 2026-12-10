@@ -1,12 +1,12 @@
 ---
 item: 7.487.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put
-digest: e0433bd9b8a179daac9fe01f152bf6a972b53f08307160537a7858d0a0a67134
+digest: ef2bbab90940ba74442f183f189c75127add15609e3f2823949dfd20d918de5c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -38,14 +38,22 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A pass records the digest of default's tokens before its put, not of the tokens it puts. (Refitted at train 32: the digest is now `_copy_credential`'s, of the design tools' `value`.) In the scratch tree:
+(Refitted to the code as it is now, the same rule: the design tools' put compared against what default holds, never the tokens.) A pass records the digest of default's tokens before its put, not of the tokens it puts. (Refitted at train 32: the digest is now `_copy_credential`'s, of the design tools' `value`.) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index d030c00ba..314313d8a 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1138,1 +1138,1 @@
--        save=lambda: store.save_design_tools(ws, tokens), value=tokens, shown={'tokens': len(tokens)},
-+        save=lambda: store.save_design_tools(ws, tokens), value=store.default_design_tools(ws) or {}, shown={'tokens': len(tokens)},
+@@ -1382,7 +1382,7 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
+                        report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
+     return _copy_credential(store, ws, holder, report, now, CredentialCopy(
+         family=DESIGN_TOOLS, to_write=lambda: _design_tools_to_write(store, ws, store.default_design_tools(ws), tokens),
+-        save=lambda: store.save_design_tools(ws, tokens), clear=lambda: store.clear_design_tools(ws), value=tokens,
++        save=lambda: store.save_design_tools(ws, tokens), clear=lambda: store.clear_design_tools(ws), value=store.default_design_tools(ws) or {},
+         shown={'tokens': len(tokens)}, record_sk=DESIGN_TOOLS_RECORD_SK, differs=DESIGN_TOOLS_DIFFERS,
+         copied=DESIGN_TOOLS_COPIED, gone=DESIGN_TOOLS_GONE))
+ 
 ```
 
 ## Red
@@ -54,16 +62,16 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___ test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put ____
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:530: in test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:488: in test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put
     assert tools._run(script, _delta(tokens_copied.store))['copied'] is True
 E   assert False is True
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,538+0000","service":"test-shared","workspace_id":"ws_01M9DASG0QAW2NSPXAMZ05ZR0S"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,632+0000","service":"test-shared","workspace_id":"ws_01M9FX673MMCF7FNK3H3MBC4K4"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put
-============================== 1 failed in 1.12s ===============================
+============================== 1 failed in 1.39s ===============================
 ```
 
 ## Green
@@ -80,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.15s ===============================
+============================== 1 passed in 1.30s ===============================
 ```
 
 ```
@@ -93,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 1.32s ===============================
 ```
 
 ```
@@ -106,7 +114,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.13s ===============================
+============================== 1 passed in 1.52s ===============================
 ```
 
 ## Reasons
@@ -118,3 +126,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00 (the mirror) rewrote the code around the Break; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.487.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_the_plugins_delta_dry_run_judges_as_its_apply_and_writes_nothing[changed]
-digest: e0433bd9b8a179daac9fe01f152bf6a972b53f08307160537a7858d0a0a67134
+digest: ef2bbab90940ba74442f183f189c75127add15609e3f2823949dfd20d918de5c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -54,19 +54,19 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_the_plugins_delta_dry_run_judges_as_its_apply_and_writes_nothing[changed] _
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:440: in test_the_plugins_delta_dry_run_judges_as_its_apply_and_writes_nothing
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:407: in test_the_plugins_delta_dry_run_judges_as_its_apply_and_writes_nothing
     assert (report['status'], report.get('reason'), report.get('plugins') if report['status'] == 'ready' else None
 E   AssertionError: assert ('ready', Non...settings': 3}) == ('ready', Non...d_recopy': 1})
 E     
 E     At index 2 diff: {'settings': 3} != {'settings': 3, 'already': 2, 'would_copy': 0, 'would_recopy': 1}
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,585+0000","service":"test-shared","workspace_id":"ws_01M9DASG256XA2FRDK7TRQ1M9G"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,593+0000","service":"test-shared","workspace_id":"ws_01M9FX672DAR4E1622WX3QAKXE"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_the_plugins_delta_dry_run_judges_as_its_apply_and_writes_nothing[changed]
-============================== 1 failed in 1.26s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.32s ===============================
+============================== 1 passed in 1.21s ===============================
 ```
 
 ```
@@ -96,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
@@ -109,7 +109,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.26s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00's changes to the delta settings and radar-exa test files moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

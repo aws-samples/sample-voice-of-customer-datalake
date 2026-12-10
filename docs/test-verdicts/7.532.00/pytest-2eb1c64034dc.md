@@ -1,12 +1,12 @@
 ---
 item: 7.532.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_judgement_is_judged_again_by_the_next_run_once_its_cause_is_gone
-digest: ea7e7aebacc598af89b108193f9f1a18d2e9f6c4d2d71ed1789e5349bcfc0ab3
+digest: 12b40d29140ff3ca15bf18a5e0d1e5a792bf230ae9cf1907af8b88945ddf7da0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 90e5b3a68
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ A refused judging walk keeps its done checkpoints (no reset to their start), so 
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3703,9 +3703,7 @@
+@@ -3906,9 +3906,7 @@
      read = sum(state['read'] for state in states)
      verdict = gone_verdict(gone)
      if verdict:
@@ -58,13 +58,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:595: in test_a_refused_judgement_is_judged_again_by_the_next_run_once_its_cause_is_gone
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:596: in test_a_refused_judgement_is_judged_again_by_the_next_run_once_its_cause_is_gone
 E   AssertionError: assert ('refused', None) == ('ready', 'checked')
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_judgement_is_judged_again_by_the_next_run_once_its_cause_is_gone
-========================= 1 failed, 1 warning in 0.92s =========================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
@@ -74,19 +74,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 1.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 1.12s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 1.14s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.532.00, for its own evaluator, voc-eval2, whose session was not on this train: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer ends the test at its own assertion (9 hunks). The Break is that rule broken at its current place so that it does; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.532.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

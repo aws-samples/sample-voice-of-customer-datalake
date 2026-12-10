@@ -1,12 +1,12 @@
 ---
 item: 7.449.01
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_m2s_scan_asks_what_it_asked_before_the_shared_scan
-digest: ea7e7aebacc598af89b108193f9f1a18d2e9f6c4d2d71ed1789e5349bcfc0ab3
+digest: 12b40d29140ff3ca15bf18a5e0d1e5a792bf230ae9cf1907af8b88945ddf7da0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 90e5b3a68
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ M2's scan leaves out every `WS#` item, not only workspaces' ones.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4405,7 +4405,7 @@
+@@ -4744,7 +4744,7 @@
      ``keys[0]``: ``source`` in voc-watermarks), and the next cursor (``limit``: the items a page reads, DynamoDB's 1 MB
      page by default)."""
      return _filtered_scan(table, cursor, limit, keys[0], 'NOT begins_with(#partition, :ws)',
@@ -62,13 +62,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:258: in test_m2s_scan_asks_what_it_asked_before_the_shared_scan
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:259: in test_m2s_scan_asks_what_it_asked_before_the_shared_scan
 E   AssertionError: assert [('scan', {'C...'WS#'}, ...})] == [('scan', {'C...#ws_'}, ...})]
 E     
 E     At index 0 diff: ('scan', {'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(#partition, :ws)', 'ExpressionAttributeNames': {'#partition': 'pk'}, 'ExpressionAttributeValues': {':ws': 'WS#'}, 'Limit': 10}) != ('scan', {'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(#partition, :ws)', 'ExpressionAttributeNames': {'#partition': 'pk'}, 'ExpressionAttributeValues': {':ws'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_m2s_scan_asks_what_it_asked_before_the_shared_scan
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -90,7 +90,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -109,3 +109,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.449.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.449.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.449.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.449.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

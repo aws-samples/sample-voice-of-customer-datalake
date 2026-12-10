@@ -1,12 +1,12 @@
 ---
 item: 7.487.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_finished_pass_rerun_keeps_what_it_put_for_a_later_freeze
-digest: e0433bd9b8a179daac9fe01f152bf6a972b53f08307160537a7858d0a0a67134
+digest: ef2bbab90940ba74442f183f189c75127add15609e3f2823949dfd20d918de5c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -38,14 +38,14 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: 7.490.00 rewrote the rerun's record keeping: a rerun now keeps put_before too, so the done row's digests alone are no longer its only wall; both taken off, or the rerun's own read of its earlier record, the same rule.) A rerun of a finished pass drops its done row's digests. In the scratch tree:
+(Refitted to the code as it is now, the same rule: the pass's earlier puts forgotten: neither the done row's digests nor put_before.) A rerun of a finished pass drops its done row's digests. In the scratch tree:
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 6c504dbd4..ca63fd6bd 100644
+index d030c00ba..174235c4e 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -913,10 +913,10 @@ def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, An
+@@ -1079,10 +1079,10 @@ def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, An
      plan = _PluginPlan(prior={str(name): dict(digests) for name, digests in (this_pass.get('prior') or {}).items()},
                         # a rerun of a finished pass keeps what it put (its done row's digests) in its new pending row
                         targets={str(name): str(digest) for name, digest in
@@ -53,11 +53,11 @@ index 6c504dbd4..ca63fd6bd 100644
 +                                {**(this_pass.get('targets') or {})}.items()},  # voc-eval3 break
                         key_targets={str(name): dict(digests)
                                      for name, digests in (this_pass.get('key_targets') or {}).items()},
--                       put_before=put_before(this_pass))
-+                       put_before={})  # voc-eval3 break: neither the done row's digests nor put_before
-     strays = sorted(name for name in recorded if not is_valid_plugin_identifier(name))
-     if strays:
-         raise copier.FamilyDiffers(PLUGINS)  # named by the step: a stray name is never echoed into the report
+-                       put_before=put_before(this_pass, single=None),
++                       put_before={},  # voc-eval3 break
+                        cleared_before={str(name): str(digest) for name, digest in
+                                        (this_pass.get(CLEARED) or {}).items()},
+                        clear_keys={str(name): dict(digests)
 ```
 
 ## Red
@@ -66,21 +66,21 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______ test_a_finished_pass_rerun_keeps_what_it_put_for_a_later_freeze ________
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:314: in test_a_finished_pass_rerun_keeps_what_it_put_for_a_later_freeze
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:281: in test_a_finished_pass_rerun_keeps_what_it_put_for_a_later_freeze
     _later_takes_the_newest_list(script, ios_copied, 'example-token-8901')
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:303: in _later_takes_the_newest_list
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:270: in _later_takes_the_newest_list
     assert (report['status'], report['plugins']['recopied']) == ('ready', 1)
 E   AssertionError: assert ('refused', 0) == ('ready', 1)
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,500+0000","service":"test-shared","workspace_id":"ws_01M9DASFZHKJ4S2EM2377H44PC"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,626+0000","service":"test-shared","workspace_id":"ws_01M9FX673EKNPJHNGG5K8HS05A"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_finished_pass_rerun_keeps_what_it_put_for_a_later_freeze
-============================== 1 failed in 1.18s ===============================
+============================== 1 failed in 1.50s ===============================
 ```
 
 ## Green
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 1.50s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.19s ===============================
+============================== 1 passed in 1.46s ===============================
 ```
 
 ```
@@ -123,7 +123,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.15s ===============================
+============================== 1 passed in 1.45s ===============================
 ```
 
 ## Reasons
@@ -135,3 +135,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00 (the mirror) rewrote the code around the Break; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.

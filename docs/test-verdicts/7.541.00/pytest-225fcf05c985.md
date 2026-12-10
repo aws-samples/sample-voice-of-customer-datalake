@@ -1,12 +1,12 @@
 ---
 item: 7.541.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_source_gone]
-digest: ea7e7aebacc598af89b108193f9f1a18d2e9f6c4d2d71ed1789e5349bcfc0ab3
+digest: 12b40d29140ff3ca15bf18a5e0d1e5a792bf230ae9cf1907af8b88945ddf7da0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 90e5b3a68
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ the walk counts only a delete under way as a stop, so a gone link or registry ro
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3482,7 +3482,7 @@
+@@ -3636,7 +3636,7 @@
                  counted = f'{family}{CHUNKS_KEPT}'
              if family == PERSONA_LIBRARY and _library_persona(copy[copier.MIGRATED_FROM]) is None:
                  counted = f'{family}{NOT_A_PERSONA}'
 -            if family == DOCSHARES and (stop := _docshare_gone(store, copy, at)) in (NOT_A_ROUTE, PROJECT_DELETING):
 +            if family == DOCSHARES and (stop := _docshare_gone(store, copy, at)) in (PROJECT_DELETING,):  # voc-eval break
                  counted = f'{family}{stop}'
-             gone[counted] = gone.get(counted, 0) + 1
-     return read
+             if family == PROJECTS and (stop := _project_row_gone(store, table, copy)) in (NOT_A_ROUTE,
+                                                                                           PROJECT_DELETING):
 ```
 
 ## Red
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:580: in test_nothing_expires_while_any_gone_source_stops_m3
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:581: in test_nothing_expires_while_any_gone_source_stops_m3
 E   AssertionError: assert False
-E    +  where False = _held(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe83c538b8bf0>, meta=<function store_fo...r'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks'), 'voc-aggregates': dynamodb.Table(name='voc-aggregates')}), {'pk': 'CIRCUIT#webscraper', 'sk': 'TRIPPED'})
+E    +  where False = _held(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xed8948ef4250>, meta=<function store_fo...r'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks'), 'voc-aggregates': dynamodb.Table(name='voc-aggregates')}), {'pk': 'CIRCUIT#webscraper', 'sk': 'TRIPPED'})
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_source_gone]
-========================= 1 failed, 1 warning in 1.10s =========================
+========================= 1 failed, 1 warning in 1.11s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 1.01s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.98s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 ========================= 1 passed, 1 warning in 0.97s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.541.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.541.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

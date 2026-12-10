@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_delete_leaves_no_tombstone
-digest: ea7e7aebacc598af89b108193f9f1a18d2e9f6c4d2d71ed1789e5349bcfc0ab3
+digest: 12b40d29140ff3ca15bf18a5e0d1e5a792bf230ae9cf1907af8b88945ddf7da0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 90e5b3a68
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ A refused delete keeps its pending tombstone.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3869,7 +3869,7 @@
+@@ -4075,7 +4075,7 @@
          store.put_tombstone(tombstone)
      if not store.delete_copy(table, copy) and store.read_copy(table, copy) is not None:
          if tombstone is not None:
@@ -62,11 +62,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:832: in test_a_refused_delete_leaves_no_tombstone
-E   AssertionError: assert not {'MIGRATION#tombstone#conversations#a1bd444df53cac200e94b514bd4e068de665939ddc8a6fa25c4b5d4c424476d9': {'pk': 'WS#ws_0...c200e94b514bd4e068de665939ddc8a6fa25c4b5d4c424476d9', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}}
-E    +  where {'MIGRATION#tombstone#conversations#a1bd444df53cac200e94b514bd4e068de665939ddc8a6fa25c4b5d4c424476d9': {'pk': 'WS#ws_0...c200e94b514bd4e068de665939ddc8a6fa25c4b5d4c424476d9', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}} = _tombstones_of(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xea0e39130eb0>, meta=<function store_fo...r'), 'v
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:833: in test_a_refused_delete_leaves_no_tombstone
+E   AssertionError: assert not {'MIGRATION#tombstone#conversations#8958ae5dffc586bf6b2bb2803eca5831619012f01b7968600424f23a882f0edf': {'pk': 'WS#ws_0...6bf6b2bb2803eca5831619012f01b7968600424f23a882f0edf', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}}
+E    +  where {'MIGRATION#tombstone#conversations#8958ae5dffc586bf6b2bb2803eca5831619012f01b7968600424f23a882f0edf': {'pk': 'WS#ws_0...6bf6b2bb2803eca5831619012f01b7968600424f23a882f0edf', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}} = _tombstones_of(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfbae9cdec250>, meta=<function store_fo...r'), 'v
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_delete_leaves_no_tombstone
-========================= 1 failed, 1 warning in 0.99s =========================
+========================= 1 failed, 1 warning in 1.25s =========================
 ```
 
 ## Green
@@ -76,19 +76,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 1.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -107,3 +107,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer applies to the code as it is now (break text found 0 times). The Break is that rule broken the same way at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

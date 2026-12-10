@@ -1,12 +1,12 @@
 ---
 item: 7.541.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_row_at_the_links_key_that_is_not_its_copy_stops_the_registry_rows_delete[another-project]
-digest: 363d4243f0a42acf8d5713c03ee24701600906ceaadc64e7c23e903832666974
+digest: ffb0b7635c754733b9e162d1579495e38f1f3a192162a697d7744db9a6241825
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 90e5b3a68
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ a registry row's link copy is taken as the migration's copy even when it names a
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3894,8 +3894,7 @@
+@@ -4100,8 +4100,7 @@
      there = store.read_copy(table, {**link, 'pk': copier.default_prefix(ws) + link['pk']})
      if there is None:
          return False, set()
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py:194: in test_a_row_at_the_links_key_that_is_not_its_copy_stops_the_registry_rows_delete
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py:177: in test_a_row_at_the_links_key_that_is_not_its_copy_stops_the_registry_rows_delete
 E   AssertionError: assert ('ready', None, None) == ('refused', '..., 'docshares')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_row_at_the_links_key_that_is_not_its_copy_stops_the_registry_rows_delete[another-project]
-========================= 1 failed, 1 warning in 1.11s =========================
+========================= 1 failed, 1 warning in 1.24s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 1.19s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 1.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.08s =========================
+========================= 1 passed, 1 warning in 1.15s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.541.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.541.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

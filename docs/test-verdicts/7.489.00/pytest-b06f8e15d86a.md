@@ -1,12 +1,12 @@
 ---
 item: 7.489.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_malformed_value_in_default_stops_the_delta_and_is_kept
-digest: 537379cb60bb3a1a637137ab6727540e0993776cfe32dfbf2d8acf04dfaaf44e
+digest: 95907c4caec299c72bd42ef462a8b774f9e9c51bf67fb5ac5e4299cd43a2c1c9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -54,22 +54,22 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ________ test_a_malformed_value_in_default_stops_the_delta_and_is_kept _________
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py:142: in test_a_malformed_value_in_default_stops_the_delta_and_is_kept
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py:134: in test_a_malformed_value_in_default_stops_the_delta_and_is_kept
     assert exa._run(script, _pass(copied.store), apply=apply).get('reason') == 'radar_exa_differs'
-E   AssertionError: assert None == 'radar_exa_differs'
-E    +  where None = <built-in method get of dict object at 0xfa2d72d7db00>('reason')
-E    +    where <built-in method get of dict object at 0xfa2d72d7db00> = {'status': 'ready', 'step': 'radar-exa', 'applied': False, 'checked_at': '2026-12-09T12:00:01.064141+00:00', ...}.get
-E    +      where {'status': 'ready', 'step': 'radar-exa', 'applied': False, 'checked_at': '2026-12-09T12:00:01.064141+00:00', ...} = <function _run at 0xfa2d7ecd22a0>(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, Store(default_holder=<function store_for.<locals>.<lambda> at 0xfa2d74f235e0>, meta=<function store_for.<locals>.<lamb...e_for.<locals>.<lambda> at 0xfa2d74f20880>, recopy_row_object=<function store_for.<locals>.<lambda> at 0xfa2d74f207d0>), apply=False)
-E    +        where <function _run at 0xfa2d7ecd22a0> = exa._run
-E    +        and   Store(default_holder=<function store_for.<locals>.<lambda> at 0xfa2d74f235e0>, meta=<function store_for.<locals>.<lamb...e_for.<locals>.<lambda> at 0xfa2d74f20880>, recopy_row_object=<function store_for.<locals>.<lambda> at 0xfa2d74f207d0>) = _pass(Store(default_holder=<function store_for.<locals>.<lambda> at 0xfa2d74f235e0>, meta=<function store_for.<locals>.<lamb...e_for.<locals>.<lambda> at 0xfa2d74f20880>, recopy_row_object=<function store_for.<locals>.<lambda> at 0xfa2d74f207d0>))
-E    +          where Store(default_holder=<function store_for.<locals>.<lambda> at 0xfa2d74f235e0>, meta=<function store_for.<locals>.<lamb...e_for.<locals>.<lambda> at 0xfa2d74f20880>, recopy_row_object=<function store_for.<locals>.<lambda> at 0xfa2d74f207d0>) = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfa2d74f235e0>, meta=<function store_fo...0>, key_id='ef16d8e7-65a9-455e-ae32-716e482bcb77', name='/voc/ws/ws_01M9DASG0SBYQ5GY3QZ4KP0HFH/credentials/_radar_exa').store
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py:67: in _run
+    return script.STEP_RUNS['radar-exa'](store, lambda: {'status': 'ready', 'checks': []}, apply=apply,
+voc-datalake/scripts/workspaces/migrate_copy.py:1427: in radar_exa_step
+    verdict, _held = _radar_exa_to_write(store, found, key)
+    ^^^^^^^^^^^^^^
+E   TypeError: cannot unpack non-iterable bool object
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,540+0000","service":"test-shared","workspace_id":"ws_01M9DASG0SBYQ5GY3QZ4KP0HFH"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,616+0000","service":"test-shared","workspace_id":"ws_01M9FX67345BQ905VN4Y2AT3Q9"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_malformed_value_in_default_stops_the_delta_and_is_kept
-============================== 1 failed in 1.15s ===============================
+============================== 1 failed in 1.40s ===============================
 ```
 
 ## Green
@@ -86,7 +86,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 1.20s ===============================
 ```
 
 ```
@@ -99,7 +99,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 
-============================== 1 passed in 1.09s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ```
@@ -112,7 +112,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 
-============================== 1 passed in 1.08s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ## Reasons
@@ -124,3 +124,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00's changes to the delta settings and radar-exa test files moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

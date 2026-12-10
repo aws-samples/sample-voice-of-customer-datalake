@@ -1,12 +1,12 @@
 ---
 item: 7.541.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_link_gone_before_its_ttl_of_a_project_not_deleted_stops_m3_and_deletes_nothing[live]
-digest: 363d4243f0a42acf8d5713c03ee24701600906ceaadc64e7c23e903832666974
+digest: ffb0b7635c754733b9e162d1579495e38f1f3a192162a697d7744db9a6241825
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 90e5b3a68
+tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ the walk counts only a delete under way as a stop, so a gone link or registry ro
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3482,7 +3482,7 @@
+@@ -3636,7 +3636,7 @@
                  counted = f'{family}{CHUNKS_KEPT}'
              if family == PERSONA_LIBRARY and _library_persona(copy[copier.MIGRATED_FROM]) is None:
                  counted = f'{family}{NOT_A_PERSONA}'
 -            if family == DOCSHARES and (stop := _docshare_gone(store, copy, at)) in (NOT_A_ROUTE, PROJECT_DELETING):
 +            if family == DOCSHARES and (stop := _docshare_gone(store, copy, at)) in (PROJECT_DELETING,):  # voc-eval break
                  counted = f'{family}{stop}'
-             gone[counted] = gone.get(counted, 0) + 1
-     return read
+             if family == PROJECTS and (stop := _project_row_gone(store, table, copy)) in (NOT_A_ROUTE,
+                                                                                           PROJECT_DELETING):
 ```
 
 ## Red
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py:135: in test_a_link_gone_before_its_ttl_of_a_project_not_deleted_stops_m3_and_deletes_nothing
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py:87: in _stops_m3_keeping_both
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py:128: in test_a_link_gone_before_its_ttl_of_a_project_not_deleted_stops_m3_and_deletes_nothing
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py:80: in _stops_m3_keeping_both
 E   AssertionError: assert ('refused', '...e_gone', None) == ('refused', '..._a_route': 1})
 E     
 E     At index 2 diff: None != {'docshares#not_a_route': 1}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_link_gone_before_its_ttl_of_a_project_not_deleted_stops_m3_and_deletes_nothing[live]
-========================= 1 failed, 1 warning in 1.06s =========================
+========================= 1 failed, 1 warning in 1.12s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.05s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 1.13s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.541.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.541.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

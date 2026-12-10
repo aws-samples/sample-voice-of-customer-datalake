@@ -297,19 +297,31 @@ def test_a_series_list_row_goes_after_its_threads_and_only_once_the_deployments_
     assert len(tombstones(deployment, 'projects')) == len(CHILDREN)
 
 
+#: The projects family's refusal of a copy that is not the migration's own.
+FAMILY_DIFFERS = ('refused', 'family_differs', 'projects')
+
+
+def _outcome(report):
+    """A delta report's status, reason and family."""
+    return report['status'], report.get('reason'), report.get('family')
+
+
+def _delta_series_first(script, deployment):
+    """M3's delta run with the series' list row met first (its threads' copies after it)."""
+    series_first = met_first(deployment.store, lambda item: item.get('sk') == f'COMMENT_SERIES#{SERIES}')
+    return delta(script, series_first, HOLDER, FREEZE)
+
+
 def test_a_thread_copy_that_is_not_the_migrations_stops_the_series_before_any_delete(script, deployment):
     """A series' list row deletes its threads' copies only while each is the migration's copy of a row of that
     series: a row written there otherwise stops the family (``family_differs``), nothing of the series deleted."""
     _deleted(deployment)
     stray = {'pk': f'WS#{deployment.ws}#DCOMMENTS#{P}#{SERIES}', 'sk': 'C#cmt_9', 'body': 'written by hand'}
     deployment.projects.put_item(Item=stray)
-    store = deployment.store
 
-    series_first = met_first(store, lambda item: item.get('sk') == f'COMMENT_SERIES#{SERIES}')
-    report = delta(script, series_first, HOLDER, FREEZE)
+    report = _delta_series_first(script, deployment)
 
-    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs',
-                                                                             'projects')
+    assert _outcome(report) == FAMILY_DIFFERS
     assert {_copy(deployment, SERIES_ROW), _copy(deployment, THREAD), _copy(deployment, POINTER)} <= _copies(
         deployment)
     assert (stray['pk'], stray['sk']) in rows_by_key(deployment.projects)
@@ -324,12 +336,10 @@ def test_a_series_list_row_not_at_its_own_key_stops_before_any_thread_goes(scrip
     other = {**SERIES_ROW, 'sk': f'{P}#ser_' + 'f' * 24}
     deployment.projects.update_item(Key={'pk': row[0], 'sk': row[1]}, UpdateExpression='SET migrated_from = :f',
                                     ExpressionAttributeValues={':f': other})
-    series_first = met_first(deployment.store, lambda item: item.get('sk') == f'COMMENT_SERIES#{SERIES}')
 
-    report = delta(script, series_first, HOLDER, FREEZE)
+    report = _delta_series_first(script, deployment)
 
-    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs',
-                                                                             'projects')
+    assert _outcome(report) == FAMILY_DIFFERS
     assert {row, _copy(deployment, THREAD)} <= _copies(deployment)
 
 

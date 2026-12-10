@@ -42,6 +42,9 @@ WRITERS: Final = {
     # 7.200.00: the one-off sweep of what deleted projects left; its own write is a tombstone META (the fence that
     # refuses a late thread), its deletes go through shared/comment_series_delete.py.
     'scripts/projects/sweep_deleted_project_reviews.py': "deletes a deleted project's threads, never writes one",
+    # 7.543.00: M3's delta deletes the copies in default of a project the deployment finished deleting, its series' list
+    # row after its threads' copies; it never writes a thread.
+    'scripts/workspaces/migrate_copy.py': "deletes a deleted project's copied threads in default, never writes one",
 }
 #: The generic copiers of stored rows, which list every copied comment partition's series and the copied project.
 COPIERS: Final = {'scripts/project_bundle/importer.py': ('list_copied_series', 'list_imported_project')}
