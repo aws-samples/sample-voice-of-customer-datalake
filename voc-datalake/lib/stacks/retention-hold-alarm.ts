@@ -5,7 +5,7 @@
  * puts one one-time EventBridge Scheduler entry in this deployment's schedule group, at the hold's end. It invokes
  * voc-retention in `migration_hold_check` mode (lambda/jobs/retention/migration_hold.py `check_hold`), which prints
  * `MigrationHoldPastMax` (its own alarm, lambda/shared/ops_alerts.py) only while that hold still
- * stands past its end. `resume` and `unfreeze` delete the entry, and it deletes itself once it has run
+ * stands past its end. `resume` deletes the entry (`unfreeze` has none), and it deletes itself once it has run
  * (ActionAfterCompletion DELETE). Nothing runs, and nothing costs anything, unless a hold outlives its end: then one
  * invocation.
  *

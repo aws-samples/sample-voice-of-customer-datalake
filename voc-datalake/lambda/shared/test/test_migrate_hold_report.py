@@ -115,3 +115,25 @@ def test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_it
         assert (row['opening_begun_at'], 'hold_until' in row) == (at, False)
         assert store.record_hold(FREEZE_HOLDER, UNTIL, at) is True
         assert (_row(workspaces)['hold_until'], _row(workspaces)['held_at']) == (UNTIL, at)
+
+
+def _dry(script, monkeypatch, tmp_path, *args: str) -> dict[str, Any]:
+    """``main``'s run dry run over stubs: the stacks read as a deployment, the run's own answer ready."""
+    monkeypatch.setattr(script.m1, 'read_deployment', lambda _aws, _prefix: script.m1.Deployment(
+        resources=[], tables={'workspaces': 'voc-workspaces'}, family_tables={'voc-aggregates': 'voc-aggregates'}))
+    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
+    monkeypatch.setattr(script, 'store_for', lambda _aws, _deployment: None)
+    monkeypatch.setattr(script.m2, 'store_for', lambda *_args, **_kwargs: None)
+    answer = script.m2.Reporter('run', False, lambda: NOW)('ready', outcome='would_freeze')
+    monkeypatch.setattr(script, 'run_step', lambda *_args, **_kwargs: answer)
+    path = tmp_path / f'report-{len(args)}.json'   # one file a run: each call reads its own
+    script.main([*args, '--region', 'us-west-2', '--report', str(path)])
+    return json.loads(path.read_text())
+
+
+def test_main_runs_dry_run_says_the_hold_it_would_take(script, monkeypatch, tmp_path):
+    """7.540.00: ``main``'s run dry run goes through held_dry_run with the command line's hold."""
+    held = _dry(script, monkeypatch, tmp_path, 'run', '--hold', '--hold-max', '1800')
+    assert (held.get('hold'), held.get('hold_max_seconds')) == (True, 1800)
+    plain = _dry(script, monkeypatch, tmp_path, 'run')
+    assert ('hold' in plain, 'hold_max_seconds' in plain) == (False, False)

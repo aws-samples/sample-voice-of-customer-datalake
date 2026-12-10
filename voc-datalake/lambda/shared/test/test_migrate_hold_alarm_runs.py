@@ -1,7 +1,7 @@
 """The alarm at M3's hold's end through the cut-over's steps (7.534.00): ``resume`` deletes the hold's schedule once
-step 7 has opened writes (a stopped resume keeps it), ``unfreeze`` once it lifted the freeze; an AWS error that
-leaves it is said in the report (``hold_alarm_left``: it fires, finds the hold lifted and prints nothing); the store
-finds the deployment's alarm on first use only, none for a deployment built before it."""
+step 7 has opened writes (a stopped resume keeps it); ``unfreeze`` has none (7.540.00: it lifts before any mark);
+an AWS error that leaves it is said in the report (``hold_alarm_left``: it fires, finds the hold lifted and prints
+nothing); the store finds the deployment's alarm on first use only, none for a deployment built before it."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -66,10 +66,11 @@ def test_an_alarm_an_aws_error_left_is_said_in_the_report(script):
     assert 'hold_alarm_left' in script.RUN_FIELDS
 
 
-def test_an_unfreeze_deletes_the_alarm_of_the_freeze_it_lifted(script):
+def test_an_unfreeze_deletes_no_alarm(script):
+    """7.540.00: unfreeze lifts only before any mark, and a hold (its alarm with it) is put only after one."""
     store, deleted = _deletes(script, FakeStore(freeze=dict(FREEZE_ROW)))
     report = script.unfreeze_step(store, apply=True, holder=HOLDER, now=lambda: NOW)
-    assert (report['outcome'], deleted) == ('unfrozen', [FREEZE_ROW['holder']])
+    assert (report['outcome'], deleted, 'hold_alarm_left' in report) == ('unfrozen', [], False)
 
 
 def test_an_unfreeze_refused_deletes_nothing(script):
@@ -121,3 +122,10 @@ def test_a_resume_whose_lift_failed_keeps_the_alarm(script):
     store, deleted = _deletes(script, HeldStore())
     report = _resume(script, store, lambda held, holder, *_rest: (held.take_lock(holder), READY)[1])
     assert (report.get('freeze_lifted'), deleted) == (False, [])
+
+
+def test_the_dry_run_says_the_hold_it_would_take(script):
+    answer = {'status': 'ready', 'outcome': 'would_freeze'}
+    assert script.held_dry_run(answer, hold=True, hold_max_seconds=1800) == {**answer, 'hold': True,
+                                                                             'hold_max_seconds': 1800}
+    assert script.held_dry_run(answer, hold=False, hold_max_seconds=3600) == answer   # no --hold: as before

@@ -165,7 +165,8 @@ def check_hold(workspaces: Any, event: dict[str, Any], now: datetime) -> dict[st
     ``nothing_to_do`` (an event naming no hold, no voc-workspaces, the row gone or another's, a hold recorded again
     since, or the end still ahead). A failed read is counted (``HOLD_UNREAD``), then raises."""
     holder, until = event.get('freeze_holder'), event.get('hold_until')
-    if workspaces is None or not isinstance(holder, str) or not isinstance(until, str):
+    if workspaces is None or not isinstance(holder, str) or migration_freeze.aware_time(until) is None:
+        # 7.540.00: no hold named, or an end that cannot be read (none, or no time): nothing to read
         return {'status': 'nothing_to_do'}
     try:
         row = migration_freeze.hold_row(workspaces)
@@ -173,10 +174,10 @@ def check_hold(workspaces: Any, event: dict[str, Any], now: datetime) -> dict[st
         registries.emit(HOLD_PAST_MAX_METRIC, HOLD_UNREAD)
         logger.warning("M3's hold could not be read at its end", extra={'error_type': type(error).__name__})
         raise
-    end = migration_freeze.aware_time(until)
-    if row is None or row.get('holder') != holder or row.get(migration_freeze.HOLD_UNTIL) != until or end is None:
+    if row is None or row.get('holder') != holder or row.get(migration_freeze.HOLD_UNTIL) != until:
         return {'status': 'nothing_to_do'}
-    if end > now:
+    end = migration_freeze.hold_end(row)   # the take's own reader (its cap)
+    if end is None or end > now:
         return {'status': 'nothing_to_do'}
     registries.emit(HOLD_PAST_MAX_METRIC, HOLD_PAST_MAX)
     logger.warning('M3\'s hold is past its end: resume or roll back', extra={'freeze_holder': holder[:64]})

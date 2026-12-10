@@ -6,7 +6,8 @@ in the deployment's hold group (lib/stacks/retention-hold-alarm.ts), named for t
 hold's end in UTC, deleting itself once run (``ActionAfterCompletion`` DELETE). It invokes voc-retention in
 ``migration_hold_check`` mode with the hold it was made for (lambda/jobs/retention/migration_hold.py
 ``check_hold``), which prints ``MigrationHoldPastMax`` (its own alarm) only while that hold still stands past
-its end. ``resume`` (once step 7 has opened writes) and ``unfreeze`` delete it. Nothing runs unless a hold outlives
+its end. ``resume`` (once step 7 has opened writes) deletes it (``unfreeze`` has none: it lifts before any
+mark). Nothing runs unless a hold outlives
 its end: then one invocation.
 
 The operator needs ``scheduler:CreateSchedule``, ``scheduler:UpdateSchedule`` and ``scheduler:DeleteSchedule`` on
@@ -31,7 +32,9 @@ SCHEDULE_PREFIX: Final = 'm3-hold-'
 #: voc-retention's mode for the alarm's check (lambda/jobs/retention/migration_hold.py ``MODE_HOLD_CHECK``).
 MODE_HOLD_CHECK: Final = 'migration_hold_check'
 #: The deployment's resources, by their CloudFormation logical id's start (lib/stacks/retention-worker.ts's
-#: ``RetentionWorker`` construct): the worker, the scheduler's role and the hold group.
+#: ``RetentionWorker`` construct, LOCKSTEP with lib/stacks/retention-hold-alarm.test.ts): the worker, the scheduler's
+#: role and the hold group. Each is the one resource of its kind whose id starts so (none, or two: no alarm), its
+#: physical id the worker's function name, the role's name and the group's name (what CloudFormation's Ref gives).
 WORKER_LOGICAL_PREFIX: Final = 'RetentionWorkerRetention'
 ROLE_LOGICAL_PREFIX: Final = 'RetentionWorkerMigrationHoldSchedulerRole'
 GROUP_LOGICAL_PREFIX: Final = 'RetentionWorkerMigrationHoldSchedules'

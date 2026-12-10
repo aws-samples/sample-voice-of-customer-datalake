@@ -18,6 +18,52 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.540.00] - 2026-12-10
+
+3h-M3, the hold's follow-ups (the review of 7.533.00 and 7.534.00 at their carry), and one line for M3-2's route split.
+
+### Changed
+
+- **`run --hold`'s dry run says the hold it would take** (`migrate_cutover.py` `held_dry_run`): `hold` and
+  `hold_max_seconds` beside the run's own answer; without `--hold` the answer is as before. Its apply stays refused.
+- **One reader of `hold_until`** (`shared/migration_freeze.py` `hold_end`): the row's end, capped at its `held_at`
+  plus four hours, read alike by the erasure's wait (`held_until`) and the alarm's check (`check_hold`), so the check
+  alarms at the cap the wait keeps.
+- **`check_hold` reads the event's end first:** an end that cannot be read names no hold, and the row is never read.
+- **`unfreeze` deletes no hold alarm:** it lifts only before any mark, and a hold (its alarm with it) is put only after
+  one; `resume` alone deletes it (once writes are open).
+- Comments: the freeze row's readers (its keys only, but voc-retention's, which also reads M3's hold), the retention
+  worker's migration policy, the hold alarm's resource lookup (each the one resource of its kind, its physical id
+  what CloudFormation's Ref gives); `RUNS_AFTER_M3_2`: `run --apply` also waits for M3-2's route split ((e4): a moved
+  route answers a non-retryable 409 `workspace_required`). `docs/multi-workspace.md` step 6's unfreeze line.
+- The CDK baseline regenerated: the four stacks' hashes move with the release's version (`APP_VERSION`), no name.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_hold_alarm_runs.py`: `test_an_unfreeze_deletes_no_alarm` (7.534.00's
+  `test_an_unfreeze_deletes_the_alarm_of_the_freeze_it_lifted`, renamed: the behaviour it pinned is reversed; its
+  retirement proposed in `docs/test-verdicts/7.534.00/retire-7594415f3955.md`, for the evaluators to review), and
+  the dry run's hold.
+- `lambda/shared/test/test_migrate_hold_report.py`: `main`'s run dry run says the hold, and nothing without `--hold`.
+- `lambda/shared/test/test_migration_freeze_hold.py`: the hold's end, capped, and none without its start or with a
+  naive end.
+- `lambda/jobs/retention/test/test_migration_hold_check.py`: an event whose end cannot be read reads nothing; a hold
+  past its cap alarms though its recorded end is ahead.
+- `lambda/jobs/retention/test/test_saved_links.py`: 7.539.00's `test_without_the_mark_nothing_is_walked` also stores
+  default's slug guard (the migrating default), so taking default from the guard with no mark turns it red (the
+  evaluators' shape).
+- Red with each of 8 cuts: the dry run's hold, its answer without `--hold` and `main`'s path through it, unfreeze
+  deleting no alarm, the end's cap and its two times, the check's read order and its reader.
+
+### Tenet check
+
+- **Data lake tenets:** D5 kept: the alarm's check judges a hold at the cap the erasure's wait keeps (its schedule
+  fires at `hold_until`, which `--hold-max` keeps within the cap). D1-D4, D6-D8 untouched.
+- **Product tenets:** 6: the operator's dry run says what `--hold` will do; one rule for a hold's end. 7: a check that
+  reads nothing for an event naming no hold. 1-5 untouched.
+- **What it is not:** `run --apply` (M3-3b's verify and its read-back, M2's counters' rebuild, M3-2 and its
+  route split).
+
 ## [7.539.00] - 2026-12-10
 
 3h-M3, before M3's first real run (decided 2026-12-10, 7.533.00's Named, not fixed): while M3's freeze row stands and

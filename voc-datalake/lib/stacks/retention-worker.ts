@@ -753,7 +753,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     statements: [
       workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_ATTRIBUTES, [DEFAULT_GUARD_PARTITION]),
       // 7.460.00: and past the mark, once M3's mark names that workspace (one key, three attributes), only while the
-      // freeze row stands (its keys only): from the mark to the opening of writes.
+      // freeze row stands (its keys, and M3's hold below): from the mark to the opening of writes.
       workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]),
       // 7.533.00: and M3's hold on that row (its holder, held_at, hold_until): a run of the deployment's scope
       // waits while it stands (lambda/jobs/retention/migration_hold.py, TENETS.md D5).

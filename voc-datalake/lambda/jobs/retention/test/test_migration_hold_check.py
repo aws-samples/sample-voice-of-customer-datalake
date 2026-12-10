@@ -120,3 +120,18 @@ def test_the_metric_has_its_own_alarm_by_the_workers_service():
     assert (alarm['Threshold'], alarm['TreatMissingData']) == (0, 'notBreaching')
     assert 'resume the cut-over or roll it back' in alarm['AlarmDescription']
     assert ops_alerts.MIGRATION_HOLD_PAST_MAX_METRIC == migration_hold.HOLD_PAST_MAX_METRIC
+
+
+def test_an_event_whose_end_cannot_be_read_reads_nothing():
+    """7.540.00: the event's end is read first; an end no time names no hold, so the row is never read."""
+    table = MagicMock()
+    assert migration_hold.check_hold(table, _event(hold_until='not-a-time'), NOW)['status'] == 'nothing_to_do'
+    table.get_item.assert_not_called()
+
+
+def test_a_hold_past_its_cap_alarms_even_when_its_recorded_end_is_ahead(aws, capsys):
+    """The check reads the end as the take does (capped at held_at plus four hours): past the cap it alarms."""
+    far = (NOW + timedelta(hours=20)).isoformat()
+    _row(aws, held_at=(NOW - timedelta(hours=5)).isoformat(), hold_until=far)
+    assert migration_hold.check_hold(aws['workspaces'], _event(hold_until=far), NOW) == {'status': 'hold_past_max'}
+    assert len(_emitted(capsys)) == 1

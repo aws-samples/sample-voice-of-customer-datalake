@@ -634,7 +634,7 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
 
 
 def _alarm_deleted(store: Store, freeze_holder: str) -> dict[str, Any]:
-    """The hold's alarm deleted once its hold is over (resumed, or unfrozen), for the report: ``hold_alarm_left``
+    """The hold's alarm deleted once its hold is over (resumed: writes open), for the report: ``hold_alarm_left``
     when an AWS error left it (it fires, finds the hold lifted and prints nothing)."""
     return {} if store.delete_hold_schedule(freeze_holder) else {'hold_alarm_left': True}
 
@@ -906,7 +906,8 @@ def unfreeze_step(store: Store, *, apply: bool, holder: str, now: Callable[[], d
             return report(m1.REFUSED, reason=MARKED, **shown)
         if not store.delete_freeze(HOLDER_PREFIX):  # the delete's own mark check, or its holder's: named by which
             return report(m1.REFUSED, reason=MARKED if store.mark_row() is not None else FREEZE_FOREIGN, **shown)
-        return report(m1.READY, outcome=UNFROZEN, **shown, **_alarm_deleted(store, str(frozen['holder'])))
+        # no hold alarm to delete (7.540.00): unfreeze lifts only before any mark, and a hold is put only after one
+        return report(m1.READY, outcome=UNFROZEN, **shown)
 
     return m2.under_lock(store, holder, report, lift)
 
@@ -1067,6 +1068,8 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 
 #: The command line's refusal of ``run --apply`` until the deployment's writes answer 503 under the freeze (M3-2):
 #: without them the delta and the counts' check read a deployment still taking writes.
+# ``run --apply`` waits for M3-2 and, under the owner's (a'), for its route split too ((e4): a moved route answers a
+# non-retryable 409 ``workspace_required``), with M3-3b's verify and M2's counters' rebuild (docs/multi-workspace.md).
 RUNS_AFTER_M3_2: Final = 'runs_after_m3_2'
 
 
@@ -1086,6 +1089,12 @@ def capped_options(options: argparse.Namespace, own: str | None) -> argparse.Nam
     if own is None:
         return options
     return argparse.Namespace(**{**vars(options), 'wait': min(options.wait, UNDER_FREEZE_MAX_WAIT)})
+
+
+def held_dry_run(answer: Mapping[str, Any], *, hold: bool, hold_max_seconds: int) -> dict[str, Any]:
+    """``run``'s dry run, saying the hold it would take with ``--hold`` (7.540.00; its apply is refused, as ``run
+    --apply``'s): ``hold`` and ``hold_max_seconds`` beside the run's own answer."""
+    return {**answer, 'hold': True, 'hold_max_seconds': hold_max_seconds} if hold else dict(answer)
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -1127,7 +1136,8 @@ def main(argv: list[str] | None = None) -> int:
             if options.step == RESUME:   # a dry run: what it would resume (the apply is refused above)
                 return resume_step(store, m2_store, apply=False, holder=holder, now=m1.utc_now,
                                    opening=lambda *_args: {'status': m1.REFUSED})
-            return run_step(store, m2_store, dry_run, apply=False, holder=holder, now=m1.utc_now)
+            return held_dry_run(run_step(store, m2_store, dry_run, apply=False, holder=holder, now=m1.utc_now),
+                                hold=options.hold, hold_max_seconds=options.hold_max)
         return cli_step(options.step, store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now)
 
     return m2.run_and_report(options, context, run, REPORT_NAME)

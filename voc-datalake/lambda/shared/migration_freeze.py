@@ -10,7 +10,8 @@ Only M3 writes the row: scripts/workspaces/migrate_cutover.py's freeze (7.431.00
 whole cut-over, under one hold of the migration lock (its command line refuses ``freeze --apply`` until that one
 process is built), and ``unfreeze``, which lifts M3's own row before any mark. Until a cut-over runs, nothing sets
 it, and no job skips anything in production. A reader holds GetItem on this one key, its keys only
-(lib/utils/workspace-resolution-grants.ts ``grantMigrationFreezeRead``, LOCKSTEP with ``FREEZE_READ_ATTRIBUTES``).
+(lib/utils/workspace-resolution-grants.ts ``grantMigrationFreezeRead``, LOCKSTEP with ``FREEZE_READ_ATTRIBUTES``),
+but voc-retention, which also reads M3's hold on it (below).
 
 **M3's hold** (7.533.00, the design's step 6): ``run --hold`` ends with the freeze standing and the migration lock
 free, the hold's end (``hold_until``) on the row. A run of the deployment's scope that finds the lock free reads the
@@ -19,6 +20,7 @@ row's holder and that end (``held_until``; voc-retention alone, ``migrationHoldR
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any, Final
 
@@ -67,13 +69,18 @@ def held_until(workspaces: Any, now: datetime) -> datetime | None:
     (never read as not held:
     the job fails, named, and an admin reruns it; a window, the next day's run)."""
     row = hold_row(workspaces)
-    if row is None:
-        return None
+    until = hold_end(row) if row is not None else None
+    return until if until is not None and until > now else None
+
+
+def hold_end(row: Mapping[str, Any]) -> datetime | None:
+    """A freeze row's hold's end (7.540.00: the one reader of ``hold_until``, the take's wait and the alarm's check
+    alike): its ``hold_until``, capped at its ``held_at`` plus ``HOLD_CAP_SECONDS``; None when either is no time with
+    its offset (no hold, or one nothing can cap)."""
     until, held_at = aware_time(row.get(HOLD_UNTIL)), aware_time(row.get(HELD_AT))
     if until is None or held_at is None:
         return None
-    until = min(until, held_at + timedelta(seconds=HOLD_CAP_SECONDS))
-    return until if until > now else None
+    return min(until, held_at + timedelta(seconds=HOLD_CAP_SECONDS))
 
 
 def hold_row(workspaces: Any) -> dict[str, Any] | None:

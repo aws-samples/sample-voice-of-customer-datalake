@@ -48,3 +48,15 @@ def test_a_hold_ending_now_holds_nothing():
     table = _table({'holder': 'migration-m3-run555', 'held_at': '2026-12-07T18:30:00+00:00',
                     'hold_until': NOW.isoformat()})
     assert held_until(table, NOW) is None
+
+
+def test_the_holds_end_is_its_hold_until_capped_at_its_start_plus_four_hours():
+    """7.540.00: the one reader of hold_until (the take's wait and the alarm's check)."""
+    from shared.migration_freeze import hold_end
+
+    assert hold_end({'held_at': '2026-12-07T19:00:00+00:00', 'hold_until': '2026-12-07T20:00:00+00:00'}) == datetime(
+        2026, 12, 7, 20, tzinfo=UTC)
+    assert hold_end({'held_at': '2026-12-07T19:00:00+00:00', 'hold_until': '2026-12-08T19:00:00+00:00'}) == datetime(
+        2026, 12, 7, 23, tzinfo=UTC)   # four hours past the start at most
+    assert hold_end({'hold_until': '2026-12-07T20:00:00+00:00'}) is None   # nothing to cap it by
+    assert hold_end({'held_at': '2026-12-07T19:00:00+00:00', 'hold_until': '2026-12-07T20:00:00'}) is None   # naive

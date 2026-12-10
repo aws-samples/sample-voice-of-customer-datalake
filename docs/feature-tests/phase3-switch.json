@@ -150961,6 +150961,90 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.540.00",
+      "aliases": [
+        "7.540.0"
+      ],
+      "title": "3h-M3, the hold's follow-ups (the review of 7.533.00 and 7.534.00 at their carry), and one line for M3-2's route split.",
+      "source": {
+        "changelog": "7.540.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_an_unfreeze_deletes_no_alarm",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dcfb67755f64add41047a4d8726ca4133cc22852109ec3a4ac80008383d06eea",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_alarm_runs.py::test_the_dry_run_says_the_hold_it_would_take",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dcfb67755f64add41047a4d8726ca4133cc22852109ec3a4ac80008383d06eea",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze_hold.py::test_the_holds_end_is_its_hold_until_capped_at_its_start_plus_four_hours",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ec743ac88430972df3053be4a6069d28c994fbe75cf2e3d41e5c1b71dd25abfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_an_event_whose_end_cannot_be_read_reads_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fc2847b0587f3806be9be2ecee70c2a392d9f1946bdae81fe718f5c63adb7f5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_a_hold_past_its_cap_alarms_even_when_its_recorded_end_is_ahead",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fc2847b0587f3806be9be2ecee70c2a392d9f1946bdae81fe718f5c63adb7f5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_main_runs_dry_run_says_the_hold_it_would_take",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7e48adf19b2d7e6f4538d3ed4cc1ccea87244aaeb4a0f3af7b1fe554a90036b7",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: an operator's script's dry run, a scheduled check's read order and one reader of a hold's end. Pinned at the unit layer (stubs and moto). The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

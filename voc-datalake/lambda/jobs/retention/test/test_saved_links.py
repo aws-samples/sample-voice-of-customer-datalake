@@ -110,7 +110,11 @@ def test_without_the_freeze_nothing_is_walked(aws):
 
 
 def test_without_the_mark_nothing_is_walked(aws):
+    """Under the freeze, default's slug guard names the migrating default, but no mark: nothing is walked (default is
+    the mark's, never the guard's; 7.540.00, the evaluators' shape)."""
     _frozen_and_marked(aws, marked=False)
+    aws['workspaces'].put_item(Item={'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': DEFAULT})
+    aws['workspaces'].put_item(Item={'pk': f'WS#{DEFAULT}', 'sk': 'META', 'status': 'migrating', 'slug': 'default'})
     key = _saved(aws)
     _walk(aws)
     assert JANE in _link(aws, key)['audience']['emails']
