@@ -216,6 +216,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.532.00 | 3h-M3, M3-3b's delta-gone step ([the cut-over mark](#the-cut-over-mark), step 2), two fixes from the reviews: a gone pin form stops M3 while its pins hold a row in default or in the deployment (`PINS#{form}`, which the pins' copy may still bring), so the stop no longer depends on the steps' order; and a refused judging walk writes its checkpoints back to their start, so the next run of the freeze judges again once the operator has dealt with the cause. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.532.00. |
 | 7.533.00 | 3h-M3, the cut-over, M3-5's hold (an operator's script, its `run --apply` and `resume --apply` still refused; and voc-retention's lock take, which now reads the hold): [the cut-over mark](#the-cut-over-mark)'s step 6 as a stopped run. `run --hold` ends after the routes with the freeze and the mark standing and the hold's end on the freeze row; `resume` takes step 7 in a new run under its own hold, refused without a mark naming the guard's default, M3's freeze, a recorded hold, or past the hold's end (the way back is M4's rollback). `--hold-max`: an hour by default, four at most (precondition (d), decided 2026-12-09). While the hold stands, an erasure or a retention window of the deployment's scope that finds the lock free waits (the freeze row M3's, its hold's end ahead, at most four hours past the hold's start: TENETS.md D5; voc-retention reads the row's holder, `held_at` and `hold_until`). Step 7's start is marked on the freeze row before `open_writes`, so a resume that stopped after it is taken whatever the hold's end. Step 0's stops are named `listing-key`. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.533.00. |
 | 7.534.00 | 3h-M3, the alarm at the hold's end ([the cut-over mark](#the-cut-over-mark)'s step 6; an operator's script, its `run --apply` still refused; voc-retention gains a check mode and an alarm): `run --hold` puts one one-time EventBridge Scheduler entry at the hold's end, in the deployment's `voc-migration-holds` group, before it records the hold; it invokes voc-retention in `migration_hold_check` mode, which prints `MigrationHoldPastMax` (its own alarm, `migration-hold-past-max`) only while M3's freeze row, with that holder and that end, stands past it, and counts a failed read too. `resume` and `unfreeze` delete it; it deletes itself once run. The scheduler's role may invoke voc-retention only (TENETS.md tenet 6's row). Nothing runs unless a hold outlives its end. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.534.00. |
+| 7.539.00 | 3h-M3, before M3's first real run ([the cut-over mark](#the-cut-over-mark)'s step 5; voc-retention): **while M3's freeze row stands and its mark names default, the deployment's erasure by email reaches default's saved review link rows** (`WS#{d}` / `MIGRATION#docshare#{id}`, step 5's review-links route): each id of default's link registry read by its exact key, its saved link de-identified as a live link is (the address out of its audience, a name that is the address "Team member", a list audience left admitting nobody revoked), recorded before and after with no address, the row kept for M4's rollback; a new phase, `saved_links`, after the projects. The worker may GetItem and UpdateItem a workspace partition's keys and `link` (TENETS.md tenet 6's row). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.539.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3614,8 +3615,10 @@ could if the runner freed the lock while frozen.
    the mark and before either, or the drop stops (the lock lost, its page cap) and the lock is released with rows
    left, an erasure that then takes the lock does not reach them; the operator resumes M3 (`resume`, 7.533.00),
    reruns the drop or rolls back by hand (the freeze row's age alarm, a follow-up below), and the cleanup deletes
-   them last as the backstop. A held run (step 6) is no such gap: its hold's end is on the freeze row, and an
-   erasure waits for it (step 6).
+   them last as the backstop. Since 7.539.00 that gap is closed while the freeze row stands: the deployment's
+   erasure by email reaches the saved rows themselves (jobs/retention/saved_links.py, by default's link registry,
+   each saved link de-identified as a live one, recorded), so it never passes them by; a held run's (step 6) hold
+   keeps erasures waiting meanwhile.
    **The rows that now serve default** (each `DOCSHARE#{id}` route, each `FORM#{id}` lookup, each token and grant,
    each `PLUGIN#` row, the old webhook address's route) are recorded with their digests here, after step 5, not at
    Verify: the hold's rollback compares them against this record, and the cleanup never deletes one while it
@@ -3653,8 +3656,7 @@ could if the runner freed the lock while frozen.
    only within the hold (or after a begun step 7) and holds the lock while it runs, so erasures wait for it; a begun
    step 7 stopped past the four-hour cap leaves the freeze standing with the lock free, the gap of any stopped run
    (step 5's): the operator resumes it. **Runbook:** resume or roll back before the hold's end (its alarm, below):
-   past the cap an erasure runs and, until the erasure reaches them (before M3's first real run), passes by step 5's
-   saved link rows. A waiting erasure holds the free lock for a moment at each try (taken, the
+   past the cap an erasure runs again, and reaches step 5's saved link rows too (7.539.00). A waiting erasure holds the free lock for a moment at each try (taken, the
    hold read, freed): a `resume` refused `migration_lock` then is run again. When step 7's counters' rebuild lands,
    it does not yield to a waiting erasure (as the routes do not). **`--hold-max`** (precondition (d), decided 2026-12-09, from M1's
    0 s windows: no sender M1 listed retries a refused write, so every minute of a hold refuses writes nobody resends,

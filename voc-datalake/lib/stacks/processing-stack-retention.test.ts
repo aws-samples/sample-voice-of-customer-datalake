@@ -334,7 +334,8 @@ describe('voc-retention worker', () => {
     expect(policy.split(noReturn).length - 1 - runRecords).toBe(11);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
-    expect(limited).toHaveLength(6);
+    // (7.539.00: and default's saved review link rows', whose no-return condition sits beside its Select one.)
+    expect(limited).toHaveLength(7);
   });
 
   it('erases participants with exactly the participant erasure\'s calls, each pinned to its partitions (7.72.00)', () => {
@@ -486,7 +487,10 @@ describe('voc-retention worker', () => {
       .toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     const update = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Workspaces')
       && s.actions.includes('dynamodb:UpdateItem'));
-    expect(update.map((s) => s.actions)).toStrictEqual([['dynamodb:UpdateItem']]);
+    // 7.539.00: and default's saved review link rows' (GetItem and UpdateItem of a workspace partition, the keys and
+    // link only, while M3's freeze stands: processing-stack-retention-saved-links.test.ts)
+    expect(update.map((s) => s.actions.join(' ')).sort((a, b) => a.localeCompare(b))).toStrictEqual(
+      ['dynamodb:GetItem dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     expect(JSON.stringify(template.toJSON())).toContain(
       '{"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["WS#*"]},'
       + '"ForAllValues:StringEquals":{"dynamodb:Attributes":["email","name","pk","sk"]},'

@@ -218,6 +218,31 @@ export function grantMigrationFreezeRead(role: iam.IRole, workspacesTable: dynam
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_FREEZE_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
 }
 
+/** What voc-retention reads and writes of default's saved review link rows (LOCKSTEP with
+ *  lambda/jobs/retention/saved_links.py `SAVED_LINK_ATTRIBUTES`, 7.539.00): the keys and the saved link. */
+const SAVED_LINK_ATTRIBUTES = ['pk', 'sk', 'link'] as const;
+
+/** GetItem and UpdateItem of a workspace partition (`partition`: `WS#<workspace id shape>`), the keys and `link`
+ *  only (no Query: the rows are read by their exact keys, from default's link registry): the erasure by email
+ *  de-identifying default's saved review link rows while M3's freeze stands (lambda/jobs/retention/saved_links.py).
+ *  IAM holds the partition and the attributes, not the sort key: the code holds it to `MIGRATION#docshare#` rows of
+ *  the workspace the mark names. */
+export function savedReviewLinksStatement(workspacesTable: dynamodb.ITable, partition: string): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid: 'SavedReviewLinks',
+    actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...SAVED_LINK_ATTRIBUTES] },
+      // an update limited to these attributes never reads the whole row back (ALL_OLD, ALL_NEW)
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES', 'dynamodb:ReturnValues': ['NONE'] },
+      // and a GetItem names its attributes: without a projection ForAllValues would pass and the whole row be read
+      Null: { 'dynamodb:Attributes': 'false' },
+    },
+  });
+}
+
 /** The migration's mark (lambda/shared/migration_mark.py `MARK_KEY`, LOCKSTEP with `MARK_READ_ATTRIBUTES`): its keys
  *  and where the deployment moved (`migrated_to`), on its one partition. */
 export const MIGRATION_MARK_PARTITION = 'MIGRATION#mark';

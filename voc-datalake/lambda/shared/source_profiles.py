@@ -140,7 +140,7 @@ RESERVED_SOURCE_IDS: Final = frozenset({'csv_upload', 'json_upload'})
 #: new one only, a stored one kept.
 RECORD_SOURCE_IDS: Final = frozenset({
     'asks', 'participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
-    'workspace_members', 'prioritization', 'unknown',
+    'workspace_members', 'prioritization', 'unknown', 'migration_saved_links',
 })
 #: The ids of an app's own source, under which a job files its records beside that app's items' (7.338.00's
 #: follow-up): ``feature_requests`` (the boards: jobs/retention/boards.py ``BOARDS_SOURCE``, whose raw copies an admin

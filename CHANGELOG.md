@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.539.00] - 2026-12-10
+
+3h-M3, before M3's first real run (decided 2026-12-10, 7.533.00's Named, not fixed): while M3's freeze row stands and
+its mark names default, the deployment's erasure by email reaches default's saved review link rows (step 5's
+review-links route saves each deployment link it routes, whole, for M4's rollback). So no erasure passes them by,
+whatever the hold does, and a rollback never writes an erased address back from them.
+
+### Added
+
+- **`lambda/jobs/retention/saved_links.py`** (new) and the erasure's **`saved_links` phase**, after the projects' (the
+  deployment's erasure by email without a source, with voc-workspaces and voc-projects): its first step reads the
+  freeze row and the mark (no freeze, or no mark: nothing to walk); then a page of default's link registry a step
+  (voc-projects `WS#{d}#DOCSHARE_IDS`, the ids the route walked, one strongly consistent Query, its sort keys only),
+  each id's saved row (`WS#{d}` / `MIGRATION#docshare#{id}`) read by its exact key (its keys and `link` only), the
+  cursor carried across hand-overs. Each saved link is de-identified as a live review link is (project_people.py's
+  rule: the address out of `audience.emails`, `created_by_name` and `revoked_by` that are the address "Team member",
+  a list audience left admitting nobody revoked by `erasure`), the row kept: a contentless record of the attempt and
+  of the outcome (`AUDIT#tombstone#migration_saved_links`, a digest of the id, never the address), then ONE
+  UpdateItem of `link`, conditioned on the link as read; a row changed meanwhile is read again and written on that
+  read, at most three times, then the job fails while the row still names the address (`RowKeptChanging`, rerun
+  safely); a row deleted meanwhile, or one that no longer names it, is skipped. Counted with the projects'
+  rows (`project_rows_deidentified`: a saved row is a copy of a deployment review link).
+- **voc-retention's migration policy:** GetItem and UpdateItem of a workspace partition of voc-workspaces, the keys
+  and `link` only (a request must name its attributes: a GetItem with no projection is refused), no returned values
+  (`lib/utils/workspace-resolution-grants.ts` `savedReviewLinksStatement`, LOCKSTEP with `SAVED_LINK_ATTRIBUTES`); no
+  Query: voc-workspaces is still queried only by its listing.
+- **`migration_saved_links` reserved as a source id** (`shared/source_profiles.py` `RECORD_SOURCE_IDS`): its records'
+  partition (`AUDIT#tombstone#migration_saved_links`) is the job's own, never a source's tombstones (D4).
+
+### Changed
+
+- TENETS.md's D5 row: the saved rows reached while the freeze stands (the gap 7.533.00 named, closed); tenet 6's row:
+  the new grant's gap (IAM holds the partition and the attributes, not the sort key; the code reads only the exact
+  keys default's registry lists). `docs/multi-workspace.md` step 5's gap and step 6's runbook line; `docs/deployment.md`
+  "A hold past its end"; the `migration-hold-past-max` alarm's description.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_saved_links.py` (new, 17): while the freeze stands a saved link loses the address
+  and is recorded, contentless; a list audience left admitting nobody is revoked; without the freeze, or the mark,
+  nothing is walked; a saved link not naming the address is left, unrecorded; a page a step, the cursor carrying
+  the rest; a row that keeps changing fails the job; one deleted meanwhile is skipped; a listed link with no saved row
+  and a registry row naming no link are passed by; the phase after the projects, never for a workspace's job or an
+  erasure by name; only the deployment's erasure by email applies; a registry row naming no link reads no saved
+  row; the write refuses a link changed since its read; a row changed meanwhile is written again on its new read;
+  one that stopped naming the address after the last try fails nothing; the saved rows' keys and the grant LOCKSTEP;
+  the whole erasure through the handler under the freeze.
+- `lambda/jobs/retention/test/test_retention_properties.py` (the documented phases): `saved_links` after the
+  projects for the deployment's erasure by email; `lib/customer-data-deletes.test.ts` (the voc-workspaces writers):
+  the migration policy's one workspace partition. Their verdicts are to be recorded again by the evaluators.
+- `lambda/shared/test/test_source_profile_reserved_ids.py` (7.338.00's): `migration_saved_links` among the job record
+  sources, read from the writer's own constant; that item's verdicts are to be recorded again by the evaluators.
+- Red with each of 16 cuts: the freeze's and the mark's reads, a registry row naming no link, a listed link with no
+  saved row, the next page, the de-identified link, both records, the count, a row that keeps changing, one deleted
+  meanwhile, the last try's raise only while the row names the address, the reserved record source, the write's
+  condition, the deployment only, the handler's phase. The CDK baseline regenerated: hashes
+  only.
+- `lib/stacks/processing-stack-retention-saved-links.test.ts` (new, 1): the grant, its actions and conditions.
+- `lib/stacks/processing-stack-retention.test.ts` (7.43.00's and VBF-2's): the membership test takes the second
+  UpdateItem on voc-workspaces, and the attribute-limited updates' count is seven; their verdicts, and the file's
+  other items' (7.506.00's among them: one digest a file), are to be recorded again by the evaluators.
+
+### Tenet check
+
+- **Data lake tenets:** D5 kept, and its named gap closed: an erasure by email reaches every copy of a reviewer's
+  address the migration keeps (the saved link rows), recorded before and after with no address; D8 kept: only the
+  workspace the mark names, only its saved rows, by the exact keys its registry lists; D4: each de-identification
+  recorded. D1-D3, D6, D7 untouched.
+- **Product tenets:** 6 (built as a service): the grant held to the keys and `link`, its sort-key gap named in row 6;
+  7: one Query of a registry page and one GetItem per link, only while M3's freeze stands (nothing otherwise). 1-5
+  untouched.
+- **What it is not:** M4's rollback re-checking the tombstones before it writes a link row back (M4's follow-up);
+  `run --apply`.
+
 ## [7.538.00] - 2026-12-10
 
 A stable erasure id that a restart reuses, and the re-key secret in a row of its own that lives at most 30 days past its

@@ -94,8 +94,8 @@
  *   - workspaces: Scan (an erasure by email finds the membership rows that hold the email: the table has no email
  *     index; a paged, time-budgeted Scan once per job, never on a request path, lambda/jobs/retention/members.py) and
  *     UpdateItem pinned to `WS#*` and to the attributes `email` and `name` (REMOVEd from a `MEMBER#` row; IAM cannot
- *     pin the sort key, so `META` is in reach of IAM and kept out by the code) — no Put, no Delete, no other
- *     attribute; the audit-row guard denies it any write of an `AUDIT#` row there; GetItem of a `META`'s status
+ *     pin the sort key, so `META` is in reach of IAM and kept out by the code), and (7.539.00) `link` of default's
+ *     saved review link rows — no Put, no Delete, no other attribute; the audit-row guard denies it any write of an `AUDIT#` row there; GetItem of a `META`'s status
  *     only (`workspaceStatusReadStatement`, in `RetentionMigrationPolicy` since the D5 row of 7.447.00's fix: an erasure
  *     creates no export lock for a workspace that is not active); and
  *     (7.43.00) Query of the `WORKSPACES` listing partition only (an erasure by email walks every listed workspace);
@@ -172,7 +172,7 @@ import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
 import {
-  MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement,
+  MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
   WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement, workspaceStatusReadStatement,
 } from '../utils/workspace-resolution-grants';
 
@@ -758,6 +758,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       // 7.533.00: and M3's hold on that row (its holder, held_at, hold_until): a run of the deployment's scope
       // waits while it stands (lambda/jobs/retention/migration_hold.py, TENETS.md D5).
       migrationHoldReadStatement(workspacesTable),
+      savedReviewLinksStatement(workspacesTable, `WS#${WORKSPACE_ID_PATTERN}`),   // 7.539.00
       workspaceStatusReadStatement(workspacesTable),
       // 7.506.00: and a workspace's own erasure's Query of its board listing, keys alone (retention-board-grants.ts).
       workspaceBoardListingStatement(featureRequestsTable),

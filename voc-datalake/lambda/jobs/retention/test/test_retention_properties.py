@@ -186,7 +186,9 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
                       else []),
                     *(['members'] if STORE_MEMBERS in stores and by_email and not source else []),
-                    *(['workspace_projects'] if walks_projects else []), *ballots,
+                    *(['workspace_projects'] if walks_projects else []),
+                    # 7.539.00: default's saved review link rows (the deployment's erasure by email), after them
+                    *(['saved_links'] if walks_projects and STORE_MEMBERS in stores else []), *ballots,
                     *(['raw'] if field == 'source' else []), *(['exports'] if erase else []),
                     *(['lineage', 'workspace_lineage'] if projects else [])]
     with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):

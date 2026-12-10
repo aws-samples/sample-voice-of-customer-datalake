@@ -150755,6 +150755,212 @@
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "37139a4a83e6eec2ff176910fd5bbbbb97d55724"
       }
+    },
+    {
+      "id": "7.539.00",
+      "aliases": [
+        "7.539.0"
+      ],
+      "title": "3h-M3, before M3's first real run (decided 2026-12-10, 7.533.00's Named, not fixed): while M3's freeze row stands and its mark names default, the deployment's erasure by email reaches default's saved review link rows (step 5's review-links route saves each deployment link it routes, whole, for M4's rollback). So no erasure passes them by, whatever the hold does, and a rollback never writes an erased address back from them.",
+      "source": {
+        "changelog": "7.539.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_while_the_freeze_stands_a_saved_link_loses_the_address_and_is_recorded",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_list_audience_left_admitting_nobody_is_revoked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_without_the_freeze_nothing_is_walked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_without_the_mark_nothing_is_walked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_page_a_step_the_cursor_carrying_the_rest",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_that_keeps_changing_fails_the_job",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_deleted_meanwhile_is_skipped",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_the_deployments_erasure_by_email_walks_them_after_its_projects_a_workspaces_job_never",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_the_saved_rows_and_the_grant_are_lockstep",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_the_deployments_erasure_by_email_under_the_freeze_reaches_defaults_saved_link",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_listed_link_with_no_saved_row_and_a_registry_row_naming_no_link_are_passed_by",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_registry_row_naming_no_link_reads_no_saved_row",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_the_write_refuses_a_saved_link_changed_since_its_read",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_only_the_deployments_erasure_by_email_applies",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d273317fa85adc473efb4c14a55db20ce5068913836ae04a6d87a49b7c8e6ba7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/processing-stack-retention-saved-links.test.ts",
+          "name": "the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "59c6df8f275443da0134cd6f3e023f6e11510c7a1801dc708612cffdff182140",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_changed_meanwhile_is_written_again_on_its_new_read",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ca597af9d4d32d52f1d681adeca7ab2b1729ecfa1f1b5880382a8cf5b1d0ee25",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_row_that_stopped_naming_the_address_after_the_last_try_fails_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ca597af9d4d32d52f1d681adeca7ab2b1729ecfa1f1b5880382a8cf5b1d0ee25",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: the erasure by email, a background job, reaches default's saved review link rows while M3's freeze stands, rows no page reads. Pinned at the unit layer: the walk against moto, the whole erasure through its handler, the grant by synth. The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

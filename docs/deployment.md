@@ -1094,8 +1094,8 @@ Missing data is never breaching, so an idle queue or function stays OK.
 
 The `migration-hold-past-max` alarm means M3's cut-over is held at step 6 (its freeze and mark standing, default
 read-only) past the hold's end (`--hold-max`, an hour by default, four at most). From then on erasures and retention
-windows run again. An erasure by email does not yet reach step 5's saved review link rows (`MIGRATION#docshare#…` in
-default's partition); that is planned before M3's first real run (TENETS.md D5's row). Act at once:
+windows run again (an erasure by email reaches step 5's saved review link rows too, while the freeze stands: TENETS.md
+D5's row). Act at once:
 
 1. Read the freeze row (voc-workspaces `MIGRATION#freeze` / `freeze`: `holder`, `held_at`, `hold_until`,
    `opening_begun_at`) and the run's record. With `error_type` `hold_unread` the check could not read it: read it

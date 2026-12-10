@@ -59,7 +59,7 @@ def test_the_paste_and_form_sources_stay_saveable():
 
 #: 7.338.00's follow-up: the other sources the erasure, retention and delete jobs file their own records under.
 JOB_RECORD_SOURCES = ('participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
-                      'workspace_members', 'prioritization', 'unknown')
+                      'workspace_members', 'prioritization', 'unknown', 'migration_saved_links')
 
 
 @pytest.mark.parametrize('source_id', JOB_RECORD_SOURCES)
@@ -82,7 +82,7 @@ def test_every_source_a_job_files_its_records_under_is_reserved():
     delete's memories, the agents' memory, the projects walk (and its pins), the memberships, the ballots and an item
     with no source."""
     from engineering.agent_memory import erasure as agent_memory_erasure
-    from jobs.retention import board_ballots, members, participants, project_people
+    from jobs.retention import board_ballots, members, participants, project_people, saved_links
     from jobs.workspace_delete import sweeps
     from shared import participants_erasure
     from shared.retention import UNKNOWN_SOURCE
@@ -91,7 +91,8 @@ def test_every_source_a_job_files_its_records_under_is_reserved():
     prefix = 'AUDIT#tombstone#'
     written = {participants.ASKS_SOURCE, participants_erasure.TOMBSTONE_PK.removeprefix(prefix), sweeps.STORE_MEMORY,
                agent_memory_erasure.TOMBSTONE_PK.removeprefix(prefix), project_people.STORE_PROJECTS,
-               project_people.STORE_DEPLOYMENT_PROJECTS, members.STORE_MEMBERS, board_ballots.SOURCE, UNKNOWN_SOURCE}
+               project_people.STORE_DEPLOYMENT_PROJECTS, members.STORE_MEMBERS, board_ballots.SOURCE, UNKNOWN_SOURCE,
+               saved_links.STORE_SAVED_LINKS}
     assert (sorted(written - RECORD_SOURCE_IDS), sorted(written)) == ([], sorted({'asks', *JOB_RECORD_SOURCES}))
 
 

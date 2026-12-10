@@ -178,6 +178,7 @@ from jobs.retention import (
     project_people,
     radar_walk,
     registries,
+    saved_links,
     workspaces,
 )
 from jobs.retention import directory as directory_lookup
@@ -272,6 +273,7 @@ PHASE_WORKSPACE_PROJECTS: Final = project_people.STORE_PROJECTS
 PHASE_WORKSPACE_LINEAGE: Final = 'workspace_lineage'
 PHASE_PARTICIPANTS: Final = participants.STORE_PARTICIPANTS
 PHASE_EMAIL_SENDERS: Final = 'email_senders'
+PHASE_SAVED_LINKS: Final = 'saved_links'
 PHASE_AGENT_MEMORY: Final = 'agent_memory'
 PHASE_BOARD_BALLOTS: Final = 'board_ballots'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
@@ -1152,6 +1154,12 @@ def _erase_from_projects(walk: Walk, cursor: dict | None) -> dict | None:
     return _step_walk(walk, PHASE_WORKSPACE_PROJECTS, cursor, eraser.step)
 
 
+def _erase_saved_links(walk: Walk, cursor: dict | None) -> dict | None:
+    """De-identify the erased email in default's saved review link rows while M3's freeze stands (saved_links.py)."""
+    eraser = saved_links.SavedLinkEraser(walk.run, walk.tables, str(walk.event.get('value') or ''))
+    return _step_walk(walk, PHASE_SAVED_LINKS, cursor, eraser.step)
+
+
 def _erase_participants(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, in voc-participants, each person the address's guards name (``participants.py``), step by step."""
     eraser = participants.ParticipantEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), walk.clock)
@@ -1256,6 +1264,9 @@ def _phases(walk: Walk) -> list[str]:
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
         phases.append(PHASE_MEMBERS)
     phases.extend(projects_phase)
+    # 7.539.00: default's saved review link rows (saved_links.py), while M3's freeze stands, after the live links
+    if saved_links.applies(walk.run, walk.tables):
+        phases.append(PHASE_SAVED_LINKS)
     # With -c engineeringAgents=true (7.84.00): the agents' memory of the address's person, on the deployment's job and
     # (3g3-c part 4) the engineering scope's own workspace's (agent_memory.py ``applies``).
     if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)):
@@ -1337,6 +1348,7 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_WORKSPACE_LINEAGE: _mark_workspace_lineage,
     PHASE_PARTICIPANTS: _erase_participants,
     PHASE_EMAIL_SENDERS: _erase_email_senders,
+    PHASE_SAVED_LINKS: _erase_saved_links,
     PHASE_AGENT_MEMORY: _erase_agent_memory,
     PHASE_BOARD_BALLOTS: _erase_board_ballots,
     PHASE_ENGINEERING_LINEAGE: _mark_engineering_lineage,

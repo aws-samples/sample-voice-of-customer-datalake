@@ -311,8 +311,8 @@ def _workspace_delete_alarm(targets: AlertTargets) -> dict[str, Any]:
 
 def _migration_hold_alarm(targets: AlertTargets) -> dict[str, Any]:
     description = ("M3's hold is past its end (the migration into default: the cut-over stopped at step 6, its freeze "
-                   'and mark standing), or its end could not be read. Erasures wait no longer, and the saved review '
-                   'link rows are not reached by them: resume the cut-over or roll it back now, as the runbook says '
+                   'and mark standing), or its end could not be read. Erasures wait no longer, default stays '
+                   'read-only and its writes refused: resume the cut-over or roll it back now, as the runbook says '
                    '("A hold past its end"). The metric\'s error_type says which: hold_past_max or hold_unread.')
     return {
         **_base(targets, 'migration-hold-past-max', description),

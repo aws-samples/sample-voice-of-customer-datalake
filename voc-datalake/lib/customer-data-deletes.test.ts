@@ -271,6 +271,8 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   'VocApiStack/WorkspaceResolutionPolicy': ['AUDIT#WS#*'],
   // voc-retention's de-identification of a membership row (email and name only), in its reads policy since 7.84.00.
   [RETENTION_READS]: ['WS#*'],
+  // 7.539.00: and of default's saved review link rows (`link` only, while M3's freeze stands), in its migration policy.
+  'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy': [`WS#${ONE_WORKSPACE}`],
   // The feedback forms (7.06.00): a workspace form's lookup row (put on create, deleted with the form); its entry and
   // form_deleted audit rows go through the workspace-resolution policy above.
   'VocApiStack/FeedbackFormLambdaRole': ['FORM#*'],
