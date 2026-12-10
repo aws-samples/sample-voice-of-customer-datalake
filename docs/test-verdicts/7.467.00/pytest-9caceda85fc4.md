@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_whose_partition_still_holds_a_copy_is_kept
-digest: f2a93ae046e22720f18fa9adb470ac2f55181ad3e932c40531b96541ce52c517
+digest: b11e951f9fc95e100c2b56ed9bc6a32936778af3943dbfa41d2d4d61d27999e3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: a4ac625fb
-tree: bdcf3133ce6a8ac673ac29d3506f9afc911289b8
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ A listing row is dropped whatever its partition still holds.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3410,8 +3410,7 @@
+@@ -3745,8 +3745,7 @@
      dropped only once that partition holds nothing more in default and only while the row is the migration's own
      (``delete_copy``, its marks as read); a partition still holding a copy keeps its listing."""
      partition = copier.table_keys(table)[0]
@@ -64,9 +64,9 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:775: in test_a_listing_whose_partition_still_holds_a_copy_is_kept
-E   AssertionError: assert ('WS#ws_01M9DASG4VN9XC2HR0TQGYQKCT#CONVERSANTS', 'u1') in {('USER#u1', 'CONV#c2'): {'pk': 'USER#u1', 'sk': 'CONV#c2', 'text': 'source'}, ('WS#ws_01M9DASG4VN9XC2HR0TQGYQKCT#USER...9XC2HR0TQGYQKCT#USER#u1', 'sk': 'CONV#c2', 'text': 'source', 'migrated_from': {'pk': 'USER#u1', 'sk': 'CONV#c2'}, ...}}
+E   AssertionError: assert ('WS#ws_01M9FX674V547BNM5GDTRS44RA#CONVERSANTS', 'u1') in {('USER#u1', 'CONV#c2'): {'pk': 'USER#u1', 'sk': 'CONV#c2', 'text': 'source'}, ('WS#ws_01M9FX674V547BNM5GDTRS44RA#USER...47BNM5GDTRS44RA#USER#u1', 'sk': 'CONV#c2', 'text': 'source', 'migrated_from': {'pk': 'USER#u1', 'sk': 'CONV#c2'}, ...}}
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_whose_partition_still_holds_a_copy_is_kept
-========================= 1 failed, 1 warning in 0.99s =========================
+========================= 1 failed, 1 warning in 1.00s =========================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
@@ -88,7 +88,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -104,3 +104,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.467.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_object_is_copied_under_defaults_prefix_as_it_was
-digest: 5a33eb52188163ec287c26583a8769ab59b029da2b299463a5ca94f5aa0492b8
+digest: 04b5498b80ea64ba60c1496c34f4e83e3c9e1270ed9f32ed08fb9a2d62e7a7a3
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -57,12 +57,12 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:103: in tes
                               ^^^^^^^^^^^^^^^^^
 E   KeyError: 'outcome'
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,606+0000","service":"test-shared","workspace_id":"ws_01M9ARCS2TJ7JN6DSAY82FXDQQ"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,589+0000","service":"test-shared","workspace_id":"ws_01M9FX672AFQWB9TY2T32XSYG5"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_object_is_copied_under_defaults_prefix_as_it_was
-============================== 1 failed in 0.87s ===============================
+============================== 1 failed in 0.78s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
-============================== 1 passed in 0.93s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -115,3 +115,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 - **Re-recorded** by voc-eval3/1: train 21's frozen sha (b57e61415): the entry moved with 7.422.00's edits to its test file; the verdict's own break replayed (default's prefix dropped from the copies' keys: the copy's own verify refuses, so the report holds no outcome and the test's own assert line raises KeyError on it, red at its assertion by the standard voc-eval and I agree) The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

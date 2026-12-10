@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-digest: 7074705fa75ebf2b58219138a53c6e07f2b40f9937a37633e94edc0aaadc8de6
+digest: 99363518031ed3112087584299737919cc46fe38f4d87c3fe3cd66b1a56cc77c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -63,7 +63,7 @@ E     At index 1 diff: True != False
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-============================== 1 failed in 0.42s ===============================
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ## Reasons
@@ -126,3 +126,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

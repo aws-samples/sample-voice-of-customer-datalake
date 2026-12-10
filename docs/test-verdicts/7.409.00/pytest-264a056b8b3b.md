@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it[replaced]
-digest: 5a33eb52188163ec287c26583a8769ab59b029da2b299463a5ca94f5aa0492b8
+digest: 04b5498b80ea64ba60c1496c34f4e83e3c9e1270ed9f32ed08fb9a2d62e7a7a3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -34,22 +34,22 @@ A page's row objects are copied after the rows that name them, not before.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2091,7 +2091,6 @@
+@@ -2706,7 +2706,6 @@
      for name, rows in by_family.items():
          # The objects first (P2, P4: each reached by default's prefix sweep, rows or not), so every row put after, a
          # registered item row too, names a copy that is there.
 -        _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)
-         _register_before(store, ws, at, rows, families[name], registered, links, library)
+         _register_before(writes, ws, at, rows, families[name], registered, links, library)
          # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
          listed_in = copier.listing_table(table, name)
-@@ -2102,6 +2101,7 @@
+@@ -2717,6 +2716,7 @@
                           existing=lambda item: store.read_copy(table, item),
-                          replace=partial(store.replace_copy, table) if store.delta else None,
+                          replace=partial(writes.replace_copy, table) if store.delta else None,
                           **({'transform': transforms[name]} if name in transforms else {}))
-+        _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)
-     if copied_now:
-         renew()  # and still this run's before the checkpoint
++        _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)  # voc-eval break
+     renew()  # and still this run's before the checkpoint
      store.put_checkpoint(
+         copier.checkpoint_row(ws, table, walked, families, after, pages=page, release=m1.checkout_version(), at=at),
 ```
 
 ## Red
@@ -57,11 +57,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:636: in test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:658: in test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it
 E   assert not True
-E    +  where True = any(<generator object test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it.<locals>.<genexpr> at 0xe1cb8f5bbf10>)
+E    +  where True = any(<generator object test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it.<locals>.<genexpr> at 0xf7f7ded01120>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it[replaced]
-========================= 1 failed, 1 warning in 1.11s =========================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.08s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.53s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ The engine reads the version its HEAD saw (``IfMatch``): a source replaced or re
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00, for its own evaluator (voc-eval3, the Mac's 16:36: landings first): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the file as it is now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.409.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer applies to the code as it is now (2 hunks). The Break is that rule broken the same way at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

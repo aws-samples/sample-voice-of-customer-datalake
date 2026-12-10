@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_the_migration_lock_taken_since_the_review_refuses_the_apply
-digest: 365454070c0d85f49857fd00846c972a8f8038c14c2261da3a36317c61ad0a2e
+digest: 61f67f514e718d2f5a2deda726d11c0a81c50f590975065a9cc84d618c00e7bc
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -28,83 +28,63 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_discard.py`, `return held is not None and not workspace_deletes.is_discard_holder(held, ws)` became `return False  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte.
+The migration lock held by another is refused under the freeze's name instead of migration_lock.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_discard.py b/voc-datalake/scripts/workspaces/migrate_discard.py
 --- a/voc-datalake/scripts/workspaces/migrate_discard.py
 +++ b/voc-datalake/scripts/workspaces/migrate_discard.py
-@@ -159,7 +159,7 @@
- 
-     def held_by_another() -> bool:
-         held = store.lock_holder()
--        return held is not None and not workspace_deletes.is_discard_holder(held, ws)
-+        return False  # voc-eval3 break
- 
-     def job_env(name: str) -> str | None:
-         return (store.delete_job_env() or {}).get(name)
+@@ -181,7 +181,7 @@
+         (NOT_MIGRATING, lambda: (store.meta(ws) or {}).get('status') != MIGRATING),
+         (MARKED, lambda: store.mark_row() is not None),
+         (FROZEN, lambda: store.freeze_row() is not None),
+-        (LOCK_HELD, held_by_another),
++        (FROZEN, held_by_another),  # voc-eval break
+         (HARD_DELETE_OFF, lambda: job_env(workspace_deletes.HARD_DELETE_ENV) != 'true'),
+         (ENGINEERING_SCOPE,
+          lambda: job_env(ENGINEERING_WORKSPACE_ENV) == ws),
 ```
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ TestTheApply.test_the_migration_lock_taken_since_the_review_refuses_the_apply _
-voc-datalake/lambda/shared/test/test_migrate_discard_script.py:214: in test_the_migration_lock_taken_since_the_review_refuses_the_apply
-    _apply_refused(script, tmp_path, 'migration_lock')
-voc-datalake/lambda/shared/test/test_migrate_discard_script.py:118: in _apply_refused
-    assert (report['status'], report['reason']) == ('refused', named or reason)
-                              ^^^^^^^^^^^^^^^^
-E   KeyError: 'reason'
-
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_discard_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_discard_script.py:245: in test_the_migration_lock_taken_since_the_review_refuses_the_apply
+voc-datalake/lambda/shared/test/test_migrate_discard_script.py:127: in _apply_refused
+E   AssertionError: assert ('refused', 'frozen') == ('refused', 'migration_lock')
+E     
+E     At index 1 diff: 'frozen' != 'migration_lock'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_the_migration_lock_taken_since_the_review_refuses_the_apply
-========================= 2 failed, 43 passed in 1.04s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_discard.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-
-============================== 1 passed in 0.53s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-
-============================== 1 passed in 0.49s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_the_migration_lock_taken_since_the_review_refuses_the_apply`: as its name says. Real path: M4's discard (shared/workspace_deletes.py request_discard, the delete job's handler and its lock per page, scripts/workspaces/migrate_discard.py and reviewed_run.py) over moto's tables and the script's own boto3 wiring, the clock injected where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-j's rebuild (0d455117b, voc-lead.md 16:5x), its breaks run again here on the landing tree, one refitted to the landing fix's sha256 check.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.518.00, for its own evaluator, voc-eval3, whose session was not running: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer ends the test at its own assertion (red, but not at an assertion). The Break is that rule broken at its current place so that it does; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

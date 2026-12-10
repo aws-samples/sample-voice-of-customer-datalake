@@ -1,12 +1,12 @@
 ---
 item: 7.486.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count
-digest: f2a93ae046e22720f18fa9adb470ac2f55181ad3e932c40531b96541ce52c517
+digest: b11e951f9fc95e100c2b56ed9bc6a32936778af3943dbfa41d2d4d61d27999e3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: a4ac625fb
-tree: bdcf3133ce6a8ac673ac29d3506f9afc911289b8
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -34,15 +34,15 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `noted()  # at once: a sto
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3382,7 +3382,7 @@
+@@ -3638,7 +3638,7 @@
          if isinstance(detail, tuple):  # expired with its summary: counted once, never again on this page
-             expired_with_summary.add(detail)
+             taken.add(detail)
              counts[f'{family}#{EXPIRED}'] = counts.get(f'{family}#{EXPIRED}', 0) + 1
 -            noted()  # at once: a stop before the summary's delete keeps the detail's count
 +            pass  # voc-eval3 break
          expired = GONE_POLICY[family] == GONE_EXPIRE
-         holder, release, at, key = run
-         tombstone = None if expired else gone_tombstone(ws, family, copy[copier.MIGRATED_FROM], key,
+         _delete_gone_copy(store, ws, table, family, copy, run, expired=expired)
+         outcome = f"{family}#{EXPIRED if expired else DELETED}"
 ```
 
 ## Red
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:417: in test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:416: in test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count
 E   AssertionError: assert ('error', {'import_runs': 1}) == ('error', {'import_runs': 2})
 E     
 E     At index 1 diff: {'import_runs': 1} != {'import_runs': 2}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_stop_between_the_details_delete_and_its_summarys_keeps_the_details_count
-========================= 1 failed, 1 warning in 1.22s =========================
+========================= 1 failed, 1 warning in 1.04s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.19s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 The detail's expiry is noted at once: a fault on the summary's delete, then the rerun, counts both. Real path: M3's delta-gone step (scripts/workspaces/migrate_copy.py) over moto's tables through the store's real wiring; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.486.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.486.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

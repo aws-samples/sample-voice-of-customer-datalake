@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/customer-data-deletes.test.ts::customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
-digest: 72b4a9f3503b3df1d01a0725288cfa82f9de80429e8e7e7a6f104a6d2da23b12
+digest: 0ea2156e228eb7211a1035cfb30f96bf4b5f6da6d83ad62a94ab15a4e0e9263a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalak
 The recorded break replayed on this tree:
 
 ```
- × lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 7ms
+ × lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 46 skipped (47)
  FAIL  lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
@@ -97,3 +97,4 @@ Over every synthesized stack, the test lists each role and policy that writes vo
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

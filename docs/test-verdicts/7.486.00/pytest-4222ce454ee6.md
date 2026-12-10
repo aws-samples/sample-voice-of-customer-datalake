@@ -1,12 +1,12 @@
 ---
 item: 7.486.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_ttl_that_is_no_epoch_is_never_taken_for_passed[not-a-number]
-digest: f2a93ae046e22720f18fa9adb470ac2f55181ad3e932c40531b96541ce52c517
+digest: b11e951f9fc95e100c2b56ed9bc6a32936778af3943dbfa41d2d4d61d27999e3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: a4ac625fb
-tree: bdcf3133ce6a8ac673ac29d3506f9afc911289b8
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `return False` became `ret
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3355,7 +3355,7 @@
+@@ -3607,7 +3607,7 @@
      try:
          return int(item['ttl']) <= datetime.fromisoformat(at).timestamp()
      except (KeyError, TypeError, ValueError):  # no ttl, or one that is no epoch: never taken for passed
@@ -50,12 +50,12 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:538: in test_a_ttl_that_is_no_epoch_is_never_taken_for_passed
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:537: in test_a_ttl_that_is_no_epoch_is_never_taken_for_passed
 E   AssertionError: assert True is False
-E    +  where True = <function _ttl_passed at 0xe354430e0670>({'ttl': 'soon'}, '2026-12-08T00:00:00+00:00')
-E    +    where <function _ttl_passed at 0xe354430e0670> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>._ttl_passed
+E    +  where True = <function _ttl_passed at 0xefebca4f1dd0>({'ttl': 'soon'}, '2026-12-08T00:00:00+00:00')
+E    +    where <function _ttl_passed at 0xefebca4f1dd0> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>._ttl_passed
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_ttl_that_is_no_epoch_is_never_taken_for_passed[not-a-number]
-========================= 1 failed, 1 warning in 0.56s =========================
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -87,3 +87,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 `test_a_ttl_that_is_no_epoch_is_never_taken_for_passed`: as its name says. This case: `not-a-number`. Real path: M3's delta-gone step (scripts/workspaces/migrate_copy.py) over moto's tables through the store's real wiring; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.486.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.486.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

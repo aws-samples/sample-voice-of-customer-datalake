@@ -1,12 +1,12 @@
 ---
 item: 7.433.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it
-digest: e4791f0bfefcd8a066ac159a42fcc042bb50554e81c7274208042ad828e42b33
+digest: 19d891a6510765104a267e822da70596b703bb09371dd21effc5a1c07df7dbb8
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -28,22 +28,22 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) In `voc-datalake/scripts/workspaces/migration_families.py`, `('voc-agents', 'agent_runs')})` became `})  # voc-eval3 break: agent_runs unstepped`. In my scratch tree at train 26's frozen sha (296ec03c9, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: STEPPED gained B5's feedback boards after agent_runs; the break still leaves agent_runs unstepped.) In `voc-datalake/scripts/workspaces/migration_families.py`, `('voc-agents', 'agent_runs')})` became `})  # voc-eval3 break: agent_runs unstepped`. In my scratch tree at train 26's frozen sha (296ec03c9, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
-index c46473e10..b4a996633 100644
+index 7962493ec..b082b172e 100644
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -364,7 +364,7 @@ STEPPED: Final = frozenset({
+@@ -373,7 +373,7 @@ STEPPED: Final = frozenset({
      ('voc-agents', 'agents'),
      # the agents' runs (3g3-r1): each run's row and journal, each journal registered in default's AGENT_REGISTRY
      # before its rows, so default's hard delete reaches it
--    ('voc-agents', 'agent_runs')})
-+    })  # voc-eval3 break: agent_runs unstepped
- #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
- #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``);
- #: and (7.482.00) the participants' tokens, which M3 stamps ``workspace_id`` = default, each listed in default's index
+-    ('voc-agents', 'agent_runs'),
++# voc-eval3 break: agent_runs unstepped
+     # B5: the feedback boards (each board and request in default's own listing, which default's hard delete and the
+     # erasure by email read; default's board audience rebuilt after the walk from the copies, each read by key)
+     ('voc-feature-requests', 'feedback_boards')})
 ```
 
 ## Red
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -114,3 +114,4 @@ A run queued and never started has its row in its agent's partition and no RUN# 
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38 changed the code around the Break (B5's STEPPED entry, 7.522.00's import-processed delta, 7.523.00 and 7.524.00's GONE_APPLIED and gone_verdict); the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migration_copy.py::test_a_pages_digest_records_are_one_per_family_packed_and_fit_one_item
-digest: a8e3dbb7710d19841df33abcf7d2c6ef91d247df3e79cf2ede20f7d31e291bf3
+digest: cd8701a67b8a0329f78503daefcfe3c4ef2322645573fea3bd6f5f1880e44a4c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A family with no digest on the page gets no record: `digest_records` keeps a fam
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -688,7 +688,7 @@
+@@ -719,7 +719,7 @@
                  record[f'{label}_count'], record[f'{label}_parts'] = len(digests), len(chunks)
                  parts += [{'pk': base['pk'], 'sk': f'{sk}#{kind}#{index:03}', 'family': name, 'kind': kind,
                             'count': len(chunk), 'digests': _packed(chunk)} for index, chunk in enumerate(chunks)]
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py F                 [100%]
-voc-datalake/lambda/shared/test/test_migration_copy.py:232: in test_a_pages_digest_records_are_one_per_family_packed_and_fit_one_item
+voc-datalake/lambda/shared/test/test_migration_copy.py:233: in test_a_pages_digest_records_are_one_per_family_packed_and_fit_one_item
 E   AssertionError: assert [('MIGRATION#...circuits', 1)] == [('MIGRATION#...ort_runs', 0)]
 E     
 E     Right contains one more item: ('MIGRATION#voc-aggregates#runs#digests#000007#import_runs', 0)
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_copy.py::test_a_pages_digest_records_are_one_per_family_packed_and_fit_one_item
-========================= 1 failed, 1 warning in 0.60s =========================
+========================= 1 failed, 1 warning in 0.38s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.335.00, for its own evaluator (voc-eval3), at our third split of its moved entries: a later carry (voc-mp-c's wave P1 to P5) edited this test's file or its chain, which moved its digest; the Break above is the earlier verdict's own wall, refitted to lines the wave rewrote. The Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

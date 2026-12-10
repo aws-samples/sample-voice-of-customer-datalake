@@ -1,12 +1,12 @@
 ---
 item: 7.466.01
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_a_copy_steps_page_names_an_archived_object_as_the_object_walks_do
-digest: f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c
+digest: 58599a87d78af092fd41266c27f5d924a544d72798dc39f6127bfc9ddc33d35a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -70,12 +70,25 @@ E     {'projects_archived': 1}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_a_copy_steps_page_names_an_archived_object_as_the_object_walks_do
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
 Three runs after restoring (`cmp` equal), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
+
+============================== 1 passed in 0.40s ===============================
+```
 
 ```
 ============================= test session starts ==============================
@@ -100,20 +113,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.39s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_no_default_is_refused_named
-digest: 365454070c0d85f49857fd00846c972a8f8038c14c2261da3a36317c61ad0a2e
+digest: 61f67f514e718d2f5a2deda726d11c0a81c50f590975065a9cc84d618c00e7bc
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_discard.py`, `if ws is None:` became
 diff --git a/voc-datalake/scripts/workspaces/migrate_discard.py b/voc-datalake/scripts/workspaces/migrate_discard.py
 --- a/voc-datalake/scripts/workspaces/migrate_discard.py
 +++ b/voc-datalake/scripts/workspaces/migrate_discard.py
-@@ -154,7 +154,7 @@
+@@ -165,7 +165,7 @@
  def refusal(store: Store) -> tuple[str | None, str | None]:
      """The first refusal that stands (the module docstring's order), and default's id as far as it was found."""
      ws = store.default_holder()
@@ -47,66 +47,44 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_discard.py b/voc-datalake/s
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-________________ TestTheDryRun.test_no_default_is_refused_named ________________
-voc-datalake/lambda/shared/test/test_migrate_discard_script.py:132: in test_no_default_is_refused_named
-    _dry_run_refused(script, 'no_default')
-voc-datalake/lambda/shared/test/test_migrate_discard_script.py:107: in _dry_run_refused
-    assert (report['status'], report['reason']) == ('refused', reason)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_discard_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_discard_script.py:141: in test_no_default_is_refused_named
+voc-datalake/lambda/shared/test/test_migrate_discard_script.py:116: in _dry_run_refused
 E   AssertionError: assert ('refused', '...eering_scope') == ('refused', 'no_default')
 E     
 E     At index 1 diff: 'engineering_scope' != 'no_default'
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_no_default_is_refused_named
-========================= 1 failed, 44 passed in 1.19s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_discard.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-
-============================== 1 passed in 0.99s ===============================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-
-============================== 1 passed in 1.22s ===============================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-
-============================== 1 passed in 1.43s ===============================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_no_default_is_refused_named`: as its name says. Real path: M4's discard (shared/workspace_deletes.py request_discard, the delete job's handler and its lock per page, scripts/workspaces/migrate_discard.py and reviewed_run.py) over moto's tables and the script's own boto3 wiring, the clock injected where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-j's rebuild (0d455117b, voc-lead.md 16:5x), its breaks run again here on the landing tree, one refitted to the landing fix's sha256 check.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.518.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

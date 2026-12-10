@@ -1,12 +1,12 @@
 ---
 item: 7.501.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_copies_an_import_page_written_since_m2_on_its_own_checkpoint
-digest: f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c
+digest: 58599a87d78af092fd41266c27f5d924a544d72798dc39f6127bfc9ddc33d35a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -28,26 +28,27 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_copy.py`, `NO_DELTA_PREFIX_STEPS: Final = frozenset({PROCESSED_PLAN.step})` became `NO_DELTA_PREFIX_STEPS: Final = frozenset({MEMORY_IMPORTS_PLAN.step, PROCESSED_PLAN.step})  # voc-eval3 break`. In my scratch tree at train 34's frozen sha (740b2ee67, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: NO_DELTA_PREFIX_STEPS is gone (7.522.00: every object step runs in M3's delta); the break still makes the delta refuse memory-imports before any read, the refusal put back in the object step.) In `voc-datalake/scripts/workspaces/migrate_copy.py`, `NO_DELTA_PREFIX_STEPS: Final = frozenset({PROCESSED_PLAN.step})` became `NO_DELTA_PREFIX_STEPS: Final = frozenset({MEMORY_IMPORTS_PLAN.step, PROCESSED_PLAN.step})  # voc-eval3 break`. In my scratch tree at train 34's frozen sha (740b2ee67, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index 3d66a151f..ff4ea5e27 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2755,7 +2755,7 @@
- #: the ingestor skips such keys or the cut-over waits for their events (voc-lead's call), the delta copies none.
- #: ``memory-imports`` runs: its copies fire no trigger (the raw bucket's ``ws/`` rules are the product documents'
- #: extensions), and a page is written once and never rewritten or deleted.
--NO_DELTA_PREFIX_STEPS: Final = frozenset({PROCESSED_PLAN.step})
-+NO_DELTA_PREFIX_STEPS: Final = frozenset({MEMORY_IMPORTS_PLAN.step, PROCESSED_PLAN.step})  # voc-eval3 break
- 
- 
- def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+@@ -2974,6 +2974,8 @@ def import_processed_step(store: Store, dry_run: Callable[[], Mapping[str, Any]]
+ def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool,
+                  holder: str, now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
+     report = Reporter(plan.step, apply, now)
++    if store.delta and plan.step == MEMORY_IMPORTS_PLAN.step:  # voc-eval3 break
++        return report(m1.REFUSED, reason=DELTA_NOT_BUILT)
+     found = _own_default_ready(store, report, dry_run)
+     if not isinstance(found, str):
+         return found
 ```
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_the_delta_copies_an_import_page_written_since_m2_on_its_own_checkpoint __
@@ -57,14 +58,18 @@ E   AssertionError: assert ('refused', None) == ('ready', 'copied')
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,596+0000","service":"test-shared","workspace_id":"ws_01M9FX672GWYYMY7VEPQVYA9Q0"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_copies_an_import_page_written_since_m2_on_its_own_checkpoint
-========================= 3 failed, 23 passed in 3.95s =========================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,7 +81,20 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.80s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
+
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -92,19 +110,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 ============================== 1 passed in 0.78s ===============================
 ```
 
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-
-============================== 1 passed in 0.75s ===============================
-```
-
 ## Reasons
 
 M2's done walk is never walked again: the delta lists the prefix anew and copies what was written since. Real path: M2's and M3's prefix steps (scripts/workspaces/migrate_copy.py, memory-imports and import-processed) over moto's buckets; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38 changed the code around the Break (B5's STEPPED entry, 7.522.00's import-processed delta, 7.523.00 and 7.524.00's GONE_APPLIED and gone_verdict); the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.

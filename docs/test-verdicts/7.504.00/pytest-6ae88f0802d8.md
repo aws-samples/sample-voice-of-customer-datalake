@@ -1,12 +1,12 @@
 ---
 item: 7.504.00
 test: voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_failed_bump_stops_the_run_with_the_rest_done_and_a_rerun_finishes
-digest: 4f8501b9a947edf2bf1eec36876e4c007690cf9ee1ddebd1a3109d0f7676c618
+digest: 4c86a70c56980ba976dee80ae57e6255f9d1a14de3d383a18434e69f175b60d2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 033a5de5f
-tree: ea9696eec862c28f09e85e0bed3b5c5a13d20a26
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the failed bump's stop reason is 'version_not_bumped'
 diff --git a/voc-datalake/scripts/workspaces/migrate_open_writes.py b/voc-datalake/scripts/workspaces/migrate_open_writes.py
 --- a/voc-datalake/scripts/workspaces/migrate_open_writes.py
 +++ b/voc-datalake/scripts/workspaces/migrate_open_writes.py
-@@ -73,7 +73,7 @@
+@@ -79,7 +79,7 @@
  #: What step 1 reads of an agent's ``META`` row.
  AGENT_FIELDS: Final = ('enabled', OWNER_FIELD, MIGRATION_ENABLED, MIGRATION_PAUSED)
  #: The bump's stop reason.
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_open_writes.py b/voc-datala
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_open_writes.py:240: in test_a_failed_bump_stops_the_run_with_the_rest_done_and_a_rerun_finishes
+voc-datalake/lambda/shared/test/test_migrate_open_writes.py:274: in test_a_failed_bump_stops_the_run_with_the_rest_done_and_a_rerun_finishes
 E   AssertionError: assert ('stopped', '...p-version', 2) == ('stopped', '...p-version', 2)
 E     
 E     At index 1 diff: 'version_not_bumped' != 'data_version_not_bumped'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_failed_bump_stops_the_run_with_the_rest_done_and_a_rerun_finishes
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.66s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_open_writes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 35 as 7.504.00 (at 033a5de5f, tree ea9696ee), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.504.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

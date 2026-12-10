@@ -1,12 +1,12 @@
 ---
 item: 7.499.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py::test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun
-digest: d341b19108d36da88d3307fa503a48dab309d64a5d316c139dab9e042691413e
+digest: d8cdb470502a3f5c8e346565208a675e334b4dbeece8ebe3805730a84f1a0ce2
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -63,7 +63,7 @@ E     At index 1 diff: 'b6a3e0c2-4f1d-4b8e-9c2a-7d5e1f0a3b9c' != 'erased:person'
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py::test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ## Reasons
@@ -119,3 +119,4 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py .
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.499.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,0 +1,85 @@
+---
+item: 7.525.00
+test: voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_member_row_holding_no_role_is_an_owner_who_left
+digest: 4c86a70c56980ba976dee80ae57e6255f9d1a14de3d383a18434e69f175b60d2
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-e/m3
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3's cut-over, M3-5: the opening (7.525.00), and the three fixes its carries named: its steps in
+order (the routes, the counters, the last check, open writes, then the close handed the check's answer), every page
+renewing the run's hold, each stop named with its step, an injected step's own reason kept in the run's report and
+record, an owner who left default leaving their agents off.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_member_row_holding_no_role_is_an_owner_who_left
+```
+
+Every run below is this command, run from the root of a scratch tree whose files were made equal to voc-lead's train 38 tree (ecf475a6b), nothing unstaged. `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+A roleless row a member. (voc-eval3's break, proven red at this test's own assertion by voc-eval2's run.) In the scratch tree:
+
+```diff
+--- a/voc-datalake/scripts/workspaces/migrate_open_writes.py
++++ b/voc-datalake/scripts/workspaces/migrate_open_writes.py
+@@ -177,1 +177,1 @@
+-        if (store.routes.read_control(member, ('role',)) or {}).get('role') not in ROLES:   # left: stays off
++        if store.routes.read_control(member, ('role',)) is None:
+```
+
+## Red
+
+```
+____________ test_a_member_row_holding_no_role_is_an_owner_who_left ____________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_open_writes.py:262: in test_a_member_row_holding_no_role_is_an_owner_who_left
+    assert (report['agents']['owner_not_member'], report['agents_enabled']) == (2, 0)
+E   assert (0, 0) == (2, 0)
+E     
+E     At index 0 diff: 0 != 2
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_member_row_holding_no_role_is_an_owner_who_left
+============================== 1 failed in 0.66s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_member_row_holding_no_role_is_an_owner_who_left
+============================== 1 passed in 0.62s ===============================
+```
+
+```
+============================== 1 passed in 0.62s ===============================
+```
+
+```
+============================== 1 passed in 0.80s ===============================
+```
+
+## Reasons
+
+- **tests_item**: the test's own assertions, as it names its rule: a member row holding no role is an owner who left.
+- **real_path**: the cut-over's own opening (`scripts/workspaces/migrate_opening.py`, `migrate_cutover.py`) and its steps, on its injected stand-ins or moto as each test runs them.
+- **fails_on_break**: with the break above, the test is red at its own assertion (Red).
+- **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.

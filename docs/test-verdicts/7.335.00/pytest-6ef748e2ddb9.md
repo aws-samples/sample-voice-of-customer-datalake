@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migration_copy.py::test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
-digest: a8e3dbb7710d19841df33abcf7d2c6ef91d247df3e79cf2ede20f7d31e291bf3
+digest: cd8701a67b8a0329f78503daefcfe3c4ef2322645573fea3bd6f5f1880e44a4c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A different item at default's key is counted as already there instead of stoppin
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -406,7 +406,7 @@
+@@ -413,7 +413,7 @@
          if canonical(there) == canonical(copied):
              counts.already += 1
          elif not _ours(there, copied):
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py F                 [100%]
-voc-datalake/lambda/shared/test/test_migration_copy.py:167: in test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
+voc-datalake/lambda/shared/test/test_migration_copy.py:168: in test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
 E   Failed: DID NOT RAISE FamilyDiffers
 FAILED voc-datalake/lambda/shared/test/test_migration_copy.py::test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
-========================= 1 failed, 1 warning in 0.39s =========================
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
@@ -71,13 +71,13 @@ voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.335.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.335.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

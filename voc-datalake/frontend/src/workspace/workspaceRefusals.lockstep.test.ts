@@ -102,6 +102,12 @@ describe('the refusal tables mirror the API', () => {
     expect(value).not.toBeNull()
   })
 
+  it('the marked default\'s three delete refusals are each a constant of the API\'s code', () => {
+    for (const name of ['MARKED_DEFAULT_KEPT', 'MARK_UNREADABLE', 'LISTING_NOT_ACTIVE']) {
+      expect(constant('shared/workspace_deletes.py', name)).not.toBeNull()
+    }
+  })
+
   it('the plugins\' writes refuse a demoted admin with the members\' constant', () => {
     expect(source('shared/workspace_plugin_settings.py')).toContain('from shared.workspace_members import NO_LONGER_ADMIN')
   })

@@ -26,6 +26,11 @@ describe('-c discardWorkspace', () => {
       .toThrow(/Invalid -c discardWorkspace/);
   });
 
+  it('refuses default\'s id lower-cased: a workspace id is upper-case', () => {
+    expect(() => discardWorkspaceOf(scopeIn({ workspaceHardDelete: true, discardWorkspace: DEFAULT_ID.toLowerCase() })))
+      .toThrow(/Invalid -c discardWorkspace/);
+  });
+
   it('refuses -c engineeringWorkspace beside it: that is the cut-over\'s, after which there is no discard', () => {
     expect(() => discardWorkspaceOf(scopeIn({ workspaceHardDelete: true, discardWorkspace: DEFAULT_ID,
       engineeringWorkspace: 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PB' }))).toThrow(/drop one of them/);

@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_read_never_seeds_a_workspaces_boards
-digest: 036b662c48958ba9dfcefb2abdc59b98d48d22435e06c37a47e6a5047c99e14e
+digest: 47476c7622735414c2b858108b4ee969b82159d248dc6cef347122989da988e6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -47,24 +47,41 @@ diff --git a/voc-datalake/lambda/shared/feature_boards_access.py b/voc-datalake/
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____________ test_a_visitors_read_never_seeds_a_workspaces_boards _____________
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:210: in test_a_visitors_read_never_seeds_a_workspaces_boards
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:219: in test_a_visitors_read_never_seeds_a_workspaces_boards
     assert written == []
 E   AssertionError: assert [{'pk': 'WS#w...: False, ...}] == []
 E     
 E     Left contains 4 more items, first extra item: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE#BOARD#brd_sales', 'sk': 'META', 'board_id': 'brd_sales', 'slug': 'sales-feature-requests', ...}
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-10 12:00:00,644+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='280946975255456'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='280946975256464'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='280946975256800'>","cpu_ms":22.6,"wall_ms":22.6,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
+{"_aws":{"Timestamp":1796904000645,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='280946975255456'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:444","message":"Not found: Board not found","timestamp":"2026-12-10 12:00:00,653+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='280946975255456'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='280946975256128'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='280946975256464'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='280946975256800'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-10 12:00:00,654+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='280946975255456'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='280946975256464'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='280946975256800'>","cpu_ms":8.9,"wall_ms":8.9,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.feature_requests_routes.get_requests' method
+Traceback (most recent call last):
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/feature_requests_routes.py", line 225, in get_requests
+    board = scope.board((app.current_event.query_string_parameters or {}).get('board'))
+  File "<scratch>/voc-datalake/lambda/shared/feature_boards_access.py", line 143, in board
+    raise NotFoundError(BOARD_NOT_FOUND)
+shared.exceptions.NotFoundError: Board not found
+INFO     test-voc-api:api.py:444 Not found: Board not found
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_read_never_seeds_a_workspaces_boards
-========================= 1 failed, 27 passed in 4.60s =========================
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.72s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
-
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -102,9 +106,23 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.73s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
+
+============================== 1 passed in 0.75s ===============================
 ```
 
 ## Reasons
 
 A non-member's call writes nothing there: no board, so the listing is empty and the default board is the one 404; the workspace's partition stays empty (no Sales board, slug guard, seeded marker or audience row). Real path: the engagement API through its handler (the boards' routes, shared/feature_boards_access.py and shared/workspace_routing.py's slug guard) over moto's tables with the cross-workspace suite's two seeded workspaces; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged by another evaluator on the helper's own patch; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

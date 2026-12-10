@@ -1,12 +1,12 @@
 ---
 item: 7.502.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
-digest: 1cca9b7e2f1e64bbf2ee6e12c2697d2005bb479d4afdba85cdbf41a4842cb9a2
+digest: 9e783d941e6800d25637bd40007517d2368ee9e494202ef36863bb2751834691
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -28,19 +28,19 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_copy.py`, `GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',; 'participant_asks'})` became `GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs'})  # voc-eval3 break`. In my scratch tree at train 34's frozen sha (740b2ee67, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: GONE_APPLIED gained feedback_forms and library (7.523.00, 7.524.00); the break still takes participant_asks out of it.) In `voc-datalake/scripts/workspaces/migrate_copy.py`, `GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',; 'participant_asks'})` became `GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs'})  # voc-eval3 break`. In my scratch tree at train 34's frozen sha (740b2ee67, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index 3d66a151f..ef24829d5 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3062,8 +3062,7 @@
- #: ``SENDCOUNT#`` rows (ttl, never copied) and ``TOKEN#`` rows (moved in place by M3, not copied) are not this
- #: family's. M3 stamps no ask's token for default before the delta yet; once it does, a delete here releases each
- #: recipient's stamped token first, as default's own ``delete_ask`` does (voc-mp-b's 02:31).
--GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
--                                 'participant_asks'})
-+GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs'})  # voc-eval3 break
+@@ -3255,7 +3255,7 @@ GONE_EXPIRE: Final = 'expire'
+ #: removes the objects before the rows and answers 503 on any version refused, so a gone row means gone objects;
+ #: an object whose source still has a version is refused all the same (``source_still_there``).
+ GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
+-                                 'participant_asks', 'feedback_forms', 'library'})
++                                 'feedback_forms', 'library'})  # voc-eval3 break
  #: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
  #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
  EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
@@ -48,23 +48,27 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed _
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:256: in test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
     assert report.get('deleted') == {'participant_asks': 2}
 E   AssertionError: assert None == {'participant_asks': 2}
-E    +  where None = <built-in method get of dict object at 0xed1ecd0184c0>('deleted')
-E    +    where <built-in method get of dict object at 0xed1ecd0184c0> = {'status': 'refused', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-09T12:00:02.576094+00:00', ...}.get
-
+E    +  where None = <built-in method get of dict object at 0xe16c7fc61a00>('deleted')
+E    +    where <built-in method get of dict object at 0xe16c7fc61a00> = {'status': 'refused', 'step': 'delta-gone', 'applied': True, 'checked_at': '2026-12-10T12:00:00.798115+00:00', ...}.get
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,650+0000","service":"test-shared","workspace_id":"ws_01M9FX67460V6DKJD95YSY0DJ7"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed
-========================= 3 failed, 10 passed in 2.97s =========================
+============================== 1 failed in 0.89s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.93s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ```
@@ -105,6 +96,20 @@ voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 ============================== 1 passed in 0.90s ===============================
 ```
 
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+
+============================== 1 passed in 0.93s ===============================
+```
+
 ## Reasons
 
 ``delete_ask`` deletes the recipients' rows and mirrors before the META: one cut short leaves the META. Those two copies go, each with its tombstone; the ask's META and its partition's index row stay. Real path: M3's delta-gone step and M2's participant-asks step (scripts/workspaces/migrate_copy.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38 changed the code around the Break (B5's STEPPED entry, 7.522.00's import-processed delta, 7.523.00 and 7.524.00's GONE_APPLIED and gone_verdict); the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,0 +1,96 @@
+---
+item: 7.522.00
+test: voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_reprocess_of_an_archived_file_still_imports_it_under_its_folders_source
+digest: a0bca1b3a30d3847fc8e0fd4cff0927a0dbbb36e0e5ec1bfdd8ebcb4e2872aa5
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-h
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3: a trigger never imports an archived processed/ file, and M3's delta copies the import bucket's processed/.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_reprocess_of_an_archived_file_still_imports_it_under_its_folders_source
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 38's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at ecf475a6b.
+
+## Break
+
+a reprocess of an archived file is skipped too (the reprocess exemption dropped)
+
+```diff
+diff --git a/voc-datalake/plugins/s3_import/ingestor/handler.py b/voc-datalake/plugins/s3_import/ingestor/handler.py
+--- a/voc-datalake/plugins/s3_import/ingestor/handler.py
++++ b/voc-datalake/plugins/s3_import/ingestor/handler.py
+@@ -377,7 +377,7 @@
+         staged = self._staged_key(key)
+         if staged is None:
+             return self._refuse_unread_key(key, started_at)
+-        if not reprocess and staged.split("/")[0] == PROCESSED_FOLDER:
++        if staged.split("/")[0] == PROCESSED_FOLDER:  # voc-eval break
+             # The rule: processed/ is never imported from a trigger; a reprocess reads processed/<folder>/<file>.
+             # Its rows were imported when the file was staged; importing it again would name them `S3 - processed`,
+             # a new source the duplicate check never matches. M3's delta copies these files into default once writes may be open,
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py F    [100%]
+voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py:285: in test_a_reprocess_of_an_archived_file_still_imports_it_under_its_folders_source
+E   AssertionError: assert [{'file': 'pr...rocessed': 0}] == [{'file': 'pr...rocessed': 2}]
+E     
+E     At index 0 diff: {'file': 'processed/reviews/may.csv', 'items_processed': 0} != {'file': 'processed/reviews/may.csv', 'items_processed': 2}
+E     Use -v to get more diff
+FAILED voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_reprocess_of_an_archived_file_still_imports_it_under_its_folders_source
+========================= 1 failed, 1 warning in 0.38s =========================
+```
+
+## Green
+
+After `handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
+========================= 1 passed, 1 warning in 0.33s =========================
+```
+
+```
+collected 1 item
+voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
+========================= 1 passed, 1 warning in 0.34s =========================
+```
+
+```
+collected 1 item
+voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A reprocess of an archived file still imports it under its folders source.
+- **Real path.** The real ingestor handler (plugins/s3_import/ingestor/handler.py) driven with the trigger's own event shape, and the real M3 delta (scripts/workspaces/migrate_copy.py) against moto's buckets and tables; nothing of the rule under test mocked.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (a reprocess of an archived file is skipped too (the reprocess exemption dropped)), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 38 as 7.522.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.

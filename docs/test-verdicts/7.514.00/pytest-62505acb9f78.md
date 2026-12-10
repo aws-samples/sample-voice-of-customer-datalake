@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_search_and_the_insights_read_the_slugs_workspace_alone
-digest: 036b662c48958ba9dfcefb2abdc59b98d48d22435e06c37a47e6a5047c99e14e
+digest: 47476c7622735414c2b858108b4ee969b82159d248dc6cef347122989da988e6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -47,24 +47,29 @@ diff --git a/voc-datalake/lambda/shared/feature_boards_access.py b/voc-datalake/
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______ test_the_search_and_the_insights_read_the_slugs_workspace_alone ________
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:172: in test_the_search_and_the_insights_read_the_slugs_workspace_alone
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:181: in test_the_search_and_the_insights_read_the_slugs_workspace_alone
     assert [item.get('title') for item in found['items']] == [f'{A_MARK} offline mode']
 E   AssertionError: assert [] == ['alderbrook offline mode']
 E     
 E     Right contains one more item: 'alderbrook offline mode'
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-10 12:00:00,663+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263704915028896'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263704915029904'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263704915030240'>","cpu_ms":23.6,"wall_ms":23.6,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796904000664,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263704915028896'>","service":"test-voc-api","ColdStart":[1.0]}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_search_and_the_insights_read_the_slugs_workspace_alone
-========================= 3 failed, 25 passed in 4.63s =========================
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
@@ -89,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -108,3 +113,4 @@ voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 ## Reasons
 
 The two reads every board route module serves: A's open board's request, never the deployment's or B's. Real path: the engagement API through its handler (the boards' routes, shared/feature_boards_access.py and shared/workspace_routing.py's slug guard) over moto's tables with the cross-workspace suite's two seeded workspaces; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged by another evaluator on the helper's own patch; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

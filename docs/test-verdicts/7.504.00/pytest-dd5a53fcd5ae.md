@@ -1,12 +1,12 @@
 ---
 item: 7.504.00
 test: voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_every_page_is_guarded_before_it_is_read_and_its_writes_made_before_the_next
-digest: 4f8501b9a947edf2bf1eec36876e4c007690cf9ee1ddebd1a3109d0f7676c618
+digest: 4c86a70c56980ba976dee80ae57e6255f9d1a14de3d383a18434e69f175b60d2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 033a5de5f
-tree: ea9696eec862c28f09e85e0bed3b5c5a13d20a26
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the steps' walks call the guard only before their first page
 diff --git a/voc-datalake/scripts/workspaces/migrate_open_writes.py b/voc-datalake/scripts/workspaces/migrate_open_writes.py
 --- a/voc-datalake/scripts/workspaces/migrate_open_writes.py
 +++ b/voc-datalake/scripts/workspaces/migrate_open_writes.py
-@@ -119,7 +119,8 @@
+@@ -138,7 +138,8 @@
      writes a page before the next is read. At most ``max_pages`` (more: RouteStopped ``page_cap_reached``)."""
      cursor: routes.Cursor = None
      for _ in range(max_pages):
@@ -53,11 +53,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_open_writes.py b/voc-datala
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_open_writes.py:183: in test_every_page_is_guarded_before_it_is_read_and_its_writes_made_before_the_next
+voc-datalake/lambda/shared/test/test_migrate_open_writes.py:185: in test_every_page_is_guarded_before_it_is_read_and_its_writes_made_before_the_next
 E   assert 4 == (((5 + 3) + 1) + 2)
 E    +  where 4 = len([False, True, True, True])
 FAILED voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_every_page_is_guarded_before_it_is_read_and_its_writes_made_before_the_next
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
@@ -67,13 +67,13 @@ After `migrate_open_writes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 35 as 7.504.00 (at 033a5de5f, tree ea9696ee), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.504.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

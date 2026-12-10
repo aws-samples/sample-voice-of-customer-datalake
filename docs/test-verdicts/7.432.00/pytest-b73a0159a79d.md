@@ -1,12 +1,12 @@
 ---
 item: 7.432.00
 test: voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_the_moving_sort_keys_are_the_ones_a_workspace_has
-digest: 33e3902c440a6ee759a15af15576d6fec4ffbf3844ec5d7d751965df9cf78431
+digest: 4b781cd2439708e7b6dd3d12c855325a3d6f266fb9a271db36c6af5a83df96d4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____________ test_the_moving_sort_keys_are_the_ones_a_workspace_has ____________
-voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py:71: in test_the_moving_sort_keys_are_the_ones_a_workspace_has
+voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py:72: in test_the_moving_sort_keys_are_the_ones_a_workspace_has
     assert [(form.table, form.key, form.sk, form.kind, form.names_sort_key) for form in other] == [
 E   AssertionError: assert [('voc-radar'...cker', False)] == [('voc-radar'...ocker', True)]
 E     
@@ -60,7 +60,7 @@ E     At index 0 diff: ('voc-radar', 'SETTINGS#radar', None, 'blocker', False) !
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_the_moving_sort_keys_are_the_ones_a_workspace_has
-============================== 1 failed in 0.35s ===============================
+============================== 1 failed in 0.32s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py . [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.29s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py . [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.29s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py . [100%]
 
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.30s ===============================
 ```
 
 ## Reasons
 
 LOCKSTEP: M1 moves exactly the sort keys shared/radar_keys.py gives a workspace; any other is the blocker. Real path: M1's own script (scripts/workspaces/migrate_default.py, its families check and report block over migration_families.py's forms) on rows as voc-radar holds them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (9 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

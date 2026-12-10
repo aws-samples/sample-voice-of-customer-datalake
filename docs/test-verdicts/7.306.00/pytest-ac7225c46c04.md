@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_single_earlier_zero_is_read_again_before_quiet_is_judged
-digest: e4791f0bfefcd8a066ac159a42fcc042bb50554e81c7274208042ad828e42b33
+digest: 19d891a6510765104a267e822da70596b703bb09371dd21effc5a1c07df7dbb8
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -56,8 +56,8 @@ _______ test_a_single_earlier_zero_is_read_again_before_quiet_is_judged ________
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:260: in test_a_single_earlier_zero_is_read_again_before_quiet_is_judged
     assert _check(report, 'quiescence_work')['detail'].startswith(f'running: {kinds[0]}: 1')
 E   AssertionError: assert False
-E    +  where False = <built-in method startswith of str object at 0xfd5c39a23510>('running: jobs: 1')
-E    +    where <built-in method startswith of str object at 0xfd5c39a23510> = 'nothing of the deployment runs (jobs 0, agent_runs 0, plans 0, product_extracts 0, product_docs 0, memory_imports 0, erasures 0, reprocess 0, runs 0, executions 0, import_files 0, scheduled_runs 0, job_runs 0) (the last of 2 samples)'.startswith
+E    +  where False = <built-in method startswith of str object at 0xef1b42123630>('running: jobs: 1')
+E    +    where <built-in method startswith of str object at 0xef1b42123630> = 'nothing of the deployment runs (jobs 0, agent_runs 0, plans 0, product_extracts 0, product_docs 0, memory_imports 0, erasures 0, reprocess 0, runs 0, executions 0, import_files 0, scheduled_runs 0, job_runs 0) (the last of 2 samples)'.startswith
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_single_earlier_zero_is_read_again_before_quiet_is_judged
 ============================== 1 failed in 0.62s ===============================
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ## Reasons
@@ -134,3 +134,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.306.00, taken for voc-eval (voc-eval's part 1b, its 16:4x ask): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 25b4f4f7 at 698db5706 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged), taken for voc-eval2: the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

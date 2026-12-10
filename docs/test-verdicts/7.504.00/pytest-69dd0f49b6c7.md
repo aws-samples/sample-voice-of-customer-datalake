@@ -1,12 +1,12 @@
 ---
 item: 7.504.00
 test: voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_an_agent_an_erasure_turned_off_stays_off
-digest: 4f8501b9a947edf2bf1eec36876e4c007690cf9ee1ddebd1a3109d0f7676c618
+digest: 4c86a70c56980ba976dee80ae57e6255f9d1a14de3d383a18434e69f175b60d2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 033a5de5f
-tree: ea9696eec862c28f09e85e0bed3b5c5a13d20a26
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ only an empty-string owner counts no_owner; a missing one goes on to the write (
 diff --git a/voc-datalake/scripts/workspaces/migrate_open_writes.py b/voc-datalake/scripts/workspaces/migrate_open_writes.py
 --- a/voc-datalake/scripts/workspaces/migrate_open_writes.py
 +++ b/voc-datalake/scripts/workspaces/migrate_open_writes.py
-@@ -150,7 +150,7 @@
+@@ -170,7 +170,7 @@
          if meta is None or meta.get(MIGRATION_ENABLED) is not True:
              return
          owner = meta.get(OWNER_FIELD)
@@ -44,7 +44,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_open_writes.py b/voc-datala
 +        if isinstance(owner, str) and not owner:  # voc-eval break
              counts['no_owner'] += 1
              return
-         kept = meta.get(MIGRATION_PAUSED)
+         member = {'pk': f'WS#{scope.ws}', 'sk': f'{MEMBER_SK_PREFIX}{owner}'}
 ```
 
 ## Red
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_open_writes.py b/voc-datala
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_open_writes.py:207: in test_an_agent_an_erasure_turned_off_stays_off
+voc-datalake/lambda/shared/test/test_migrate_open_writes.py:209: in test_an_agent_an_erasure_turned_off_stays_off
 E   assert (0, False) == (1, False)
 E     
 E     At index 0 diff: 0 != 1
@@ -68,19 +68,19 @@ After `migrate_open_writes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
 ========================= 1 passed, 1 warning in 0.66s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 35 as 7.504.00 (at 033a5de5f, tree ea9696ee), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.504.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

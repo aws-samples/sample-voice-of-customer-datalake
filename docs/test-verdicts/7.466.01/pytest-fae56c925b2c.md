@@ -1,12 +1,12 @@
 ---
 item: 7.466.01
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_any_other_error_of_the_get_goes_up_as_it_is
-digest: f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c
+digest: 58599a87d78af092fd41266c27f5d924a544d72798dc39f6127bfc9ddc33d35a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -58,22 +58,22 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______________ test_any_other_error_of_the_get_goes_up_as_it_is _______________
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:405: in get_object
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:468: in get_object
     raise ClientError({'Error': {'Code': 'AccessDenied'}}, 'GetObject')
 E   botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the GetObject operation: Unknown
 
 The above exception was the direct cause of the following exception:
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:409: in test_any_other_error_of_the_get_goes_up_as_it_is
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:472: in test_any_other_error_of_the_get_goes_up_as_it_is
     script.objects.read_listed(Denied(), IMPORT, 'processed', listed)
-voc-datalake/scripts/workspaces/migration_objects.py:373: in read_listed
+voc-datalake/scripts/workspaces/migration_objects.py:374: in read_listed
     body = _listed_version(s3, bucket, family, listed)['Body']
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/scripts/workspaces/migration_objects.py:364: in _listed_version
+voc-datalake/scripts/workspaces/migration_objects.py:365: in _listed_version
     raise ObjectArchived(family, 1) from error
 E   migration_objects.ObjectArchived: an object under processed/ cannot be copied (object_archived): stopped
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_any_other_error_of_the_get_goes_up_as_it_is
-============================== 1 failed in 0.43s ===============================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -116,7 +116,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -128,3 +128,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_freeze_refuses_in_the_transaction_itself_and_frees_every_lock
-digest: 40fb669bff340ea589729a43c8cf402c297d29f4152e45a298e3b9ffd2e92301
+digest: 405c5f94f7e0b614e3882f0962476714c171a5b91040eb3dc2ae25d907414e96
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/shared/workspace_deletes.py`, `_absent(workspaces.name, 
 diff --git a/voc-datalake/lambda/shared/workspace_deletes.py b/voc-datalake/lambda/shared/workspace_deletes.py
 --- a/voc-datalake/lambda/shared/workspace_deletes.py
 +++ b/voc-datalake/lambda/shared/workspace_deletes.py
-@@ -651,7 +651,7 @@
+@@ -657,7 +657,7 @@
                               _audit_rows(workspaces, ws, MIGRATION_DISCARD_REQUESTED, DISCARD_REQUESTED, fields, at)),
               _lock_still_mine(aggregates, holder_id),
               _absent(workspaces.name, migration_mark.MARK_KEY),
@@ -47,64 +47,41 @@ diff --git a/voc-datalake/lambda/shared/workspace_deletes.py b/voc-datalake/lamb
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ TestTheDiscard.test_a_freeze_refuses_in_the_transaction_itself_and_frees_every_lock _
+collected 1 item
+voc-datalake/lambda/shared/test/test_workspace_discard.py F              [100%]
 voc-datalake/lambda/shared/test/test_workspace_discard.py:171: in test_a_freeze_refuses_in_the_transaction_itself_and_frees_every_lock
-    _refused_in_the_transaction(world, FREEZE_KEY)
 voc-datalake/lambda/shared/test/test_workspace_discard.py:92: in _refused_in_the_transaction
-    with patch.object(deletes, 'CONFIRM_FAILURE_WAIT_SECONDS', 0), pytest.raises(ConflictError):
-                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ConflictError
-
 FAILED voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_freeze_refuses_in_the_transaction_itself_and_frees_every_lock
-========================= 1 failed, 30 passed in 3.48s =========================
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `workspace_deletes.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_discard.py .              [100%]
-
-============================== 1 passed in 0.52s ===============================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_discard.py .              [100%]
-
-============================== 1 passed in 0.53s ===============================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_workspace_discard.py .              [100%]
-
-============================== 1 passed in 0.51s ===============================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_a_freeze_refuses_in_the_transaction_itself_and_frees_every_lock`: as its name says. Real path: M4's discard (shared/workspace_deletes.py request_discard, the delete job's handler and its lock per page, scripts/workspaces/migrate_discard.py and reviewed_run.py) over moto's tables and the script's own boto3 wiring, the clock injected where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-j's rebuild (0d455117b, voc-lead.md 16:5x), its breaks run again here on the landing tree, one refitted to the landing fix's sha256 check.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.518.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lib/stacks/workspace-delete-worker.test.ts::the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only
-digest: 485c4c069a01b6c41c60b6fc6f148f5f9858a608ff7498107150ad1e379fd414
+digest: 63772b9a162e14149ff47bb598ead43eccf1902764907d40a26c2aeb73b909bb
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -35,10 +35,9 @@ In `voc-datalake/lib/utils/migration-lock-grant.ts`, `'dynamodb:LeadingKeys': [M
 
 ```diff
 diff --git a/voc-datalake/lib/utils/migration-lock-grant.ts b/voc-datalake/lib/utils/migration-lock-grant.ts
-index ca24bd34b..e19c4c6fc 100644
 --- a/voc-datalake/lib/utils/migration-lock-grant.ts
 +++ b/voc-datalake/lib/utils/migration-lock-grant.ts
-@@ -13,5 +13,5 @@ export const MIGRATION_LOCK_PARTITION = 'MIGRATION#lock';
+@@ -13,5 +13,5 @@
  export function grantMigrationLockHold(role: iam.Role, aggregatesTable: dynamodb.ITable): void {
    role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
      resources: [aggregatesTable.tableArn],
@@ -50,35 +49,42 @@ index ca24bd34b..e19c4c6fc 100644
 ## Red
 
 ```
- × lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 15ms
+     × voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 16ms
  Test Files  1 failed (1)
-      Tests  1 failed | 44 skipped (45)
+      Tests  1 failed | 48 skipped (49)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only
 AssertionError: expected [ { actions: [ …(3) ], …(2) }, …(4) ] to strictly equal [ { actions: [ …(3) ], …(2) }, …(4) ]
+- Expected
++ Received
+-           "MIGRATION#lock",
++           "MIGRATION#*",
+ ❯ lib/stacks/workspace-delete-worker.test.ts:305:30
 ```
 
 ## Green
 
-Three runs after restoring the file (byte-equal), one at a time.
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 12ms
+✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 12ms
  Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
-```
-
-```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 12ms
- Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
+      Tests  1 passed | 48 skipped (49)
 ```
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 12ms
+✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 12ms
  Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
+      Tests  1 passed | 48 skipped (49)
+```
+
+```
+✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only 12ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 48 skipped (49)
 ```
 
 ## Reasons
 
 The delete job's grant on voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only. Real path: the whole CDK app synthesized, the role's statements read from the template; nothing mocked. Not a tautology: the expected statement is the test's own literal. Red on this break at its own assertion; green 3/3 after the restore. Pre-judged GO by me on voc-mp-j's rebuild (0d455117b, voc-lead.md 16:5x), its break run again here on the landing tree.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.518.00, for its own evaluator, voc-eval3, whose session was not running: a later carry (7.527.00) edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

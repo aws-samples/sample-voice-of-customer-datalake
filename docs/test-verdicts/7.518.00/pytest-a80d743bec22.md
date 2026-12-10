@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_a_release_that_fails_is_logged_never_raised_the_hold_goes_stale
-digest: 3f3e266df594e8047baf5a9e496e2ea9a1535dc50bc5f87d10bb81f8f349666e
+digest: 0a5ac6e551bdbb675f72a54690b15caccb4813f07f23e5041d58ff15db5f1f88
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: ecf475a6b
+tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
 checks:
   tests_item: true
   real_path: true
@@ -47,66 +47,44 @@ diff --git a/voc-datalake/lambda/jobs/workspace_delete/discard_lock.py b/voc-dat
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ TestTheLockOfAPage.test_a_release_that_fails_is_logged_never_raised_the_hold_goes_stale _
-voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py:118: in test_a_release_that_fails_is_logged_never_raised_the_hold_goes_stale
-    assert migration_lock.holder(world.aggregates, _now()) == HOLDER  # left held: stale after the hour
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py F         [100%]
+voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py:123: in test_a_release_that_fails_is_logged_never_raised_the_hold_goes_stale
 E   AssertionError: assert None == 'migration-discard-ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#c0ffee'
-E    +  where None = <function holder at 0xe4fd34881d20>(dynamodb.Table(name='test-aggregates'), datetime.datetime(2026, 12, 9, 12, 0, 1, 104146, tzinfo=datetime.timezone.utc))
-E    +    where <function holder at 0xe4fd34881d20> = migration_lock.holder
+E    +  where None = <function holder at 0xebbc7475ea30>(dynamodb.Table(name='test-aggregates'), datetime.datetime(2026, 12, 10, 12, 0, 0, 325242, tzinfo=datetime.timezone.utc))
+E    +    where <function holder at 0xebbc7475ea30> = migration_lock.holder
 E    +    and   dynamodb.Table(name='test-aggregates') = World(feedback=dynamodb.Table(name='test-feedback'), aggregates=dynamodb.Table(name='test-aggregates'), memory=dynamod...versations'), agents=dynamodb.Table(name='test-agents'), feature_requests=dynamodb.Table(name='test-feature-requests')).aggregates
-E    +    and   datetime.datetime(2026, 12, 9, 12, 0, 1, 104146, tzinfo=datetime.timezone.utc) = _now()
-
+E    +    and   datetime.datetime(2026, 12, 10, 12, 0, 0, 325242, tzinfo=datetime.timezone.utc) = _now()
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_a_release_that_fails_is_logged_never_raised_the_hold_goes_stale
-======================== 6 failed, 11 passed in 10.02s =========================
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `discard_lock.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-
-============================== 1 passed in 0.35s ===============================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_a_release_that_fails_is_logged_never_raised_the_hold_goes_stale`: as its name says. Real path: M4's discard (shared/workspace_deletes.py request_discard, the delete job's handler and its lock per page, scripts/workspaces/migrate_discard.py and reviewed_run.py) over moto's tables and the script's own boto3 wiring, the clock injected where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-j's rebuild (0d455117b, voc-lead.md 16:5x), its breaks run again here on the landing tree, one refitted to the landing fix's sha256 check.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.518.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

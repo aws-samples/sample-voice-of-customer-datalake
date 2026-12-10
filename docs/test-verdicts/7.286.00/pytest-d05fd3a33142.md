@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
-digest: e4791f0bfefcd8a066ac159a42fcc042bb50554e81c7274208042ad828e42b33
+digest: 19d891a6510765104a267e822da70596b703bb09371dd21effc5a1c07df7dbb8
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
+tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
 checks:
   tests_item: true
   real_path: true
@@ -56,12 +56,12 @@ ________ test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing ________
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:1297: in test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
     assert script.s0.gap_check(projects) == 'incomplete'
 E   AssertionError: assert None == 'incomplete'
-E    +  where None = <function gap_check at 0xf2d3f2a224b0>(dynamodb.Table(name='projects'))
-E    +    where <function gap_check at 0xf2d3f2a224b0> = <module 'switch_projects' from '<scratch>/voc-datalake/scripts/projects/switch_projects.py'>.gap_check
+E    +  where None = <function gap_check at 0xf496b5524b40>(dynamodb.Table(name='projects'))
+E    +    where <function gap_check at 0xf496b5524b40> = <module 'switch_projects' from '<scratch>/voc-datalake/scripts/projects/switch_projects.py'>.gap_check
 E    +      where <module 'switch_projects' from '<scratch>/voc-datalake/scripts/projects/switch_projects.py'> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.s0
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 0.60s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ## Reasons
@@ -139,3 +139,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree 25b4f4f7 at 698db5706 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 31 (at 698db5706) as 7.286.00, taken for voc-eval (its 00:05 split by file): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged), taken for voc-eval2: the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

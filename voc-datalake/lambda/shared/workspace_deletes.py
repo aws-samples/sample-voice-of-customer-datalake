@@ -56,6 +56,7 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import sys
@@ -629,7 +630,7 @@ def request_discard(workspaces: Any, aggregates: Any, jobs: WorkspaceTable, requ
         # ``STALE_AFTER`` if the job never starts.
         if not sent.may_have_committed:
             # Quietly: a failed release (stale after STALE_AFTER) must not hide the request's own error.
-            release_quietly(lambda: migration_lock.release(aggregates, holder_id, now), 'migration discard')
+            release_quietly(functools.partial(migration_lock.release, aggregates, holder_id, now), 'migration discard')
 
 
 @dataclass
