@@ -18,6 +18,39 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.562.00] - 2026-12-11
+
+Tests only: a follow-up to 7.559.00. Its three review-link rewrites now print the step's report on a
+failure (`, report`), as the two library rewrites already do, so a red run shows what the step did instead of only
+the compared tuple. No behaviour changes (beyond the version and its template hashes).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_review_links.py`, `, report` added to the assertions of 7.410.00's
+  `test_a_link_of_a_project_the_deployment_deleted_refuses` (`pytest-ad1c91e2de3b`),
+  `test_a_link_row_its_registry_does_not_describe_refuses` (`pytest-43b2baf587ff`) and
+  `test_a_deleted_projects_link_on_its_own_page_is_refused` (`pytest-aa976544da33`). The compared tuples are
+  unchanged.
+- Each one's verdict Break, replayed (7.410.00's three `reject-1.md`), still fails at the test's own assertion, now
+  with the step's report as its message; restored byte for byte. The file passes (39).
+- The file's digest changes, so its accepted entries, these three among them, are judged again at the new digest.
+  Each assertion compares what it compared, so the evidence is unchanged.
+
+### Records
+
+- 7.562.00 is seeded, its kind proposed as no-behaviour (`docs/test-verdicts/7.562.00/decision.md`). Its `all`
+  `no-behaviour` exemption follows that review, since the gate takes one only on a no-behaviour item.
+
+### Tenet check
+
+- **Trust (T5):** no behaviour change; a failure of these three rules now says what the step reported.
+- **Scale (S1-S7), One suite (O1-O4):** untouched; tests.
+- **What it is not:** no other test changed.
+
+### Upgrade notes
+
+- None: tests only.
+
 ## [7.561.00] - 2026-12-11
 
 Tests only: eleven more of train 47's REJECTed tests rewritten, so each is red at its own assertion on a break of its

@@ -213705,6 +213705,23 @@
         "reviewed_at": "6e6183324"
       },
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.562.00",
+      "aliases": [
+        "7.562.0"
+      ],
+      "title": "Tests only: a follow-up to 7.559.00.",
+      "source": {
+        "changelog": "7.562.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null,
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

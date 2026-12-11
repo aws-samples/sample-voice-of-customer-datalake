@@ -166,7 +166,7 @@ def test_a_link_of_a_project_the_deployment_deleted_refuses(script, deployment, 
     before = rows_by_key(deployment.projects)
     report = _run(script, deployment.store, apply=apply)
     assert (report['status'], report.get('reason'), report.get('family')) == (
-        'refused', 'deleted_project_link', 'docshares')
+        'refused', 'deleted_project_link', 'docshares'), report
     assert rows_by_key(deployment.projects) == before
 
 
@@ -179,7 +179,7 @@ def test_a_link_of_a_project_the_deployment_deleted_refuses(script, deployment, 
 def test_a_link_row_its_registry_does_not_describe_refuses(script, deployment, row, apply):
     deployment.projects.put_item(Item=row)
     report = _run(script, deployment.store, apply=apply)
-    assert (report['status'], report.get('reason')) == ('refused', 'unknown_link_row')
+    assert (report['status'], report.get('reason')) == ('refused', 'unknown_link_row'), report
 
 
 def test_the_backfills_progress_row_is_not_a_link(script, deployment):
@@ -284,6 +284,6 @@ def test_a_deleted_projects_link_on_its_own_page_is_refused(script, deployment, 
     _with_another_deleted_project(deployment)
     deployment.projects.put_item(Item=OTHER_LINK)
     report = _run(script, replace(deployment.store, scan_page=one_row_a_page(deployment.store.scan_page)), apply=apply)
-    assert (report['status'], report.get('reason')) == ('refused', 'deleted_project_link')
+    assert (report['status'], report.get('reason')) == ('refused', 'deleted_project_link'), report
     assert not any(pk.endswith(f'DOCSHARE#{OTHER_SHARE}') or sk == OTHER_SHARE
                    for pk, sk in copies_of(deployment, deployment.projects))
