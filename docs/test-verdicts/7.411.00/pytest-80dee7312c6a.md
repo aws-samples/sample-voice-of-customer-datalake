@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name[True-an-unreadable-start]
-digest: ac504cb76894ab6e63dfe4995dbd953b94f7ea3c6da3b217b0ca5306d1f99adf
+digest: c709471b14e063a7e32f442bd3037ce070da104339024189851cf18784c6231f
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -52,19 +52,19 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name[True-an-unreadable-start] _
-voc-datalake/lambda/shared/test/test_migrate_copy_library.py:223: in test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name
+voc-datalake/lambda/shared/test/test_migrate_copy_library.py:224: in test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name
     assert (report['status'], report['reason']) == ('refused', 'library_item_window_unknown')
 E   AssertionError: assert ('refused', '...em_in_flight') == ('refused', '...ndow_unknown')
 E     
 E     At index 1 diff: 'library_item_in_flight' != 'library_item_window_unknown'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,530+0000","service":"test-shared","workspace_id":"ws_01M9JFJY0FEA0DJE1X992PMN4P"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,739+0000","service":"test-shared","workspace_id":"ws_01M9JFJY6YQHGEGT0932TSA3AE"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name[True-an-unreadable-start]
-============================== 1 failed in 0.76s ===============================
+============================== 1 failed in 1.05s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ The app's own window checks never read such an item as over (it stays pending or
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). Judgment call for the reviewer: the recorded Break dropped the refusal (return False: the item copied), which no change can bring to line 223's assertion (a ready report has no 'reason'); this refit breaks the 'refuses by its own name' half of the rule (the test's name, its docstring's 'named apart'), not the refusal itself. If that is judged a different rule, take reject with shape_fix: report.get('reason') at line 223. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

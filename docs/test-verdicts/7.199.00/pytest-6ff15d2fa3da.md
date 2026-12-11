@@ -1,12 +1,12 @@
 ---
 item: 7.199.00
 test: voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update]
-digest: 386c2a6088cee5d80211472d8f642db5a6c220de89eccd63c919a872dca3e641
+digest: 5b5d81aae755945a507c98065f8627d6b34acce9507f9ac6ff84e6f6f1f79a97
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/sh
 
 ```
 _ test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update] __
-<scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:130: in test_a_finished_delete_without_its_row_is_reached_by_no_other_route
+<scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:131: in test_a_finished_delete_without_its_row_is_reached_by_no_other_route
     assert call(method, path, ADMIN, body)[0]['statusCode'] == NOT_FOUND
 E   assert 500 == 404
 FAILED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update]
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update]
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ## Reasons
@@ -83,5 +83,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:
 - **Fails on the break.** With the reach given to every route, the update gets past the gate and the route answers 500, not the 404 (line 130).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.199.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

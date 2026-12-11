@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_document_delete_removes_their_workspaces_document_only
-digest: 2fe860d118daf9f4044b6a1243f522844c33bb6276ba999fbe2cd96b5f07f8e1
+digest: 1d325743997d7273856b20bcbeac8a04443521ebecb457b5bb20f68d79b4e496
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ The document delete's project key is the deployment's again.
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -3589,7 +3589,7 @@
+@@ -3609,7 +3609,7 @@
      if not projects_table:
          raise ConfigurationError('Projects table not configured')
  
@@ -53,14 +53,14 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 
 ```
 ____ test_a_members_document_delete_removes_their_workspaces_document_only _____
-<scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py:159: in test_a_members_document_delete_removes_their_workspaces_document_only
+<scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py:160: in test_a_members_document_delete_removes_their_workspaces_document_only
     assert (status, answer) == (200, {'success': True})
 E   AssertionError: assert (404, {'succe...t not found'}) == (200, {'success': True})
 E     
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_document_delete_removes_their_workspaces_document_only
-============================== 1 failed in 0.92s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
@@ -69,15 +69,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_document_delete_removes_their_workspaces_document_only
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-============================== 1 passed in 1.49s ===============================
+============================== 1 passed in 0.97s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ## Reasons
@@ -101,5 +101,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.126.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.126.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.126.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

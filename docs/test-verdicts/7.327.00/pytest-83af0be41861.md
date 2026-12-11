@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-digest: a6cdf8deb683390c135bb84a3fa2fa05045c4566594e97f919d0bd685c5040d9
+digest: aa7a6b7b1c59f58dbe8307056271f6478819ede9ab5ed24d2ff7a938b5fa9e40
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
 checks:
   tests_item: true
   real_path: true
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:419: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
 E   AssertionError: assert 1 is None
-E    +  where 1 = <built-in method get of dict object at 0xe4ce886e1540>('ask_senders_cleared')
-E    +    where <built-in method get of dict object at 0xe4ce886e1540> = {'mode': 'erase', 'run_id': 'ecddcdc72939', 'started_at': '2026-12-11T12:00:00.387202+00:00', 'generation': 0, ...}.get
-E    +      where {'mode': 'erase', 'run_id': 'ecddcdc72939', 'started_at': '2026-12-11T12:00:00.387202+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xe4ce886fc050>._run
+E    +  where 1 = <built-in method get of dict object at 0xfc11f01a1880>('ask_senders_cleared')
+E    +    where <built-in method get of dict object at 0xfc11f01a1880> = {'mode': 'erase', 'run_id': '819daea9dda6', 'started_at': '2026-12-11T12:00:00.393659+00:00', 'generation': 0, ...}.get
+E    +      where {'mode': 'erase', 'run_id': '819daea9dda6', 'started_at': '2026-12-11T12:00:00.393659+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xfc11f02d3c50>._run
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
 ========================= 1 failed, 1 warning in 0.52s =========================
 ```
@@ -68,13 +68,13 @@ After `participants.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
@@ -97,3 +97,4 @@ A second erasure of the same address finds nothing to clear: the first record is
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.327.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.327.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

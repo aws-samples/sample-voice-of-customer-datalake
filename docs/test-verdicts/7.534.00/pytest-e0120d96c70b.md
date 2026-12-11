@@ -1,12 +1,12 @@
 ---
 item: 7.534.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_hold_whose_alarm_is_not_put_stops_before_it_is_recorded
-digest: 29d127cfa5bac27ce9f352135b735962523efa3f7e758ff3866c54f6bceed72f
+digest: 19802b16501014f90126e1a8edf78cd6629c6eec30eb6a3d64158c7d615cb9e3
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -65,7 +65,7 @@ E     Left contains one more item: ('migration-m3-run555', '2026-12-07T20:30:00+
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_opening_hold.py::test_a_hold_whose_alarm_is_not_put_stops_before_it_is_recorded
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
 
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
 
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
 
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -116,3 +116,4 @@ voc-datalake/lambda/shared/test/test_migrate_opening_hold.py .           [100%]
 7.534.00: no hold stands without its alarm at its end. Real path: the hold's alarm (scripts/workspaces/migrate_hold_alarm.py, migrate_cutover.py's wiring) over moto's EventBridge Scheduler, and voc-retention's check (jobs/retention/migration_hold.py check_hold) through its handler over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the freeze (no pre-judge).
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

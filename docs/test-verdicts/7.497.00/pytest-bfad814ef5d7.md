@@ -1,12 +1,12 @@
 ---
 item: 7.497.00
 test: voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_cancel_of_a_delete_that_began_is_too_late_whatever_its_listing_row_reads
-digest: 0946ae9ea1e7206d19848960e225a64766a1305b9bf0a8e1b5c9e096fc90a980
+digest: 614ade60df2a1d0b8bef2ad05bf7dd4bbe825ee44c8135dbf9989557ca5a3a45
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -59,12 +59,12 @@ E
 E     At index 1 diff: "The delete was not cancelled: the workspace's listing row no longer reads deleting, and the delete still runs when its waiting period ends. Ask an operator to find why the row moved before then (one reading migrating is the deployment's move and must not be set back), then cancel again" != 'The delete has begun deleting: it can no longer be cancelled'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"request_delete:404","message":"Workspace delete requested","timestamp":"2026-12-11 12:00:00,528+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277422403793120'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='277422403793456'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='277422403793792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='277422403794128'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,529+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277422403793120'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='277422403793792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='277422403794128'>","cpu_ms":16.1,"wall_ms":16.1,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796990400530,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277422403793120'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"WARNING","location":"cancel_delete:915","message":"Workspace delete cancel refused: its listing row is out of step; the delete still runs","timestamp":"2026-12-11 12:00:00,546+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277422403793120'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='277422403793456'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='277422403793792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='277422403794128'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","fence_at":"2026-12-11T12:21:00.518462+00:00"}
-{"level":"INFO","location":"answer:486","message":"Conflict error: The delete was not cancelled: the workspace's listing row no longer reads deleting, and the delete still runs when its waiting period ends. Ask an operator to find why the row moved before then (one reading migrating is the deployment's move and must not be set back), then cancel again","timestamp":"2026-12-11 12:00:00,546+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277422403793120'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='277422403793456'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='277422403793792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='277422403794128'>","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,546+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277422403793120'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='277422403793792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='277422403794128'>","cpu_ms":11.9,"wall_ms":11.9,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"request_delete:404","message":"Workspace delete requested","timestamp":"2026-12-11 12:00:00,548+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250425609367776'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='250425609368112'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250425609368448'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250425609368784'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,549+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250425609367776'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250425609368448'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250425609368784'>","cpu_ms":16.7,"wall_ms":16.7,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796990400549,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250425609367776'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"WARNING","location":"cancel_delete:915","message":"Workspace delete cancel refused: its listing row is out of step; the delete still runs","timestamp":"2026-12-11 12:00:00,567+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250425609367776'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='250425609368112'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250425609368448'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250425609368784'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","fence_at":"2026-12-11T12:21:00.537876+00:00"}
+{"level":"INFO","location":"answer:486","message":"Conflict error: The delete was not cancelled: the workspace's listing row no longer reads deleting, and the delete still runs when its waiting period ends. Ask an operator to find why the row moved before then (one reading migrating is the deployment's move and must not be set back), then cancel again","timestamp":"2026-12-11 12:00:00,567+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250425609367776'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='250425609368112'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250425609368448'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250425609368784'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,567+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250425609367776'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250425609368448'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250425609368784'>","cpu_ms":12.6,"wall_ms":12.6,"cpu_pct_of_allocation":690.9,"workspace_id":"UNATTRIBUTED"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:workspace_deletes.py:404 Workspace delete requested
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
@@ -73,7 +73,7 @@ INFO     test-voc-api:api.py:486 Conflict error: The delete was not cancelled: t
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_cancel_of_a_delete_that_began_is_too_late_whatever_its_listing_row_reads
-============================== 1 failed in 0.68s ===============================
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
@@ -116,7 +116,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ The job row refuses too (the job began): too late to cancel, never the listing r
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

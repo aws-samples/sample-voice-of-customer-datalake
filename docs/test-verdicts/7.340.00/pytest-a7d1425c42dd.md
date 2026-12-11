@@ -1,12 +1,12 @@
 ---
 item: 7.340.00
 test: voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_workspace_address_is_that_workspaces
-digest: 7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179
+digest: 2f2b51b12b459ab40ac7db1e5687da36d0e99eba1edc03c24d0d82ec93ccf214
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 6e6183324
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ Every email is routed on its headers, the envelope ignored. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -440,1 +440,1 @@
+@@ -441,1 +441,1 @@
 -    delivered = None if envelope is None else tuple(mime.envelope_aliases(envelope, ctx.inbox_domain))
 +    delivered = None
 ```
@@ -60,12 +60,14 @@ Every email is routed on its headers, the envelope ignored. In the scratch tree:
 
 ```
 _______________ test_a_bccd_workspace_address_is_that_workspaces _______________
-<scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:51: in test_a_bccd_workspace_address_is_that_workspaces
-    assert (message['workspace_id'], message['source_channel']) == (WS_A, 'acme')
-            ^^^^^^^^^^^^^^^^^^^^^^^
-E   KeyError: 'workspace_id'
+<scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:50: in test_a_bccd_workspace_address_is_that_workspaces
+    assert [(m.get('source_channel'), m.get('workspace_id')) for m in queued(aws)] == [('acme', WS_A)]
+E   AssertionError: assert [('feedback', None)] == [('acme', 'ws...2Y4A5B6C7D8')]
+E     
+E     At index 0 diff: ('feedback', None) != ('acme', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_workspace_address_is_that_workspaces
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
@@ -74,15 +76,15 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_workspace_address_is_that_workspaces
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -93,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:
 - **not_tautology**: the expected owners, channels, outcomes and tuples are the test's literals or messages and objects read back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
+- **Judged on its rewrite** by voc-eval2/1 at train 48's 6e6183324 (7.561.00): the test was REJECTed (pytest-a7d1425c42dd.reject-1.md) because no break of its rule was red at its own assertion; 7.561.00 rewrote it to the shape fix that record named. The Break above is that record's, and the Red and Green are this run's.

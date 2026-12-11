@@ -1,12 +1,12 @@
 ---
 item: 7.516.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_the_apply_refuses_a_one_digest_record_by_the_steps_name_under_the_lock
-digest: 57a030b46934c94438720a71f6aade00d9b0686365bec6ee3c076e1c9fea4ef3
+digest: 95123d2c3d9c07a50759be550b48ac33e710772f95f29a4a266a49957eac2b74
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_the_apply_refuses_a_one_digest_record_by_the_steps_name_under_the_lock
-========================= 1 failed, 1 warning in 1.61s =========================
+========================= 1 failed, 1 warning in 1.39s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
-========================= 1 passed, 1 warning in 1.64s =========================
+========================= 1 passed, 1 warning in 1.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
-========================= 1 passed, 1 warning in 1.64s =========================
+========================= 1 passed, 1 warning in 1.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
-========================= 1 passed, 1 warning in 1.56s =========================
+========================= 1 passed, 1 warning in 1.36s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
 
 Under the lock (``_held_or_stopped``'s ``differs``), before anything is written. Real path: M2's and M3's plugins step (scripts/workspaces/migrate_copy.py) over moto's tables and parameters through the store's real wiring; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Judged as a fix: with its own change reverted (commit 03ee5260a in reverse) the two refusal tests fail on the bug itself, migration_digests' bare ValueError, inside the code; so each is also red at its own assertion on the break above (the refusal skipped quietly: the step goes on 'ready'). The guard (outside the delta) is green on the revert, as it must be, and red on a break of its own (M2 reading the step's records).
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.516.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.516.00: 7.559.00 (6c8e54508, the REJECT rewrites) edited this test's file (test_migrate_copy_plugins_one_digest.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

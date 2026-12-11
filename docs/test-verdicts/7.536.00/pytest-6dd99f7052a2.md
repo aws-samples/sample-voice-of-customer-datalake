@@ -1,12 +1,12 @@
 ---
 item: 7.536.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there
-digest: 63622309b5533f09752f00738a32bedebbbc9b2f2a4d2f40104196dafe96387b
+digest: e819d15a8c72bda6345c43fe579c5c9fe49170839c3d19bda960207c2cbd8f14
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 7bbe541a2
-tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ _____ test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there ______
     assert call('GET', '/feature-requests/boards', headers=_in('acme'))[0] == 200
 E   assert 400 == 200
 FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 1.00s ===============================
 ```
 
 ## Green
@@ -57,15 +57,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ## Reasons
@@ -80,5 +80,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspa
 - **Re-recorded** by voc-eval/248 on voc-lead's train 44 (at 3fe4e1720) as 7.536.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.536.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.536.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.536.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_deleted_projects_link_on_its_own_page_is_refused[True]
-digest: 35d0e7d2f4aba0afc4bd993302b74111349210c97ad21359150a5d388e2af0c5
+digest: ef703da3ec20d3c38bac23290528cbd73f4b35f8940f905d0ec78b5befd926ad
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -28,14 +28,13 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_copy.py`, `return meta is None or is_project_tombstone(dict(meta))` became `return meta is None  # voc-eval3 break`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
+The Break of its REJECT record (`pytest-aa976544da33.reject-1.md`): the same rule broken, which the rewritten test now reports at its own assertion.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index af9384bfa..71a8cdc89 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1405,7 +1405,7 @@ def _deleted_in_the_deployment(store: Store, project: str) -> bool:
+@@ -2210,7 +2210,7 @@
      """Whether the deployment deleted ``project``: its ``META`` a tombstone (shared/project_writes.py
      ``is_project_tombstone``), or gone."""
      meta = store.read_source(PROJECTS_TABLE, project_meta_key(project, workspace=None))  # deployment: the source's
@@ -48,65 +47,41 @@ index af9384bfa..71a8cdc89 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-________ test_a_deleted_projects_link_on_its_own_page_is_refused[True] _________
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:286: in test_a_deleted_projects_link_on_its_own_page_is_refused
-    assert (report['status'], report['reason']) == ('refused', 'deleted_project_link')
-                              ^^^^^^^^^^^^^^^^
-E   KeyError: 'reason'
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,635+0000","service":"test-shared","workspace_id":"ws_01M9JFJY3QWZ7DPE6XD649J07R"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py F      [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:287: in test_a_deleted_projects_link_on_its_own_page_is_refused
+E   AssertionError: assert ('ready', None) == ('refused', '...project_link')
+E     
+E     At index 0 diff: 'ready' != 'refused'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_deleted_projects_link_on_its_own_page_is_refused[True]
-============================== 1 failed in 1.03s ===============================
+========================= 1 failed, 1 warning in 1.01s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-
-============================== 1 passed in 0.74s ===============================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-
-============================== 1 passed in 0.83s ===============================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-
-============================== 1 passed in 0.74s ===============================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -115,3 +90,4 @@ One row a page: the deleted project's link refuses when its own page is judged (
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.410.00, after its REJECT (voc-eval/248): 7.559.00 (6c8e54508) rewrote the test to that record's named fix. On the record's own Break the test is now red at its own assertion, inside the test function (the innermost frame), not in a helper; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which hold for the rewritten test.

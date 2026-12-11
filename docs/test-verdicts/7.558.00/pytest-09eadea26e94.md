@@ -1,0 +1,89 @@
+---
+item: 7.558.00
+test: voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_take_back_goes_in_the_deletes_order
+digest: bcf65c7f13c94fcec3a4b9314ab1c3c97e9b252110640ce6e725202c0a11ed8a
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-h
+sha: 6e6183324
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+A project's delete removes its participant links (7.558.00, voc-mp-h, TENETS.md D5): the delete takes every link of
+the project (its list's and people's `project_ids` forgotten first, so a rerun finishes), a link a writer puts while
+the delete runs is taken back (each writer reads again whether the project stands), a delete stopped at its links stays
+deleting and its retry finishes them, a workspace's delete never reaches the deployment's links; a backfill script
+removes the links of deletes finished before this release, dry run first and `--apply` only with an operator and an
+audit row; M3's delta copies a deleted project's links as a route of its own.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_take_back_goes_in_the_deletes_order
+```
+
+Every run below is this command, run from the root of a scratch tree whose files were made equal to voc-lead's train 48 tree at 6e6183324 with its landing fix staged (tree efe02c90). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+A take-back deletes the link before taking the project out of project_ids (the route's order), so a stop in between leaves a list naming a project with no link. In the scratch tree:
+
+```diff
+--- a/voc-datalake/lambda/shared/participants_lists.py
++++ b/voc-datalake/lambda/shared/participants_lists.py
+@@ -340,2 +340,2 @@
+-    _track(table, kind, target, project_id, linked=False, workspace=workspace)
+-    scoped_calls(table, workspace).delete_item(Key=project_link_key(project_id, kind, target, workspace=workspace))
++    scoped_calls(table, workspace).delete_item(Key=project_link_key(project_id, kind, target, workspace=workspace))
++    _track(table, kind, target, project_id, linked=False, workspace=workspace)
+```
+
+## Red
+
+```
+__________________ test_a_take_back_goes_in_the_deletes_order __________________
+<scratch>/voc-datalake/lambda/shared/test/test_participants_project_links_delete.py:266: in test_a_take_back_goes_in_the_deletes_order
+    assert recording.writes == ['put', 'update', 'update', 'delete']
+E   AssertionError: assert ['put', 'upda...te', 'update'] == ['put', 'upda...te', 'delete']
+E     
+E     At index 2 diff: 'delete' != 'update'
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_take_back_goes_in_the_deletes_order
+============================== 1 failed in 0.62s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_take_back_goes_in_the_deletes_order
+============================== 1 passed in 0.55s ===============================
+```
+
+```
+============================== 1 passed in 0.53s ===============================
+```
+
+```
+============================== 1 passed in 0.54s ===============================
+```
+
+## Reasons
+
+- **tests_item**: The writes are put, update, update, delete.
+- **real_path**: the participant links' own code (`lambda/shared/participants_lists.py`, the project delete in `lambda/shared/projects.py`, the link routes, `scripts/projects/` backfill, `migrate_copy.py`'s delta) through their real wiring on moto.
+- **fails_on_break**: with the break above, the test is red at its own assertion (Red).
+- **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.

@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id
-digest: d63f74e7bcd7556f79eb6267a3d7afe96514531125465a6004cf4e461e0af064
+digest: bef241ed858073dbab282b8e4862d6c50499f7feddbebdc98870ffbec7493a23
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/boards_rekey.py b/voc-datalake/l
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py F    [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:609: in test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:610: in test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id
 E   assert (True, False) == (False, False)
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id
-========================= 1 failed, 1 warning in 1.24s =========================
+========================= 1 failed, 1 warning in 1.15s =========================
 ```
 
 ## Green
@@ -66,13 +66,7 @@ After `boards_rekey.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-========================= 1 passed, 1 warning in 1.19s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 ```
@@ -81,9 +75,16 @@ voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
 ========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+========================= 1 passed, 1 warning in 1.09s =========================
+```
+
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 D5, kept: no attribute of default's re-keyed +1 names the old, email-derived id; its ``migrated_from`` is the deployment's new key and its ``migrated_at`` the copy's (the feature-requests table has no stream, so nothing reads it there); the deployment's own re-keyed +1 has no copy marker. Real path: voc-retention's erasure job (jobs/retention/boards.py, boards_rekey.py, runs.py, handler.py) through its handler over moto's tables, and M2's and M3's feature-boards step (scripts/workspaces/migrate_copy.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-g's patches (voc-lead.md 04:4x), re-judged here on voc-lead's carry fixes (a +1's tombstone create-only, every terminal write dropping the secret).
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.535.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.535.00: 7.560.00 (75e92aa4a, the freeze fix and the REJECT rewrites) edited this test's file (test_migrate_copy_feature_boards.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

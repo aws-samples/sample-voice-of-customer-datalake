@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header
-digest: 2fe860d118daf9f4044b6a1243f522844c33bb6276ba999fbe2cd96b5f07f8e1
+digest: 1d325743997d7273856b20bcbeac8a04443521ebecb457b5bb20f68d79b4e496
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -47,11 +47,11 @@ of the change (tree 4338aa6b on voc-mp-d's 024bd630f, `git show :PATH`), on Pyth
 
 ```
 _ test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header _
-<scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py:485: in test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header
+<scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py:486: in test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header
     assert status == 200
 E   assert 404 == 200
 FAILED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header
-============================== 1 failed in 0.85s ===============================
+============================== 1 failed in 0.96s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 1.11s ===============================
 ```
 
 ## Reasons
@@ -92,5 +92,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_wi
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.126.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.126.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.126.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

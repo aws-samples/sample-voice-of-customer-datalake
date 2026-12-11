@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
-digest: 63622309b5533f09752f00738a32bedebbbc9b2f2a4d2f40104196dafe96387b
+digest: e819d15a8c72bda6345c43fe579c5c9fe49170839c3d19bda960207c2cbd8f14
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 7bbe541a2
-tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ E
 E     At index 0 diff: 500 != 400
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
-============================== 1 failed in 0.83s ===============================
+============================== 1 failed in 1.26s ===============================
 ```
 
 ## Green
@@ -62,15 +62,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
+============================== 1 passed in 0.88s ===============================
+```
+
+```
+============================== 1 passed in 0.98s ===============================
+```
+
+```
 ============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================== 1 passed in 1.06s ===============================
-```
-
-```
-============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
@@ -80,5 +80,5 @@ Promote still acts only on the deployment's requests: the public header is its 4
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.514.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.514.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

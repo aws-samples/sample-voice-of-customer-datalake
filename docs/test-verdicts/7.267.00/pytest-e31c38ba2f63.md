@@ -1,12 +1,12 @@
 ---
 item: 7.267.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-digest: 76af6fdbadb852cd3d120a0bdb05a9217a664a42b998ed73a0058303bf7fb30d
+digest: e697476c5c55033ce78235d0f4cfc60f0db290c0190113da6d731517f57d19b5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -51,13 +51,13 @@ diff --git a/voc-datalake/lambda/api/radar_handler.py b/voc-datalake/lambda/api/
 
 ```
 _____________________ test_every_call_passes_its_workspace _____________________
-<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:786: in test_every_call_passes_its_workspace
+<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:794: in test_every_call_passes_its_workspace
     assert not findings, ('a project store is called without its scope: pass `workspace=` (None for the '
 E   AssertionError: a project store is called without its scope: pass `workspace=` (None for the deployment, the resolved scope in a workspace): 1 calls
 E     lambda/api/radar_handler.py:414: shared.radar_reviews.stored_review is called without workspace=
 E   assert not ['lambda/api/radar_handler.py:414: shared.radar_reviews.stored_review is called without workspace=']
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-============================== 1 failed in 8.86s ===============================
+============================== 1 failed in 9.08s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-============================== 1 passed in 8.57s ===============================
+============================== 1 passed in 8.98s ===============================
 ```
 
 ```
-============================== 1 passed in 8.32s ===============================
+============================== 1 passed in 9.31s ===============================
 ```
 
 ```
-============================== 1 passed in 8.21s ===============================
+============================== 1 passed in 9.55s ===============================
 ```
 
 ## Reasons
@@ -104,5 +104,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 36 (at ec9a1890a) as 7.267.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.267.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.267.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.267.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

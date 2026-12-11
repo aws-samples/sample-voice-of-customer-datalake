@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_series_pointer_naming_another_link_is_kept
-digest: 14f3d130232e9b7f99328edc69e8484eaee87e4b09883f38cb05095e2b067673
+digest: 7e4522d9105a6569b6e6a8431f05abc4ef198496314e798e0b32ed3162cfc613
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -55,16 +55,16 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______________ test_a_series_pointer_naming_another_link_is_kept _______________
-voc-datalake/lambda/api/test/test_project_delete_review_links.py:206: in test_a_series_pointer_naming_another_link_is_kept
+voc-datalake/lambda/api/test/test_project_delete_review_links.py:207: in test_a_series_pointer_naming_another_link_is_kept
     assert projects_table.get_item(Key={'pk': pointer['pk'], 'sk': 'SHARE'}).get('Item') == pointer
 E   AssertionError: assert None == {'pk': 'DCOMMENTS#p1#ser_000000000000000000000001', 'sk': 'SHARE', 'share_id': 'shr_newer'}
-E    +  where None = <built-in method get of dict object at 0xe874887a4bc0>('Item')
-E    +    where <built-in method get of dict object at 0xe874887a4bc0> = {'ResponseMetadata': {'RequestId': 'JjTWLxA0MZrrsHY0ch1KJC0gWsqhmDCrLqYgc2BzyaWMmuz17Uxi', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'ResponseMetadata': {'RequestId': 'JjTWLxA0MZrrsHY0ch1KJC0gWsqhmDCrLqYgc2BzyaWMmuz17Uxi', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'DCOMMENTS#p1#ser_000000000000000000000001', 'sk': 'SHARE'})
+E    +  where None = <built-in method get of dict object at 0xfbcaaba5a980>('Item')
+E    +    where <built-in method get of dict object at 0xfbcaaba5a980> = {'ResponseMetadata': {'RequestId': 'SCQpVRDDii5x643G2g9vTrCftEYX0QU05YHmzpxcqT5dxRsaEHwK', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'ResponseMetadata': {'RequestId': 'SCQpVRDDii5x643G2g9vTrCftEYX0QU05YHmzpxcqT5dxRsaEHwK', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'DCOMMENTS#p1#ser_000000000000000000000001', 'sk': 'SHARE'})
 E    +        where get_item = dynamodb.Table(name='projects').get_item
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_series_pointer_naming_another_link_is_kept
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ## Reasons
@@ -123,3 +123,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

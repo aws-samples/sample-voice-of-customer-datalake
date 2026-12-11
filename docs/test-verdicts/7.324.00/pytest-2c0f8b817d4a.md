@@ -1,12 +1,12 @@
 ---
 item: 7.324.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_delete_removes_its_own_voice_session_rows_only
-digest: 2fe860d118daf9f4044b6a1243f522844c33bb6276ba999fbe2cd96b5f07f8e1
+digest: 1d325743997d7273856b20bcbeac8a04443521ebecb457b5bb20f68d79b4e496
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
 checks:
   tests_item: true
   real_path: true
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/lambda/shared/voice_sessions.py b/voc-datalake/lambda/
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
-voc-datalake/lambda/api/test/test_deletes_workspace.py:449: in test_a_workspace_projects_delete_removes_its_own_voice_session_rows_only
+voc-datalake/lambda/api/test/test_deletes_workspace.py:450: in test_a_workspace_projects_delete_removes_its_own_voice_session_rows_only
 E   AssertionError: assert {'vs-a': None...-other': None} == {'vs-a': None...cc2222', ...}}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
-E     {'vs-other': None} != {'vs-other': {'pk': 'VOICE#vs-other', 'sk': 'SESSION', 'session_id': 'vs-other', 'project_id': 'proj_20261127090000_cccc2222', ...}}
 E     {'vs-dep': None} != {'vs-dep': {'pk': 'VOICE#vs-dep', 'sk': 'SESSION', 'session_id': 'vs-dep', 'project_id': 'proj_20261127090000_aaaa0000'}}
 E     {'vs-b': None} != {'vs-b': {'pk': 'VOICE#vs-b', 'sk': 'SESSION', 'session_id': 'vs-b', 'project_id': 'proj_20261127090000_aaaa0000', ...}}
+E     {'vs-other': None} != {'vs-other': {'pk': 'VOICE#vs-other', 'sk': 'SESSION', 'session_id': 'vs-other', 'project_id': 'proj_20261127090000_cccc2222', ...}}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_delete_removes_its_own_voice_session_rows_only
 ```
@@ -69,19 +69,19 @@ After `voice_sessions.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.23s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.22s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.17s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ A workspace project's delete removes the voice session rows its pointers name on
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.324.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.324.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.324.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.324.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category
-digest: 636010b23bb9ced169d15c057186e48ce6433c9d3b9404974db5d81370ac4db7
+digest: 667e9611963309517bf75364b40946f7f0f027dd09abc696218b4f9d09885713
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category
-========================= 1 failed, 1 warning in 0.99s =========================
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_radar_reviews.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
 ========================= 1 passed, 1 warning in 0.91s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
 The writer's own rows (shared/radar_store.py ``radar_item`` and ``store_item``: the review, its marker and its counters in one transaction), for a brand keyed from a name in another script, a label the model wrote in its own words and a category whose name holds ``#``: every one is a form the family has, copied, never refused. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9) with voc-lead's two landing fixes staged (tree 20bf0436: the reviews test file's jscpd fold, migration_radar_reviews.py's ruff I001): the entry moved with the test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.435.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.435.00: 7.560.00 (75e92aa4a, the freeze fix and the REJECT rewrites) edited this test's file (test_migrate_copy_radar_reviews.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

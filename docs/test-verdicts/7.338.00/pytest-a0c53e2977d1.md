@@ -1,12 +1,12 @@
 ---
 item: 7.338.00
 test: voc-datalake/lambda/api/test/test_project_delete_finished_race.py::test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first
-digest: 3912f513a2b505e687a7411e0a9e11f26e84c5a99bbc1137fc290d4d2e0f8b87
+digest: f922c99e157b75ae4fb9afb5ee50011e8e4d1049d983450e61cf446d3069bc32
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The registry's mark takes this run's own read of META, not the start the fence k
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1726,7 +1726,7 @@
+@@ -1743,7 +1743,7 @@
          # the delete's start as META keeps it (the fence's ``if_not_exists``): a resumed delete's first run's, or,
          # when two first runs race, the run whose fence landed first, so META is read again after the fence.
          fenced = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py F      [100%]
-voc-datalake/lambda/api/test/test_project_delete_finished_race.py:210: in test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first
+voc-datalake/lambda/api/test/test_project_delete_finished_race.py:211: in test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first
 E   AssertionError: assert ('2026-12-11T...:59:00+00:00') == ('2026-11-20T...:59:00+00:00')
 E     
-E     At index 0 diff: '2026-12-11T12:00:00.803486+00:00' != '2026-11-20T09:59:00+00:00'
+E     At index 0 diff: '2026-12-11T12:00:00.717514+00:00' != '2026-11-20T09:59:00+00:00'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_project_delete_finished_race.py::test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first
-========================= 1 failed, 1 warning in 0.93s =========================
+========================= 1 failed, 1 warning in 0.83s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py .      [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py .      [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py .      [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_project_delete_finished_race.py .      [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/232 on voc-lead's train 2 as 7.338.00 (at dcf96b117, tree 3986cfb2), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.338.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.338.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

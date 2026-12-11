@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
-digest: a6cdf8deb683390c135bb84a3fa2fa05045c4566594e97f919d0bd685c5040d9
+digest: aa7a6b7b1c59f58dbe8307056271f6478819ede9ab5ed24d2ff7a938b5fa9e40
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E     At index 1 diff: 'Partner.Contact@Example.COM' != None
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.65s ===============================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ The release's promise: the real erasure job over moto's tables clears the erased
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

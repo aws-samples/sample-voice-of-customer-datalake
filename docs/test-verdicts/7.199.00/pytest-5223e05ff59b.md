@@ -1,12 +1,12 @@
 ---
 item: 7.199.00
 test: voc-datalake/lambda/api/test/test_project_delete_audit_row.py::test_a_finished_delete_without_its_row_gets_exactly_one_from_the_retry
-digest: dbf6506a66532b484065f19a7ab74b269bb236a8250dbcf30e7028fa8e470b8a
+digest: e37e2687358db60bc9f2ded4035577ed79d39a9820ff35d61a7a9489dfee39fa
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____ test_a_finished_delete_without_its_row_gets_exactly_one_from_the_retry ____
-voc-datalake/lambda/api/test/test_project_delete_audit_row.py:55: in test_a_finished_delete_without_its_row_gets_exactly_one_from_the_retry
+voc-datalake/lambda/api/test/test_project_delete_audit_row.py:56: in test_a_finished_delete_without_its_row_gets_exactly_one_from_the_retry
     assert _delete(ADMIN) == {'success': True, 'recorded': True}
 E   AssertionError: assert {'success': True} == {'success': T...corded': True}
 E     
@@ -64,7 +64,7 @@ E     {'recorded': True}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_audit_row.py::test_a_finished_delete_without_its_row_gets_exactly_one_from_the_retry
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 0.95s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 1.18s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

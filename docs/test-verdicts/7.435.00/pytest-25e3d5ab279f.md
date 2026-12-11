@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_running_scan_refuses_the_step
-digest: 636010b23bb9ced169d15c057186e48ce6433c9d3b9404974db5d81370ac4db7
+digest: 667e9611963309517bf75364b40946f7f0f027dd09abc696218b4f9d09885713
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -28,14 +28,13 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migration_radar_reviews.py`, `try:; radar_rules.scan_running(now, read_lock, {radar_rules.FAMILY: rows}); except radar_rules.Refused as refused:; raise Refused(refused.reason) from refused` became `# voc-eval3 break: no scan check`. In my scratch tree at train 26's frozen sha (296ec03c9, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+The Break of its REJECT record (`pytest-25e3d5ab279f.reject-1.md`): the same rule broken, which the rewritten test now reports at its own assertion.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_radar_reviews.py b/voc-datalake/scripts/workspaces/migration_radar_reviews.py
-index d81253e13..2d92c8bd6 100644
 --- a/voc-datalake/scripts/workspaces/migration_radar_reviews.py
 +++ b/voc-datalake/scripts/workspaces/migration_radar_reviews.py
-@@ -152,10 +152,7 @@ def page_guard(now: Callable[[], datetime], read_lock: Callable[[], Mapping[str,
+@@ -151,10 +151,7 @@
      rows = by_family.get(FAMILY) or ()
      if not rows:
          return
@@ -51,68 +50,46 @@ index d81253e13..2d92c8bd6 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____________________ test_a_running_scan_refuses_the_step _____________________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py F     [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py:261: in test_a_running_scan_refuses_the_step
-    assert (report['status'], report['reason']) == ('refused', 'radar_scan_running')
-                              ^^^^^^^^^^^^^^^^
-E   KeyError: 'reason'
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,553+0000","service":"test-shared","workspace_id":"ws_01M9JFJY16NC7F7V0YTKVKPFTY"}
------------------------------- Captured log call -------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+E   AssertionError: {'status': 'ready', 'step': 'radar-reviews', 'applied': True, 'checked_at': '2026-12-07T12:00:00+00:00', ...}
+E   assert ('ready', None) == ('refused', '...scan_running')
+E     
+E     At index 0 diff: 'ready' != 'refused'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_running_scan_refuses_the_step
-============================== 1 failed in 0.83s ===============================
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_radar_reviews.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-
-============================== 1 passed in 0.77s ===============================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-
-============================== 1 passed in 0.80s ===============================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
-
-============================== 1 passed in 0.79s ===============================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_a_running_scan_refuses_the_step`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9) with voc-lead's two landing fixes staged (tree 20bf0436: the reviews test file's jscpd fold, migration_radar_reviews.py's ruff I001): the entry moved with the test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.435.00, after its REJECT (voc-eval3/1): 7.560.00 (75e92aa4a) rewrote the test to that record's named fix. On the record's own Break the test is now red at its own assertion, inside the test function (the innermost frame), not in a helper; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which hold for the rewritten test.

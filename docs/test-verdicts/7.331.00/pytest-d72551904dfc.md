@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_an_unclaimed_local_part_is_the_deployments_as_before
-digest: fcc9a1f0072561dc6b60b27aa91b66c79f266d5be70d6318887d6bbed51d71ee
+digest: c19715434baea7cd2ff9b97030f93a3fa1f5c9b9bbbd116bf609944c0955128e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 6e6183324
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ A local part no workspace claims is decided for no one. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -415,2 +415,2 @@
+@@ -416,2 +416,2 @@
 -        if target is False:
 -            deployment = True
 +        if target is False:
@@ -62,29 +62,31 @@ A local part no workspace claims is decided for no one. In the scratch tree:
 
 ```
 __________ test_an_unclaimed_local_part_is_the_deployments_as_before ___________
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:54: in test_an_unclaimed_local_part_is_the_deployments_as_before
-    [message] = queued(aws)
-    ^^^^^^^^^
-E   ValueError: not enough values to unpack (expected 1, got 0)
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:52: in test_an_unclaimed_local_part_is_the_deployments_as_before
+    assert ['workspace_id' in m for m in queued(aws)] == [False]
+E   assert [] == [False]
+E     
+E     Right contains one more item: False
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_an_unclaimed_local_part_is_the_deployments_as_before
-============================== 1 failed in 0.32s ===============================
+============================== 1 failed in 0.34s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_an_unclaimed_local_part_is_the_deployments_as_before
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -96,4 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 7408e547 at 0999139bb (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged on its rewrite** by voc-eval2/1 at train 48's 6e6183324 (7.561.00): the test was REJECTed (pytest-d72551904dfc.reject-1.md) because no break of its rule was red at its own assertion; 7.561.00 rewrote it to the shape fix that record named. The Break above is that record's, and the Red and Green are this run's.

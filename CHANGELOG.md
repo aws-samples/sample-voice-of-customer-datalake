@@ -206,7 +206,14 @@ deletes their copies in default. A backfill finds the deployment's projects dele
   projects role alone, with the audit-row guard's Deny: all three inline would take the role's policy past its 70%
   check (7,697 characters). The DeleteItem is inline, as no table delete lives in a managed policy. The policy's
   one resource is the one 7.556.00's beacons fold gave back (option (b) of 2026-12-10): the performance-tier synth goes
-  425 → 426, at the owner's gate of 426 again, which is unchanged.
+  425 → 426, at the owner's gate of 426 again, which is unchanged. The policy's Description names "the participants
+  table", not the table's own name, which the stack's name inventory would read as a resource name.
+- `lib/stacks/api-projects-lambda.ts`: the projects role's voc-aggregates grant is the table's reads plus
+  `PutItem` and `UpdateItem`, as voc-feedback's is. It drops the stream reads (`GetRecords`, `GetShardIterator`),
+  which grant nothing on a table's ARN, and `kms:DescribeKey`, which nothing calls; the key is the role's
+  `grantEncryptDecrypt`. That frees one statement, so with `-c voicePersonas=true` the role's inline policy no longer
+  overflows into a CDK overflow policy and the stack adds no resource. `voice-relay.test.ts` holds it: with cdk.json's
+  flags and voice on, no role has an overflow policy and the projects role's inline policy stays under 70%.
 - `scripts/workspaces/migrate_copy.py`: the projects family's gone-rule comment. A gone link's copy already went in any
   state of its project, so the delta needs no change: a delete in the deployment now takes default's copies with it,
   and the `participants` family's copy puts the changed `project_ids` again.

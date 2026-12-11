@@ -1,12 +1,12 @@
 ---
 item: 7.340.00
 test: voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_paused_workspaces_address_is_never_the_deployments_channel
-digest: 5f84c3c8ccf186cb2eda521483a32e31a5c0cf01a9328689f3c66b248542d4a4
+digest: 2f2b51b12b459ab40ac7db1e5687da36d0e99eba1edc03c24d0d82ec93ccf214
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
 checks:
   tests_item: true
   real_path: true
@@ -60,14 +60,14 @@ A claimed local part that does not route is no longer kept out of the deployment
 
 ```
 ______ test_a_paused_workspaces_address_is_never_the_deployments_channel _______
-<scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:107: in test_a_paused_workspaces_address_is_never_the_deployments_channel
+<scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:104: in test_a_paused_workspaces_address_is_never_the_deployments_channel
     assert message['source_channel'] == 'someone'
 E   AssertionError: assert 'acme' == 'someone'
 E     
 E     - someone
 E     + acme
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_paused_workspaces_address_is_never_the_deployments_channel
-============================== 1 failed in 0.41s ===============================
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
@@ -76,15 +76,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_paused_workspaces_address_is_never_the_deployments_channel
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ## Reasons
@@ -95,4 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:
 - **not_tautology**: the expected owners, channels, outcomes and tuples are the test's literals or messages and objects read back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree efe02c90 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

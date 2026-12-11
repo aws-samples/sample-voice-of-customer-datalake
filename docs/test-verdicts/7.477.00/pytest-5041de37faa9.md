@@ -1,12 +1,12 @@
 ---
 item: 7.477.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations
-digest: d74655373fb1db6a42181cc35021b00dd50a60f6900bf40d265a8bc02125ae2d
+digest: 938bdafbb0f662ea030a3f3b13015fcc0d72cc07ea93ac2ddfdfa655701a00fe
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -58,16 +58,16 @@ E   AssertionError: assert {'read': 0, '... 'changed': 0} == {'read': 1, '... 'c
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Differing items:
-E     {'read': 0} != {'read': 1}
 E     {'already': 0} != {'already': 1}
+E     {'read': 0} != {'read': 1}
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,596+0000","service":"test-shared","workspace_id":"ws_01M9JFJY2GKPB7VBAV7KEMRTP9"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,543+0000","service":"test-shared","workspace_id":"ws_01M9JFJY0V61N7Q9H1ETHG1A02"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations
-============================== 1 failed in 0.86s ===============================
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
 
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
 
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

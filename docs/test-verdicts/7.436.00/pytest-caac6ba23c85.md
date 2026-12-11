@@ -1,12 +1,12 @@
 ---
 item: 7.436.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step
-digest: 1810b67ab3b190483712dac206b6a709efd949b07b0b315f91547553984b46d1
+digest: 99555fc12cf92aa4cef49b487653cb40a64384822e6fb1e0d9e04931ab033cc8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
 checks:
   tests_item: true
   real_path: true
@@ -51,11 +51,11 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py F       [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:142: in test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step
-E   AssertionError: assert not {'ws/ws_01M9JFJY7AEYHC53RSQDHB937H/memory-imports/imp_0123abcd.json': 1, 'ws/ws_01M9JFJY7AEYHC53RSQDHB937H/memory-imports/imp_4567cdef.json': 1}
-E    +  where {'ws/ws_01M9JFJY7AEYHC53RSQDHB937H/memory-imports/imp_0123abcd.json': 1, 'ws/ws_01M9JFJY7AEYHC53RSQDHB937H/memory-imports/imp_4567cdef.json': 1} = _keys(<botocore.client.S3 object at 0xe6ef172397f0>, 'raw-bucket-s3p', 'ws/ws_01M9JFJY7AEYHC53RSQDHB937H/memory-imports/')
-E    +    where <botocore.client.S3 object at 0xe6ef172397f0> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe6ef14e022a0>, meta=<function store_fo...paces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}, s3=<botocore.client.S3 object at 0xe6ef172397f0>).s3
+E   AssertionError: assert not {'ws/ws_01M9JFJYBFYZBAX6ZHBJWHXCWE/memory-imports/imp_0123abcd.json': 1, 'ws/ws_01M9JFJYBFYZBAX6ZHBJWHXCWE/memory-imports/imp_4567cdef.json': 1}
+E    +  where {'ws/ws_01M9JFJYBFYZBAX6ZHBJWHXCWE/memory-imports/imp_0123abcd.json': 1, 'ws/ws_01M9JFJYBFYZBAX6ZHBJWHXCWE/memory-imports/imp_4567cdef.json': 1} = _keys(<botocore.client.S3 object at 0xe529565dd400>, 'raw-bucket-s3p', 'ws/ws_01M9JFJYBFYZBAX6ZHBJWHXCWE/memory-imports/')
+E    +    where <botocore.client.S3 object at 0xe529565dd400> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe529541a66c0>, meta=<function store_fo...paces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}, s3=<botocore.client.S3 object at 0xe529565dd400>).s3
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step
-========================= 1 failed, 1 warning in 1.11s =========================
+========================= 1 failed, 1 warning in 1.30s =========================
 ```
 
 ## Green
@@ -65,7 +65,7 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
@@ -77,7 +77,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ A done ``objects`` walk is never walked again, so the new prefix has a step (and
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.436.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.436.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

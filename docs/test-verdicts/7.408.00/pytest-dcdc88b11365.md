@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_peoples_text_is_never_read_for_an_object
-digest: b50a3402fbb058b99fe342ac659d29ba7b8dabc97041d8c86d6827b42ebcc675
+digest: ec5707a90a8af1d96decc566f9759332cd7fdd97c1f571a246b2dbb207803163
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -28,14 +28,13 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migration_projects.py`, `if (isinstance(member, str) and str(name).endswith(OBJECT_NAME_SUFFIXES)` became `if (isinstance(member, str) and (str(name).endswith(OBJECT_NAME_SUFFIXES) or True)`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
+The Break of its REJECT record (`pytest-dcdc88b11365.reject-1.md`): the same rule broken, which the rewritten test now reports at its own assertion.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalake/scripts/workspaces/migration_projects.py
-index 2477fa222..16d8e7df9 100644
 --- a/voc-datalake/scripts/workspaces/migration_projects.py
 +++ b/voc-datalake/scripts/workspaces/migration_projects.py
-@@ -227,7 +227,7 @@ def _names_an_object(value: Any, depth: int, *, top_level: bool = False) -> bool
+@@ -232,7 +232,7 @@
      for name, member in value.items():
          if not top_level and name in OBJECT_ATTRIBUTES and member:
              return True
@@ -48,65 +47,41 @@ index 2477fa222..16d8e7df9 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-________________ test_peoples_text_is_never_read_for_an_object _________________
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:377: in test_peoples_text_is_never_read_for_an_object
-    assert _run(script, deployment.store)['outcome'] == 'copied'
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   KeyError: 'outcome'
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,574+0000","service":"test-shared","workspace_id":"ws_01M9JFJY1V0Q5GD440M7B3V03T"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py F          [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:378: in test_peoples_text_is_never_read_for_an_object
+E   AssertionError: assert ('refused', '..._moved', None) == ('ready', None, 'copied')
+E     
+E     At index 0 diff: 'refused' != 'ready'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_peoples_text_is_never_read_for_an_object
-============================== 1 failed in 0.79s ===============================
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_projects.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 0.78s ===============================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 0.73s ===============================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 0.73s ===============================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -115,3 +90,4 @@ An attribute is judged by its name: a comment that starts like a bucket address 
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.408.00, after its REJECT (voc-eval3/1): 7.559.00 (6c8e54508) rewrote the test to that record's named fix. On the record's own Break the test is now red at its own assertion, inside the test function (the innermost frame), not in a helper; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which hold for the rewritten test.

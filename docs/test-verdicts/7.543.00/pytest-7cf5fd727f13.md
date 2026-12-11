@@ -1,12 +1,12 @@
 ---
 item: 7.543.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_series_list_row_goes_after_its_threads_and_only_once_the_deployments_series_is_empty
-digest: ce4e8205b5010ef2e98dc2509659d120bcd66120940b801474df4d22f03ee8e5
+digest: 37e0c1c05695a41d9f4d227a2efb5077dd9ea83ab1f9f77ef96569b131bf6dfb
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ A series' list row no longer takes its threads' copies before itself: it goes al
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4139,1 +4139,1 @@
+@@ -4140,1 +4140,1 @@
 -        threads = list(store.query_partition(table, f'{copier.default_prefix(ws)}{series}'))
 +        threads = []
 ```
@@ -52,17 +52,17 @@ A series' list row no longer takes its threads' copies before itself: it goes al
 
 ```
 _ test_a_series_list_row_goes_after_its_threads_and_only_once_the_deployments_series_is_empty _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:295: in test_a_series_list_row_goes_after_its_threads_and_only_once_the_deployments_series_is_empty
-    assert set(deleted[:2]) == {_copy(deployment, THREAD), _copy(deployment, POINTER)}
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:300: in test_a_series_list_row_goes_after_its_threads_and_only_once_the_deployments_series_is_empty
+    assert set(in_projects[:2]) == {_copy(deployment, THREAD), _copy(deployment, POINTER)}
 E   AssertionError: assert {('WS#ws_01M9...aaaaaaaaaaa')} == {('WS#ws_01M9...aa', 'SHARE')}
 E     
 E     Extra items in the left set:
-E     ('WS#ws_01M9JFJY8XZHAK7KCGJACC3930#PROJECT#proj_1', 'COMMENT_SERIES#ser_aaaaaaaaaaaaaaaaaaaaaaaa')
+E     ('WS#ws_01M9JFJY6B71YMW5W1R28EZ7T3#PROJECT#proj_1', 'COMMENT_SERIES#ser_aaaaaaaaaaaaaaaaaaaaaaaa')
 E     Extra items in the right set:
-E     ('WS#ws_01M9JFJY8XZHAK7KCGJACC3930#DCOMMENTS#proj_1#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'SHARE')
+E     ('WS#ws_01M9JFJY6B71YMW5W1R28EZ7T3#DCOMMENTS#proj_1#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'SHARE')
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_series_list_row_goes_after_its_threads_and_only_once_the_deployments_series_is_empty
-============================== 1 failed in 1.90s ===============================
+============================== 1 failed in 1.91s ===============================
 ```
 
 ## Green
@@ -71,15 +71,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_series_list_row_goes_after_its_threads_and_only_once_the_deployments_series_is_empty
-============================== 1 passed in 1.78s ===============================
+============================== 1 passed in 1.84s ===============================
 ```
 
 ```
-============================== 1 passed in 1.77s ===============================
+============================== 1 passed in 1.58s ===============================
 ```
 
 ```
-============================== 1 passed in 1.98s ===============================
+============================== 1 passed in 1.76s ===============================
 ```
 
 ## Reasons
@@ -90,4 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_project
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

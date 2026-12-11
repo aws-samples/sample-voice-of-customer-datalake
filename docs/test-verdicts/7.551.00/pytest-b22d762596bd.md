@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_under_the_freeze_in_another_workspace_each_goes_on_to_its_scope[PUT-feature-requests-boards-board_ref]
-digest: d4588007f89d64801ee653fe94f9c00dce5006c55b2e42128f9259724182247b
+digest: 336b5249070b537f1b97586cff153f3834f0e17eb09cc3b769ab878b64fde1f3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-a board's edit, which acts in the request's workspace, is put in the deployment-wide table and refused in any workspace
+A board's edit, which acts in the request's workspace, is put in the deployment-wide table and refused in any workspace.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/deployment_freeze_routes.py b/voc-datalake/lambda/shared/deployment_freeze_routes.py
 --- a/voc-datalake/lambda/shared/deployment_freeze_routes.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze_routes.py
-@@ -233,7 +233,7 @@
+@@ -232,7 +232,7 @@
+         'POST /participants/asks/<ask_id>/cancel', 'DELETE /participants/asks/<ask_id>',
      })),
      'feature_requests_routes.py': (_DEPLOYMENTS_REQUESTS, frozenset({
-         'POST /feature-requests', 'POST /feature-requests/<request_id>/promote',
--        'POST /feature-requests/<request_id>/supports',
-+        'POST /feature-requests/<request_id>/supports', 'PUT /feature-requests/boards/<board_ref>',  # voc-eval break
+-        'POST /feature-requests/<request_id>/promote',
++        'POST /feature-requests/<request_id>/promote', 'PUT /feature-requests/boards/<board_ref>',  # voc-eval break
      })),
      'users_handler.py': (
          ("the deployment's people (the member pass copies their groups, accounts and attributes): a new user, an "
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze_routes.py b/voc-datala
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py F    [100%]
-voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py:138: in test_under_the_freeze_in_another_workspace_each_goes_on_to_its_scope
+voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py:143: in test_under_the_freeze_in_another_workspace_each_goes_on_to_its_scope
 E   assert 503 == 404
 FAILED voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_under_the_freeze_in_another_workspace_each_goes_on_to_its_scope[PUT-feature-requests-boards-board_ref]
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `deployment_freeze_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.551.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.551.00: 7.560.00 (75e92aa4a, the freeze fix and the REJECT rewrites) edited this test's file (test_freeze_workspace_scoped_routes.py), which moved its digest. The Break is the earlier verdict's own rule, refitted to the list 7.560.00 shortened (the board's edit added beside Promote, the one route left there), applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

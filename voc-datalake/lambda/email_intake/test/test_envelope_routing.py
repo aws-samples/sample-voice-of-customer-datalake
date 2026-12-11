@@ -47,7 +47,7 @@ def _ses_notification(key: str, recipients: list[str], *, bucket: str = BUCKET, 
 def test_a_bccd_workspace_address_is_that_workspaces(aws, routed_ctx):
     outcome = _decide(aws, routed_ctx, mail(OUTSIDE), [f'acme@{DOMAIN}'])
     assert outcome.status == 'accepted'
-    assert [(m.get('workspace_id'), m.get('source_channel')) for m in queued(aws)] == [(WS_A, 'acme')]
+    assert [(m.get('source_channel'), m.get('workspace_id')) for m in queued(aws)] == [('acme', WS_A)]
 
 
 def test_a_visible_workspace_address_the_envelope_does_not_name_is_never_that_workspaces(aws, routed_ctx):

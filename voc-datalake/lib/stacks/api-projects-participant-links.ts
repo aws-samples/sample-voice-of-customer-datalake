@@ -36,21 +36,21 @@ const inScopes = (parts: readonly string[]): string[] =>
   [...parts, ...parts.map((part) => `WS#${WORKSPACE_ID_PATTERN}#${part}`)];
 
 /** A project's links' partition (shared/participants_keys.py `project_link_key`). */
-export const PROJECT_LINK_PARTITIONS = inScopes(['PROJECT#*']);
+const PROJECT_LINK_PARTITIONS = inScopes(['PROJECT#*']);
 /** The lists and people a link names, whose `project_ids` the delete removes the project from. */
-export const LINKED_ROW_PARTITIONS = inScopes(['LIST#*', 'PERSON#*']);
+const LINKED_ROW_PARTITIONS = inScopes(['LIST#*', 'PERSON#*']);
 /** What the Query and the DeleteItem may name: the key alone. */
-export const LINK_KEY_ATTRIBUTES = ['pk', 'sk'];
+const LINK_KEY_ATTRIBUTES = ['pk', 'sk'];
 /** What the UpdateItem may name: the key (its condition, `attribute_exists(pk)`) and `project_ids`. */
-export const LINKED_ROW_ATTRIBUTES = ['pk', 'sk', 'project_ids'];
+const LINKED_ROW_ATTRIBUTES = ['pk', 'sk', 'project_ids'];
 /** The policy's construct id, on the stack. */
-export const PARTICIPANT_LINKS_POLICY_ID = 'ProjectsParticipantLinksPolicy';
+const PARTICIPANT_LINKS_POLICY_ID = 'ProjectsParticipantLinksPolicy';
 
 /** `role` may delete a project's participant links, as the module's docstring says; the table's name for its
  *  environment (`PARTICIPANTS_TABLE`, lambda/shared/tables.py `get_participants_table`). */
 export function grantProjectParticipantLinks(role: iam.Role, participantsTable: dynamodb.ITable): Record<string, string> {
   const policy = new iam.ManagedPolicy(cdk.Stack.of(role), PARTICIPANT_LINKS_POLICY_ID, {
-    description: 'A deleted project\'s participant links in voc-participants (keys-only Query, project_ids)',
+    description: 'A deleted project\'s participant links in the participants table (keys-only Query, project_ids)',
   });
   policy.addStatements(new iam.PolicyStatement({
     actions: ['dynamodb:Query'],

@@ -1,12 +1,12 @@
 ---
 item: 7.421.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-digest: b50a3402fbb058b99fe342ac659d29ba7b8dabc97041d8c86d6827b42ebcc675
+digest: ec5707a90a8af1d96decc566f9759332cd7fdd97c1f571a246b2dbb207803163
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -53,9 +53,9 @@ diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalak
 _ test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays _
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:137: in test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
     assert (f'WS#{ws}#PROJECT#proj_1', 'VOICE#vs_1') in copies
-E   AssertionError: assert ('WS#ws_01M9JFJYBSDY6SP3SQ7AMB6RX0#PROJECT#proj_1', 'VOICE#vs_1') in {('WS#ws_01M9JFJYBSDY6SP3SQ7AMB6RX0#DCOMMENTS#proj_1#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'THREAD#thr_1'): {'pk': 'WS#ws_01M...0#PROJECT#proj_1', 'sk': 'META', 'name': 'Atlas', 'gsi1pk': 'WS#ws_01M9JFJYBSDY6SP3SQ7AMB6RX0#TYPE#PROJECT', ...}, ...}
+E   AssertionError: assert ('WS#ws_01M9JFJY9N3T14ATY8JR4JK4GR#PROJECT#proj_1', 'VOICE#vs_1') in {('WS#ws_01M9JFJY9N3T14ATY8JR4JK4GR#DCOMMENTS#proj_1#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'THREAD#thr_1'): {'pk': 'WS#ws_01M...R#PROJECT#proj_1', 'sk': 'META', 'name': 'Atlas', 'gsi1pk': 'WS#ws_01M9JFJY9N3T14ATY8JR4JK4GR#TYPE#PROJECT', ...}, ...}
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-============================== 1 failed in 1.41s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
@@ -68,11 +68,11 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::
 ```
 
 ```
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 1.11s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ## Reasons
@@ -86,5 +86,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::
 - **Judged** by voc-eval/248 on voc-lead's train 20 as 7.421.00 (at 23b785e67, tree 233b7549), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.421.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -580,6 +580,9 @@ class TestTheBoards:
                 'email': email, 'name': name, 'is_reporter': False, 'created_at': '2026-03-04T10:00:00+00:00'})
 
     def _promote(self, aws, table: Any) -> dict[str, Any]:
+        # The deployment project the promote links: its META, which the promote reads again after its link (7.558.00).
+        aws['projects'].put_item(Item={'pk': 'PROJECT#proj_board_000001', 'sk': 'META', 'project_id': 'proj_board_000001',
+                                       'name': 'Board project', 'created_at': '2026-03-04T10:00:00+00:00'})
         request = get_request(aws['feature_requests'], self.REQUEST)
         assert request is not None
         return promote(aws['feature_requests'], table, request, {}, 'proj_board_000001',

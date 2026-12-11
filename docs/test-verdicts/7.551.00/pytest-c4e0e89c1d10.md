@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_under_the_freeze_in_the_marked_workspace_each_is_refused_before_it_runs[PUT-radar-settings-exa-key]
-digest: d4588007f89d64801ee653fe94f9c00dce5006c55b2e42128f9259724182247b
+digest: 336b5249070b537f1b97586cff153f3834f0e17eb09cc3b769ab878b64fde1f3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py F    [100%]
-voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py:128: in test_under_the_freeze_in_the_marked_workspace_each_is_refused_before_it_runs
-voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py:101: in _refused_before_it_runs
+voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py:133: in test_under_the_freeze_in_the_marked_workspace_each_is_refused_before_it_runs
+voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py:106: in _refused_before_it_runs
 E   AssertionError: assert (404, {'succe...scope'}, None) == (503, {'succe...: 60}, ['60'])
 E     
 E     At index 0 diff: 404 != 503
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_under_the_freeze_in_the_marked_workspace_each_is_refused_before_it_runs[PUT-radar-settings-exa-key]
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `deployment_freeze.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.551.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.551.00: 7.560.00 (75e92aa4a, the freeze fix and the REJECT rewrites) edited this test's file (test_freeze_workspace_scoped_routes.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.497.00
 test: voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_an_ordinary_delete_and_its_cancel_still_move_both_rows
-digest: 0946ae9ea1e7206d19848960e225a64766a1305b9bf0a8e1b5c9e096fc90a980
+digest: 614ade60df2a1d0b8bef2ad05bf7dd4bbe825ee44c8135dbf9989557ca5a3a45
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -56,15 +56,15 @@ voc-datalake/lambda/api/test/test_workspaces_delete_belt.py:123: in test_an_ordi
     assert _call(world, lambda_context)[0] == 202
 E   assert 409 == 202
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"answer:486","message":"Conflict error: The workspace changed while the delete was being requested. Reload and try again","timestamp":"2026-12-11 12:00:01,537+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252609524412976'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='252609524413312'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252609524413648'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252609524413984'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:01,538+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252609524412976'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252609524413648'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252609524413984'>","cpu_ms":24.0,"wall_ms":1024.0,"cpu_pct_of_allocation":16.2,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796990401538,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252609524412976'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:486","message":"Conflict error: The workspace changed while the delete was being requested. Reload and try again","timestamp":"2026-12-11 12:00:01,551+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250877500961328'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='250877500961664'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250877500962000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250877500962336'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:01,552+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250877500961328'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250877500962000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250877500962336'>","cpu_ms":24.4,"wall_ms":1024.5,"cpu_pct_of_allocation":16.5,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796990401553,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250877500961328'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:api.py:486 Conflict error: The workspace changed while the delete was being requested. Reload and try again
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_an_ordinary_delete_and_its_cancel_still_move_both_rows
-============================== 1 failed in 1.68s ===============================
+============================== 1 failed in 1.70s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -116,3 +116,4 @@ voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): M4 (7.518.00) and the landing fix changed shared/workspace_deletes.py; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

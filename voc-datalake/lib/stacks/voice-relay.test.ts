@@ -24,7 +24,7 @@ import { fixtureBucket } from '../test-support/fixture-resources';
 import { itemAt } from '../test-support/guards';
 import { IamPolicySchema } from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
-import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
 import { attachedStatements } from '../test-support/worker-function';
 import { VOICE_REGIONS, voiceSettings } from '../utils/voice-personas';
 import { addVoiceRelay } from './voice-relay';
@@ -252,6 +252,18 @@ describe('voice personas on: the projects API and the SPA', () => {
     expect(Object.keys(api.toJSON().Resources)).toHaveLength(Object.keys(synthApiTemplate().toJSON().Resources).length);
     expect(api.toJSON().Outputs?.VoiceAvailable?.Value).toBe('true');
   });
+
+  it('splits no role into an overflow policy as deployed, the projects role\'s inline policy under 70% of its quota', () => {
+    // The deployed shape: cdk.json's feature flags (minimizePolicies merges statements), as api-stack-mcp.test.ts
+    // measures it with voice off. An overflow policy is a VocApiStack resource; the projects role's inline policy was
+    // the one at the edge (7.558.00's participant links kept their DeleteItem there).
+    const deployed = synthApiTemplate({ ...committedFeatureFlags(), ...ON });
+    expect(Object.keys(deployed.toJSON().Resources).filter((id) => /OverflowPolicy\d+/.test(id))).toStrictEqual([]);
+    const inline = Object.entries(deployed.findResources('AWS::IAM::Policy'))
+      .find(([id]) => id.startsWith('ProjectsLambdaRoleDefaultPolicy'))?.[1];
+    expect(inline, 'no projects role inline policy').toBeDefined();
+    expect(JSON.stringify(IamPolicySchema.parse(inline).Properties.PolicyDocument).length).toBeLessThan(10_240 * 0.7);
+  }, SYNTH_TIMEOUT_MS);
 
   it('allows the microphone on the SPA\'s own origin and connects to the AgentCore host, the widget unchanged', () => {
     const policies = synthCoreTemplate(ON).findResources('AWS::CloudFront::ResponseHeadersPolicy');

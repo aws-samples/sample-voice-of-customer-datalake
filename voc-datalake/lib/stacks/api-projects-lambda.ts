@@ -10,7 +10,7 @@ import { appVersion } from '../utils/connector-version';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { grantMarketplaceSubscription } from './api-marketplace';
-import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { TABLE_READS, grantKeyScopedWrites } from '../utils/table-write-grants';
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { grantPinFormLookup, grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
@@ -54,7 +54,10 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // Prioritization row with its ballots (PRIORITIZATION) and a closed vote's pointer (VOTING_SESSION_ROW), the
   // deployment's and, since 7.301.00's per-workspace votes, one workspace's (`WS#{one id}#…`: a workspace project's
   // delete closes its board's vote and drops the pointer, 3h-S4; a workspace's row delete drops its row).
-  grantReadAndWrites(aggregatesTable, projectsRole, ['PutItem', 'UpdateItem']);
+  // Its reads as voc-feedback's above (TABLE_READS: no stream reads, which on a table's own ARN grant nothing), for the
+  // role's inline quota: under the size at which CDK splits off an overflow policy, a VocApiStack resource, with
+  // `-c voicePersonas=true` too (voice-relay.test.ts). The table's key: kmsKey.grantEncryptDecrypt below.
+  aggregatesTable.grant(projectsRole, ...TABLE_READS, 'dynamodb:PutItem', 'dynamodb:UpdateItem');
   grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'VOTING_SESSION_ROW',
     `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, `WS#${WORKSPACE_ID_PATTERN}#VOTING_SESSION_ROW`]);
   // Workspace artifacts (owner decision: really deleted when their owner deletes them): every write, batches included

@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name
-digest: ac504cb76894ab6e63dfe4995dbd953b94f7ea3c6da3b217b0ca5306d1f99adf
+digest: c709471b14e063a7e32f442bd3037ce070da104339024189851cf18784c6231f
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____ test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name _____
-voc-datalake/lambda/shared/test/test_migrate_copy_library.py:268: in test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name
+voc-datalake/lambda/shared/test/test_migrate_copy_library.py:269: in test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name
     with pytest.raises(script.library_rules.Refused, match='library_item_gone'):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: Regex pattern did not match.
@@ -60,7 +60,7 @@ E     Expected regex: 'library_item_gone'
 E     Actual message: 'an item of the family library cannot be copied: voc_eval3_wrong_reason'
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name
-============================== 1 failed in 0.41s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -112,3 +112,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.

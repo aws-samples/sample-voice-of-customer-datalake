@@ -1,12 +1,12 @@
 ---
 item: 7.543.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_live_projects_own_child_deletes_go_each_with_its_objects
-digest: ce4e8205b5010ef2e98dc2509659d120bcd66120940b801474df4d22f03ee8e5
+digest: 37e0c1c05695a41d9f4d227a2efb5077dd9ea83ab1f9f77ef96569b131bf6dfb
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 6e6183324
+tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ A live project's product document delete is no longer one of the child routes: i
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3472,3 +3472,3 @@
+@@ -3473,3 +3473,3 @@
 -CHILD_DELETES: Final[Mapping[str, tuple[str, ...]]] = {
 -    'project': (*DOCUMENT_SORT_KEY_PREFIXES, row_objects.PERSONA_SK_PREFIX, row_objects.PRODUCT_DOC_SK_PREFIX),
 -    'versions': ('REVISION#',), 'comments': ('C#',)}
@@ -56,7 +56,7 @@ A live project's product document delete is no longer one of the child routes: i
 
 ```
 _______ test_a_live_projects_own_child_deletes_go_each_with_its_objects ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:193: in test_a_live_projects_own_child_deletes_go_each_with_its_objects
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:197: in test_a_live_projects_own_child_deletes_go_each_with_its_objects
     assert _applied(script, deployment, PERSONA, PRODUCT_DOC, PROTOTYPE, PRD, REVISION, THREAD) == (
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py:142: in _applied
@@ -66,7 +66,7 @@ E
 E     - ready
 E     + refused
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_live_projects_own_child_deletes_go_each_with_its_objects
-============================== 1 failed in 1.64s ===============================
+============================== 1 failed in 1.20s ===============================
 ```
 
 ## Green
@@ -75,15 +75,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_live_projects_own_child_deletes_go_each_with_its_objects
-============================== 1 passed in 1.71s ===============================
+============================== 1 passed in 1.63s ===============================
 ```
 
 ```
-============================== 1 passed in 1.75s ===============================
+============================== 1 passed in 1.54s ===============================
 ```
 
 ```
-============================== 1 passed in 2.06s ===============================
+============================== 1 passed in 1.53s ===============================
 ```
 
 ## Reasons
@@ -94,4 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_project
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
