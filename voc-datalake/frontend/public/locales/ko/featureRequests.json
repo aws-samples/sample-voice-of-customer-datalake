@@ -274,7 +274,6 @@
     "archived": "보관됨",
     "paused": "일시 중지됨",
     "pausedNotice": "일시 중지됨: 새 요청과 투표는 당분간 받지 않습니다.",
-    "filingNotInWorkspace": "새 요청과 투표는 아직 워크스페이스에서 사용할 수 없습니다.",
     "lifecycle": {
       "pause": "일시 중지",
       "resume": "재개",

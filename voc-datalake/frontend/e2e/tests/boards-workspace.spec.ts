@@ -25,7 +25,8 @@ import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 
 /** common.json workspaces.deploymentShared's words, featureRequests.json insights.label and insights.enrich's
- * opening, boards.filingNotInWorkspace's, boards.notFoundTitle and boards.copyBoardLink's opening (English). */
+ * opening, boards.notFoundTitle and boards.copyBoardLink's opening (English), and the closed-filing notice's words
+ * before 7.557.00 (gone: it must not come back). */
 const TEXT = {
   notice: /shared across the deployment until workspaces are switched on/,
   insights: 'Board insights',
@@ -90,9 +91,9 @@ test.describe('feedback boards in a workspace', () => {
       await expect.poll(() => new URL(page.url()).pathname).toBe(`/workspace/acme/feature-requests/${BOARD.slug}`)
       await expect(page.getByRole('heading', { name: BOARD.name, level: 1 })).toBeVisible()
       await expect(page.getByText(TEXT.notice)).toHaveCount(0)
-      // No new request there yet (feature_boards_access.py refuse_filing_in_workspace), and the page says so.
-      await expect(page.getByTestId('board-filing-closed')).toContainText(TEXT.filingClosed)
-      await expect(page.getByRole('button', { name: 'New request' })).toHaveCount(0)
+      // A workspace's boards take requests (7.557.00, the owner's F3): New request is there, no closed notice.
+      await expect(page.getByRole('button', { name: 'New request' })).toBeVisible()
+      await expect(page.getByText(TEXT.filingClosed)).toHaveCount(0)
     })
     await assertStep(page, role, 'bw-03-acme-insights', async () => {
       // acme's own insights (7.492.00), with the admin's Enrich: its jobs name acme (7.493.00).

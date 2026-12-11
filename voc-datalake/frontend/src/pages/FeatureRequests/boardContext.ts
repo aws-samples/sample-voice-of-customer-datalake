@@ -39,11 +39,6 @@ export interface BoardHost {
   readonly session: 'app' | 'board' | `board:${string}`
   /** The boards list to go back to, when not `basePath` (a workspace's public boards have no list of their own). */
   readonly boardsPath?: string
-  /**
-   * Whether new requests and +1s are closed here whatever the page's workspace (a workspace's public boards, whose
-   * page is outside the app's workspace): FilingClosedNotice instead of "New request" and "+1".
-   */
-  readonly filingClosed?: boolean
 }
 
 /** Provided by each hosting page (`<BoardHostContext.Provider value={host}>`). */
@@ -58,16 +53,6 @@ export function useBoardHost(): BoardHost {
 /** The boards list of this audience, the "Back to the boards" link's target. */
 export function boardsListPath(host: Pick<BoardHost, 'basePath' | 'boardsPath'>): string {
   return host.boardsPath ?? host.basePath
-}
-
-/**
- * Whether filing (a new request, a new +1) is closed on this page: in a workspace of the app (7.455.00), or on a
- * host that says so (a workspace's public board, 7.515.00); until the owner opens it, the API answers 400 there.
- */
-export function useFilingClosed(): boolean {
-  const inWorkspace = useCurrentWorkspace() !== null
-  const closedHere = useBoardHost().filingClosed === true
-  return inWorkspace || closedHere
 }
 
 /** The page of one board for this audience (`/feature-requests/sales-feature-requests`). */

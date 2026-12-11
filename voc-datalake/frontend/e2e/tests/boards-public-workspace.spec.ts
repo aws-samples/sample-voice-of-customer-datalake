@@ -1,14 +1,16 @@
 /**
  * 7.515.00, a workspace's public boards (owner decision D1 (a)): `/board/{workspace slug}/{board slug}` is that
- * workspace's board for a visitor signed in to the BOARD pool, every call naming it (`X-Board-Workspace`), reads only
- * (pages/Board/boardHost.ts `boardPlace`, lambda/shared/feature_boards_access.py `_page_scope`).
+ * workspace's board for a visitor signed in to the BOARD pool, every call naming it (`X-Board-Workspace`)
+ * (pages/Board/boardHost.ts `boardPlace`, lambda/shared/feature_boards_access.py `_page_scope`). Since 7.557.00 (the
+ * owner's F3) its visitors file and +1 there as on the deployment's boards.
  *
  * 1. A board-session visitor opens `/board/northwind-labs/product-ideas`: the board (h1 "Product ideas") and its
- *    request, filing closed (the notice, no "New request"), every board call with `X-Board-Workspace: northwind-labs`;
- *    the request opens on its own path, filing closed in its dialog too (no "+1").
+ *    request, with "New request", every board call with `X-Board-Workspace: northwind-labs`; the request opens on its
+ *    own path, with "+1" in its dialog.
  * 2. An unknown workspace slug shows the board-not-found state, whose link goes to `/board` (a workspace has no list of
  *    its own: one segment under `/board` is always a deployment's board).
- * 3. A write with the header is the API's 400 `not_per_workspace_yet`; an unknown slug is a 404.
+ * 3. With the header the API takes a visitor's request (201) and refuses a board admin's write (400
+ *    `not_on_public_board`); an unknown slug is a 404.
  *
  * MOCK ONLY: the fictional `northwind-labs` workspace is the mock's (mock-boards.js). As board.spec.ts does, the run
  * serves a `/config.json` with a fake board pool; the board session is a stored unsigned token (services/boardSession.ts
@@ -20,7 +22,7 @@
  */
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { test } from '../lib/test'
-import { MOCK, apiUrl } from '../lib/env'
+import { MOCK, RUN_ID, apiUrl } from '../lib/env'
 import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { anonymousContext } from '../lib/mode'
@@ -33,7 +35,8 @@ const VISITOR = 'sam.seller@example.com'
 const BOARD_CLIENT = 'e2eboardmockclient'
 const COGNITO = /^https:\/\/cognito-idp\.[a-z0-9-]+\.amazonaws\.com\//
 
-/** featureRequests.json boards.filingNotInWorkspace, boards.notFoundTitle and boards.backToBoards (English). */
+/** featureRequests.json boards.notFoundTitle and boards.backToBoards (English), and the closed-filing notice's words
+ * before 7.557.00 (gone: it must not come back). */
 const TEXT = {
   filingClosed: "New requests and votes aren't available in a workspace yet",
   notFound: 'Board not found',
@@ -90,7 +93,7 @@ async function visit(page: Page, pathname: string): Promise<void> {
 test.describe("a workspace's public board (/board/<workspace>/<board>)", () => {
   test.skip(!MOCK, "needs the mock's fictional northwind-labs workspace: dev mock only")
 
-  test('a board-session visitor reads the workspace board, filing closed; an unknown workspace is not found', async ({ browser }, testInfo) => {
+  test('a board-session visitor reads the workspace board, with New request and +1; an unknown workspace is not found', async ({ browser }, testInfo) => {
     test.skip(roleOf(testInfo) !== 'admin', 'a public page: one role is enough')
     const { context, named } = await boardVisitor(browser)
     try {
@@ -100,8 +103,8 @@ test.describe("a workspace's public board (/board/<workspace>/<board>)", () => {
         await expect(page.getByRole('heading', { name: BOARD.name, level: 1 })).toBeVisible()
         await expect(page.getByText(VISITOR)).toBeVisible()
         await expect(page.getByRole('button', { name: REQUEST.title })).toBeVisible()
-        await expect(page.getByTestId('board-filing-closed')).toContainText(TEXT.filingClosed)
-        await expect(page.getByRole('button', { name: 'New request' })).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'New request' })).toBeVisible()
+        await expect(page.getByText(TEXT.filingClosed)).toHaveCount(0)
         expect(new URL(page.url()).pathname).toBe(`/board/${WORKSPACE}/${BOARD.slug}`)
         expect(named.length, 'the board was read').toBeGreaterThan(0)
         expect(named.every((header) => header === WORKSPACE), `X-Board-Workspace on every call: ${named.join(', ')}`).toBe(true)
@@ -112,8 +115,8 @@ test.describe("a workspace's public board (/board/<workspace>/<board>)", () => {
         const dialog = page.getByRole('dialog', { name: REQUEST.title })
         await expect(dialog).toBeVisible()
         await expect.poll(() => new URL(page.url()).pathname).toBe(`/board/${WORKSPACE}/${BOARD.slug}/${REQUEST.id}`)
-        await expect(dialog.getByTestId('board-filing-closed')).toContainText(TEXT.filingClosed)
-        await expect(dialog.getByRole('button', { name: /^\+1/ })).toHaveCount(0)
+        await expect(dialog.getByRole('button', { name: /^\+1/ })).toBeVisible()
+        await expect(dialog.getByText(TEXT.filingClosed)).toHaveCount(0)
         await page.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
         await expect.poll(() => new URL(page.url()).pathname).toBe(`/board/${WORKSPACE}/${BOARD.slug}`)
@@ -128,15 +131,19 @@ test.describe("a workspace's public board (/board/<workspace>/<board>)", () => {
     }
   })
 
-  test('the API refuses a write with the header (400 not_per_workspace_yet) and an unknown slug (404)', async ({}, testInfo) => {
+  test("the API takes a visitor's request with the header (201), refuses a board admin's write there (400 not_on_public_board) and an unknown slug (404)", async ({}, testInfo) => {
     test.skip(roleOf(testInfo) !== 'admin', 'API checks: one role is enough')
     const headers = { 'Content-Type': 'application/json', 'x-mock-board-viewer': 'board', 'X-Board-Workspace': WORKSPACE }
-    const write = await e2eFetch(`${apiUrl()}/feature-requests`, {
-      method: 'POST', headers, body: JSON.stringify({ board: BOARD.slug, title: 'Not filed', description: '', name: 'Sam', fields: {} }),
+    const filed = await e2eFetch(`${apiUrl()}/feature-requests`, {
+      method: 'POST', headers, body: JSON.stringify({ board: BOARD.slug, title: `E2E ${RUN_ID} filed`, description: '', name: 'Sam', fields: {} }),
+    }, { expect: [201] })
+    expect(filed.status).toBe(201)
+    const write = await e2eFetch(`${apiUrl()}/feature-requests/boards/${BOARD.slug}`, {
+      method: 'PUT', headers, body: JSON.stringify({ name: 'Renamed' }),
     }, { expect: [400] })
     const refused: unknown = await write.json()
     expect(write.status).toBe(400)
-    expect(isRecord(refused) ? refused['code'] : undefined).toBe('not_per_workspace_yet')
+    expect(isRecord(refused) ? refused['code'] : undefined).toBe('not_on_public_board')
     const unknown = await e2eFetch(`${apiUrl()}/feature-requests/boards`, { headers: { ...headers, 'X-Board-Workspace': 'no-such-workspace' } }, { expect: [404] })
     expect(unknown.status).toBe(404)
     const read = await e2eFetch(`${apiUrl()}/feature-requests/boards`, { headers })

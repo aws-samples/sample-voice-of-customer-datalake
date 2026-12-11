@@ -13,7 +13,6 @@ import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import AddSupportForm from './AddSupportForm'
-import FilingClosedNotice from './FilingClosedNotice'
 import AdminControls from './AdminControls'
 import StatusBadge from './StatusBadge'
 import SupportRow from './SupportRow'
@@ -25,7 +24,7 @@ import DescriptionField from './DescriptionField'
 import { descriptionError } from './templateDraft'
 import { TextField } from './FormFields'
 import { REQUEST_LIMITS, displayName } from './boardFormat'
-import { shareLinkFor, useBoardHost, useCurrentBoard, useFilingClosed } from './boardContext'
+import { shareLinkFor, useBoardHost, useCurrentBoard } from './boardContext'
 import { useBoardWrite, useRequestDetail } from './useBoardQueries'
 import type { BoardViewer, FeatureRequest, FeatureSupport } from '../../api/featureRequestsApi'
 
@@ -108,10 +107,8 @@ function SupportAction({ requestId, mine, initialName, editingId, onEdit }: Read
   requestId: string; mine: FeatureSupport | undefined; initialName: string; editingId: string | null; onEdit: (supportId: string) => void
 }>) {
   const { t } = useTranslation('featureRequests')
-  const filingClosed = useFilingClosed()
-  // (no new +1 in a workspace yet, 7.455.00, nor on its public board: FilingClosedNotice says why; an existing one
-  // stays editable in the app)
-  if (mine === undefined) return filingClosed ? <FilingClosedNotice /> : <AddSupportForm requestId={requestId} initialName={initialName} />
+  // (a workspace's boards take +1s too, in the app and on their public page: 7.557.00, the owner's F3)
+  if (mine === undefined) return <AddSupportForm requestId={requestId} initialName={initialName} />
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p className="text-sm text-muted">{t('detail.alreadySupporting')}</p>

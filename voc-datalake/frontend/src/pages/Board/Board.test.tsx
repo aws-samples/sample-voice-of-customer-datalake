@@ -34,7 +34,7 @@ vi.mock('./boardHost', async (importOriginal) => {
       hosts.made.push(workspace)
       return workspace === undefined
         ? { api: appBoard.api, basePath: '/board', session: 'board' }
-        : { api: appBoard.api, basePath: `/board/${workspace}`, session: `board:${workspace}`, boardsPath: '/board', filingClosed: true }
+        : { api: appBoard.api, basePath: `/board/${workspace}`, session: `board:${workspace}`, boardsPath: '/board' }
     },
   }
 })
@@ -373,20 +373,19 @@ describe("a workspace's public boards (/board/<workspace>/<board>)", () => {
     return { auth, fake }
   }
 
-  it("shows the workspace's board over that workspace's host, filing closed: no New request", async () => {
+  it("shows the workspace's board over that workspace's host, with New request (7.557.00, the owner's F3)", async () => {
     boardSession(true)
     renderAt(`/board/${WS}/product-ideas`)
     expect(await screen.findByRole('heading', { name: 'Product ideas', level: 1 })).toBeInTheDocument()
     expect(new Set(hosts.made)).toStrictEqual(new Set([WS]))
-    expect(screen.getByTestId('board-filing-closed')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New request' })).toBeInTheDocument()
   })
 
-  it('opens a request from its path with filing closed in the dialog too (no +1)', async () => {
+  it('opens a request from its path with its +1 in the dialog', async () => {
     boardSession(true)
     renderAt(`/board/${WS}/product-ideas/fr_1`)
     const dialog = await screen.findByRole('dialog', { name: 'Single sign-on' })
-    expect(await within(dialog).findByTestId('board-filing-closed')).toHaveTextContent("New requests and votes aren't available in a workspace yet")
+    expect(await within(dialog).findByRole('button', { name: /^\+1/ })).toBeInTheDocument()
     expect(screen.getByTestId('search')).toHaveTextContent(new RegExp(`^/board/${WS}/product-ideas/fr_1$`))
   })
 
@@ -418,7 +417,7 @@ describe("a workspace's public boards (/board/<workspace>/<board>)", () => {
     boardSession(false, { ...PENDING, board: 'product-ideas', workspace: WS })
     renderAt('/board/login?email=dana%40example.com&code=12345678')
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(`/board/${WS}/product-ideas`))
-    expect(await screen.findByTestId('board-filing-closed')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument()
   })
 
   it.each([

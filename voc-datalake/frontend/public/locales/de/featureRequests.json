@@ -274,7 +274,6 @@
     "archived": "Archiviert",
     "paused": "Pausiert",
     "pausedNotice": "Pausiert: Neue Anfragen und Stimmen sind vorerst geschlossen.",
-    "filingNotInWorkspace": "Neue Anfragen und Stimmen sind in einem Arbeitsbereich noch nicht verfügbar.",
     "lifecycle": {
       "pause": "Pausieren",
       "resume": "Fortsetzen",

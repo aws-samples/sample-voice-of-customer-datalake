@@ -274,7 +274,6 @@
     "archived": "Archived",
     "paused": "Paused",
     "pausedNotice": "Paused: new requests and votes are closed for now.",
-    "filingNotInWorkspace": "New requests and votes aren't available in a workspace yet.",
     "lifecycle": {
       "pause": "Pause",
       "resume": "Resume",

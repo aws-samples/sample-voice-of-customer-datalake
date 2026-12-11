@@ -7,8 +7,10 @@ in ``X-Board-Workspace``. The slug is only the key of the platform's own guard `
 ``workspace_id`` names the workspace, and the workspace must be ``active``. Each board is then judged by its audience,
 as the deployment's are. A slug that routes nowhere (unknown, a deleted guard, a workspace being deleted, a slug of the
 wrong shape) answers exactly as a board the visitor may not use: the one 404. An app-pool caller keeps the member path,
-so the header is refused for it, as it is with ``X-Workspace-Id`` beside it. The page reads only until the owner's F3
-(every write a 400), and a visitor's read never seeds a workspace's boards.
+so the header is refused for it, as it is with ``X-Workspace-Id`` beside it. Since 7.557.00 (the owner's F3 (a)) a
+visitor the audience admits files a request, +1s, edits their own request, and edits or removes their own +1 there, in
+that workspace alone; every other route (a board admin's) is a 400, and nothing a visitor does seeds a workspace's
+boards.
 """
 from __future__ import annotations
 
@@ -22,7 +24,7 @@ import pytest
 from cross_workspace_worlds import _BOARD_IDS, A_MARK, B_MARK, WS_A, WS_B, engagement_world
 from moto_helpers import invoke, rest_event
 
-from shared.feature_boards_access import NOT_ON_PUBLIC_BOARD_YET
+from shared.feature_boards_access import NOT_ON_PUBLIC_BOARD
 from shared.feature_boards_store import BOARD_NOT_FOUND, board_key
 from shared.ws_repo import WorkspaceScope
 
@@ -142,20 +144,19 @@ def test_a_visitor_naming_both_headers_gets_the_member_paths_404(call):
                 headers={**_in('acme'), 'X-Workspace-Id': WS_A}) == member_only
 
 
-#: Every write a board-pool caller could make: a new request or +1, and the reporter's own edits and removal (Rhea's,
-#: on A's request), then the admin writes (none is hers to make anyway).
-PUBLIC_WRITES = (
-    pytest.param('POST', '/feature-requests', {'board': OPEN_SLUG, 'title': 'Dark mode', 'description': 'P'}, id='new'),
-    pytest.param('POST', f"/feature-requests/{A_IDS['request_id']}/supports", {}, id='plus-one'),
-    pytest.param('PUT', f"/feature-requests/{A_IDS['request_id']}", {'title': 'Renamed'}, id='own-request-edit'),
-    pytest.param('PUT', f"/feature-requests/{A_IDS['request_id']}/supports/{A_IDS['support_id']}", {}, id='own-plus-one-edit'),
-    pytest.param('DELETE', f"/feature-requests/{A_IDS['request_id']}/supports/{A_IDS['support_id']}", None,
-                 id='own-plus-one-delete'),
+#: A board admin's writes, each on A's rows: no board-pool caller is a board admin, so a public board page makes none
+#: (7.557.00: the routes that do not opt in to ``public_write``).
+ADMIN_WRITES = (
     pytest.param('PUT', f'/feature-requests/boards/{OPEN_SLUG}', {'name': 'Mine'}, id='board-edit'),
     pytest.param('POST', '/feature-requests/boards', {'name': 'Mine', 'template': 'blank'}, id='board-create'),
+    pytest.param('DELETE', f"/feature-requests/boards/{A_IDS['empty_board']}", None, id='board-delete'),
+    pytest.param('PUT', f"/feature-requests/{A_IDS['request_id']}/status", {'status': 'done'}, id='request-status'),
+    pytest.param('DELETE', f"/feature-requests/{A_IDS['request_id']}", None, id='request-delete'),
+    pytest.param('POST', '/feature-requests/insights/enrich', {}, id='enrich'),
 )
 #: Rhea, who filed A's request and its +1, signed in to the board pool (never A's member).
 REPORTER = {**VISITOR, 'sub': 'sub-rhea', 'email': 'rhea@example.com'}
+REQUEST, SUPPORT = f"/feature-requests/{A_IDS['request_id']}", f"/supports/{A_IDS['support_id']}"
 
 
 def _every_row() -> list[dict[str, Any]]:
@@ -166,13 +167,104 @@ def _every_row() -> list[dict[str, Any]]:
     return sorted(rows, key=lambda row: (row['table'], str(row['pk']), str(row['sk'])))
 
 
-@pytest.mark.parametrize(('method', 'path', 'body'), PUBLIC_WRITES)
-def test_every_write_from_a_public_board_page_is_refused_until_f3_and_changes_nothing(call, method, path, body):
-    """Reads only: the reporter's own edits too, which the deployment's boards allow her; no row of either table, in
-    any place, changes (7.520.00: the whole tables compared, not only A's request)."""
+@pytest.mark.parametrize(('method', 'path', 'body'), ADMIN_WRITES)
+def test_no_admin_write_is_made_from_a_public_board_page_and_it_changes_nothing(call, method, path, body):
+    """A board admin's route on a workspace's public page is the 400 (no board-pool caller is a board admin); no row of
+    either table, in any place, changes (the whole tables compared, not only A's)."""
     before = _every_row()
     status, answer = call(method, path, headers=_in('acme'), body=body, caller=REPORTER)
-    assert (status, answer['error']) == (400, NOT_ON_PUBLIC_BOARD_YET)
+    assert (status, answer['error'], answer.get('code')) == (400, NOT_ON_PUBLIC_BOARD, 'not_on_public_board')
+    assert _every_row() == before
+
+
+def _outside(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows of every place but A (the deployment's and B's), with A's slug guard in neither table."""
+    return [row for row in rows if not str(row['pk']).startswith(f'WS#{WS_A}#')]
+
+
+def test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone(call, monkeypatch):
+    """7.557.00, the owner's F3 (a): on A's open board (an ``anyone`` board) a visitor files a request and +1s A's
+    request through A's slug. Both are A's own, keyed in A and recording the visitor as their actor (D4: the reporter's
+    and the supporter's address and name, from the board pool), archived in A and enriched naming A, as a member's
+    (``archive_*`` and ``queue_if_stale`` given A's scope); the anyone board's daily caps count in A (``RATE#…`` in A's
+    partition); no row of any other place changes."""
+    from unittest.mock import MagicMock
+
+    from shared import feature_requests_routes as routes
+
+    doubles = {name: MagicMock(name=name) for name in ('archive_request', 'archive_support', 'queue_if_stale')}
+    for name, double in doubles.items():
+        monkeypatch.setattr(routes, name, double)
+    before = _outside(_every_row())
+    body = {'board': OPEN_SLUG, 'title': 'Dark mode', 'description': 'Please', 'name': 'Sam'}
+    status, created = call('POST', '/feature-requests', headers=_in('acme'), body=body)
+    assert status == 201, created
+    filed = created['request']['request_id']
+    status, read = call('GET', f'/feature-requests/{filed}', headers=_in('acme'))
+    assert (status, read['request']['title']) == (200, 'Dark mode')
+    status, supported = call('POST', f"{REQUEST}/supports", headers=_in('acme'), body={'name': 'Sam'})
+    assert status == 201, supported
+    rows = _every_row()
+    assert _outside(rows) == before
+    mine = [row for row in rows if row.get('request_id') == filed and row['table'] == 'requests']
+    assert {row.get('reporter_email') for row in mine if 'reporter_email' in row} == {VISITOR['email']}
+    supports = [row for row in rows if row.get('request_id') == A_IDS['request_id'] and row.get('email')]
+    assert VISITOR['email'] in {row['email'] for row in supports}
+    rates = [row for row in rows if 'RATE#' in str(row['pk'])]
+    assert rates
+    assert all(str(row['pk']).startswith(f'WS#{WS_A}#RATE#') for row in rates)
+    assert {name: double.call_args.args[1] for name, double in doubles.items()} == dict.fromkeys(
+        doubles, WorkspaceScope(WS_A))
+
+
+def test_the_reporter_edits_and_removes_her_own_on_the_public_page(call):
+    """Rhea, who filed A's request and its +1 (on the deployment's boards before a migration moved them, say), edits
+    the request and her +1 and removes the +1 there, as the deployment's boards allow her; another visitor may do none
+    of it."""
+    assert call('PUT', REQUEST, headers=_in('acme'), body={'title': 'Renamed'})[0] == 403
+    assert call('PUT', f'{REQUEST}{SUPPORT}', headers=_in('acme'), body={'name': 'Sam'})[0] == 403
+    assert call('DELETE', f'{REQUEST}{SUPPORT}', headers=_in('acme'))[0] == 403
+    status, edited = call('PUT', REQUEST, headers=_in('acme'), body={'title': 'Renamed'}, caller=REPORTER)
+    assert (status, edited['request']['title']) == (200, 'Renamed')
+    assert call('PUT', f'{REQUEST}{SUPPORT}', headers=_in('acme'), body={'name': 'Rhea'}, caller=REPORTER)[0] == 200
+    assert call('DELETE', f'{REQUEST}{SUPPORT}', headers=_in('acme'), caller=REPORTER)[0] == 200
+
+
+def test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides(call):
+    """Each of the five writes with B's board or request through A's slug, and a new request on A's company board (no
+    company domains, so it admits no visitor) or through a slug that routes nowhere: the one 404, the very answer of
+    a hidden board, nothing written anywhere. The workspace is the slug's alone, never ``X-Workspace-Id``'s: a visitor
+    naming both gets the member path's 404, and an app-pool caller the page's."""
+    before = _every_row()
+    hidden = (404, {'success': False, 'error': BOARD_NOT_FOUND})
+    b_request = f"/feature-requests/{B_IDS['request_id']}"
+    b_support = f"{b_request}/supports/{B_IDS['support_id']}"
+    new = {'title': 'Dark mode', 'description': 'Please'}
+    assert call('POST', '/feature-requests', headers=_in('acme'), body={**new, 'board': B_IDS['board_ref']}) == hidden
+    assert call('POST', '/feature-requests', headers=_in('acme'), body={**new, 'board': HIDDEN_BOARD}) == hidden
+    assert call('POST', '/feature-requests', headers=_in('nobody-here'), body={**new, 'board': OPEN_SLUG}) == hidden
+    for method, path, body in (('POST', f'{b_request}/supports', {}), ('PUT', b_request, {'title': 'Renamed'}),
+                               ('PUT', b_support, {'name': 'Rhea'}), ('DELETE', b_support, None)):
+        status, answer = call(method, path, headers=_in('acme'), body=body, caller=REPORTER)
+        assert (method, path, status) == (method, path, 404)
+        assert answer['success'] is False
+    both = {**_in('acme'), 'X-Workspace-Id': WS_A}
+    assert call('POST', '/feature-requests', headers=both, body={**new, 'board': OPEN_SLUG})[0] == 404
+    assert call('POST', '/feature-requests', headers=_in('acme'), body={**new, 'board': OPEN_SLUG},
+                caller=APP_ADA) == hidden
+    assert _every_row() == before
+
+
+def test_a_paused_board_takes_no_visitors_write(call):
+    """A board's pause holds on its public page as on the deployment's: a new request, a +1 or an edit is the 409."""
+    requests = boto3.resource('dynamodb', region_name='us-east-1').Table('requests')
+    requests.update_item(Key=board_key(OPEN_BOARD, workspace=WorkspaceScope(WS_A)), UpdateExpression='SET paused = :yes',
+                         ExpressionAttributeValues={':yes': True})
+    before = _every_row()
+    new = {'board': OPEN_SLUG, 'title': 'Dark mode', 'description': 'Please'}
+    assert call('POST', '/feature-requests', headers=_in('acme'), body=new)[0] == 409
+    assert call('POST', f'{REQUEST}/supports', headers=_in('acme'), body={})[0] == 409
+    assert call('PUT', REQUEST, headers=_in('acme'), body={'title': 'Renamed'}, caller=REPORTER)[0] == 409
     assert _every_row() == before
 
 
@@ -249,7 +341,7 @@ def test_a_route_that_does_not_say_it_is_a_public_read_is_refused_there(call, mo
     plain = feature_boards_access.scope_in
     monkeypatch.setattr(feature_boards_routes, 'scope_in', lambda event, context, **_: plain(event, context))
     status, body = call('GET', '/feature-requests/boards', headers=_in('acme'))
-    assert (status, body['error']) == (400, NOT_ON_PUBLIC_BOARD_YET)
+    assert (status, body['error']) == (400, NOT_ON_PUBLIC_BOARD)
     # the deployment's page and a member are untouched by it
     assert call('GET', '/feature-requests/boards', headers={})[0] == 200
 
@@ -278,18 +370,23 @@ def _routes_of(function: _Function) -> list[tuple[str, str]]:
             and decorator.func.attr in _ROUTE_VERBS and decorator.args]
 
 
-def _closed_parameters(function: _Function) -> set[str]:
-    """``{'public_read'}`` when ``function`` has a keyword-only ``public_read`` defaulting to nothing or to the literal
-    ``False``, else nothing: handing that one on opts nothing in unless the caller names it. Never another parameter
-    (``public_read=write`` opts in every write), a ``public_read=True`` default (it opts in every call naming none),
-    or a positional one (a bare ``_helper(True)`` shows no keyword)."""
+#: The two opt-ins a route of a public board page names (shared/feature_boards_access.py ``scope_in``): a public read
+#: (7.536.00) and, since 7.557.00, a visitor's write.
+PUBLIC_READ, PUBLIC_WRITE = 'public_read', 'public_write'
+
+
+def _closed_parameters(function: _Function, keyword: str = PUBLIC_READ) -> set[str]:
+    """``{keyword}`` when ``function`` has a keyword-only ``keyword`` parameter defaulting to nothing or to the
+    literal ``False``, else nothing: handing that one on opts nothing in unless the caller names it. Never another
+    parameter (``public_read=write`` opts in every write), a ``True`` default (it opts in every call naming none), or a
+    positional one (a bare ``_helper(True)`` shows no keyword)."""
     args = function.args
     return {arg.arg for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True)
-            if arg.arg == 'public_read'
+            if arg.arg == keyword
             and (default is None or (isinstance(default, ast.Constant) and default.value is False))}
 
 
-#: The functions that take ``public_read``: a ``**`` mapping handed to one of them may hold it.
+#: The functions that take the opt-ins: a ``**`` mapping handed to one of them may hold one.
 _SCOPE_FUNCTIONS = frozenset({'scope_in', '_scope', '_page_scope'})
 
 
@@ -298,36 +395,36 @@ def _called(call: ast.Call) -> str:
         call.func, ast.Attribute) else ''
 
 
-def _opts_in(call: ast.Call, handed_on: set[str]) -> bool:
-    """A call that opts in: it passes ``public_read`` anything but the literal ``False`` or a parameter in
+def _opts_in(call: ast.Call, handed_on: set[str], keyword_name: str = PUBLIC_READ) -> bool:
+    """A call that opts in: it passes ``keyword_name`` anything but the literal ``False`` or a parameter in
     ``handed_on``, or hands a scope function a ``**`` mapping (which may hold it)."""
     for keyword in call.keywords:
         if keyword.arg is None and _called(call) in _SCOPE_FUNCTIONS:
             return True
         value = keyword.value
-        if keyword.arg == 'public_read' and not ((isinstance(value, ast.Constant) and value.value is False)
-                                                 or (isinstance(value, ast.Name) and value.id in handed_on)):
+        if keyword.arg == keyword_name and not ((isinstance(value, ast.Constant) and value.value is False)
+                                                or (isinstance(value, ast.Name) and value.id in handed_on)):
             return True
     return False
 
 
-def _public_read_opt_ins(source: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """``(the routes that opt in, the places that opt in but are no route)`` of a module's ``source``. A call opts in
-    when it passes ``public_read`` anything but the literal ``False`` (``_scope(public_read=True)``, a direct
-    ``scope_in(…, public_read=True)``, a variable) or a ``**`` mapping, whatever it calls. A function that is no route
-    and only hands on its own ``public_read`` parameter, defaulting to nothing or ``False`` (the modules' ``_scope``,
-    ``scope_in`` itself), opts nothing in; any other opt-in outside a route is named (a function by its name, a module
-    or class level call, a ``partial`` say, as ``<module>``), so a helper a route calls cannot carry one past this
-    test."""
+def _public_read_opt_ins(source: str, keyword: str = PUBLIC_READ) -> tuple[list[tuple[str, str]], list[str]]:
+    """``(the routes that opt in, the places that opt in but are no route)`` of a module's ``source``, for one opt-in
+    (``keyword``: ``public_read``, or ``public_write``). A call opts in when it passes ``keyword`` anything but the
+    literal ``False`` (``_scope(public_read=True)``, a direct ``scope_in(…, public_read=True)``, a variable) or a ``**``
+    mapping, whatever it calls. A function that is no route and only hands on its own ``keyword`` parameter, defaulting
+    to nothing or ``False`` (the modules' ``_scope``, ``scope_in`` itself), opts nothing in; any other opt-in outside a
+    route is named (a function by its name, a module or class level call, a ``partial`` say, as ``<module>``), so a
+    helper a route calls cannot carry one past this test."""
     tree = ast.parse(source)
     routes: list[tuple[str, str]] = []
-    strays = ['<module>'] if any(_opts_in(call, set()) for call in _own_calls(tree.body)) else []
+    strays = ['<module>'] if any(_opts_in(call, set(), keyword) for call in _own_calls(tree.body)) else []
     for function in ast.walk(tree):
         if not isinstance(function, _Function):
             continue
         here = _routes_of(function)
-        handed_on = set() if here else _closed_parameters(function)
-        if any(_opts_in(call, handed_on) for call in _own_calls(function.body)):
+        handed_on = set() if here else _closed_parameters(function, keyword)
+        if any(_opts_in(call, handed_on, keyword) for call in _own_calls(function.body)):
             if here:
                 routes += here
             else:
@@ -345,7 +442,7 @@ def _board_modules() -> list[Path]:
                if 'test' not in path.relative_to(lambda_root).parts[:-1] and not path.name.startswith('test_')}
     first = {path for path, text in sources.items()
              if path.name == 'feature_boards_access.py' or 'feature_boards_access' in text}
-    stems = {path.stem for path in first if 'public_read=' in sources[path]}
+    stems = {path.stem for path in first if 'public_read=' in sources[path] or 'public_write=' in sources[path]}
     return sorted(first | {path for path, text in sources.items() if any(stem in text for stem in stems)})
 
 
@@ -369,6 +466,39 @@ def test_the_six_board_reads_are_the_routes_that_opt_in():
         ('get', '/feature-requests/boards'), ('get', '/feature-requests/boards/<board_ref>'),
         ('get', '/feature-requests'), ('get', '/feature-requests/<request_id>'),
         ('get', '/feature-requests/search'), ('get', '/feature-requests/insights')])
+
+
+def test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write():
+    """7.557.00 (the owner's F3 (a)): the routes that say a public board page's visitor may write are exactly a new
+    request, the edit of one's own, a +1, and the edit and removal of one's own +1, in every module that can reach a
+    board scope; no admin route (a status, a delete, a board's settings, Promote, the enrich) and no helper opts in."""
+    routes: list[tuple[str, str]] = []
+    strays: dict[str, list[str]] = {}
+    for path in _board_modules():
+        found, stray = _public_read_opt_ins(path.read_text(encoding='utf-8'), PUBLIC_WRITE)
+        routes += found
+        if stray:
+            strays[path.name] = stray
+    assert strays == {}
+    assert sorted(routes) == sorted([
+        ('post', '/feature-requests'), ('put', '/feature-requests/<request_id>'),
+        ('post', '/feature-requests/<request_id>/supports'),
+        ('put', '/feature-requests/<request_id>/supports/<support_id>'),
+        ('delete', '/feature-requests/<request_id>/supports/<support_id>')])
+
+
+@pytest.mark.parametrize(('source', 'routes', 'strays'), [
+    ("@app.post('/a')\ndef a():\n    return _scope(write=True, public_write=True)\n", [('post', '/a')], []),
+    ("@app.post('/a')\ndef a():\n    return _scope(write=True, public_read=True)\n", [], []),
+    ('def _scope(*, write=False, public_write=False):\n    return scope_in(event, context, public_write=public_write)\n',
+     [], []),
+    ('def _scope(*, write=False, public_read=False):\n    return scope_in(event, context, public_write=public_read)\n',
+     [], ['_scope']),
+    ('def _helper():\n    return scope_in(event, context, public_write=True)\n', [], ['_helper']),
+], ids=['a-write-opting-in', 'a-read-opt-in-is-no-write', 'the-write-pass-on-helper', 'the-read-flag-handed-on-as-write',
+        'a-write-helper'])
+def test_the_opt_in_reader_tells_a_write_from_a_read(source, routes, strays):
+    assert _public_read_opt_ins(source, PUBLIC_WRITE) == (routes, strays)
 
 
 _PASS_ON = '''

@@ -18,6 +18,85 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.557.00] - 2026-12-11
+
+**A workspace's feedback boards take writes**, by the owner's F3 (a) and viewers (a) (2026-12-10). Members post, +1 and
+edit their own in the app, viewers included. A public page's admitted visitors do the same. The number is a working
+one, mapped at the carry.
+
+### Changed
+
+- **In the app** (shared/feature_requests_routes.py): a member's new request and +1 in a workspace are no longer a
+  400. `refuse_filing_in_workspace` and its `NOT_FILED_IN_WORKSPACE_YET` are gone.
+  - A viewer is a board member as every app user is (shared/feature_boards_access.py `board_access`). A board's
+    settings, statuses and deletes stay its admins'.
+  - Each request and +1 is the workspace's own. It is archived and enriched there, and records its poster (D4).
+  - An `anyone` board's daily caps count in the workspace: shared/feature_boards_limits.py already keyed them there.
+- **From a workspace's public page:** a visitor the board's audience admits files a request, +1s, edits their own
+  request, and edits or removes their own +1, as on the deployment's boards. A request's delete stays an admin's.
+  - The five routes opt in by name, `_scope(write=True, public_write=True)`, as the six reads do with `public_read`.
+  - Every other route answers there with a 400 `not_on_public_board` ("This isn't available from a workspace's public
+    board."): a board admin's routes, which no visitor is, and any route added later until it opts in. Promote is the
+    exception: its own 400 `not_per_workspace_yet` comes first, as before.
+  - **An API change for headless clients:** those routes' 400 there used to carry `not_per_workspace_yet` and
+    7.514.00's message ("Changes on a workspace's public board aren't available yet."); now it carries
+    `not_on_public_board` and the message above.
+  - A visitor's removal of their own +1 records its delete in the deployment's `AUDIT#delete` partition, naming the
+    workspace, as every board delete does (7.106.00). It is the one row such a write puts outside the workspace.
+  - The workspace is the slug guard's alone, read consistently and active only, never `X-Workspace-Id`'s. Another
+    workspace's board or request, or a board the audience hides, is the one 404, with nothing written.
+- **The SPA** offers New request and +1 on a workspace's boards, in the app and on the public page.
+  - `useFilingClosed`, the public host's `filingClosed` and the notice's text `boards.filingNotInWorkspace` (9
+    locales) are gone.
+  - FilingClosedNotice.tsx, no longer used, is deleted.
+  - The dev mocks (mock-boards.js, mock-feature-requests.js) follow the API.
+- **The docs:** docs/feature-requests.md says who files where.
+
+### Tests
+
+- In the app (test_feature_boards_workspace_routes.py):
+  - A's admin and its viewer, a plain app user, file and +1, archived and enriched in A, the deployment's boards
+    untouched.
+  - The viewer edits their own request but not its status.
+- The cross-workspace suite's two filing routes are 201 in A, each the workspace's own (the member path).
+- On the public page (test_feature_boards_public_workspace.py):
+  - A visitor files and +1s on A's open board in A alone: the actor of each row, archived and enriched in A, the caps'
+    rows in A.
+  - The reporter edits her request, and edits and removes her +1; another visitor may do none of it.
+  - All five writes with B's ids through A's slug are 404s, as are a hidden board and an unknown slug (each the very
+    answer of a hidden board). Both headers, and an app-pool caller with the page's header, are 404s too. Nothing is
+    written.
+  - A paused board takes no visitor's write (409).
+  - Every admin route is the 400, nothing changed.
+- The opt-in reader reads `public_write` too. The routes that opt in to write are exactly the five, with its own
+  cases.
+- The SPA's tests and the two Playwright specs (boards-workspace, boards-public-workspace) see New request and +1, and
+  no closed notice. boards-public-workspace's API check files a visitor's request with the header (201) and is
+  refused a board admin's write (400 `not_on_public_board`) against the dev mock.
+- Not tested: an `anyone` cap's 429 on the public page. The caps' keys in the workspace are asserted, and the caps'
+  own tests cover the 429.
+
+### Tenet check
+
+- **Tenet 5** advanced: a workspace's public board collects feedback from the people it is for.
+- **Tenet 1** advanced: a workspace's people, viewers included, give evidence.
+- **D1, D4, D5, D8** hold:
+  - raw copies are kept in the workspace;
+  - each write records its poster;
+  - the erasure by email reaches these rows (7.491.00, 7.506.00, 7.512.00);
+  - the slug guard and the audience are the tenant boundary, and a visitor is never a member or an admin. D8's "every
+    workspace by invitation" holds: the board's audience, which the workspace's admin sets, is the invitation, and
+    the slug guard is the only way in. Non-members write only a board's requests and +1s, never the workspace's
+    artifacts.
+  - **Follow-up (D4):** a delete's audit row records the caller's sub, not their pool, so a workspace's admin cannot
+    tell a visitor's +1 removal from a member's there. The rows themselves name the person.
+- **Tenet 6:** default deny on the public page stays, each write opting in by name. The anyone caps are the abuse
+  guard, as on the deployment's boards: 20 requests and 100 +1s per poster per board a day, 500 requests per board,
+  now charged per workspace. They also bound the request enrichment's Bedrock cost, attributed to the workspace.
+- **Scale:** the same per-board keys as the deployment's, in the workspace's partition. The board's daily request
+  counter is its one single-writer key, as now. No new read pattern.
+- **What it is not:** no change to who administers a board, to Promote (B2b-4) or to the deployment's boards.
+
 ## [7.556.00] - 2026-12-10
 
 **VocApiStack gives one resource back, with no change for the widget's beacons**, so that the projects API's

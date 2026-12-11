@@ -208,9 +208,14 @@ board-pool visitors, who are never its members. The slug is only the key of the 
 workspace, which must be `active`, and no membership is read (`shared/workspace_routing.py` `route_workspace_slug`,
 `shared/feature_boards_access.py` `scope_in`). Every board and request route but Promote serves it (Promote
 refuses it with its 400, as it does `X-Workspace-Id`), as for the
-deployment's board pool: each board is judged by its audience, with the workspace's own company domains. It reads
-only: every write, a visitor's own edits included, is a 400 (`not_per_workspace_yet`) until the owner's F3, and a
-visitor's read never seeds the Sales board. A slug that routes nowhere (unknown, a deleted guard, a workspace being deleted, a slug no
+deployment's board pool: each board is judged by its audience, with the workspace's own company domains. Since
+7.557.00 (the owner's F3 (a), 2026-12-10) a visitor the board's audience admits writes there as on the deployment's
+boards: a new request, a +1, the edit of their own request and the edit or removal of their own +1 (a request's
+delete stays an admin's), under pause, archive and an `anyone` board's daily
+caps, counted in the workspace. Each route opts in by name (`public_write`, as the six reads do with `public_read`);
+every other route, a board admin's (which no visitor is) or one added later, is a 400 (`not_on_public_board`) there,
+but Promote, whose own 400 (`not_per_workspace_yet`) comes first.
+The workspace is the slug's alone, never `X-Workspace-Id`'s, and nothing a visitor does seeds the Sales board. A slug that routes nowhere (unknown, a deleted guard, a workspace being deleted, a slug no
 workspace may have) answers `Board not found`, exactly as a board the visitor may not use (an active workspace's listing answers, so
 the answers tell at most whether a slug is an active workspace, which its pages and the sign-up show anyway). So does the header from an
 app-pool caller, who keeps the member path, and beside `X-Workspace-Id` (a visitor naming one is no member: the
@@ -220,18 +225,17 @@ member path's 404).
 `/board/{workspace slug}/{board slug}/{request id}`, and a request looked up `/board/{workspace slug}/requests/{id}`.
 The SPA tells it from the deployment's `/board/{slug}/{request id}` by the shape alone: a request id (`fr_…`) has an
 `_`, which no slug can (`pages/Board/boardHost.ts` `boardPlace`). `/board/login/…` is always the sign-in, so a
-workspace slugged `login` has no public page. Its calls name the workspace in `X-Board-Workspace`, its query cache is
-its own, and filing is shown closed. A board share link is `{frontend}/board/{workspace slug}/{board slug}`. A visitor
-signed in to the app is sent to the app's own page of that board in that workspace, whose gate decides. Not yet in a
-workspace:
+workspace slugged `login` has no public page. Its calls name the workspace in `X-Board-Workspace` and its query cache
+is its own. A board share link is `{frontend}/board/{workspace slug}/{board slug}`. A visitor signed in to the app is
+sent to the app's own page of that board in that workspace, whose gate decides.
 
-- **a new request or +1** (a 400, `not_per_workspace_yet`, once its board or request is found; the board says so
-  instead of New request and +1). An erasure by email reaches a workspace's boards, the deployment's (7.491.00)
-  and the workspace's own by its listing (7.506.00, D5); no +1 outlives its request unlisted (7.508.00: a new +1
-  is written only while its request stands and is not being deleted, and a delete marks the request first); and their
-  raw copies are kept there (7.494.00, D1). It waits only on the owner's call (F3): 7.506.00's lineage must-fix is built in 7.512.00. Then any member will post and +1,
-  a viewer too, as on the deployment's boards, where every app user may: posting feedback is not editing the
-  workspace;
+**Filing in a workspace** (7.557.00, the owner's F3 (a) and viewers (a), 2026-12-10): every member posts and +1s, a
+viewer too, as on the deployment's boards, where every app user may (posting feedback is not editing the workspace; a
+board's settings, statuses and deletes stay its admins'), and so does a public page's admitted visitor. Each request
+and +1 is the workspace's own, records its poster (D4), and is archived there (7.494.00, D1); an erasure by email
+reaches it (7.491.00, 7.506.00, D5), no +1 outlives its request unlisted (7.508.00), and an `anyone` board's caps count
+in the workspace. The SPA offers New request and +1 there as on the deployment's boards. Not yet in a workspace:
+
 - Promote, which still reads only the deployment's requests and writes its participants: a request that names any
   workspace (default too) gets a 400 (`not_per_workspace_yet`);
 - a workspace's public chooser: one segment, `/board/{x}`, is always the deployment's board `x`.

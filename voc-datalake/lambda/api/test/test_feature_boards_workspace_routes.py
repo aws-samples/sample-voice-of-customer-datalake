@@ -25,11 +25,13 @@ from cross_workspace_worlds import (
     engagement_world,
 )
 
-from shared.feature_boards_access import NOT_FILED_IN_WORKSPACE_YET, NOT_IN_WORKSPACE_YET
+from shared.feature_boards_access import NOT_IN_WORKSPACE_YET
 from shared.feature_requests_store import support_id_for as _support_id_for
 
 #: A deployment admin (the ``admins`` group) who is only a viewer of A (cross_workspace_worlds.py seeds sub-vic).
 VIC_DEPLOYMENT_ADMIN = {'sub': 'sub-vic', 'cognito:username': 'vic', 'cognito:groups': '[admins, users]'}
+#: The same viewer of A as a plain app user, in no deployment group but ``users``.
+VIC_VIEWER = {**VIC_DEPLOYMENT_ADMIN, 'cognito:groups': 'users'}
 BOARD = {'name': 'Roadmap', 'template': 'blank'}
 A_IDS, B_IDS = _BOARD_IDS['A'], _BOARD_IDS['B']
 #: A workspace with the reserved slug default (well formed; seeded only where a test needs it).
@@ -64,21 +66,50 @@ def test_without_a_workspace_the_deployments_admins_are_the_board_admins_as_befo
     assert status == 201
 
 
-def test_a_new_request_or_support_is_refused_in_a_workspace_and_stores_nothing_the_deployments_as_before(world):
-    """They hold the person's address and name, which an erasure by email does not reach in a workspace before B4
-    (tenet D5): refused there once the board or request is found; the deployment's stored and enriched as before."""
-    request = {'board': A_IDS['board_ref'], 'title': 'Dark mode', 'description': 'Please'}
-    _, before = world.call('GET', '/feature-requests', ws=WS_A, query={'board': A_IDS['board_ref']})
-    status, body = world.call('POST', '/feature-requests', ws=WS_A, body=request, caller=ADA)
-    assert (status, body['error']) == (400, NOT_FILED_IN_WORKSPACE_YET)
-    status, body = world.call('POST', f"/feature-requests/{A_IDS['request_id']}/supports", ws=WS_A, body={}, caller=ADA)
-    assert (status, body['error']) == (400, NOT_FILED_IN_WORKSPACE_YET)
-    _, after = world.call('GET', '/feature-requests', ws=WS_A, query={'board': A_IDS['board_ref']})
-    assert after['requests'] == before['requests']
-    assert not world.doubles['enrich'].called
-    status, _ = world.call('POST', '/feature-requests', ws=None, body=request, caller=ADA)
-    assert status == 201
-    assert world.doubles['enrich'].called
+def _titles(world: World, ws: str | None) -> list[str]:
+    status, listed = world.call('GET', '/feature-requests', ws=ws, query={'board': A_IDS['board_ref']})
+    assert status == 200
+    return sorted(str(item['title']) for item in listed['requests'])
+
+
+def test_a_member_and_a_viewer_file_and_plus_one_in_a_workspace_stored_and_enriched_there(world, monkeypatch):
+    """7.557.00, the owner's F3 (a) and viewers (a): in A, its admin and its viewer (Vic, a plain app user there)
+    file a request and +1 one, as every app user does on the deployment's boards. Each is A's own: listed in A only,
+    archived in A (``archive_*`` given A's scope) and enriched naming A; the deployment's boards are untouched."""
+    from shared import feature_requests_routes as routes
+    from shared.ws_repo import WorkspaceScope
+
+    archive_request, archive_support = MagicMock(name='archive_request'), MagicMock(name='archive_support')
+    monkeypatch.setattr(routes, 'archive_request', archive_request)
+    monkeypatch.setattr(routes, 'archive_support', archive_support)
+    deployments = _titles(world, None)
+    for caller, title in ((ADA, 'Dark mode'), (VIC_VIEWER, 'Offline sync')):
+        body = {'board': A_IDS['board_ref'], 'title': title, 'description': 'Please'}
+        status, created = world.call('POST', '/feature-requests', ws=WS_A, body=body, caller=caller)
+        assert status == 201, created
+        assert archive_request.call_args.args[1] == WorkspaceScope(WS_A)
+        assert world.doubles['enrich'].call_args.args[1].get('workspace_id') == WS_A
+    status, supported = world.call('POST', f"/feature-requests/{A_IDS['request_id']}/supports", ws=WS_A, body={},
+                                   caller=VIC_VIEWER)
+    assert status == 201, supported
+    assert archive_support.call_args.args[1] == WorkspaceScope(WS_A)
+    assert {'Dark mode', 'Offline sync'} <= set(_titles(world, WS_A))
+    assert _titles(world, None) == deployments
+
+
+def test_a_viewer_edits_their_own_request_and_nothing_an_admin_does(world):
+    """A viewer posts as a member and edits their own request; a board's settings, a status or a delete stay its
+    admins' (the 403 of ``test_every_admin_write_in_a_workspace_takes_its_admin_never_the_deployments_group``)."""
+    body = {'board': A_IDS['board_ref'], 'title': 'Offline sync', 'description': 'Please'}
+    status, created = world.call('POST', '/feature-requests', ws=WS_A, body=body, caller=VIC_VIEWER)
+    assert status == 201, created
+    mine = created['request']['request_id']
+    status, edited = world.call('PUT', f'/feature-requests/{mine}', ws=WS_A, body={'title': 'Offline sync, please'},
+                                caller=VIC_VIEWER)
+    assert (status, edited['request']['title']) == (200, 'Offline sync, please')
+    status, _ = world.call('PUT', f'/feature-requests/{mine}/status', ws=WS_A, body={'status': 'done'},
+                           caller=VIC_VIEWER)
+    assert status == 403
 
 
 def test_a_workspaces_edits_archive_and_enrich_in_the_workspace(world, monkeypatch):

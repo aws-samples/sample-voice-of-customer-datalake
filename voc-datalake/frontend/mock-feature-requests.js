@@ -29,8 +29,7 @@ const BOARD_VIEWER = { email: 'sam.seller@example.com', name: 'Sam Seller', is_a
 const APP_USER_VIEWER = { email: 'e2e.user@example.com', name: 'E2E User', is_admin: false, pool: 'app' };
 
 const fail = (status, error) => [status, { success: false, error }];
-/** lambda/shared/feature_boards_access.py NOT_FILED_IN_WORKSPACE_YET and NOT_IN_WORKSPACE_YET, word for word, with their code. */
-const NOT_FILED_IN_WORKSPACE_YET = "New requests and +1s aren't available in a workspace yet.";
+/** lambda/shared/feature_boards_access.py NOT_IN_WORKSPACE_YET, word for word, with its code. */
 const NOT_IN_WORKSPACE_YET = "Promote isn't available in a workspace yet: it acts only on the deployment's "
   + "requests and participants.";
 const notInWorkspace = (error) => [400, { success: false, error, code: 'not_per_workspace_yet' }];
@@ -356,8 +355,8 @@ const SUB_ROUTES = {
 
 function collectionRoute(req, body, viewer, url) {
   if (req.method === 'GET') return listRequests(viewer, url.searchParams.get('board') ?? undefined);
-  // A new request in a workspace: the API's 400 (feature_boards_access.py refuse_filing_in_workspace says when).
-  if (req.method === 'POST') return namesWorkspace(req) ? notInWorkspace(NOT_FILED_IN_WORKSPACE_YET) : createRequest(body, viewer);
+  // A new request, in a workspace too (7.557.00, the owner's F3).
+  if (req.method === 'POST') return createRequest(body, viewer);
   return fail(405, 'Method not allowed');
 }
 
@@ -372,9 +371,6 @@ function promoteRefusal(req, sub, shared) {
 
 function entryRoute(req, entry, sub, rawSupportId, rest) {
   const { body, viewer, shared } = rest;
-  if (sub === 'supports' && rawSupportId === undefined && req.method === 'POST' && namesWorkspace(req)) {
-    return notInWorkspace(NOT_FILED_IN_WORKSPACE_YET);  // found, then refused, as the API (refuse_filing_in_workspace)
-  }
   if (sub === undefined) return requestRoute(req, entry, body, viewer);
   if (sub === 'supports' && rawSupportId !== undefined && (req.method === 'PUT' || req.method === 'DELETE')) {
     return changeSupport(entry, decodeURIComponent(rawSupportId), body, viewer, req.method);

@@ -281,7 +281,6 @@
     "archived": "Archivé",
     "paused": "En pause",
     "pausedNotice": "En pause : les nouvelles demandes et les votes sont fermés pour le moment.",
-    "filingNotInWorkspace": "Les nouvelles demandes et les votes ne sont pas encore disponibles dans un espace de travail.",
     "lifecycle": {
       "pause": "Mettre en pause",
       "resume": "Reprendre",

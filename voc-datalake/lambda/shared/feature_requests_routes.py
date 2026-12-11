@@ -41,7 +41,6 @@ from shared.feature_board_fields import description_required, field_values, fiel
 from shared.feature_boards_access import (
     FAILED_WORKSPACE,
     BoardScope,
-    refuse_filing_in_workspace,
     refuse_in_workspace,
     scope_for,
     scope_in,
@@ -90,11 +89,11 @@ BOARD_FIXED: Final = 'A request cannot be moved to another board'
 
 # jscpd:ignore-start — the same two functions as shared/feature_boards_routes.py's, kept in each route module: the
 # cross-workspace detector and api/test/test_route_admin_gates.py read one module (allowlisted for clones_struct too).
-def _scope(*, write: bool = False, public_read: bool = False) -> BoardScope:
+def _scope(*, write: bool = False, public_read: bool = False, public_write: bool = False) -> BoardScope:
     """The request's workspace resolved first (a non-member: the one 404; fresh for a write), then its scope."""
     event = app.current_event.raw_event
     context = request_workspace(event, FAILED_WORKSPACE, fresh=write, elevate=False)
-    return scope_in(event, context, public_read=public_read)
+    return scope_in(event, context, public_read=public_read, public_write=public_write)
 
 
 def _admin_scope() -> BoardScope:
@@ -233,12 +232,11 @@ def get_requests():
 @app.post('/feature-requests')
 @tracer.capture_method
 def post_request():
-    scope = _scope(write=True)
+    scope = _scope(write=True, public_write=True)  # a public board page's visitor may file
     viewer = scope.viewer
     body = json_object_body(app)
     board = scope.board(body.get('board'))
     _open(board)
-    refuse_filing_in_workspace(scope)
     text = request_text(body, partial=False, description_required=description_required(board))
     values = field_values(board, 'request', body)
     name = poster_name(body) or viewer.name
@@ -265,7 +263,7 @@ def get_request(request_id: str):
 @tracer.capture_method
 def put_request(request_id: str):
     """The reporter or an admin: title, description and (all of) the board's request fields."""
-    scope = _scope(write=True)
+    scope = _scope(write=True, public_write=True)  # a public board page's visitor may edit their own
     request, board = _scoped(scope, request_id)
     _own_or_admin(scope.viewer, request.get('reporter_email'))
     _not_paused(board)
@@ -315,10 +313,9 @@ def remove_request(request_id: str):
 @tracer.capture_method
 def post_support(request_id: str):
     """Any user of the board who does not support the request yet: a +1 with the board's support fields."""
-    scope = _scope(write=True)
+    scope = _scope(write=True, public_write=True)  # a public board page's visitor may +1
     _, board = _scoped(scope, request_id)
     _open(board)
-    refuse_filing_in_workspace(scope)
     _not_yet_supporting(scope, request_id, scope.viewer.email)
     body = json_object_body(app)
     fields = {**field_values(board, 'support', body), 'name': poster_name(body) or scope.viewer.name}
@@ -339,7 +336,7 @@ def post_support(request_id: str):
 @tracer.capture_method
 def put_support_route(request_id: str, support_id: str):
     """The support's owner or an admin; every field is replaced (the email and reporter flag stay)."""
-    scope = _scope(write=True)
+    scope = _scope(write=True, public_write=True)  # a public board page's visitor may edit their own
     _, board = _scoped(scope, request_id)
     current = get_support(scope.table, request_id, _support_id(support_id), workspace=scope.workspace)
     _own_or_admin(scope.viewer, current.get('email'))
@@ -357,7 +354,7 @@ def put_support_route(request_id: str, support_id: str):
 @app.delete('/feature-requests/<request_id>/supports/<support_id>')
 @tracer.capture_method
 def delete_support_route(request_id: str, support_id: str):
-    scope = _scope(write=True)
+    scope = _scope(write=True, public_write=True)  # a public board page's visitor may remove their own
     _, board = _scoped(scope, request_id)
     current = get_support(scope.table, request_id, _support_id(support_id), workspace=scope.workspace)
     _own_or_admin(scope.viewer, current.get('email'))

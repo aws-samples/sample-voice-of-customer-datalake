@@ -218,16 +218,15 @@ describe('the request detail', () => {
     }))
   })
 
-  it('in a workspace offers no New request and no +1, and says why (7.455.00: no erasure reaches them there yet)', async () => {
+  it('in a workspace offers New request and a +1, as on the deployment\'s boards (7.557.00, the owner\'s F3)', async () => {
     setCurrentWorkspace(ACME)
     try {
       const board = fakeBoard(APP_USER, [SSO], { fr_1: SSO_SUPPORTS.slice(0, 1) })
       renderBoard(board.api, '/feature-requests/sales-feature-requests/fr_1')
       const dialog = await screen.findByRole('dialog', { name: 'Single sign-on' })
-      expect(await within(dialog).findByText(/^New requests and votes aren't available in a workspace yet/)).toBeInTheDocument()
-      expect(within(dialog).queryByRole('button', { name: '+1 with my customer' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument()
-      expect(screen.getAllByTestId('board-filing-closed')).toHaveLength(2)
+      expect(await within(dialog).findByRole('button', { name: '+1 with my customer' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'New request' })).toBeInTheDocument()
+      expect(within(dialog).queryByText(/aren't available in a workspace yet/)).not.toBeInTheDocument()
     } finally {
       setCurrentWorkspace(null)
     }

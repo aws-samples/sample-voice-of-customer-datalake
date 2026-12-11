@@ -17,7 +17,8 @@
 //
 // A workspace's public board page (7.514.00, shared/feature_boards_access.py `_page_scope`) names its workspace by
 // `X-Board-Workspace: {slug}`, for a board-pool caller alone: an app-pool caller, one beside an X-Workspace-Id, or a
-// slug no workspace holds answers 404 "Board not found"; once it routes, every write is a 400 `not_per_workspace_yet`.
+// slug no workspace holds answers 404 "Board not found"; once it routes, its visitor files, +1s and edits their own
+// (7.557.00) and every other write is a 400 `not_on_public_board`.
 // The slug is an active mock workspace's (acme, juniper, while the switch is on: that workspace's boards, never seeded
 // by the read) or the fictional `northwind-labs`, whose one `anyone` board, Product ideas, holds one request
 // (mock-feature-requests.js). A workspace's boards share at `{frontend}/board/{workspace slug}/{board slug}`.
@@ -115,22 +116,43 @@ let place = '';
 /** The workspace slug of the place, for its share links ('' for the deployment's). */
 let placeSlug = '';
 
-/** The fictional public workspace's boards: one `anyone` board (shared/feature_boards_access.py reads only). */
+/** The fictional public workspace's boards: one `anyone` board. */
 const publicBoards = new Map([[PUBLIC_BOARD_ID, board(PUBLIC_BOARD_ID, 'product-ideas', 'Product ideas', 'beta',
   { mode: 'anyone', domains: [], emails: [] }, 'Ideas for the next release, from anyone who uses it.')]]);
 const PUBLIC_PLACE = `public:${PUBLIC_WORKSPACE_SLUG}`;
 boardsByPlace.set(PUBLIC_PLACE, publicBoards);
 
-const NOT_ON_PUBLIC_BOARD_YET = "Changes on a workspace's public board aren't available yet.";
+/** lambda/shared/feature_boards_access.py NOT_ON_PUBLIC_BOARD, word for word, with its code. */
+const NOT_ON_PUBLIC_BOARD = "This isn't available from a workspace's public board.";
+/**
+ * The visitor's writes a public board page may make (7.557.00, the owner's F3: the routes that opt in to
+ * `public_write`): a new request, the edit of one's own, a +1, and the edit and removal of one's own +1.
+ */
+const PAGE_WRITES = [
+  ['POST', /\/feature-requests$/], ['PUT', /\/feature-requests\/fr_[^/]+$/],
+  ['POST', /\/feature-requests\/fr_[^/]+\/supports$/],
+  ['PUT', /\/feature-requests\/fr_[^/]+\/supports\/[^/]+$/], ['DELETE', /\/feature-requests\/fr_[^/]+\/supports\/[^/]+$/],
+];
+
+function isPageWrite(req) {
+  const path = (req.url ?? '').split('?')[0];
+  return PAGE_WRITES.some(([method, pattern]) => req.method === method && pattern.test(path));
+}
+
+/** Promote refuses any workspace first, the public page's too (feature_boards_access.py `refuse_in_workspace`). */
+const PROMOTE_IN_WORKSPACE = "Promote isn't available in a workspace yet: it acts only on the deployment's "
+  + "requests and participants.";
+const isPromote = (req) => req.method === 'POST' && /\/promote$/.test((req.url ?? '').split('?')[0]);
 
 /** The place an `X-Board-Workspace` slug routes to (`_page_scope`'s order), or a thrown refusal. */
 function publicPlace(req, slug, viewer) {
+  if (isPromote(req)) refuse(400, PROMOTE_IN_WORKSPACE, 'not_per_workspace_yet');
   const memberHeader = req.headers['x-workspace-id'];
   if (viewer.pool === 'app' || (typeof memberHeader === 'string' && memberHeader.trim() !== '')) refuse(404, 'Board not found');
   const workspace = activeWorkspaceBySlug(slug);
   const key = workspace?.id ?? (slug === PUBLIC_WORKSPACE_SLUG ? PUBLIC_PLACE : undefined);
   if (key === undefined) refuse(404, 'Board not found');
-  if (req.method !== 'GET') refuse(400, NOT_ON_PUBLIC_BOARD_YET, 'not_per_workspace_yet');
+  if (req.method !== 'GET' && !isPageWrite(req)) refuse(400, NOT_ON_PUBLIC_BOARD, 'not_on_public_board');
   return { key, slug };
 }
 

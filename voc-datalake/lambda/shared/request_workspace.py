@@ -86,7 +86,7 @@ def _names_a_workspace(event: dict) -> bool:
 def names_a_workspace(event: Mapping[str, Any]) -> bool:
     """Whether ``X-Workspace-Id`` names a workspace (a non-blank value; a blank one is the deployment's, as none), as
     ``request_workspace`` reads it: for a refusal of what a workspace cannot do yet, unresolved
-    (shared/feature_boards_access.py ``refuse_in_workspace``, ``refuse_filing_in_workspace``'s routes)."""
+    (shared/feature_boards_access.py ``refuse_in_workspace``)."""
     return _names_a_workspace(dict(event))
 
 

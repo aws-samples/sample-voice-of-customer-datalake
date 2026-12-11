@@ -210416,6 +210416,75 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.557.00",
+      "aliases": [
+        "7.557.0"
+      ],
+      "title": "A workspace's feedback boards take writes, by the owner's F3 (a) and viewers (a) (2026-12-10).",
+      "source": {
+        "changelog": "7.557.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63622309b5533f09752f00738a32bedebbbc9b2f2a4d2f40104196dafe96387b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_member_and_a_viewer_file_and_plus_one_in_a_workspace_stored_and_enriched_there",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "edf4aad45f2c7aa229f5e932d5f6a9b9835de13abe44ecd235d897e206392489",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_write_reaches_no_other_workspace_and_no_board_its_audience_hides",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63622309b5533f09752f00738a32bedebbbc9b2f2a4d2f40104196dafe96387b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_the_visitors_five_writes_are_the_routes_that_opt_in_to_write",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63622309b5533f09752f00738a32bedebbbc9b2f2a4d2f40104196dafe96387b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/boards-public-workspace.spec.ts",
+          "title": "a workspace's public board (/board/<workspace>/<board>) > a board-session visitor reads the workspace board, with New request and +1; an unknown workspace is not found",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d9c24cb36e9d4fb428b8a00b101f3630059429914a5bee6c8a3982c5da8533bb",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

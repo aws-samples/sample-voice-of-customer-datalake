@@ -274,7 +274,6 @@
     "archived": "アーカイブ済み",
     "paused": "一時停止中",
     "pausedNotice": "一時停止中：新しいリクエストと投票は現在受け付けていません。",
-    "filingNotInWorkspace": "新しいリクエストと投票はまだワークスペースでは使えません。",
     "lifecycle": {
       "pause": "一時停止",
       "resume": "再開",

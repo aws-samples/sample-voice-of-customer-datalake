@@ -1638,13 +1638,6 @@ _APP_POOL = 'us-east-1_AppPool1'
 _ISSUER = f'https://cognito-idp.us-east-1.amazonaws.com/{_APP_POOL}'
 
 
-#: A new request or +1 inside a workspace (shared/feature_boards_access.py ``refuse_filing_in_workspace``): found there,
-#: then the 400; without the header the deployment's 201, as before.
-_FILING_REFUSED: dict[str, Any] = {
-    'ok_status': 400, 'status_without_a_workspace': 201, 'without_a_workspace': _AS_BEFORE,
-    'refusal': 'shared.feature_boards_access.NOT_FILED_IN_WORKSPACE_YET', 'refusal_code': 'not_per_workspace_yet'}
-
-
 def _seed_boards(requests: Any, scope: Any, ids: Mapping[str, str], mark: str) -> None:
     """One place's board (its name and request carry ``mark``), its empty board, its request by Rhea and her +1."""
     from shared import feature_boards_store as boards
@@ -2447,10 +2440,11 @@ CASES: dict[tuple[str, str], RouteCase] = {
         ids={side: {'board_ref': ids['board_ref']} for side, ids in _BOARD_IDS.items()},
         body={'board': '{board_ref}', 'title': 'Dark mode', 'description': 'Please'},
         literals={'Dark mode': 'a title the person typed', 'Please': 'a description the person typed'},
-        **_FILING_REFUSED),
-    # Found in the workspace, then refused (no +1 holds a person's address there before B4's erasure reaches it).
+        ok_status=201, without_a_workspace=_AS_BEFORE),
+    # 7.557.00 (the owner's F3 (a)): a member's new request and +1 are the workspace's own, as its other writes.
     ('feature_requests_routes.py', 'POST /feature-requests/<request_id>/supports'): RouteCase(
-        ids={side: {'request_id': ids['request_id']} for side, ids in _BOARD_IDS.items()}, body={}, **_FILING_REFUSED),
+        ids={side: {'request_id': ids['request_id']} for side, ids in _BOARD_IDS.items()}, body={}, ok_status=201,
+        without_a_workspace=_AS_BEFORE),
     # (admins: the deployment's admins without the header, as before: an admin's route, or another's entry.)
     **{('feature_requests_routes.py', route): RouteCase(
         ids={side: {name: ids[name] for name in names} for side, ids in _BOARD_IDS.items()}, body=body,

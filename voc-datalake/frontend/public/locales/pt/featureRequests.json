@@ -281,7 +281,6 @@
     "archived": "Arquivado",
     "paused": "Pausado",
     "pausedNotice": "Pausado: novas solicitações e votos estão fechados por enquanto.",
-    "filingNotInWorkspace": "Novas solicitações e votos ainda não estão disponíveis em um espaço de trabalho.",
     "lifecycle": {
       "pause": "Pausar",
       "resume": "Retomar",

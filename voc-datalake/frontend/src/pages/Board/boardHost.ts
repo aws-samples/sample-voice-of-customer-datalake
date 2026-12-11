@@ -192,8 +192,8 @@ function cachePartition(workspace?: string): BoardHost['session'] {
 
 /**
  * The host of the board session: the deployment's boards at `/board`, or (`workspace`) that workspace's public boards
- * at `/board/<workspace>`, every call naming it (`X-Board-Workspace`), its cache its own, and filing closed there
- * (the API answers every write 400 `not_per_workspace_yet` until the owner opens it).
+ * at `/board/<workspace>`, every call naming it (`X-Board-Workspace`) and its cache its own. Its visitors file, +1 and
+ * edit their own there as on the deployment's boards (7.557.00, the owner's F3).
  */
 export function boardHostFor(auth: BoardAuth, workspace?: string): BoardHost {
   const headers: Record<string, string> = workspace === undefined ? {} : { [BOARD_WORKSPACE_HEADER]: workspace }
@@ -211,6 +211,6 @@ export function boardHostFor(auth: BoardAuth, workspace?: string): BoardHost {
   if (workspace === undefined) return { api, basePath: BOARD_PATH, session: cachePartition() }
   return {
     api, basePath: `${BOARD_PATH}/${encodeURIComponent(workspace)}`, session: cachePartition(workspace),
-    boardsPath: BOARD_PATH, filingClosed: true,
+    boardsPath: BOARD_PATH,
   }
 }

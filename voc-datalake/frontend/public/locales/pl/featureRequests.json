@@ -288,7 +288,6 @@
     "archived": "Zarchiwizowana",
     "paused": "Wstrzymana",
     "pausedNotice": "Wstrzymana: nowe zgłoszenia i głosy są na razie zamknięte.",
-    "filingNotInWorkspace": "Nowe zgłoszenia i głosy nie są jeszcze dostępne w obszarze roboczym.",
     "lifecycle": {
       "pause": "Wstrzymaj",
       "resume": "Wznów",

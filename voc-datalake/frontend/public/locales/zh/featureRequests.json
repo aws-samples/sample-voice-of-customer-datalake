@@ -274,7 +274,6 @@
     "archived": "已归档",
     "paused": "已暂停",
     "pausedNotice": "已暂停：暂时不接受新的请求和投票。",
-    "filingNotInWorkspace": "工作区中暂不支持新的请求和投票。",
     "lifecycle": {
       "pause": "暂停",
       "resume": "继续",

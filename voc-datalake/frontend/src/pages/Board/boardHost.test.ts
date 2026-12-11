@@ -190,7 +190,7 @@ describe('boardHostFor', () => {
     const headers = fetchMock.mock.calls.map((call) => new Headers(call[1]?.headers))
     expect(headers.map((sent) => sent.get(BOARD_WORKSPACE_HEADER))).toStrictEqual(['northwind-labs', 'northwind-labs'])
     expect(headers.map((sent) => sent.get('Authorization'))).toStrictEqual(['board-id-token', 'board-id-token'])
-    expect(host).toMatchObject({ basePath: '/board/northwind-labs', session: 'board:northwind-labs', boardsPath: '/board', filingClosed: true })
+    expect(host).toStrictEqual({ api: host.api, basePath: '/board/northwind-labs', session: 'board:northwind-labs', boardsPath: '/board' })
   })
 
   it("names no workspace on the deployment's host, whose cache stays apart from every workspace's", async () => {
@@ -198,8 +198,7 @@ describe('boardHostFor', () => {
     const host = boardHostFor(fakeAuth())
     await host.api.listBoards()
     expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).has(BOARD_WORKSPACE_HEADER)).toBe(false)
-    expect(host).toMatchObject({ basePath: '/board', session: 'board' })
-    expect(host.filingClosed).toBeUndefined()
+    expect(host).toStrictEqual({ api: host.api, basePath: '/board', session: 'board' })
     expect(boardHostFor(fakeAuth(), 'acme').session).not.toBe(boardHostFor(fakeAuth(), 'northwind-labs').session)
   })
 })
