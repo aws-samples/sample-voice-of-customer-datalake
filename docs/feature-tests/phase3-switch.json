@@ -211129,6 +211129,23 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.559.00",
+      "aliases": [
+        "7.559.0"
+      ],
+      "title": "Tests only: train 47's seven REJECT rewrites.",
+      "source": {
+        "changelog": "7.559.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null,
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

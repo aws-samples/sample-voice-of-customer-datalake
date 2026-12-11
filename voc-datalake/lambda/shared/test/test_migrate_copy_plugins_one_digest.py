@@ -57,4 +57,5 @@ def test_the_apply_refuses_a_one_digest_record_by_the_steps_name_under_the_lock(
 
 def test_outside_the_delta_m2_reads_no_record_and_runs_as_before(script, copied):
     """M2 judges default's copy by its values alone (``_step_rows`` reads nothing outside the delta)."""
-    assert plugins._run(script, copied.store)['outcome'] == 'plugins_migrated'
+    report = plugins._run(script, copied.store)
+    assert (report['status'], report.get('outcome'), report.get('reason')) == ('ready', 'plugins_migrated', None)

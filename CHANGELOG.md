@@ -18,6 +18,58 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.559.00] - 2026-12-11
+
+Tests only: train 47's seven REJECT rewrites. Each test failed its verdict's
+`fails_on_break` check. It read `report['outcome']` or `report['reason']` before comparing anything, so any break of
+its rule ended in a KeyError, never at the test's own assertion. Each now reads the report first and compares one
+tuple, the keys a refusal or a success may lack read with `.get`, as each verdict names. No behaviour changes (beyond
+the version and its template hashes).
+
+### Tests
+
+Each rejected test id, in `voc-datalake/lambda/shared/test/`, beside its verdict (`docs/test-verdicts/`), is judged
+again at its new digest:
+
+- **7.408.00** `test_migrate_copy_projects.py::test_peoples_text_is_never_read_for_an_object`
+  (`7.408.00/pytest-dcdc88b11365.reject-1.md`): `(status, reason, outcome) == ('ready', None, 'copied')`.
+- **7.516.00** `test_migrate_copy_plugins_one_digest.py::test_outside_the_delta_m2_reads_no_record_and_runs_as_before`
+  (`7.516.00/pytest-d477c165616f.reject-1.md`): `(status, outcome, reason) == ('ready', 'plugins_migrated', None)`.
+- **7.410.00**, in `test_migrate_copy_review_links.py`:
+  - `test_a_link_of_a_project_the_deployment_deleted_refuses[True-a-deleted-status]`
+    (`7.410.00/pytest-ad1c91e2de3b.reject-1.md`): `reason` and `family` read with `.get`;
+  - `test_a_link_row_its_registry_does_not_describe_refuses[True-not-its-meta]`
+    (`7.410.00/pytest-43b2baf587ff.reject-1.md`): `reason` read with `.get`;
+  - `test_a_deleted_projects_link_on_its_own_page_is_refused[True]` (`7.410.00/pytest-aa976544da33.reject-1.md`):
+    `reason` read with `.get`.
+- **7.411.00**, in `test_migrate_copy_library.py`:
+  - `test_an_item_in_flight_refuses_the_step[True-uploading]` (`7.411.00/pytest-e11ab619ce19.reject-1.md`): `reason`
+    and `family` read with `.get`;
+  - `test_an_item_naming_another_object_refuses` (`7.411.00/pytest-4bf02fe4edf9.reject-1.md`): `reason` read with
+    `.get`.
+  - Both show the report on a failure, as their verdicts ask.
+- **Red first:** each verdict's recorded Break, replayed on these files, now fails at the test's own assertion (an
+  AssertionError, no KeyError), seven of seven; restored byte for byte. The four files pass (196).
+- **What the evaluators do:** the tests keep their names, so nothing is replaced or retired. Each of the seven ids above
+  is judged again at its new digest. Every other entry of these four files, the seven tests' other parametrized cases
+  included, only moved with the file.
+
+### Records
+
+- 7.559.00 is seeded, its kind proposed as no-behaviour (`docs/test-verdicts/7.559.00/decision.md`). Its `all`
+  `no-behaviour` exemption follows that review, since the gate takes one only on a no-behaviour item.
+
+### Tenet check
+
+- **Tenet 1 and D4:** no behaviour change. Seven rules are now shown failing at their own assertions, so each test
+  proves what it names.
+- **The other tenets:** untouched; tests only.
+- **What it is not:** the same test shape elsewhere in these files is left as it is, for later releases.
+
+### Upgrade notes
+
+- None: tests only.
+
 ## [7.558.00] - 2026-12-11
 
 **A project's delete removes its links to lists and people** (decided on 2026-12-10, item (3); TENETS.md

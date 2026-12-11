@@ -374,7 +374,8 @@ def test_peoples_text_is_never_read_for_an_object(script, deployment):
     """An attribute is judged by its name: a comment that starts like a bucket address is someone's words, copied."""
     deployment.projects.put_item(Item={'pk': f'DCOMMENTS#proj_1#{SERIES}', 'sk': 'THREAD#thr_3',
                                        'body': 's3://raw/where-is-this', 'website_url': 'https://example.com'})
-    assert _run(script, deployment.store)['outcome'] == 'copied'
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied')
 
 
 def test_a_dry_run_reads_the_registries_with_each_page(script, deployment):

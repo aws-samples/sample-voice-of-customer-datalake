@@ -205,7 +205,8 @@ def test_an_item_in_flight_refuses_the_step(script, deployment, changed, apply):
     deployment.projects.put_item(Item=row)
     before = rows_by_key(deployment.projects), _keys(deployment)
     report = _run(script, deployment.store, apply=apply)
-    assert (report['status'], report['reason'], report['family']) == ('refused', 'library_item_in_flight', 'library')
+    assert (report['status'], report.get('reason'), report.get('family')) == (
+        'refused', 'library_item_in_flight', 'library'), report
     assert (rows_by_key(deployment.projects), _keys(deployment)) == before
 
 
@@ -254,7 +255,7 @@ def test_an_item_naming_another_object_refuses(script, deployment):
     """Its copy's ``s3_key`` would name its own original's copy and lose the object it named."""
     deployment.projects.put_item(Item={**ITEM_ROW, 's3_key': 'library/lib_20250102090000_ffffffff/original'})
     report = _run(script, deployment.store)
-    assert (report['status'], report['reason']) == ('refused', 'library_object_elsewhere')
+    assert (report['status'], report.get('reason')) == ('refused', 'library_object_elsewhere'), report
 
 
 def test_an_item_without_an_object_key_is_copied_without_one(script, deployment):
