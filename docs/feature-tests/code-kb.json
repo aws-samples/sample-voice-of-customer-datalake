@@ -23,9 +23,21 @@
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval/121",
           "accepted_at": "67141373a",
-          "digest": "809a296735a635d3e5785f67c31368dab552809a17864575c34845cc9037f795",
+          "digest": "1b095e2aaeab79a039ad7fc6adb93ff033dd7deca2394590edfb5538691ba162",
           "verdict": "docs/test-verdicts/7.120.00/pytest-d8eb73c8ea18.md",
-          "rejections": []
+          "rejections": [],
+          "carried": {
+            "from": "67141373a",
+            "to": "3c76ecd00a58d28e519359cb7ca74d0417b2fc59",
+            "trains": [
+              "3c76ecd00a58d28e519359cb7ca74d0417b2fc59"
+            ],
+            "since": "2026-12-11T00:51:19Z",
+            "base": "67141373a",
+            "at": "2026-12-11T00:51:19Z",
+            "by": "feature-gate/carry",
+            "support": "m3-2-freeze"
+          }
         }
       ],
       "e2e": [],
@@ -51,9 +63,21 @@
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/123",
           "accepted_at": "e60e59184",
-          "digest": "173dbf8930fe942ce65dcf5d5effb1b49ae3de4389307ab941d566d0ef2b30b6",
+          "digest": "15154574dbf8b3a12d9942d8d2dbde815e4bf668d5be39bb557989e430e680bb",
           "verdict": "docs/test-verdicts/7.207.00/pytest-208874470227.md",
-          "rejections": []
+          "rejections": [],
+          "carried": {
+            "from": "e60e59184",
+            "to": "3c76ecd00a58d28e519359cb7ca74d0417b2fc59",
+            "trains": [
+              "3c76ecd00a58d28e519359cb7ca74d0417b2fc59"
+            ],
+            "since": "2026-12-11T00:51:19Z",
+            "base": "e60e59184",
+            "at": "2026-12-11T00:51:19Z",
+            "by": "feature-gate/carry",
+            "support": "m3-2-freeze"
+          }
         },
         {
           "runner": "pytest",
@@ -61,9 +85,21 @@
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/123",
           "accepted_at": "e60e59184",
-          "digest": "573f14e0fd3513f77863ccb9f89dae68033476c1df24fa63eb4611ea4367efa5",
+          "digest": "9a3a5e5273c4698372bad6d6bd683da52e51c21ef933f4c98d7d61ab852a9687",
           "verdict": "docs/test-verdicts/7.207.00/pytest-fdc3884ebe75.md",
-          "rejections": []
+          "rejections": [],
+          "carried": {
+            "from": "e60e59184",
+            "to": "3c76ecd00a58d28e519359cb7ca74d0417b2fc59",
+            "trains": [
+              "3c76ecd00a58d28e519359cb7ca74d0417b2fc59"
+            ],
+            "since": "2026-12-11T00:51:19Z",
+            "base": "e60e59184",
+            "at": "2026-12-11T00:51:19Z",
+            "by": "feature-gate/carry",
+            "support": "m3-2-freeze"
+          }
         },
         {
           "runner": "pytest",
@@ -71,9 +107,21 @@
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval2/1",
           "accepted_at": "6f7c469d0",
-          "digest": "c578b6fc4863209f62cdf5ac2a66ae4f13326ea3f0d16dc419fa84070f4e053d",
+          "digest": "bbbf4cba95e24515633019f6c4ca6688df1c0f97b53a742aea1ba076f3b71d0b",
           "verdict": "docs/test-verdicts/7.207.00/pytest-e34f288493e6.md",
-          "rejections": []
+          "rejections": [],
+          "carried": {
+            "from": "6f7c469d0",
+            "to": "3c76ecd00a58d28e519359cb7ca74d0417b2fc59",
+            "trains": [
+              "3c76ecd00a58d28e519359cb7ca74d0417b2fc59"
+            ],
+            "since": "2026-12-11T00:51:19Z",
+            "base": "6f7c469d0",
+            "at": "2026-12-11T00:51:19Z",
+            "by": "feature-gate/carry",
+            "support": "m3-2-freeze"
+          }
         },
         {
           "runner": "pytest",
@@ -98,9 +146,21 @@
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval2/1",
           "accepted_at": "6f7c469d0",
-          "digest": "579687422b4c333d70316dd7d21c2407c0ea5d328a2a3506698723c43c2c4773",
+          "digest": "c72a90590e01734f2fcf24a2cf6f8c3ca8c817467b8621aab44d8ccf7a490b98",
           "verdict": "docs/test-verdicts/7.207.00/pytest-23721dd479a1.md",
-          "rejections": []
+          "rejections": [],
+          "carried": {
+            "from": "6f7c469d0",
+            "to": "3c76ecd00a58d28e519359cb7ca74d0417b2fc59",
+            "trains": [
+              "3c76ecd00a58d28e519359cb7ca74d0417b2fc59"
+            ],
+            "since": "2026-12-11T00:51:19Z",
+            "base": "6f7c469d0",
+            "at": "2026-12-11T00:51:19Z",
+            "by": "feature-gate/carry",
+            "support": "m3-2-freeze"
+          }
         }
       ],
       "e2e": [],
