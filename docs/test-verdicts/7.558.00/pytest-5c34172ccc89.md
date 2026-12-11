@@ -1,12 +1,12 @@
 ---
 item: 7.558.00
 test: voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_link_route_racing_the_delete_answers_404_and_leaves_no_link
-digest: 8a109cfbdfaf3cb631b982ab2ef28e11e5b81156aa52f6a1daeb096856ecab4f
+digest: 0f7b808228c86cd639be391c06d92a1bb713ad0d021b725f87b2b4d6cc3430c3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: 36dd9f74d
+tree: cf4895b7ce939abe50d5cc610e1efd2a7e0a7352
 checks:
   tests_item: true
   real_path: true
@@ -39,41 +39,55 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 POST /participants/projects/{id} links without reading the project again after its puts. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -148,2 +148,1 @@
+@@ -150,8 +150,7 @@
+                             created_by=sub, workspace=None, reader=admin)
+     # Read again after the puts (7.558.00): a delete begun since the read above takes no link it did not read.
+     targets = [*(('LIST', list_id) for list_id in list_ids), *(('PERSON', person_id) for person_id in intake.person_ids)]
 -    if not link_while_live(table, project_id, targets, sub, stands=lambda: deployment_project_stands(project_id)):
 -        raise NotFoundError(PROJECT_NOT_FOUND)
 +    link_while_live(table, project_id, targets, sub, stands=lambda: True)
+     logger.info('Project participants linked', extra={'project_id': project_id, 'lists': len(list_ids),
+                                                       'people': len(intake.person_ids)})
+     # (the owner's privacy fix: the project's view names every linked person's email, a read of the deployment's
 ```
 
 ## Red
 
 ```
-______ test_a_link_route_racing_the_delete_answers_404_and_leaves_no_link ______
-<scratch>/voc-datalake/lambda/api/test/test_participant_links_race.py:55: in test_a_link_route_racing_the_delete_answers_404_and_leaves_no_link
-    assert status == PROJECT_NOT_FOUND
+collected 1 item
+voc-datalake/lambda/api/test/test_participant_links_race.py F            [100%]
+voc-datalake/lambda/api/test/test_participant_links_race.py:55: in test_a_link_route_racing_the_delete_answers_404_and_leaves_no_link
 E   assert 200 == 404
-FAILED <scratch>/voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_link_route_racing_the_delete_answers_404_and_leaves_no_link
-============================== 1 failed in 0.76s ===============================
+FAILED voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_link_route_racing_the_delete_answers_404_and_leaves_no_link
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `participants_ask_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_link_route_racing_the_delete_answers_404_and_leaves_no_link
-============================== 1 passed in 0.71s ===============================
-```
-
-```
-============================== 1 passed in 0.72s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_participant_links_race.py .            [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_participant_links_race.py .            [100%]
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participant_links_race.py .            [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -83,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_participant_links_race.py::te
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 49 (at 36dd9f74d) as 7.558.00, for its own evaluator, voc-eval2: 7.564.00 added a test to this file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
