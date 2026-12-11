@@ -1,12 +1,12 @@
 ---
 item: 7.207.00
 test: voc-datalake/lambda/engineering/codekb/test/test_reader.py::test_a_db_with_an_extra_trigger_is_refused
-digest: 573f14e0fd3513f77863ccb9f89dae68033476c1df24fa63eb4611ea4367efa5
+digest: 9a3a5e5273c4698372bad6d6bd683da52e51c21ef933f4c98d7d61ab852a9687
 verdict: ACCEPT
-evaluator: voc-eval/123
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: e60e59184
-tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ voc-datalake/lambda/engineering/codekb/test/test_reader.py F             [100%]
 voc-datalake/lambda/engineering/codekb/test/test_reader.py:38: in test_a_db_with_an_extra_trigger_is_refused
 E   Failed: DID NOT RAISE KbError
 FAILED voc-datalake/lambda/engineering/codekb/test/test_reader.py::test_a_db_with_an_extra_trigger_is_refused
-========================= 1 failed, 1 warning in 0.38s =========================
+========================= 1 failed, 1 warning in 0.34s =========================
 ```
 
 ## Green
@@ -77,13 +77,13 @@ voc-datalake/lambda/engineering/codekb/test/test_reader.py .             [100%]
 ```
 collected 1 item
 voc-datalake/lambda/engineering/codekb/test/test_reader.py .             [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/codekb/test/test_reader.py .             [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/engineering/codekb/test/test_reader.py .             [100%]
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark. Like the file's others it
   builds its KB with tree-sitter, so the gate's environment needs it (the Mac's install is asked).
 - **Re-recorded** by voc-eval/123 on the carry of voc-mp-e's 9f776afc6 as 7.217.01 (tree 862d772b, at e60e59184): the roadmap gate's digest rules changed (G5 takes a module imported from its package; G6 adds the files a test drives), which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.207.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.340.00
 test: voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel
-digest: 7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179
+digest: 5f84c3c8ccf186cb2eda521483a32e31a5c0cf01a9328689f3c66b248542d4a4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,47 +46,61 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The deployment's channel is read from the headers again, not from where the email was delivered. In the scratch tree:
+The deployment's channel is read from the headers again, not from where the email was delivered.
 
 ```diff
+diff --git a/voc-datalake/lambda/email_intake/intake.py b/voc-datalake/lambda/email_intake/intake.py
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -347,2 +347,1 @@
+@@ -345,8 +345,7 @@
+     summaries = _summaries(ctx, parsed.subject, content.attachments)
+     section = compose.attachments_section(content.attachments, summaries)
+     # (a workspace's email: its own address is its channel; the deployment's: the aliases it was delivered to, E3)
 -    delivered = (ctx.delivered_locals if ctx.delivered_locals is not None
 -                 else mime.recipient_aliases(parsed.message, ctx.inbox_domain))
 +    delivered = mime.recipient_aliases(parsed.message, ctx.inbox_domain)
+     aliases = [ctx.inbox_local] if ctx.routed is not None else [a for a in delivered if a not in ctx.workspace_locals]
+     channel, feedback_type = compose.channel_and_type(aliases, text_cleanup.subject_tags(parsed.subject))
+     attachments_key = _archive(ctx, key, prepared.item_id)
 ```
 
 ## Red
 
 ```
-__________ test_a_bccd_deployment_alias_names_the_deployments_channel __________
-<scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:85: in test_a_bccd_deployment_alias_names_the_deployments_channel
-    assert message['source_channel'] == 'bugs'
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py F         [100%]
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py:85: in test_a_bccd_deployment_alias_names_the_deployments_channel
 E   AssertionError: assert 'feedback' == 'bugs'
 E     
 E     - bugs
 E     + feedback
-FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel
-============================== 1 failed in 0.47s ===============================
+FAILED voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `intake.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel
-============================== 1 passed in 0.60s ===============================
-```
-
-```
-============================== 1 passed in 0.41s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
-============================== 1 passed in 0.43s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +110,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:
 - **not_tautology**: the expected owners, channels, outcomes and tuples are the test's literals or messages and objects read back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.340.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

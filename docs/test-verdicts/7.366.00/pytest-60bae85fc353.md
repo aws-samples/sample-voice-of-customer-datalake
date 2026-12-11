@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_the_report_counts_and_prints_no_value
-digest: 6dc9c534f42ef6024bc04ebc06df62e0da57cfca17f1049f967e357ba8ac6114
+digest: 4b1ce05c48fca399f977721872336de2d492b18f1c5283ed547a109afd74fdb4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,15 +52,15 @@ The enable's two counts are swapped.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -778,7 +778,7 @@
-             digests[plugin] = copier.keyed_digest(key, copier.canonical(values))
+@@ -1199,7 +1199,7 @@
+             counts[SETTINGS_CLEARED] = counts.get(SETTINGS_CLEARED, 0) + 1
          for plugin in on:
              outcome = store.enable_plugin(ws, plugin)
 -            counts['enabled' if outcome == MIGRATION_PLUGIN_ENABLED else 'enabled_already'] += 1
 +            counts['enabled_already' if outcome == MIGRATION_PLUGIN_ENABLED else 'enabled'] += 1
-         store.put_checkpoint({'pk': f'WS#{ws}', 'sk': PLUGINS_RECORD_SK, 'digests': digests, 'done': True,
-                               'release': m1.checkout_version(), 'at': now().isoformat()}, ())
+         store.put_checkpoint({**record, 'digests': digests, 'done': True, 'at': now().isoformat()}, ())
  
+     def stop(status: str, **more: Any) -> dict[str, Any]:
 ```
 
 ## Red
@@ -74,7 +74,7 @@ E
 E     At index 1 diff: {'copied': 3, 'already': 0, 'enabled': 0, 'enabled_already': 4} != {'copied': 3, 'already': 0, 'enabled': 4, 'enabled_already': 0}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_the_report_counts_and_prints_no_value
-========================= 1 failed, 1 warning in 1.30s =========================
+========================= 1 failed, 1 warning in 1.36s =========================
 ```
 
 ## Green
@@ -84,19 +84,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.31s =========================
+========================= 1 passed, 1 warning in 1.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.26s =========================
+========================= 1 passed, 1 warning in 1.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.29s =========================
+========================= 1 passed, 1 warning in 1.36s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -113,3 +113,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

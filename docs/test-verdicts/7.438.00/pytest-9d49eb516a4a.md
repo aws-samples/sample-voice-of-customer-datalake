@@ -1,12 +1,12 @@
 ---
 item: 7.438.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_changed_row_object_is_put_again_in_the_delta_and_left_in_m2
-digest: 3703d61d3ab91eda6f3f90bfbe2059df62f0de0b603a6dff9de9a00814feafbb
+digest: 75090134a72d52319c9689c35a60e5c11afc17f9c6c77c5005442c344c13039e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ The row object's copy never puts a changed copy again. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -299,1 +299,1 @@
+@@ -307,1 +307,1 @@
 -                                recopy=recopy)
 +                                recopy=False)
 ```
@@ -61,24 +61,24 @@ E
 E     - recopied
 E     + changed
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_changed_row_object_is_put_again_in_the_delta_and_left_in_m2
-============================== 1 failed in 1.04s ===============================
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_changed_row_object_is_put_again_in_the_delta_and_left_in_m2
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 1.05s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 1.31s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

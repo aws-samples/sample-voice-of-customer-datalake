@@ -1,12 +1,12 @@
 ---
 item: 7.471.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithoutTheSetting::test_is_the_deployment_s_alone_and_never_reads_a_workspace
-digest: ba42a19cc335a09748347b730c8c5cd496e4a512b31c31604cc2fcd1bc0fde6f
+digest: 3252378a5102e46d65e1954e6a217dbf3c9a89805d16f5228553daeb1192507b
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/lambda/agents/heartbeat/handler.py`, `(nothing)` became `is_cur
 
 ```diff
 diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lambda/agents/heartbeat/handler.py
-index 1cde3e818..6b5a214dc 100644
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -514,6 +514,7 @@ def _owner_left(agent: Mapping[str, Any], workspace: WorkspaceScope | None) -> s
+@@ -525,6 +525,7 @@
      workspace's current members (shared/request_workspace.py ``is_current_member``, strongly consistent); None for the
      deployment's agents, as before."""
      if workspace is None:
@@ -47,71 +46,42 @@ index 1cde3e818..6b5a214dc 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ TestATickWithoutTheSetting.test_is_the_deployment_s_alone_and_never_reads_a_workspace _
+collected 1 item
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py F  [100%]
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:134: in test_is_the_deployment_s_alone_and_never_reads_a_workspace
-    membership.assert_not_called()
 E   AssertionError: Expected 'is_current_member' to not have been called. Called 1 times.
 E   Calls: [call('ws_00000000000000000000000000', 'sub-owner')].
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"get_raw_categories_config:548","message":"Loaded 2 categories from settings","timestamp":"2026-12-09 12:00:00,376+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"process_agent:507","message":"Agent run started","timestamp":"2026-12-09 12:00:00,395+0000","service":"test-voc","agent_id":"ag_3425edc96c59","run_id":"ar_01a10b660dc022aac9b8","trigger":"new_reviews","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"run_heartbeat:594","message":"Agent heartbeat finished","timestamp":"2026-12-09 12:00:00,395+0000","service":"test-voc","evaluated":1,"started":1,"outcomes":{"started":1},"workspace_id":"UNATTRIBUTED"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:api.py:548 Loaded 2 categories from settings
-INFO     test-voc:handler.py:507 Agent run started
-INFO     test-voc:handler.py:594 Agent heartbeat finished
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithoutTheSetting::test_is_the_deployment_s_alone_and_never_reads_a_workspace
-============================== 1 failed in 0.49s ===============================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-
-============================== 1 passed in 0.45s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_is_the_deployment_s_alone_and_never_reads_a_workspace`: as its name says. Real path: the agents' heartbeat's own tick (agents/heartbeat/handler.py) over moto's tables, the membership read a stand-in where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 15:2x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.471.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

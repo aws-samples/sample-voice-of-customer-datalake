@@ -1,12 +1,12 @@
 ---
 item: 7.497.00
 test: voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_cancel_never_turns_a_listing_row_active_from_anything_but_deleting
-digest: 75dec93fa281f8b5ed5c73669ffe5d5a7eba47fa61db2a2d34dd7cc7a75ac842
+digest: 0946ae9ea1e7206d19848960e225a64766a1305b9bf0a8e1b5c9e096fc90a980
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,20 +56,20 @@ voc-datalake/lambda/api/test/test_workspaces_delete_belt.py:80: in test_a_cancel
                     ^^^^^^^^^^^^^
 E   KeyError: 'error'
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"request_delete:397","message":"Workspace delete requested","timestamp":"2026-12-09 12:00:00,555+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='259660007449872'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='259660007450208'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='259660007450544'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='259660007450880'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,557+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='259660007449872'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='259660007450544'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='259660007450880'>","cpu_ms":18.5,"wall_ms":18.5,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796817600557,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='259660007449872'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"cancel_delete:917","message":"Workspace delete cancelled; its counters need a rebuild","timestamp":"2026-12-09 12:00:00,576+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='259660007449872'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='259660007450208'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='259660007450544'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='259660007450880'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","counters_rebuild":"required: scripts/retention/rebuild_aggregates.py --workspace ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8 --apply"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,640+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='259660007449872'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='259660007450544'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='259660007450880'>","cpu_ms":80.9,"wall_ms":80.9,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
-{"_aws":{"Timestamp":1796817600641,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["service"]],"Metrics":[{"Name":"WorkspaceCountersRebuildRequired","Unit":"Count"}]}]},"service":"test-voc-api","WorkspaceCountersRebuildRequired":[1.0]}
+{"level":"INFO","location":"request_delete:404","message":"Workspace delete requested","timestamp":"2026-12-11 12:00:00,529+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273086704496864'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273086704497200'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273086704497536'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273086704497872'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,530+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273086704496864'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273086704497536'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273086704497872'>","cpu_ms":16.1,"wall_ms":16.2,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796990400531,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273086704496864'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"cancel_delete:924","message":"Workspace delete cancelled; its counters need a rebuild","timestamp":"2026-12-11 12:00:00,547+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273086704496864'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273086704497200'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273086704497536'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273086704497872'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","counters_rebuild":"required: scripts/retention/rebuild_aggregates.py --workspace ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8 --apply"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,593+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273086704496864'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273086704497536'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273086704497872'>","cpu_ms":60.2,"wall_ms":60.2,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+{"_aws":{"Timestamp":1796990400593,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["service"]],"Metrics":[{"Name":"WorkspaceCountersRebuildRequired","Unit":"Count"}]}]},"service":"test-voc-api","WorkspaceCountersRebuildRequired":[1.0]}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:workspace_deletes.py:397 Workspace delete requested
+INFO     test-voc-api:workspace_deletes.py:404 Workspace delete requested
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:workspace_deletes.py:917 Workspace delete cancelled; its counters need a rebuild
+INFO     test-voc-api:workspace_deletes.py:924 Workspace delete cancelled; its counters need a rebuild
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_cancel_never_turns_a_listing_row_active_from_anything_but_deleting
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
@@ -86,7 +86,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
@@ -99,7 +99,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
@@ -112,7 +112,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons
@@ -120,3 +120,4 @@ voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 `test_a_cancel_never_turns_a_listing_row_active_from_anything_but_deleting`: as its name says. Real path: the workspace delete's routes through the API's handler (shared/workspace_deletes.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

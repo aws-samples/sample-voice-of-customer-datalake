@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
-digest: 0527c2cd65d56b8f9c085aa997e7f521709f5833270d27cc6a3637be1953b53e
+digest: 5097ba3d14401cdfaaf943768212248f4ab01d4eb8039f51f4b222267c277529
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ A copy is put whether its key is taken or not (`put_new` puts with no condition)
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3047,7 +3047,8 @@
+@@ -4820,7 +4820,8 @@
  def put_new(table: Any, item: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
      """Put ``item`` only if its key is new (``keys[0]``, the table's partition attribute, absent there); False when it
      is taken (anything else raises)."""
@@ -75,8 +75,8 @@ E
 E     Omitting 2 identical items, use -vv to show
 E     Differing items:
 E     {'copied': 2} != {'copied': 0}
-E     {'already': 0} != {'already': 2}
 E     {'listed_already': 0} != {'listed_already': 2}
+E     {'already': 0} != {'already': 2}
 E     {'listed': 2} != {'listed': 0}
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
 ```
@@ -88,19 +88,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
 ========================= 1 passed, 1 warning in 0.89s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -117,3 +117,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now (put_new now hands its conditional put to `_put_if`, which M3's `replace_ours` shares, so the break is in put_new). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

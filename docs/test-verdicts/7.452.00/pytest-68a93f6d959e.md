@@ -1,12 +1,12 @@
 ---
 item: 7.452.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_migration_paused.py::test_the_erasure_takes_the_pauser_off_a_copy_s_migration_paused
-digest: 5623185692f8650db1c7a6a97af1785bdd1f988d407309a2ad90666ca1caae4b
+digest: 6501acd2d46278940bb12bd89861dde61a94d06b568173f7107ad501eb0f8f6c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -62,7 +62,7 @@ E     {'by': 'avery'} != {'by': 'Team member'}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_agent_migration_paused.py::test_the_erasure_takes_the_pauser_off_a_copy_s_migration_paused
-============================== 1 failed in 0.58s ===============================
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_migration_paused.py . [100%]
 
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -105,10 +105,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_migration_paused.py . [100%]
 
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
 
 `test_the_erasure_takes_the_pauser_off_a_copy_s_migration_paused`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Judged at the train, beside the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

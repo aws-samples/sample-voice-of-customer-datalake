@@ -1,12 +1,12 @@
 ---
 item: 7.352.00
 test: voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once
-digest: ce36f2ee8bc2759cac77119e7255bae6af54bb6f53a52278bebe29fdbef44828
+digest: 66b8b8699e2b33a9e171fabfad7611c17c5a5d59821b182aa906874b54cb801c
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ voc-datalake/lambda/shared/test/test_document_builder_workspace.py F     [100%]
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py:287: in test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once
 E   assert None is not None
 FAILED voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once
-========================= 1 failed, 1 warning in 0.85s =========================
+========================= 1 failed, 1 warning in 0.69s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `prototype_versions.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -85,3 +85,4 @@ voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 What it asserts: The form's ``FORM#{id}`` lookup row names the workspace (the public submit routes its pins there); a replayed save holds it as it is; a row naming another workspace is never overwritten (Unroutable). Run as registered, on the product code the break changes; its expected values are the test's own literals, not read back from that code. Red on this break, at its own assertion: a workspace version's pin form claims no public lookup row: the `hold_lookup(store.lookups, …)` call in `shared/prototype_versions.py` replaced by `pass`. (Lighter evaluation, plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests at the frozen sha, voc-eval3's 18:44, 19:08 and 19:21 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (voc-mp-g's 7.370.00 to 7.372.00 edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.352.00, for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.352.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

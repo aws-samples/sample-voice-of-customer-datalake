@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_each_item_row_and_its_objects_go_in_before_its_passages
-digest: 8a55a90e5e2401ef5727940c3a01c62a9d0c5cb2b1e71780925745dc4fde1130
+digest: ac504cb76894ab6e63dfe4995dbd953b94f7ea3c6da3b217b0ca5306d1f99adf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,19 +28,19 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_copy.py`, `_move_objects(store, ws, moves.get(name, ()), key, families[name], renew)` became `_move_objects(store, ws, moves.get(name, ()), key, families[name], renew)  # voc-eval3 break: after the registry rows`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: each family's objects moved after its registry rows.) In `voc-datalake/scripts/workspaces/migrate_copy.py`, `_move_objects(store, ws, moves.get(name, ()), key, families[name], renew)` became `_move_objects(store, ws, moves.get(name, ()), key, families[name], renew)  # voc-eval3 break: after the registry rows`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index af9384bfa..3affa6be4 100644
+index 81c410e7d..aa371dca3 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1943,8 +1943,8 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
+@@ -2858,8 +2858,8 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
      for name, rows in by_family.items():
          # The objects first (P2, P4: each reached by default's prefix sweep, rows or not), so every row put after, a
          # registered item row too, names a copy that is there.
 -        _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)
-         _register_before(store, ws, at, rows, families[name], registered, links, library)
+         _register_before(writes, ws, at, rows, families[name], registered, links, library)
 +        _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)  # voc-eval3 break: after the registry rows
          # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
          listed_in = copier.listing_table(table, name)
@@ -60,12 +60,12 @@ E
 E     At index 0 diff: 'row ITEM#lib_20250102090000_0a1b2c3d' != 'object library/lib_20250102090000_0a1b2c3d/original'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,659+0000","service":"test-shared","workspace_id":"ws_01M9ARCS4FT5F48Y9YMA91S4AW"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,604+0000","service":"test-shared","workspace_id":"ws_01M9JFJY2SQARTD42BTD3RE5VB"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_each_item_row_and_its_objects_go_in_before_its_passages
-============================== 1 failed in 1.05s ===============================
+============================== 1 failed in 0.94s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.93s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ## Reasons
@@ -116,3 +116,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 The passages met first, one a page: the item row is put with the first of them and its two objects before it, each object once in the run though the item's rows span four pages. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

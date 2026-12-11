@@ -1,12 +1,12 @@
 ---
 item: 7.209.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_an_ended_run_asked_at_approval_takes_the_ended_path
-digest: 101d0451a70089b034b4e689aa9a115254c6984a77b7085d1913a78852ee3658
+digest: 3d2e6ae908a23032a3cabf49f9236c1967c7cd32b6ae512f950ba32257e9c26c
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/tenets_end.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py:100: in test_an_ended_run_asked_at_approval_takes_the_ended_path
+___________ test_an_ended_run_asked_at_approval_takes_the_ended_path ___________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py:100: in test_an_ended_run_asked_at_approval_takes_the_ended_path
+    assert _draft(client, at_approval=True) == DRAFTED
 E   AssertionError: assert 'not_ended' == 'drafted'
 E     
 E     - drafted
 E     + not_ended
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_an_ended_run_asked_at_approval_takes_the_ended_path
-========================= 1 failed, 1 warning in 0.29s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_an_ended_run_asked_at_approval_takes_the_ended_path
+============================== 1 failed in 0.30s ===============================
 ```
 
 ## Green
 
-After `tenets_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_an_ended_run_asked_at_approval_takes_the_ended_path
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+============================== 1 passed in 0.27s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.27s ===============================
+```
 
 ## Reasons
 
@@ -93,6 +86,6 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval
 - **Fails on the break.** With the ended path skipped, it is not drafted (line 100).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/110 on voc-lead's carry of 7.174.00 as 7.209.00 (tree f249cff3, at 07e17749b): the same behaviour break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/110 on tree 0ef22bd8 (the shared run_waiting.mark_waiting helper, for jscpd, moved this test's digest; no assertion changed): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.209.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

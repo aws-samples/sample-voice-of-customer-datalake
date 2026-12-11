@@ -1,12 +1,12 @@
 ---
 item: 7.494.00
 test: voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py::test_a_workspaces_request_and_support_are_archived_under_its_own_prefix_by_its_own_profile
-digest: cfc669d661e26893d827e2e761188bb8298960e497fa926eed267714d7be8b06
+digest: 26339df022e420bf6cecd58c3f492de425e8a90ff74422dfc161e1107b8fb041
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 418943abe
-tree: f3ee30ba10b1e049c94ba42b1178cd2fe9b64d9b
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the copy is written with no scope, so a workspace's request and +1 land under th
 diff --git a/voc-datalake/lambda/shared/feature_requests_raw.py b/voc-datalake/lambda/shared/feature_requests_raw.py
 --- a/voc-datalake/lambda/shared/feature_requests_raw.py
 +++ b/voc-datalake/lambda/shared/feature_requests_raw.py
-@@ -59,7 +59,7 @@
+@@ -69,7 +69,7 @@
              FEATURE_REQUESTS_SOURCE, require_profile=True, scope=workspace):
          return None
      return app_json_copy(FEATURE_REQUESTS_SOURCE, _day(content.get('created_at')), archive_key_stem(item_id),
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py F [100%]
 voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py:45: in test_a_workspaces_request_and_support_are_archived_under_its_own_prefix_by_its_own_profile
 E   assert False
-E    +  where False = all(<generator object test_a_workspaces_request_and_support_are_archived_under_its_own_prefix_by_its_own_profile.<locals>.<genexpr> at 0xe8b9ae1f8e50>)
+E    +  where False = all(<generator object test_a_workspaces_request_and_support_are_archived_under_its_own_prefix_by_its_own_profile.<locals>.<genexpr> at 0xfbd8b97e5c60>)
 FAILED voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py::test_a_workspaces_request_and_support_are_archived_under_its_own_prefix_by_its_own_profile
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `feature_requests_raw.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,6 @@ voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 33 as 7.494.00 (at 418943abe, tree f3ee30ba), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.494.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.494.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

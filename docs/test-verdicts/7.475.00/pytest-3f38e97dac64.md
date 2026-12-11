@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_past_the_mark_defaults_whole_source_job_keeps_its_own_walk
-digest: 1c75c25c144f907f68ed0ea711b4d9b5947d2a44c980befc44c0f046e16a8549
+digest: d4500aa90713f1cad81956d8930d88cbea434a2e7ec2cee0a27fc0a2d75aaf8d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E   AssertionError: assert ('SOURCE#web_trustpilot_example_air', 'FEEDBACK#deplo
 E    +  where {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#tickets', 'FEEDBACK#other-source'), ('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SOURCE#web_trustpilot_example_air', 'FEEDBACK#theirs')} = _items({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...})
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_past_the_mark_defaults_whole_source_job_keeps_its_own_walk
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
@@ -74,7 +74,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
 
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -87,7 +87,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
 
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
@@ -108,3 +108,4 @@ voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [
 7.469.00's reverse reach runs a job naming the marked default as the deployment's scope for author, ``source_id`` and ``csv_row_id`` alone (``REVERSE_REACH_FIELDS``): a whole source keeps default's own walk, so the deployment's original of the source stays and the audit names no ``as_deployment_of`` (the flip would break both). Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helper's patch over a91965544 (voc-eval3's 18:4x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

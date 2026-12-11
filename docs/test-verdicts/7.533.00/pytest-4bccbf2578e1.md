@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_hold_is_recorded_on_m3s_freeze_row_only_while_its_holder_is_the_runs
-digest: 52f68bfeb2c8d96c1223ee61fc2ea65d3f80c8466ef352b0999b2cf396997109
+digest: c6f6cdf5cbbe45fc0a45cdb0df1fda98cb6e62f6a0b7a780c715dd7dbcced482
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `ConditionExpression='#
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -927,7 +927,7 @@
+@@ -929,7 +929,7 @@
      names = {f'#a{n}': name for n, name in enumerate(values)}
      return update_unless_condition_fails(
          workspaces, Key=dict(FREEZE_KEY), UpdateExpression='SET ' + ', '.join(f'{key} = :v{key[2:]}' for key in names),
@@ -47,63 +47,42 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ test_the_hold_is_recorded_on_m3s_freeze_row_only_while_its_holder_is_the_runs _
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_hold.py F                   [100%]
 voc-datalake/lambda/shared/test/test_migrate_hold.py:170: in test_the_hold_is_recorded_on_m3s_freeze_row_only_while_its_holder_is_the_runs
-    assert script.set_freeze_attributes(workspaces, 'migration-m3-other', {'hold_until': UNTIL}) is False
 E   AssertionError: assert True is False
-E    +  where True = <function set_freeze_attributes at 0xffedc3534300>(dynamodb.Table(name='voc-workspaces'), 'migration-m3-other', {'hold_until': '2026-12-07T22:30:00+00:00'})
-E    +    where <function set_freeze_attributes at 0xffedc3534300> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.set_freeze_attributes
-
+E    +  where True = <function set_freeze_attributes at 0xf7996fd894e0>(dynamodb.Table(name='voc-workspaces'), 'migration-m3-other', {'hold_until': '2026-12-07T22:30:00+00:00'})
+E    +    where <function set_freeze_attributes at 0xf7996fd894e0> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.set_freeze_attributes
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_hold_is_recorded_on_m3s_freeze_row_only_while_its_holder_is_the_runs
-========================= 2 failed, 26 passed in 0.81s =========================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
-
-============================== 1 passed in 0.54s ===============================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
-
-============================== 1 passed in 0.54s ===============================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
-
-============================== 1 passed in 0.56s ===============================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_the_hold_is_recorded_on_m3s_freeze_row_only_while_its_holder_is_the_runs`: as its name says. Real path: M3's hold and resume (scripts/workspaces/migrate_cutover.py, migrate_opening.py), the freeze row's hold reader (shared/migration_freeze.py) and voc-retention's take (jobs/retention/migration_hold.py) over moto's tables, or over the test's recording stores where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-e's 401f94716, voc-lead.md 04:0x), its breaks run again here on the freeze.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.533.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

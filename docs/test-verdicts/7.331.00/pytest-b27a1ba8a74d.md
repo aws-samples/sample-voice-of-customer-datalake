@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_spent_deployment_cap_never_holds_back_a_workspaces_email
-digest: fcc9a1f0072561dc6b60b27aa91b66c79f266d5be70d6318887d6bbed51d71ee
+digest: 9b06348aef1cdf04050f33ae908de5f43c6bca2ea008adaa3d8b0981a90fc9ae
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ The first target's deferral stops the other targets' decisions. In the scratch t
 ```diff
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -472,2 +472,3 @@
+@@ -473,2 +473,3 @@
 -            deferred = deferred or error
 -            deferring.append(target.state)
 +            deferred = deferred or error
@@ -70,7 +70,7 @@ E
 E     Right contains one more item: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_spent_deployment_cap_never_holds_back_a_workspaces_email
-============================== 1 failed in 0.40s ===============================
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
@@ -79,15 +79,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_spent_deployment_cap_never_holds_back_a_workspaces_email
-============================== 1 passed in 0.57s ===============================
-```
-
-```
 ============================== 1 passed in 0.41s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.38s ===============================
+```
+
+```
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -99,4 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 7408e547 at 0999139bb (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

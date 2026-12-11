@@ -1,12 +1,12 @@
 ---
 item: 7.428.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_an_agents_run_is_left_where_it_is
-digest: b7d61fe8f94ba126c13d4e3af1caf8df1017a0650bd75ff8014152303b67b688
+digest: 48c260e968869a376605b10f7963d447b47e07d020fa47311b78f13bfe515405
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `AGENTS_STEP: ('voc-agents
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 08cf8b99d..812ded9e7 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -978,7 +978,7 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
+@@ -1604,7 +1604,7 @@
      # REV# rows under default's prefix, their listing index's partition too; each partition registered first in
      # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
      # export read. An agent turned on is copied off (``migration_enabled`` kept for 3g3-r); its runs are agent_runs'.
@@ -45,10 +44,9 @@ index 08cf8b99d..812ded9e7 100644
      # journal under default's prefix; each journal registered first in default's ``WS#{d}#AGENT_REGISTRY``
      # (migration_copy.py ``_runs_listing``), which default's hard delete reads. A run still under way refuses the step.
 diff --git a/voc-datalake/scripts/workspaces/migration_agent_runs.py b/voc-datalake/scripts/workspaces/migration_agent_runs.py
-index 84e307a64..49705ffda 100644
 --- a/voc-datalake/scripts/workspaces/migration_agent_runs.py
 +++ b/voc-datalake/scripts/workspaces/migration_agent_runs.py
-@@ -85,6 +85,6 @@ def _run_row(item: dict[str, Any], pk: str, sk: str) -> dict[str, Any]:
+@@ -85,6 +85,6 @@
      status = item.get('status')
      if 'gsi1pk' in item or status in ACTIVE_RUN_STATUSES:
          raise _refused(ACTIVE_RUN)
@@ -60,62 +58,41 @@ index 84e307a64..49705ffda 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-____________________ test_an_agents_run_is_left_where_it_is ____________________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_agents.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py:130: in test_an_agents_run_is_left_where_it_is
-    assert (f'WS#{ws}#AGENT#{AGENT}', 'RUN#ar_0123456789abcd') not in _copies(deployment)
-E   AssertionError: assert ('WS#ws_01M9ARCT3R8G5MG30YV5H9H81G#AGENT#ag_0123456789ab', 'RUN#ar_0123456789abcd') not in {('WS#ws_01M9ARCT3R8G5MG30YV5H9H81G#AGENT#ag_0123456789ab', 'LOG#2026-12-01T09:00:00.000000+00:00#0a1b2c3d'): {'pk': '...RCT3R8G5MG30YV5H9H81G#AGENT#ag_0123456789ac', 'sk': 'META', 'agent_id': 'ag_0123456789ac', 'name': 'Triage', ...}, ...}
-E    +  where {('WS#ws_01M9ARCT3R8G5MG30YV5H9H81G#AGENT#ag_0123456789ab', 'LOG#2026-12-01T09:00:00.000000+00:00#0a1b2c3d'): {'pk': '...RCT3R8G5MG30YV5H9H81G#AGENT#ag_0123456789ac', 'sk': 'META', 'agent_id': 'ag_0123456789ac', 'name': 'Triage', ...}, ...} = _copies(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xffd9abcf37f0>, meta=<function store_fo...rkspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={'voc-agents': dynamodb.Table(name='voc-agents')}))
-
+E   AssertionError: assert ('WS#ws_01M9JFJY5A42KS25HXK472B23G#AGENT#ag_0123456789ab', 'RUN#ar_0123456789abcd') not in {('WS#ws_01M9JFJY5A42KS25HXK472B23G#AGENT#ag_0123456789ab', 'LOG#2026-12-01T09:00:00.000000+00:00#0a1b2c3d'): {'pk': '...FJY5A42KS25HXK472B23G#AGENT#ag_0123456789ac', 'sk': 'META', 'agent_id': 'ag_0123456789ac', 'name': 'Triage', ...}, ...}
+E    +  where {('WS#ws_01M9JFJY5A42KS25HXK472B23G#AGENT#ag_0123456789ab', 'LOG#2026-12-01T09:00:00.000000+00:00#0a1b2c3d'): {'pk': '...FJY5A42KS25HXK472B23G#AGENT#ag_0123456789ac', 'sk': 'META', 'agent_id': 'ag_0123456789ac', 'name': 'Triage', ...}, ...} = _copies(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfc38eea84720>, meta=<function store_fo...rkspaces'), ag
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_an_agents_run_is_left_where_it_is
-========================= 3 failed, 25 passed in 7.08s =========================
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_copy.py` and `migration_agent_runs.py` were copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-
-============================== 1 passed in 0.77s ===============================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-
-============================== 1 passed in 0.75s ===============================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-
-============================== 1 passed in 0.75s ===============================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 An agent's runs are another family (agent_runs, a blocker until 3g3-r): its partition's ``RUN#`` row is never copied, though the agent's ``META`` and history are. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.428.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.496.00
 test: voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py::test_in_the_double_fault_the_deployments_erasure_fails_naming_both_rows
-digest: 5f2484ed9806851a8522e4eadba55cda49a039300a81033f9028f9317693aba2
+digest: be1a269abde99c8726948bb18a1cb62ef0aa84ef3f25ae92939850e4a3a4e310
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -57,15 +57,15 @@ voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py:34:
     assert 'GuardAndMarkFaulty' in error
 E   assert 'GuardAndMarkFaulty' in "Run failed (FaultyGuard): the default slug's guard (SLUG#default / META in voc-workspaces) names no workspace while t...id to default's id (M2's create-default run record, MIGRATION#runs), leaving any mark as it is, then run the job again"
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,267+0000","service":"test-voc","workspace_id":"ws_01M9DASFR8JJF5ZQBHJQ7NB4H9"}
-{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,356+0000","service":"test-voc","mode":"erase","error_type":"FaultyGuard","workspace_id":"DEPLOYMENT"}
-{"_aws": {"Timestamp": 1796817600356, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "FaultyGuard", "RetentionRunFailed": 1}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,284+0000","service":"test-voc","workspace_id":"ws_01M9JFJXRS6HFDBP70CMR4RM4X"}
+{"level":"ERROR","location":"_run:1560","message":"Retention run failed","timestamp":"2026-12-11 12:00:00,371+0000","service":"test-voc","mode":"erase","error_type":"FaultyGuard","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796990400371, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "FaultyGuard", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-ERROR    test-voc:handler.py:1514 Retention run failed
+ERROR    test-voc:handler.py:1560 Retention run failed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py::test_in_the_double_fault_the_deployments_erasure_fails_naming_both_rows
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py . [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py . [100%]
 
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -108,10 +108,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py . [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
 
 `test_in_the_double_fault_the_deployments_erasure_fails_naming_both_rows`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

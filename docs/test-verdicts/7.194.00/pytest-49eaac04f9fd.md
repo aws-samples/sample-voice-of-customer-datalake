@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/shared/test/test_product_extract.py::test_a_workspace_job_reads_its_own_workspaces_sources_only
-digest: 6e293234181f54cb213239722bb796639a8b05df3a20c1341222e75b37dd2fba
+digest: 1f65f2f332deac89d0e7e795e418bc625039147b4e42848fb9d337940456beae
 verdict: ACCEPT
-evaluator: voc-eval/30
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: 26ea026fdfb67be834328a5633154dc10c6a2259
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,40 +52,33 @@ diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract.py F                [100%]
-voc-datalake/lambda/shared/test/test_product_extract.py:99: in test_a_workspace_job_reads_its_own_workspaces_sources_only
+__________ test_a_workspace_job_reads_its_own_workspaces_sources_only __________
+<scratch>/voc-datalake/lambda/shared/test/test_product_extract.py:99: in test_a_workspace_job_reads_its_own_workspaces_sources_only
+    assert [row['pk'] for row in read.call_args.args[0]] == []
 E   AssertionError: assert ['PROJECT#p1'] == []
 E     
 E     Left contains one more item: 'PROJECT#p1'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_product_extract.py::test_a_workspace_job_reads_its_own_workspaces_sources_only
-========================= 1 failed, 1 warning in 0.66s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_product_extract.py::test_a_workspace_job_reads_its_own_workspaces_sources_only
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-After `product_extract.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 1.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_product_extract.py::test_a_workspace_job_reads_its_own_workspaces_sources_only
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+============================== 1 passed in 0.57s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.04s ===============================
+```
 
 ## Reasons
 
@@ -95,4 +88,5 @@ voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
   code under test computed.
 - **Stable.** Green 3/3 after the restore (and its five files, 87 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/30 after the author reshaped this test (the pytest.raises block became a try/except, then the read check, then the refusal text), so its digest moved: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.194.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_lock_another_run_holds_live_is_refused
-digest: 7f92717ba49b2fe2806d9f71b8130424689196c02977ae96f360f25abc25e00a
+digest: 82c888550a8fa2ab7125f2a1953f0ff819d2b91d0b4f3d1365cc240d9dced787
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,76 +34,54 @@ In `voc-datalake/scripts/workspaces/migrate_mark.py`, `'ConditionExpression': ('
 diff --git a/voc-datalake/scripts/workspaces/migrate_mark.py b/voc-datalake/scripts/workspaces/migrate_mark.py
 --- a/voc-datalake/scripts/workspaces/migrate_mark.py
 +++ b/voc-datalake/scripts/workspaces/migrate_mark.py
-@@ -101,7 +101,7 @@
-                             'ExpressionAttributeNames': {'#holder': 'holder'},
-                             'ExpressionAttributeValues': {':freeze_holder': freeze_holder}}},
-         {'ConditionCheck': {'TableName': aggregates_table, 'Key': dict(MIGRATION_LOCK_KEY),
--                            'ConditionExpression': ('#job = :holder AND attribute_not_exists(#released) '
-+                            'ConditionExpression': ('(#job = :holder OR #job <> :holder) AND attribute_not_exists(#released) '
-                                                     'AND #locked >= :stale'),
-                             'ExpressionAttributeNames': {'#job': 'job_id', '#released': 'released_at',
-                                                          '#locked': 'locked_at'},
+@@ -130,7 +130,7 @@
+     released, renewed within ``STALE_AFTER`` (the boundary as shared/migration_lock.py ``holder`` reads it). The
+     mark's and the opening's close's (scripts/workspaces/migrate_close.py) one spelling."""
+     return {'ConditionCheck': {'TableName': aggregates_table, 'Key': dict(MIGRATION_LOCK_KEY),
+-                               'ConditionExpression': ('#job = :holder AND attribute_not_exists(#released) '
++                               'ConditionExpression': ('(#job = :holder OR #job <> :holder) AND attribute_not_exists(#released) '
+                                                        'AND #locked >= :stale'),
+                                'ExpressionAttributeNames': {'#job': 'job_id', '#released': 'released_at',
+                                                             '#locked': 'locked_at'},
 ```
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-________________ test_a_lock_another_run_holds_live_is_refused _________________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_mark_writer.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py:84: in test_a_lock_another_run_holds_live_is_refused
-    assert _write(writer, aws) == 'lock_lost'   # this run's freeze, another's live hold
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert None == 'lock_lost'
-E    +  where None = _write(<module 'migrate_mark' from '<scratch>/voc-datalake/scripts/workspaces/migrate_mark.py'>, {'workspaces': dynamodb.Table(name='voc-workspaces'), 'aggregates': dynamodb.Table(name='voc-aggregates'), 'default': 'ws_01M9DASG9ER0WZ30M9KC5MAY6C'})
-
+E    +  where None = _write(<module 'migrate_mark' from '<scratch>/voc-datalake/scripts/workspaces/migrate_mark.py'>, {'workspaces': dynamodb.Table(name='voc-workspaces'), 'aggregates': dynamodb.Table(name='voc-aggregates'), 'default': 'ws_01M9JFJY27PTTGSC2K5QVXCVQR'})
 FAILED voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_lock_another_run_holds_live_is_refused
-========================= 1 failed, 43 passed in 1.73s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_mark.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.59s ===============================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.58s ===============================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_a_lock_another_run_holds_live_is_refused`: as its name says. Real path: the mark's one transaction (scripts/workspaces/migrate_mark.py ``mark_items``, ``write_mark``) on moto's voc-workspaces and voc-aggregates; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.476.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

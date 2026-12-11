@@ -1,12 +1,12 @@
 ---
 item: 7.171.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-digest: b70061d20b427fefbd4da5d8fcd741c55c8ef73f2aa1d53c6d156eb6713d2499
+digest: 82cb0353f9cbfdf5d0ce7165059711f8a34fee5847301feca829960c407fa1d9
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A legacy setup whose label matches the person's name is listed under a wrong rou
 diff --git a/voc-datalake/lambda/jobs/retention/board_ballots.py b/voc-datalake/lambda/jobs/retention/board_ballots.py
 --- a/voc-datalake/lambda/jobs/retention/board_ballots.py
 +++ b/voc-datalake/lambda/jobs/retention/board_ballots.py
-@@ -301,7 +301,7 @@
+@@ -304,7 +304,7 @@
              elif _label(item.get('updated_by')) in self._labels:
                  # Saved before its editor's sub was kept: a name only, which cannot be tied to the person. Never
                  # rewritten; listed for an admin to clear if it is them.
@@ -49,63 +49,41 @@ diff --git a/voc-datalake/lambda/jobs/retention/board_ballots.py b/voc-datalake/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ TestWhoTheAddressNames.test_a_namesake_s_legacy_label_is_left_and_listed_for_review _
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_board_ballots.py F          [100%]
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py:558: in test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-    assert row['files_needing_review']['keys'] == [f'ws/{WS}/prioritization/config']
 E   AssertionError: assert ['prioritization/config-x'] == ['ws/ws_01JC3...ation/config']
 E     
 E     At index 0 diff: 'prioritization/config-x' != 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prioritization/config'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-============================== 1 failed in 0.58s ===============================
+========================= 1 failed, 1 warning in 0.96s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `board_ballots.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-
-============================== 1 passed in 0.52s ===============================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-
-============================== 1 passed in 0.54s ===============================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-
-============================== 1 passed in 0.53s ===============================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -126,3 +104,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.171.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

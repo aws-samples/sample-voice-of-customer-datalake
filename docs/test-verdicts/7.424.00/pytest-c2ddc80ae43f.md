@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_takes_every_engineering_row_of_the_workspace
-digest: 0d78f4e6227913b75311a78eb28007a0614e82a99798c41fa0084c78e00078c8
+digest: 862c6d477f339464815e8176730d63b53a6c593cef1816f61fbde4708998d334
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: ec9a1890a
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/jobs/workspace_delete/sweeps.py`, `deleted = _remove(_en
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1115,7 +1115,7 @@
+@@ -1168,7 +1168,7 @@
      stages = {row.get(_STAGE) for row in batch.rows}
      if stages == {_ROWS}:
          keys = [_own_engineering_key(ctx, row) for row in batch.rows]
@@ -58,7 +58,7 @@ E     Differing items:
 E     {'status': 'failed'} != {'status': 'completed'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_takes_every_engineering_row_of_the_workspace
-========================= 1 failed, 1 warning in 3.98s =========================
+========================= 1 failed, 1 warning in 4.08s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.67s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.73s =========================
+========================= 1 passed, 1 warning in 2.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
 ========================= 1 passed, 1 warning in 2.67s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
+========================= 1 passed, 1 warning in 3.03s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,6 @@ With the scope set, the workspace's hard delete takes every engineering row of t
 - **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.424.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 36 (at ec9a1890a) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.424.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.424.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

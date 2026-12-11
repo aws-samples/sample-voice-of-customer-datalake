@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/api/test/test_csv_dataset_links.py::test_a_250_row_upload_with_no_change_sends_3_link_messages
-digest: 2b4aa83af882dfcd8e3c5048821808f58ef6e77bc2296edd1509b75590c6ca91
+digest: e4d4b6c1a55577585731e4cf5b063f823cfb6fc484fa8ec66b21abf20089b265
 verdict: ACCEPT
-evaluator: voc-eval/90
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: b60246511
-tree: c34a0d85a76c501f7a98c7bf80b856c53b4ae8ac
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The batch size is 101, not 100.
 diff --git a/voc-datalake/lambda/shared/ingest_schemas.py b/voc-datalake/lambda/shared/ingest_schemas.py
 --- a/voc-datalake/lambda/shared/ingest_schemas.py
 +++ b/voc-datalake/lambda/shared/ingest_schemas.py
-@@ -552,7 +552,7 @@
+@@ -565,7 +565,7 @@
  
  #: The most ids one ``csv_links`` message carries (7.183.00, shared/csv_links.py): 100 ids of at most
  #: ``MAX_ID_LENGTH`` characters stay far under SQS's 256 KiB message limit.
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/ingest_schemas.py b/voc-datalake/lambda/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_csv_dataset_links.py F                 [100%]
-voc-datalake/lambda/api/test/test_csv_dataset_links.py:50: in test_a_250_row_upload_with_no_change_sends_3_link_messages
+__________ test_a_250_row_upload_with_no_change_sends_3_link_messages __________
+<scratch>/voc-datalake/lambda/api/test/test_csv_dataset_links.py:50: in test_a_250_row_upload_with_no_change_sends_3_link_messages
+    assert [len(batch['ids']) for batch in links] == [100, 100, 50]
 E   assert [101, 101, 48] == [100, 100, 50]
 E     
 E     At index 0 diff: 101 != 100
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_csv_dataset_links.py::test_a_250_row_upload_with_no_change_sends_3_link_messages
-========================= 1 failed, 1 warning in 0.93s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_csv_dataset_links.py::test_a_250_row_upload_with_no_change_sends_3_link_messages
+============================== 1 failed in 1.52s ===============================
 ```
 
 ## Green
 
-After `ingest_schemas.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_csv_dataset_links.py .                 [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_csv_dataset_links.py .                 [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_csv_dataset_links.py::test_a_250_row_upload_with_no_change_sends_3_link_messages
+============================== 1 passed in 1.31s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_csv_dataset_links.py .                 [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+============================== 1 passed in 1.24s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.04s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/api/test/test_csv_dataset_links.py .                 [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.183.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

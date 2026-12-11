@@ -1,12 +1,12 @@
 ---
 item: 7.241.00
 test: voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_an_admin_action_by_a_member_platform_admin_writes_one_row[viewer]
-digest: 9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046
+digest: fbe98e23c97933664497954cadafebf20bb29a0b58122cd26313859b549389ab
 verdict: ACCEPT
-evaluator: voc-eval/149
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: acd4c5135
-tree: 3f04835e71f07cef9c103276f687ca5c643d6433
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A member's workspace-level elevation (admin, edit) is used with no audit row.
 diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/shared/workspace.py
 --- a/voc-datalake/lambda/shared/workspace.py
 +++ b/voc-datalake/lambda/shared/workspace.py
-@@ -284,7 +284,6 @@
+@@ -302,7 +302,6 @@
          return True
      if context.record_elevation is None:
          return False
@@ -49,40 +49,33 @@ diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/share
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_elevation.py F            [100%]
-voc-datalake/lambda/shared/test/test_workspace_elevation.py:127: in test_an_admin_action_by_a_member_platform_admin_writes_one_row
+____ test_an_admin_action_by_a_member_platform_admin_writes_one_row[viewer] ____
+<scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py:127: in test_an_admin_action_by_a_member_platform_admin_writes_one_row
+    assert [(row['kind'], row['actor']) for row in _rows(member_table)] == [('platform_admin_entry', 'sub-pat')]
 E   AssertionError: assert [] == [('platform_a...', 'sub-pat')]
 E     
 E     Right contains one more item: ('platform_admin_entry', 'sub-pat')
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_an_admin_action_by_a_member_platform_admin_writes_one_row[viewer]
-========================= 1 failed, 1 warning in 0.58s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_an_admin_action_by_a_member_platform_admin_writes_one_row[viewer]
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
 
-After `workspace.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_elevation.py .            [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_elevation.py .            [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_an_admin_action_by_a_member_platform_admin_writes_one_row[viewer]
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_elevation.py .            [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+============================== 1 passed in 0.54s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.59s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,5 @@ voc-datalake/lambda/shared/test/test_workspace_elevation.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/149 on voc-lead's carry of voc-mp-d's 4ef123313 + d5ca79243 as 7.241.00 (tree 3f04835e, at acd4c5135), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.241.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

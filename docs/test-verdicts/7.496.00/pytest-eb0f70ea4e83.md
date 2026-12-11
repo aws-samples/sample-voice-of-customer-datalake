@@ -1,12 +1,12 @@
 ---
 item: 7.496.00
 test: voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py::test_in_the_double_fault_a_workspaces_erasure_by_email_still_runs
-digest: 5f2484ed9806851a8522e4eadba55cda49a039300a81033f9028f9317693aba2
+digest: be1a269abde99c8726948bb18a1cb62ef0aa84ef3f25ae92939850e4a3a4e310
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,20 +59,33 @@ E
 E     - completed
 E     + failed
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,290+0000","service":"test-voc","workspace_id":"ws_01M9DASFRZH3P9CGAXQRB113KB"}
-{"level":"ERROR","location":"_run:1516","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,381+0000","service":"test-voc","mode":"erase","error_type":"GuardAndMarkFaulty","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws": {"Timestamp": 1796817600382, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "GuardAndMarkFaulty", "RetentionRunFailed": 1}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,271+0000","service":"test-voc","workspace_id":"ws_01M9JFJXRB5ZT8042ZFB00Y9CE"}
+{"level":"ERROR","location":"_run:1562","message":"Retention run failed","timestamp":"2026-12-11 12:00:00,346+0000","service":"test-voc","mode":"erase","error_type":"GuardAndMarkFaulty","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws": {"Timestamp": 1796990400347, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "GuardAndMarkFaulty", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-ERROR    test-voc:handler.py:1516 Retention run failed
+ERROR    test-voc:handler.py:1562 Retention run failed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py::test_in_the_double_fault_a_workspaces_erasure_by_email_still_runs
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
 Three runs after restoring (`cmp` equal), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py . [100%]
+
+============================== 1 passed in 0.51s ===============================
+```
 
 ```
 ============================= test session starts ==============================
@@ -100,20 +113,8 @@ voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py . [
 ============================== 1 passed in 0.48s ===============================
 ```
 
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py . [100%]
-
-============================== 1 passed in 0.47s ===============================
-```
-
 ## Reasons
 
 `test_in_the_double_fault_a_workspaces_erasure_by_email_still_runs`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

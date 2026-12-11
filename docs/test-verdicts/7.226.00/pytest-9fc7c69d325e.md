@@ -1,12 +1,12 @@
 ---
 item: 7.226.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_mark_is_counted_once_per_refused_citation
-digest: 80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac
+digest: 1ba8398dad00679abafa5687132fa797c5563f8e99b35d3862abbc9145dba719
 verdict: ACCEPT
-evaluator: voc-eval/134
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 3cf53836f
-tree: a36ab34ec3aa049256524524330353173eae0cd2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A citation given twice and refused is counted twice.
 diff --git a/voc-datalake/lambda/engineering/knowledge/notes.py b/voc-datalake/lambda/engineering/knowledge/notes.py
 --- a/voc-datalake/lambda/engineering/knowledge/notes.py
 +++ b/voc-datalake/lambda/engineering/knowledge/notes.py
-@@ -193,7 +193,7 @@
+@@ -198,7 +198,7 @@
              continue
          removed += len(data['citations']) - len(kept)
          # (each distinct citation the rules refused, never one the MAX_CITATIONS cap left out: that is not a refusal)
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 3 != 2
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_mark_is_counted_once_per_refused_citation
-========================= 1 failed, 1 warning in 0.18s =========================
+========================= 1 failed, 1 warning in 0.21s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `notes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.18s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.18s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/134 on voc-lead's carry of voc-mp-b's 57333b13e as 7.226.00 (tree a36ab34e, at 3cf53836f), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

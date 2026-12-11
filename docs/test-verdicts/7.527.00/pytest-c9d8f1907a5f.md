@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_discard_requested_since_the_review_refuses_the_apply
-digest: 61f67f514e718d2f5a2deda726d11c0a81c50f590975065a9cc84d618c00e7bc
+digest: 527b5f8ee3f2ba7a527e337b953326df8411e44ff54d0f13a0a1f2f82a34aead
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E
 E     At index 1 diff: 'not_migrating' != 'already_discarded'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_discard_requested_since_the_review_refuses_the_apply
-========================= 1 failed, 1 warning in 0.55s =========================
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_discard.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_discard_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.527.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

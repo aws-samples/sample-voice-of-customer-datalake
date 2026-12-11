@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheKeys::test_a_config_the_ingestor_would_name_nothing_for_names_nothing
-digest: dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2
+digest: 2b8a179ad6150f81fc39124017de11852ec49d3f4a25df63f70d16f85fc73fff
 verdict: ACCEPT
-evaluator: voc-eval/162
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 5341ee683
-tree: 10c5463c4325050b630dda6929e405c152c978b4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'target_e3b0c44298fc1c14_last_run' != None
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheKeys::test_a_config_the_ingestor_would_name_nothing_for_names_nothing
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `connector_last_import.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_connector_last_import.py .             [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_connector_last_import.py .             [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_connector_last_import.py .             [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_connector_last_import.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/162 on voc-lead's carry of voc-mp-c's fed7cba87 as 7.251.00 (tree 10c5463c, at 5341ee683), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.253.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

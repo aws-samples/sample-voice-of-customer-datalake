@@ -1,12 +1,12 @@
 ---
 item: 7.374.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs
-digest: 52b07ed8ed42393baa4270aa57ddb494a6753cb04fea14f898137c0fc3c7e3d2
+digest: 7af5b987b8efaf5af217920f7a1749331b3dacfe61b00410bcadd37099b9bbab
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -62,7 +62,7 @@ E     - completed
 E     + skipped
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs
-============================== 1 failed in 0.39s ===============================
+============================== 1 failed in 0.34s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.32s ===============================
 ```
 
 ## Reasons
@@ -118,3 +118,4 @@ voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.374.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

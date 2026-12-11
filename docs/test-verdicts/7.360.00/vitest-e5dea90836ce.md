@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/utils/audit-row-guard.test.ts::audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)
-digest: 1d2dca6942d38ed7557f8563c4640c73377b12330a507e3340bc91f69a99fd73
+digest: afa4c45f409609107a8d1b96496fd75a35527932b4498d0d95ca036e94d15a1a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,9 +52,9 @@ diff --git a/voc-datalake/lib/utils/audit-row-guard.ts b/voc-datalake/lib/utils/
 The recorded break replayed on this tree:
 
 ```
- × lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 6ms
+ × lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 7ms
  Test Files  1 failed (1)
-      Tests  1 failed | 109 skipped (110)
+      Tests  1 failed | 110 skipped (111)
  FAIL  lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)
 AssertionError: expected [] to strictly equal [ { …(2) } ]
 - Expected
@@ -68,19 +68,19 @@ Three runs after restoring (byte-equal), one at a time.
 ```
  ✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 109 skipped (110)
+      Tests  1 passed | 110 skipped (111)
 ```
 
 ```
  ✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 109 skipped (110)
+      Tests  1 passed | 110 skipped (111)
 ```
 
 ```
  ✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 109 skipped (110)
+      Tests  1 passed | 110 skipped (111)
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ Over the synthesized app, the test asserts that the guard puts on the lookup pol
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

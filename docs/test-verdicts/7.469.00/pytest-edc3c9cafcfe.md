@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_a_defaults_job_run_as_the_deployments_owes_the_engineering_lineage
-digest: 19ed3d73f2e5e21bc75b46ad3f82c7a923953c366e4541734c1c4c442fc8feb3
+digest: 4a93ef2d1c1b173008f6186eeb58f48a2446420e8d51ef41c8147561fecd5788
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,19 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-has_work treats a default's job run as the deployment's scope as a workspace's own job, so it owes no engineering lineage.
+(Refitted to the code as it is now, the same rule: a default's job run as the deployment's scope is taken as a workspace's own job (no engineering lineage).) has_work treats a default's job run as the deployment's scope as a workspace's own job, so it owes no engineering lineage.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/engineering_lineage.py b/voc-datalake/lambda/jobs/retention/engineering_lineage.py
+index 341de5483..c22b491a6 100644
 --- a/voc-datalake/lambda/jobs/retention/engineering_lineage.py
 +++ b/voc-datalake/lambda/jobs/retention/engineering_lineage.py
-@@ -147,7 +147,7 @@
-     """A run that names no workspace and is the deployment's erasure (always: a rerun reaches what an earlier one
-     left), or a retention window that deleted an item of the deployment's own feedback (the only reviews an
-     engineering run cites)."""
--    if walk_scope(run) is not None:   # a default's job run as the deployment's scope (7.469.00) deletes its reviews too
-+    if walk_scope(run) is not None or run.get('job_workspace_id'):  # voc-eval break
+@@ -190,7 +190,7 @@ def has_work(run: Mapping[str, Any]) -> bool:
+     deleted an item of the deployment's own feedback, or, once the scope is default's id, one that deleted in default
+     (named in its ``LINEAGE_WORKSPACES``) or in every workspace at once (``LINEAGE_ALL``, which then counts as reaching
+     default too: the reviews an engineering run cites). Never another workspace's job."""
+-    if not engineering_job(run):
++    if not engineering_job(run) or run.get('job_workspace_id'):  # voc-eval3 break
          return False
      if run.get('mode') == MODE_ERASE:
          return True
@@ -57,8 +58,8 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py:56: in test_a
     assert engineering_lineage.has_work(flipped)   # it deletes the deployment's reviews, which engineering runs cite
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert False
-E    +  where False = <function has_work at 0xfd29ed8fbc10>({'mode': 'erase', 'job_workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'as_deployment_of': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
-E    +    where <function has_work at 0xfd29ed8fbc10> = engineering_lineage.has_work
+E    +  where False = <function has_work at 0xfbdc5837cbf0>({'mode': 'erase', 'job_workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'as_deployment_of': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
+E    +    where <function has_work at 0xfbdc5837cbf0> = engineering_lineage.has_work
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_a_defaults_job_run_as_the_deployments_owes_the_engineering_lineage
 ============================== 1 failed in 0.14s ===============================
@@ -91,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 
-============================== 1 passed in 0.10s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ```
@@ -104,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 
-============================== 1 passed in 0.10s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ## Reasons
@@ -117,3 +118,5 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's. The Break's line is the one the carry renumbered (its comment names 7.469.00, was 7.502.00); the change to the code is the same.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

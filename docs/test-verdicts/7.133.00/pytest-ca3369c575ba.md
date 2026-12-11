@@ -1,12 +1,12 @@
 ---
 item: 7.133.00
 test: voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py::test_an_absent_row_fails_the_run_by_name_without_deleting
-digest: e0a1babdadee7cb02ec0e85f11bd4b31b4be2512b9b780ec32e868f02f854700
+digest: 7a6e104264ccd1f2d7c314840cbf1effa59f05e9842fe3e54a6876069cc37966
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-m0c/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,12 +60,12 @@ E
 E     - failed
 E     + completed
 ----------------------------- Captured stdout call -----------------------------
-{"level":"ERROR","location":"refused:120","message":"The retention windows are not available","timestamp":"2026-12-09 12:00:00,253+0000","service":"test-voc","reason":"absent","workspace_id":"DEPLOYMENT"}
+{"level":"ERROR","location":"refused:120","message":"The retention windows are not available","timestamp":"2026-12-11 12:00:00,300+0000","service":"test-voc","reason":"absent","workspace_id":"DEPLOYMENT"}
 ------------------------------ Captured log call -------------------------------
 ERROR    test-voc:retention_defaults.py:120 The retention windows are not available
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py::test_an_absent_row_fails_the_run_by_name_without_deleting
-============================== 1 failed in 0.41s ===============================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py . [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py . [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py . [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py . [10
 - **Judged again** by voc-eval/32 on the carried tree (1884a770, recorded at d8e375dab, so the sha and tree name the same tree): the Break, Red and Green above are that run's, the same break as the first run.
 - **Judged again** (voc-eval/67, tree 804db9ff: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/jobs/retention/handler.py) red at line 43, green 3/3 (0.33, 0.33, 0.33 s).
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

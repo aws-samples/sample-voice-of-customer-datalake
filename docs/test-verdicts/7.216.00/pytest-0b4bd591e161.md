@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_a_mappers_notes_recorded_under_another_packages_key_are_not_read_and_are_logged_by_its_task
-digest: 809a296735a635d3e5785f67c31368dab552809a17864575c34845cc9037f795
+digest: 1b095e2aaeab79a039ad7fc6adb93ff033dd7deca2394590edfb5538691ba162
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,9 +36,9 @@ The run's end counts no refused notes key (`refused += 0`), so it never logs a m
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -122,7 +122,7 @@
-                 mapped.keys.append(key)
+@@ -142,7 +142,7 @@
                  mapped.agents.add(agent)
+                 mapped.tasks.add(task.task_id)
              elif key.endswith('.jsonl'):
 -                refused += 1
 +                refused += 0
@@ -58,7 +58,7 @@ E
 E     Right contains one more item: ('t-3', 'tests', 1)
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_a_mappers_notes_recorded_under_another_packages_key_are_not_read_and_are_logged_by_its_task
-========================= 1 failed, 1 warning in 0.36s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `understand_end.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.216.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

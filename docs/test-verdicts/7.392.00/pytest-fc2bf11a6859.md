@@ -1,12 +1,12 @@
 ---
 item: 7.392.00
 test: voc-datalake/lambda/agents/test/test_principal_mutation.py::TestEveryCallNamesTheRunsWorkspace::test_a_claim_that_is_no_workspace_id_refuses_the_call_with_nothing_sent[empty]
-digest: c822f50c219ee3faa7a5570b10798832eba3eed5191922d46a0ec3007584a2e0
+digest: 72ccc66478334df16c7845429915e3daa41bb795465a3fe41ed7abd9bcd01cbc
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/agents/test/test_principal_mutation.py F             [100%]
 voc-datalake/lambda/agents/test/test_principal_mutation.py:221: in test_a_claim_that_is_no_workspace_id_refuses_the_call_with_nothing_sent
 E   Failed: DID NOT RAISE DelegationUnavailable
 FAILED voc-datalake/lambda/agents/test/test_principal_mutation.py::TestEveryCallNamesTheRunsWorkspace::test_a_claim_that_is_no_workspace_id_refuses_the_call_with_nothing_sent[empty]
-========================= 1 failed, 1 warning in 0.16s =========================
+========================= 1 failed, 1 warning in 0.17s =========================
 ```
 
 ## Green
@@ -91,3 +91,4 @@ voc-datalake/lambda/agents/test/test_principal_mutation.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/244 on voc-lead's train 15 as 7.392.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.392.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.521.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_hold_taken_while_the_page_writes_still_puts_its_item_and_leaves_its_checkpoint_unwritten
-digest: 99d7a1b6858b3d83bc8435c82afe392cd3d53e6cf59a53b37ad8a27a37ee4861
+digest: 126d9051e740a8d2e6612a1af0ee7c6d1de1ca799fa86c4696c397e4f33acd12
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The renewal before the checkpoint is replaced by only stamping the pace's clock,
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2750,7 +2750,7 @@
+@@ -2869,7 +2869,7 @@
                           existing=lambda item: store.read_copy(table, item),
                           replace=partial(writes.replace_copy, table) if store.delta else None,
                           **({'transform': transforms[name]} if name in transforms else {}))
@@ -58,7 +58,7 @@ E
 E     At index 2 diff: 1 != 0
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_hold_taken_while_the_page_writes_still_puts_its_item_and_leaves_its_checkpoint_unwritten
-========================= 1 failed, 1 warning in 0.91s =========================
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 39 as 7.521.00 (at b00a9ee68, tree ce31f891), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.521.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.521.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

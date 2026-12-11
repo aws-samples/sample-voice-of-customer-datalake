@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py::test_a_save_never_stores_the_listings_last_run
-digest: 7bd26e9c623e012da027bfa9dfd257180eeaa20e1dd5b768b85c8e87d1c777bd
+digest: 10563ac90a2e5324109fe24dea0cf941bb633a1942571d947171e897c4f9868d
 verdict: ACCEPT
-evaluator: voc-eval/165
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: ddfc6c064
-tree: 06d8fbcdab0ab69e870a8e2661872e27828e61c6
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -49,40 +49,33 @@ diff --git a/voc-datalake/lambda/api/scrapers_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py F         [100%]
-voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py:886: in test_a_save_never_stores_the_listings_last_run
+________________ test_a_save_never_stores_the_listings_last_run ________________
+<scratch>/voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py:886: in test_a_save_never_stores_the_listings_last_run
+    assert _written_configs(store.put) == [{'id': 's1'}]
 E   AssertionError: assert [{'id': 's1',...00:00+00:00'}] == [{'id': 's1'}]
 E     
 E     At index 0 diff: {'id': 's1', 'last_run': '2026-12-02T06:00:00+00:00'} != {'id': 's1'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py::test_a_save_never_stores_the_listings_last_run
-========================= 1 failed, 1 warning in 0.71s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py::test_a_save_never_stores_the_listings_last_run
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
 
-After `scrapers_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py::test_a_save_never_stores_the_listings_last_run
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+============================== 1 passed in 0.51s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.51s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/162 on voc-lead's carry of voc-mp-c's fed7cba87 as 7.251.00 (tree 10c5463c, at 5341ee683), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/165 on voc-lead's carry of 7.253.00 (tree 06d8fbcd, at ddfc6c064): the release's number in a comment of its file moved (7.251.00 to 7.253.00), which moved its digest; the test is unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.253.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

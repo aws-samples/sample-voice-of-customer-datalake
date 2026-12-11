@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py::test_the_check_counts_lines_as_the_mapper_numbers_them
-digest: 9ba8761ca835edfe8484f123bce915eecafef7f47d00875769e97bf7dec83b61
+digest: 2d6244ef9b0002fcb6c8b49434e5ff7ae93cc96f7132194477d5273a2598d05d
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,47 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-Every line of a file read is answered as there, past its end too.
+Every line of a file read is answered as there, past its end too. (Refitted at train 47's (A), 688a5a0a4: citation_check compares the span's last line (`last`, from cited_span) now; the answer becomes True as before.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/understand.py b/voc-datalake/lambda/engineering/knowledge/understand.py
 --- a/voc-datalake/lambda/engineering/knowledge/understand.py
 +++ b/voc-datalake/lambda/engineering/knowledge/understand.py
-@@ -117,7 +117,7 @@
-             text = sources.read(path)
-             lengths[path] = None if text is None else line_count(text)
-         length = lengths[path]
--        return None if length is None else int(line) <= length
+@@ -122,1 +122,1 @@
+-        return None if length is None else last <= length
 +        return None if length is None else True
- 
-     return check
- 
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py:129: in test_the_check_counts_lines_as_the_mapper_numbers_them
+____________ test_the_check_counts_lines_as_the_mapper_numbers_them ____________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py:129: in test_the_check_counts_lines_as_the_mapper_numbers_them
+    assert [check(f'{APP}:1'), check(f'{APP}:2')] == [True, False]   # (one line: split at \\n only)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   assert [True, True] == [True, False]
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py::test_the_check_counts_lines_as_the_mapper_numbers_them
-========================= 1 failed, 1 warning in 0.29s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py::test_the_check_counts_lines_as_the_mapper_numbers_them
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-After `understand.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py::test_the_check_counts_lines_as_the_mapper_numbers_them
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+============================== 1 passed in 0.35s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.53s ===============================
+```
 
 ## Reasons
 
@@ -93,5 +80,6 @@ voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py . [100%]
 - **Fails on the break.** With every line there, the one past the end is (line 129).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

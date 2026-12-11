@@ -1,12 +1,12 @@
 ---
 item: 7.443.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_a_dry_run_counts_what_it_would_mark_and_writes_nothing
-digest: 7118625f342a7ecd0ee00b3057c8d05194450d3572036c7541f8004ab38f17f2
+digest: f0bd95c1bd7b36288203a0c94010ff2cb525f07546439e948c6a4cbe17a065b9
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A dry run marks the rows too. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -428,2 +428,2 @@
+@@ -476,2 +476,2 @@
 -            if apply:
 -                if not store.set_if_absent(PROJECTS_TABLE, {'pk': str(row['pk']), 'sk': project}, DELETED_AT, started):
 +            if True:
@@ -62,29 +62,29 @@ E   AssertionError: assert {('PROJECT#pr...+00:00'}, ...} == {('PROJECT#pr...+00
 E     
 E     Omitting 8 identical items, use -vv to show
 E     Differing items:
-E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'proj_nometa'): {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'sk': 'proj_nometa', 'created_at': '2026-10-04T09:00:00+00:00', 'deleted_at': '2026-12-08T01:00:00+00:00'}} != {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'proj_nometa'): {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'sk': 'proj_nometa', 'created_at': '2026-10-04T09:00:00+00:00'}}
-E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'proj_deleted'): {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A...
+E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'proj_deleted'): {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'sk': 'proj_deleted', 'created_at': '2026-10-03T09:00:00+00:00', 'deleted_at': '2026-12-08T01:00:00+00:00'}} != {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'proj_deleted'): {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'sk': 'proj_deleted', 'created_at': '2026-10-03T09:00:00+00:00'}}
+E     {('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT_IDS', 'proj_nometa'): {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_a_dry_run_counts_what_it_would_mark_and_writes_nothing
-============================== 1 failed in 1.01s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.py::test_a_dry_run_counts_what_it_would_mark_and_writes_nothing
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================== 1 passed in 1.24s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_deleted.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

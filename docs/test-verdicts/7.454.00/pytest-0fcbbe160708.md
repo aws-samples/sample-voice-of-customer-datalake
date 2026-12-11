@@ -1,12 +1,12 @@
 ---
 item: 7.454.00
 test: voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_the_send_jobs_reads_and_writes_reach_the_workspaces_ask
-digest: 1ef499c4313e8abedf30cc7f2e43948a7106d49e816c20165206a763efc9ffd0
+digest: 0e4c09bc55a22174221daa977b1769548539e7d1341e447f57d1aa6a8540d67e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
@@ -110,3 +110,4 @@ voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 The send job's own calls (its state read, its finish, its counts, a token's live recipient) in a workspace's scope reach that workspace's ask, never the deployment's of the same id. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.454.00, for its own evaluator, as voc-eval's 00:05 split of train 31's moved entries by file has it: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.333.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_migrations_own_default_is_reused_after_the_dry_run
-digest: 94b98e3fb2f4f13f0f3304c0609964beb62800a95615daae72bb62413f79033c
+digest: 7310f3f6028ef437ddb38905172c548781a4515acad798256cf210a5e5af7a3a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migrate_copy.py` line 202, one condition changed: `if found is not None:` be
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -393,7 +393,7 @@
+@@ -491,7 +491,7 @@
      refused = report.dry_run(dry_run)
      if refused is not None:
          return refused
@@ -58,7 +58,7 @@ E
 E     Left contains 2 more items, first extra item: ('take', 'migration-m2-abc123')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_migrations_own_default_is_reused_after_the_dry_run
-========================= 1 failed, 1 warning in 2.01s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
@@ -68,7 +68,7 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
@@ -80,7 +80,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.333.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.333.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

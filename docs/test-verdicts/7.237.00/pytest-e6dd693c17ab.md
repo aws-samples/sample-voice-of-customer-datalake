@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_the_names_to_avoid_are_the_workspaces_own_personas
-digest: 27ab728ff7d02a7537eaa45387b26f82043c921ac90dad608eebea85bb16cdb7
+digest: 1cc83dd2bb80959b6295c832e99ba718dcc86e497e5379f2ac2d8d0cd9b3cb94
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ projects: `return _existing_persona_names(project_id, workspace=workspace)` hand
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1939,7 +1939,7 @@
+@@ -2067,7 +2067,7 @@
      #353)."""
      if _is_additive(filters):
          return _bounded_avoid_names(kept.names)
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 'Deployment Old' != 'Alder Old'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_the_names_to_avoid_are_the_workspaces_own_personas
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 0.96s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_the_names_to_avoid_are_the_workspaces_own_personas
+============================== 1 passed in 0.91s ===============================
+```
+
+```
+============================== 1 passed in 1.19s ===============================
+```
+
+```
 ============================== 1 passed in 0.73s ===============================
-```
-
-```
-============================== 1 passed in 0.70s ===============================
-```
-
-```
-============================== 1 passed in 0.70s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_ge
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

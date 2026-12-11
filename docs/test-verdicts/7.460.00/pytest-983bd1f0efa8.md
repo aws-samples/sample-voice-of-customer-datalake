@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/shared/test/test_migration_mark.py::test_the_mark_is_read_strongly_consistent_projected_to_what_the_grant_allows
-digest: 8a0ebaa6176ae4ad9ef5032aa8e9230c6ea01c9022be3981ecd8b12bf595f915
+digest: 998eff93b3c6c48e6d28e641483efc4286cf2fa08fcd98a2836a207ab23b3029
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -67,7 +67,7 @@ E     Left contains one more item: 'sk'
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_mark.py::test_the_mark_is_read_strongly_consistent_projected_to_what_the_grant_allows
-============================== 1 failed in 0.33s ===============================
+============================== 1 failed in 0.35s ===============================
 ```
 
 ## Green
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 
-============================== 1 passed in 0.30s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 
-============================== 1 passed in 0.30s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,5 @@ voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7), taken for voc-eval2 (voc-lead's 23:38 split): the entry moved with 7.483.00's edits to test_migration_mark.py The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

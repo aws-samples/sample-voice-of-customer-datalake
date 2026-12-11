@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze
-digest: 52f68bfeb2c8d96c1223ee61fc2ea65d3f80c8466ef352b0999b2cf396997109
+digest: c6f6cdf5cbbe45fc0a45cdb0df1fda98cb6e62f6a0b7a780c715dd7dbcced482
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,18 +28,19 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `return report(status, reason=reason, **_opening_stop_fields(kept), **shown)` became `return report(status, reason=reason, **shown)  # voc-eval3 break`. In my scratch tree at train 39's freeze (b00a9ee68) with voc-lead's landing fix staged (tree 529f652d), overlaid and checked byte for byte; restored and checked after.
+(Refitted to the code as it is now, the same rule: a resumed step 7 that stops is no longer named in the resume's report: its opening fields are kept as keys but built from nothing (opening_reason and opening_stopped_at None, the opening's reason and step lost).) In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `return report(status, reason=reason, **_opening_stop_fields(kept), **shown)` became `return report(status, reason=reason, **shown)  # voc-eval3 break`. In my scratch tree at train 39's freeze (b00a9ee68) with voc-lead's landing fix staged (tree 529f652d), overlaid and checked byte for byte; restored and checked after.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
+index 6995aeb4b..bb8a90c12 100644
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -839,7 +839,7 @@
+@@ -840,7 +840,7 @@ def resume_step(store: Store, m2_store: m2.Store, *, apply: bool, holder: str, n
          kept = _opening_kept(after)
          if after.get('status') != m1.READY:
              status, reason = _stopped(after, OPENING_STOPPED)
 -            return report(status, reason=reason, **_opening_stop_fields(kept), **shown)
-+            return report(status, reason=reason, **shown)  # voc-eval3 break
++            return report(status, reason=reason, **_opening_stop_fields({}), **shown)  # voc-eval3 break
          return report(m1.READY, outcome=RESUMED, opening=kept, **shown)
  
      def resumed() -> dict[str, Any]:
@@ -47,22 +48,26 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ________ test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze ________
 voc-datalake/lambda/shared/test/test_migrate_hold.py:161: in test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze
     assert (report['reason'], report['opening_reason'], report['opening_stopped_at']) == (
-                              ^^^^^^^^^^^^^^^^^^^^^^^^
-E   KeyError: 'opening_reason'
-
+E   AssertionError: assert ('opening_sto...', None, None) == ('opening_sto... 'last_check')
+E     
+E     At index 1 diff: None != 'last_check_refused'
+E     Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+a mark exists: the freeze row stays, for the opening of writes or the rollback
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold.py::test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze
-========================= 2 failed, 26 passed in 0.84s =========================
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -74,20 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
 
-============================== 1 passed in 0.39s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
-
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
@@ -100,9 +92,24 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.42s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
+
+============================== 1 passed in 0.42s ===============================
 ```
 
 ## Reasons
 
 `test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze`: as its name says. Real path: M3's hold and resume (scripts/workspaces/migrate_cutover.py, migrate_opening.py), the freeze row's hold reader (shared/migration_freeze.py) and voc-retention's take (jobs/retention/migration_hold.py) over moto's tables, or over the test's recording stores where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-e's 401f94716, voc-lead.md 04:0x), its breaks run again here on the freeze.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

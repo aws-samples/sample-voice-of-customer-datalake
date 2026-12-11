@@ -1,12 +1,12 @@
 ---
 item: 7.371.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_reads_its_own_design_system_never_the_deployments
-digest: 19cea9ae57e9e9ea32a330d2dd75612a59fb6c9260dea1f091fe2c23076fbe8c
+digest: 697493c10ee07780e194d843b2d09daaab70f898e6edcc20ad37e0543a04798b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 16be752fa..dbf2953f1 100644
 
 ## Red
 
-The test file(s) run on this break (1 of 45 red, this one); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 __ test_a_workspaces_draft_reads_its_own_design_system_never_the_deployments ___
@@ -58,14 +58,20 @@ E   assert (False, True) == (True, False)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"wrapper:474","message":"[JOB] Starting handle_job for project=proj_1, job=job_0123456789abcdef","timestamp":"2026-12-11 12:00:00,483+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"wrapper:486","message":"[JOB] Completed handle_job for job=job_0123456789abcdef","timestamp":"2026-12-11 12:00:00,521+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:jobs.py:474 [JOB] Starting handle_job for project=proj_1, job=job_0123456789abcdef
+INFO     test-voc:jobs.py:486 [JOB] Completed handle_job for job=job_0123456789abcdef
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_reads_its_own_design_system_never_the_deployments
-========================= 1 failed, 44 passed in 1.35s =========================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py . [100%]
 
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
@@ -103,9 +109,10 @@ collected 1 item
 
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py . [100%]
 
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ## Reasons
 
 A workspace's draft job, with its own and the deployment's design systems both stored, sends the model its own design system and none of the deployment's. Real job over moto's tables, the model faked at its edge; the expected texts are the test's seeds. Red on this break: the prompt carries the deployment's design system. (Plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here; voc-eval3's 03:35, 03:49 lines in voc-lead.md.)
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

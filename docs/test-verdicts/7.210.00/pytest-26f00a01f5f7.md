@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_dropped_claim_an_edit_says_again_is_no_longer_dropped
-digest: daff918012b6bba3a2ff52bb865c01443d4259f2b28255a954b2be7fbdbdebb4
+digest: 63fe3eadfd50ebe4349b0e71718277d8f5bdc763c36709f59c2ef6f1a376cd1f
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,48 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-An edit never takes a claim off the dropped list.
+An edit never takes a claim off the dropped list. (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -192,7 +192,7 @@
-     flagged = tuple(f for f in pack.flagged if (f.claim.kind, f.claim.key) not in agreed and f.edit.id not in replaced)
+@@ -578,3 +578,3 @@
      # (7.210.00) the marks stay: they say where the version's machine claims came from, which an edit does not change;
      # a dropped claim an edit now says again (or replaces) is no longer listed as dropped
 -    dropped = tuple(n for n in pack.dropped if (n.kind, n.key) not in agreed and n.id not in replaced)
 +    dropped = tuple(pack.dropped)
-     return replace(pack, documents={kind: tuple(sorted(claims, key=_order)) for kind, claims in documents.items()},
-                    flagged=flagged, dropped=dropped, dropped_since=pack.dropped_since if dropped else 0)
- 
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py F    [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py:157: in test_a_dropped_claim_an_edit_says_again_is_no_longer_dropped
-E   AssertionError: assert ((Note(kind='...thor=''),), 1) == ((), 0)
+_________ test_a_dropped_claim_an_edit_says_again_is_no_longer_dropped _________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py:157: in test_a_dropped_claim_an_edit_says_again_is_no_longer_dropped
+    assert (edited.dropped, edited.dropped_since) == ((), 0)
+E   AssertionError: assert ((Note(kind='...fused=0),), 1) == ((), 0)
 E     
-E     At index 0 diff: (Note(kind='convention', package='packages/web', claim='One logger per module.', citations=('packages/web/src/app.ts:3',), subject='logging', author=''),) != ()
+E     At index 0 diff: (Note(kind='convention', package='packages/web', claim='One logger per module.', citations=('packages/web/src/app.ts:3',), subject='logging', author='', refused=0),) != ()
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_dropped_claim_an_edit_says_again_is_no_longer_dropped
-========================= 1 failed, 1 warning in 0.32s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_dropped_claim_an_edit_says_again_is_no_longer_dropped
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_dropped_claim_an_edit_says_again_is_no_longer_dropped
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+============================== 1 passed in 0.33s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.33s ===============================
+```
 
 ## Reasons
 
@@ -93,4 +81,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
 - **Fails on the break.** With the list kept, the claim stays dropped (line 157).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

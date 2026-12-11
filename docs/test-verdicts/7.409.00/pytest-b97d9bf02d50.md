@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_read_shorter_than_its_object_is_never_put
-digest: 04b5498b80ea64ba60c1496c34f4e83e3c9e1270ed9f32ed08fb9a2d62e7a7a3
+digest: b6dc60059d8292c1d38f300bd38a3850736122e28715fed78298cc78433dcb26
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,7 +28,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migration_objects.py`, `if len(data) != size:; if int(there.get('ContentLength', -1)) != size or headers_digest(_headers(there), _tags(s3, bucket, target)) != (` became `if False:  # voc-eval3 break; if False and headers_digest(_headers(there), _tags(s3, bucket, target)) != (`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
+A read that ends before its object's length is put anyway: the single put's whole-read check and the read-back's size comparison are both dropped.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
@@ -39,7 +39,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
      """``data``, a single put's whole read of its object of ``size`` bytes; ObjectChanged for a read that ended early
      (never a part put: the version listed, a rerun reads it again)."""
 -    if len(data) != size:
-+    if False:  # voc-eval3 break
++    if False:  # voc-eval break
          raise ObjectChanged(family)
      return data
  
@@ -48,7 +48,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
      when they are not equal: the step stops)."""
      there = s3.head_object(Bucket=bucket, Key=target)
 -    if int(there.get('ContentLength', -1)) != size or headers_digest(_headers(there), _tags(s3, bucket, target)) != (
-+    if False and headers_digest(_headers(there), _tags(s3, bucket, target)) != (
++    if headers_digest(_headers(there), _tags(s3, bucket, target)) != (
              header_sha):
          raise ObjectDiffers(family)
  
@@ -62,12 +62,18 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:672: in test_a_read_shorter_than_its_object_is_never_put
 E   Failed: DID NOT RAISE ObjectChanged
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_read_shorter_than_its_object_is_never_put
-========================= 1 failed, 1 warning in 0.90s =========================
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
 
 After `migration_objects.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
+```
 
 ```
 collected 1 item
@@ -78,13 +84,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ A GET whose bytes end before the object's length stops before any write (the eng
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.409.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (2 hunks). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.441.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_pages_are_routed_and_recorded_each_and_closed_by_their_count
-digest: f57b37540e8605f1b832dd18ae72391bd1b2f409392fd24c5b986cfde500768e
+digest: e601a3d1b94499c06db8de095ebd47af824832d1be55ca3217e520bc71ba7db0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ Every page's record is written as page 0. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -270,1 +270,1 @@
+@@ -318,1 +318,1 @@
 -                store.put_record(serving_record(ws, route.name, page, serving, key, route.fields))
 +                store.put_record(serving_record(ws, route.name, 0, serving, key, route.fields))
 ```
@@ -61,24 +61,24 @@ E
 E     Right contains 2 more items, first extra item: 'MIGRATION#serving#tokens#000001'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_pages_are_routed_and_recorded_each_and_closed_by_their_count
-============================== 1 failed in 0.65s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_pages_are_routed_and_recorded_each_and_closed_by_their_count
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.95s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

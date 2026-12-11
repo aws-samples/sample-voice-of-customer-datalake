@@ -1,12 +1,12 @@
 ---
 item: 7.245.00
 test: voc-datalake/lambda/shared/test/test_source_platforms.py::test_a_web_reviews_target_is_its_minted_source_id
-digest: 7bab0b42c31ac21136d19c71ca269fcdbf89f63d1f25075d0ca2e61fcfbdacb6
+digest: 8a423f5acb3446a899d67fce8dc4d17d533a2e2759a0be8e1c4120e4b910f1c1
 verdict: ACCEPT
-evaluator: voc-eval/156
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 5e5041841
-tree: 63a6030d542aa472548ddee1f062d7fd1d9c4848
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ voc-datalake/lambda/shared/test/test_source_platforms.py:25: in test_a_web_revie
 E   AssertionError: assert None == 'web_trustpilot_example_air'
 E    +  where None = app_source_platform('web_reviews', {'app_name': 'Example Air', 'url': 'https://www.trustpilot.com/review/example.com', 'source_id': 'web_trustpilot_example_air'})
 FAILED voc-datalake/lambda/shared/test/test_source_platforms.py::test_a_web_reviews_target_is_its_minted_source_id
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `source_platforms.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_platforms.py .               [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_platforms.py .               [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_platforms.py .               [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_source_platforms.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/156 on voc-lead's carry of voc-mp-e's 93406b2af as 7.245.00 (tree 63a6030d, at 5e5041841), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.245.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

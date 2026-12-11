@@ -1,12 +1,12 @@
 ---
 item: 7.261.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_another_roles_opening_lists_none
-digest: d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9
+digest: 8812176f97908d7ec7e6a373397d78369c2d53faf32894818566a90e8360378f
 verdict: ACCEPT
-evaluator: voc-eval/175
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 4bd8925fe
-tree: 8a8b46dfeaef91850b573945cf65b1765488a7c7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every role's opening lists the repository-level files, not only a mapper's.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -359,8 +359,6 @@
+@@ -414,8 +414,6 @@
  def mapper_parts(context: Built) -> list[str]:
      """(the Mac's b- check of 7.229.00) A mapper's opening names the repository-level files its shard does not hold, so
      a claim that something does not exist can be checked against the repository, not one shard (``absence_problems``)."""
@@ -50,43 +50,36 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:126: in test_another_roles_opening_lists_none
-E   AssertionError: assert '.github/workflows/test.yml' not in 'Task task-1...e8aed3771>>>'
+____________________ test_another_roles_opening_lists_none _____________________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:126: in test_another_roles_opening_lists_none
+    assert WORKFLOW not in opening(w.session)
+E   AssertionError: assert '.github/workflows/test.yml' not in 'Task task-1...8e0e2b8b8>>>'
 E     
 E     '.github/workflows/test.yml' is contained here:
-E       ed3771>>>
+E       e2b8b8>>>
 E       .github/workflows/test.yml
 E       pyproject.toml
-E       <<<END DATA repository-files bec8f9de8aed3771>>>
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_another_roles_opening_lists_none
-========================= 1 failed, 1 warning in 0.24s =========================
+E       <<<END DATA repository-files f5ca8db8e0e2b8b8>>>
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_another_roles_opening_lists_none
+============================== 1 failed in 0.18s ===============================
 ```
 
 ## Green
 
-After `role_tools.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.20s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.23s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_another_roles_opening_lists_none
+============================== 1 passed in 0.15s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+============================== 1 passed in 0.15s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.15s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/175 on voc-lead's carry of voc-mp-b's 3ebd941e8 with its must-fix as 7.261.00 (tree 8a8b46df, at 4bd8925fe), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.261.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

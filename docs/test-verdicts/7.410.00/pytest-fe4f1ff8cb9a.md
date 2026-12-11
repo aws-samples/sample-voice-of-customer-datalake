@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-digest: ff03ea9a47253f15806e3ec8052d0b3bc6de28c8e0736c29e858ee72a119324a
+digest: 35d0e7d2f4aba0afc4bd993302b74111349210c97ad21359150a5d388e2af0c5
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,27 +28,25 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migration_families.py`, `return copier.rows_by_id(rows, lambda sk: None if sk.startswith(BACKFILL_SK_PREFIX) else sk, is_share_id,; if not is_share_id(share_id):; if project not in state.projects:` became `if form.family == 'review_registries_marker':; form = next(each for each in FORMS if each.family == 'docshares' and each.table == table and each.matches(pk, sk)); return copier.rows_by_id(rows, lambda sk: sk, lambda sk: `. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
+The backfill's marker row in the link registry is taken as a review link of the docshares step and copied into default.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
-index 207af3a49..2598fab90 100644
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -347,6 +347,8 @@ def classify(table: str, pk: str, sk: str = '', owners: Mapping[str, object] | N
+@@ -430,6 +430,8 @@
      if not matches:
          return FALLBACK.get(table) or Form(table, shown_form(pk), UNPLACED, UNPLACED)
      form = max(matches, key=Form.specificity)
-+    if form.family == 'review_registries_marker':
++    if form.family == 'review_registries_marker':  # voc-eval break
 +        form = next(each for each in FORMS if each.family == 'docshares' and each.table == table and each.matches(pk, sk))
      owner = (owners or {}).get(form.owner or '')
      if owner is not None:  # absent or NULL: the deployment's, as its readers read it (mcp_global_tokens.py)
          if is_workspace_id(owner):
 diff --git a/voc-datalake/scripts/workspaces/migration_links.py b/voc-datalake/scripts/workspaces/migration_links.py
-index da092e919..ac4f37ca1 100644
 --- a/voc-datalake/scripts/workspaces/migration_links.py
 +++ b/voc-datalake/scripts/workspaces/migration_links.py
-@@ -68,7 +68,7 @@ class Refused(copier.ItemRefused):
+@@ -68,7 +68,7 @@
  def registry(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
      """The deployment's link registry as one page reads it, by link id, the backfill's own rows left out (its marker,
      its progress: ``BACKFILL_SK_PREFIX``). Refused (``malformed_id``) for an id not shaped like a link id."""
@@ -57,16 +55,16 @@ index da092e919..ac4f37ca1 100644
                               lambda: Refused(MALFORMED_ID))
  
  
-@@ -95,7 +95,7 @@ def check_row(item: Mapping[str, Any], state: LinkState) -> None:
+@@ -95,7 +95,7 @@
      if item.get('gsi1pk') is not None:
          raise Refused(UNKNOWN_LISTING_INDEX)
      share_id = link_of(item)
 -    if not is_share_id(share_id):
-+    if not is_share_id(share_id) and not share_id.startswith(BACKFILL_SK_PREFIX):
++    if not is_share_id(share_id) and not share_id.startswith(BACKFILL_SK_PREFIX):  # voc-eval break
          raise Refused(MALFORMED_ID)
      if share_id not in state.links:
          raise Refused(UNREGISTERED_LINK)
-@@ -105,7 +105,7 @@ def check_row(item: Mapping[str, Any], state: LinkState) -> None:
+@@ -105,7 +105,7 @@
                                                for name in ('project_id', 'series_id'))):
          raise Refused(UNKNOWN_LINK_ROW)
      project = registered.get('project_id')
@@ -79,65 +77,39 @@ index da092e919..ac4f37ca1 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written _
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py F      [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:92: in test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-    assert not any(sk == 'MIGRATION#review-registries' for pk, sk in copies_of(deployment, deployment.projects))
 E   assert not True
-E    +  where True = any(<generator object test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written.<locals>.<genexpr> at 0xfdb1307866c0>)
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,613+0000","service":"test-shared","workspace_id":"ws_01M9ARCS31TKX012Z2ZN9WCVNV"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
-=========================== short test summary info ============================
+E    +  where True = any(<generator object test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written.<locals>.<genexpr> at 0xf7d29ee47220>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-============================== 1 failed in 0.96s ===============================
+========================= 1 failed, 1 warning in 0.93s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_families.py` and `migration_links.py` were copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-
-============================== 1 passed in 0.88s ===============================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-
-============================== 1 passed in 0.90s ===============================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-
-============================== 1 passed in 0.82s ===============================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -145,3 +117,4 @@ Routing a link to default is M3's: the deployment's link row keeps serving, unto
 - **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own multi-hunk break applied again by its hunks' exact context (their line numbers moved) The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.410.00, for its own evaluator, voc-eval3, a pick of the carry's seeded audit: the support-change record carried this entry, and its earlier verdict's Break no longer places on the code as it is now (3 hunks); the same rule broken at its current place is red at the test's own assertion. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_closes_its_own_room_vote
-digest: 1602b4166b9ab5a683c46633cfadd334ac43262b4fb107c3d5c7fe7713d20d56
+digest: 286e5ea145723ad41ed02fdff0aa4e506145e0be4f72276e8b40c4927a8350e4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -72,7 +72,7 @@ E
 E     - closed
 E     + open
 FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_closes_its_own_room_vote
-========================= 1 failed, 1 warning in 0.90s =========================
+========================= 1 failed, 1 warning in 1.00s =========================
 ```
 
 ## Green
@@ -82,19 +82,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -115,3 +115,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.301.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.301.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.301.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

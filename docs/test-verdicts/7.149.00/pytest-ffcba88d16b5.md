@@ -1,12 +1,12 @@
 ---
 item: 7.149.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_approval_flow_finished.py::test_at_the_approval_step_the_flow_is_not_finished_and_the_run_waits_there
-digest: 1eef1ae9cc78e09852597a684042e817b9f929cd889121703befba4de3ac295e
+digest: 5a19129c2e3e0d96bb5171c86a6618129adeb24e49d4108130ca9cf5ca7e4f9f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c0f32e83c
-tree: f97d9f57ef1824a48a3aa332aae9fa870b4efb9d
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,35 +54,32 @@ The conductor treats an end step at a person as done, in the scratch tree:
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-collected 1 item
 __ test_at_the_approval_step_the_flow_is_not_finished_and_the_run_waits_there __
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_approval_flow_finished.py:17: in test_at_the_approval_step_the_flow_is_not_finished_and_the_run_waits_there
+    assert (control.flow_finished(RUN), stop.point if stop else None) == (False, 'flow:approval')
 E   AssertionError: assert (True, None) == (False, 'flow:approval')
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_approval_flow_finished.py::test_at_the_approval_step_the_flow_is_not_finished_and_the_run_waits_there
-============================== 1 failed in 0.40s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to c0f32e83c's file), then three runs:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_approval_flow_finished.py::test_at_the_approval_step_the_flow_is_not_finished_and_the_run_waits_there
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_approval_flow_finished.py::test_at_the_approval_step_the_flow_is_not_finished_and_the_run_waits_there
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_approval_flow_finished.py::test_at_the_approval_step_the_flow_is_not_finished_and_the_run_waits_there
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -96,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_a
 - **not_tautology**: the expected pair is a literal.
 - **stable_3x**: three green runs, 1 passed each, with a fixed clock.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

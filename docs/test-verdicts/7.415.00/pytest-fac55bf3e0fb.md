@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_only_a_reports_default_scope_field_is_renamed[ws/default/runs/r1/_gate/g1/record.json-default]
-digest: 5746eab0d4fdea350c3c2d43ce0001f73f1052b084e3dfc95bd7e76c602177bd
+digest: e550b45e65a54b447b8a58f3888c81e5eecd872c550dd176d3940f2ff7d5fa4f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,12 +54,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py F  [100%]
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py:102: in test_only_a_reports_default_scope_field_is_renamed
 E   assert b'{"n": 1, "ws": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}' is b'{"n": 1, "ws": "default"}'
-E    +  where b'{"n": 1, "ws": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}' = <function moved_body at 0xefb434212fb0>('ws/default/runs/r1/_gate/g1/record.json', b'{"n": 1, "ws": "default"}', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', <function _rescoped at 0xefb4340fe770>)
-E    +    where <function moved_body at 0xefb434212fb0> = <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'>.moved_body
+E    +  where b'{"n": 1, "ws": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}' = <function moved_body at 0xe7070d12c250>('ws/default/runs/r1/_gate/g1/record.json', b'{"n": 1, "ws": "default"}', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', <function _rescoped at 0xe7070d0d00f0>)
+E    +    where <function moved_body at 0xe7070d12c250> = <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'>.moved_body
 E    +      where <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.eng_objects
-E    +    and   <function _rescoped at 0xefb4340fe770> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>._rescoped
+E    +    and   <function _rescoped at 0xe7070d0d00f0> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>._rescoped
 FAILED voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_only_a_reports_default_scope_field_is_renamed[ws/default/runs/r1/_gate/g1/record.json-default]
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migration_engineering_objects.py` was copied back and compared byte-ident
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,6 @@ voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

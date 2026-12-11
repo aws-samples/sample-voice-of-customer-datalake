@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
-digest: bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328
+digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 37139a4a8
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ The unmark moves default's META to migrating from any of active or migrating, no
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -255,2 +255,3 @@
+@@ -266,2 +266,3 @@
 -        items = unmark_items(default, mark_holder, workspaces_table=workspaces_table,
 -                             aggregates_table=aggregates_table, freeze_holder=freeze_holder, holder=holder, now=now())
 +        items = unmark_items(default, mark_holder, workspaces_table=workspaces_table,
@@ -54,29 +54,29 @@ The unmark moves default's META to migrating from any of active or migrating, no
 
 ```
 ____________ test_the_unmark_is_refused_when_default_is_not_active _____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:286: in test_the_unmark_is_refused_when_default_is_not_active
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:288: in test_the_unmark_is_refused_when_default_is_not_active
     assert _unmark(script, control) == 'default_not_active'
 E   AssertionError: assert None == 'default_not_active'
-E    +  where None = _unmark(<module 'migrate_rollback' from '<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py'>, (dynamodb.Table(name='voc-workspaces'), dynamodb.Table(name='voc-aggregates'), <bound method ClientCreator._create_api_method.<locals>._api_call of <botocore.client.DynamoDB object at 0xeac48dd446e0>>))
+E    +  where None = _unmark(<module 'migrate_rollback' from '<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py'>, (dynamodb.Table(name='voc-workspaces'), dynamodb.Table(name='voc-aggregates'), <bound method ClientCreator._create_api_method.<locals>._api_call of <botocore.client.DynamoDB object at 0xe04cf02a57f0>>))
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
-============================== 1 failed in 0.75s ===============================
+============================== 1 failed in 0.70s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
-============================== 1 passed in 1.36s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ## Reasons
@@ -87,3 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.526.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::TestTheJobRow::test_a_live_run_naming_the_person_leaves_the_ballots_complete_and_the_runs_not
-digest: 15450a8d68a234f6255caa601b200ed4fdd662d778179e9a4d790585a4065b81
+digest: 48071dcd1b94d0b2b2c4b233a7b7149fe066cdebc7ba3ed5e453ded3d02ac490
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ The fix reverted: its own production change undone (the retention job and the se
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2694,9 +2694,6 @@
+@@ -2703,9 +2703,6 @@
      # prioritization boards' ballots (jobs/retention/runs.py `board_ballots_fields`) and left no account holding the
      # address unverified (`board_ballots_accounts_not_erased` 0): `board_ballots_complete`, the field its rerun rule reads.
      'board_ballots_walked', 'board_ballots_complete',
@@ -78,7 +78,7 @@ The fix reverted: its own production change undone (the retention job and the se
  on which the person then acts on a prefix the walk has passed, before the job ends, is not counted (7.499.00 counted
 --- a/voc-datalake/lambda/jobs/retention/runs.py
 +++ b/voc-datalake/lambda/jobs/retention/runs.py
-@@ -109,9 +109,6 @@
+@@ -114,9 +114,6 @@
  BOARD_BALLOTS_DUE: Final = 'board_ballots_due'
  BOARD_BALLOTS_WALKED: Final = 'board_ballots_walked'
  BOARD_BALLOTS_COMPLETE: Final = 'board_ballots_complete'
@@ -88,7 +88,7 @@ The fix reverted: its own production change undone (the retention job and the se
  _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, DEPLOYMENT_WALKED, PINS_WALKED, PARTICIPANTS_WALKED,
                           AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED)
  #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
-@@ -239,17 +239,17 @@
+@@ -244,17 +244,17 @@
  
  def board_ballots_fields(run: Mapping[str, Any]) -> dict[str, Any]:
      """What a run that walks the prioritization boards' ballots (7.170.00) says of them on its job and audit rows:
@@ -120,28 +120,30 @@ The fix reverted: its own production change undone (the retention job and the se
 
 ```
 E   assert (False, None) == (True, False)
+E     
 E     At index 0 diff: False != True
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::TestTheJobRow::test_a_live_run_naming_the_person_leaves_the_ballots_complete_and_the_runs_not
-============================== 1 failed in 1.10s ===============================
+============================== 1 failed in 0.78s ===============================
 ```
 
 (The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::TestTheJobRow::test_a_live_run_naming_the_person_leaves_the_ballots_complete_and_the_runs_not
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -152,3 +154,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_f
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

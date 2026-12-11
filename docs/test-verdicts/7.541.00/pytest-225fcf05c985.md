@@ -1,12 +1,12 @@
 ---
 item: 7.541.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_source_gone]
-digest: 12b40d29140ff3ca15bf18a5e0d1e5a792bf230ae9cf1907af8b88945ddf7da0
+digest: 112597c6aebabdb575d68ee61bbaa6421cfd6d790aeac58778a27d90e2b6c712
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 90e5b3a68
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the walk counts only a delete under way as a stop, so a gone link or registry ro
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3636,7 +3636,7 @@
+@@ -3639,7 +3639,7 @@
                  counted = f'{family}{CHUNKS_KEPT}'
              if family == PERSONA_LIBRARY and _library_persona(copy[copier.MIGRATED_FROM]) is None:
                  counted = f'{family}{NOT_A_PERSONA}'
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:581: in test_nothing_expires_while_any_gone_source_stops_m3
 E   AssertionError: assert False
-E    +  where False = _held(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xed8948ef4250>, meta=<function store_fo...r'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks'), 'voc-aggregates': dynamodb.Table(name='voc-aggregates')}), {'pk': 'CIRCUIT#webscraper', 'sk': 'TRIPPED'})
+E    +  where False = _held(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xef9210745380>, meta=<function store_fo...r'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks'), 'voc-aggregates': dynamodb.Table(name='voc-aggregates')}), {'pk': 'CIRCUIT#webscraper', 'sk': 'TRIPPED'})
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_source_gone]
-========================= 1 failed, 1 warning in 1.11s =========================
+========================= 1 failed, 1 warning in 1.16s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.541.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.541.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.541.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.541.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

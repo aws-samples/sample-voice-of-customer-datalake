@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-digest: 19d891a6510765104a267e822da70596b703bb09371dd21effc5a1c07df7dbb8
+digest: 5bd08622de4b0215e9c2c3c6adfc1f21ebd00c983a2c81b3734b72a6325b14f6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
-tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,12 +60,25 @@ E     At index 0 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-============================== 1 failed in 0.60s ===============================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
 
 Three runs after restoring (`cmp` equal), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.56s ===============================
+```
 
 ```
 ============================= test session starts ==============================
@@ -93,19 +106,6 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ============================== 1 passed in 0.53s ===============================
 ```
 
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.54s ===============================
-```
-
 ## Reasons
 
 `test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims`: as its name says. This case: `the-migrations-own`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
@@ -120,3 +120,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

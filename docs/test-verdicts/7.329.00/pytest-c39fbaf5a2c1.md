@@ -1,12 +1,12 @@
 ---
 item: 7.329.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_caller_with_no_subject_owns_no_list[empty]
-digest: 30ec360656d208c74c306677cc39e1a9e9eb8969a8d979dbce6b3e91c84b6389
+digest: 16c5e0a37cfedebada5d8eb2772ea5da5259a22267069fb09703dc0cb69db63e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py:342: in test_a_ca
 E   Failed: DID NOT RAISE NotFoundError
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_caller_with_no_subject_owns_no_list[empty]
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -108,3 +108,4 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 
 A caller whose subject is empty owns no list, even a legacy one with no maker (whose `None` would otherwise match). Red when the empty subject is no longer refused.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

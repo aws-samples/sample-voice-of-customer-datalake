@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-digest: 19d891a6510765104a267e822da70596b703bb09371dd21effc5a1c07df7dbb8
+digest: 5bd08622de4b0215e9c2c3c6adfc1f21ebd00c983a2c81b3734b72a6325b14f6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
-tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,14 +56,14 @@ _ test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing __
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:1643: in test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
     assert script.main(['--prefix', 'b', '--report', str(report_path)]) == 1
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xe455bf14cca0>(['--prefix', 'b', '--report', '<tmp_path>/m1.json'])
-E    +    where <function main at 0xe455bf14cca0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.main
+E    +  where 2 = <function main at 0xf147078d90c0>(['--prefix', 'b', '--report', '<tmp_path>/m1.json'])
+E    +    where <function main at 0xf147078d90c0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.main
 ----------------------------- Captured stdout call -----------------------------
 error: AssertionError; nothing was written
 report: m1.json
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-============================== 1 failed in 0.69s ===============================
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 1.02s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ## Reasons
@@ -142,3 +142,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 31 (at 698db5706) as 7.286.00, taken for voc-eval (its 00:05 split by file): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged), taken for voc-eval2: the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

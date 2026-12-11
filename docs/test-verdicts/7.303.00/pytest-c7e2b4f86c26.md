@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/shared/test/test_persona_copy_workspace.py::test_the_workspaces_admin_promotes_into_its_own_library[scope0]
-digest: 3405bc40e7de28d928d367a6583d2bf29f4acfdd93c33449a2bfc3cc70aa61a8
+digest: 77a25c7f931f7f781e1e0049ce408464dee2f218366b18dff68ead52aa58a8a2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -68,24 +68,24 @@ E
 E     - WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#company_personas
 E     + PROJECT#company_personas
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py::test_the_workspaces_admin_promotes_into_its_own_library[scope0]
-============================== 1 failed in 0.85s ===============================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py::test_the_workspaces_admin_promotes_into_its_own_library[scope0]
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ## Reasons
@@ -97,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py:
   it) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

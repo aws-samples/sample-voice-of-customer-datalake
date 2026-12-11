@@ -1,12 +1,12 @@
 ---
 item: 7.378.00
 test: voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_while_frozen_the_tick_queues_nobody
-digest: e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05
+digest: 75f8cf0bff97f7a0afa608daa1bb77568253adcde126c2b4394f8b8d5b76c968
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The tick queues the subscribers while the freeze is set.
 diff --git a/voc-datalake/lambda/briefing/handler.py b/voc-datalake/lambda/briefing/handler.py
 --- a/voc-datalake/lambda/briefing/handler.py
 +++ b/voc-datalake/lambda/briefing/handler.py
-@@ -105,7 +105,7 @@
+@@ -107,7 +107,7 @@
      if not queue_url or resources.aggregates is None:
          logger.warning('Brief dispatcher not configured; nothing to do')
          return {'subscribers': 0, 'queued': 0}
@@ -56,8 +56,8 @@ voc-datalake/lambda/briefing/test/test_dispatch_freeze.py:48: in test_while_froz
 E   AssertionError: assert {'subscribers..., 'queued': 2} == {'subscribers...yment_frozen'}
 E     
 E     Differing items:
-E     {'queued': 2} != {'queued': 0}
 E     {'subscribers': 2} != {'subscribers': 0}
+E     {'queued': 2} != {'queued': 0}
 E     Right contains 1 more item:
 E     {'skipped': 'deployment_frozen'}
 E     Use -v to get more diff
@@ -71,7 +71,7 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/briefing/test/test_dispatch_freeze.py .              [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 ```
@@ -83,7 +83,7 @@ voc-datalake/lambda/briefing/test/test_dispatch_freeze.py .              [100%]
 ```
 collected 1 item
 voc-datalake/lambda/briefing/test/test_dispatch_freeze.py .              [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/briefing/test/test_dispatch_freeze.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.378.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.378.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

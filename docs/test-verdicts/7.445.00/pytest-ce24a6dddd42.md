@@ -1,12 +1,12 @@
 ---
 item: 7.445.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_plugins.py::test_each_plugin_m2_enabled_is_recorded_as_serving_default
-digest: 109981310431197c1e4b0aef7f4893b011ca64ac958defa0c3c2e98690a75e1e
+digest: 288e4a82648a074ce89113ae03c7a14fde2f582fb75eef6d4849fcb1fe5b1293
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A plugin row read is left out of the record. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -510,3 +510,2 @@
+@@ -558,3 +558,2 @@
 -        counts['read'] += 1
 -        counts['already'] += 1
 -        serving.append(row)
@@ -64,24 +64,24 @@ E
 E     Right contains 2 more items, first extra item: '065f2b522b924afa090e93ed640cfdaf8efa458a3507397c00a19c929d65cbcf'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_plugins.py::test_each_plugin_m2_enabled_is_recorded_as_serving_default
-============================== 1 failed in 0.83s ===============================
+============================== 1 failed in 0.60s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_plugins.py::test_each_plugin_m2_enabled_is_recorded_as_serving_default
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ## Reasons
@@ -92,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_plugins.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

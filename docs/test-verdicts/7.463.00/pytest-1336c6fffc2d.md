@@ -1,12 +1,12 @@
 ---
 item: 7.463.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_each_saved_link_row_of_default_is_deleted_and_nothing_else
-digest: 4187b54dbe35dbe74e03767fc3e2ce85196bd41a5508047271101dc0cde06359
+digest: fd96f7f384a71655c68b2747267395e6aeed66c882b4606f7d8e6ea72bf55a0c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,10 +45,10 @@ Every `MIGRATION#` control row of default's is read and deleted (two walls, brok
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -652,1 +652,1 @@
+@@ -679,1 +679,1 @@
 -        rows, cursor = store.query_control(f'WS#{ws}', SAVED_LINK_SK_PREFIX, ('pk', 'sk'), cursor)
 +        rows, cursor = store.query_control(f'WS#{ws}', 'MIGRATION#', ('pk', 'sk'), cursor)
-@@ -734,1 +734,1 @@
+@@ -761,1 +761,1 @@
 -                     Key=key, ConditionExpression='attribute_exists(#held)', ExpressionAttributeNames={'#held': held})))
 +                     Key=key, ConditionExpression='attribute_exists(pk) OR attribute_exists(#held)', ExpressionAttributeNames={'#held': held})))
 ```
@@ -65,24 +65,24 @@ E
 E     At index 2 diff: 5 != 3
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_each_saved_link_row_of_default_is_deleted_and_nothing_else
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_each_saved_link_row_of_default_is_deleted_and_nothing_else
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_link
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.396.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_only_a_table_the_deployment_may_leave_out_is_not_deployed
-digest: 5fe8d67ea802a47766032ffccfa00e13c353dc5978e238eb45b89d85e21a0ba0
+digest: a87169b046757b6b03b0d111295a3d7ce3ad91d49911070ee3f3da82b723f76c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every table is taken as deployed, the one a deployment may leave out too.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2790,7 +2790,7 @@
+@@ -4530,7 +4530,7 @@
  def _not_deployed(deployment: m1.Deployment, table: str) -> bool:
      """Whether ``table`` is one a deployment may leave out (migrate_default.py ``OPTIONAL_FAMILY_TABLES``) and this one
      has not: its step walks nothing. Any other table missing is a KeyError when walked, as before."""
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_only_a_table_the_deployment_may_leave_out_is_not_deployed
-========================= 1 failed, 1 warning in 0.91s =========================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 2.61s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 1.13s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.396.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

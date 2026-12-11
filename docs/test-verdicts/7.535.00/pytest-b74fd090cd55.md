@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_with_no_listed_board_copied_the_row_is_empty_and_names_them_all
-digest: 4027eadbe1db883442d1d9b12f1662da1328e01366dcfbfca78c42dc142a9d75
+digest: d63f74e7bcd7556f79eb6267a3d7afe96514531125465a6004cf4e461e0af064
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_feature_boards.py b/voc-d
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____ test_with_no_listed_board_copied_the_row_is_empty_and_names_them_all _____
@@ -57,14 +57,18 @@ E   AssertionError: assert ('rebuilt', []) == ('rebuilt', [...rd_9c8d7e6f'])
 E     
 E     At index 1 diff: [] != ['brd_0a1b2c3d', 'brd_9c8d7e6f']
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,605+0000","service":"test-shared","workspace_id":"ws_01M9JFJY2SSK8CXGJCCVC3Y2A1"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_with_no_listed_board_copied_the_row_is_empty_and_names_them_all
-======================== 2 failed, 215 passed in 33.41s ========================
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
 
-============================== 1 passed in 0.75s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -102,9 +93,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.79s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+
+============================== 1 passed in 0.85s ===============================
 ```
 
 ## Reasons
 
 Every listed board without a copy in default (here its copy gone between a stopped rebuild and its rerun): the row is still written, empty (no company, no anyone, no domain, no address: it admits no one), never wider, and every board is named in ``boards_without_copy``, in the report and the run record. Real path: voc-retention's erasure job (jobs/retention/boards.py, boards_rekey.py, runs.py, handler.py) through its handler over moto's tables, and M2's and M3's feature-boards step (scripts/workspaces/migrate_copy.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-g's patches (voc-lead.md 04:4x), re-judged here on voc-lead's carry fixes (a +1's tombstone create-only, every terminal write dropping the secret).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

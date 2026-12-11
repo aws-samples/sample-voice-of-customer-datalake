@@ -1,12 +1,12 @@
 ---
 item: 7.332.00
 test: voc-datalake/lambda/api/test/test_settings_classification.py::TestErasure::test_the_job_view_says_when_a_job_waits_for_the_migration
-digest: d4d398f5317fdb9d6a6e1fb8d4e6961eb2494085fbae8e0f1e322620dd98047e
+digest: b0279daa219376b5415f3037473d2a91cc2927fdffa81e6084339bb09899620b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The job view names `waiting_for` on every job, a job that is not waiting include
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2810,7 +2810,8 @@
+@@ -2819,7 +2819,8 @@
  
  def erasure_job_view(item: dict) -> dict:
      """The API's erasure ``Job`` (no keys; the erased value is never stored, only its hash)."""
@@ -55,10 +55,10 @@ collected 1 item
 voc-datalake/lambda/api/test/test_settings_classification.py F           [100%]
 voc-datalake/lambda/api/test/test_settings_classification.py:193: in test_the_job_view_says_when_a_job_waits_for_the_migration
 E   AssertionError: assert 'waiting_for' not in {'job_id': 'er_000000000002', 'waiting_for': None, 'deleted_items': 0, 'deleted_objects': 0, ...}
-E    +  where {'job_id': 'er_000000000002', 'waiting_for': None, 'deleted_items': 0, 'deleted_objects': 0, ...} = <function erasure_job_view at 0xf8081338cbf0>({'job_id': 'er_000000000002'})
-E    +    where <function erasure_job_view at 0xf8081338cbf0> = settings_handler.erasure_job_view
+E    +  where {'job_id': 'er_000000000002', 'waiting_for': None, 'deleted_items': 0, 'deleted_objects': 0, ...} = <function erasure_job_view at 0xfa018b2075e0>({'job_id': 'er_000000000002'})
+E    +    where <function erasure_job_view at 0xfa018b2075e0> = settings_handler.erasure_job_view
 FAILED voc-datalake/lambda/api/test/test_settings_classification.py::TestErasure::test_the_job_view_says_when_a_job_waits_for_the_migration
-========================= 1 failed, 1 warning in 1.23s =========================
+========================= 1 failed, 1 warning in 1.00s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_settings_classification.py .           [100%]
-========================= 1 passed, 1 warning in 2.08s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_settings_classification.py .           [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_settings_classification.py .           [100%]
-========================= 1 passed, 1 warning in 1.08s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_settings_classification.py .           [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.332.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.332.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.332.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

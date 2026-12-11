@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/shared/test/test_persona_copy_workspace.py::test_the_promote_in_a_workspace_refuses_anyone_but_its_admin_before_any_read[scope0]
-digest: 3405bc40e7de28d928d367a6583d2bf29f4acfdd93c33449a2bfc3cc70aa61a8
+digest: 77a25c7f931f7f781e1e0049ce408464dee2f218366b18dff68ead52aa58a8a2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,19 +40,19 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The promote reads the project before its gate. In the scratch tree:
+The promote reads the project before its gate. (Refitted at train 47's (A), 688a5a0a4: The promote reads the project's META from the projects table (without the 404 check) before its admin gate, so a refused caller's request still reads.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/lambda/shared/persona_copy_routes.py
 +++ b/voc-datalake/lambda/shared/persona_copy_routes.py
-@@ -114,4 +114,4 @@
-     read the one scope, the request's."""
+@@ -115,3 +115,4 @@
 -    company_personas_routes.require_library_admin()
 -    workspace = _workspace()
 -    meta = _live_meta(project_id, workspace=workspace)
 +    workspace = _workspace()
-+    meta = _live_meta(project_id, workspace=workspace)
++    meta = get_scoped_item(_table(), project_meta_key(project_id, workspace=workspace), workspace, ConsistentRead=True)
 +    company_personas_routes.require_library_admin()
++    meta = _live_meta(project_id, workspace=workspace)
 ```
 
 ## Red
@@ -61,33 +61,31 @@ The promote reads the project before its gate. In the scratch tree:
 _ test_the_promote_in_a_workspace_refuses_anyone_but_its_admin_before_any_read[scope0] _
 <scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py:140: in test_the_promote_in_a_workspace_refuses_anyone_but_its_admin_before_any_read
     _assert_the_promote_is_refused_before_any_read(world, Caller(subject='admin-sub', is_admin=True), _in(scope),
-<scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py:127: in _assert_the_promote_is_refused_before_any_read
-    persona_copy_routes.promote('p1', 'persona_src')
-<scratch>/voc-datalake/lambda/shared/persona_copy_routes.py:116: in promote
-    meta = _live_meta(project_id, workspace=workspace)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/shared/persona_copy_routes.py:89: in _live_meta
-    raise NotFoundError(PROJECT_NOT_FOUND)
-E   shared.exceptions.NotFoundError: Project not found
+<scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py:128: in _assert_the_promote_is_refused_before_any_read
+    assert (projects.mock_calls, _snapshot(table, s3)) == ([], before)
+E   AssertionError: assert ([call(),\n ca...abc123.png'})) == ([], ([{'pk':...abc123.png'}))
+E     
+E     At index 0 diff: [call(),\n call().get_item(Key={'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#p1', 'sk': 'META'}, ConsistentRead=True)] != []
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py::test_the_promote_in_a_workspace_refuses_anyone_but_its_admin_before_any_read[scope0]
-============================== 1 failed in 0.88s ===============================
+============================== 1 failed in 0.64s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py::test_the_promote_in_a_workspace_refuses_anyone_but_its_admin_before_any_read[scope0]
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ## Reasons
@@ -99,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_persona_copy_workspace.py:
   it) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

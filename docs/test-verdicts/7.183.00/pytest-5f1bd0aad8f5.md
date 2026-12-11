@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file
-digest: 678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f
+digest: 5507673431f5bab1167d90ed8ea9f9d1352c500e3a18063d6e28a764409942ad
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 645effe98bb20bc8fd5d8c0c363f8be873334de4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,50 +36,56 @@ The processor's batch never writes the link (`_link_file` not called).
 diff --git a/voc-datalake/lambda/shared/csv_links.py b/voc-datalake/lambda/shared/csv_links.py
 --- a/voc-datalake/lambda/shared/csv_links.py
 +++ b/voc-datalake/lambda/shared/csv_links.py
-@@ -113,5 +113,5 @@
+@@ -113,7 +113,7 @@
      for source_id in batch.ids:
          key = item_key(scope, batch.source_platform, feedback_item_id(batch.source_platform, source_id))
          try:
 -            counts.add(link_file(view, batch.s3_raw_uri, key, bucket))
 +            pass
          except (ClientError, BotoCoreError) as error:
+             counts.failed += 1
+             on_failure(error)
 ```
-
-(Restated by voc-eval2/1 at 46218482d: 7.205.00 moved the processor's link loop into `shared/csv_links.py`
-`link_batch`, so the same break, no link write, is made there.)
 
 ## Red
 
 ```
-_______________ test_a_batch_links_every_stored_item_to_its_file _______________
-<scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py:43: in test_a_batch_links_every_stored_item_to_its_file
-    assert {key: item.get('also_in_files') for key, item in stored.items()} == {ROW_ID: {AGAIN}, OTHER_ROW: {AGAIN}}
+collected 1 item
+voc-datalake/lambda/processor/test/test_csv_link_batches.py F            [100%]
+voc-datalake/lambda/processor/test/test_csv_link_batches.py:43: in test_a_batch_links_every_stored_item_to_its_file
 E   AssertionError: assert {'9c77b9d45d2...431c7e': None} == {'9c77b9d45d2...15/up-2.csv'}}
 E     
 E     Differing items:
-E     {'f03c6f4754d38bbc7ab9e0932e431c7e': None} != {'f03c6f4754d38bbc7ab9e0932e431c7e': {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'}}
 E     {'9c77b9d45d211abc7e3d8acf25e7f503': None} != {'9c77b9d45d211abc7e3d8acf25e7f503': {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'}}
+E     {'f03c6f4754d38bbc7ab9e0932e431c7e': None} != {'f03c6f4754d38bbc7ab9e0932e431c7e': {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'}}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file
-============================== 1 failed in 0.67s ===============================
+FAILED voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `csv_links.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file
-============================== 1 passed in 0.62s ===============================
-```
-
-```
-============================== 1 passed in 0.63s ===============================
+collected 1 item
+voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
-============================== 1 passed in 0.63s ===============================
+collected 1 item
+voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -92,3 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::te
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
 - **Recorded again** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c; the `.get` edit to the test file moved its digest): the same break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 645effe9 at 6f7c469d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.183.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

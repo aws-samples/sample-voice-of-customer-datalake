@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_no_other_prefix_and_no_noncurrent_version_is_copied
-digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
+digest: ed46190dfa991a03bebd9db6f42ca627da66afff9960ba4088b8c83e7da38cc3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,22 +30,22 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-Two walls taken down together: a listing page names no prefix, and a key under any prefix is placed below default's.
+A listing page names no prefix and a key under any prefix is placed below default's, so objects outside the copied prefixes are copied.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -130,7 +130,7 @@
+@@ -135,7 +135,7 @@
      """The copy's key in default: ``ws/{d}/`` and the key as it is (shared/retention.py ``migration_copy_key``, the
      key an erasure deletes; a folder marker's trailing ``/`` kept). ValueError for a key under neither prefix, or
      with a ``//``, ``.`` or ``..`` segment."""
 -    return _under_default(ws, key, tuple(COPY_PREFIXES.values()))
-+    return _under_default(ws, key, ('',))
++    return _under_default(ws, key, ('',))  # voc-eval break
  
  
  def _under_default(ws: str, key: str, prefixes: tuple[str, ...]) -> str:
-@@ -218,7 +218,7 @@
+@@ -247,7 +247,7 @@
                   limit: int = PAGE_KEYS) -> tuple[list[Listed], str | None]:
      """One ListObjectsV2 page of ``prefix``'s current objects after the key ``after``, and the last key listed when
      more follow (None at the prefix's end)."""
@@ -63,9 +63,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:144: in test_no_other_prefix_and_no_noncurrent_version_is_copied
 E   assert not True
-E    +  where True = any(<generator object test_no_other_prefix_and_no_noncurrent_version_is_copied.<locals>.<genexpr> at 0xf54cf5dd0f40>)
+E    +  where True = any(<generator object test_no_other_prefix_and_no_noncurrent_version_is_copied.<locals>.<genexpr> at 0xe730bc2d6440>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_no_other_prefix_and_no_noncurrent_version_is_copied
-========================= 1 failed, 1 warning in 4.17s =========================
+========================= 1 failed, 1 warning in 1.11s =========================
 ```
 
 ## Green
@@ -75,19 +75,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 4.48s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 3.64s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 4.16s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -104,3 +104,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry (voc-mp-c's wave P1 to P5, E1 and voc-mp-d's slices) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now (the prefix check moved into `_under_default`, which the memory-imports and import-processed keys share, so `copy_key` hands it the empty prefix, which every key starts with). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.387.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (2 hunks). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

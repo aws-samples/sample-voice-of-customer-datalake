@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_freeze.py::test_a_callers_change_to_the_key_never_reaches_the_module
-digest: b16e3923430eb756507e399b26f9ce40393e7b3d1b857a6f636492384120adc9
+digest: a16f3d5997af8f78ad01dce601a893efd46f790bb55d0020a7f54449403fac51
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The read hands the module's own key to the table, so a caller's change reaches i
 diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambda/shared/migration_freeze.py
 --- a/voc-datalake/lambda/shared/migration_freeze.py
 +++ b/voc-datalake/lambda/shared/migration_freeze.py
-@@ -26,6 +26,6 @@
+@@ -63,7 +63,7 @@
  def deployment_frozen(workspaces: Any) -> bool:
      """Whether M3's freeze row is set: one strongly consistent GetItem of its key, its keys only. A failed read raises
      (never read as not frozen: a job that cannot tell skips nothing silently, it fails and is retried)."""
@@ -44,6 +44,7 @@ diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambd
 +    response = workspaces.get_item(Key=FREEZE_KEY, ConsistentRead=True,
                                     ProjectionExpression=', '.join(FREEZE_READ_ATTRIBUTES))
      return bool(response.get('Item'))
+ 
 ```
 
 ## Red
@@ -59,7 +60,7 @@ E     Differing items:
 E     {'pk': 'WS#x'} != {'pk': 'MIGRATION#freeze'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_freeze.py::test_a_callers_change_to_the_key_never_reaches_the_module
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
@@ -69,19 +70,19 @@ After `migration_freeze.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.373.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

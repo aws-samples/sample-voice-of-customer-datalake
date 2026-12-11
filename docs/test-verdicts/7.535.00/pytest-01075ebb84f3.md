@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_rekey.py::test_the_erased_support_id_is_keyed_by_the_jobs_secret
-digest: d44e8cc652408f1c89cb72de356187165c83aca5650cb8b9953d6152b4bf6850
+digest: 6b43226d7601ba67fb27a4d908bd955708b851589158845ea71d33f4a727559b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/shared/feature_requests_store.py b/voc-datalake
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____________ test_the_erased_support_id_is_keyed_by_the_jobs_secret ____________
@@ -57,14 +57,14 @@ E   AssertionError: assert 'sup_225c1e7a6136b4b3' == 'sup_aa6da425e3345b19'
 E     
 E     - sup_aa6da425e3345b19
 E     + sup_225c1e7a6136b4b3
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_rekey.py::test_the_erased_support_id_is_keyed_by_the_jobs_secret
-======================= 11 failed, 206 passed in 35.50s ========================
+============================== 1 failed in 0.12s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_rekey.py .            [100%]
 
-============================== 1 passed in 0.10s ===============================
+============================== 1 passed in 0.09s ===============================
 ```
 
 ```
@@ -102,9 +102,10 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_rekey.py .            [100%]
 
-============================== 1 passed in 0.10s ===============================
+============================== 1 passed in 0.09s ===============================
 ```
 
 ## Reasons
 
 ``erased_support_id``: ``sup_`` + the first 16 hex of HMAC-SHA256(key = the job's secret, request id, unit separator, old id), a support id as the store shapes one (``is_id``); the same for one job's secret, request and old id (the deployment's +1 and default's copy share all three), another for another request, another old id (two +1s of one person on one request) or another job (another secret), and nothing of the address: no part of its digests, nor of the old id. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (11 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-g's patches (voc-lead.md 04:4x), re-judged here on voc-lead's carry fixes (a +1's tombstone create-only, every terminal write dropping the secret).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

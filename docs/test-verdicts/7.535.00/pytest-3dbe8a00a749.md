@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_rekey.py::test_a_rekeyed_support_never_copied_gets_no_marker
-digest: d44e8cc652408f1c89cb72de356187165c83aca5650cb8b9953d6152b4bf6850
+digest: 6b43226d7601ba67fb27a4d908bd955708b851589158845ea71d33f4a727559b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/boards_rekey.py b/voc-datalake/l
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______________ test_a_rekeyed_support_never_copied_gets_no_marker ______________
@@ -57,14 +57,14 @@ E   assert (True, False) == (False, False)
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_rekey.py::test_a_rekeyed_support_never_copied_gets_no_marker
-======================== 2 failed, 215 passed in 36.27s ========================
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_rekey.py .            [100%]
 
-============================== 1 passed in 0.36s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_board_rekey.py .            [100%]
-
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
@@ -102,9 +89,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_rekey.py .            [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.34s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_board_rekey.py .            [100%]
+
+============================== 1 passed in 0.35s ===============================
 ```
 
 ## Reasons
 
 The deployment's own +1 (no ``migrated_from``) is re-keyed with none: the rewrite is a copy's only. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-g's patches (voc-lead.md 04:4x), re-judged here on voc-lead's carry fixes (a +1's tombstone create-only, every terminal write dropping the secret).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

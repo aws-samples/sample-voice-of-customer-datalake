@@ -1,12 +1,12 @@
 ---
 item: 7.483.00
 test: voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_a_carried_defaults_run_meeting_a_malformed_mark_ends_failed_named
-digest: fba08bd70c640f9f052bfb0921da6d28f688b95860f2691a2b22acc189baf672
+digest: c3c483aab5639ce4d690bdb7d411a41b3680fcd09e699b85113ef3af6198546d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -57,15 +57,15 @@ voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py:62: in test_a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 'MalformedMark' in 'Run failed (ValueError)'
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,259+0000","service":"test-voc","workspace_id":"ws_01M9DASFR02N7VFKPPC7TXMKVD"}
-{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,319+0000","service":"test-voc","mode":"erase","error_type":"ValueError","workspace_id":"ws_01M9DASFR02N7VFKPPC7TXMKVD"}
-{"_aws": {"Timestamp": 1796817600320, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "ValueError", "RetentionRunFailed": 1}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,302+0000","service":"test-voc","workspace_id":"ws_01M9JFJXSAXR9GGR6KR24Q8QD7"}
+{"level":"ERROR","location":"_run:1560","message":"Retention run failed","timestamp":"2026-12-11 12:00:00,422+0000","service":"test-voc","mode":"erase","error_type":"ValueError","workspace_id":"ws_01M9JFJXSAXR9GGR6KR24Q8QD7"}
+{"_aws": {"Timestamp": 1796990400422, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "ValueError", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-ERROR    test-voc:handler.py:1514 Retention run failed
+ERROR    test-voc:handler.py:1560 Retention run failed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_a_carried_defaults_run_meeting_a_malformed_mark_ends_failed_named
-============================== 1 failed in 0.42s ===============================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
@@ -108,10 +108,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ## Reasons
 
 `test_a_carried_defaults_run_meeting_a_malformed_mark_ends_failed_named`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

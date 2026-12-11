@@ -1,12 +1,12 @@
 ---
 item: 7.465.00
 test: voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_with_no_mark_the_deployments_address_is_the_deployments_as_before
-digest: aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6
+digest: 4e58984a9474530a2f84d17b6b577eeedff4aacefaeb9d8fef756348055e80e2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A delivery on the deployment's address never reads M3's mark. In the scratch tre
 ```diff
 --- a/voc-datalake/plugins/_shared/base_webhook.py
 +++ b/voc-datalake/plugins/_shared/base_webhook.py
-@@ -152,2 +152,2 @@
+@@ -157,2 +157,2 @@
 -    if not on_workspace_path(event):
 -        return _marked_delivery()
 +    if not on_workspace_path(event):
@@ -59,26 +59,26 @@ ____ test_with_no_mark_the_deployments_address_is_the_deployments_as_before ____
 <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py:451: in test_with_no_mark_the_deployments_address_is_the_deployments_as_before
     assert {'pk': 'MIGRATION#mark', 'sk': 'mark'} in workspaces.reads
 E   AssertionError: assert {'pk': 'MIGRATION#mark', 'sk': 'mark'} in []
-E    +  where [] = <test_github_issues_webhook_workspace._Workspaces object at 0xf7bf0b2faa50>.reads
+E    +  where [] = <test_github_issues_webhook_workspace._Workspaces object at 0xe12e1c634050>.reads
 FAILED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_with_no_mark_the_deployments_address_is_the_deployments_as_before
-============================== 1 failed in 0.36s ===============================
+============================== 1 failed in 0.35s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_with_no_mark_the_deployments_address_is_the_deployments_as_before
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.32s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webh
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

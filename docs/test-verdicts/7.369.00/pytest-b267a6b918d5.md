@@ -1,12 +1,12 @@
 ---
 item: 7.369.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_each_persons_conversations_are_copied_and_listed
-digest: df63b37e2177d266b1e834af72a6a09b62d5c9316ecb390708f8459502d7cb7e
+digest: aa74b9f3e0c4ff67a3d92418f3e42fca432a7574436bb3a2435e876af9c594fe
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A copied row carries no `migrated_at`, so it is not marked as the migration's co
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -186,7 +186,6 @@
+@@ -191,7 +191,6 @@
          else:
              copied[name] = value
      copied[MIGRATED_FROM] = {name: item.get(name, '') for name in table_keys(table)}
@@ -57,7 +57,7 @@ E
 E     At index 2 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_each_persons_conversations_are_copied_and_listed
-========================= 1 failed, 1 warning in 1.10s =========================
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.369.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.369.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.369.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.369.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

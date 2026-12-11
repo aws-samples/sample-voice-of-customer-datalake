@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id
-digest: 4027eadbe1db883442d1d9b12f1662da1328e01366dcfbfca78c42dc142a9d75
+digest: d63f74e7bcd7556f79eb6267a3d7afe96514531125465a6004cf4e461e0af064
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,64 +47,43 @@ diff --git a/voc-datalake/lambda/jobs/retention/boards_rekey.py b/voc-datalake/l
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-______ test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id _______
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py F    [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:609: in test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id
-    assert ('migrated_from' in in_the_deployment, 'migrated_at' in in_the_deployment) == (False, False)
 E   assert (True, False) == (False, False)
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_rekeyed_copy_names_the_new_key_and_never_the_old_id
-======================== 2 failed, 215 passed in 36.27s ========================
+========================= 1 failed, 1 warning in 1.24s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `boards_rekey.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-
-============================== 1 passed in 0.87s ===============================
+========================= 1 passed, 1 warning in 1.19s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-
-============================== 1 passed in 0.94s ===============================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-
-============================== 1 passed in 0.94s ===============================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 D5, kept: no attribute of default's re-keyed +1 names the old, email-derived id; its ``migrated_from`` is the deployment's new key and its ``migrated_at`` the copy's (the feature-requests table has no stream, so nothing reads it there); the deployment's own re-keyed +1 has no copy marker. Real path: voc-retention's erasure job (jobs/retention/boards.py, boards_rekey.py, runs.py, handler.py) through its handler over moto's tables, and M2's and M3's feature-boards step (scripts/workspaces/migrate_copy.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-g's patches (voc-lead.md 04:4x), re-judged here on voc-lead's carry fixes (a +1's tombstone create-only, every terminal write dropping the secret).
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.535.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lambda/memory/test/test_freeze_skips.py::test_the_freeze_is_read_only_when_the_window_holds_a_deployment_session
-digest: ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3
+digest: 69abce8bf2765811cf98399d1f4d71d169c6fb5a29f98293ba46167f53ba6515
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The scanner reads the freeze on every run, with or without a deployment session.
 diff --git a/voc-datalake/lambda/memory/scanner/handler.py b/voc-datalake/lambda/memory/scanner/handler.py
 --- a/voc-datalake/lambda/memory/scanner/handler.py
 +++ b/voc-datalake/lambda/memory/scanner/handler.py
-@@ -219,8 +219,6 @@
+@@ -222,8 +222,6 @@
      one strongly consistent GetItem) only when the window holds a deployment session. A read that fails, or no
      ``WORKSPACES_TABLE``, leaves the deployment's sessions too (never read as not frozen): the workspaces' are queued
      as ever, then the run raises it (``scan_and_enqueue``), and the next run, 15 minutes later, tries again."""
@@ -56,7 +56,7 @@ voc-datalake/lambda/memory/test/test_freeze_skips.py:96: in test_the_freeze_is_r
 E   AssertionError: Expected 'deployment_frozen' to not have been called. Called 1 times.
 E   Calls: [call(dynamodb.Table(name='workspaces'))].
 FAILED voc-datalake/lambda/memory/test/test_freeze_skips.py::test_the_freeze_is_read_only_when_the_window_holds_a_deployment_session
-========================= 1 failed, 1 warning in 0.41s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -72,13 +72,13 @@ voc-datalake/lambda/memory/test/test_freeze_skips.py .                   [100%]
 ```
 collected 1 item
 voc-datalake/lambda/memory/test/test_freeze_skips.py .                   [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/memory/test/test_freeze_skips.py .                   [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/memory/test/test_freeze_skips.py .                   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.375.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.375.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

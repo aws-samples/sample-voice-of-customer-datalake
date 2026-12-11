@@ -1,12 +1,12 @@
 ---
 item: 7.442.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_one_project_a_page_records_each_page_and_closes_by_their_count
-digest: 38b552a1a3e21d4cadba099cf0f0685ca35333f5f36703c42e1fc94013cf8c9e
+digest: b10f772d2fd0aaa226896f4d2252e8414a606fe95be739b4a7fe7c4bb97528b5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ The closing record always names one page. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -273,1 +273,1 @@
+@@ -321,1 +321,1 @@
 -                store.put_record(closing_record(ws, route.name, pages=page + 1, done=True))
 +                store.put_record(closing_record(ws, route.name, pages=1, done=True))
 ```
@@ -58,27 +58,27 @@ _____ test_one_project_a_page_records_each_page_and_closes_by_their_count ______
     assert int(records[f'MIGRATION#serving#{ROUTE}#end'].get('pages', -1)) == 2
 E   AssertionError: assert 1 == 2
 E    +  where 1 = int(Decimal('1'))
-E    +    where Decimal('1') = <built-in method get of dict object at 0xfbe610a3d100>('pages', -1)
-E    +      where <built-in method get of dict object at 0xfbe610a3d100> = {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sk': 'MIGRATION#serving#voice-sessions#end', 'route': 'voice-sessions', 'pages': Decimal('1'), ...}.get
+E    +    where Decimal('1') = <built-in method get of dict object at 0xe518ef9bb380>('pages', -1)
+E    +      where <built-in method get of dict object at 0xe518ef9bb380> = {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sk': 'MIGRATION#serving#voice-sessions#end', 'route': 'voice-sessions', 'pages': Decimal('1'), ...}.get
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_one_project_a_page_records_each_page_and_closes_by_their_count
-============================== 1 failed in 0.84s ===============================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_one_project_a_page_records_each_page_and_closes_by_their_count
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-============================== 1 passed in 0.95s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

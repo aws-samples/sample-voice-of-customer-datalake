@@ -1,12 +1,12 @@
 ---
 item: 7.336.00
 test: voc-datalake/lambda/processor/test/test_radar_workspace.py::test_a_batch_bumps_the_workspaces_own_radar_version_only
-digest: c1cf46f2b949ceba0d199f08dd1331524ce5288bf64b639253a05727fc4e7111
+digest: ae5b7c0fbfc862de5f3d376bbf72fa26258460cf2d72becdcb2f61768eb23ebb
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,14 +54,14 @@ collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py F             [100%]
 voc-datalake/lambda/processor/test/test_radar_workspace.py:217: in test_a_batch_bumps_the_workspaces_own_radar_version_only
 E   AssertionError: assert None
-E    +  where None = <built-in method get of dict object at 0xfc48d37238c0>('Item')
-E    +    where <built-in method get of dict object at 0xfc48d37238c0> = {'ResponseMetadata': {'RequestId': 'rdNOpNqQQh9uGIQ8a0Bw2WQKqskCxFe6FTFfjx0GLyw31tHnsvBb', 'HTTPStatusCode': 200, 'HTT...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'ResponseMetadata': {'RequestId': 'rdNOpNqQQh9uGIQ8a0Bw2WQKqskCxFe6FTFfjx0GLyw31tHnsvBb', 'HTTPStatusCode': 200, 'HTT...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SETTINGS#radar', 'sk': 'version'})
+E    +  where None = <built-in method get of dict object at 0xf4687de09b40>('Item')
+E    +    where <built-in method get of dict object at 0xf4687de09b40> = {'ResponseMetadata': {'RequestId': '013rPaTyaafQVb8lwG3fCVcVq5eLKRuCyLD7fYbxlNGshqH49f7x', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'ResponseMetadata': {'RequestId': '013rPaTyaafQVb8lwG3fCVcVq5eLKRuCyLD7fYbxlNGshqH49f7x', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SETTINGS#radar', 'sk': 'version'})
 E    +        where get_item = dynamodb.Table(name='radar').get_item
-E    +          where dynamodb.Table(name='radar') = <processor.test.test_radar_workspace.World object at 0xfc48d1c30830>.table
+E    +          where dynamodb.Table(name='radar') = <processor.test.test_radar_workspace.World object at 0xf46878111940>.table
 E    +        and   {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SETTINGS#radar', 'sk': 'version'} = radar_version_key(WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
 FAILED voc-datalake/lambda/processor/test/test_radar_workspace.py::test_a_batch_bumps_the_workspaces_own_radar_version_only
-========================= 1 failed, 1 warning in 0.72s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.336.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.336.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.396.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_the_audit_and_another_workspaces_rows_are_never_copied
-digest: 5fe8d67ea802a47766032ffccfa00e13c353dc5978e238eb45b89d85e21a0ba0
+digest: a87169b046757b6b03b0d111295a3d7ce3ad91d49911070ee3f3da82b723f76c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -176,8 +176,7 @@
+@@ -181,8 +181,7 @@
                      raise ItemRefused(family, INDEX_NOT_PLACED)
                  copied[name] = _head_rescoped(value, heads, family, ws)
              elif scope is not None:
@@ -67,9 +67,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py F       [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py:138: in test_the_audit_and_another_workspaces_rows_are_never_copied
 E   assert not True
-E    +  where True = any(<generator object test_the_audit_and_another_workspaces_rows_are_never_copied.<locals>.<genexpr> at 0xff8261ee3010>)
+E    +  where True = any(<generator object test_the_audit_and_another_workspaces_rows_are_never_copied.<locals>.<genexpr> at 0xf554efa49a80>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_the_audit_and_another_workspaces_rows_are_never_copied
-========================= 1 failed, 1 warning in 3.64s =========================
+========================= 1 failed, 1 warning in 0.97s =========================
 ```
 
 ## Green
@@ -79,19 +79,19 @@ After `migration_families.py` and `migration_copy.py` were copied back and compa
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 2.89s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 1.60s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 3.01s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -108,3 +108,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.396.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.396.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

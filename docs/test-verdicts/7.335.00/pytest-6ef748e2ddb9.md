@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migration_copy.py::test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
-digest: cd8701a67b8a0329f78503daefcfe3c4ef2322645573fea3bd6f5f1880e44a4c
+digest: 9536388b0604ff0cfb5f06dd4527ec71220d9f1ad408190eac619e492c837863
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A different item at default's key is counted as already there instead of stoppin
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -413,7 +413,7 @@
+@@ -418,7 +418,7 @@
          if canonical(there) == canonical(copied):
              counts.already += 1
          elif not _ours(there, copied):
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migration_copy.py F                 [100%]
 voc-datalake/lambda/shared/test/test_migration_copy.py:168: in test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
 E   Failed: DID NOT RAISE FamilyDiffers
 FAILED voc-datalake/lambda/shared/test/test_migration_copy.py::test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.335.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.335.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

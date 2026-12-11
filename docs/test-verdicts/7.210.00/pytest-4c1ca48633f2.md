@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_marked_pack_json_off_its_shape_reads_without_the_bad_marks
-digest: daff918012b6bba3a2ff52bb865c01443d4259f2b28255a954b2be7fbdbdebb4
+digest: 63fe3eadfd50ebe4349b0e71718277d8f5bdc763c36709f59c2ef6f1a376cd1f
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -350,7 +350,7 @@
+@@ -825,7 +825,7 @@
      """``pack.json``'s ``kept`` back, each well-formed entry of a document kind (the rest dropped)."""
      kept: dict[str, Origin] = {}
      for kind, origin in (raw.items() if isinstance(raw, dict) else ()):
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: {'nonsense': Origin(version=1, built_from='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')} != {}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_marked_pack_json_off_its_shape_reads_without_the_bad_marks
-========================= 1 failed, 1 warning in 0.34s =========================
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

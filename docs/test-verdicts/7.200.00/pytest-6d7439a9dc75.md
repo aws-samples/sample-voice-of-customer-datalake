@@ -1,12 +1,12 @@
 ---
 item: 7.200.00
 test: voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
-digest: 005a6775c318402f4539f493c1a68b77752abac29ed951adb516a530fc3e0274
+digest: 4b8eef4efd04296b56ba6cbfe4ce6e6966bc18e09dcc4ab19c139936e84a45d9
 verdict: ACCEPT
-evaluator: voc-eval/105
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b77f0f3fa
-tree: b92f7446ab756d98fc3594dc8d40c9a92cda6a9f
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,41 +50,34 @@ diff --git a/voc-datalake/scripts/projects/sweep_deleted_project_reviews.py b/vo
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py F [100%]
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py:74: in test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
+___ test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing ___
+<scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py:74: in test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
+    assert _rows(table) == before
 E   AssertionError: assert [{'pk': 'AUDI...e', ...}, ...] == [{'pk': 'COMM...e', ...}, ...]
 E     
-E     At index 0 diff: {'pk': 'AUDIT#delete', 'sk': 'comment_series#gone#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'kind': 'comment_series', 'target': {'project_id': 'gone', 'series_id': 'ser_aaaaaaaaaaaaaaaaaaaaaaaa'}, 'actor': {'sub': 'system', 'kind': 'system'}, 'deleted_at': '2026-11-30T12:00:00.489985+00:00', 'reason': 'swept: left by a project deleted before its delete removed review links and threads 
+E     At index 0 diff: {'pk': 'AUDIT#delete', 'sk': 'comment_series#gone#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'kind': 'comment_series', 'target': {'project_id': 'gone', 'series_id': 'ser_aaaaaaaaaaaaaaaaaaaaaaaa'}, 'actor': {'sub': 'system', 'kind': 'system'}, 'deleted_at': '2026-12-11T12:00:00.522802+00:00', 'reason': 'swept: left by a project deleted before its delete removed review links and threads (scripts/projects/sweep_deleted_project_reviews.py)', 'threads_deleted': Decimal('2')} != {'pk': 'COMMENT_SERIES_IDS', 'sk': 'company_personas#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'project...
 E     
 E     ...Full output truncated, use '-vv' to show
-FAILED voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
-========================= 1 failed, 1 warning in 0.61s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
 
-After `sweep_deleted_project_reviews.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_dry_run_lists_the_deleted_projects_leftovers_and_writes_nothing
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+============================== 1 passed in 0.59s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.59s ===============================
+```
 
 ## Reasons
 
@@ -94,5 +87,5 @@ voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [
 - **Fails on the break.** With the dry run applying, rows go (line 74).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa; its shared one-off command line moved this test's digest, and the sweep's run moved with it, so the first break's text is gone): the same rule broken where it now lives; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.200.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

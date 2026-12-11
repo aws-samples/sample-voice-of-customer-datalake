@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_replayed_save_completes_its_runs_own_job_row
-digest: 6c20f432acea75bf44930d0229323bd99616e85f08c0fe4f50b46836076ca739
+digest: 06913d93fdd839fb66d0c20ff4c37501d6d80c29c2ff47ceca17571a8c8daaaf
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: b57e61415
-tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datala
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py F [100%]
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py:208: in test_a_replayed_save_completes_its_runs_own_job_row
+_____________ test_a_replayed_save_completes_its_runs_own_job_row ______________
+<scratch>/voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py:208: in test_a_replayed_save_completes_its_runs_own_job_row
+    assert stores.scopes() == {'allocation': {WorkspaceScope(WS)}, 'status': {WorkspaceScope(WS)}}
 E   AssertionError: assert {'allocation'...atus': {None}} == {'allocation'...Y4A5B6C7D8')}}
 E     
 E     Differing items:
 E     {'allocation': {None}} != {'allocation': {WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')}}
 E     {'status': {None}} != {'status': {WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')}}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_replayed_save_completes_its_runs_own_job_row
-========================= 1 failed, 1 warning in 0.50s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_replayed_save_completes_its_runs_own_job_row
+============================== 1 failed in 0.67s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_replayed_save_completes_its_runs_own_job_row
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+============================== 1 passed in 0.44s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.44s ===============================
+```
 
 ## Reasons
 
@@ -99,3 +92,5 @@ voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py
 - **Re-recorded** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b): its file moved its helpers into the shared test modules (api/test/workspace_route_cases.py, jobs/test/workspace_stores.py) or the guard's ratchet moved, which moved its digest; this test's own body is unchanged (or calls the moved helper by its new name). The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.220.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.220.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

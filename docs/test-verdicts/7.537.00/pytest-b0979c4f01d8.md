@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_undo_that_stops_leaves_the_mark
-digest: bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328
+digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 37139a4a8
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ An undo that stopped still clears the mark (and puts default back) before it ref
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -193,1 +193,2 @@
+@@ -204,1 +204,2 @@
 -    if result['status'] != 'ready':
 +    if result['status'] != 'ready' and steps.unmark(default, str(checked['mark_holder']),
 +                                                    str(checked['freeze_holder']), holder) is None:
@@ -52,29 +52,29 @@ An undo that stopped still clears the mark (and puts default back) before it ref
 
 ```
 ___________________ test_an_undo_that_stops_leaves_the_mark ____________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:183: in test_an_undo_that_stops_leaves_the_mark
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:185: in test_an_undo_that_stops_leaves_the_mark
     report = _stopped(Rollback(script, monkeypatch, unroute=stopped), 'unroute_stopped',
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:170: in _stopped
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:172: in _stopped
     assert world.log == log
 E   AssertionError: assert ['compare:mig...ly', 'unmark'] == ['compare:mig...nroute:apply']
 E     
 E     Left contains one more item: 'unmark'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_undo_that_stops_leaves_the_mark
-============================== 1 failed in 0.53s ===============================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_undo_that_stops_leaves_the_mark
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

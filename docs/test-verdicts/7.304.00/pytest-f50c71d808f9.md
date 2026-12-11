@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_regenerate_starts_its_job_in_the_workspace[library]
-digest: 7eeac26c3514f4c69e04f4255365d075d7a30cf0b6297eb29f5dec07dcbf0ef8
+digest: 731b33e0e69a8bae12111e8c25de8eb3978a1411a2eedede604ba6ab4026a4fb
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -41,13 +41,13 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The avatar's assist job row is written under the deployment's project whatever the request's scope. In the scratch tree.
+The avatar's assist job row is written under the deployment's project whatever the request's scope.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -873,7 +873,7 @@
+@@ -885,7 +885,7 @@
      scope = _request_scope()
      _require_project_exists(project_id, scope.workspace)
      started = assist_jobs.start(
@@ -66,7 +66,7 @@ voc-datalake/lambda/api/test/test_avatar_routes_workspace.py F           [100%]
 voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:190: in test_a_regenerate_starts_its_job_in_the_workspace
 E   assert 500 == 202
 FAILED voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_regenerate_starts_its_job_in_the_workspace[library]
-========================= 1 failed, 1 warning in 0.94s =========================
+========================= 1 failed, 1 warning in 0.96s =========================
 ```
 
 ## Green
@@ -76,13 +76,13 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
@@ -103,3 +103,4 @@ voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.304.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

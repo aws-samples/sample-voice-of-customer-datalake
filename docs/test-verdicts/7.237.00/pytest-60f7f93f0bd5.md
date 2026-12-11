@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/research/test/test_research_step_status_workspace.py::test_the_synthesis_and_validation_steps_record_their_progress_on_the_workspaces_job_row
-digest: 00d2c3d822e4d197081bca64af50a584830aa42c2030385195237049350bf1e9
+digest: d663fc7b458d3d32cea03ca762ee9f11fb046c059c649a28e1ca3d90a6ab4b59
 verdict: ACCEPT
-evaluator: voc-eval/160
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: c234f26e2
-tree: 401c4335d309520ae78e953acc9a73908da9a932
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lambda/research/research_step_handler.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/research/test/test_research_step_status_workspace.py F [100%]
-voc-datalake/lambda/research/test/test_research_step_status_workspace.py:22: in test_the_synthesis_and_validation_steps_record_their_progress_on_the_workspaces_job_row
+_ test_the_synthesis_and_validation_steps_record_their_progress_on_the_workspaces_job_row _
+<scratch>/voc-datalake/lambda/research/test/test_research_step_status_workspace.py:22: in test_the_synthesis_and_validation_steps_record_their_progress_on_the_workspaces_job_row
+    assert seen == {'synthesize': done, 'validate': done}
 E   AssertionError: assert {'synthesize'...A5B6C7D8')}})} == {'synthesize'...A5B6C7D8')}})}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'synthesize': (['MODEL TEXT'], {'status': {None, WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')}})} != {'synthesize': (['MODEL TEXT'], {'status': {WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')}})}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/research/test/test_research_step_status_workspace.py::test_the_synthesis_and_validation_steps_record_their_progress_on_the_workspaces_job_row
-========================= 1 failed, 1 warning in 0.34s =========================
+FAILED <scratch>/voc-datalake/lambda/research/test/test_research_step_status_workspace.py::test_the_synthesis_and_validation_steps_record_their_progress_on_the_workspaces_job_row
+============================== 1 failed in 0.38s ===============================
 ```
 
 ## Green
 
-After `research_step_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/research/test/test_research_step_status_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/research/test/test_research_step_status_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+PASSED <scratch>/voc-datalake/lambda/research/test/test_research_step_status_workspace.py::test_the_synthesis_and_validation_steps_record_their_progress_on_the_workspaces_job_row
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/research/test/test_research_step_status_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.36s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +89,5 @@ voc-datalake/lambda/research/test/test_research_step_status_workspace.py . [100%
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/160 on voc-lead's carry of voc-mp-e's 18dc6d8cb as 7.249.00 (tree 401c4335, at c234f26e2), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.237.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

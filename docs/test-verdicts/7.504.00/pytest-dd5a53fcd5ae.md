@@ -1,12 +1,12 @@
 ---
 item: 7.504.00
 test: voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_every_page_is_guarded_before_it_is_read_and_its_writes_made_before_the_next
-digest: 43fe8312a0898f0a04dcf7d8eb7653c1c6e99a8b56d5ea337a83f83b19aa61c6
+digest: 69cf7d57dd5b9cd111ddb92ab4f37c3a17edd80009309d56ebd8c4d9414bffd6
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ voc-datalake/lambda/shared/test/test_migrate_open_writes.py:185: in test_every_p
 E   assert 4 == (((5 + 3) + 1) + 2)
 E    +  where 4 = len([False, True, True, True])
 FAILED voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_every_page_is_guarded_before_it_is_read_and_its_writes_made_before_the_next
-========================= 1 failed, 1 warning in 0.80s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
@@ -67,13 +67,13 @@ After `migrate_open_writes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
@@ -95,3 +95,6 @@ voc-datalake/lambda/shared/test/test_migrate_open_writes.py .            [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 35 as 7.504.00 (at 033a5de5f, tree ea9696ee), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.504.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.504.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.504.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.504.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

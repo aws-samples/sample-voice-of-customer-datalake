@@ -1,12 +1,12 @@
 ---
 item: 7.372.00
 test: voc-datalake/lambda/shared/test/test_workspace_routing.py::test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to
-digest: 5300a04e3f2e838474c9757b8c8193ffb7b52c027847b3fde37359ea3bfa1f2c
+digest: b62974174654b59c7b42a218ca8f90a63bf3152a72e50e3ed106d44a6b22d690
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 4af43e3af..04af96c44 100644
 
 ## Red
 
-The test file(s) run on this break (1 of 50 red, this one); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____ test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to _____
@@ -58,14 +58,14 @@ E   AssertionError: assert {'claimed_by'...workspace_id'} <= {'created_at'...wor
 E     
 E     Extra items in the left set:
 E     'claimed_by'
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_workspace_routing.py::test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to
-========================= 1 failed, 49 passed in 1.92s =========================
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_workspace_routing.py .              [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
@@ -109,3 +109,4 @@ voc-datalake/lambda/shared/test/test_workspace_routing.py .              [100%]
 ## Reasons
 
 The claim's real put request (the table faked at its edge) names no attribute outside the IAM list `PIN_FORM_LOOKUP_ATTRIBUTES`, read from the TypeScript source: its item, its condition's names. It asks for no returned values. So a field added to the claim fails here, not as an AccessDenied in AWS after the flip. Red on this break: the item carries `claimed_by`. (Plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here; voc-eval3's 03:35, 03:49 lines in voc-lead.md.)
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

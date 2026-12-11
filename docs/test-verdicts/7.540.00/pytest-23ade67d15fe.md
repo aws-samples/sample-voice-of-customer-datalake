@@ -1,12 +1,12 @@
 ---
 item: 7.540.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_an_event_whose_end_cannot_be_read_reads_nothing
-digest: 7d3cbeaab0e72e5adf3addb47d80d5ae9537ae466876aba53c38034fc9f67fec
+digest: eb42b3b8df97fc84772c4397c9182273e6562e869e25787b617c0c9b2a037776
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E    call().get().get('holder'),
 E    call().get().get().__bool__(),
 E    call().get().get().__str__()].
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py::test_an_event_whose_end_cannot_be_read_reads_nothing
-========================= 1 failed, 1 warning in 0.14s =========================
+========================= 1 failed, 1 warning in 0.15s =========================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
-========================= 1 passed, 1 warning in 0.10s =========================
+========================= 1 passed, 1 warning in 0.11s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,6 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold_check.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.540.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.540.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.540.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

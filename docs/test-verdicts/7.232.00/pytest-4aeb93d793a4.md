@@ -1,12 +1,12 @@
 ---
 item: 7.232.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_the_approver_reads_each_renamed_claim_beside_the_kept_one
-digest: 2dad70826583ce10340a1b05aa8e6afc1022dae254337c2c9dda253e87f24b93
+digest: 815a09e47ce01775efe935ce4d4fa13d22f1444dcc7ea7a162c107996cb5e3e8
 verdict: ACCEPT
-evaluator: voc-eval/140
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: fb6f7383e
-tree: 84a13f6a357c2f0f4f1d6b04243c6926386a8f4a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A paired kept claim is still listed as dropped.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -390,7 +390,7 @@
+@@ -391,7 +391,7 @@
              # (only a claim new to this refresh may say a kept claim again: one the previous document holds, word for
              # word, was found again and stays; round 1)
              new = {n.key for n in mapped} - {n.key for n in previous.documents.get(kind, ())}
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py:74: in test_the_approver_reads_each_renamed_claim_beside_the_kept_one
+________ test_the_approver_reads_each_renamed_claim_beside_the_kept_one ________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py:74: in test_the_approver_reads_each_renamed_claim_beside_the_kept_one
+    assert 'Dropped since version 8' not in shown
 E   AssertionError: assert 'Dropped since version 8' not in '# Conventio...ops.py:25`\n'
 E     
 E     'Dropped since version 8' is contained here:
@@ -61,32 +61,28 @@ E
 E       ## Dropped since version 8: not found again by this refresh
 E     ?    +++++++++++++++++++++++
 E       ...
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_the_approver_reads_each_renamed_claim_beside_the_kept_one
+E     
+E     ...Full output truncated, use '-vv' to show
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_the_approver_reads_each_renamed_claim_beside_the_kept_one
+============================== 1 failed in 0.17s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_the_approver_reads_each_renamed_claim_beside_the_kept_one
+============================== 1 passed in 0.14s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+============================== 1 passed in 0.13s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.22s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +93,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/140 on voc-lead's carry of voc-mp-b's 14a4a3d00 as 7.232.00 (tree 84a13f6a, at fb6f7383e), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.232.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

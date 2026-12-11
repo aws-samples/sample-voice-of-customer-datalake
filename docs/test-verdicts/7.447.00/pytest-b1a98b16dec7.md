@@ -1,12 +1,12 @@
 ---
 item: 7.447.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default
-digest: e8fff988a692bfbefcf49abcafdd8da2da10a154a67a7cffa678ddd9feb9ced9
+digest: a6296d11572b348bccb4efa2ad3a1ecdfc7b1b9a1aacb375cf2f033b7ea10211
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index b1c8bf3f3..d4fcdc0c2 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default _
@@ -57,29 +57,20 @@ voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py:121: in test_t
 E   AssertionError: assert {('WS#ws_01M9...e', 'config')} == {('WS#ws_01M9...e', 'config')}
 E     
 E     Extra items in the left set:
-E     ('WS#ws_01M9ARCTJNW0XN6FHSGY0Z7RER#SETTINGS#brand', 'config')
+E     ('WS#ws_01M9JFJY1QBJRR1842C2BKW7ZS#SETTINGS#brand', 'config')
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,572+0000","service":"test-shared","workspace_id":"ws_01M9JFJY1QBJRR1842C2BKW7ZS"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default
-========================= 4 failed, 13 passed in 5.42s =========================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py .      [100%]
-
-============================== 1 passed in 0.77s ===============================
-```
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -104,9 +95,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py .      [100%]
 
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.73s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py .      [100%]
+
+============================== 1 passed in 0.74s ===============================
 ```
 
 ## Reasons
 
 E1's settings route and E2's worker read default's inbox at ``workspace_config_key`` and ``workspace_stats_key``: the copies are there, and nothing else of this step's is. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.206.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_only_a_roles_name_is_kept_of_an_aws_principal
-digest: 0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44
+digest: 2825697ed9165c4262ba18c593d28d1bebf5343b3451f0c27be118bb1a099af0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 46e47f43a
-tree: e6d8c6705ce21374583c3e625533f5f197c72433
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,24 +54,24 @@ E   AssertionError: assert 'assumed-role...e@example.com' == ''
 E     
 E     + assumed-role/jane@example.com
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_only_a_roles_name_is_kept_of_an_aws_principal
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_only_a_roles_name_is_kept_of_an_aws_principal
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.p
   tables, not values the script computed.
 - **stable_3x**: three green runs, each alone. The clock is injected (no sleep, no wall-clock limit).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

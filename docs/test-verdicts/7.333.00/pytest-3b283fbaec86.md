@@ -1,12 +1,12 @@
 ---
 item: 7.333.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_create_default_writes_its_four_rows_migrating_backdated_and_no_member
-digest: 94b98e3fb2f4f13f0f3304c0609964beb62800a95615daae72bb62413f79033c
+digest: 7310f3f6028ef437ddb38905172c548781a4515acad798256cf210a5e5af7a3a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `platform_workspaces.py` line 187, `or` made `and`: `ws = ws or new_workspace
 diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
 --- a/voc-datalake/lambda/shared/platform_workspaces.py
 +++ b/voc-datalake/lambda/shared/platform_workspaces.py
-@@ -186,7 +186,7 @@
+@@ -190,7 +190,7 @@
      backdated creation time) and return its id; ConflictError when the slug is taken (nothing written). ``ws``: the
      id the caller drew first, also the request's token, so botocore's retry of a create whose answer was lost succeeds
      within this call (a rerun of the M2 step draws a new id: it finds default by its slug and reuses it)."""
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py:255: in test_create_default_writes_its_four_rows_migrating_backdated_and_no_member
-E   AssertionError: assert 'ws_01M9ARCSK...0ZJNT4WH74YJ7' == 'ws_01JC3Q8ZK...9X2Y4A5B6C7D8'
+E   AssertionError: assert 'ws_01M9JFJY1...1Y00R7WCHKC4F' == 'ws_01JC3Q8ZK...9X2Y4A5B6C7D8'
 E     
 E     - ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8
-E     + ws_01M9ARCSK6CJP0ZJNT4WH74YJ7
+E     + ws_01M9JFJY12JMW1Y00R7WCHKC4F
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_create_default_writes_its_four_rows_migrating_backdated_and_no_member
-========================= 1 failed, 1 warning in 1.25s =========================
+========================= 1 failed, 1 warning in 0.67s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `platform_workspaces.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 1.79s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 2.45s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 1.91s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.333.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.333.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

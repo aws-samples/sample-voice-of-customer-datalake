@@ -1,12 +1,12 @@
 ---
 item: 7.336.00
 test: voc-datalake/lambda/processor/test/test_radar_workspace.py::test_a_brand_key_the_workspace_does_not_hold_is_an_unknown_key_and_nothing_is_written[bramble-brand]
-digest: c1cf46f2b949ceba0d199f08dd1331524ce5288bf64b639253a05727fc4e7111
+digest: ae5b7c0fbfc862de5f3d376bbf72fa26258460cf2d72becdcb2f61768eb23ebb
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ voc-datalake/lambda/processor/test/test_radar_workspace.py F             [100%]
 voc-datalake/lambda/processor/test/test_radar_workspace.py:227: in test_a_brand_key_the_workspace_does_not_hold_is_an_unknown_key_and_nothing_is_written
 E   Failed: DID NOT RAISE UnknownRadarBrandError
 FAILED voc-datalake/lambda/processor/test/test_radar_workspace.py::test_a_brand_key_the_workspace_does_not_hold_is_an_unknown_key_and_nothing_is_written[bramble-brand]
-========================= 1 failed, 1 warning in 0.81s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `radar_routing.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.336.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.336.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

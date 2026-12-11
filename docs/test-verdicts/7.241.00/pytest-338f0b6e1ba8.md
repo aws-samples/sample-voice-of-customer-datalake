@@ -1,12 +1,12 @@
 ---
 item: 7.241.00
 test: voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_no_route_compares_a_workspace_role_but_through_the_helpers
-digest: 9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046
+digest: fbe98e23c97933664497954cadafebf20bb29a0b58122cd26313859b549389ab
 verdict: ACCEPT
-evaluator: voc-eval/149
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: acd4c5135
-tree: 3f04835e71f07cef9c103276f687ca5c643d6433
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The agents API compares the workspace role itself again (not through the helper)
 diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api/agents_handler.py
 --- a/voc-datalake/lambda/api/agents_handler.py
 +++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -252,7 +252,7 @@
+@@ -259,7 +259,7 @@
  def _admin(caller: Caller, context: WorkspaceContext | None) -> bool:
      """An administrator of the request's scope acting for themselves: the workspace's admin in one (the deployment's
      ``admins`` group grants nothing there), the deployment's without one."""
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_elevation.py F            [100%]
-voc-datalake/lambda/shared/test/test_workspace_elevation.py:262: in test_no_route_compares_a_workspace_role_but_through_the_helpers
-E   AssertionError: assert ['api/agents_handler.py:255'] == []
+_______ test_no_route_compares_a_workspace_role_but_through_the_helpers ________
+<scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py:262: in test_no_route_compares_a_workspace_role_but_through_the_helpers
+    assert found == []
+E   AssertionError: assert ['api/agents_handler.py:262'] == []
 E     
-E     Left contains one more item: 'api/agents_handler.py:255'
+E     Left contains one more item: 'api/agents_handler.py:262'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_no_route_compares_a_workspace_role_but_through_the_helpers
-========================= 1 failed, 1 warning in 2.07s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_no_route_compares_a_workspace_role_but_through_the_helpers
+============================== 1 failed in 2.15s ===============================
 ```
 
 ## Green
 
-After `agents_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_elevation.py .            [100%]
-========================= 1 passed, 1 warning in 1.83s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_elevation.py .            [100%]
-========================= 1 passed, 1 warning in 1.86s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_no_route_compares_a_workspace_role_but_through_the_helpers
+============================== 1 passed in 2.13s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_elevation.py .            [100%]
-========================= 1 passed, 1 warning in 1.91s =========================
+============================== 1 passed in 1.89s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.89s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/shared/test/test_workspace_elevation.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/149 on voc-lead's carry of voc-mp-d's 4ef123313 + d5ca79243 as 7.241.00 (tree 3f04835e, at acd4c5135), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.241.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

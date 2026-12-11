@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_object_is_copied_before_the_row_that_names_it
-digest: 04b5498b80ea64ba60c1496c34f4e83e3c9e1270ed9f32ed08fb9a2d62e7a7a3
+digest: b6dc60059d8292c1d38f300bd38a3850736122e28715fed78298cc78433dcb26
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ A page's row objects are copied after the rows that name them, not before.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2706,7 +2706,6 @@
+@@ -2858,7 +2858,6 @@
      for name, rows in by_family.items():
          # The objects first (P2, P4: each reached by default's prefix sweep, rows or not), so every row put after, a
          # registered item row too, names a copy that is there.
@@ -42,7 +42,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
          _register_before(writes, ws, at, rows, families[name], registered, links, library)
          # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
          listed_in = copier.listing_table(table, name)
-@@ -2717,6 +2716,7 @@
+@@ -2869,6 +2868,7 @@
                           existing=lambda item: store.read_copy(table, item),
                           replace=partial(writes.replace_copy, table) if store.delta else None,
                           **({'transform': transforms[name]} if name in transforms else {}))
@@ -59,12 +59,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:151: in test_each_object_is_copied_before_the_row_that_names_it
 E   AssertionError: assert 5 < 1
-E    +  where 5 = <built-in method index of list object at 0xf0affad7b800>('object avatars/per_1/0123456789abcdef01234567.jpeg')
-E    +    where <built-in method index of list object at 0xf0affad7b800> = ['row META', 'row PERSONA#per_1', 'row PRODUCT_DOC#doc_1', 'row PROTOTYPE#doc_2', 'row proj_1', 'object avatars/per_1/0123456789abcdef01234567.jpeg', ...].index
-E    +  and   1 = <built-in method index of list object at 0xf0affad7b800>('row PERSONA#per_1')
-E    +    where <built-in method index of list object at 0xf0affad7b800> = ['row META', 'row PERSONA#per_1', 'row PRODUCT_DOC#doc_1', 'row PROTOTYPE#doc_2', 'row proj_1', 'object avatars/per_1/0123456789abcdef01234567.jpeg', ...].index
+E    +  where 5 = <built-in method index of list object at 0xfb0a298fbb40>('object avatars/per_1/0123456789abcdef01234567.jpeg')
+E    +    where <built-in method index of list object at 0xfb0a298fbb40> = ['row META', 'row PERSONA#per_1', 'row PRODUCT_DOC#doc_1', 'row PROTOTYPE#doc_2', 'row proj_1', 'object avatars/per_1/0123456789abcdef01234567.jpeg', ...].index
+E    +  and   1 = <built-in method index of list object at 0xfb0a298fbb40>('row PERSONA#per_1')
+E    +    where <built-in method index of list object at 0xfb0a298fbb40> = ['row META', 'row PERSONA#per_1', 'row PRODUCT_DOC#doc_1', 'row PROTOTYPE#doc_2', 'row proj_1', 'object avatars/per_1/0123456789abcdef01234567.jpeg', ...].index
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_object_is_copied_before_the_row_that_names_it
-========================= 1 failed, 1 warning in 1.03s =========================
+========================= 1 failed, 1 warning in 0.93s =========================
 ```
 
 ## Green
@@ -74,19 +74,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.409.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer applies to the code as it is now (2 hunks). The Break is that rule broken the same way at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.409.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (2 hunks). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

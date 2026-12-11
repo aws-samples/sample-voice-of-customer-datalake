@@ -1,12 +1,12 @@
 ---
 item: 7.390.00
 test: voc-datalake/lambda/jobs/retention/test/test_member_erasure.py::test_a_memberships_record_says_deidentified_at_never_deleted_at
-digest: 90d2ae842d1687cbd151001ec6d6df2e731fd1d15f1d54850a0b019c4b0c8a99
+digest: 92a80a1f12b3b89bb42697edf5658f640ef2a3cf863ed894e5494f0cc12b0ce6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,13 +58,13 @@ voc-datalake/lambda/jobs/retention/test/test_member_erasure.py:93: in test_a_mem
 E   AssertionError: assert {('deidentifi...0:00', False)} == {('deidentified', None, True)}
 E     
 E     Extra items in the left set:
-E     ('deidentified', '2026-12-09T12:00:01.500433+00:00', False)
+E     ('deidentified', '2026-12-11T12:00:00.330528+00:00', False)
 E     Extra items in the right set:
 E     ('deidentified', None, True)
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_member_erasure.py::test_a_memberships_record_says_deidentified_at_never_deleted_at
-============================== 1 failed in 2.28s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_member_erasure.py .         [100%]
 
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_member_erasure.py .         [100%]
 
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_member_erasure.py .         [100%]
 
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -120,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_member_erasure.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/244 on voc-lead's train 15 as 7.390.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

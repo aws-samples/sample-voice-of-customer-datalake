@@ -1,12 +1,12 @@
 ---
 item: 7.198.00
 test: voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
-digest: f1d91e34c66ca539c6a1e2ff8ffbfb27203a4d7e3b2c7fd32bfa7e6131a75806
+digest: 71711fc7c21f434ecddc911d0fd240035c202deccad3e4a183ddf4e5979debfb
 verdict: ACCEPT
-evaluator: voc-eval/131
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1a008d39b
-tree: bfb0f5c0d622d178cbc12c384356e55e52192aa7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The gate no longer checks a deployment admin's project (`_require_live_for_admin
 diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/shared/project_gate.py
 --- a/voc-datalake/lambda/shared/project_gate.py
 +++ b/voc-datalake/lambda/shared/project_gate.py
-@@ -123,8 +123,6 @@
+@@ -129,8 +129,6 @@
      project_access.require_membership(caller, workspace=workspace, membership=membership)
      if membership is None:
          if caller.is_admin:
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/sh
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_library_routes.py F                    [100%]
-voc-datalake/lambda/api/test/test_library_routes.py:340: in test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
+______ test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone _______
+<scratch>/voc-datalake/lambda/api/test/test_library_routes.py:340: in test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
+    assert status == 404
 E   assert 201 == 404
-FAILED voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
-========================= 1 failed, 1 warning in 0.79s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
+============================== 1 failed in 0.97s ===============================
 ```
 
 ## Green
 
-After `project_gate.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_library_routes.py .                    [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_library_routes.py .                    [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_library_routes.py .                    [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+============================== 1 passed in 0.88s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.87s ===============================
+```
 
 ## Reasons
 
@@ -90,7 +83,8 @@ voc-datalake/lambda/api/test/test_library_routes.py .                    [100%]
 - **Fails on the break.** With the check not made, the admin's link is made (line 340).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/125 on voc-lead's carry of voc-mp-c's 27aef2922 as 7.219.00 (tree 27b6773b, at f3f39985c): its file now passes `workspace=None` explicitly to the library's keys, which moved its digest; this test's assertions are unchanged. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/131 on voc-lead's carry of voc-mp-c's c99f939c7 as 7.224.00 (tree cd4962a6, at 1a008d39b): its file or one it imports changed (S1c-b's calls name `workspace`), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/131 after voc-lead's two landing fixes on 7.224.00 (tree bfb0f5c0, at 1a008d39b: a shared store stub in memory_fixtures.py, and agents_store's write_last_run_status with the guard's counts moved), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.198.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

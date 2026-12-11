@@ -1,12 +1,12 @@
 ---
 item: 7.454.00
 test: voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py::test_a_workspace_asks_index_row_is_written_before_its_rows
-digest: 5759f70704582989752f527e105d7e4e4c0b4131d8523664443cd82a853a8d1f
+digest: b5c949f02ab36a44275f25dfec3697141af2c25484d568a9ff83d79a5378c487
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/lambda/shared/participants_asks.py`, `scoped_calls(table, works
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lambda/shared/participants_asks.py
-index 7fd22e39e..ad344044a 100644
 --- a/voc-datalake/lambda/shared/participants_asks.py
 +++ b/voc-datalake/lambda/shared/participants_asks.py
-@@ -155,11 +155,11 @@ def create_ask(table: Any, fields: Mapping[str, Any], recipient_ids: list[str],
+@@ -155,11 +155,11 @@
                  batch.put_item(Item=row)
      else:
          # The index row first, on its own: every row the batch writes after it is in a listed partition.
@@ -53,70 +52,46 @@ index 7fd22e39e..ad344044a 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-__________ test_a_workspace_asks_index_row_is_written_before_its_rows __________
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py F [100%]
 voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py:49: in test_a_workspace_asks_index_row_is_written_before_its_rows
-    create_ask(table, {'subject': 'How did it go?'}, PEOPLE, 'sub-ada', workspace=A)
 voc-datalake/lambda/shared/participants_asks.py:158: in create_ask
-    with ws_table(workspace, table).batch_writer() as batch:   # each row checked before it is buffered
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py:43: in failing
-    assert listed == {(participants_index_pk(workspace=A), f'ASK#{ASK_ID}')}
 E   AssertionError: assert set() == {('WS#ws_01JC...56789abcdef')}
 E     
 E     Extra items in the right set:
 E     ('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PARTICIPANTS', 'ASK#ask_0123456789abcdef')
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py::test_a_workspace_asks_index_row_is_written_before_its_rows
-========================= 1 failed, 10 passed in 1.36s =========================
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `participants_asks.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py . [100%]
-
-============================== 1 passed in 0.46s ===============================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py . [100%]
-
-============================== 1 passed in 0.46s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py . [100%]
-
-============================== 1 passed in 0.46s ===============================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_a_workspace_asks_index_row_is_written_before_its_rows`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.454.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

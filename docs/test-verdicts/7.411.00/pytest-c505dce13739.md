@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name
-digest: 8a55a90e5e2401ef5727940c3a01c62a9d0c5cb2b1e71780925745dc4fde1130
+digest: ac504cb76894ab6e63dfe4995dbd953b94f7ea3c6da3b217b0ca5306d1f99adf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E     Expected regex: 'library_item_gone'
 E     Actual message: 'an item of the family library cannot be copied: voc_eval3_wrong_reason'
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name
-============================== 1 failed in 0.42s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -111,3 +111,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 `test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

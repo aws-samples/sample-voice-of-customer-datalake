@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py::TestTheSlugGuard::test_a_release_needs_a_plain_slug
-digest: aa5f6a2fb58399536d143ebd0374391886348711b4ae12921a3b3a7bb694aa5f
+digest: e65f4c704dd907d8cf10eeddd4623264ad28ac9595f615e0d6609fdcc490bce2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py F            [100%]
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py:455: in test_a_release_needs_a_plain_slug
 E   Failed: DID NOT RAISE ValueError
 FAILED voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py::TestTheSlugGuard::test_a_release_needs_a_plain_slug
-========================= 1 failed, 1 warning in 0.37s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `ws_repo.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py .            [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py .            [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py .            [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,6 @@ voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.527.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

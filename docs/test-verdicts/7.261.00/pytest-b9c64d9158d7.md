@@ -1,12 +1,12 @@
 ---
 item: 7.261.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_package_under_a_dot_folder_still_takes_the_notes_about_it
-digest: d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9
+digest: 8812176f97908d7ec7e6a373397d78369c2d53faf32894818566a90e8360378f
 verdict: ACCEPT
-evaluator: voc-eval/175
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 4bd8925fe
-tree: 8a8b46dfeaef91850b573945cf65b1765488a7c7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A package under a dot-folder no longer takes the notes about it.
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -245,7 +245,7 @@
+@@ -247,7 +247,7 @@
      # (a root file is the citing package's evidence, never where a note goes: only the other paths decide; a path in
      # a mapped package, such as an action's own package under .github/, still decides: round 1)
      paths = [path for c in citations if isinstance(c, str) and ':' in c and not c.startswith('https://')
@@ -50,39 +50,32 @@ diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-dat
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:228: in test_a_package_under_a_dot_folder_still_takes_the_notes_about_it
+_______ test_a_package_under_a_dot_folder_still_takes_the_notes_about_it _______
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:228: in test_a_package_under_a_dot_folder_still_takes_the_notes_about_it
+    assert about.claim in _cited(world, action)
 E   AssertionError: assert 'The setup action installs the dev requirements.' in {'The action runs on node.': ('.github/actions/setup/action.yml:1',)}
 E    +  where 'The setup action installs the dev requirements.' = Note(kind='convention', package='tests', claim='The setup action installs the dev requirements.', citations=('.github/actions/setup/action.yml:3',), subject='setup action', author='', refused=0).claim
-E    +  and   {'The action runs on node.': ('.github/actions/setup/action.yml:1',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xefe7e60f7230>, s3=<botocore.client.S3 object at 0xefe7e3d51550>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xefe7e3d53380>), '.github/actions/setup')
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_package_under_a_dot_folder_still_takes_the_notes_about_it
-========================= 1 failed, 1 warning in 0.80s =========================
+E    +  and   {'The action runs on node.': ('.github/actions/setup/action.yml:1',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xee993520e120>, s3=<botocore.client.S3 object at 0xee9932e54440>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xee9932e56270>), '.github/actions/setup')
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_package_under_a_dot_folder_still_takes_the_notes_about_it
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_package_under_a_dot_folder_still_takes_the_notes_about_it
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+============================== 1 passed in 0.37s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.37s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/175 on voc-lead's carry of voc-mp-b's 3ebd941e8 with its must-fix as 7.261.00 (tree 8a8b46df, at 4bd8925fe), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.261.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

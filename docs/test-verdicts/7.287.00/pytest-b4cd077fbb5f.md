@@ -1,12 +1,12 @@
 ---
 item: 7.287.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_only_the_sender_or_an_administrator_may_cancel_or_delete
-digest: c890132ec18abf8dc461aa6af4765d0092df996d808e639f45f58d25862dc0ba
+digest: e68484b0cf47ba9c961fb3a2943565426e7742ee9a3134b9e9cacf003fbfcc12
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Anyone may cancel or delete an ask, not only its sender or an administrator.
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -358,7 +358,7 @@
+@@ -359,7 +359,7 @@
      existence is the participants', the read gate's rule), never a 403."""
      event = _event()
      ask = get_ask(_table(), ask_id, workspace=None) if is_id(ask_id, 'ask') else None
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_only_the_sender_or_an_administrator_may_cancel_or_delete
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.287.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.287.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.287.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

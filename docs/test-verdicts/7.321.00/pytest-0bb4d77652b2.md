@@ -1,12 +1,12 @@
 ---
 item: 7.321.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-digest: b6694bf8a6ec0a83a91039144842c1c775f07cd69672e40ee0196d846e5b84d7
+digest: edcdcbc39569ad1eb7848bea55ee3c4d70ee59cd94fec0e4bf268ea27af1650b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -71,10 +71,10 @@ _____ test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments ______
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:440: in test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
     deps = settings_handler._reference_deps(WorkspaceScope(WS_A))
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:2157: in _reference_deps
+voc-datalake/lambda/api/settings_handler.py:2164: in _reference_deps
     secrets = _design_tokens(workspace)
               ^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:1545: in _design_tokens
+voc-datalake/lambda/api/settings_handler.py:1548: in _design_tokens
     return _read_integration_secret() if workspace is None or strict is not None else _workspace_tokens(workspace, strict=strict)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:552: in <lambda>
@@ -83,7 +83,7 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py:552: in <lambda>
 E   Failed: a workspace read the deployment's tokens
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-============================== 1 failed in 1.14s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
@@ -100,7 +100,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.07s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
@@ -113,7 +113,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.07s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
@@ -126,7 +126,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.08s ===============================
+============================== 1 passed in 1.12s ===============================
 ```
 
 ## Reasons
@@ -142,3 +142,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

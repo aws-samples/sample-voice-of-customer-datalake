@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why
-digest: 809a296735a635d3e5785f67c31368dab552809a17864575c34845cc9037f795
+digest: 1b095e2aaeab79a039ad7fc6adb93ff033dd7deca2394590edfb5538691ba162
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,46 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The run's end never logs a package left with no notes (`if not batches:`).
+The run's end never logs a package left with no notes (`if not batches:`). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -182,7 +182,7 @@
-             continue
-         batches = [package_notes(text, package) for text in texts if text is not None]
-         notes[package] = [note for batch in batches for note in batch.notes]
+@@ -321,1 +321,1 @@
 -        if not notes[package]:
 +        if not batches:
-             dropped: dict[str, int] = {}
-             for batch in batches:
-                 for reason, count in batch.dropped.items():
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py:196: in test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why
+__ test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why ___
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py:196: in test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why
+    assert [(r.__dict__['run_id'], r.__dict__['package'], r.__dict__['dropped']) for r in caplog.records
 E   AssertionError: assert [] == [('01JD3R4NZX...itation': 1})]
 E     
 E     Right contains one more item: ('01JD3R4NZXQ7Y2W8K4M6P9T0AB', 'packages/web', {'citation': 1})
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why
-========================= 1 failed, 1 warning in 0.39s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why
+============================== 1 failed in 0.35s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+============================== 1 passed in 0.31s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.32s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +80,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.216.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

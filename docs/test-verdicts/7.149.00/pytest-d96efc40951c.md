@@ -1,12 +1,12 @@
 ---
 item: 7.149.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control
-digest: c73c310e72f3580ab59fa279bd38713e40eb056d59f3b3ebfa5c778db8936395
+digest: 4d7d23a5683b6c5892fddfa5a7b31f5b4d78c2ee938d9374feadedf29df400aa
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c0f32e83c
-tree: 16a45ffd276861d29f253c5b07654ccc386a1ee5
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The runtime's `tick` no longer sets the hook, in the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/handler.py
 +++ b/voc-datalake/lambda/engineering/runtime/handler.py
-@@ -366,3 +366,2 @@
+@@ -368,3 +368,2 @@
      supervisor = _supervisor()
 -    _hook_approval(supervisor)
      statuses = supervisor.tick(int(now))
@@ -58,21 +58,20 @@ All four files are green on this tree (24 passed).
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-collected 1 item
 _________ test_the_tick_hooks_the_draft_on_its_supervisors_run_control _________
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py:31: in test_the_tick_hooks_the_draft_on_its_supervisors_run_control
-E   assert [None] == [<function _d...eaf664ce1590>]
+    assert seen == [handler._draft_at_approval]
+E   assert [None] == [<function _d...ec03fd0bc3b0>]
 E     
-E     At index 0 diff: None != <function _draft_at_approval at 0xeaf664ce1590>
+E     At index 0 diff: None != <function _draft_at_approval at 0xec03fd0bc3b0>
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control
-============================== 1 failed in 0.19s ===============================
+============================== 1 failed in 0.16s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control
@@ -80,12 +79,10 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_t
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control
-============================== 1 passed in 0.14s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control
 ============================== 1 passed in 0.14s ===============================
 ```
 
@@ -100,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_t
   control holds, not a value computed by the code under test.
 - **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

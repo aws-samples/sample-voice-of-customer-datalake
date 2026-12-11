@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_avatar_step_asks_for_each_avatar_in_the_workspace_and_reports_it
-digest: 27ab728ff7d02a7537eaa45387b26f82043c921ac90dad608eebea85bb16cdb7
+digest: 1cc83dd2bb80959b6295c832e99ba718dcc86e497e5379f2ac2d8d0cd9b3cb94
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ The skip before 3h-S6 is put back in the avatar step: in a workspace it returns 
 ```diff
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -2702,2 +2702,4 @@
+@@ -2830,2 +2830,4 @@
      """
 -    logger.info(f"[PERSONA] Generating {len(persona_items)} avatar(s) concurrently...")
 +    if workspace is not None:
@@ -59,12 +59,12 @@ E
 E     Right contains 2 more items, first extra item: ('pe_1', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_avatar_step_asks_for_each_avatar_in_the_workspace_and_reports_it
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_avatar_step_asks_for_each_avatar_in_the_workspace_and_reports_it
@@ -72,7 +72,7 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_ge
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -87,3 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_ge
 - **not_tautology**: the expected scopes, calls and values are the test's literals, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved.
 - **runs_in_gate**: a module-level `test_` function in `lambda/jobs/persona_generator/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

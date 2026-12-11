@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_projects_switch_is_the_servers
-digest: c4d2f425f6939b22094e79e3c9ae4bd113f5e384466b38c38da8da909effed8d
+digest: 71e573ac7989a6de37ffb62d4bb23a9b27d31209329dfa043cd2403cd5cace59
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E     ?                                      ^^^^
 E     + process.env['PROJECTS_RESOLVE'] === '1'
 E     ?                                      ^
 FAILED voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_projects_switch_is_the_servers
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `workspace-sharing.ts` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.294.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_command_line_refuses_the_apply_before_any_read
-digest: bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328
+digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 37139a4a8
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ The command line's answer to rollback --apply reads ready, not a refusal. In the
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -263,1 +263,1 @@
+@@ -274,1 +274,1 @@
 -    return m2.Reporter(ROLLBACK, True, now)(m1.REFUSED, reason=COMPARE_NOT_BUILT)
 +    return m2.Reporter(ROLLBACK, True, now)(m1.READY, reason=COMPARE_NOT_BUILT)
 ```
@@ -51,31 +51,31 @@ The command line's answer to rollback --apply reads ready, not a refusal. In the
 
 ```
 ___________ test_the_command_line_refuses_the_apply_before_any_read ____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:230: in test_the_command_line_refuses_the_apply_before_any_read
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:232: in test_the_command_line_refuses_the_apply_before_any_read
     assert (report['status'], report['reason']) == ('refused', 'compare_not_built')
 E   AssertionError: assert ('ready', 'compare_not_built') == ('refused', '...re_not_built')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_command_line_refuses_the_apply_before_any_read
-============================== 1 failed in 1.15s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_command_line_refuses_the_apply_before_any_read
-============================== 1 passed in 1.10s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 1.28s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ## Reasons
@@ -86,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.433.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-digest: 19d891a6510765104a267e822da70596b703bb09371dd21effc5a1c07df7dbb8
+digest: 5bd08622de4b0215e9c2c3c6adfc1f21ebd00c983a2c81b3734b72a6325b14f6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
-tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,12 +59,12 @@ E
 E     Right contains one more item: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RUN#ar_0123456789abcdef'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_agent_partitions:841","message":"agents registry row naming a malformed id left to the registry's own delete","timestamp":"2026-12-10 12:00:00,334+0000","service":"test-shared","workspace_id":"UNATTRIBUTED"}
+{"level":"WARNING","location":"_agent_partitions:876","message":"agents registry row naming a malformed id left to the registry's own delete","timestamp":"2026-12-11 12:00:00,358+0000","service":"test-shared","workspace_id":"UNATTRIBUTED"}
 ------------------------------ Captured log call -------------------------------
-WARNING  test-shared:sweeps.py:841 agents registry row naming a malformed id left to the registry's own delete
+WARNING  test-shared:sweeps.py:876 agents registry row naming a malformed id left to the registry's own delete
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -120,3 +120,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

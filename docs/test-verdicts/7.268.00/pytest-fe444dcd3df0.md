@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_failed_read_of_where_a_project_lives_is_the_routes_own_error[current_context]
-digest: 30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217
+digest: 41a941ded334948c6633f04e2b732e61a20a43de4c11749600bf319cc0680788
 verdict: ACCEPT
-evaluator: voc-eval/182
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: e9a8a54db
-tree: 468f3c614cf8de25b1dfaae4a31a1420768a5867
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 'An error occurred (ProvisionedThroughputExceededException) when calling the GetItem operation: slow down' != 'Failed to create the token'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_failed_read_of_where_a_project_lives_is_the_routes_own_error[current_context]
-========================= 1 failed, 1 warning in 0.48s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `mcp_workspace_pin.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

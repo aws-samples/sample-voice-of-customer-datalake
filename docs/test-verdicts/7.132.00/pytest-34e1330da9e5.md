@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/shared/test/test_project_keys.py::test_the_review_link_triggers_key_spellings_are_the_stores
-digest: b2899db54c74507fbb45102a2231e6205a60414a86b783900718dbd2ca3bddd0
+digest: a863b82c051f6f5524c6f0f6a2f92391791598b5c41dbe0433f874a91b97e1e6
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,42 +52,35 @@ diff --git a/voc-datalake/lambda/shared/review_share_audience.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_keys.py F                   [100%]
-voc-datalake/lambda/shared/test/test_project_keys.py:141: in test_the_review_link_triggers_key_spellings_are_the_stores
+__________ test_the_review_link_triggers_key_spellings_are_the_stores __________
+<scratch>/voc-datalake/lambda/shared/test/test_project_keys.py:141: in test_the_review_link_triggers_key_spellings_are_the_stores
+    assert workspace_link_key(SHARE, A.ws) == review_link_key(SHARE, workspace=A)
 E   AssertionError: assert {'pk': 'WS#ws... 'sk': 'META'} == {'pk': 'WS#ws... 'sk': 'META'}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8DOCSHARE#shr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'} != {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#DOCSHARE#shr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_project_keys.py::test_the_review_link_triggers_key_spellings_are_the_stores
-========================= 1 failed, 1 warning in 0.42s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_keys.py::test_the_review_link_triggers_key_spellings_are_the_stores
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-After `review_share_audience.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_keys.py .                   [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_keys.py .                   [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_keys.py::test_the_review_link_triggers_key_spellings_are_the_stores
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_keys.py .                   [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.57s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.58s ===============================
+```
 
 ## Reasons
 
@@ -99,3 +92,5 @@ voc-datalake/lambda/shared/test/test_project_keys.py .                   [100%]
   clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.132.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.132.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

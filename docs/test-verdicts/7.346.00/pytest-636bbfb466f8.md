@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_listing_row_already_there_is_counted_and_kept
-digest: 77a20fd34287eeb3bf33c4f9d5071240d73d8ba0013a749fb7adfa102f65cde0
+digest: 864305802ca4ff53ce908c74ef4d4ced4095557596eccdbb9ff521d2af705197
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ A listing row already there is counted as written (`listed`, not `listed_already
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -582,7 +582,7 @@
+@@ -618,7 +618,7 @@
          if put_new(row):
              counts.listed += 1
          else:
@@ -55,11 +55,11 @@ E   AssertionError: assert {'read': 2, '...nged': 0, ...} == {'read': 2, '...nge
 E     
 E     Omitting 4 identical items, use -vv to show
 E     Differing items:
-E     {'listed': 2} != {'listed': 1}
 E     {'listed_already': 0} != {'listed_already': 1}
+E     {'listed': 2} != {'listed': 1}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_listing_row_already_there_is_counted_and_kept
-========================= 1 failed, 1 warning in 1.03s =========================
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ A listing row already there is kept as it is and counted `listed_already`. Red w
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.346.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

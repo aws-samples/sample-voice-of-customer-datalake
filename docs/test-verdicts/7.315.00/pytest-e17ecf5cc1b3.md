@@ -1,12 +1,12 @@
 ---
 item: 7.315.00
 test: voc-datalake/lambda/jobs/retention/test/test_export_erasure.py::test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted[migrating-True]
-digest: cd2251a98e68fd499c15eaef7e6695d0851417dad0f3b20df9f63e029259ba14
+digest: ba998edbbda0a20a67e468928e2348f8886e2885ea61d3a9677440546903586c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ voc-datalake/lambda/jobs/retention/test/test_export_erasure.py:91: in test_an_er
 E   assert (None is not None) is True
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_export_erasure.py::test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted[migrating-True]
-============================== 1 failed in 0.58s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
 
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
 
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
 
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ## Reasons
@@ -114,3 +114,4 @@ voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.315.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

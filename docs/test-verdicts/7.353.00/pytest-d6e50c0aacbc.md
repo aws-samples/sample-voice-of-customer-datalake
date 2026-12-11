@@ -1,12 +1,12 @@
 ---
 item: 7.353.00
 test: voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_whose_pin_reply_is_changed_has_its_exports_cleared
-digest: c2d7454be1509f451047696e3ecb7fad6109b8aca89b4786c005dc71867e1506
+digest: 6d050b0d040057fe0db06cad9202db5b40702a3f0355c02262dfb0b76767de4a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E     Left contains 3 more items, first extra item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_whose_pin_reply_is_changed_has_its_exports_cleared
-============================== 1 failed in 0.60s ===============================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -112,3 +112,4 @@ What it asserts: A workspace's export holds its pins since 7.353.00 (``prototype
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

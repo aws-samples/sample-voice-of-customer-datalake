@@ -1,12 +1,12 @@
 ---
 item: 7.179.00
 test: voc-datalake/lambda/jobs/retention/test/test_linked_files_review.py::test_an_erasure_lists_the_items_file_and_each_file_it_was_also_in
-digest: 9f2a3f15682705bfa5e9e51d7466b59474635f441b09b8678927cc6e93ceb1c4
+digest: 17c10612c093607ec579c12b87d134dab3b20f730c8e09e908a0de4cb088db25
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_linked_files_review.py .    [100%]
 
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_linked_files_review.py .    [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
@@ -127,3 +127,4 @@ it reverted (`if retention.is_upload_file(item, key) or True:`), `test_linked_fi
 `test_linked_files_past_the_cap.py` still pass, 5/5.
 - **Judged again** by voc-eval/76 on tree ce5f4de5 (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.437.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_pass_puts_a_changed_source_again_over_the_migrations_own_copy
-digest: 5ceef160fdae00d0f701acc9d9920f08961715c6ce69c926a99f26f73fa0b04f
+digest: dfa3eec8b81bcc760b1edb74b9d7aabfaeae9c8ce6795b5c49b2f3b10d3246e9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -69,16 +69,16 @@ E   AssertionError: assert {'read': 2, '...nged': 1, ...} == {'read': 2, '...nge
 E     
 E     Omitting 3 identical items, use -vv to show
 E     Differing items:
-E     {'recopied': 0} != {'recopied': 1}
 E     {'changed': 1} != {'changed': 0}
+E     {'recopied': 0} != {'recopied': 1}
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,500+0000","service":"test-shared","workspace_id":"ws_01M9DASFZHR25HWAAYYMT2W1B6"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,553+0000","service":"test-shared","workspace_id":"ws_01M9JFJY15XVF9J6XZ9MR46Y44"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_pass_puts_a_changed_source_again_over_the_migrations_own_copy
-============================== 1 failed in 0.68s ===============================
+============================== 1 failed in 0.77s ===============================
 ```
 
 ## Green
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
@@ -121,7 +121,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ## Reasons
@@ -135,3 +135,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.437.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

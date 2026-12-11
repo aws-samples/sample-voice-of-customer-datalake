@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_claim_naming_no_workspace_reads_as_the_one_404
-digest: 30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217
+digest: 41a941ded334948c6633f04e2b732e61a20a43de4c11749600bf319cc0680788
 verdict: ACCEPT
-evaluator: voc-eval/186
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: e6235f5dd
-tree: 97cf2d1154b6641e3d4121f4e38fa6afabfbc1f3
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/mcp_workspace_pin.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py F             [100%]
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py:185: in test_a_claim_naming_no_workspace_reads_as_the_one_404
+____________ test_a_claim_naming_no_workspace_reads_as_the_one_404 _____________
+<scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin.py:185: in test_a_claim_naming_no_workspace_reads_as_the_one_404
+    assert _refusal(table, MISSING, _context(A)) == (NotFoundError, 'Project not found')
 E   AssertionError: assert (<class 'shar...is workspace') == (<class 'shar...ct not found')
 E     
 E     At index 0 diff: <class 'shared.exceptions.ValidationError'> != <class 'shared.exceptions.NotFoundError'>
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_claim_naming_no_workspace_reads_as_the_one_404
-========================= 1 failed, 1 warning in 0.55s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_claim_naming_no_workspace_reads_as_the_one_404
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
 
-After `mcp_workspace_pin.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_claim_naming_no_workspace_reads_as_the_one_404
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+============================== 1 passed in 0.53s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.52s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/186 on voc-lead's carry of 3h-S9's review follow-ups (fd73d16b9 + 73c79ce87) as 7.271.00 (tree 97cf2d11, at e6235f5dd), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

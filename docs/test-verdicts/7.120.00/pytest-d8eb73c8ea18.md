@@ -1,12 +1,12 @@
 ---
 item: 7.120.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
-digest: 809a296735a635d3e5785f67c31368dab552809a17864575c34845cc9037f795
+digest: 1b095e2aaeab79a039ad7fc6adb93ff033dd7deca2394590edfb5538691ba162
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E
 E     Right contains one more item: (1, 'draft', 'mapper-1', 'agent', 'refresh', 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4', ...)
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -110,3 +110,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py 
 - **runs_in_gate**: a plain module-level `test_` function in a `test/` folder under the pytest testpaths, with no skip
   or xfail mark, and the brief resolves it.
 - **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.120.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

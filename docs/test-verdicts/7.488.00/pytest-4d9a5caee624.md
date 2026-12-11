@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/shared/test/test_mcp_global_tools_steps.py::TestRadar::test_no_brand_is_the_overview_with_only_whether_an_exa_key_is_set[True]
-digest: 99631b70180038c34506dcad87f21ac6652f6b269db69b14759e6240139ed10f
+digest: 453d018788693cee593dd7f271c3568f2849953165dcf4472e35dda83429b4f7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -49,29 +49,32 @@ The MCP overview keeps every scan setting, not only exa_configured. In the scrat
 
 ```
 E   AssertionError: assert {'brands': [{...gured': True}} == {'brands': [{...gured': True}}
+E     
+E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'settings': {'cadence': 'weekly', 'query_cap': 30, 'exa_configured': True}} != {'settings': {'exa_configured': True}}
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_mcp_global_tools_steps.py::TestRadar::test_no_brand_is_the_overview_with_only_whether_an_exa_key_is_set[True]
-============================== 1 failed in 0.56s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 (The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_mcp_global_tools_steps.py::TestRadar::test_no_brand_is_the_overview_with_only_whether_an_exa_key_is_set[True]
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ## Reasons
@@ -82,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_mcp_global_tools_steps.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

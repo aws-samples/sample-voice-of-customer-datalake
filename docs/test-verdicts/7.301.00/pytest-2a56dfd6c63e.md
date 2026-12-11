@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/shared/test/test_workspace_routing.py::TestRouteVoteId::test_a_session_id_already_routed_is_never_taken_over
-digest: 5300a04e3f2e838474c9757b8c8193ffb7b52c027847b3fde37359ea3bfa1f2c
+digest: b62974174654b59c7b42a218ca8f90a63bf3152a72e50e3ed106d44a6b22d690
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 6aea60dc2
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ A vote's routing row is written unconditionally, so a second claim overwrites it
 ```diff
 --- a/voc-datalake/lambda/shared/workspace_routing.py
 +++ b/voc-datalake/lambda/shared/workspace_routing.py
-@@ -248,4 +248,3 @@
+@@ -269,4 +269,3 @@
      rows separately (each up to about two days late), so a dead vote whose route went first reads as an unknown
      session rather than as expired: the vote was over either way."""
 -    aggregates.put_item(Item={**vote_route_key(session_id), WORKSPACE_FIELD: scope.ws, 'created_at': at, 'ttl': ttl},
@@ -60,14 +60,12 @@ A vote's routing row is written unconditionally, so a second claim overwrites it
 ## Red
 
 ```
-_____ TestRouteVoteId.test_a_session_id_already_routed_is_never_taken_over _____
-<scratch>/voc-datalake/lambda/shared/test/test_workspace_routing.py:176: in test_a_session_id_already_routed_is_never_taken_over
-    with pytest.raises(ClientError):
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ClientError
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_routing.py::TestRouteVoteId::test_a_session_id_already_routed_is_never_taken_over
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -75,15 +73,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_routing.py::TestRouteVoteId::test_a_session_id_already_routed_is_never_taken_over
-============================== 1 passed in 0.53s ===============================
-```
-
-```
 ============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.71s ===============================
+```
+
+```
+============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
@@ -95,4 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_routing.py::Test
   its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No sleep or network is involved (moto, in process).
 - **runs_in_gate**: a `test_` method of a `Test` class in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree b426de21 at 6aea60dc2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

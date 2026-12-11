@@ -1,12 +1,12 @@
 ---
 item: 7.248.00
 test: voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares
-digest: 79a6b59f12b379930d00279a927a4e902f31a6f803bc902963d0347189eb520e
+digest: 8ac192a7607209055f16aa1c0d2c4531d98fc2b2b16d608b9d7ed64b393e82d2
 verdict: ACCEPT
-evaluator: voc-eval/164
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 7ee7d0a6f
-tree: 939c72e4fa8ba1f1ab2659cae719364b84cb30ed
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,34 @@ diff --git a/voc-datalake/lambda/agents/conductor/plan_execution.py b/voc-datala
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_choice_conductor.py F          [100%]
-voc-datalake/lambda/agents/test/test_plan_choice_conductor.py:77: in test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares
+_____ test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares _____
+<scratch>/voc-datalake/lambda/agents/test/test_plan_choice_conductor.py:77: in test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares
+    assert sorted(outputs) == ['choice', 'feature_idea', 'reason']  # first: then each one is there to read
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert ['choice', 'feature_idea'] == ['choice', 'f...ea', 'reason']
 E     
 E     Right contains one more item: 'reason'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares
-========================= 1 failed, 1 warning in 0.58s =========================
+FAILED <scratch>/voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-After `plan_execution.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+PASSED <scratch>/voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+============================== 1 passed in 0.41s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.41s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +89,5 @@ voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/159 on voc-lead's carry of voc-mp-e's 14c6fb99e as 7.248.00 (tree 0705a65d, at 4f8698fd3), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/164 on voc-lead's carry of 7.252.00 (tree 939c72e4, at 7ee7d0a6f): the release reshapes tests in this file (3387716d0: the cross-agent wait test, the choice refusals' status asserted before their error), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.248.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_project_objects_workspace.py::test_a_workspaces_own_avatar_is_signed_on_its_own_path
-digest: adfe6d21fefc611d508fe2bfc6dfbf50c2c6646e21358df48da869f0b20946fc
+digest: 338412a528a88b782e1e5909fb1c3ddff20f4e89e0dc9a291eb13d9df6df9d5e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: f7af9095d
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -65,7 +65,7 @@ E     - https://cdn.example.com/ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona
 E     + https://cdn.example.com/avatars/ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona_1/bb.jpeg?Signature=s
 E     ?                        ++++++++
 FAILED <scratch>/voc-datalake/lambda/api/test/test_project_objects_workspace.py::test_a_workspaces_own_avatar_is_signed_on_its_own_path
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
@@ -74,15 +74,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_project_objects_workspace.py::test_a_workspaces_own_avatar_is_signed_on_its_own_path
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -94,4 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_project_objects_workspace.py:
   persona and key name it) or rows and objects read back from moto, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 6ec8e31e at f7af9095d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

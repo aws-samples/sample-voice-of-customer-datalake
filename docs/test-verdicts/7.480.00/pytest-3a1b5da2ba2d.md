@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_ask_delete_releases_its_recipients_tokens
-digest: 588078338112faf1176126f32476dc79a200a4acf6822f4013c30caaa238c715
+digest: 52b7f26dde2f68e7ef310ac6fbcb9492df1e34d4520024933143fa01928f5cae
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -53,10 +53,10 @@ diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lamb
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py F   [100%]
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:170: in test_a_workspaces_ask_delete_releases_its_recipients_tokens
-E   AssertionError: assert {'pk': 'TOKEN#be66415dbe655909c8ed431482380187ca35e4c33f6af4f2ddd1e4faa448291c', 'sk': 'RESPONSE', 'ask_id': 'ask_8c19301d3f02b001', 'person_id': 'per_d68bf973bd3dd16f', ...} is None
-E    +  where {'pk': 'TOKEN#be66415dbe655909c8ed431482380187ca35e4c33f6af4f2ddd1e4faa448291c', 'sk': 'RESPONSE', 'ask_id': 'ask_8c19301d3f02b001', 'person_id': 'per_d68bf973bd3dd16f', ...} = resolve_token(dynamodb.Table(name='test-participants'), '_jY6esKVFr_8FJzUvQMMIcLpPqzpeYlU', 'RESPONSE')
+E   AssertionError: assert {'pk': 'TOKEN#e50fb6d70026d5a17bed0cc629901f58d1bb06850d9ad44587676fe14927d16d', 'sk': 'RESPONSE', 'ask_id': 'ask_94b78acf44b7cf5c', 'person_id': 'per_f386a4b20fe44f56', ...} is None
+E    +  where {'pk': 'TOKEN#e50fb6d70026d5a17bed0cc629901f58d1bb06850d9ad44587676fe14927d16d', 'sk': 'RESPONSE', 'ask_id': 'ask_94b78acf44b7cf5c', 'person_id': 'per_f386a4b20fe44f56', ...} = resolve_token(dynamodb.Table(name='test-participants'), 'jkpMVTzQq1QxX1XKl8yH3Fyr-qi5fNvH', 'RESPONSE')
 FAILED voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_ask_delete_releases_its_recipients_tokens
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `participants_asks.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

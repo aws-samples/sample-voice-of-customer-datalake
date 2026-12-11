@@ -1,12 +1,12 @@
 ---
 item: 7.199.00
 test: voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update]
-digest: 9b225089479bb4d05b4f9498c4e745f8bf460a0920a2259a54c0896cf76a28a4
+digest: 386c2a6088cee5d80211472d8f642db5a6c220de89eccd63c919a872dca3e641
 verdict: ACCEPT
-evaluator: voc-eval/102
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 747e4d4af
-tree: cfad9b02cbae661eae4c82d54ae160e63d4ab803
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/sh
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py F         [100%]
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:130: in test_a_finished_delete_without_its_row_is_reached_by_no_other_route
+_ test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update] __
+<scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:130: in test_a_finished_delete_without_its_row_is_reached_by_no_other_route
+    assert call(method, path, ADMIN, body)[0]['statusCode'] == NOT_FOUND
 E   assert 500 == 404
-FAILED voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update]
-========================= 1 failed, 1 warning in 0.67s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update]
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-After `project_gate.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_without_its_row_is_reached_by_no_other_route[update]
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+============================== 1 passed in 0.82s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.80s ===============================
+```
 
 ## Reasons
 
@@ -90,4 +83,5 @@ voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
 - **Fails on the break.** With the reach given to every route, the update gets past the gate and the route answers 500, not the 404 (line 130).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.199.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
-digest: dc2558ec3b814290c38df80f29af1b479fd7b3ae187fd90a1294cac2ece71b70
+digest: 48f6b92519f236e2c956ffe6a47efed3117c6646157af056e406867bb9a45044
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ ___________ test_a_workspaces_import_is_never_refused_before_it_runs ___________
     stores.model.assert_called_once()
 E   AssertionError: Expected 'mock' to have been called once. Called 0 times.
 FAILED <scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
+============================== 1 passed in 0.67s ===============================
+```
+
+```
 ============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
-```
-
-```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
@@ -85,4 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_imp
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

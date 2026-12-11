@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discard_that_fails_with_no_resume_left_says_it_needs_an_operator[no-resume-left]
-digest: 0a5ac6e551bdbb675f72a54690b15caccb4813f07f23e5041d58ff15db5f1f88
+digest: e480053d213f2722b2ae785f14cbb5fb5bfd9a4394add968a93f0ff2575aa197
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E   assert 0 == 1
 E    +  where 0 = len([])
 E    +  and   1 = int(True)
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discard_that_fails_with_no_resume_left_says_it_needs_an_operator[no-resume-left]
-========================= 1 failed, 1 warning in 0.99s =========================
+========================= 1 failed, 1 warning in 1.11s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 1.11s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,6 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.527.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_two_supports_of_one_address_on_one_request_get_two_keys
-digest: 27fa2461faacf5ea44a4dab8753e0aeb07691aaba8840042880f306fe34c2927
+digest: 467bd3138e305c94d820c8ed18ef40ac03d771be1ba69b173566f344be61f4ef
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 3fe4e1720de8947fbb9c07bf874800616e50cb44
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E     At index 0 diff: 'sup_2355808e7980df27' != 'sup_76153c52aeee1aee'
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_two_supports_of_one_address_on_one_request_get_two_keys
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 1.32s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
 
 An old random-id +1 beside the address-derived one, both of the erased address, on one request: their old ids differ, so one job re-keys them to two ids, each with its own tombstone; no collision, no ``SupportKeptChanging``, the job completes and no row keeps the address. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-g's patches (voc-lead.md 04:4x), re-judged here on voc-lead's carry fixes (a +1's tombstone create-only, every terminal write dropping the secret).
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): 7.538.00 moved the secret to its own key row (runs.py take_rekey_key, spend_rekey_key); the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

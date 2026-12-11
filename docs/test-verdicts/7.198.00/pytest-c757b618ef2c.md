@@ -1,12 +1,12 @@
 ---
 item: 7.198.00
 test: voc-datalake/lambda/api/test/test_ballots_project_access.py::test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too
-digest: 0ff340268a9817529aa2832ddd3263f61527cdf546d481728f8bb77ab6337c98
+digest: 8d7e05b3771581de14fcb0e378e668d59a3ceb19a77756629ec52ebdb80efa01
 verdict: ACCEPT
-evaluator: voc-eval/101
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 7c537f179
-tree: 35dc5853f12e837a980be82eac8f4b5942b93c6e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The gate no longer checks a deployment admin's project (`_require_live_for_admin
 diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/shared/project_gate.py
 --- a/voc-datalake/lambda/shared/project_gate.py
 +++ b/voc-datalake/lambda/shared/project_gate.py
-@@ -123,8 +123,6 @@
+@@ -129,8 +129,6 @@
      project_access.require_membership(caller, workspace=workspace, membership=membership)
      if membership is None:
          if caller.is_admin:
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/sh
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_project_access.py F            [100%]
-voc-datalake/lambda/api/test/test_ballots_project_access.py:101: in test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too
+__ test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too ___
+<scratch>/voc-datalake/lambda/api/test/test_ballots_project_access.py:101: in test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too
+    assert (status, admin_body) == (404, missing_body)
 E   AssertionError: assert (200, {'succe...'open', ...}}) == (404, {'succe...en the vote'})
 E     
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_ballots_project_access.py::test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too
-========================= 1 failed, 1 warning in 0.68s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_ballots_project_access.py::test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too
+============================== 1 failed in 0.83s ===============================
 ```
 
 ## Green
 
-After `project_gate.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_project_access.py .            [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_project_access.py .            [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_ballots_project_access.py::test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_project_access.py .            [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+============================== 1 passed in 0.96s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.78s ===============================
+```
 
 ## Reasons
 
@@ -93,4 +86,5 @@ voc-datalake/lambda/api/test/test_ballots_project_access.py .            [100%]
 - **Fails on the break.** With the check not made, the admin reads them (line 101).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.198.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.483.00
 test: voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_defaults_erasure_by_name_meeting_a_malformed_mark_ends_failed_never_walking_default_only
-digest: fba08bd70c640f9f052bfb0921da6d28f688b95860f2691a2b22acc189baf672
+digest: c3c483aab5639ce4d690bdb7d411a41b3680fcd09e699b85113ef3af6198546d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,12 +59,12 @@ E
 E     - failed
 E     + completed
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,267+0000","service":"test-voc","workspace_id":"ws_01M9DASFR8DY9TFVQ4MB9T7K11"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,277+0000","service":"test-voc","workspace_id":"ws_01M9JFJXRJWB8HYW2VB3K8FE2R"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_defaults_erasure_by_name_meeting_a_malformed_mark_ends_failed_never_walking_default_only
-============================== 1 failed in 1.30s ===============================
+============================== 1 failed in 1.32s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
@@ -107,10 +107,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ## Reasons
 
 The reverse reach (7.469.00's ``_as_the_deployment``) reads the mark strictly: a malformed mark is a fault, never read as no mark, which would run default's own walk and miss the deployment's originals of its copies. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
-digest: 9a7faca9c8a7c37c743f65b88b1e55d49fb0f80c2a478538cff5d0eb9fac3491
+digest: 5690b154698cbe8cb88a9ab72ef341bcb5eff6c5efb8d638b0581091abd83761
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -64,12 +64,12 @@ E
 E     At index 0 diff: {} != {'radar_scan': 1}
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"handle_event:221","message":"Radar: the deployment's scan skipped: the migration's freeze is set","timestamp":"2026-12-09 12:00:00,245+0000","service":"test-voc","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"handle_event:221","message":"Radar: the deployment's scan skipped: the migration's freeze is set","timestamp":"2026-12-11 12:00:00,258+0000","service":"test-voc","workspace_id":"DEPLOYMENT"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:handler.py:221 Radar: the deployment's scan skipped: the migration's freeze is set
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
-============================== 1 failed in 0.34s ===============================
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
@@ -86,7 +86,20 @@ collected 1 item
 
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.31s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
+
+============================== 1 passed in 0.31s ===============================
 ```
 
 ```
@@ -102,19 +115,6 @@ voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
 ============================== 1 passed in 0.32s ===============================
 ```
 
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-
-============================== 1 passed in 0.33s ===============================
-```
-
 ## Reasons
 
 - **Tests the item.** The row is written before the freeze is read and a frozen tick ends it.
@@ -125,3 +125,4 @@ voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

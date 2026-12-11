@@ -1,12 +1,12 @@
 ---
 item: 7.131.00
 test: voc-datalake/lambda/shared/test/test_cancellation_code_readers.py::test_no_production_module_spells_a_cancellation_code_of_its_own
-digest: dff34397d4863bf90222ddf726494bd94c85ec52e79da190b1be7c6084d31005
+digest: 1f089c4b3229c901559a61739db18143a49816325ed23030d717a1943f8a2417
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: a7c576ec6
-tree: 05f1664b72dfe40ba049669bb643682361973293
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ One reader spells its own code again (the state the release removes), in the scr
 ```diff
 --- a/voc-datalake/lambda/jobs/retention/boards_rekey.py
 +++ b/voc-datalake/lambda/jobs/retention/boards_rekey.py
-@@ -89,7 +89,7 @@
+@@ -121,6 +121,6 @@
      if not {str(reason.get('Code') or 'None') for reason in reasons} <= _RETRIED:
          raise error
      old = reasons[_OLD_ROW] if len(reasons) > _OLD_ROW else {}
@@ -53,35 +53,32 @@ One reader spells its own code again (the state the release removes), in the scr
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-collected 1 item
 _______ test_no_production_module_spells_a_cancellation_code_of_its_own ________
 <scratch>/voc-datalake/lambda/shared/test/test_cancellation_code_readers.py:53: in test_no_production_module_spells_a_cancellation_code_of_its_own
-E   AssertionError: assert ['lambda/jobs..._rekey.py:92'] == []
+    assert found == []
+E   AssertionError: assert ['lambda/jobs...rekey.py:124'] == []
 E     
-E     Left contains one more item: 'lambda/jobs/retention/boards_rekey.py:92'
+E     Left contains one more item: 'lambda/jobs/retention/boards_rekey.py:124'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_cancellation_code_readers.py::test_no_production_module_spells_a_cancellation_code_of_its_own
-============================== 1 failed in 3.27s ===============================
+============================== 1 failed in 5.74s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_cancellation_code_readers.py::test_no_production_module_spells_a_cancellation_code_of_its_own
-============================== 1 passed in 2.02s ===============================
+============================== 1 passed in 7.65s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_cancellation_code_readers.py::test_no_production_module_spells_a_cancellation_code_of_its_own
-============================== 1 passed in 2.02s ===============================
+============================== 1 passed in 3.79s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_cancellation_code_readers.py::test_no_production_module_spells_a_cancellation_code_of_its_own
-============================== 1 passed in 2.04s ===============================
+============================== 1 passed in 4.24s ===============================
 ```
 
 ## Reasons
@@ -100,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_cancellation_code_readers.
 - **stable_3x**: three green runs, 1 passed each. It is a static scan, with no clock and no sleep.
 - **runs_in_gate**: a module-level `test_` function in `shared/test/` under the testpaths, with no skip mark. The
   brief resolves it.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_given_skips_replace_the_defaults
-digest: 579f2a42273e8d51128f64d2c4d095ec96cf4ec13a5bb5027f30742c6ab510a6
+digest: f39cbb9f16783e92d4271b7dd25c6f5431e396f649a504681ae452770979c09a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:72: in test_given_skips_replace_the_defaults
 E   assert False is True
 FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_given_skips_replace_the_defaults
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 24 (at 78db8383a) as 7.373.00: 7.426.00 rewrote the line the earlier verdict's break edited (`default_skips()` became `cleared_schedules()`), so the break is the same one refitted to the line as it is now: the given skips ignored. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.373.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

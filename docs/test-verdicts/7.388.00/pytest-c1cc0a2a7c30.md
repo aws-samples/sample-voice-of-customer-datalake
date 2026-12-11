@@ -1,12 +1,12 @@
 ---
 item: 7.388.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_another_workspaces_link_into_defaults_copies_is_listed_as_it_is
-digest: 34ffa300e29ac9d5249c61ced29ef27eadd4abd06c497a6deb95a59eb6fbd4a1
+digest: 7bdb242f34684a11d21466e715505a13b4ae1cab902affed1250ce89b5eb097d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,17 +55,17 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _____ test_another_workspaces_link_into_defaults_copies_is_listed_as_it_is _____
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:235: in test_another_workspaces_link_into_defaults_copies_is_listed_as_it_is
     assert _review(aws) == [linked]
-E   AssertionError: assert ['raw/csv_upl...1c3e5f60.csv'] == ['ws/ws_01M9D...1c3e5f60.csv']
+E   AssertionError: assert ['raw/csv_upl...1c3e5f60.csv'] == ['ws/ws_01M9J...1c3e5f60.csv']
 E     
-E     At index 0 diff: 'raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv' != 'ws/ws_01M9DASFRDRZBZ3RE2J47QANGK/raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv'
+E     At index 0 diff: 'raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv' != 'ws/ws_01M9JFJXQRZ91ZFYP6P4VMB20P/raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,339+0000","service":"test-voc","workspace_id":"ws_01M9DASFRDRZBZ3RE2J47QANGK"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,297+0000","service":"test-voc","workspace_id":"ws_01M9JFJXQRZ91ZFYP6P4VMB20P"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_another_workspaces_link_into_defaults_copies_is_listed_as_it_is
-============================== 1 failed in 0.59s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.388.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.388.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

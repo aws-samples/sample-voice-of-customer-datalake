@@ -1,12 +1,12 @@
 ---
 item: 7.377.00
 test: voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_file_with_no_import_record_is_waiting
-digest: bdc36e9e8eaa1519ea4f0ad2836715147896439a56ed9dbe71b47a8eaa7eead5
+digest: 57c937366720cfc747a688a1145263362269d895f28683a8b155eee72dbddbe9
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A file no import recorded reads as not waiting.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -604,7 +604,7 @@
+@@ -771,7 +771,7 @@
      if not watched:
          return 0
      taken = _imports_started(aggregates, bucket, max_pages, since=min(changed for _key, changed in watched))
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migration_import_waiting.py F       [100%]
 voc-datalake/lambda/shared/test/test_migration_import_waiting.py:127: in test_a_file_with_no_import_record_is_waiting
 E   AssertionError: assert 0 == 1
-E    +  where 0 = _waiting(<module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>, <shared.test.test_migration_import_waiting._Bucket object at 0xeb5948bacc20>, dynamodb.Table(name='voc-aggregates'))
-E    +    where <shared.test.test_migration_import_waiting._Bucket object at 0xeb5948bacc20> = _Bucket({'reviews/a.csv': datetime.datetime(2026, 12, 4, 9, 0, tzinfo=datetime.timezone.utc)})
+E    +  where 0 = _waiting(<module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>, <shared.test.test_migration_import_waiting._Bucket object at 0xe10177682270>, dynamodb.Table(name='voc-aggregates'))
+E    +    where <shared.test.test_migration_import_waiting._Bucket object at 0xe10177682270> = _Bucket({'reviews/a.csv': datetime.datetime(2026, 12, 4, 9, 0, tzinfo=datetime.timezone.utc)})
 FAILED voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_file_with_no_import_record_is_waiting
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_import_waiting.py .       [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_import_waiting.py .       [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_import_waiting.py .       [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migration_import_waiting.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.377.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.377.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

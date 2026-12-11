@@ -1,12 +1,12 @@
 ---
 item: 7.427.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_each_brands_partition_is_listed_in_defaults_owner_list
-digest: c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d
+digest: 173c8854adebb13794c5ad827b6d22bbbb1cbe73bf17c42a96f052d010112eb7
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,19 +54,19 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _________ test_each_brands_partition_is_listed_in_defaults_owner_list __________
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py:102: in test_each_brands_partition_is_listed_in_defaults_owner_list
     assert owned == {f'WS#{ws}#RADARSCAN#acme', f'WS#{ws}#RELEASE#acme'}
-E   AssertionError: assert set() == {'WS#ws_01M9A...RELEASE#acme'}
+E   AssertionError: assert set() == {'WS#ws_01M9J...RELEASE#acme'}
 E     
 E     Extra items in the right set:
-E     'WS#ws_01M9ARCS49NEQSDJV9WG3GT92N#RADARSCAN#acme'
-E     'WS#ws_01M9ARCS49NEQSDJV9WG3GT92N#RELEASE#acme'
+E     'WS#ws_01M9JFJY1Y9EMNF3PTGMJ5R4QK#RADARSCAN#acme'
+E     'WS#ws_01M9JFJY1Y9EMNF3PTGMJ5R4QK#RELEASE#acme'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,653+0000","service":"test-shared","workspace_id":"ws_01M9ARCS49NEQSDJV9WG3GT92N"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,578+0000","service":"test-shared","workspace_id":"ws_01M9JFJY1Y9EMNF3PTGMJ5R4QK"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_each_brands_partition_is_listed_in_defaults_owner_list
-============================== 1 failed in 0.93s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -96,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -109,10 +109,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
 
 `test_each_brands_partition_is_listed_in_defaults_owner_list`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

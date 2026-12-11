@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_row_the_family_does_not_have_refuses_before_any_write[marker-orphan]
-digest: 7d6e6a738995d067f1a7c432e2f98c83e5186a1410c638ce89814af37c2c077f
+digest: 636010b23bb9ced169d15c057186e48ce6433c9d3b9404974db5d81370ac4db7
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 20bf0436faf0ed836b753e629ea572bb45a8814e
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,12 +55,12 @@ voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py:206: in test_
                               ^^^^^^^^^^^^^^^^
 E   KeyError: 'reason'
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,599+0000","service":"test-shared","workspace_id":"ws_01M9ARCS2KR8D7N691GQTY09NB"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,591+0000","service":"test-shared","workspace_id":"ws_01M9JFJY2BR309Q96XY3JRGEZW"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_row_the_family_does_not_have_refuses_before_any_write[marker-orphan]
-============================== 1 failed in 0.86s ===============================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
 
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py .     [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
 
 `test_a_row_the_family_does_not_have_refuses_before_any_write`: as its name says. This case: `marker-orphan`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9) with voc-lead's two landing fixes staged (tree 20bf0436: the reviews test file's jscpd fold, migration_radar_reviews.py's ruff I001): the entry moved with the test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

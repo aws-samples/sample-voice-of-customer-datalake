@@ -1,12 +1,12 @@
 ---
 item: 7.419.01
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py::test_the_node_installer_keeps_the_shared_library_node_26_loads
-digest: be82b3c1d314548bf42e0bc365ac256cfb963dd22c047fbe59785ee064eafcaf
+digest: 367fdd35c93a011070dad19eda14a24a56f055c9866386fef2357b9aa766440f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: c9289346d
-tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py F [100%]
 voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py:452: in test_the_node_installer_keeps_the_shared_library_node_26_loads
 E   AssertionError: assert not ['apt-get purge -y libatomic1']
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py::test_the_node_installer_keeps_the_shared_library_node_26_loads
-========================= 1 failed, 1 warning in 0.23s =========================
+========================= 1 failed, 1 warning in 0.26s =========================
 ```
 
 ## Green
@@ -64,19 +64,19 @@ After `install-node.sh` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.21s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py . [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,6 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 19 as 7.419.01 (at c9289346d, tree 167d148a), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.419.01, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.419.01, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

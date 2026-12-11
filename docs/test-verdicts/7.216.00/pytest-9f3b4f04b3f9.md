@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-digest: 5c2807cbb85718bb223db35146a8bf3298c0e561bd82d9c8c1eabfb5818db879
+digest: cdd09548d248b8f5afbcbb9e6a8f4fffe24ff9df32d1ee28b48fc1e9ea98ae6b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c9289346d
-tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/board_client.py b/v
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py:469: in test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation
+_ test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline] _
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py:469: in test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation
+    assert server.context.brief.shard == ''
 E   AssertionError: assert 'tests\nx' == ''
 E     
 E     + tests
 E     + x
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-========================= 1 failed, 1 warning in 0.61s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-After `board_client.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
-========================= 1 passed, 1 warning in 1.17s =========================
+============================== 1 passed in 0.40s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.40s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +91,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . 
 - **Re-recorded** by voc-eval/198 on voc-lead's carry of voc-mp-c's e5c7ee976 + 0e31dad55 as 7.279.00 (tree 402f5008, at 8a248978c): its file changed (its note now names a subject, which write_notes requires since 7.279.00), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.216.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.216.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.216.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

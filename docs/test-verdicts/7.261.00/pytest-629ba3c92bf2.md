@@ -1,12 +1,12 @@
 ---
 item: 7.261.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_citing_the_ci_file_is_written
-digest: d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9
+digest: 8812176f97908d7ec7e6a373397d78369c2d53faf32894818566a90e8360378f
 verdict: ACCEPT
-evaluator: voc-eval/175
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 4bd8925fe
-tree: 8a8b46dfeaef91850b573945cf65b1765488a7c7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A ci note citing the CI file is refused too.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -335,7 +335,7 @@
+@@ -390,7 +390,7 @@
      if not name:
          name = next(folder for folder in CI_PATHS if held[0].startswith(folder))
      return [f"note {index}: the repository holds {name}: cite it, or say 'in this shard'"
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:92: in test_a_ci_note_citing_the_ci_file_is_written
+_________________ test_a_ci_note_citing_the_ci_file_is_written _________________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:92: in test_a_ci_note_citing_the_ci_file_is_written
+    assert not _write(w, _ci('No CI step runs the linter; the workflow runs only pytest.', f'{WORKFLOW}:8')).error
 E   assert not True
 E    +  where True = ToolResult(text="write_notes refused: nothing was written; fix these claims, then call again: note 1: the repository h....github/workflows/test.yml: cite it, or say 'in this shard'", error=True, finished=None, checkpoint=None, paused=False).error
-E    +    where ToolResult(text="write_notes refused: nothing was written; fix these claims, then call again: note 1: the repository h....github/workflows/test.yml: cite it, or say 'in this shard'", error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...99/test_a_ci_
+E    +    where ToolResult(text="write_notes refused: nothing was written; fix these claims, then call again: note 1: the repository h....github/workflows/test.yml: cite it, or say 'in this shard'", error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...3/test_a_ci_note_citing_the_ci_f0/repo', home='<tmp>/home'), {'kind': 'ci', 'subject': 'ci', 'claim': 'No CI step runs the linter; the workflow runs only pytest.', 'citations': ['.github/workflows/test.yml:8']})
 E    +      where {'kind': 'ci', 'subject': 'ci', 'claim': 'No CI step runs the linter; the workflow runs only pytest.', 'citations': ['.github/workflows/test.yml:8']} = _ci('No CI step runs the linter; the workflow runs only pytest.', '.github/workflows/test.yml:8')
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_citing_the_ci_file_is_written
-========================= 1 failed, 1 warning in 0.24s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_citing_the_ci_file_is_written
+============================== 1 failed in 0.19s ===============================
 ```
 
 ## Green
 
-After `role_tools.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_citing_the_ci_file_is_written
+============================== 1 passed in 0.15s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+============================== 1 passed in 0.15s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.15s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/175 on voc-lead's carry of voc-mp-b's 3ebd941e8 with its must-fix as 7.261.00 (tree 8a8b46df, at 4bd8925fe), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.261.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

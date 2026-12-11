@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_persons_edit_is_never_listed_as_dropped
-digest: daff918012b6bba3a2ff52bb865c01443d4259f2b28255a954b2be7fbdbdebb4
+digest: 63fe3eadfd50ebe4349b0e71718277d8f5bdc763c36709f59c2ef6f1a376cd1f
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,46 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The dropped claims are found against the machine claims only, and a person's edit is not left out of them.
+The dropped claims are found against the machine claims only, and a person's edit is not left out of them. (Refitted at train 47's (A), 688a5a0a4: The not-found-again claims are now gathered as `gone` (then _renamed, then dropped); found is the machine claims' only and `not n.author` leaves gone, as before.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -147,8 +147,8 @@
-         flagged.extend(contradicted)
-         if previous is not None and base is not None:
-             # (a claim found again but flagged, against an edit made since, was found: it is listed as flagged only)
+@@ -389,2 +389,2 @@
 -            found = {claim.key for claim in claims} | {f.claim.key for f in contradicted}
--            dropped.extend(n for n in previous.documents.get(kind, ()) if not n.author and n.key not in found)
+-            gone = [n for n in previous.documents.get(kind, ()) if not n.author and n.key not in found]
 +            found = {claim.key for claim in claims if not claim.author} | {f.claim.key for f in contradicted}
-+            dropped.extend(n for n in previous.documents.get(kind, ()) if n.key not in found)
-     stale: tuple[str, ...] = ()
-     if check is not None and kept:
-         cited = dict.fromkeys(c for kind in KINDS if kind in kept for n in documents[kind] for c in n.citations)
++            gone = [n for n in previous.documents.get(kind, ()) if n.key not in found]
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py F    [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py:84: in test_a_persons_edit_is_never_listed_as_dropped
-E   AssertionError: assert Note(kind='convention', package='packages/web', claim='Logging goes through one logger.', citations=(), subject='logging', author='admin-1') not in (Note(kind='convention', package='packages/web', claim='Errors are typed results.', citations=('packages/web/src/app.t..., package='packages/web', claim='Logging goes through one logger.', citations=(), subject='logging', aut
-E    +  where (Note(kind='convention', package='packages/web', claim='Errors are typed results.', citations=('packages/web/src/app.t..., package='packages/web', claim='Logging goes through one logger.', citations=(), subject='logging', author='admin-1')) = Pack(package='packages/web', documents={'architecture': (), 'convention': (Note(kind='convention', package='packages/w...aim='Logging goes thro
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_persons_edit_is_never_listed_as_dropped
-========================= 1 failed, 1 warning in 0.46s =========================
+________________ test_a_persons_edit_is_never_listed_as_dropped ________________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py:84: in test_a_persons_edit_is_never_listed_as_dropped
+    assert edit not in refreshed.dropped
+E   AssertionError: assert Note(kind='convention', package='packages/web', claim='Logging goes through one logger.', citations=(), subject='logging', author='admin-1', refused=0) not in (Note(kind='convention', package='packages/web', claim='Errors are typed results.', citations=('packages/web/src/app.t...packages/web', claim='Logging goes through one logger.', citations=(), subject='logging', author='admin-1', refused=0))
+E    +  where (Note(kind='convention', package='packages/web', claim='Errors are typed results.', citations=('packages/web/src/app.t...packages/web', claim='Logging goes through one logger.', citations=(), subject='logging', author='admin-1', refused=0)) = Pack(package='packages/web', documents={'architecture': (), 'convention': (Note(kind='convention', package='packages/w...h one logger.', citations=(), subject='logging', author='admin-1', refused=0)), dropped_since=1, stale=(), reworded=()).dropped
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_persons_edit_is_never_listed_as_dropped
+============================== 1 failed in 0.35s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_persons_edit_is_never_listed_as_dropped
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.33s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.32s ===============================
+```
 
 ## Reasons
 
@@ -93,4 +79,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
 - **Fails on the break.** With edits counted, the edit is listed (line 84).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

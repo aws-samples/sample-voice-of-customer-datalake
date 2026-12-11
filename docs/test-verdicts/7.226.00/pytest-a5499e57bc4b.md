@@ -1,12 +1,12 @@
 ---
 item: 7.226.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_cited_beside_the_packages_own_code_is_kept
-digest: 3ce67c149b9447d244a0993b9dcd0ceef1c10444ae90b1be3759227da1ad45f9
+digest: 060fd5706e6c9f3a89b70c2669da94f359dee6275ae547aa2575ad9e58c0a73d
 verdict: ACCEPT
-evaluator: voc-eval/134
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 3cf53836f
-tree: a36ab34ec3aa049256524524330353173eae0cd2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A root file a package's mapper cited is not that package's evidence (dropped, as
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -175,7 +175,7 @@
+@@ -178,7 +178,7 @@
          for citation in citations if isinstance(citations, list) else ():
              if isinstance(citation, str) and not citation.startswith('https://'):
                  path = citation.rpartition(':')[0]
@@ -50,41 +50,34 @@ diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-dat
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py:60: in test_a_root_file_cited_beside_the_packages_own_code_is_kept
+_________ test_a_root_file_cited_beside_the_packages_own_code_is_kept __________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py:60: in test_a_root_file_cited_beside_the_packages_own_code_is_kept
+    assert _cited(world, TESTS)[IMPORT.claim] == ('pyproject.toml:2', 'tests/test_ops.py:3')
 E   AssertionError: assert ('tests/test_ops.py:3',) == ('pyproject.t...est_ops.py:3')
 E     
 E     At index 0 diff: 'tests/test_ops.py:3' != 'pyproject.toml:2'
 E     Right contains one more item: 'tests/test_ops.py:3'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_cited_beside_the_packages_own_code_is_kept
-========================= 1 failed, 1 warning in 0.42s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_cited_beside_the_packages_own_code_is_kept
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_cited_beside_the_packages_own_code_is_kept
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.37s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_fi
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/134 on voc-lead's carry of voc-mp-b's 57333b13e as 7.226.00 (tree a36ab34e, at 3cf53836f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

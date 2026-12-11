@@ -1,12 +1,12 @@
 ---
 item: 7.436.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it
-digest: 58599a87d78af092fd41266c27f5d924a544d72798dc39f6127bfc9ddc33d35a
+digest: 1810b67ab3b190483712dac206b6a709efd949b07b0b315f91547553984b46d1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h/author
-sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
-tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -62,12 +62,12 @@ E     Right contains 1 more item:
 E     {'processed': {'already': 0, 'changed': 0, 'copied': 1, 'read': 1}}
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,526+0000","service":"test-shared","workspace_id":"ws_01M9FX670AV0DQTNAH9JZVCFDW"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,652+0000","service":"test-shared","workspace_id":"ws_01M9JFJY48ZT6982CWS7JEQZ5F"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it
-============================== 1 failed in 0.78s ===============================
+============================== 1 failed in 0.91s ===============================
 ```
 
 ## Green
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ## Reasons
@@ -119,3 +119,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

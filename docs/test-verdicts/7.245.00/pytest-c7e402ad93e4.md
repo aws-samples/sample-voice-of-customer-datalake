@@ -1,12 +1,12 @@
 ---
 item: 7.245.00
 test: voc-datalake/lambda/shared/test/test_source_platforms.py::test_the_name_is_the_key_the_ingest_schema_stores
-digest: 7bab0b42c31ac21136d19c71ca269fcdbf89f63d1f25075d0ca2e61fcfbdacb6
+digest: 8a423f5acb3446a899d67fce8dc4d17d533a2e2759a0be8e1c4120e4b910f1c1
 verdict: ACCEPT
-evaluator: voc-eval/156
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 5e5041841
-tree: 63a6030d542aa472548ddee1f062d7fd1d9c4848
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lambda/shared/source_platforms.py b/voc-datalake/lambd
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_source_platforms.py F               [100%]
-voc-datalake/lambda/shared/test/test_source_platforms.py:42: in test_the_name_is_the_key_the_ingest_schema_stores
+______________ test_the_name_is_the_key_the_ingest_schema_stores _______________
+<scratch>/voc-datalake/lambda/shared/test/test_source_platforms.py:42: in test_the_name_is_the_key_the_ingest_schema_stores
+    assert app_source_platform('app_reviews_ios', {'app_name': '\uff25xample\u200b Air'}) == 'Example Air_iOS'
 E   AssertionError: assert 'Example Air_ios' == 'Example Air_iOS'
 E     
 E     - Example Air_iOS
 E     ?              ^^
 E     + Example Air_ios
 E     ?              ^^
-FAILED voc-datalake/lambda/shared/test/test_source_platforms.py::test_the_name_is_the_key_the_ingest_schema_stores
-========================= 1 failed, 1 warning in 1.05s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_source_platforms.py::test_the_name_is_the_key_the_ingest_schema_stores
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `source_platforms.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_source_platforms.py .               [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_source_platforms.py .               [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_source_platforms.py::test_the_name_is_the_key_the_ingest_schema_stores
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_source_platforms.py .               [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+============================== 1 passed in 0.45s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.43s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +89,5 @@ voc-datalake/lambda/shared/test/test_source_platforms.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/156 on voc-lead's carry of voc-mp-e's 93406b2af as 7.245.00 (tree 63a6030d, at 5e5041841), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.245.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.371.00
 test: voc-datalake/lib/stacks/core-stack.test.ts::the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket
-digest: 6fc7e0bd6378323d08355769e96fd40392703d5244940fb206ea57a7fb55e139
+digest: b6e43a9453ab05ceba8315f1f96f5d409746be8774e6f09017ca3f7081ffd735
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,70 +52,40 @@ diff --git a/voc-datalake/lib/stacks/core-stack.ts b/voc-datalake/lib/stacks/cor
 ## Red
 
 ```
-     × grants only s3:GetObject on the uploaded logo objects of the raw bucket 759ms
- Test Files  1 failed (1)
-      Tests  1 failed | 55 skipped (56)
+   → expected [ …(9) ] to strictly equal [ …(6) ]
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket
 AssertionError: expected [ …(9) ] to strictly equal [ …(6) ]
 - Expected
 + Received
-+         "/ws/ws_??????????????????????????/*/company-context/design/logo_????????????.jpg",
-+       ],
-+     ],
-+   },
-+   {
-+     "Fn::Join": [
-+       "",
-+       [
-+         {
-+           "Fn::GetAtt": [
-+             "RawDataBucket57F26C03",
-+             "Arn",
-+           ],
-+         },
-+         "/ws/ws_??????????????????????????/*/company-context/design/logo_????????????.png",
-+       ],
-+     ],
-+   },
-+   {
-+     "Fn::Join": [
-+       "",
-+       [
-+         {
-+           "Fn::GetAtt": [
-+             "RawDataBucket57F26C03",
-+             "Arn",
-+           ],
-+         },
-+         "/ws/ws_??????????????????????????/*/company-context/design/logo_????????????.webp",
-+       ],
-+     ],
+    1475|     expect(statements[0]?.Resource).toStrictEqual(['', `ws/ws_${'?'.re…
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 734ms
- Test Files  1 passed (1)
-      Tests  1 passed | 55 skipped (56)
-```
-
-```
-✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 752ms
- Test Files  1 passed (1)
-      Tests  1 passed | 55 skipped (56)
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 718ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 767ms
- Test Files  1 passed (1)
-      Tests  1 passed | 55 skipped (56)
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 739ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
+```
+
+```
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 842ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
 ```
 
 ## Reasons
 
 The synthesized core stack's CompanyLogoReadPolicy must hold exactly s3:GetObject on the uploaded logo's exact keys (`logo_` plus 12 `?`, three extensions), the deployment's and one workspace id's (`ws/ws_` plus 26 `?`), and nothing else. Its expected resources are its own literals. Red on this break: the policy also reaches `ws/<id>/*/…`, a wider path. Granting no workspace logo (L6) turns it red too. IAM reaches every workspace's logo by design, and the code keeps a job to its own (L1). (Plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here; voc-eval3's 03:35, 03:49 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split: a later carry (voc-mp-g's S7 stack) moved this test's digest and rewrote the lines its earlier Break named (the pin form lookup grant now in lib/utils/workspace-resolution-grants.ts; the logo keys written out per scope). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (train 47's (A): M3-2's conftest moved its digest, and the carry that took it was reverted): the Break above, applied again, and its Red and Green are that run's, in a scratch tree equal to 688a5a0a4.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.371.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

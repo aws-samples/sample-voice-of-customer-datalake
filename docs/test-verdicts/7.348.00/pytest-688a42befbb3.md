@@ -1,12 +1,12 @@
 ---
 item: 7.348.00
 test: voc-datalake/lambda/shared/test/test_radar_brand_list.py::TestAWorkspacesListAtASave::test_the_save_reads_the_list_consistently_and_matches_by_key
-digest: a25337bebf4a23ff7fd1c56573fc2fb844109e71c4faeaf7126b68bdd0765a03
+digest: 0b528090b65580706cacc39a9f4f902f97e28cf71e0307854b99949760188eb7
 verdict: ACCEPT
-evaluator: voc-eval/234
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 9b4c9ecb6
-tree: f9d22273ef3c621d54efbd64a914fbdc777089b8
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_radar_brand_list.py F               [100%]
 voc-datalake/lambda/shared/test/test_radar_brand_list.py:162: in test_the_save_reads_the_list_consistently_and_matches_by_key
 E   assert False is True
 FAILED voc-datalake/lambda/shared/test/test_radar_brand_list.py::TestAWorkspacesListAtASave::test_the_save_reads_the_list_consistently_and_matches_by_key
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -71,13 +71,13 @@ voc-datalake/lambda/shared/test/test_radar_brand_list.py .               [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_radar_brand_list.py .               [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_radar_brand_list.py .               [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_radar_brand_list.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/234 on voc-lead's train 5 as 7.348.00 (at 9b4c9ecb6, tree f9d22273), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.348.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

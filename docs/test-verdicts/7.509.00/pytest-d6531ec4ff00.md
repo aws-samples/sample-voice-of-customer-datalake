@@ -1,12 +1,12 @@
 ---
 item: 7.509.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py::TestTheEngineeringScopesDelete::test_deletes_the_parameters_its_rows_name_but_those_a_default_original_names_too
-digest: b4e8090b0e4c1c22e9de09a70c0915db353c6bdbf1b4a7bf0ab248958bb5787d
+digest: a3c9fcbafe005fd8f0aa757cf617f8b45fe4cb113f9bc2924e5e2acfc4e08e39
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ec9a1890a
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ delete_engineering_agents no longer filters out the names a CONNECTIONS#default 
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1382,7 +1382,7 @@
-     named = _credentials_of(ctx, keys)
-     if named:
-         shared = shared_credential_names(ctx)
+@@ -1438,7 +1438,7 @@
+         # M4's discard keeps every one: default's copies name the deployment's own credentials (M2 copied the rows,
+         # never a parameter), and the discard's role holds no SSM grant (lib/utils/discard-workspace.ts).
+         shared = frozenset(named) if is_discard_of_engineering(ctx) else shared_credential_names(ctx)
 -        names = [name for name in named if name not in shared]
 +        names = list(named)  # voc-eval break
          ctx.count(ENGINEERING_SHARED_CREDENTIALS_KEPT, len(named) - len(names))
@@ -59,7 +59,7 @@ E     At index 0 diff: '/voc/engineering/_assistant/key' != '/voc/engineering-to
 E     Right contains 4 more items, first extra item: '/voc/engineering/_assistant/key'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py::TestTheEngineeringScopesDelete::test_deletes_the_parameters_its_rows_name_but_those_a_default_original_names_too
-========================= 1 failed, 1 warning in 2.50s =========================
+========================= 1 failed, 1 warning in 2.66s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.42s =========================
+========================= 1 passed, 1 warning in 2.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.42s =========================
+========================= 1 passed, 1 warning in 2.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.45s =========================
+========================= 1 passed, 1 warning in 2.63s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 36 as 7.509.00 (at ec9a1890a, tree cb4199ab), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.509.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.487.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_m2s_rerun_never_puts_changed_tokens_again[True]
-digest: ef2bbab90940ba74442f183f189c75127add15609e3f2823949dfd20d918de5c
+digest: 9ca7b54bf653ef1c72e471f4baea32917bb74b42eaf732bef3f781f5782e8593
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -38,14 +38,13 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: M2 reading the design tools' records (outside the delta too).) Outside the delta, the design tools read the migration's records too. In the scratch tree:
+(Refitted to the code as it is now, the same rule: M2 reading the design tools' records (outside the delta too).) Outside the delta, the design tools read the migration's records too.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index d030c00ba..a664ed6f9 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1296,7 +1296,7 @@ def _design_tools_to_write(store: Store, ws: str, there: Mapping[str, Any],
+@@ -1296,7 +1296,7 @@
          return NOTHING, there
      if not there:
          return PUT, there
@@ -58,67 +57,41 @@ index d030c00ba..a664ed6f9 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____________ test_m2s_rerun_never_puts_changed_tokens_again[True] _____________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py F    [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:605: in test_m2s_rerun_never_puts_changed_tokens_again
-    assert (report['status'], report.get('reason'), tools._tokens(tokens_copied)) == (
 E   AssertionError: assert ('ready', Non...ithub-token'}) == ('refused', '...ithub-token'})
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,757+0000","service":"test-shared","workspace_id":"ws_01M9FX677HK07K0F3VKT1SK72B"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_m2s_rerun_never_puts_changed_tokens_again[True]
-============================== 1 failed in 1.51s ===============================
+========================= 1 failed, 1 warning in 1.44s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
-
-============================== 1 passed in 1.31s ===============================
+========================= 1 passed, 1 warning in 1.39s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
-
-============================== 1 passed in 1.33s ===============================
+========================= 1 passed, 1 warning in 1.43s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
-
-============================== 1 passed in 1.32s ===============================
+========================= 1 passed, 1 warning in 1.40s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -130,3 +103,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00 (the mirror) rewrote the code around the Break; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.487.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

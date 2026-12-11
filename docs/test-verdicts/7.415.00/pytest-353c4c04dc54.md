@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_a_rewrite_of_an_object_past_the_single_put_size_reads_nothing
-digest: aefb616a22fe5ec100f913ab205ddbfebb3dfc0fce1bd88cb169001f9dab10e8
+digest: d2ef35dd058cd3c5703b0cd5bbc03fbab35d7a49ecc5b284e0b9c0db8d2af6fe
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-An object too large to rewrite is refused without its reason.
+An object too large to rewrite is refused by the copy without its reason.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -377,7 +377,7 @@
+@@ -418,7 +418,7 @@
      except ValueError as error:
          raise ObjectRefused(family) from error
      if rewrite is not None and listed.size > SINGLE_PUT_MAX:
 -        raise ObjectRefused(family, TOO_LARGE_TO_REWRITE)
-+        raise ObjectRefused(family)
++        raise ObjectRefused(family)  # voc-eval break
      source = _listed_version(s3, bucket, family, listed)
-     headers, tags = _headers(source), _tags(s3, bucket, listed.key)
-     header_sha = headers_digest(headers, tags)
+     try:
+         headers, tags = _kept_headers(family, source), _tags(s3, bucket, listed.key)
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: None != 'object_too_large_to_rewrite'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_a_rewrite_of_an_object_past_the_single_put_size_reads_nothing
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

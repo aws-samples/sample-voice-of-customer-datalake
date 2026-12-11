@@ -1,12 +1,12 @@
 ---
 item: 7.124.00
 test: voc-datalake/lambda/api/test/test_integrations_handler.py::TestWebscraperConfigsReservedNames::test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name
-digest: 1fba23292d533a99c3a886ff794b22942463c4e8a94eb097e4b1f2ff1cab41f4
+digest: 0d95cbbf05d980bd2e8936b4858566cc2d3a96f6ef8978bb3d0760264e76fa9f
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 431b352de
-tree: cd982b34f87cf574dff41eab9c5304ff18e91686
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -37,9 +37,10 @@ staged copy. `-c`, `--rootdir` and the node id point into that tree (`<scratch>`
 The route's new check is taken out of the save (the state before this release), in the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/api/integrations_handler.py b/voc-datalake/lambda/api/integrations_handler.py
 --- a/voc-datalake/lambda/api/integrations_handler.py
 +++ b/voc-datalake/lambda/api/integrations_handler.py
-@@ -718,7 +718,6 @@
+@@ -721,7 +721,6 @@
  
      try:
          secrets = store.read()
@@ -52,45 +53,40 @@ The route's new check is taken out of the save (the state before this release), 
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
 collected 1 item
-
-<scratch>/voc-datalake/lambda/api/test/test_integrations_handler.py F [100%]
-
-=================================== FAILURES ===================================
-_ TestWebscraperConfigsReservedNames.test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name _
-<scratch>/voc-datalake/lambda/api/test/test_integrations_handler.py:274: in test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name
-    assert (status, body.get('error'), written) == (400, f'The name "csv_upload" {self.REFUSED}', None)
+voc-datalake/lambda/api/test/test_integrations_handler.py F              [100%]
+voc-datalake/lambda/api/test/test_integrations_handler.py:274: in test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name
 E   assert (200, None, '...pload\\"}]"}') == (400, 'The na...r name', None)
 E     
 E     At index 0 diff: 200 != 400
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED <scratch>/voc-datalake/lambda/api/test/test_integrations_handler.py::TestWebscraperConfigsReservedNames::test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name
-============================== 1 failed in 0.57s ===============================
+FAILED voc-datalake/lambda/api/test/test_integrations_handler.py::TestWebscraperConfigsReservedNames::test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs:
+After `integrations_handler.py` was copied back and compared byte-identical:
 
 ```
-=========================== short test summary info ============================
-PASSED <scratch>/voc-datalake/lambda/api/test/test_integrations_handler.py::TestWebscraperConfigsReservedNames::test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name
-============================== 1 passed in 0.50s ===============================
-```
-
-```
-=========================== short test summary info ============================
-PASSED <scratch>/voc-datalake/lambda/api/test/test_integrations_handler.py::TestWebscraperConfigsReservedNames::test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name
-============================== 1 passed in 0.47s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_integrations_handler.py .              [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-=========================== short test summary info ============================
-PASSED <scratch>/voc-datalake/lambda/api/test/test_integrations_handler.py::TestWebscraperConfigsReservedNames::test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name
-============================== 1 passed in 0.45s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_integrations_handler.py .              [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_integrations_handler.py .              [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -107,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_integrations_handler.py::Test
 - **stable_3x**: three green runs, 1 passed each, with no sleep or clock.
 - **runs_in_gate**: a method of a `Test…` class with no `__init__` in a `test/` folder under the pytest testpaths,
   with no skip or xfail mark. The brief resolves it.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.124.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

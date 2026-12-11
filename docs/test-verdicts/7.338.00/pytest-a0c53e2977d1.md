@@ -1,12 +1,12 @@
 ---
 item: 7.338.00
 test: voc-datalake/lambda/api/test/test_project_delete_finished_race.py::test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first
-digest: 8555a67bc65d907b9e6d87600362eb37c6c4e5e9b66a7beb1c8b3d91c45ac791
+digest: 3912f513a2b505e687a7411e0a9e11f26e84c5a99bbc1137fc290d4d2e0f8b87
 verdict: ACCEPT
-evaluator: voc-eval/232
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: dcf96b117
-tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The registry's mark takes this run's own read of META, not the start the fence k
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1720,7 +1720,7 @@
+@@ -1726,7 +1726,7 @@
          # the delete's start as META keeps it (the fence's ``if_not_exists``): a resumed delete's first run's, or,
          # when two first runs race, the run whose fence landed first, so META is read again after the fence.
          fenced = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py F      [100%]
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py:210: in test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first
-E   AssertionError: assert ('2026-12-05T...:59:00+00:00') == ('2026-11-20T...:59:00+00:00')
+E   AssertionError: assert ('2026-12-11T...:59:00+00:00') == ('2026-11-20T...:59:00+00:00')
 E     
-E     At index 0 diff: '2026-12-05T12:00:00.669043+00:00' != '2026-11-20T09:59:00+00:00'
+E     At index 0 diff: '2026-12-11T12:00:00.803486+00:00' != '2026-11-20T09:59:00+00:00'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_project_delete_finished_race.py::test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first
-========================= 1 failed, 1 warning in 0.78s =========================
+========================= 1 failed, 1 warning in 0.93s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py .      [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py .      [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_finished_race.py .      [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_project_delete_finished_race.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/232 on voc-lead's train 2 as 7.338.00 (at dcf96b117, tree 3986cfb2), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.338.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

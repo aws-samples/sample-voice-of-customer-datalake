@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_changed_during_the_run_has_its_new_text_copied
-digest: 8a55a90e5e2401ef5727940c3a01c62a9d0c5cb2b1e71780925745dc4fde1130
+digest: ac504cb76894ab6e63dfe4995dbd953b94f7ea3c6da3b217b0ca5306d1f99adf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,14 +56,14 @@ _________ test_an_item_changed_during_the_run_has_its_new_text_copied __________
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py:372: in test_an_item_changed_during_the_run_has_its_new_text_copied
     assert _body(deployment, f'ws/{deployment.ws}/{EXTRACTED}') == OBJECTS[EXTRACTED][0]
 E   AssertionError: assert None == b'the text'
-E    +  where None = _body(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe1a7f23a2e50>, meta=<function store_fo...S3 object at 0xe1a7f29b0ad0>, cmk='db9f9ab4-0829-4e31-83e6-8abd1152ed24', projects=dynamodb.Table(name='voc-projects')), 'ws/ws_01M9ARCS10TEMPESBSQ0TBJP92/library/lib_20250102090000_0a1b2c3d/extracted')
+E    +  where None = _body(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf982e6613480>, meta=<function store_fo...S3 object at 0xf982eb670050>, cmk='a558b50f-f155-4846-9b23-75eab1dafb87', projects=dynamodb.Table(name='voc-projects')), 'ws/ws_01M9JFJY14FB6D7CH4NQT5CMMW/library/lib_20250102090000_0a1b2c3d/extracted')
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,547+0000","service":"test-shared","workspace_id":"ws_01M9ARCS10TEMPESBSQ0TBJP92"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,552+0000","service":"test-shared","workspace_id":"ws_01M9JFJY14FB6D7CH4NQT5CMMW"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_changed_during_the_run_has_its_new_text_copied
-============================== 1 failed in 0.92s ===============================
+============================== 1 failed in 0.93s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
@@ -114,3 +114,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 The once-a-run set keys an item by its state (migration_library.py ``state_of``): an item failed on its first page and ready by a later one has its objects moved again, its text copied then, never skipped. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (8 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.287.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscribe_link
-digest: c890132ec18abf8dc461aa6af4765d0092df996d808e639f45f58d25862dc0ba
+digest: e68484b0cf47ba9c961fb3a2943565426e7742ee9a3134b9e9cacf003fbfcc12
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,10 +54,10 @@ diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lamb
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py F           [100%]
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py:235: in test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscribe_link
-E   AssertionError: assert {'pk': 'TOKEN#d39df4472bd9279cbd2e0ee5b6ab6fd6745d7dcfef2959eed922f210e1e2a0d7', 'sk': 'RESPONSE', 'ask_id': 'ask_7163a9b6f8f10fcc', 'person_id': 'per_9d11c5f0d785a54a'} is None
-E    +  where {'pk': 'TOKEN#d39df4472bd9279cbd2e0ee5b6ab6fd6745d7dcfef2959eed922f210e1e2a0d7', 'sk': 'RESPONSE', 'ask_id': 'ask_7163a9b6f8f10fcc', 'person_id': 'per_9d11c5f0d785a54a'} = _token(World(participants=dynamodb.Table(name='participants'), requests=dynamodb.Table(name='requests'), projects=dynamodb.Ta...gicMock id='271509031009456'>, invoke=<MagicMock id='271509029389376'>, enrich_invoke=
+E   AssertionError: assert {'pk': 'TOKEN#69bc55f1c691e5c89beda87ecc5e1429675d6220b40c07d64185360095176ac7', 'sk': 'RESPONSE', 'ask_id': 'ask_745447474684c522', 'person_id': 'per_46374506c4d0c603'} is None
+E    +  where {'pk': 'TOKEN#69bc55f1c691e5c89beda87ecc5e1429675d6220b40c07d64185360095176ac7', 'sk': 'RESPONSE', 'ask_id': 'ask_745447474684c522', 'person_id': 'per_46374506c4d0c603'} = _token(World(participants=dynamodb.Table(name='participants'), requests=dynamodb.Table(name='requests'), projects=dynamodb.Ta...gicMock id='279980340759248'>, invoke=<MagicMock id='279980340760928'>, enrich_invoke=
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscribe_link
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `participants_asks.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.287.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.287.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.287.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

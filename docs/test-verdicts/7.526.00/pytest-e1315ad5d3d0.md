@@ -1,12 +1,12 @@
 ---
 item: 7.526.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::test_the_job_view_passes_the_flag_and_a_row_without_it_has_none
-digest: 15450a8d68a234f6255caa601b200ed4fdd662d778179e9a4d790585a4065b81
+digest: 48071dcd1b94d0b2b2c4b233a7b7149fe066cdebc7ba3ed5e453ded3d02ac490
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ The job view keeps every field of the list, a field the row lacks as None. (With
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2813,1 +2813,1 @@
+@@ -2822,1 +2822,1 @@
 -    view = {field: item.get(field) for field in ERASURE_VIEW_FIELDS if item.get(field) is not None}
 +    view = {field: item.get(field) for field in ERASURE_VIEW_FIELDS}
 ```
@@ -53,24 +53,24 @@ _______ test_the_job_view_passes_the_flag_and_a_row_without_it_has_none ________
     assert RUNS not in bare
 E   AssertionError: assert 'engineering_runs_complete' not in {'job_id': 'er_000000000002', 'status': None, 'field': None, 'source': None, ...}
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::test_the_job_view_passes_the_flag_and_a_row_without_it_has_none
-============================== 1 failed in 0.35s ===============================
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_flag.py::test_the_job_view_passes_the_flag_and_a_row_without_it_has_none
+============================== 1 passed in 0.33s ===============================
+```
+
+```
 ============================== 1 passed in 0.32s ===============================
 ```
 
 ```
-============================== 1 passed in 0.31s ===============================
-```
-
-```
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_f
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

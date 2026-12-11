@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_a_malformed_key_is_a_400_and_nothing_is_written[body0]
-digest: e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd
+digest: f40c9d48e0ee448e456fbcb7058d14e4fc78440f93170f21bbc124aaf0072e5d
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -35,46 +35,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The key rule takes 5 characters, so a short key is stored. In the scratch tree:
+The key rule takes 5 characters, so a short key is stored.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/radar_exa_key.py b/voc-datalake/lambda/shared/radar_exa_key.py
 --- a/voc-datalake/lambda/shared/radar_exa_key.py
 +++ b/voc-datalake/lambda/shared/radar_exa_key.py
-@@ -37,1 +37,1 @@
+@@ -34,7 +34,7 @@
+ __all__ = ['delete_exa_key', 'exa_key_configured', 'load_exa_key', 'load_workspace_exa_key', 'put_exa_key',
+            'validate_exa_key']
+ 
 -_KEY_RE: Final = re.compile(r'[A-Za-z0-9_-]{8,200}')
 +_KEY_RE: Final = re.compile(r'[A-Za-z0-9_-]{5,200}')
+ _NOT_FOUND: Final = 'ParameterNotFound'
+ 
+ 
 ```
 
 ## Red
 
 ```
-_________ test_a_malformed_key_is_a_400_and_nothing_is_written[body0] __________
-<scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py:154: in test_a_malformed_key_is_a_400_and_nothing_is_written
-    assert (status, _stored(), _audit()) == (400, None, [])
+collected 1 item
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py F           [100%]
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py:154: in test_a_malformed_key_is_a_400_and_nothing_is_written
 E   AssertionError: assert (200, {'Name'...': 'admin'}}]) == (400, None, [])
 E     
 E     At index 0 diff: 200 != 400
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_a_malformed_key_is_a_400_and_nothing_is_written[body0]
-============================== 1 failed in 1.20s ===============================
+FAILED voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_a_malformed_key_is_a_400_and_nothing_is_written[body0]
+========================= 1 failed, 1 warning in 1.18s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `radar_exa_key.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_a_malformed_key_is_a_400_and_nothing_is_written[body0]
-============================== 1 passed in 1.12s ===============================
-```
-
-```
-============================== 1 passed in 1.14s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 1.16s =========================
 ```
 
 ```
-============================== 1 passed in 1.33s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 1.16s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 1.16s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -84,3 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::t
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.488.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

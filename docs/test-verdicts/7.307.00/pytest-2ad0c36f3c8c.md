@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read
-digest: a5b198575370f4fc4e924b2370d7fafa25418f79e69f10a3f909629d856dfb77
+digest: 70db2830ddea88c5e6fe06543b9a1b3a73a71a55a50e87017cf0f534566a3d48
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: c9289346d9d6e61e46ddd0580a557df6bbd5b94e
-tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_people.py` line 348, one condition changed: `unread = sorted(plugi
 diff --git a/voc-datalake/scripts/workspaces/migration_people.py b/voc-datalake/scripts/workspaces/migration_people.py
 --- a/voc-datalake/scripts/workspaces/migration_people.py
 +++ b/voc-datalake/scripts/workspaces/migration_people.py
-@@ -345,7 +345,7 @@
+@@ -402,7 +402,7 @@
  def webhooks_verdict(found: Mapping[str, int | None]) -> tuple[bool, str]:
      """Passes once every plugin's deliveries were read, naming those that received some (each to reconfigure to
      default's address within the 30 days)."""
@@ -49,63 +49,41 @@ diff --git a/voc-datalake/scripts/workspaces/migration_people.py b/voc-datalake/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read _
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_people_script.py F        [100%]
 voc-datalake/lambda/shared/test/test_migration_people_script.py:700: in test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read
-    assert people.webhooks_verdict({'a': 0, 'b': 3, 'c': 1}) == (
 E   AssertionError: assert (False, 'deli...ead: a, b, c') == (True, '3 plu...0 days: b, c')
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read
-============================== 1 failed in 0.41s ===============================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_people.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-
-============================== 1 passed in 0.38s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-
-============================== 1 passed in 0.37s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-
-============================== 1 passed in 0.37s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -118,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.307.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 19's frozen sha (c9289346d): the entry moved with 7.418.01's or 7.419.00's edits to its test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.307.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

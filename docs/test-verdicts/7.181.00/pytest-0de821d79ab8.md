@@ -1,12 +1,12 @@
 ---
 item: 7.181.00
 test: voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py::test_a_link_under_the_sources_own_folder_is_swept_and_not_listed
-digest: 60fd1dbc8e8c4311475b644b93eba92f488dce6dfc1a37f1f8690cd2d761f250
+digest: 9335851675d45edf632ea8f364818c74cf27327042e893d869c6829f31ab8ff2
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -63,7 +63,7 @@ E     At index 1 diff: True != False
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py::test_a_link_under_the_sources_own_folder_is_swept_and_not_listed
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 0.47s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [100%]
 
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [100%]
 
-============================== 1 passed in 1.88s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [100%]
 
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
@@ -119,3 +119,4 @@ voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [10
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/80 on tree be3f0fbb (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

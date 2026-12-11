@@ -1,12 +1,12 @@
 ---
 item: 7.288.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_write_refused_for_what_no_retry_fixes_does_not_hold_the_finish
-digest: ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2
+digest: 42597e5bf85086c8e9de21af589c2a7a42faf10ed92a1c4aeae0f5810594f6dc
 verdict: ACCEPT
-evaluator: voc-eval/210
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: d3b11c956
-tree: fee474669d6476e4d0d39284e88cee2881c93a73
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Any refused write (the outputs' cap, a shard written already) holds the finish.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -653,6 +653,7 @@
+@@ -654,6 +654,7 @@
          rows, body = checked_notes(context, arguments, package)
          # (a mapper typing another package than its task's is overridden, and its task's progress says so)
          mislabelled = bool(context.brief.shard) and typed.rstrip('/') not in ('', package)
@@ -54,9 +54,9 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py:173: in test_a_write_refused_for_what_no_retry_fixes_does_not_hold_the_finish
 E   AssertionError: assert not True
 E    +  where True = ToolResult(text='finish refused: your last write_notes was refused and no notes were written since that refusal: the w... was refused Fix that, call write_notes again, then finish.', error=True, finished=None, checkpoint=None, paused=False).error
-E    +    where ToolResult(text='finish refused: your last write_notes was refused and no notes were written since that refusal: the w... was refused Fix that, call write_notes again, then finish.', error=True, finished=None, checkpoint=None, paused=False) = _finish(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...56/test_a_wr
+E    +    where ToolResult(text='finish refused: your last write_notes was refused and no notes were written since that refusal: the w... was refused Fix that, call write_notes again, then finish.', error=True, finished=None, checkpoint=None, paused=False) = _finish(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...7/test_a_wri
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_write_refused_for_what_no_retry_fixes_does_not_hold_the_finish
-========================= 1 failed, 1 warning in 0.25s =========================
+========================= 1 failed, 1 warning in 0.27s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `role_tools.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/210 on voc-lead's carry of voc-mp-b's db6b9d868 as 7.288.00 (tree fee47466, at d3b11c956), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.288.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

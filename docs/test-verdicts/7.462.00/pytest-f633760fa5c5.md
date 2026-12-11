@@ -1,12 +1,12 @@
 ---
 item: 7.462.00
 test: voc-datalake/lambda/api/test/test_agents_owner_first.py::TestTheEngineeringPath::test_an_engineering_agent_keeps_its_own_enabler_path
-digest: 97c7805726031615f86547eb7df819f3fa71a0d24c75e7e2734abd1799029492
+digest: 33e251739cac93de2b411e98767cabf7f653981a51b8597ca72fd3b619b57b45
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 43c817834b63e3e23f62b0427c0bca5eabbff28a
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E     {'owner_sub': 'admin-sub'}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_agents_owner_first.py::TestTheEngineeringPath::test_an_engineering_agent_keeps_its_own_enabler_path
-============================== 1 failed in 0.58s ===============================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_owner_first.py .                [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_owner_first.py .                [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -112,3 +112,4 @@ voc-datalake/lambda/api/test/test_agents_owner_first.py .                [100%]
 An engineering agent takes its enabler through ``_run_as`` (owner_sub and owner_username), never here. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850): the entry moved with r2a and r2b's edits to the agents' files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_member_of_a_workspace_that_is_not_active_gets_none[deleting]
-digest: a466c82bcff590fc119d4519e70d7e63ca33cfbac5aa87bf6d05d8ed4deb47ff
+digest: 2123983e0f1ec42a4c0540f5aea20e0b203eb9c1d18f059b999f9b49876a1cae
 verdict: ACCEPT
-evaluator: voc-eval/182
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: e9a8a54db
-tree: 468f3c614cf8de25b1dfaae4a31a1420768a5867
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A member of a workspace that is not active still gets a context.
 diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/shared/workspace.py
 --- a/voc-datalake/lambda/shared/workspace.py
 +++ b/voc-datalake/lambda/shared/workspace.py
-@@ -234,7 +234,7 @@
+@@ -241,7 +241,7 @@
      (shared/request_workspace.py ``current_context``). No platform admin's entry, and no name or slug, which a caller
      never shows."""
      role = stored_role(table, ws, sub)
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/share
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py F       [100%]
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py:53: in test_a_member_of_a_workspace_that_is_not_active_gets_none
+_____ test_a_member_of_a_workspace_that_is_not_active_gets_none[deleting] ______
+<scratch>/voc-datalake/lambda/shared/test/test_workspace_stored_context.py:53: in test_a_member_of_a_workspace_that_is_not_active_gets_none
+    assert stored_context(table, WS, MEMBER) is None
 E   AssertionError: assert WorkspaceContext(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', role='viewer', name='', slug='', platform_admin=False, sub='sub-member', member_role='') is None
-E    +  where WorkspaceContext(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', role='viewer', name='', slug='', platform_admin=False, sub='sub-member', member_role='') = stored_context(<MagicMock id='247092266669728'>, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sub-member')
-FAILED voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_member_of_a_workspace_that_is_not_active_gets_none[deleting]
-========================= 1 failed, 1 warning in 0.48s =========================
+E    +  where WorkspaceContext(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', role='viewer', name='', slug='', platform_admin=False, sub='sub-member', member_role='') = stored_context(<MagicMock id='272688093127280'>, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sub-member')
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_member_of_a_workspace_that_is_not_active_gets_none[deleting]
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-After `workspace.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py .       [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py .       [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_member_of_a_workspace_that_is_not_active_gets_none[deleting]
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py .       [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+============================== 1 passed in 0.53s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.52s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,5 @@ voc-datalake/lambda/shared/test/test_workspace_stored_context.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

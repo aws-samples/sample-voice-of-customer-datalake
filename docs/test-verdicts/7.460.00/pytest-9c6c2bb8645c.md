@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace
-digest: 3c49a1cbd3f05198784639fa82f82edf45ac2da7e98e789e6b8eeb41baaa337d
+digest: 2f60ba1a67c5e5107e22010ec335856a3c768b02dfe06b9f9fa561d0e6a7d832
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -68,30 +68,17 @@ voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py:33: in 
     assert result['form_test_responses_deleted'] == 2
 E   assert 1 == 2
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,290+0000","service":"test-voc","workspace_id":"ws_01M9DASFRZWF3BAHG65D28ZQRG"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,278+0000","service":"test-voc","workspace_id":"ws_01M9JFJXRJPTQK7YZVJ8FYBW9V"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
 Three runs after restoring (`cmp` equal), one at a time.
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py . [100%]
-
-============================== 1 passed in 0.51s ===============================
-```
 
 ```
 ============================= test session starts ==============================
@@ -116,7 +103,20 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.48s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py . [100%]
+
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
@@ -128,3 +128,5 @@ voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py . [100%
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval2 (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

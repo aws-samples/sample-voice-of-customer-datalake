@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips
-digest: dc921bd7e6792d658e2d35537cc8fb87b8987a01010066974b012ce86865bea6
+digest: ce0e4aca2bd7e09019c7bfa20726b9c1592f1e7fc750efa31ded67d54988d1c6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks
 The recorded break replayed on this tree:
 
 ```
- × lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 5ms
+ × lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 56 skipped (57)
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips
@@ -66,7 +66,7 @@ AssertionError: expected [ …(3) ] to strictly equal [ …(3) ]
 Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 2ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
@@ -94,3 +94,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

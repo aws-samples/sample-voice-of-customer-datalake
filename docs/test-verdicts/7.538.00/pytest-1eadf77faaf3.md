@@ -1,12 +1,12 @@
 ---
 item: 7.538.00
 test: voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_a_restart_takes_the_failed_jobs_secret_and_keys_alike[workspace]
-digest: 0f740543b562f398303f3a1674c0fe9f4eef5515fa40ceb59de8d8e619854313
+digest: 8ffaf2e0eec729bd27a7ff449e10d69dd309682813c526b86e428a9b97300b79
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: b1c802826
-tree: 921a6ec92b9df2cb4e2ebd4bf61b4f9d8d683d71
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -51,12 +51,12 @@ diff --git a/voc-datalake/lambda/jobs/retention/runs.py b/voc-datalake/lambda/jo
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py F          [100%]
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py:104: in test_a_restart_takes_the_failed_jobs_secret_and_keys_alike
-E   AssertionError: assert '77df75ccb8bc...6f642bc843bad' == '8aef0e2af9bc...0b6fbf609cf51'
+E   AssertionError: assert '5e9948dea0f7...46a7498f4c29f' == 'c341e7308493...c3b91abf8618b'
 E     
-E     - 8aef0e2af9bcf11fbf22c4361d1b05c199ee2429d4033158f8d0b6fbf609cf51
-E     + 77df75ccb8bc86936b2581a7336903979d6a99455ac31dcaefb6f642bc843bad
+E     - c341e7308493e95df1f96a0aec65a384b69ed7045a2a5f6a8d8c3b91abf8618b
+E     + 5e9948dea0f78eab2d63c69b76b1c351fb398ac7e2776cb027246a7498f4c29f
 FAILED voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py::TestTheKeyRow::test_a_restart_takes_the_failed_jobs_secret_and_keys_alike[workspace]
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `runs.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py .          [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py .          [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py .          [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -87,3 +87,6 @@ voc-datalake/lambda/jobs/retention/test/test_rekey_key_row.py .          [100%]
 
 `test_a_restart_takes_the_failed_jobs_secret_and_keys_alike`: as its name says. This case: `workspace`. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Judged as the fix it proposes: its regression tests red with its own change reverted; the key row's own unit tests, which the revert removes, each red on a break of its rule. Pre-judged GO by me on 75c05cd9f (voc-lead.md 10:4x).
 - **Re-recorded** by voc-eval/248 on voc-lead's train 43 (at b1c802826) as 7.538.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.538.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.538.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

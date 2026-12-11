@@ -1,12 +1,12 @@
 ---
 item: 7.109.01
 test: voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-digest: ca120e21ab0d3f0654348a7ff06cd4601fa985a6febf3982eefe66caa3283779
+digest: ab99b82d2dbdb636d93f3980216d4a1faaff69867e3a20692aa749a15167b6c1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-p7109-01/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -67,7 +67,7 @@ E     Right contains one more item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/projects/p
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ## Reasons
@@ -150,3 +150,4 @@ voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.109.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.109.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

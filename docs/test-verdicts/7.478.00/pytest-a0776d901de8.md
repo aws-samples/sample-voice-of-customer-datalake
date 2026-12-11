@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_is_due_at_its_sources_own_expiry_as_s3_rounds_it[2026-09-01T10:30:00+00:00-2026-12-01T00:00:00+00:00]
-digest: 1eb592b3cc4d9efde17cd8ae2808b94734c5259d4762f9f0da6126e18caac4d8
+digest: 8140ce2d51803780183ec9e4badac54e513525b94c31185530c4917b3904f351
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 07e3d7e4e
-tree: ef03e12803a51cfe802353fe7f9d32888735fc65
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -38,47 +38,61 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A copy falls due at the same day's midnight, not the next day's as S3 rounds. In the scratch tree:
+A copy falls due at the same day's midnight, not the next day's as S3 rounds.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_processed_expiry.py b/voc-datalake/scripts/workspaces/migration_processed_expiry.py
 --- a/voc-datalake/scripts/workspaces/migration_processed_expiry.py
 +++ b/voc-datalake/scripts/workspaces/migration_processed_expiry.py
-@@ -64,1 +64,1 @@
+@@ -61,7 +61,7 @@
+     if uploaded.tzinfo is None:
+         raise ValueError('a stamp names its offset')
+     at = (uploaded + timedelta(days=EXPIRY_DAYS)).astimezone(UTC)
 -    return at.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
 +    return at.replace(hour=0, minute=0, second=0, microsecond=0)
+ 
+ 
+ @dataclass(frozen=True)
 ```
 
 ## Red
 
 ```
-_ test_a_copy_is_due_at_its_sources_own_expiry_as_s3_rounds_it[2026-09-01T10:30:00+00:00-2026-12-01T00:00:00+00:00] _
-<scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:95: in test_a_copy_is_due_at_its_sources_own_expiry_as_s3_rounds_it
-    assert expiry.due_at(stamp) == datetime.fromisoformat(due)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py F     [100%]
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:95: in test_a_copy_is_due_at_its_sources_own_expiry_as_s3_rounds_it
 E   AssertionError: assert datetime.datetime(2026, 11, 30, 0, 0, tzinfo=datetime.timezone.utc) == datetime.datetime(2026, 12, 1, 0, 0, tzinfo=datetime.timezone.utc)
-E    +  where datetime.datetime(2026, 11, 30, 0, 0, tzinfo=datetime.timezone.utc) = <function due_at at 0xfc9f271c7110>('2026-09-01T10:30:00+00:00')
-E    +    where <function due_at at 0xfc9f271c7110> = <module 'migration_processed_expiry' from '<scratch>/voc-datalake/scripts/workspaces/migration_processed_expiry.py'>.due_at
-E    +  and   datetime.datetime(2026, 12, 1, 0, 0, tzinfo=datetime.timezone.utc) = <built-in method fromisoformat of type object at 0xbe0c8e252cb8>('2026-12-01T00:00:00+00:00')
-E    +    where <built-in method fromisoformat of type object at 0xbe0c8e252cb8> = datetime.fromisoformat
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_is_due_at_its_sources_own_expiry_as_s3_rounds_it[2026-09-01T10:30:00+00:00-2026-12-01T00:00:00+00:00]
-============================== 1 failed in 0.80s ===============================
+E    +  where datetime.datetime(2026, 11, 30, 0, 0, tzinfo=datetime.timezone.utc) = <function due_at at 0xf1b49ccad590>('2026-09-01T10:30:00+00:00')
+E    +    where <function due_at at 0xf1b49ccad590> = <module 'migration_processed_expiry' from '<scratch>/voc-datalake/scripts/workspaces/migration_processed_expiry.py'>.due_at
+E    +  and   datetime.datetime(2026, 12, 1, 0, 0, tzinfo=datetime.timezone.utc) = <built-in method fromisoformat of type object at 0xbe7cafc22cb8>('2026-12-01T00:00:00+00:00')
+E    +    where <built-in method fromisoformat of type object at 0xbe7cafc22cb8> = datetime.fromisoformat
+FAILED voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_is_due_at_its_sources_own_expiry_as_s3_rounds_it[2026-09-01T10:30:00+00:00-2026-12-01T00:00:00+00:00]
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_processed_expiry.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_is_due_at_its_sources_own_expiry_as_s3_rounds_it[2026-09-01T10:30:00+00:00-2026-12-01T00:00:00+00:00]
-============================== 1 passed in 0.53s ===============================
-```
-
-```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================== 1 passed in 0.88s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.478.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

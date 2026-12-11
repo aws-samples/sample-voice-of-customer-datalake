@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_personas_get_their_avatars_made_in_the_workspace
-digest: 27ab728ff7d02a7537eaa45387b26f82043c921ac90dad608eebea85bb16cdb7
+digest: 1cc83dd2bb80959b6295c832e99ba718dcc86e497e5379f2ac2d8d0cd9b3cb94
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ Each new persona's avatar is asked for in the deployment's scope whatever the ge
 ```diff
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -2629,2 +2629,2 @@
+@@ -2757,2 +2757,2 @@
      """One persona's avatar in ``workspace`` (stored under that scope's avatar prefix, 3h-S6)."""
 -    return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id, workspace=workspace)
 +    return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id, workspace=None)
@@ -57,12 +57,12 @@ E
 E     At index 0 diff: None != WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_personas_get_their_avatars_made_in_the_workspace
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_personas_get_their_avatars_made_in_the_workspace
@@ -70,11 +70,11 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_ge
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ```
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_ge
 - **not_tautology**: the expected scopes, calls and values are the test's literals, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved.
 - **runs_in_gate**: a module-level `test_` function in `lambda/jobs/persona_generator/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

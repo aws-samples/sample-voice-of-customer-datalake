@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_learned_again_documents_citations_are_not_checked
-digest: daff918012b6bba3a2ff52bb865c01443d4259f2b28255a954b2be7fbdbdebb4
+digest: 63fe3eadfd50ebe4349b0e71718277d8f5bdc763c36709f59c2ef6f1a376cd1f
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,61 +30,48 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The citations of every document are checked, not only the kept ones'.
+The citations of every document are checked, not only the kept ones'. (Refitted at train 47's (A), 688a5a0a4: The kept documents' citation check moved to the top of reduce_package (previous's documents not learned again); `if kind not in learned` is dropped, so every document's citations are checked.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -151,7 +151,7 @@
-             dropped.extend(n for n in previous.documents.get(kind, ()) if not n.author and n.key not in found)
-     stale: tuple[str, ...] = ()
-     if check is not None and kept:
--        cited = dict.fromkeys(c for kind in KINDS if kind in kept for n in documents[kind] for c in n.citations)
-+        cited = dict.fromkeys(c for kind in KINDS for n in documents[kind] for c in n.citations)
-         stale = tuple(c for c in cited if check(c) is False)
-     return Pack(package, documents, tuple(flagged), tuple(packages) if package == ROOT else (), kept=kept,
-                 dropped=tuple(dropped), dropped_since=base.version if dropped and base is not None else 0,
+@@ -360,1 +360,1 @@
+-        cited = dict.fromkeys(c for kind in KINDS if kind not in learned for n in previous.documents.get(kind, ())
++        cited = dict.fromkeys(c for kind in KINDS for n in previous.documents.get(kind, ())
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py F    [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py:110: in test_a_learned_again_documents_citations_are_not_checked
+___________ test_a_learned_again_documents_citations_are_not_checked ___________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py:110: in test_a_learned_again_documents_citations_are_not_checked
+    assert asked == ['packages/web/test/app.test.ts:1']   # (only the kept test-strategy's)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert ['packages/we...pp.test.ts:1'] == ['packages/we...pp.test.ts:1']
 E     
 E     At index 0 diff: 'packages/web/src/app.ts:12' != 'packages/web/test/app.test.ts:1'
-E     Left contains 2 more items, first extra item: 'b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1'
+E     Left contains 2 more items, first extra item: 'packages/web/src/app.ts:3'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_learned_again_documents_citations_are_not_checked
-========================= 1 failed, 1 warning in 0.33s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_learned_again_documents_citations_are_not_checked
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_learned_again_documents_citations_are_not_checked
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+============================== 1 passed in 0.32s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.32s ===============================
+```
 
 ## Reasons
 
@@ -94,4 +81,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
 - **Fails on the break.** With every document's checked, its citations are asked (line 110).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

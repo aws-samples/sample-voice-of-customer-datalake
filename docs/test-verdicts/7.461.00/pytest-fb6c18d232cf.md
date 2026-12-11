@@ -1,12 +1,12 @@
 ---
 item: 7.461.00
 test: voc-datalake/lambda/shared/test/test_migration_mark_moved.py::test_no_mark_is_not_moved_and_reads_no_freeze_row
-digest: 885d9eaf15714c1a1d48e05cce432840fab250a2cabfec58a2a3269a6032b87b
+digest: aa8436a5b352bf27fc1336ab61cedffde740e8f92809facf3ce3de82147bfd7a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ The freeze row is read before the mark. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/shared/migration_mark.py
 +++ b/voc-datalake/lambda/shared/migration_mark.py
-@@ -44,1 +44,1 @@
+@@ -110,1 +110,1 @@
 -    return consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES) is not None and not deployment_frozen(workspaces)
 +    return not deployment_frozen(workspaces) and consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES) is not None
 ```
@@ -67,7 +67,7 @@ FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark_moved.py::t
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark_moved.py::test_no_mark_is_not_moved_and_reads_no_freeze_row
@@ -79,7 +79,7 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark_moved.py::t
 ```
 
 ```
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_mark_moved.py::t
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py::TestTheFilter::test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only
-digest: 797f2565b3a1e6bbb85338cb56d781a54d727bcda27271fdb88e3ff6ca3d80c1
+digest: ec51968ce98d6069c6043cc63f3c964d4d070306639a76b8b5bc8e642b7d9e27
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,11 +55,11 @@ _ TestTheFilter.test_a_named_whole_source_erasure_reaches_that_workspaces_own_it
 voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py:474: in test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only
     assert not retention.erase_matches({**row, 'pk': pk}, 'source', 'web', 'web', scope)
 E   AssertionError: assert not True
-E    +  where True = <function erase_matches at 0xf3c694025f30>({'sk': 'FEEDBACK#1', 'source_platform': 'web', 'pk': 'SOURCE#web'}, 'source', 'web', 'web', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +    where <function erase_matches at 0xf3c694025f30> = retention.erase_matches
+E    +  where True = <function erase_matches at 0xe25aa651a350>({'sk': 'FEEDBACK#1', 'source_platform': 'web', 'pk': 'SOURCE#web'}, 'source', 'web', 'web', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function erase_matches at 0xe25aa651a350> = retention.erase_matches
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py::TestTheFilter::test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only
-============================== 1 failed in 0.13s ===============================
+============================== 1 failed in 0.15s ===============================
 ```
 
 ## Green
@@ -109,3 +109,4 @@ voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py . [100%]
 
 7.475.00: default's own whole-source job (the worker lets no other workspace name one: ``_named_workspace``) matches its own items of the source, never the deployment's, another workspace's or another source's. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helper's patch over a91965544 (voc-eval3's 18:4x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

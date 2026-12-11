@@ -1,12 +1,12 @@
 ---
 item: 7.178.00
 test: voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py::test_a_workspace_items_unnamed_copy_is_kept_and_listed
-digest: c216e08c5dc381af83d42dca833e560b65fffe245d88313e3f13b40d774fea34
+digest: 41abee18183aeb9e8c8e572b8a2a82e829fb7a4d14a627652321e2f318422dce
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The folder filter put back, in the scratch tree:
 diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/shared/retention.py
 --- a/voc-datalake/lambda/shared/retention.py
 +++ b/voc-datalake/lambda/shared/retention.py
-@@ -564,6 +564,8 @@
+@@ -758,6 +758,8 @@
      root = raw_root(item_scope(item))
      if not key.startswith(root):
          return key
@@ -52,63 +52,41 @@ diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/share
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____________ test_a_workspace_items_unnamed_copy_is_kept_and_listed ____________
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py F    [100%]
 voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py:65: in test_a_workspace_items_unnamed_copy_is_kept_and_listed
-    assert _after(aws, other) == (True, [other])
 E   AssertionError: assert (True, []) == (True, ['ws/w.../01/r9.json'])
 E     
 E     At index 1 diff: [] != ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/tickets/2026/01/01/r9.json']
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py::test_a_workspace_items_unnamed_copy_is_kept_and_listed
-============================== 1 failed in 0.52s ===============================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `retention.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py .    [100%]
-
-============================== 1 passed in 0.48s ===============================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py .    [100%]
-
-============================== 1 passed in 0.52s ===============================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py .    [100%]
-
-============================== 1 passed in 0.54s ===============================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -122,3 +100,4 @@ voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py .    [100%]
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
 - **Judged again** by voc-eval/75 on tree 2db1fdb8 (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier record's break named a paste folder constant the carry no longer has (its first run here was red only by a NameError, and the record made from it at once was replaced by this one); the break is now the folder filter on the whole-file folders alone, red at the assertion.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.178.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

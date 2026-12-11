@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_failed_caps_save_keeps_the_claim_of_an_address_already_on
-digest: 29225ecfaa206b3c6f2baeefa47565f1b48cd4ec4dc7388f1f4e09abc7c3e7be
+digest: 8a98cbd073b7d8a2baf77c3ae58d6e8a142ff2623e7b20d59da0e67b84f49ef3
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -74,24 +74,24 @@ _______ test_a_failed_caps_save_keeps_the_claim_of_an_address_already_on _______
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py:179: in test_a_failed_caps_save_keeps_the_claim_of_an_address_already_on
     assert (_claim('acme') or {}).get('workspace_id') == WS_A
 E   AssertionError: assert None == 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-E    +  where None = <built-in method get of dict object at 0xe0aa827db000>('workspace_id')
-E    +    where <built-in method get of dict object at 0xe0aa827db000> = (None or {}).get
+E    +  where None = <built-in method get of dict object at 0xe66543094d80>('workspace_id')
+E    +    where <built-in method get of dict object at 0xe66543094d80> = (None or {}).get
 E    +      where None = _claim('acme')
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"put_email_inbox_route:2625","message":"Email inbox caps saved","timestamp":"2026-12-09 12:00:00,700+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247023032416448'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247023032416784'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247023032417120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247023032417456'>","daily_cap":50,"sender_daily_cap":5,"daily_model_calls":100,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,707+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247023032416448'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247023032417120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247023032417456'>","cpu_ms":13.0,"wall_ms":13.0,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796817600707,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247023032416448'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,718+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247023032416448'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247023032417120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247023032417456'>","cpu_ms":10.9,"wall_ms":10.9,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"put_email_inbox_route:2632","message":"Email inbox caps saved","timestamp":"2026-12-11 12:00:00,694+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253322592361776'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='253322592362112'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='253322592362448'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='253322592362784'>","daily_cap":50,"sender_daily_cap":5,"daily_model_calls":100,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,700+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253322592361776'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='253322592362448'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='253322592362784'>","cpu_ms":13.3,"wall_ms":13.3,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796990400701,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253322592361776'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,712+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253322592361776'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='253322592362448'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='253322592362784'>","cpu_ms":11.0,"wall_ms":11.0,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:settings_handler.py:2625 Email inbox caps saved
+INFO     test-voc-api:settings_handler.py:2632 Email inbox caps saved
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'settings_handler.put_email_inbox_route' method
 Traceback (most recent call last):
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2624, in put_email_inbox_route
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2631, in put_email_inbox_route
     _save_workspace_inbox(scope, body, caps, by)
     ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2648, in _save_workspace_inbox
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2655, in _save_workspace_inbox
     _configured_table().put_item(Item=item)
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
   File "<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py", line 162, in put_item
@@ -110,11 +110,15 @@ Traceback (most recent call last):
     return next_middleware(app)
     return self.current_middleware(app, self.next_middleware, **extra_kwargs)
            ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 373, in _app_clients_only
+  File "<scratch>/voc-datalake/lambda/shared/api.py", line 376, in _app_clients_only
     return next_middleware(app)
     return self.current_middleware(app, self.next_middleware, **extra_kwargs)
            ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 382, in _redact_response_overrides
+  File "<scratch>/voc-datalake/lambda/shared/api.py", line 414, in _refuse_deployment_writes_while_frozen
+    return next_middleware(app)
+    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/api.py", line 423, in _redact_response_overrides
     response = next_middleware(app)
     return self.current_middleware(app, self.next_middleware, **extra_kwargs)
            ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -126,10 +130,10 @@ Traceback (most recent call last):
     return app._to_response(next_middleware(**route_args))
                             ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2624, in put_email_inbox_route
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2631, in put_email_inbox_route
     _save_workspace_inbox(scope, body, caps, by)
     ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2648, in _save_workspace_inbox
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2655, in _save_workspace_inbox
     _configured_table().put_item(Item=item)
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
   File "<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py", line 162, in put_item
@@ -144,10 +148,10 @@ Traceback (most recent call last):
     return func(event, context)
   File "<scratch>/voc-datalake/lambda/shared/model_profile.py", line 142, in wrapper
     return func(event, context)
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2948, in lambda_handler
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 3004, in lambda_handler
     return app.resolve(event, context)
            ~~~~~~~~~~~^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 343, in resolve
+  File "<scratch>/voc-datalake/lambda/shared/api.py", line 346, in resolve
     response = super().resolve(event, context)
     response = self._build_response(self._resolve())
                                     ~~~~~~~~~~~~~^^
@@ -164,11 +168,15 @@ Traceback (most recent call last):
     return next_middleware(app)
     return self.current_middleware(app, self.next_middleware, **extra_kwargs)
            ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 373, in _app_clients_only
+  File "<scratch>/voc-datalake/lambda/shared/api.py", line 376, in _app_clients_only
     return next_middleware(app)
     return self.current_middleware(app, self.next_middleware, **extra_kwargs)
            ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 382, in _redact_response_overrides
+  File "<scratch>/voc-datalake/lambda/shared/api.py", line 414, in _refuse_deployment_writes_while_frozen
+    return next_middleware(app)
+    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/api.py", line 423, in _redact_response_overrides
     response = next_middleware(app)
     return self.current_middleware(app, self.next_middleware, **extra_kwargs)
            ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -180,10 +188,10 @@ Traceback (most recent call last):
     return app._to_response(next_middleware(**route_args))
                             ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2624, in put_email_inbox_route
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2631, in put_email_inbox_route
     _save_workspace_inbox(scope, body, caps, by)
     ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2648, in _save_workspace_inbox
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2655, in _save_workspace_inbox
     _configured_table().put_item(Item=item)
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
   File "<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py", line 162, in put_item
@@ -191,7 +199,7 @@ Traceback (most recent call last):
 RuntimeError: throttled
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_failed_caps_save_keeps_the_claim_of_an_address_already_on
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
@@ -208,7 +216,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
@@ -221,7 +229,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -234,7 +242,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
@@ -251,3 +259,4 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.319.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

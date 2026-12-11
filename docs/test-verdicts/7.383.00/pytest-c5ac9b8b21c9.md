@@ -1,12 +1,12 @@
 ---
 item: 7.383.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same
-digest: 07ca30930ff464ca56e311cf5a0a4c2841ca39f23849d88678e4bc4c2b226075
+digest: 8c03b23bc7237c88f5c77717f5244ab5bf959bbf20e8c7a7f20f00deb1074918
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,18 +28,18 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `scripts/workspaces/migrate_copy.py`, `would_write=would_write)` made `would_write=True or would_write)`. In my scratch tree at train 13's frozen sha (93eddc019, voc-mp-work's HEAD); restored and checked byte for byte.
+The design-tools dry run says the apply would write even when default already holds the same tokens.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -836,7 +836,7 @@
-         except copier.FamilyDiffers:
-             return report(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS, workspace_id=found, tokens=len(tokens))
+@@ -1273,7 +1273,7 @@
+         except _SettingsGone:
+             return report(m1.REFUSED, reason=DESIGN_TOOLS_GONE, workspace_id=found, tokens=len(tokens))
          return report(m1.READY, outcome=WOULD_COPY_DESIGN_TOOLS, workspace_id=found, tokens=len(tokens),
--                      would_write=would_write)
-+                      would_write=True or would_write)
+-                      would_write=verdict == PUT, **({'would_clear': True} if verdict == CLEAR else {}))
++                      would_write=True or verdict == PUT, **({'would_clear': True} if verdict == CLEAR else {}))  # voc-eval break
      return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
  
  
@@ -56,7 +56,7 @@ E
 E     At index 1 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same
-========================= 1 failed, 1 warning in 1.65s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-========================= 1 passed, 1 warning in 1.62s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-========================= 1 passed, 1 warning in 1.21s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ What it asserts: test a dry run says nothing would be written when default holds
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.383.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.383.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.383.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.383.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

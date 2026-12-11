@@ -1,12 +1,12 @@
 ---
 item: 7.517.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py::test_a_stop_beside_a_copy_that_goes_by_design_expires_nothing
-digest: 48feaa4f9f562bd58a18379c8d90dcffe94c32cdaefe5120255e0e62ea49ef4e
+digest: b0e52fcd357303f8071a9bc7ab9621f5e87871ec0ccd910442b743a098018545
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A memory's gone source is placed delete again, so M3 refuses it delta_not_built 
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3375,7 +3375,7 @@
+@@ -3573,7 +3573,7 @@
      # deployment's own rows of voc-memory or voc-agents with a delete: only a workspace's hard delete, on that
      # workspace's WS#{id}# keys (lib/customer-data-deletes.test.ts pins it). A delete added there one day (a memory
      # erasure, say) means placing these again: until then each such gone source stops M3.
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'delta_not_built' != 'delta_source_gone'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py::test_a_stop_beside_a_copy_that_goes_by_design_expires_nothing
-========================= 1 failed, 1 warning in 1.03s =========================
+========================= 1 failed, 1 warning in 1.05s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py .       [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py .       [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 1.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py .       [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 1.98s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py .       [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 37 as 7.517.00 (at a4ac625fb, tree bdcf3133), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.517.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.517.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.517.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.517.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

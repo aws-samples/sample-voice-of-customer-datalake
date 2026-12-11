@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_whole_delete_leaves_no_token_of_the_workspace
-digest: bd054903f82cd07ff328d85050727563fa97665cb5c527deb836c555924c0c0b
+digest: eac1fcf60d44a77d9e99daebd128725723712799a86bc450143edab090ba3f0e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -61,18 +61,18 @@ E
 E     At index 1 diff: True != False
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"WARNING","location":"<module>:331","message":"IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time","timestamp":"2026-12-09 12:00:00,297+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+{"level":"WARNING","location":"<module>:331","message":"IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time","timestamp":"2026-12-11 12:00:00,291+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
 ------------------------------ Captured log setup ------------------------------
 WARNING  test-voc:handler.py:331 IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_release_tokens:1337","message":"Workspace delete skipped an index row not shaped like a token","timestamp":"2026-12-09 12:00:02,006+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"_complete:457","message":"Workspace deleted","timestamp":"2026-12-09 12:00:02,647+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","counts":{"credentials":2,"tombstones_written":18,"feedback":14,"counters":59,"source_runs":2,"failures":1,"circuits":1,"logs":2,"scraper_runs":2,"plugin_configs":2,"feedback_forms":2,"import_runs":2,"erasure_jobs":2,"web_review_methods":1,"watermarks":2,"memory_events":8,"memory":6,"export_uploads_aborted":1,"exports":1,"uploads_aborted":1,"objects":9,"import_uploads_aborted":1,"import_objects":5,"projects":5,"project_claims_released":1,"project_ids":1,"participant_tokens_not_released":2,"participant_tokens_released":2,"participant_token_rows_malformed":1,"participant_tokens":5,"participants":28,"engineering_not_its_scope":1,"conversations":12,"control_rows":9,"work_partition":180}}
+{"level":"WARNING","location":"_release_tokens:1697","message":"Workspace delete skipped an index row not shaped like a token","timestamp":"2026-12-11 12:00:02,063+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"_complete:500","message":"Workspace deleted","timestamp":"2026-12-11 12:00:02,723+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","counts":{"credentials":2,"tombstones_written":18,"feedback":14,"counters":59,"source_runs":2,"failures":1,"circuits":1,"logs":2,"scraper_runs":2,"plugin_configs":2,"feedback_forms":2,"import_runs":2,"erasure_jobs":2,"web_review_methods":1,"watermarks":2,"memory_events":8,"memory":6,"export_uploads_aborted":1,"exports":1,"uploads_aborted":1,"objects":9,"import_uploads_aborted":1,"import_objects":5,"projects":5,"project_claims_released":1,"project_ids":1,"participant_tokens_not_released":2,"participant_tokens_released":2,"participant_token_rows_malformed":1,"participant_tokens":5,"participants":28,"engineering_not_its_scope":1,"engineering_agents_not_its_scope":1,"conversations":12,"control_rows":9,"work_partition":180}}
 ------------------------------ Captured log call -------------------------------
-WARNING  test-voc:sweeps.py:1337 Workspace delete skipped an index row not shaped like a token
-INFO     test-voc:handler.py:457 Workspace deleted
+WARNING  test-voc:sweeps.py:1697 Workspace delete skipped an index row not shaped like a token
+INFO     test-voc:handler.py:500 Workspace deleted
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_whole_delete_leaves_no_token_of_the_workspace
-============================== 1 failed in 2.76s ===============================
+============================== 1 failed in 2.83s ===============================
 ```
 
 ## Green
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
 
-============================== 1 passed in 2.62s ===============================
+============================== 1 passed in 2.81s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
 
-============================== 1 passed in 2.62s ===============================
+============================== 1 passed in 2.78s ===============================
 ```
 
 ```
@@ -115,7 +115,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
 
-============================== 1 passed in 2.63s ===============================
+============================== 1 passed in 2.86s ===============================
 ```
 
 ## Reasons
@@ -128,3 +128,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.397.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_replayed_workspace_build_writes_nothing_twice
-digest: 9709d1831d6379b8245ded854e46e0ac88a00c7b47f310a6c32e6294d87912e2
+digest: 60b0da91d1d8540407e1308e4ddb44f850f5cdc559041d79f7b20b619ddd7620
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: b57e61415
-tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.
 E   AssertionError: Expected 'mock' to not have been called. Called 1 times.
 E   Calls: [call(prompt='Build a clickable HTML prototype for the product/feature below. Output ONE complete HTML document only — no prose, no code fences.\n\nPROJECT: Shop in A\n\n\nPRD:\nA PRD words\n\nRequirements:\n- Single self-contained HTML file (inline CSS + vanilla JS), offline-first, no external resources.\n- 3-6 clickable screens toggled by inline JS, with a navigation bar.\n- Realistic
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_replayed_workspace_build_writes_nothing_twice
-========================= 1 failed, 1 warning in 0.80s =========================
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
@@ -64,19 +64,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -85,3 +85,4 @@ voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.
 
 A second delivery of the same job finds A's version and writes nothing more: no second model call, the one lookup row and the one form as they were. Real path: the route or the job as deployed, over moto and the suite's fixtures; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures (another scope's rows and objects under the same ids), never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Plumbing behind its switch (off in every deployment): every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here (voc-eval3's lines in voc-lead.md).
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.397.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.397.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

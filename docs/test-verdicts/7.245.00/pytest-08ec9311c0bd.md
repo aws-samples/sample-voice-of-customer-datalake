@@ -1,12 +1,12 @@
 ---
 item: 7.245.00
 test: voc-datalake/lambda/api/test/test_app_configs.py::TestTheSourcePlatformAnswer::test_a_web_target_rename_answers_its_kept_source[stored1]
-digest: 5331a25b5086285e10822bdd7e962fb5d397a1cc9c13605388fe65e513c18c15
+digest: f4e93681cc04f66fae22f8ef3bf57b5ae2bd70a2372a27dcccf637c5815c3583
 verdict: ACCEPT
-evaluator: voc-eval/156
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 5e5041841
-tree: 63a6030d542aa472548ddee1f062d7fd1d9c4848
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The save answers no source its reviews are stored under (None).
 diff --git a/voc-datalake/lambda/api/integrations_handler.py b/voc-datalake/lambda/api/integrations_handler.py
 --- a/voc-datalake/lambda/api/integrations_handler.py
 +++ b/voc-datalake/lambda/api/integrations_handler.py
-@@ -911,7 +911,7 @@
+@@ -912,7 +912,7 @@
          raise ServiceError('Failed to save app configuration') from e
      else:
          # `source_platform`: the source its reviews are stored under, a plan step's output (shared/source_platforms.py).
@@ -50,37 +50,29 @@ diff --git a/voc-datalake/lambda/api/integrations_handler.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_app_configs.py F                       [100%]
-voc-datalake/lambda/api/test/test_app_configs.py:344: in test_a_web_target_rename_answers_its_kept_source
 E   AssertionError: assert None == 'web_trustpilot_example_air'
-FAILED voc-datalake/lambda/api/test/test_app_configs.py::TestTheSourcePlatformAnswer::test_a_web_target_rename_answers_its_kept_source[stored1]
-========================= 1 failed, 1 warning in 0.65s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_app_configs.py::TestTheSourcePlatformAnswer::test_a_web_target_rename_answers_its_kept_source[stored1]
+============================== 1 failed in 0.65s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `integrations_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_app_configs.py .                       [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_app_configs.py .                       [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_app_configs.py::TestTheSourcePlatformAnswer::test_a_web_target_rename_answers_its_kept_source[stored1]
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_app_configs.py .                       [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+============================== 1 passed in 0.57s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.52s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +83,5 @@ voc-datalake/lambda/api/test/test_app_configs.py .                       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/156 on voc-lead's carry of voc-mp-e's 93406b2af as 7.245.00 (tree 63a6030d, at 5e5041841), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.245.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

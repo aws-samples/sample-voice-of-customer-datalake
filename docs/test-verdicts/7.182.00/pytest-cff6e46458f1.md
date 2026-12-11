@@ -1,12 +1,12 @@
 ---
 item: 7.182.00
 test: voc-datalake/lambda/shared/test/test_person_names.py::test_a_name_is_kept_for_the_ttl_then_read_again
-digest: 2fbe1e7366b2bfc23c4c64837af704170384dec86bea98fe59f59c8818d59bed
+digest: 4f5ea8970627527e18ba198ee3ab8ab40faf7a862bfe41507b8fcab97b5e2524
 verdict: ACCEPT
-evaluator: voc-eval/88
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: b8936e74e
-tree: 3b498d625de0966832d287b5994e771823a060f4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,41 +50,34 @@ diff --git a/voc-datalake/lambda/shared/person_names.py b/voc-datalake/lambda/sh
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_person_names.py F                   [100%]
-voc-datalake/lambda/shared/test/test_person_names.py:75: in test_a_name_is_kept_for_the_ttl_then_read_again
+_______________ test_a_name_is_kept_for_the_ttl_then_read_again ________________
+<scratch>/voc-datalake/lambda/shared/test/test_person_names.py:75: in test_a_name_is_kept_for_the_ttl_then_read_again
+    assert names.names([SUB_A]) == {}
 E   AssertionError: assert {'11111111-11...'Ada Example'} == {}
 E     
 E     Left contains 1 more item:
 E     {'11111111-1111-4111-8111-111111111111': 'Ada Example'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_person_names.py::test_a_name_is_kept_for_the_ttl_then_read_again
-========================= 1 failed, 1 warning in 0.32s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_person_names.py::test_a_name_is_kept_for_the_ttl_then_read_again
+============================== 1 failed in 0.64s ===============================
 ```
 
 ## Green
 
-After `person_names.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_person_names.py .                   [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_person_names.py .                   [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_person_names.py::test_a_name_is_kept_for_the_ttl_then_read_again
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_person_names.py .                   [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+============================== 1 passed in 0.58s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.66s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/shared/test/test_person_names.py .                   [100%]
 - **Stable.** Green 3/3 after the restore; an injected clock, no sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded** by voc-eval/88 at voc-lead's carry of 7.158.00 as 7.182.00 (tree 3b498d62, at b8936e74e): the gate now takes a break in a staged file (7.162.01), so this draft (refused at c0f32e83c, where person_names.py did not exist) is recorded; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.182.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

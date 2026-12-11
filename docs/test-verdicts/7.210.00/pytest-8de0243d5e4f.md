@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_the_marks_survive_pack_json_and_an_unmarked_pack_json_is_unchanged
-digest: daff918012b6bba3a2ff52bb865c01443d4259f2b28255a954b2be7fbdbdebb4
+digest: 63fe3eadfd50ebe4349b0e71718277d8f5bdc763c36709f59c2ef6f1a376cd1f
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,12 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-pack.json never holds `kept`.
+pack.json never holds `kept`. (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -271,8 +271,6 @@
+@@ -723,7 +723,5 @@
              'packages': [{'path': p.path, 'name': p.name, 'kinds': list(p.kinds), 'workspace': p.workspace,
                            'owners': list(p.owners)} for p in pack.packages],
              # (7.210.00) what the refresh kept and dropped, only when there is any: an unmarked pack's bytes as before
@@ -44,46 +43,38 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 -               if pack.kept else {}),
              **({'dropped': [{'kind': n.kind, 'claim': _note_json(n)} for n in pack.dropped],
                  'dropped_since': pack.dropped_since} if pack.dropped else {}),
-             **({'stale': list(pack.stale)} if pack.stale else {})}
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py F    [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py:123: in test_the_marks_survive_pack_json_and_an_unmarked_pack_json_is_unchanged
+___ test_the_marks_survive_pack_json_and_an_unmarked_pack_json_is_unchanged ____
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py:123: in test_the_marks_survive_pack_json_and_an_unmarked_pack_json_is_unchanged
+    assert (again.kept, again.dropped, again.dropped_since, again.stale) == (
 E   AssertionError: assert ({}, (Note(ki....test.ts:1',)) == ({'test-strat....test.ts:1',))
 E     
 E     At index 0 diff: {} != {'test-strategy': Origin(version=1, built_from='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_the_marks_survive_pack_json_and_an_unmarked_pack_json_is_unchanged
-========================= 1 failed, 1 warning in 0.34s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_the_marks_survive_pack_json_and_an_unmarked_pack_json_is_unchanged
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_the_marks_survive_pack_json_and_an_unmarked_pack_json_is_unchanged
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.33s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.33s ===============================
+```
 
 ## Reasons
 
@@ -93,4 +84,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
 - **Fails on the break.** With `kept` not written, it is lost (line 123).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

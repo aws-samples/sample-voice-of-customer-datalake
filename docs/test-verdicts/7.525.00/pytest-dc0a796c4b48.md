@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening.py::test_every_page_renews_the_runs_hold
-digest: de7682828aec727e19dc4da631abd47bb1f457461074f198284de7fa685f01d9
+digest: d2f6ba1fcb2209de7259a60a44e748aa18b40327452865d9cf5fe1782712f00f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b00a9ee68
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -51,12 +51,12 @@ _____________________ test_every_page_renews_the_runs_hold _____________________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py:261: in test_every_page_renews_the_runs_hold
     assert steps.log.count(f'renew:{HOLDER}') == len(ROUTE_FUNCTIONS) + 2
 E   AssertionError: assert 0 == (6 + 2)
-E    +  where 0 = <built-in method count of list object at 0xee6a07872880>('renew:migration-m3-run777')
-E    +    where <built-in method count of list object at 0xee6a07872880> = ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...].count
-E    +      where ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...] = <shared.test.test_migrate_opening.Steps object at 0xee6a04a90830>.log
+E    +  where 0 = <built-in method count of list object at 0xf317670109c0>('renew:migration-m3-run777')
+E    +    where <built-in method count of list object at 0xf317670109c0> = ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...].count
+E    +      where ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...] = <shared.test.test_migrate_opening.Steps object at 0xf3176375da90>.log
 E    +  and   6 = len({'tokens': 'route_tokens', 'voice-sessions': 'route_voice_sessions', 'deleted-projects': 'route_deleted_projects', 'forms': 'route_forms', ...})
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_every_page_renews_the_runs_hold
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_every_page_renews_the_runs_hold
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_e
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

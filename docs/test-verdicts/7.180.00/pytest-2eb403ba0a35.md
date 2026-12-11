@@ -1,12 +1,12 @@
 ---
 item: 7.180.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
-digest: 3dcff85080bfdcc56f11268fa318a4feaebd263e2e16e1942969e9ab19d54766
+digest: 8a9a8e6b9b6393c3aa2fb9566fd01363288a2bd8c95c0dfedf40a60c6093b958
 verdict: ACCEPT
-evaluator: voc-eval/79
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 265072766
-tree: 7606f785fc841c4369e7e34c52facc6b9b0eccb7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ A failed read counts as "already waiting", so the approval hook is skipped, in t
 diff --git a/voc-datalake/lambda/engineering/runtime/runs.py b/voc-datalake/lambda/engineering/runtime/runs.py
 --- a/voc-datalake/lambda/engineering/runtime/runs.py
 +++ b/voc-datalake/lambda/engineering/runtime/runs.py
-@@ -943,7 +943,7 @@
+@@ -942,7 +942,7 @@
          except (ClientError, BotoCoreError):
              logger.exception('engineering runtime: the run could not be read before its decision point',
                               extra={'run_id': run_id, 'decision_point': reason})
@@ -54,40 +54,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/runs.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py:37: in test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
+_ test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once _
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py:37: in test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
+    assert ((run.status, run.waiting_at), reached) == (('needs_human', 'flow:approval'), [RUN])
 E   AssertionError: assert (('needs_huma...pproval'), []) == (('needs_huma...8K4M6P9T0AB'])
 E     
 E     At index 1 diff: [] != ['01JD3R4NZXQ7Y2W8K4M6P9T0AB']
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
-========================= 1 failed, 1 warning in 0.38s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
+============================== 1 failed in 0.39s ===============================
 ```
 
 ## Green
 
-After `runs.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py . [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py . [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py . [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+============================== 1 passed in 0.36s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -100,4 +93,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_f
 - **not_tautology**: the expected status, point and run id are literals.
 - **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
-- **Judged again** by voc-eval/79 on tree 7606f785 (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.180.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

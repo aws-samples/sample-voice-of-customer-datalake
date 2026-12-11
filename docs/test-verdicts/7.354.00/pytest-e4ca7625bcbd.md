@@ -1,12 +1,12 @@
 ---
 item: 7.354.00
 test: voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-digest: c2d7454be1509f451047696e3ecb7fad6109b8aca89b4786c005dc71867e1506
+digest: 6d050b0d040057fe0db06cad9202db5b40702a3f0355c02262dfb0b76767de4a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,13 +59,13 @@ E
 E     - Team member
 E     + rae@partner.example
 ----------------------------- Captured stdout call -----------------------------
-{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,343+0000","service":"test-voc","mode":"erase","error_type":"OutOfScopeError","workspace_id":"DEPLOYMENT"}
-{"_aws": {"Timestamp": 1796817600343, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "OutOfScopeError", "RetentionRunFailed": 1}
+{"level":"ERROR","location":"_run:1560","message":"Retention run failed","timestamp":"2026-12-11 12:00:00,398+0000","service":"test-voc","mode":"erase","error_type":"OutOfScopeError","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796990400398, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "OutOfScopeError", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
-ERROR    test-voc:handler.py:1514 Retention run failed
+ERROR    test-voc:handler.py:1560 Retention run failed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ What it asserts: Since 3h-S7 a version made in a workspace stores its own scoped
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

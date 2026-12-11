@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_a_deployment_radar_reviews_copy_goes_with_it
-digest: e90a2e6bd2e621f0b2c575a3d6586d9e2bc1191379072cc538d90855f36ea3c4
+digest: cfacd992dc094723c0fb923d21eaa073c352a6e3322ffcd341976bfee50996e5
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A deployment Radar review's delete leaves its copy in the migrating default.
 diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
 --- a/voc-datalake/lambda/jobs/retention/copies.py
 +++ b/voc-datalake/lambda/jobs/retention/copies.py
-@@ -154,7 +154,7 @@
+@@ -156,7 +156,7 @@
          self._whole_upload(item)
          self._import_originals(item)
          if store == STORE_RADAR:
@@ -49,68 +49,42 @@ diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-______________ test_a_deployment_radar_reviews_copy_goes_with_it _______________
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py F [100%]
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:467: in test_a_deployment_radar_reviews_copy_goes_with_it
-    assert {raw, copy} & _keys(aws) == set()
-E   AssertionError: assert {'ws/ws_01M9D...9abcdef.json'} == set()
+E   AssertionError: assert {'ws/ws_01M9J...9abcdef.json'} == set()
 E     
 E     Extra items in the left set:
-E     'ws/ws_01M9DASFQXRZP9Y0H33NVBYB7S/raw/web/2026/01/01/r1/0123456789abcdef.json'
+E     'ws/ws_01M9JFJXVPK6HTA1R8QN3ZAB62/raw/web/2026/01/01/r1/0123456789abcdef.json'
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,297+0000","service":"test-voc","workspace_id":"ws_01M9DASFQXRZP9Y0H33NVBYB7S"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_a_deployment_radar_reviews_copy_goes_with_it
-============================== 1 failed in 0.48s ===============================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `copies.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
-============================== 1 passed in 0.45s ===============================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
-============================== 1 passed in 0.43s ===============================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -123,3 +97,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.386.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.386.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

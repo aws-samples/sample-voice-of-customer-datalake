@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_delete_leaves_no_tombstone
-digest: 12b40d29140ff3ca15bf18a5e0d1e5a792bf230ae9cf1907af8b88945ddf7da0
+digest: 112597c6aebabdb575d68ee61bbaa6421cfd6d790aeac58778a27d90e2b6c712
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 90e5b3a68
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ A refused delete keeps its pending tombstone.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4075,7 +4075,7 @@
+@@ -4078,7 +4078,7 @@
          store.put_tombstone(tombstone)
      if not store.delete_copy(table, copy) and store.read_copy(table, copy) is not None:
          if tombstone is not None:
@@ -63,10 +63,10 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:833: in test_a_refused_delete_leaves_no_tombstone
-E   AssertionError: assert not {'MIGRATION#tombstone#conversations#8958ae5dffc586bf6b2bb2803eca5831619012f01b7968600424f23a882f0edf': {'pk': 'WS#ws_0...6bf6b2bb2803eca5831619012f01b7968600424f23a882f0edf', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}}
-E    +  where {'MIGRATION#tombstone#conversations#8958ae5dffc586bf6b2bb2803eca5831619012f01b7968600424f23a882f0edf': {'pk': 'WS#ws_0...6bf6b2bb2803eca5831619012f01b7968600424f23a882f0edf', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}} = _tombstones_of(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfbae9cdec250>, meta=<function store_fo...r'), 'v
+E   AssertionError: assert not {'MIGRATION#tombstone#conversations#774cf9d2b0e795ee3bc5fe74cf1053ec57159a405eed979f3c3b7c943ee05dc1': {'pk': 'WS#ws_0...5ee3bc5fe74cf1053ec57159a405eed979f3c3b7c943ee05dc1', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}}
+E    +  where {'MIGRATION#tombstone#conversations#774cf9d2b0e795ee3bc5fe74cf1053ec57159a405eed979f3c3b7c943ee05dc1': {'pk': 'WS#ws_0...5ee3bc5fe74cf1053ec57159a405eed979f3c3b7c943ee05dc1', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}} = _tombstones_of(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf782dc305220>, meta=<function store_fo...r'), 'v
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_delete_leaves_no_tombstone
-========================= 1 failed, 1 warning in 1.25s =========================
+========================= 1 failed, 1 warning in 1.33s =========================
 ```
 
 ## Green
@@ -82,13 +82,13 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.40s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,10 +101,12 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.467.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer applies to the code as it is now (break text found 0 times). The Break is that rule broken the same way at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.467.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.467.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.467.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

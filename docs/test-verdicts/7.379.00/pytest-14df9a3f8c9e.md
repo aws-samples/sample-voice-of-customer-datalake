@@ -1,12 +1,12 @@
 ---
 item: 7.379.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
-digest: fe9ebf0e8c369412659a0287c4ed7f99da5592b583ecc800bcfb26324fb90350
+digest: 5c1943a57712469794986fe2521429ac7295d49d1af03021d8d3a9d3ab473040
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 43c817834b63e3e23f62b0427c0bca5eabbff28a
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -66,7 +66,7 @@ E     {'skipped': 'deployment_frozen'}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.30s ===============================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
@@ -96,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.27s ===============================
 ```
 
 ```
@@ -109,7 +109,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ## Reasons
@@ -124,3 +124,4 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.379.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.379.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.231.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_the_b_checks_test_layout_pair_reads_as_differing
-digest: b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689
+digest: ddf5386e8c564c5a27227d6f1715de5fa8e20236faff3528685ce54b58d8cfa9
 verdict: ACCEPT
-evaluator: voc-eval/196
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: b36240827
-tree: dc2b962b389189bf2274e2e880c05d000d70f5fc
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -71,19 +71,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.18s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.18s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.18s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/139 on voc-lead's carry of voc-mp-b's 063c331a9 as 7.231.00 (tree 838dd3a1, at 6e1a0216b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/196 on voc-lead's carry of voc-mp-b's beedc08dc as 7.277.00 (tree dc2b962b, at b36240827): its file changed (the differs heading's literal follows the reducer's new wording), which moved its digest. The Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.231.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

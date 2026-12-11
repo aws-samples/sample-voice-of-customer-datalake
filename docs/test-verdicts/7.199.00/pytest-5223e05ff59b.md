@@ -1,12 +1,12 @@
 ---
 item: 7.199.00
 test: voc-datalake/lambda/api/test/test_project_delete_audit_row.py::test_a_finished_delete_without_its_row_gets_exactly_one_from_the_retry
-digest: a6c191fabda7a6eb0d93ec06e2e2fbd2bcb9304cdbf6a1624cd9975172d28932
+digest: dbf6506a66532b484065f19a7ab74b269bb236a8250dbcf30e7028fa8e470b8a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -64,7 +64,7 @@ E     {'recorded': True}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_audit_row.py::test_a_finished_delete_without_its_row_gets_exactly_one_from_the_retry
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 - **Judged again** (voc-eval/62, tree 5782bd2e: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/projects.py) red at line 55, green 3/3 (0.88, 0.90, 0.87 s).
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

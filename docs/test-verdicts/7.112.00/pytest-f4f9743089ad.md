@@ -1,12 +1,12 @@
 ---
 item: 7.112.00
 test: voc-datalake/lambda/shared/test/test_product_extract_fallback.py::TestTheSchemasRefusal::test_a_validation_error_that_only_names_a_format_or_a_tool_schema_is_not_asked_again[reformat-your-input]
-digest: 67ff59b73d03c179e93af8a3cac2a9b1480f42ea2519cd842eb64cfbf7b4b6c6
+digest: 8f1dfc2da4072ba731329d74d6c70697628665aeb63bc477fad61e3252c8a29c
 verdict: ACCEPT
-evaluator: voc-eval/6
+evaluator: voc-eval2/1
 author: voc-p7109-02/author
-sha: ecce2e15e525cb9a9979b95196802600d775a0a2
-tree: a3bbc5b2335459ff601460b268423f6663e88b18
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,42 +55,30 @@ diff --git a/voc-datalake/lambda/shared/product_extract_model.py b/voc-datalake/
 
 ## Red
 
-The refusal is taken for the schema's, the request is asked again without it (the log's "output_config.format
-refused; the extract asks for its JSON in the prompt", then a second call that answers), and nothing is raised:
-
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py F       [100%]
-_ TestTheSchemasRefusal.test_a_validation_error_that_only_names_a_format_or_a_tool_schema_is_not_asked_again[reformat-your-input] _
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py:76: in test_a_validation_error_that_only_names_a_format_or_a_tool_schema_is_not_asked_again
 E   Failed: DID NOT RAISE ClientError
-FAILED voc-datalake/lambda/shared/test/test_product_extract_fallback.py::TestTheSchemasRefusal::test_a_validation_error_that_only_names_a_format_or_a_tool_schema_is_not_asked_again[reformat-your-input]
-========================= 1 failed, 1 warning in 0.51s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_product_extract_fallback.py::TestTheSchemasRefusal::test_a_validation_error_that_only_names_a_format_or_a_tool_schema_is_not_asked_again[reformat-your-input]
+============================== 1 failed in 0.65s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `product_extract_model.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py .       [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py .       [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_product_extract_fallback.py::TestTheSchemasRefusal::test_a_validation_error_that_only_names_a_format_or_a_tool_schema_is_not_asked_again[reformat-your-input]
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py .       [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+============================== 1 passed in 0.62s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.61s ===============================
+```
 
 ## Reasons
 
@@ -104,3 +92,5 @@ voc-datalake/lambda/shared/test/test_product_extract_fallback.py .       [100%]
 - **Fails on the break.** With `format` matched again it fails at line 76: the second, schema-less request answers.
 - **Stable.** Green 3/3 after the restore; the clock is injected (`clock=lambda: 0.0`), no sleep.
 - **Runs in the gate.** `brief` resolved the parametrized node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.112.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

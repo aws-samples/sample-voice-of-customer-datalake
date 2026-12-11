@@ -1,12 +1,12 @@
 ---
 item: 7.206.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest
-digest: 0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44
+digest: 2825697ed9165c4262ba18c593d28d1bebf5343b3451f0c27be118bb1a099af0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 46e47f43a
-tree: e6d8c6705ce21374583c3e625533f5f197c72433
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -32,61 +32,47 @@ tree was not edited.
 
 ## Break
 
-Only a takeover stops the run; a renewal that fails for another reason (the store throttling it) escapes. In the scratch tree:
+Only a takeover stops the run; a renewal that fails for another reason (the store throttling it) escapes. (Refitted at train 47's (A), 688a5a0a4: A lock renewal that the store refuses (throttled) is swallowed and the apply goes on past a lock it could not renew; only a takeover stops the run.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/retention/redrive_csv_links.py
 +++ b/voc-datalake/scripts/retention/redrive_csv_links.py
-@@ -388,3 +388,3 @@
-                     renew_lock(aggregates, run_id, at)
+@@ -389,1 +389,3 @@
 -                except (RedriveLocked, ClientError, BotoCoreError) as lost:
++                except (ClientError, BotoCoreError):
++                    pass
 +                except RedriveLocked as lost:
-                     report.lock_lost = True
 ```
 
 ## Red
 
 ```
 ______ test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest ______
-<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:443: in test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest
-    report = _run(script, world, apply=True, operator='admin-1', hold=900, clock=lambda: seconds[0],
-<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:93: in _run
-    return script.run(sqs=world.sqs, url=world.url, feedback_table=world.feedback, workspaces_table=world.workspaces,
-<scratch>/voc-datalake/scripts/retention/redrive_csv_links.py:388: in run
-    renew_lock(aggregates, run_id, at)
-<home>/<python>/lib/python3.15/unittest/mock.py:1176: in __call__
-    return self._mock_call(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<home>/<python>/lib/python3.15/unittest/mock.py:1180: in _mock_call
-    return self._execute_mock_call(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<home>/<python>/lib/python3.15/unittest/mock.py:1241: in _execute_mock_call
-    raise effect
-E   botocore.exceptions.ClientError: An error occurred (ThrottlingException) when calling the UpdateItem operation: slow down
-
-During handling of the above exception, another exception occurred:
-<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:446: in test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest
-    pytest.fail('a failed lock renewal ended the run with no report (the batches done unreported)')
-E   Failed: a failed lock renewal ended the run with no report (the batches done unreported)
+<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:447: in test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest
+    assert (report.deleted, report.lock_lost, _visible(world)) == (1, True, 2)
+E   assert (3, False, 0) == (1, True, 2)
+E     
+E     At index 0 diff: 3 != 1
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest
-============================== 1 failed in 1.71s ===============================
+============================== 1 failed in 1.67s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest
-============================== 1 passed in 1.64s ===============================
-```
-
-```
-============================== 1 passed in 1.64s ===============================
-```
-
-```
 ============================== 1 passed in 1.63s ===============================
+```
+
+```
+============================== 1 passed in 1.64s ===============================
+```
+
+```
+============================== 1 passed in 1.66s ===============================
 ```
 
 ## Reasons
@@ -100,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.p
   tables, not values the script computed.
 - **stable_3x**: three green runs, each alone. The clock is injected (no sleep, no wall-clock limit).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

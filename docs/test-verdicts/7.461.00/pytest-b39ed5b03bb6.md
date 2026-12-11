@@ -1,12 +1,12 @@
 ---
 item: 7.461.00
 test: voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_under_the_freeze_a_deployment_erasure_still_runs
-digest: d09909e1f6a7d3a53edbc47cf1c24dc32a241075108e1635a235eec09a64621c
+digest: 44bd9300b49759950e992924f1dd760cc3e72e54df490c5d55d067372b03c503
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -64,15 +64,15 @@ E
 E     At index 0 diff: 'failed' != 'completed'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,244+0000","service":"test-voc","workspace_id":"ws_01M9DASFQCSHSTNX1RSN7W5GJN"}
-{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,314+0000","service":"test-voc","mode":"erase","error_type":"DeploymentMoved","workspace_id":"DEPLOYMENT"}
-{"_aws": {"Timestamp": 1796817600314, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "DeploymentMoved", "RetentionRunFailed": 1}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,257+0000","service":"test-voc","workspace_id":"ws_01M9JFJXQNW5H7KCN5ZXSNEH0W"}
+{"level":"ERROR","location":"_run:1560","message":"Retention run failed","timestamp":"2026-12-11 12:00:00,335+0000","service":"test-voc","mode":"erase","error_type":"DeploymentMoved","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796990400335, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "DeploymentMoved", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-ERROR    test-voc:handler.py:1514 Retention run failed
+ERROR    test-voc:handler.py:1560 Retention run failed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_under_the_freeze_a_deployment_erasure_still_runs
-============================== 1 failed in 0.42s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -115,7 +115,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
@@ -131,3 +131,4 @@ voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_shared_until_switched.py::test_each_engagement_write_is_refused_from_a_workspace_other_than_default[new-person-switch-on]
-digest: 1289295fe7da5b6dea601c4f5b5d8fb91552665db3c548c13f5d91790b52c00e
+digest: b69e94bf73de4e485dd1462b74c3cc3c98e0952a6d36afd228085180163e07f5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The projects' switch alone ends every shared store's refusal (people, a Promote,
 diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -137,7 +137,7 @@
+@@ -150,7 +150,7 @@
      the switch on default is refused too, its projects being its own; once those stores are split nothing is refused
      or resolved here. The workspace is resolved as the request names it (the one 404 for one it may
      not enter); a workspace that took the slug ``default`` before it was reserved reads as default."""
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 201 != 400
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_shared_until_switched.py::test_each_engagement_write_is_refused_from_a_workspace_other_than_default[new-person-switch-on]
-========================= 1 failed, 1 warning in 0.73s =========================
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_request_scope.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 1.16s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.294.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.294.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

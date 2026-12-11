@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py::test_a_replayed_merge_answers_its_scopes_committed_document
-digest: 240066312d9923d9b5629f5467a1b6cd018937b0ca9bc46b6ab99ea49357806b
+digest: d8a061f22019238d8dcb1422a6818486cc9ec9e4f7adff38ed1bbe41fdde699f
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py:114: i
 E   AssertionError: assert None == WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 E    +  where WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 FAILED voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py::test_a_replayed_merge_answers_its_scopes_committed_document
-========================= 1 failed, 1 warning in 0.32s =========================
+========================= 1 failed, 1 warning in 0.34s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/jobs/document_merger/test/test_merge_job_workspace.py . [100
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.227.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

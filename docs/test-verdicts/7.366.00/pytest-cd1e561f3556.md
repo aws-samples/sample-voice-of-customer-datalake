@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_the_copied_key_is_the_one_a_workspaces_ingestor_reads
-digest: 0527c2cd65d56b8f9c085aa997e7f521709f5833270d27cc6a3637be1953b53e
+digest: 5097ba3d14401cdfaaf943768212248f4ab01d4eb8039f51f4b222267c277529
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ A watermark's `source` is no longer rewritten under default's prefix.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -79,7 +79,7 @@
+@@ -80,7 +80,7 @@
      'voc-conversations': ('pk',),
      # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
      # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
@@ -69,13 +69,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:102: in test_the_copied_key_is_the_one_a_workspaces_ingestor_reads
-E   AssertionError: assert 'WS#ws_01M9ARCS5HV8RCFCJDHTMMHSGY#webscraper#example-site' in {}
-E    +  where 'WS#ws_01M9ARCS5HV8RCFCJDHTMMHSGY#webscraper#example-site' = watermark_key(WorkspaceScope(ws='ws_01M9ARCS5HV8RCFCJDHTMMHSGY'), 'webscraper', 'example-site')
-E    +    where WorkspaceScope(ws='ws_01M9ARCS5HV8RCFCJDHTMMHSGY') = WorkspaceScope('ws_01M9ARCS5HV8RCFCJDHTMMHSGY')
-E    +      where 'ws_01M9ARCS5HV8RCFCJDHTMMHSGY' = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe88613f064b0>, meta=<function store_fo...'), tables={'voc-watermarks': dynamodb.Table(name='voc-watermarks')}, watermarks=dynamodb.Table(name='voc-watermarks')).ws
-E    +  and   {} = _copied(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe88613f064b0>, meta=<function store_fo...'), tables={'voc-watermarks': dynamodb.Table(name='voc-watermarks')}, watermarks=dynamodb.Table(name='voc-watermarks')))
+E   AssertionError: assert 'WS#ws_01M9JFJY5SXTF6HTG22XQ4Q7CT#webscraper#example-site' in {}
+E    +  where 'WS#ws_01M9JFJY5SXTF6HTG22XQ4Q7CT#webscraper#example-site' = watermark_key(WorkspaceScope(ws='ws_01M9JFJY5SXTF6HTG22XQ4Q7CT'), 'webscraper', 'example-site')
+E    +    where WorkspaceScope(ws='ws_01M9JFJY5SXTF6HTG22XQ4Q7CT') = WorkspaceScope('ws_01M9JFJY5SXTF6HTG22XQ4Q7CT')
+E    +      where 'ws_01M9JFJY5SXTF6HTG22XQ4Q7CT' = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf88d69d1c930>, meta=<function store_fo...'), tables={'voc-watermarks': dynamodb.Table(name='voc-watermarks')}, watermarks=dynamodb.Table(name='voc-watermarks')).ws
+E    +  and   {} = _copied(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf88d69d1c930>, meta=<function store_fo...'), tables={'voc-watermarks': dynamodb.Table(name='voc-watermarks')}, watermarks=dynamodb.Table(name='voc-watermarks')))
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_the_copied_key_is_the_one_a_workspaces_ingestor_reads
-========================= 1 failed, 1 warning in 0.98s =========================
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
@@ -85,19 +85,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 1.08s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -114,3 +114,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

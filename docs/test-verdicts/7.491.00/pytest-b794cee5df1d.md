@@ -1,12 +1,12 @@
 ---
 item: 7.491.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_contact_only_support_and_request_lose_the_contact_and_keep_their_ids
-digest: 27fa2461faacf5ea44a4dab8753e0aeb07691aaba8840042880f306fe34c2927
+digest: 467bd3138e305c94d820c8ed18ef40ac03d771be1ba69b173566f344be61f4ef
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 3fe4e1720de8947fbb9c07bf874800616e50cb44
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/boards.py b/voc-datalake/lambda/jobs/retention/boards.py
-index f1974b34c..4949198c0 100644
 --- a/voc-datalake/lambda/jobs/retention/boards.py
 +++ b/voc-datalake/lambda/jobs/retention/boards.py
-@@ -265,7 +265,7 @@ def _place(row: Mapping[str, Any]) -> dict[str, str]:
+@@ -265,7 +265,7 @@
      +1's is keyed by its place, ``tombstone``), and a ``WS#`` key naming no workspace fails here (shared/retention.py
      ``item_scope``)."""
      scope = retention.item_scope(row)
@@ -50,12 +49,10 @@ index f1974b34c..4949198c0 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_workspaces_contact_only_support_and_request_lose_the_contact_and_keep_their_ids _
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py F [100%]
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py:288: in test_a_workspaces_contact_only_support_and_request_lose_the_contact_and_keep_their_ids
-    assert {row.get('workspace_id') for row in stones} == {WS}
 E   AssertionError: assert {None} == {'ws_01JC3Q8Z...X2Y4A5B6C7D8'}
 E     
 E     Extra items in the left set:
@@ -63,53 +60,33 @@ E     None
 E     Extra items in the right set:
 E     'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_contact_only_support_and_request_lose_the_contact_and_keep_their_ids
-============================== 1 failed in 0.61s ===============================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `boards.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.63s ===============================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.65s ===============================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -123,3 +100,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test unchanged, its Break refitted (the same changed lines; their context moved). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.491.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

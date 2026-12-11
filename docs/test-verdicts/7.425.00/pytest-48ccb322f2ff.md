@@ -1,12 +1,12 @@
 ---
 item: 7.425.00
 test: voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_job_runs_are_a_kind_of_work_that_refuses_while_one_runs
-digest: 6734af0e48badf362fcc713f5389508df6a5091388dbc737c42743d68ea445a0
+digest: 2c318feea12e30301644c45f75f9878270079aeae799a7525d1d3288b37c3d10
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ voc-datalake/lambda/shared/test/test_migration_job_runs.py:57: in test_m1s_job_r
 E   AssertionError: assert 'job_runs' in ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', ...)
 E    +  where ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', ...) = <module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>.WORK
 FAILED voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_job_runs_are_a_kind_of_work_that_refuses_while_one_runs
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
 ========================= 1 passed, 1 warning in 0.38s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,6 @@ voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 24 as 7.425.00 (at 78db8383a, tree fec66c02), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.425.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.425.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.425.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.425.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

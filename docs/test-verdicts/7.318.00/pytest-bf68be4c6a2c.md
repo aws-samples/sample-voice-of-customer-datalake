@@ -1,12 +1,12 @@
 ---
 item: 7.318.00
 test: voc-datalake/lambda/shared/test/test_migration_writes.py::test_only_the_migrations_own_inserts_and_modifies_are_skipped[MODIFY-new1-old1-True]
-digest: 65a7c047b78f8d9c071229d89f93464a7cd29f309eea7e28c4956b9a8df69438
+digest: 155630f38cdc96b02d8d8644ca6a2767e4a20370cf456d879ef0b7511840fac4
 verdict: ACCEPT
-evaluator: voc-eval/230
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 6c53138ce
-tree: fefada38195c2ebcfc6168d9ceb195ddd2611ffa
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_writes.py` line 28, one condition changed: `return image.get(MIGRA
 diff --git a/voc-datalake/lambda/shared/migration_writes.py b/voc-datalake/lambda/shared/migration_writes.py
 --- a/voc-datalake/lambda/shared/migration_writes.py
 +++ b/voc-datalake/lambda/shared/migration_writes.py
-@@ -25,7 +25,7 @@
+@@ -34,7 +34,7 @@
  
  
  def _marker(image: object) -> object:
@@ -56,7 +56,7 @@ voc-datalake/lambda/shared/test/test_migration_writes.py:28: in test_only_the_mi
 E   AssertionError: assert False is True
 E    +  where False = is_migration_write('MODIFY', {'migrated_at': {'S': '2026-12-05T01:00:00+00:00'}}, {'migrated_at': {'S': '2026-12-05T00:00:00+00:00'}})
 FAILED voc-datalake/lambda/shared/test/test_migration_writes.py::test_only_the_migrations_own_inserts_and_modifies_are_skipped[MODIFY-new1-old1-True]
-========================= 1 failed, 1 warning in 0.36s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migration_writes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_writes.py .               [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_writes.py .               [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_writes.py .               [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migration_writes.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/230 on voc-lead's carry of voc-mp-d's M2a as 7.318.00 (at 6c53138ce, tree fefada38), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.318.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

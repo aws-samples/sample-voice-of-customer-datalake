@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py::test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only[a-package]
-digest: 71294b0a7f0edfdbe4e8e08865f319d218bbd89b3b0022bda45d075eda7ae01c
+digest: 8616b73ea5a25bb640231d78761d2d6a9eeb5d9faafcb81e771e0cb00b67e535
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,39 +50,32 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/board_client.py b/v
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py:141: in test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only
+_ test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only[a-package] _
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py:141: in test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only
+    assert BoardHttp(Board([claimed]), RUN, 'task-1', 3).brief(run_id=RUN, task_id='task-1').shard == taken
 E   AssertionError: assert '' == 'tests'
 E     
 E     - tests
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py::test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only[a-package]
-========================= 1 failed, 1 warning in 0.21s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py::test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only[a-package]
+============================== 1 failed in 0.24s ===============================
 ```
 
 ## Green
 
-After `board_client.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py . [100%]
-========================= 1 passed, 1 warning in 0.16s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py::test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only[a-package]
+============================== 1 passed in 0.17s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py . [100%]
-========================= 1 passed, 1 warning in 0.17s =========================
+============================== 1 passed in 0.16s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.17s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_board_client.py . 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.216.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

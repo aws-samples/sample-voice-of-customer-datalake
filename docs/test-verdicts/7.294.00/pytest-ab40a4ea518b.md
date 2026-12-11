@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_on_only_for_the_deployments_exact_value[true]
-digest: 02a966715d26db085e5203a2176ca37c55f44fca130d0a6952672022376ccf8b
+digest: 04e734dc7c0ef4ea5ec9a1134b5557db1f3bb3eae16fe03fd72f9f732595313f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The projects' switch is never on, whatever the deployment's value.
 diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -66,7 +66,7 @@
+@@ -67,7 +67,7 @@
  
  def resolve_switch(env: Mapping[str, str]) -> bool:
      """Whether ``env`` turns the projects seam on: ``PROJECTS_RESOLVE`` exactly ``true``; anything else is off."""
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/api/test/test_project_routes_workspace.py F          [100%]
 voc-datalake/lambda/api/test/test_project_routes_workspace.py:719: in test_the_switch_is_on_only_for_the_deployments_exact_value
 E   AssertionError: assert False is True
-E    +  where False = <function resolve_switch at 0xea804c1945c0>({'PROJECTS_RESOLVE': 'true'})
-E    +    where <function resolve_switch at 0xea804c1945c0> = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.resolve_switch
+E    +  where False = <function resolve_switch at 0xee4975786770>({'PROJECTS_RESOLVE': 'true'})
+E    +    where <function resolve_switch at 0xee4975786770> = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.resolve_switch
 FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_on_only_for_the_deployments_exact_value[true]
-========================= 1 failed, 1 warning in 0.67s =========================
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `project_request_scope.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.294.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.294.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.294.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_form_never_attributes_a_workspaces_token
-digest: 588078338112faf1176126f32476dc79a200a4acf6822f4013c30caaa238c715
+digest: 52b7f26dde2f68e7ef310ac6fbcb9492df1e34d4520024933143fa01928f5cae
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -53,11 +53,11 @@ diff --git a/voc-datalake/lambda/shared/feedback_form_participants.py b/voc-data
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py F   [100%]
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:196: in test_a_deployment_form_never_attributes_a_workspaces_token
-E   AssertionError: assert {'person_id': 'per_055e026537b433bd', 'ask_id': 'ask_e6a54b4c39516246'} is None
-E    +  where {'person_id': 'per_055e026537b433bd', 'ask_id': 'ask_e6a54b4c39516246'} = <function resolve_participant at 0xea8eae9ddfe0>({'participant_token': '<token>'})
-E    +    where <function resolve_participant at 0xea8eae9ddfe0> = feedback_form_participants.resolve_participant
+E   AssertionError: assert {'person_id': 'per_e147c643c2826e30', 'ask_id': 'ask_c4f4839a14e02c24'} is None
+E    +  where {'person_id': 'per_e147c643c2826e30', 'ask_id': 'ask_c4f4839a14e02c24'} = <function resolve_participant at 0xf6b8f992eda0>({'participant_token': '<token>'})
+E    +    where <function resolve_participant at 0xf6b8f992eda0> = feedback_form_participants.resolve_participant
 FAILED voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_form_never_attributes_a_workspaces_token
-========================= 1 failed, 1 warning in 0.67s =========================
+========================= 1 failed, 1 warning in 0.60s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `feedback_form_participants.py` was copied back and compared byte-identica
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 1.33s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,6 @@ voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

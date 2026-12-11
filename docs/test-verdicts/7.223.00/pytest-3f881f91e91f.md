@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty
-digest: 5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd
+digest: 228d028b2ab2e02f0ff8caf6410e17a1fa95814181ba98703454aced548c0990
 verdict: ACCEPT
-evaluator: voc-eval/130
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0f2ae766f
-tree: 77d803f58b7f8edd23078a5d1335d09f493bafa5
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,53 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A package the board added for its pack and left empty is not said to be added.
+A package the board added for its pack and left empty is not said to be added. (Refitted at train 47's (A), 688a5a0a4: The warning is now collected in `said` (logged by the caller) instead of logged here; added_for_its_pack is False as before, bound in a statement of its own.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -293,7 +293,7 @@
-         if not notes[package]:
-             logger.warning('engineering pack: a package left with no notes is not drafted',
-                            extra={'run_id': run_id, 'package': package, 'objects': len(texts[package]),
--                                  'dropped': dropped, 'added_for_its_pack': package in added})
-+                                  'dropped': dropped, 'added_for_its_pack': False})
-     return notes, unreadable
- 
- 
+@@ -321,4 +321,5 @@
+-        if not notes[package]:
+-            said.append(('engineering pack: a package left with no notes is not drafted',
+-                         {'run_id': run_id, 'package': package, 'objects': len(texts[package]),
+-                          'dropped': dropped, 'added_for_its_pack': package in added}))
++        if not notes[package]:
++            added_for_its_pack = False
++            said.append(('engineering pack: a package left with no notes is not drafted',
++                         {'run_id': run_id, 'package': package, 'objects': len(texts[package]),
++                          'dropped': dropped, 'added_for_its_pack': added_for_its_pack}))
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py:137: in test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty
+_ test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty _
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py:137: in test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty
+    assert [(r.__dict__['package'], r.__dict__['added_for_its_pack']) for r in empty] == [(TESTS, True)]
 E   AssertionError: assert [('tests', False)] == [('tests', True)]
 E     
 E     At index 0 diff: ('tests', False) != ('tests', True)
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty
-========================= 1 failed, 1 warning in 0.45s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+============================== 1 passed in 0.35s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.35s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

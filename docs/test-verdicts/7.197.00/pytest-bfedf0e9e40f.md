@@ -1,12 +1,12 @@
 ---
 item: 7.197.00
 test: voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_answers_the_admin_404
-digest: 9b225089479bb4d05b4f9498c4e745f8bf460a0920a2259a54c0896cf76a28a4
+digest: 386c2a6088cee5d80211472d8f642db5a6c220de89eccd63c919a872dca3e641
 verdict: ACCEPT
-evaluator: voc-eval/102
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 747e4d4af
-tree: cfad9b02cbae661eae4c82d54ae160e63d4ab803
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,57 +30,43 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The route answers a finished delete's retry that wrote nothing with 200, not the project's 404 (7.163.00 moved the 404 there: the gate now lets the project's own delete reach a finished one, so the earlier break, in the gate's `gone` line, no longer exists).
+The route answers a finished delete's retry that wrote nothing with 200, not the project's 404 (7.163.00 moved the 404 there: the gate now lets the project's own delete reach a finished one, so the earlier break, in the gate's `gone` line, no longer exists). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -895,7 +895,7 @@
- @tracer.capture_method
- def api_delete_project(project_id: str):
-     result = delete_project(project_id, actor=_delete_actor())
+@@ -1008,1 +1008,1 @@
 -    if result.get('recorded') is False:
 +    if False:
-         # A finished delete whose audit row is there: nothing was written, and the project is gone (7.199.00).
-         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
-     # Its rows stay in the prioritization partition; their open room votes must not
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py F         [100%]
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:113: in test_a_finished_delete_answers_the_admin_404
+_________________ test_a_finished_delete_answers_the_admin_404 _________________
+<scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:113: in test_a_finished_delete_answers_the_admin_404
+    assert call('DELETE', '/projects/p1', ADMIN)[0]['statusCode'] == NOT_FOUND
 E   assert 200 == 404
-FAILED voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_answers_the_admin_404
-========================= 1 failed, 1 warning in 0.71s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_answers_the_admin_404
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_answers_the_admin_404
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+============================== 1 passed in 0.74s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.74s ===============================
+```
 
 ## Reasons
 
@@ -90,6 +76,5 @@ voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
 - **Fails on the break.** With a finished delete not treated as gone, the delete runs again and answers 500, not the 404 (line 113).
 - **Stable.** Green 3/3 after the restore (and its file, 24 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/100 on voc-lead's carry of 7.150.00 as 7.197.00 (tree e7556987, at 0974c6d95): the same behaviour break, on the carried projects_handler.py; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 moves the admin's existence check from the projects API's middleware into the project gate, so this test's digest moved): the same rule broken where it now lives; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.197.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.179.00
 test: voc-datalake/lambda/processor/test/test_reupload_file_links.py::test_a_re_upload_of_the_row_links_its_file_to_the_stored_item
-digest: ea4a284a7cd47e10d9536e70e91b98a938e0180027d2da63c94812bcd0f53d0a
+digest: e3147f52778c525fab8386bd32c66764eb452473339155d122457fef1a692880
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 645effe98bb20bc8fd5d8c0c363f8be873334de4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The duplicate's skip paths no longer link the file, in the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/processor/handler.py
 +++ b/voc-datalake/lambda/processor/handler.py
-@@ -1158,7 +1158,6 @@
+@@ -1167,7 +1167,6 @@
                if _refreshable(raw_record) else None)
      if stored is None:
          count_metric("DuplicatesSkipped")
@@ -47,7 +47,7 @@ The duplicate's skip paths no longer link the file, in the scratch tree:
          return {"status": "skipped", "reason": "duplicate"}
      return {"status": f"source_update_{_refresh(stored, raw_record, scope)}",
              "feedback_id": processed_item['feedback_id']}
-@@ -1337,7 +1337,6 @@
+@@ -1346,7 +1346,6 @@
  
          # Skip if duplicate was detected
          if processed_item is None:
@@ -68,7 +68,7 @@ E
 E     At index 1 diff: None != {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/processor/test/test_reupload_file_links.py::test_a_re_upload_of_the_row_links_its_file_to_the_stored_item
-============================== 1 failed in 0.69s ===============================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
@@ -77,15 +77,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/processor/test/test_reupload_file_links.py::test_a_re_upload_of_the_row_links_its_file_to_the_stored_item
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ## Reasons
@@ -98,4 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_reupload_file_links.py:
 - **not_tautology**: the expected URIs are the test's own literals.
 - **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 645effe9 at 6f7c469d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

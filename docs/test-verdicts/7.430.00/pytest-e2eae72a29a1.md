@@ -1,12 +1,12 @@
 ---
 item: 7.430.00
 test: voc-datalake/lambda/shared/test/test_migration_copy.py::test_a_familys_refusal_names_its_family_and_reason_and_one_naming_none_fails_at_its_definition
-digest: cd8701a67b8a0329f78503daefcfe3c4ef2322645573fea3bd6f5f1880e44a4c
+digest: 9536388b0604ff0cfb5f06dd4527ec71220d9f1ad408190eac619e492c837863
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
-tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ voc-datalake/lambda/shared/test/test_migration_copy.py:277: in test_a_familys_re
 E   Failed: DID NOT RAISE TypeError
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_copy.py::test_a_familys_refusal_names_its_family_and_reason_and_one_naming_none_fails_at_its_definition
-============================== 1 failed in 0.37s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -109,3 +109,4 @@ voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 ``FamilyRefused``: a rules module's ``Refused`` gives its reason only, the family from ``of``; a subclass that forgets ``of`` is a TypeError where it is defined, never a refusal of the family ``''``. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes moved the digest; the test unchanged, its Break refitted (the same changed lines; their context moved). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

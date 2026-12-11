@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_an_aws_refusal_is_a_500_that_never_carries_the_key[PUT-body0-The Exa key could not be saved-save]
-digest: e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd
+digest: f40c9d48e0ee448e456fbcb7058d14e4fc78440f93170f21bbc124aaf0072e5d
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -35,51 +35,63 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The asked change is audited only after it succeeds, so a refused save leaves only the failure row. In the scratch tree:
+The asked change is audited only after it succeeds, so a refused save leaves only the failure row.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/radar_exa_routes.py b/voc-datalake/lambda/shared/radar_exa_routes.py
 --- a/voc-datalake/lambda/shared/radar_exa_routes.py
 +++ b/voc-datalake/lambda/shared/radar_exa_routes.py
-@@ -128,3 +128,3 @@
+@@ -125,9 +125,9 @@
+         radar_exa_parameter_name(prefix, workspace.ws)
+     except ValueError as error:
+         raise ConfigurationError('Workspace parameters not configured') from error
 -    _record(workspace, action)
--    try:
--        change(get_ssm_client(), prefix)
-+    try:
-+        change(get_ssm_client(), prefix)
+     try:
+         change(get_ssm_client(), prefix)
 +        _record(workspace, action)
+     except (ClientError, BotoCoreError) as error:
+         logger.warning("Radar: a workspace's Exa key could not be changed", extra={'error_type': type(error).__name__})
+         _record_failure(workspace, action)
 ```
 
 ## Red
 
 ```
-_ test_an_aws_refusal_is_a_500_that_never_carries_the_key[PUT-body0-The Exa key could not be saved-save] _
-<scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py:183: in test_an_aws_refusal_is_a_500_that_never_carries_the_key
-    assert [(row['action'], row.get('failed', False)) for row in _audit()] == [(asked, False), (asked, True)]
+collected 1 item
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py F           [100%]
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py:183: in test_an_aws_refusal_is_a_500_that_never_carries_the_key
 E   AssertionError: assert [('save', True)] == [('save', Fal...'save', True)]
 E     
 E     At index 0 diff: ('save', True) != ('save', False)
 E     Right contains one more item: ('save', True)
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_an_aws_refusal_is_a_500_that_never_carries_the_key[PUT-body0-The Exa key could not be saved-save]
-============================== 1 failed in 0.79s ===============================
+FAILED voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_an_aws_refusal_is_a_500_that_never_carries_the_key[PUT-body0-The Exa key could not be saved-save]
+========================= 1 failed, 1 warning in 0.90s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `radar_exa_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_an_aws_refusal_is_a_500_that_never_carries_the_key[PUT-body0-The Exa key could not be saved-save]
-============================== 1 passed in 0.77s ===============================
-```
-
-```
-============================== 1 passed in 0.93s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 1.22s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::t
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.488.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

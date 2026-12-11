@@ -1,12 +1,12 @@
 ---
 item: 7.133.00
 test: voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_the_deployments_source_takes_the_platform_window_not_its_profiles
-digest: d39e03aa6bcdd0349f095269957697eb8f918df86f1be7ba4c093a4fb04b5957
+digest: 9eaca1b029d183fe64f0f44243afe8f9974a8edfc6acf1960f877fbc2735dfd6
 verdict: ACCEPT
-evaluator: voc-eval/32
+evaluator: voc-eval2/1
 author: voc-m0c/author
-sha: d8e375dab
-tree: 1884a77011541ad6a04b6b33010d5d6cbd048947
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ This replaces the first run's break (the merge order swapped in shared/retention
 diff --git a/voc-datalake/lambda/shared/source_profiles.py b/voc-datalake/lambda/shared/source_profiles.py
 --- a/voc-datalake/lambda/shared/source_profiles.py
 +++ b/voc-datalake/lambda/shared/source_profiles.py
-@@ -468,7 +468,7 @@
+@@ -510,7 +510,7 @@
          raise SourceProfilesUnavailable
      profile = profile_for(settings.profiles, source_id, default_pii=settings.default_pii, workspace=scope is not None)
      windows = cached_windows_or_none()
@@ -52,40 +52,33 @@ diff --git a/voc-datalake/lambda/shared/source_profiles.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_platform_window_readers.py F        [100%]
-voc-datalake/lambda/shared/test/test_platform_window_readers.py:63: in test_the_deployments_source_takes_the_platform_window_not_its_profiles
+____ test_the_deployments_source_takes_the_platform_window_not_its_profiles ____
+<scratch>/voc-datalake/lambda/shared/test/test_platform_window_readers.py:63: in test_the_deployments_source_takes_the_platform_window_not_its_profiles
+    assert _window(cached_source_profile_strict('webscraper')) == (90, 'Contract clause 4')
 E   AssertionError: assert (400, 'Old copy') == (90, 'Contract clause 4')
 E     
 E     At index 0 diff: 400 != 90
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_the_deployments_source_takes_the_platform_window_not_its_profiles
-========================= 1 failed, 1 warning in 0.57s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_the_deployments_source_takes_the_platform_window_not_its_profiles
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
 
-After `source_profiles.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_platform_window_readers.py .        [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_platform_window_readers.py .        [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_the_deployments_source_takes_the_platform_window_not_its_profiles
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_platform_window_readers.py .        [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+============================== 1 passed in 0.78s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.61s ===============================
+```
 
 ## Reasons
 
@@ -95,4 +88,5 @@ voc-datalake/lambda/shared/test/test_platform_window_readers.py .        [100%]
 - **Fails on the break.** With an absent row read as one naming no window, `archive_mode` picks a mode instead of refusing (line 79, `DID NOT RAISE SourceProfilesUnavailable`).
 - **Stable.** Green 3/3 after the restore (and its files, 21 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/32 on the carried tree (1884a770, recorded at d8e375dab): the Break, Red and Green above are that run's, with the break moved to a file that exists at the recording sha (see Break). The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.133.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

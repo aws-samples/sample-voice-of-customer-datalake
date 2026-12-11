@@ -1,12 +1,12 @@
 ---
 item: 7.212.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_the_rejection_is_logged_without_content
-digest: ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3
+digest: 4c648be4269807b21d02c8629eb75cb4730c70231b1da13e5cac7d8245ee2cb1
 verdict: ACCEPT
-evaluator: voc-eval/113
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 560b1667f
-tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The rejection's log row carries content beside who, when, version and why.
 diff --git a/voc-datalake/lambda/engineering/knowledge/store.py b/voc-datalake/lambda/engineering/knowledge/store.py
 --- a/voc-datalake/lambda/engineering/knowledge/store.py
 +++ b/voc-datalake/lambda/engineering/knowledge/store.py
-@@ -324,7 +324,8 @@
+@@ -348,7 +348,8 @@
                                                        ':by': {'S': by.id}, ':at': {'S': at}, ':reason': {'S': text}}}},
              {'Put': {'TableName': self.table, 'ConditionExpression': 'attribute_not_exists(pk)', 'Item': {
                  **repo_key(ws, connection, f'KPACKLOG#{segment}#{version:06d}#rejected'),
@@ -51,42 +51,35 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/store.py b/voc-datalake/l
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py F     [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py:39: in test_the_rejection_is_logged_without_content
+_________________ test_the_rejection_is_logged_without_content _________________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py:39: in test_the_rejection_is_logged_without_content
+    assert {key: value for key, value in row.items() if key not in ('pk', 'sk')} == {
 E   AssertionError: assert {'by': {'S': ...outes.'}, ...} == {'by': {'S': ...the routes.'}}
 E     
 E     Omitting 4 identical items, use -vv to show
 E     Left contains 1 more item:
 E     {'documents': {'S': 'the pack'}}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_the_rejection_is_logged_without_content
-========================= 1 failed, 1 warning in 0.47s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_the_rejection_is_logged_without_content
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-After `store.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py .     [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py .     [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_the_rejection_is_logged_without_content
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py .     [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+============================== 1 passed in 0.56s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/113 on the carry of 7.177.00 as 7.212.00 (tree bf2cfac6, at 560b1667f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.212.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

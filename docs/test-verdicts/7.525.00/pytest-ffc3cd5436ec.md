@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
-digest: 5461f05261b1309e17ad4b63f98a031dd72044372c517c627035b4878ddc4cf0
+digest: 692bc59709c9679a1240cc286cdcab0661e4d5df36318a456554562fe9d1829d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The end read skipped. (voc-eval3's break, proven red at this test's own assertio
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -300,1 +300,1 @@
+@@ -341,1 +341,1 @@
 -        lifted_now = opening.get('freeze_lifted') is True or 'freeze_state' in opening
 +        lifted_now = opening.get('freeze_lifted') is True or opening.get('freeze_state') == FREEZE_UNREAD
 ```
@@ -56,24 +56,24 @@ E
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 0.71s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

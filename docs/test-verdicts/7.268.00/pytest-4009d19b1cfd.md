@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_non_member_gets_none_and_the_workspace_is_not_read
-digest: a466c82bcff590fc119d4519e70d7e63ca33cfbac5aa87bf6d05d8ed4deb47ff
+digest: 2123983e0f1ec42a4c0540f5aea20e0b203eb9c1d18f059b999f9b49876a1cae
 verdict: ACCEPT
-evaluator: voc-eval/182
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: e9a8a54db
-tree: 468f3c614cf8de25b1dfaae4a31a1420768a5867
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The workspace's status is read for a non-member too.
 diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/shared/workspace.py
 --- a/voc-datalake/lambda/shared/workspace.py
 +++ b/voc-datalake/lambda/shared/workspace.py
-@@ -234,7 +234,7 @@
+@@ -241,7 +241,7 @@
      (shared/request_workspace.py ``current_context``). No platform admin's entry, and no name or slug, which a caller
      never shows."""
      role = stored_role(table, ws, sub)
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/share
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py F       [100%]
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py:47: in test_a_non_member_gets_none_and_the_workspace_is_not_read
+__________ test_a_non_member_gets_none_and_the_workspace_is_not_read ___________
+<scratch>/voc-datalake/lambda/shared/test/test_workspace_stored_context.py:47: in test_a_non_member_gets_none_and_the_workspace_is_not_read
+    assert [call.kwargs['Key']['sk'] for call in table.get_item.call_args_list] == [f'MEMBER#{STRANGER}']
 E   AssertionError: assert ['MEMBER#sub-...nger', 'META'] == ['MEMBER#sub-stranger']
 E     
 E     Left contains one more item: 'META'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_non_member_gets_none_and_the_workspace_is_not_read
-========================= 1 failed, 1 warning in 0.48s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_non_member_gets_none_and_the_workspace_is_not_read
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
 
-After `workspace.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py .       [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py .       [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_non_member_gets_none_and_the_workspace_is_not_read
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_workspace_stored_context.py .       [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+============================== 1 passed in 0.53s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.53s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/shared/test/test_workspace_stored_context.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

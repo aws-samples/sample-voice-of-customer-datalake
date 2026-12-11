@@ -1,12 +1,12 @@
 ---
 item: 7.347.00
 test: voc-datalake/lambda/shared/test/test_source_profiles_workspace.py::test_what_a_workspace_profile_cannot_set[a-radar-brand]
-digest: bafa8500fe58d0921a6445257ac8cebb61157f4f5be6095e4a63f9deb7f8eb17
+digest: a2c30506f4b792ae8c2172a18918af99d18d557343ade39d1ddf060f83973f13
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A workspace profile's Radar brand is refused with the old reason (a workspace's 
 diff --git a/voc-datalake/lambda/shared/source_profiles.py b/voc-datalake/lambda/shared/source_profiles.py
 --- a/voc-datalake/lambda/shared/source_profiles.py
 +++ b/voc-datalake/lambda/shared/source_profiles.py
-@@ -317,7 +317,7 @@
+@@ -341,7 +341,7 @@
                  if kind == 'retention':
                      return (f"{what}: retention windows are the platform's retention defaults and apply to every "
                              f"workspace's items, so a workspace profile cannot set {field} (leave it empty)")
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_source_profiles_workspace.py F      [100%]
 voc-datalake/lambda/shared/test/test_source_profiles_workspace.py:137: in test_what_a_workspace_profile_cannot_set
 E   assert False
-E    +  where False = <built-in method startswith of str object at 0xff684aef7000>('Source "radar_example": a workspace\'s source profiles name no Radar brand; name it on the scraper')
-E    +    where <built-in method startswith of str object at 0xff684aef7000> = 'Source "radar_example": a workspace\'s Radar takes no reviews yet; name it on the scraper, app connector, review page or upload instead (one of the workspace\'s own Radar brands), so a workspace profile cannot set radar_brand'.startswith
+E    +  where False = <built-in method startswith of str object at 0xe00bbf8ef330>('Source "radar_example": a workspace\'s source profiles name no Radar brand; name it on the scraper')
+E    +    where <built-in method startswith of str object at 0xe00bbf8ef330> = 'Source "radar_example": a workspace\'s Radar takes no reviews yet; name it on the scraper, app connector, review page or upload instead (one of the workspace\'s own Radar brands), so a workspace profile cannot set radar_brand'.startswith
 FAILED voc-datalake/lambda/shared/test/test_source_profiles_workspace.py::test_what_a_workspace_profile_cannot_set[a-radar-brand]
-========================= 1 failed, 1 warning in 0.37s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `source_profiles.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_profiles_workspace.py .      [100%]
+========================= 1 passed, 1 warning in 0.36s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_source_profiles_workspace.py .      [100%]
+========================= 1 passed, 1 warning in 0.36s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_source_profiles_workspace.py .      [100%]
 ========================= 1 passed, 1 warning in 0.35s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_source_profiles_workspace.py .      [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_source_profiles_workspace.py .      [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_source_profiles_workspace.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.347.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.347.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

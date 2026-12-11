@@ -1,12 +1,12 @@
 ---
 item: 7.407.00
 test: voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_the_node_lambdas_run_the_pins_major
-digest: d051e39488e3d478c500f3068f252eb6759b34108bf8baa1c38e228e213eb36d
+digest: 1392ef9a48bae6bebf8ac1584f078986f4c087174b63f7f4884ef2252cd19680
 verdict: ACCEPT
-evaluator: voc-eval/246
+evaluator: voc-eval/248
 author: voc-mp-e/node26
-sha: aa999a39c
-tree: 0f0f4670ad245fb1b989da50be88b4141ed23e6e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -81,7 +81,7 @@ voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/246 on voc-lead's train 17 as 7.407.00 (at aa999a39c, tree 0f0f4670), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.407.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

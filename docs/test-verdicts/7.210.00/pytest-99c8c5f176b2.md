@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py::test_a_files_last_line_counts_without_a_final_newline
-digest: 93663949dd84d0eeb736bd4b5325f91e18b13c0c057dc485e3cb5f4838aeb067
+digest: b7684c1a36072e54727544c5523e762976d8124d0e94c47441b6dad14011d065
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/engineering/knowledge/mapper.py b/voc-datalake/lambda/engineering/knowledge/mapper.py
 --- a/voc-datalake/lambda/engineering/knowledge/mapper.py
 +++ b/voc-datalake/lambda/engineering/knowledge/mapper.py
-@@ -40,7 +40,7 @@
+@@ -41,7 +41,7 @@
  
  def line_count(text: str) -> int:
      """How many lines ``text`` has as the mapper numbers them (``_lines``): the last line a citation of it may name."""
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/mapper.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py:45: in test_a_files_last_line_counts_without_a_final_newline
+____________ test_a_files_last_line_counts_without_a_final_newline _____________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py:45: in test_a_files_last_line_counts_without_a_final_newline
+    assert [line_count(''), line_count('a'), line_count('a\nb'), line_count('a\nb\n'), line_count('a\r\nb\r\n')] == [
 E   assert [0, 0, 1, 2, 2] == [0, 1, 2, 2, 2]
 E     
 E     At index 1 diff: 0 != 1
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py::test_a_files_last_line_counts_without_a_final_newline
-========================= 1 failed, 1 warning in 0.31s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py::test_a_files_last_line_counts_without_a_final_newline
+============================== 1 failed in 0.38s ===============================
 ```
 
 ## Green
 
-After `mapper.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py::test_a_files_last_line_counts_without_a_final_newline
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+============================== 1 passed in 0.35s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.35s ===============================
+```
 
 ## Reasons
 
@@ -93,4 +86,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py . [100%
 - **Fails on the break.** With newlines counted, 'a' counts 0 (line 45).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

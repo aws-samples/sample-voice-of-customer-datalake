@@ -1,12 +1,12 @@
 ---
 item: 7.513.00
 test: voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_list_board_alone_never_reads_the_workspaces_company_domains
-digest: ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c
+digest: c8023b7aac8ec30d0e9b6c393f357e35c63f585a0ea87fa52f98cdb05516a861
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/auth/board_triggers.py b/voc-datalake/lambda/au
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______ test_a_list_board_alone_never_reads_the_workspaces_company_domains ______
@@ -58,14 +58,16 @@ E
 E     At index 1 diff: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SETTINGS', 'sk': 'engagement'} != {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SETTINGS', 'sk': 'board_audience'}
 E     Left contains 2 more items, first extra item: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SETTINGS', 'sk': 'board_audience'}
 E     Use -v to get more diff
-
+------------------------------ Captured log call -------------------------------
+INFO     auth.board_triggers:board_triggers.py:253 Board sign-up refused: no board or review link admits the address
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_list_board_alone_never_reads_the_workspaces_company_domains
-========================= 1 failed, 36 passed in 2.54s =========================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
 
-============================== 1 passed in 0.40s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
-
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -103,9 +92,23 @@ collected 1 item
 
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.39s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
+
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
 
 `test_a_list_board_alone_never_reads_the_workspaces_company_domains`: as its name says. Real path: the board pool's PreSignUp trigger (auth/board_triggers.py) on moto's tables (the slug guard, the status and the workspace's own rows); nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

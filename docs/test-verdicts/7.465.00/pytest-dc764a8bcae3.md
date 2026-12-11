@@ -1,12 +1,12 @@
 ---
 item: 7.465.00
 test: voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::test_a_failed_read_of_the_freeze_row_raises_never_read_as_open
-digest: 91697880e9205b4001b0a3db2927fbac4deb1249a4a5c0a1c03992168c299965
+digest: 5abf206e665983b93e7d71ffc1f1c97a156a4fb7bba7d622938884e08f8e3c0d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A freeze row that cannot be read is taken for no freeze. In the scratch tree:
 ```diff
 --- a/voc-datalake/plugins/_shared/base_webhook.py
 +++ b/voc-datalake/plugins/_shared/base_webhook.py
-@@ -186,3 +186,7 @@
+@@ -191,3 +191,7 @@
 -    if deployment_frozen(table):
 -        return False, None
 -    return _routed_delivery(table, marked)
@@ -72,15 +72,15 @@ FAILED <scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::test_a_failed_read_of_the_freeze_row_raises_never_read_as_open
-============================== 1 passed in 0.12s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ```
-============================== 1 passed in 0.20s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ```
@@ -95,3 +95,4 @@ PASSED <scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

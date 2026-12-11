@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/shared/test/test_grounding_workspace.py::test_no_memory_is_recalled_in_a_workspace
-digest: 67c2f4d1634dfcaa52958930ff79a2a4783fbdd1606b22a2c81838f35144516b
+digest: f75c6c13b3d625250d146632085aa501f9c257d20ea19d89a30b23eee1028ae6
 verdict: ACCEPT
-evaluator: voc-eval/131
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 1a008d39b
-tree: bfb0f5c0d622d178cbc12c384356e55e52192aa7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/lambda/shared/grounding.py b/voc-datalake/lambda/share
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_grounding_workspace.py F            [100%]
-voc-datalake/lambda/shared/test/test_grounding_workspace.py:74: in test_no_memory_is_recalled_in_a_workspace
+__________________ test_no_memory_is_recalled_in_a_workspace ___________________
+<scratch>/voc-datalake/lambda/shared/test/test_grounding_workspace.py:74: in test_no_memory_is_recalled_in_a_workspace
+    retrieve.assert_not_called()
 E   AssertionError: Expected 'retrieve' to not have been called. Called 1 times.
 E   Calls: [call(dynamodb.Table(name='test-memory'), 'how fast are refunds', caller_sub=None, include_personal=False, k=8, scope=None, kinds=None, hidden=None, workspace=None)].
-FAILED voc-datalake/lambda/shared/test/test_grounding_workspace.py::test_no_memory_is_recalled_in_a_workspace
-========================= 1 failed, 1 warning in 0.57s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_grounding_workspace.py::test_no_memory_is_recalled_in_a_workspace
+============================== 1 failed in 0.88s ===============================
 ```
 
 ## Green
 
-After `grounding.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_grounding_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_grounding_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_grounding_workspace.py::test_no_memory_is_recalled_in_a_workspace
+============================== 1 passed in 1.07s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_grounding_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+============================== 1 passed in 1.06s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.66s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/shared/test/test_grounding_workspace.py .            [100%]
 - **Judged** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/131 on voc-lead's carry of voc-mp-c's c99f939c7 as 7.224.00 (tree cd4962a6, at 1a008d39b): its file or one it imports changed (S1c-b's calls name `workspace`), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/131 after voc-lead's two landing fixes on 7.224.00 (tree bfb0f5c0, at 1a008d39b: a shared store stub in memory_fixtures.py, and agents_store's write_last_run_status with the guard's counts moved), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.220.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

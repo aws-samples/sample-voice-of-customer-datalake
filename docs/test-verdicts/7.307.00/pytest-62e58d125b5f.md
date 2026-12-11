@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_members_detail_never_names_a_sub
-digest: a5b198575370f4fc4e924b2370d7fafa25418f79e69f10a3f909629d856dfb77
+digest: 70db2830ddea88c5e6fe06543b9a1b3a73a71a55a50e87017cf0f534566a3d48
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: c9289346d9d6e61e46ddd0580a557df6bbd5b94e
-tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -62,7 +62,7 @@ E       abled), ['sub-out-2'] accounts in neither group (1 owning deployment row
 E     ?           ++++
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_members_detail_never_names_a_sub
-============================== 1 failed in 0.42s ===============================
+============================== 1 failed in 0.39s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ## Reasons
@@ -119,3 +119,4 @@ voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.307.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 19's frozen sha (c9289346d): the entry moved with 7.418.01's or 7.419.00's edits to its test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.341.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_upload_refresh_never_waits_on_its_tokens
-digest: b6694bf8a6ec0a83a91039144842c1c775f07cd69672e40ee0196d846e5b84d7
+digest: edcdcbc39569ad1eb7848bea55ee3c4d70ee59cd94fec0e4bf268ea27af1650b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,14 +60,14 @@ E     Differing items:
 E     {'status': 'error'} != {'status': 'ready'}
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_workspace_tokens:1536","message":"A workspace's design-tool tokens are unreadable: ClientError","timestamp":"2026-12-09 12:00:00,795+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"WARNING","location":"process_reference_event:728","message":"Design reference refresh not started: a collaborator is unavailable","timestamp":"2026-12-09 12:00:00,799+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"_workspace_tokens:1539","message":"A workspace's design-tool tokens are unreadable: ClientError","timestamp":"2026-12-11 12:00:00,754+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"process_reference_event:728","message":"Design reference refresh not started: a collaborator is unavailable","timestamp":"2026-12-11 12:00:00,757+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
-WARNING  test-voc-api:settings_handler.py:1536 A workspace's design-tool tokens are unreadable: ClientError
+WARNING  test-voc-api:settings_handler.py:1539 A workspace's design-tool tokens are unreadable: ClientError
 WARNING  test-voc-api:design_references.py:728 Design reference refresh not started: a collaborator is unavailable
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_upload_refresh_never_waits_on_its_tokens
-============================== 1 failed in 0.92s ===============================
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
@@ -84,33 +84,33 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.86s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 0.83s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
 ============================== 1 passed in 0.84s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 0.82s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 0.81s ===============================
 ```
 
 ## Reasons
@@ -120,3 +120,4 @@ A workspace's uploaded reference is refreshed by the real settings worker path (
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

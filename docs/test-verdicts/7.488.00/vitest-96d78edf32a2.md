@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lib/stacks/radar-exa-parameter.test.ts::voc-radar-api > is told the workspaces' prefix and the key it encrypts with
-digest: b7968fb9916dd619cdba4b83371aa6e1291315b4b7b1a167f68641a48b489b5c
+digest: 25ee54d8bd55d01b4c3320e355cae3baaff11b871e2e2c05523f19d6348f142e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -80,7 +80,7 @@ Three runs after restoring (byte-equal), one at a time.
 ```
 
 ```
- ✓ lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 4ms
+ ✓ lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -94,3 +94,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **stable_3x**: three green runs, each alone. No clock, network or sleep.
 - **runs_in_gate**: an `it` of a `describe` in its suite's vitest files, with no skip.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test unchanged, its Break refitted (the same changed lines); taken for voc-eval2 (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

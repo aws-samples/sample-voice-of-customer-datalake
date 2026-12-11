@@ -1,12 +1,12 @@
 ---
 item: 7.367.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_the_tokens_go_to_defaults_design_tools_parameter
-digest: 080f75ed65f58d9d90a369d4ce89c881f1465e4d56cb0affd1391d97ea5fc8ee
+digest: 002c3153fc612c223aee333de83fd3c43923e5d34e34065b17261aefb490ad0d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,20 +40,22 @@ tree was not edited.
 
 ## Break
 
-The tokens are never written to default.
+The design-tool tokens are never written to default: the put is dropped while the copy is still counted as written.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -859,7 +859,6 @@
-     def copy() -> None:
-         _still_migrating(store, ws)
-         if _design_tools_to_write(store.default_design_tools(ws), tokens):
--            store.save_design_tools(ws, tokens)
-             written.append(True)
-         digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(tokens))
-         store.put_checkpoint({'pk': f'WS#{ws}', 'sk': DESIGN_TOOLS_RECORD_SK, 'digest': digest, 'done': True,
+@@ -1356,8 +1356,7 @@
+             if store.delta:  # before the put: a later pass knows it is the migration's
+                 store.put_checkpoint({**record, 'done': False, 'targets': {one.family: digest}, **kept,
+                                       **({CLEARED: cleared} if cleared else {}), 'at': now().isoformat()}, ())
+-            one.save()
+-            written.append(True)
++            written.append(True)  # voc-eval break
+         elif verdict == CLEAR:  # before the delete: the record names what default held
+             cleared[one.family] = copier.keyed_digest(store.migration_key(ws, False), copier.canonical(held))
+             store.put_checkpoint({**record, 'done': False, CLEARED: cleared, **kept, 'at': now().isoformat()}, ())
 ```
 
 ## Red
@@ -63,9 +65,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py F      [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py:93: in test_the_tokens_go_to_defaults_design_tools_parameter
 E   AssertionError: assert None == {'figma_token': 'example-figma-token-0123', 'github_token': 'example-github-token'}
-E    +  where None = _tokens(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfad9abe98eb0>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xfad9ac4b92b0>))
+E    +  where None = _tokens(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf69838586ae0>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xf698338afe00>))
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_the_tokens_go_to_defaults_design_tools_parameter
-========================= 1 failed, 1 warning in 1.65s =========================
+========================= 1 failed, 1 warning in 1.23s =========================
 ```
 
 ## Green
@@ -75,19 +77,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.74s =========================
+========================= 1 passed, 1 warning in 1.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.71s =========================
+========================= 1 passed, 1 warning in 1.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.45s =========================
+========================= 1 passed, 1 warning in 1.14s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -104,3 +106,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.367.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

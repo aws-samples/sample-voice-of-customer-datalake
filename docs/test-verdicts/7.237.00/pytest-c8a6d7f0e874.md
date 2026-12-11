@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_the_no_feedback_check_reads_the_workspaces_feedback_not_the_deployments[generate]
-digest: 662b96eb505086378eca49d4a90892607d82a25d5cf5dcc7a19a00b67e6db20b
+digest: a47574ed940931f7b69fa5d89504d125e6062bac8ddd8f18b335cd3fc1912b9e
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ projects_handler: `precheck=lambda: ensure_persona_feedback(filters, workspace=w
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1208,7 +1208,7 @@
+@@ -1223,7 +1223,7 @@
      # would only fail with this same message after the caller had moved on.
      job_id = _started_job(
          project_id, 'generate_personas', 'filters', filters, ttl_minutes=30*24*60,
@@ -50,41 +50,41 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py F [100%]
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:177: in test_the_no_feedback_check_reads_the_workspaces_feedback_not_the_deployments
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/contextlib.py:210: in __exit__
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:107: in _nothing_starts
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/contextlib.py:210: in __exit__
-voc-datalake/lambda/api/test/workspace_route_cases.py:46: in nothing_changes
+_ test_the_no_feedback_check_reads_the_workspaces_feedback_not_the_deployments[generate] _
+<scratch>/voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:177: in test_the_no_feedback_check_reads_the_workspaces_feedback_not_the_deployments
+    with _nothing_starts(world, machine):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<home>/<python>/lib/python3.15/contextlib.py:210: in __exit__
+    next(self.gen)
+<scratch>/voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:107: in _nothing_starts
+    with nothing_changes(world):
+         ^^^^^^^^^^^^^^^^^^^^^^
+<home>/<python>/lib/python3.15/contextlib.py:210: in __exit__
+    next(self.gen)
+<scratch>/voc-datalake/lambda/api/test/workspace_route_cases.py:46: in nothing_changes
+    assert world.all_rows() == before
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError
-FAILED voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_the_no_feedback_check_reads_the_workspaces_feedback_not_the_deployments[generate]
-========================= 1 failed, 1 warning in 0.95s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_the_no_feedback_check_reads_the_workspaces_feedback_not_the_deployments[generate]
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_the_no_feedback_check_reads_the_workspaces_feedback_not_the_deployments[generate]
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+============================== 1 passed in 0.89s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.07s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +96,5 @@ voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.237.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

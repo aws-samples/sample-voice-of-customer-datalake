@@ -1,12 +1,12 @@
 ---
 item: 7.534.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_a_put_the_scheduler_refuses_answers_false
-digest: 4179bc422b32cb06698eb224b5595bd445af587a278fb73daa2277e2d6cfe074
+digest: d0bfec3b0e5b7be1db1876ca2912e80b22a995a2c671677c9878415477dfa967
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_hold_alarm.py b/voc-datalak
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ________________ test_a_put_the_scheduler_refuses_answers_false ________________
@@ -55,17 +55,17 @@ voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py:103: in test_a_put_th
     assert alarm.HoldAlarm(scheduler, GROUP, 'arn:fn', 'arn:role').put(HOLDER, UNTIL) is False
 E   AssertionError: assert True is False
 E    +  where True = put('migration-m3-run555', '2026-12-07T21:30:00+00:00')
-E    +    where put = HoldAlarm(scheduler=<MagicMock id='265755589600528'>, group='voc-migration-holds', worker_arn='arn:fn', role_arn='arn:role').put
-E    +      where HoldAlarm(scheduler=<MagicMock id='265755589600528'>, group='voc-migration-holds', worker_arn='arn:fn', role_arn='arn:role') = <class 'migrate_hold_alarm.HoldAlarm'>(<MagicMock id='265755589600528'>, 'voc-migration-holds', 'arn:fn', 'arn:role')
+E    +    where put = HoldAlarm(scheduler=<MagicMock id='269495022776880'>, group='voc-migration-holds', worker_arn='arn:fn', role_arn='arn:role').put
+E    +      where HoldAlarm(scheduler=<MagicMock id='269495022776880'>, group='voc-migration-holds', worker_arn='arn:fn', role_arn='arn:role') = <class 'migrate_hold_alarm.HoldAlarm'>(<MagicMock id='269495022776880'>, 'voc-migration-holds', 'arn:fn', 'arn:role')
 E    +        where <class 'migrate_hold_alarm.HoldAlarm'> = <module 'migrate_hold_alarm' from '<scratch>/voc-datalake/scripts/workspaces/migrate_hold_alarm.py'>.HoldAlarm
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py::test_a_put_the_scheduler_refuses_answers_false
-========================= 1 failed, 9 passed in 0.72s ==========================
+============================== 1 failed in 0.34s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py .             [100%]
 
-============================== 1 passed in 0.30s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py .             [100%]
 
-============================== 1 passed in 0.30s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -109,3 +109,4 @@ voc-datalake/lambda/shared/test/test_migrate_hold_alarm.py .             [100%]
 ## Reasons
 
 `test_a_put_the_scheduler_refuses_answers_false`: as its name says. Real path: the hold's alarm (scripts/workspaces/migrate_hold_alarm.py, migrate_cutover.py's wiring) over moto's EventBridge Scheduler, and voc-retention's check (jobs/retention/migration_hold.py check_hold) through its handler over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the freeze (no pre-judge).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/shared/test/test_migration_mark.py::test_once_writes_open_the_freeze_lifted_the_reach_ends
-digest: 8a0ebaa6176ae4ad9ef5032aa8e9230c6ea01c9022be3981ecd8b12bf595f915
+digest: 998eff93b3c6c48e6d28e641483efc4286cf2fa08fcd98a2836a207ab23b3029
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -66,15 +66,15 @@ The recorded break replayed on this tree; the test red at its own assertion:
 ____________ test_once_writes_open_the_freeze_lifted_the_reach_ends ____________
 voc-datalake/lambda/shared/test/test_migration_mark.py:53: in test_once_writes_open_the_freeze_lifted_the_reach_ends
     assert migrating_default(workspaces) is None
-E   AssertionError: assert 'ws_01M9DASFW6XWCE2RMGZBHHMF8N' is None
-E    +  where 'ws_01M9DASFW6XWCE2RMGZBHHMF8N' = migrating_default(dynamodb.Table(name='voc-workspaces'))
+E   AssertionError: assert 'ws_01M9JFJXWDNVBF4T7ZY2FCRWFR' is None
+E    +  where 'ws_01M9JFJXWDNVBF4T7ZY2FCRWFR' = migrating_default(dynamodb.Table(name='voc-workspaces'))
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,395+0000","service":"test-shared","workspace_id":"ws_01M9DASFW6XWCE2RMGZBHHMF8N"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,401+0000","service":"test-shared","workspace_id":"ws_01M9JFJXWDNVBF4T7ZY2FCRWFR"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_mark.py::test_once_writes_open_the_freeze_lifted_the_reach_ends
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
@@ -117,7 +117,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -129,3 +129,5 @@ voc-datalake/lambda/shared/test/test_migration_mark.py .                 [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7), taken for voc-eval2 (voc-lead's 23:38 split): the entry moved with 7.483.00's edits to test_migration_mark.py The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

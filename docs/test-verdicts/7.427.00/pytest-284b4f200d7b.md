@@ -1,12 +1,12 @@
 ---
 item: 7.427.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_scan_that_claims_its_lock_during_the_walk_stops_the_next_page
-digest: c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d
+digest: 173c8854adebb13794c5ad827b6d22bbbb1cbe73bf17c42a96f052d010112eb7
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,30 +60,17 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,646+0000","service":"test-shared","workspace_id":"ws_01M9ARCS41YXWVXNT9NDCM7RAF"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,580+0000","service":"test-shared","workspace_id":"ws_01M9JFJY218PQHCGZW0MRBNNAF"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_scan_that_claims_its_lock_during_the_walk_stops_the_next_page
-============================== 1 failed in 1.01s ===============================
+============================== 1 failed in 0.93s ===============================
 ```
 
 ## Green
 
 Three runs after restoring (`cmp` equal), one at a time.
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
-
-============================== 1 passed in 0.81s ===============================
-```
 
 ```
 ============================= test session starts ==============================
@@ -108,10 +95,24 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 0.80s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
+
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
 
 A scan started after the step's first page: the next page reads its lock and stops, its rows unwritten. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

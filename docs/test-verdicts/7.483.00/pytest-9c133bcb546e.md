@@ -1,12 +1,12 @@
 ---
 item: 7.483.00
 test: voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_an_erasure_by_email_meeting_it_ends_failed_too
-digest: fba08bd70c640f9f052bfb0921da6d28f688b95860f2691a2b22acc189baf672
+digest: c3c483aab5639ce4d690bdb7d411a41b3680fcd09e699b85113ef3af6198546d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,12 +58,12 @@ E
 E     - failed
 E     + completed
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,287+0000","service":"test-voc","workspace_id":"ws_01M9DASFRWNVWGDYS52JDMBMS2"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,305+0000","service":"test-voc","workspace_id":"ws_01M9JFJXSE31C1FAZPGBGXPTPY"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_an_erasure_by_email_meeting_it_ends_failed_too
-============================== 1 failed in 0.67s ===============================
+============================== 1 failed in 0.69s ===============================
 ```
 
 ## Green
@@ -106,10 +106,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
 
 `test_an_erasure_by_email_meeting_it_ends_failed_too`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

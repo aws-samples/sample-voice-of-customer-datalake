@@ -1,12 +1,12 @@
 ---
 item: 7.395.00
 test: voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_a_malformed_value_fails_identity_at_import
-digest: 33ddb0b70ec6b876606eaf029c9a414d3ea7f8c7429e87563ce88e3a6fee499e
+digest: fa83f463fdd61a885bc19b26c3f3755d694aba85cf3cf80ce066aa35071e7f15
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 05fd5383dc2731e73d97153ea186ddf34350d0f6
-tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope
 E   Failed: DID NOT RAISE ValueError
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_a_malformed_value_fails_identity_at_import
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
 
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
 
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
@@ -109,3 +109,4 @@ voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope
 A malformed value raises `ValueError` (`not a workspace id`) at the one read's import, so nothing starts on a wrong scope. Recorded for what it checks: the one read's import failing closed. It does not import `identity` itself (a second, unchecked read there passes it): voc-mp-l's follow-up from my 16:35 line. Red on this break at its own assertion. Real path: the modules as they import the one read (shared/engineering_scope.py), reloaded with the variable set or unset; nothing of the rule under test mocked. Not a tautology: the expected names are the test's literals (`default`'s, and a made-up workspace id's), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind a setting no deployment sets yet (`ENGINEERING_WORKSPACE`, `-c engineeringWorkspace`): pre-judged on c23d2ef3c with 12 breaks (voc-eval3's 16:35 line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 19's frozen sha (c9289346d): the entry moved with 7.418.01's or 7.419.00's edits to its test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 23's frozen sha (05fd5383d): the entry moved with 7.424.00's edits to the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

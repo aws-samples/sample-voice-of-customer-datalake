@@ -1,12 +1,12 @@
 ---
 item: 7.288.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_long_reason_is_shortened_so_the_sentence_stays_whole
-digest: ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2
+digest: 42597e5bf85086c8e9de21af589c2a7a42faf10ed92a1c4aeae0f5810594f6dc
 verdict: ACCEPT
-evaluator: voc-eval/210
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: d3b11c956
-tree: fee474669d6476e4d0d39284e88cee2881c93a73
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 E   AssertionError: assert 649 <= 500
 E    +  where 649 = len('xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...this run wrote notes for it, so its knowledge pack stays as it was. Approve what was drafted, or run Understand again.')
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_long_reason_is_shortened_so_the_sentence_stays_whole
-========================= 1 failed, 1 warning in 0.24s =========================
+========================= 1 failed, 1 warning in 0.28s =========================
 ```
 
 ## Green
@@ -72,13 +72,13 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.26s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.26s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/210 on voc-lead's carry of voc-mp-b's db6b9d868 as 7.288.00 (tree fee47466, at d3b11c956), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.288.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

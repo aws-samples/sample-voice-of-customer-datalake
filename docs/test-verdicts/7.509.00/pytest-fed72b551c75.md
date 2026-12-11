@@ -1,12 +1,12 @@
 ---
 item: 7.509.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
-digest: 855d36418b4ef38e2a864bf26ce99568efb0b07e5ec0bfa54c8867505e14ff7f
+digest: fa70d5b31a287dbf030af4daae496a2ea1c1250d648c2217a1cd23392e55dc60
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py F [100%]
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:397: in test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
 E   AssertionError: assert False
-E    +  where False = <function has_work at 0xe3343bc61220>({'mode': 'erase', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'as_deployment_of': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
-E    +    where <function has_work at 0xe3343bc61220> = engineering_lineage.has_work
+E    +  where False = <function has_work at 0xe08a2a376090>({'mode': 'erase', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'as_deployment_of': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
+E    +    where <function has_work at 0xe08a2a376090> = engineering_lineage.has_work
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
-========================= 1 failed, 1 warning in 0.44s =========================
+========================= 1 failed, 1 warning in 0.41s =========================
 ```
 
 ## Green
@@ -73,13 +73,13 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [10
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,6 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [10
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 36 as 7.509.00 (at ec9a1890a, tree cb4199ab), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.509.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.509.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.509.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

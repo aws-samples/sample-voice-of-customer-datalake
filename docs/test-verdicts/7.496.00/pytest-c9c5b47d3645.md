@@ -1,12 +1,12 @@
 ---
 item: 7.496.00
 test: voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_no_guard_row_and_no_freeze_reads_the_guard_and_the_freeze_only
-digest: b0dac6e3dc7829c2b65258414f55a1a42dcdcd576cf7763123d6db6453ff22a7
+digest: 2b8cc18906efc9253f194a6926106e5aa94c80c8824b1e49bca820480f73d068
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____ test_no_guard_row_and_no_freeze_reads_the_guard_and_the_freeze_only ______
@@ -58,14 +58,14 @@ E   AssertionError: assert [{'pk': 'SLUG...'sk': 'META'}] == [{'pk': 'SLUG...k':
 E     
 E     Right contains one more item: {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_no_guard_row_and_no_freeze_reads_the_guard_and_the_freeze_only
-========================= 10 failed, 6 passed in 3.50s =========================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py .       [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -103,9 +103,10 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py .       [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ## Reasons
 
 `test_no_guard_row_and_no_freeze_reads_the_guard_and_the_freeze_only`: as its name says. Real path: the strict mark reader (shared/migration_mark.py ``mark_names``, shared/platform_workspaces.py ``migrating_default`` and ``marks_the_default``) on moto's voc-workspaces; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (10 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.542.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_what_is_left_of_a_clear_is_put_again_once_the_deployment_re_adds_the_plugin
-digest: 580a605108d047ffb9684d2fe04fac708f5a391c8581e45174eac22b281f0638
+digest: ad81bbba5fda71af7fbe31ed912728a3571d2a4dadff9be2d54f3b82a1db3096
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_what_is_left_of_a_clear_is_put_again_once_the_deployment_re_adds_the_plugin _
@@ -58,14 +58,18 @@ E   AssertionError: assert ('refused', 0) == ('ready', 1)
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,625+0000","service":"test-shared","workspace_id":"ws_01M9JFJY3DEAHQEH6NVZ8P6XG8"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_what_is_left_of_a_clear_is_put_again_once_the_deployment_re_adds_the_plugin
-========================= 2 failed, 30 passed in 9.45s =========================
+============================== 1 failed in 1.34s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py .      [100%]
 
-============================== 1 passed in 1.25s ===============================
+============================== 1 passed in 1.38s ===============================
 ```
 
 ```
@@ -103,9 +107,10 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py .      [100%]
 
-============================== 1 passed in 1.23s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ## Reasons
 
 The deployment re-adds the plugin before the next pass: what is left of the migration's own clear is put again with the deployment's settings, never read as another writer's. Real path: M3's delta of the plugins, design-tools and radar-exa steps (scripts/workspaces/migrate_copy.py) through the store's real wiring over moto's tables, parameters and secrets, and the delete helpers (shared/plugin_configs.py delete_configs, shared/workspace_credentials.py) over moto; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-c's d4739c64c, voc-lead.md 13:xx), its breaks run again here on the freeze.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

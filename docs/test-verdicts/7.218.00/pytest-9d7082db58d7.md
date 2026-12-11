@@ -1,12 +1,12 @@
 ---
 item: 7.218.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed
-digest: 579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d
+digest: 392f85763948e630a57d8e119bde47025cf9774963c77cee47df7a0afa9bfe35
 verdict: ACCEPT
-evaluator: voc-eval/124
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: ff5ea2493
-tree: 6bd1e186b1fbabd53ff9d271f3e139866c748eea
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A rewording with no live citation listed too.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -419,7 +419,7 @@
+@@ -452,7 +452,7 @@
              continue
          left_out.update((subject, n.key) for n in new)
          # (merged by key, as the document's claims are: one rewording said by two map tasks is listed once)
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py:176: in test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed
+_ test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed _
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py:176: in test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed
+    assert _outcome([LAYOUT_V1], [reworded], gone.get) == ({LAYOUT_V1}, [], [], ())
 E   AssertionError: assert ({Note(kind='...s own.')], ()) == ({Note(kind='...}, [], [], ())
 E     
 E     At index 2 diff: [('All operations live in calculator/ops.py; __init__.py only imports and re-exports them, with no logic of its own.', 'All operations are defined in calculator/ops.py and re-exported by the package __init__.py, which holds no logic of its own.')] != []
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed
-========================= 1 failed, 1 warning in 0.28s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py . [100%]
-========================= 1 passed, 1 warning in 0.25s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py . [100%]
-========================= 1 passed, 1 warning in 0.25s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+============================== 1 passed in 0.40s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.58s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py . [100%
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/124 on the carry of voc-mp-b's af408b09a as 7.218.00 (tree 6bd1e186, at ff5ea2493), the first record of this test on this tree: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.218.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

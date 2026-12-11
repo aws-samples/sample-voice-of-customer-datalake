@@ -1,12 +1,12 @@
 ---
 item: 7.518.00
 test: voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_an_unexpected_error_before_the_transaction_frees_the_lock
-digest: 405c5f94f7e0b614e3882f0962476714c171a5b91040eb3dc2ae25d907414e96
+digest: 8443b3d8809690540a72977a812792067cecb3f1f7d254ec630c48bd50a6c5db
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,14 +34,14 @@ In `voc-datalake/lambda/shared/workspace_deletes.py`, `if not sent.may_have_comm
 diff --git a/voc-datalake/lambda/shared/workspace_deletes.py b/voc-datalake/lambda/shared/workspace_deletes.py
 --- a/voc-datalake/lambda/shared/workspace_deletes.py
 +++ b/voc-datalake/lambda/shared/workspace_deletes.py
-@@ -627,7 +627,7 @@
+@@ -628,7 +628,7 @@
          # a failure ``_after_failed_request`` confirmed, or its answer of another request's job); one that may have
          # committed (its confirming read failed, or the invoke after the commit) keeps it for its job, stale after
          # ``STALE_AFTER`` if the job never starts.
 -        if not sent.may_have_committed:
 +        if False:  # voc-eval3 break
              # Quietly: a failed release (stale after STALE_AFTER) must not hide the request's own error.
-             release_quietly(lambda: migration_lock.release(aggregates, holder_id, now), 'migration discard')
+             release_quietly(functools.partial(migration_lock.release, aggregates, holder_id, now), 'migration discard')
  
 ```
 
@@ -52,12 +52,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_workspace_discard.py F              [100%]
 voc-datalake/lambda/shared/test/test_workspace_discard.py:298: in test_an_unexpected_error_before_the_transaction_frees_the_lock
 E   AssertionError: assert None
-E    +  where None = <built-in method get of dict object at 0xe93d95080140>('released_at')
-E    +    where <built-in method get of dict object at 0xe93d95080140> = {'pk': 'MIGRATION#lock', 'sk': 'LOCK', 'job_id': 'migration-discard-ws_01M9FX66XRQPBY1R5TKN6WKG4J#f268404b4949457c9fbd6c878c050219', 'locked_at': '2026-12-10T12:00:00.444763+00:00'}.get
-E    +      where {'pk': 'MIGRATION#lock', 'sk': 'LOCK', 'job_id': 'migration-discard-ws_01M9FX66XRQPBY1R5TKN6WKG4J#f268404b4949457c9fbd6c878c050219', 'locked_at': '2026-12-10T12:00:00.444763+00:00'} = lock()
-E    +        where lock = World(workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), default='ws_01M9FX66XRQPBY1R5TKN6WKG4J', invoke=<MagicMock id='256450703334704'>).lock
+E    +  where None = <built-in method get of dict object at 0xef9fefb295c0>('released_at')
+E    +    where <built-in method get of dict object at 0xef9fefb295c0> = {'pk': 'MIGRATION#lock', 'sk': 'LOCK', 'job_id': 'migration-discard-ws_01M9JFJXZCFYQJ9397FGYVXZXV#8053238a380345a8b64aae215b27d83c', 'locked_at': '2026-12-11T12:00:00.497157+00:00'}.get
+E    +      where {'pk': 'MIGRATION#lock', 'sk': 'LOCK', 'job_id': 'migration-discard-ws_01M9JFJXZCFYQJ9397FGYVXZXV#8053238a380345a8b64aae215b27d83c', 'locked_at': '2026-12-11T12:00:00.497157+00:00'} = lock()
+E    +        where lock = World(workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), default='ws_01M9JFJXZCFYQJ9397FGYVXZXV', invoke=<MagicMock id='263470200726464'>).lock
 FAILED voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_an_unexpected_error_before_the_transaction_frees_the_lock
-========================= 1 failed, 1 warning in 0.56s =========================
+========================= 1 failed, 1 warning in 0.61s =========================
 ```
 
 ## Green
@@ -73,13 +73,13 @@ voc-datalake/lambda/shared/test/test_workspace_discard.py .              [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_workspace_discard.py .              [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_workspace_discard.py .              [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,6 @@ voc-datalake/lambda/shared/test/test_workspace_discard.py .              [100%]
 
 `test_an_unexpected_error_before_the_transaction_frees_the_lock`: as its name says. Real path: M4's discard (shared/workspace_deletes.py request_discard, the delete job's handler and its lock per page, scripts/workspaces/migrate_discard.py and reviewed_run.py) over moto's tables and the script's own boto3 wiring, the clock injected where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-j's rebuild (0d455117b, voc-lead.md 16:5x), its breaks run again here on the landing tree, one refitted to the landing fix's sha256 check.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 38 (at ecf475a6b) as 7.518.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.518.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.518.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_support_erased_between_m2_and_m3_counts_once_in_default
-digest: 4027eadbe1db883442d1d9b12f1662da1328e01366dcfbfca78c42dc142a9d75
+digest: d63f74e7bcd7556f79eb6267a3d7afe96514531125465a6004cf4e461e0af064
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/boards_rekey.py b/voc-datalake/l
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ________ test_a_support_erased_between_m2_and_m3_counts_once_in_default ________
@@ -58,15 +58,19 @@ voc-datalake/lambda/shared/test/migrate_scripts.py:189: in copied
     _held((report['status'], report.get('outcome')) == ('ready', 'copied'), report)
 voc-datalake/lambda/shared/test/migrate_scripts.py:196: in _held
     raise AssertionError(what)
-E   AssertionError: {'status': 'refused', 'step': 'feature-boards', 'applied': True, 'checked_at': '2026-12-10T12:00:32.466505+00:00', 'dry_run': {'status': 'ready', 'refused': []}, 'workspace_id': 'ws_01M9FX760DH0DF2PFMZZG42WKX', 'families': {'feedback_boards': {'read': 0, 'copied': 0, 'already': 0, 'changed': 0, 'recopied': 0}}, 'pages': 0, 'reason': 'family_differs', 'family': 'feedback_boards', 'operator': 'arn:aws:iam::111122223333:role/Operator', 'run_recorded': True}
-
+E   AssertionError: {'status': 'refused', 'step': 'feature-boards', 'applied': True, 'checked_at': '2026-12-11T12:00:00.920310+00:00', 'dry_run': {'status': 'ready', 'refused': []}, 'workspace_id': 'ws_01M9JFJY1XVJ80XJ7KCE3N6EN1', 'families': {'feedback_boards': {'read': 0, 'copied': 0, 'already': 0, 'changed': 0, 'recopied': 0}}, 'pages': 0, 'reason': 'family_differs', 'family': 'feedback_boards', 'operator': 'arn:aws:iam::111122223333:role/Operator', 'run_recorded': True}
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,577+0000","service":"test-shared","workspace_id":"ws_01M9JFJY1XVJ80XJ7KCE3N6EN1"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_support_erased_between_m2_and_m3_counts_once_in_default
-======================== 7 failed, 210 passed in 35.37s ========================
+============================== 1 failed in 1.03s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -78,20 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
 
-============================== 1 passed in 0.99s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
-
-============================== 1 passed in 1.01s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
@@ -104,9 +95,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
 
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 1.10s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py .    [100%]
+
+============================== 1 passed in 1.00s ===============================
 ```
 
 ## Reasons
 
 M2 copies sam's +1; one erasure job then re-keys the deployment's +1 and default's copy to ONE key (the job's and the request's, ``erased_support_id``), default's keeping its copy markers with ``migrated_from.sk`` the new key. M3's delta finds the deployment's re-keyed +1 at that key, the migration's own copy (the engine's ``_ours``), and puts it again over it (``recopied``), never as a new row: default keeps exactly one +1 for sam, and its totals stay what they were before the delta. Real path: voc-retention's erasure job (jobs/retention/boards.py, boards_rekey.py, runs.py, handler.py) through its handler over moto's tables, and M2's and M3's feature-boards step (scripts/workspaces/migrate_copy.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (7 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-g's patches (voc-lead.md 04:4x), re-judged here on voc-lead's carry fixes (a +1's tombstone create-only, every terminal write dropping the secret).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

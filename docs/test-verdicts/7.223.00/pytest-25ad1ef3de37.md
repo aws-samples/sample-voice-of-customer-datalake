@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
-digest: 5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd
+digest: 228d028b2ab2e02f0ff8caf6410e17a1fa95814181ba98703454aced548c0990
 verdict: ACCEPT
-evaluator: voc-eval/130
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0f2ae766f
-tree: 77d803f58b7f8edd23078a5d1335d09f493bafa5
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ No note is moved: each stays in the object it came in, as before the fix.
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -212,7 +212,7 @@
+@@ -224,7 +224,7 @@
          for text in objects:
              parts: dict[str, list[str]] = {}
              for raw in text.splitlines():
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-dat
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py:69: in test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
+__ test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft __
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py:69: in test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
+    assert (_claims(world, CALC), _claims(world, TESTS)) == ({CALC_NOTE.claim}, {TESTS_NOTE.claim, ABOUT_TESTS.claim})
 E   AssertionError: assert ({'Operations...ith pytest.'}) == ({'Operations...ith pytest.'})
 E     
-E     At index 1 diff: {'Tests run with pytest.'} != {'Tests run with pytest.', 'Each operation has a test of its own.'}
+E     At index 1 diff: {'Tests run with pytest.'} != {'Each operation has a test of its own.', 'Tests run with pytest.'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
-========================= 1 failed, 1 warning in 0.41s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+============================== 1 passed in 0.39s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.46s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

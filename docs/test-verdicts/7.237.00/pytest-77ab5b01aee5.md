@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/api/test/test_research_route_rules_workspace.py::test_research_in_a_workspace_refuses_a_request_for_the_boards_requests
-digest: 8481b4eb7e85d86e8286a3adfb8515bbf90680bbf4b988dfa8875550767599d5
+digest: 623e728166fe2efef22343ccb93f527cf8b74138a3011c8ba144285153dd7375
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ projects_handler: `_refuse_board_requests_in_a_workspace(research_config, worksp
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1274,7 +1274,7 @@
+@@ -1289,7 +1289,7 @@
      }
      state_machine_arn = os.environ.get('RESEARCH_STATE_MACHINE_ARN', '')
      workspace = _request_scope().workspace
@@ -50,41 +50,41 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_research_route_rules_workspace.py F    [100%]
-voc-datalake/lambda/api/test/test_research_route_rules_workspace.py:36: in test_research_in_a_workspace_refuses_a_request_for_the_boards_requests
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/contextlib.py:210: in __exit__
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:107: in _nothing_starts
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/contextlib.py:210: in __exit__
-voc-datalake/lambda/api/test/workspace_route_cases.py:46: in nothing_changes
+____ test_research_in_a_workspace_refuses_a_request_for_the_boards_requests ____
+<scratch>/voc-datalake/lambda/api/test/test_research_route_rules_workspace.py:36: in test_research_in_a_workspace_refuses_a_request_for_the_boards_requests
+    with _nothing_starts(world, machine):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<home>/<python>/lib/python3.15/contextlib.py:210: in __exit__
+    next(self.gen)
+<scratch>/voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:107: in _nothing_starts
+    with nothing_changes(world):
+         ^^^^^^^^^^^^^^^^^^^^^^
+<home>/<python>/lib/python3.15/contextlib.py:210: in __exit__
+    next(self.gen)
+<scratch>/voc-datalake/lambda/api/test/workspace_route_cases.py:46: in nothing_changes
+    assert world.all_rows() == before
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError
-FAILED voc-datalake/lambda/api/test/test_research_route_rules_workspace.py::test_research_in_a_workspace_refuses_a_request_for_the_boards_requests
-========================= 1 failed, 1 warning in 0.92s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_research_route_rules_workspace.py::test_research_in_a_workspace_refuses_a_request_for_the_boards_requests
+============================== 1 failed in 0.96s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_research_route_rules_workspace.py .    [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_research_route_rules_workspace.py .    [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_research_route_rules_workspace.py::test_research_in_a_workspace_refuses_a_request_for_the_boards_requests
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_research_route_rules_workspace.py .    [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+============================== 1 passed in 0.87s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.88s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +96,5 @@ voc-datalake/lambda/api/test/test_research_route_rules_workspace.py .    [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/160 on voc-lead's carry of voc-mp-e's 18dc6d8cb as 7.249.00 (tree 401c4335, at c234f26e2), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.237.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

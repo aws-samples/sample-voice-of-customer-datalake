@@ -1,12 +1,12 @@
 ---
 item: 7.487.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put
-digest: ef2bbab90940ba74442f183f189c75127add15609e3f2823949dfd20d918de5c
+digest: 9ca7b54bf653ef1c72e471f4baea32917bb74b42eaf732bef3f781f5782e8593
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -66,17 +66,30 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:488: in test
     assert tools._run(script, _delta(tokens_copied.store))['copied'] is True
 E   assert False is True
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,632+0000","service":"test-shared","workspace_id":"ws_01M9FX673MMCF7FNK3H3MBC4K4"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,614+0000","service":"test-shared","workspace_id":"ws_01M9JFJY326EM3PVF8NHETTYEE"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put
-============================== 1 failed in 1.39s ===============================
+============================== 1 failed in 1.40s ===============================
 ```
 
 ## Green
 
 Three runs after restoring (`cmp` equal), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
+
+============================== 1 passed in 1.36s ===============================
+```
 
 ```
 ============================= test session starts ==============================
@@ -101,20 +114,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.32s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
-
-============================== 1 passed in 1.52s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ## Reasons
@@ -127,3 +127,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00 (the mirror) rewrote the code around the Break; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

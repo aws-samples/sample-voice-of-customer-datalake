@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_the_key_is_recorded_by_keyed_digest_only
-digest: 2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead
+digest: 15ec0012d7132a9bd1050450868b0d6b5246ec3c938ffc3a13ef62c83a339b76
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -35,14 +35,14 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The step's record keeps the copied value beside its digest. In the scratch tree:
+The step's record keeps the copied value beside its digest. (Refitted at train 47's (A), 688a5a0a4: _copy_credential's done record now also carries CLEARED; `**one.value` goes beside the digest as before.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1121,1 +1121,1 @@
--        store.put_checkpoint({**record, 'digest': digest, 'done': True, 'at': now().isoformat()}, ())
-+        store.put_checkpoint({**record, **one.value, 'digest': digest, 'done': True, 'at': now().isoformat()}, ())
+@@ -1366,1 +1366,1 @@
+-        store.put_checkpoint({**record, 'digest': digest, 'done': True, **({CLEARED: cleared} if cleared else {}),
++        store.put_checkpoint({**record, **one.value, 'digest': digest, 'done': True, **({CLEARED: cleared} if cleared else {}),
 ```
 
 ## Red
@@ -56,24 +56,24 @@ E
 E     At index 2 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_the_key_is_recorded_by_keyed_digest_only
-============================== 1 failed in 1.44s ===============================
+============================== 1 failed in 1.23s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_the_key_is_recorded_by_keyed_digest_only
-============================== 1 passed in 1.24s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ```
-============================== 1 passed in 1.53s ===============================
+============================== 1 passed in 1.17s ===============================
 ```
 
 ```
-============================== 1 passed in 1.58s ===============================
+============================== 1 passed in 1.40s ===============================
 ```
 
 ## Reasons
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

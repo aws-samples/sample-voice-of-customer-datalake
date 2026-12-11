@@ -1,12 +1,12 @@
 ---
 item: 7.390.00
 test: voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py::test_every_source_a_job_files_its_records_under_is_reserved
-digest: 54e8e404d607df0c5546bc2429898d76b5acfae181761f6641acdb9895a08a44
+digest: f569d849228ba596dea7d43d07325d749c329c647a2aab4bea79d90b6bc96628
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E
 E     At index 0 diff: ['agent_memory_person', 'deployment_projects', 'memory', 'migration_saved_links', 'participant', 'prioritization', 'unknown', 'workspace_members', 'workspace_projects'] != []
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py::test_every_source_a_job_files_its_records_under_is_reserved
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
@@ -71,13 +71,13 @@ After `source_profiles.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/244 on voc-lead's train 15 as 7.390.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.390.00: a later carry edited this test's file or its chain, which moved its digest, and the earlier verdict's Break no longer ends the test at its own assertion (break text found 0 times). The Break is that rule broken at its current place so that it does; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.390.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_read_never_seeds_a_workspaces_boards
-digest: 400ea454b19bd886a65a6d840b28f9c3dd6af0628805b465fbca0816058ce293
+digest: 7ab31e793c93a140c2ef1cf9bea213471f31497b54b434de6162ddc32b6de5d1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 3fe4e1720de8947fbb9c07bf874800616e50cb44
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,26 +59,25 @@ E
 E     Left contains 4 more items, first extra item: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE#BOARD#brd_sales', 'sk': 'META', 'board_id': 'brd_sales', 'slug': 'sales-feature-requests', ...}
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-10 12:00:00,690+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248458333875776'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248458333876784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248458333877120'>","cpu_ms":24.2,"wall_ms":24.2,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
-{"_aws":{"Timestamp":1796904000691,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248458333875776'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"answer:444","message":"Not found: Board not found","timestamp":"2026-12-10 12:00:00,701+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248458333875776'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='248458333876448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248458333876784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248458333877120'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-10 12:00:00,702+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248458333875776'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248458333876784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248458333877120'>","cpu_ms":9.8,"wall_ms":10.4,"cpu_pct_of_allocation":650.5,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,622+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='265243154608352'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='265243154609360'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='265243154609696'>","cpu_ms":22.3,"wall_ms":22.3,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
+{"_aws":{"Timestamp":1796990400623,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='265243154608352'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:486","message":"Not found: Board not found","timestamp":"2026-12-11 12:00:00,631+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='265243154608352'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='265243154608688'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='265243154609360'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='265243154609696'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,631+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='265243154608352'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='265243154609360'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='265243154609696'>","cpu_ms":8.6,"wall_ms":8.6,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DE"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.feature_requests_routes.get_requests' method
 Traceback (most recent call last):
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
   File "<scratch>/voc-datalake/lambda/shared/feature_requests_routes.py", line 225, in get_requests
     board = scope.board((app.current_event.query_string_parameters or {}).get('board'))
-  File "<scratch>/voc-datalake/lambda/shared/feature_boards_access.py", line 143, in board
+  File "<scratch>/voc-datalake/lambda/shared/feature_boards_access.py", line 145, in board
     raise NotFoundError(BOARD_NOT_FOUND)
 shared.exceptions.NotFoundError: Board not found
-INFO     test-voc-api:api.py:444 Not found: Board not found
+INFO     test-voc-api:api.py:486 Not found: Board not found
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_a_visitors_read_never_seeds_a_workspaces_boards
-============================== 1 failed in 0.84s ===============================
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
@@ -95,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
@@ -108,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
@@ -121,7 +120,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
@@ -130,3 +129,4 @@ A non-member's call writes nothing there: no board, so the listing is empty and 
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test unchanged, its Break refitted (the same changed lines; their context moved). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

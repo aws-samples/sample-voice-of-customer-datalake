@@ -1,12 +1,12 @@
 ---
 item: 7.520.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_hard_delete_sweeps_every_copy
-digest: 4027eadbe1db883442d1d9b12f1662da1328e01366dcfbfca78c42dc142a9d75
+digest: d63f74e7bcd7556f79eb6267a3d7afe96514531125465a6004cf4e461e0af064
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: b00a9ee68
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The listing left the deployments. (voc-eval3's break, proven red at this test's 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_feature_boards.py
 +++ b/voc-datalake/scripts/workspaces/migration_feature_boards.py
-@@ -168,2 +168,2 @@
+@@ -167,2 +167,2 @@
 -        raise Refused(UNKNOWN_BOARD_ROW)  # never a key default's stores would not build
 -    return item
 +        raise Refused(UNKNOWN_BOARD_ROW)  # never a key default's stores would not build
@@ -52,18 +52,18 @@ The listing left the deployments. (voc-eval3's break, proven red at this test's 
 _________________ test_defaults_hard_delete_sweeps_every_copy __________________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py:258: in test_defaults_hard_delete_sweeps_every_copy
     assert {pk for pk, _sk in _copies(deployment)} <= swept
-E   AssertionError: assert {'WS#ws_01M9F...abbccdd', ...} <= {'WS#ws_01M9F...OARDS#SEEDED'}
+E   AssertionError: assert {'WS#ws_01M9J...abbccdd', ...} <= {'WS#ws_01M9J...OARDS#SEEDED'}
 E     
 E     Extra items in the left set:
-E     'WS#ws_01M9FX673ZS9SRMKQNRTQK6275#BOARD#brd_0a1b2c3d'
-E     'WS#ws_01M9FX673ZS9SRMKQNRTQK6275#BOARD#brd_5e6f7a8b'
-E     'WS#ws_01M9FX673ZS9SRMKQNRTQK6275#SLUG#closed-board'
-E     'WS#ws_01M9FX673ZS9SRMKQNRTQK6275#BOARD#brd_sales'
-E     'WS#ws_01M9FX673ZS9SRMKQNRTQK6275#SLUG#sales-feature-requests'...
+E     'WS#ws_01M9JFJYBBCTGFESFSQ3145QNW#BOARD#brd_5e6f7a8b'
+E     'WS#ws_01M9JFJYBBCTGFESFSQ3145QNW#SLUG#beta-feedback'
+E     'WS#ws_01M9JFJYBBCTGFESFSQ3145QNW#SLUG#sales-feature-requests'
+E     'WS#ws_01M9JFJYBBCTGFESFSQ3145QNW#BOARD#brd_0a1b2c3d'
+E     'WS#ws_01M9JFJYBBCTGFESFSQ3145QNW#SLUG#closed-board'...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_hard_delete_sweeps_every_copy
-============================== 1 failed in 0.97s ===============================
+============================== 1 failed in 1.21s ===============================
 ```
 
 ## Green
@@ -72,15 +72,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_hard_delete_sweeps_every_copy
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 0.97s ===============================
 ```
 
 ## Reasons
@@ -91,4 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_feature_board
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.491.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_malformed_support_fails_the_job_before_any_row_of_its_page_changes
-digest: 27fa2461faacf5ea44a4dab8753e0aeb07691aaba8840042880f306fe34c2927
+digest: 467bd3138e305c94d820c8ed18ef40ac03d771be1ba69b173566f344be61f4ef
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 3fe4e1720de8947fbb9c07bf874800616e50cb44
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -64,7 +64,7 @@ E     - failed
 E     + completed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_malformed_support_fails_the_job_before_any_row_of_its_page_changes
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

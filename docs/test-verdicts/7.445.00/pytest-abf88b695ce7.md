@@ -1,12 +1,12 @@
 ---
 item: 7.445.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_plugins.py::test_no_plugin_named_is_a_ready_route_with_nothing_recorded_but_its_close
-digest: 109981310431197c1e4b0aef7f4893b011ca64ac958defa0c3c2e98690a75e1e
+digest: 288e4a82648a074ce89113ae03c7a14fde2f582fb75eef6d4849fcb1fe5b1293
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,47 +40,46 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-An empty page writes no page record. In the scratch tree:
+An empty page writes no page record. (Refitted at train 47's (A), 688a5a0a4: A walk whose last page served nothing never writes its done close; the route's closing record stays the opening one (done False).) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -268,3 +268,3 @@
--        finally:
+@@ -320,2 +320,2 @@
 -            if apply:
--                store.put_record(serving_record(ws, route.name, page, serving, key, route.fields))
-+        finally:
+-                store.put_record(closing_record(ws, route.name, pages=page + 1, done=True))
 +            if apply and serving:
-+                store.put_record(serving_record(ws, route.name, page, serving, key, route.fields))
++                store.put_record(closing_record(ws, route.name, pages=page + 1, done=True))
 ```
 
 ## Red
 
 ```
 __ test_no_plugin_named_is_a_ready_route_with_nothing_recorded_but_its_close ___
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_plugins.py:80: in test_no_plugin_named_is_a_ready_route_with_nothing_recorded_but_its_close
-    assert int(records[f'MIGRATION#serving#{ROUTE}#000000'].get('count', -1)) == 0
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   KeyError: 'MIGRATION#serving#plugins#000000'
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_plugins.py:81: in test_no_plugin_named_is_a_ready_route_with_nothing_recorded_but_its_close
+    assert records[f'MIGRATION#serving#{ROUTE}#end'].get('done') is True
+E   AssertionError: assert False is True
+E    +  where False = <built-in method get of dict object at 0xe10adbc64d00>('done')
+E    +    where <built-in method get of dict object at 0xe10adbc64d00> = {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sk': 'MIGRATION#serving#plugins#end', 'route': 'plugins', 'pages': Decimal('0'), ...}.get
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_plugins.py::test_no_plugin_named_is_a_ready_route_with_nothing_recorded_but_its_close
-============================== 1 failed in 1.30s ===============================
+============================== 1 failed in 0.67s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_plugins.py::test_no_plugin_named_is_a_ready_route_with_nothing_recorded_but_its_close
-============================== 1 passed in 1.43s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 1.08s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ## Reasons
@@ -91,3 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_plugins.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

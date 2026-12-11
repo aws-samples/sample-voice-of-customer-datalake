@@ -1,12 +1,12 @@
 ---
 item: 7.149.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_draft_hand_on.py::test_only_the_supervisors_tick_sends_a_run_to_a_flows_decision_point
-digest: 6c4b03b2a89cc5c5009342b5aff3181b9532e3cfa9109968c75ca4624088b432
+digest: dafbdcb1aa2261cc4850b30e5c4e37efec35427bad0ecc75a71c906448924ab5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c0f32e83c
-tree: a8ee22c91596dfbef6b409c152e27c6a15280ca8
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ tree:
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/supervisor.py
 +++ b/voc-datalake/lambda/engineering/runtime/supervisor.py
-@@ -1099,6 +1099,7 @@
+@@ -1101,4 +1101,5 @@
          Nobody is woken in a run that ended, is past its 30 days or spent its budget: the message waits in the inbox
          (this runs outside the tick, so it checks the run itself rather than the tick's view of it).
          """
@@ -53,21 +53,21 @@ tree:
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-collected 1 item
 _____ test_only_the_supervisors_tick_sends_a_run_to_a_flows_decision_point _____
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_draft_hand_on.py:80: in test_only_the_supervisors_tick_sends_a_run_to_a_flows_decision_point
+    assert {name for name in reaching if not name.startswith('_')} == {'tick'}
 E   AssertionError: assert {'tick', 'wake'} == {'tick'}
 E     
 E     Extra items in the left set:
 E     'wake'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_draft_hand_on.py::test_only_the_supervisors_tick_sends_a_run_to_a_flows_decision_point
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to c0f32e83c's file), then three runs:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_draft_hand_on.py::test_only_the_supervisors_tick_sends_a_run_to_a_flows_decision_point
@@ -75,12 +75,10 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_d
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_draft_hand_on.py::test_only_the_supervisors_tick_sends_a_run_to_a_flows_decision_point
-============================== 1 passed in 0.14s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_draft_hand_on.py::test_only_the_supervisors_tick_sends_a_run_to_a_flows_decision_point
 ============================== 1 passed in 0.14s ===============================
 ```
 
@@ -95,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_d
 - **not_tautology**: the expected sets are the test's literals.
 - **stable_3x**: three green runs, 1 passed each. It is a static read.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

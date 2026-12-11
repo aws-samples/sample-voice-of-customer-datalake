@@ -1,12 +1,12 @@
 ---
 item: 7.367.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
-digest: 080f75ed65f58d9d90a369d4ce89c881f1465e4d56cb0affd1391d97ea5fc8ee
+digest: 002c3153fc612c223aee333de83fd3c43923e5d34e34065b17261aefb490ad0d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ Tokens a workspace cannot hold are refused under another reason (`design_tools_d
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -829,7 +829,7 @@
+@@ -1264,7 +1264,7 @@
      try:
          checked_credentials(DESIGN_TOOLS_CREDENTIALS, tokens)  # before anything is written, the dry run too
      except ValidationError:
@@ -54,7 +54,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 +        return report(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS, workspace_id=found)
      if not apply:
          try:
-             would_write = _design_tools_to_write(store.default_design_tools(found), tokens)
+             verdict, _held = _design_tools_to_write(store, found, store.default_design_tools(found), tokens)
 ```
 
 ## Red
@@ -68,7 +68,7 @@ E
 E     At index 0 diff: 'design_tools_differs' != 'design_tools_refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
-========================= 1 failed, 1 warning in 1.67s =========================
+========================= 1 failed, 1 warning in 1.31s =========================
 ```
 
 ## Green
@@ -78,19 +78,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.43s =========================
+========================= 1 passed, 1 warning in 1.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.41s =========================
+========================= 1 passed, 1 warning in 1.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.43s =========================
+========================= 1 passed, 1 warning in 1.37s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -107,3 +107,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.367.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

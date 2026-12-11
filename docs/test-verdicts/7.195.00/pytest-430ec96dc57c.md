@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_each_partition_of_a_workspaces_request_is_its_own
-digest: 430b566acca30f78b2b9a3c949d8a7d4160a3f7248923bad98ca540eac6345fa
+digest: 9106c04bf514337b042b4a85d7f30ddcb1bb3005f2727d23c989ad202d283960
 verdict: ACCEPT
-evaluator: voc-eval/41
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: 382b898865b693b7085b579c0fc191c430ed0870
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/feedback.py b/voc-datalake/lambda/shared
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_feedback_workspace.py F             [100%]
-voc-datalake/lambda/shared/test/test_feedback_workspace.py:58: in test_each_partition_of_a_workspaces_request_is_its_own
+____________ test_each_partition_of_a_workspaces_request_is_its_own ____________
+<scratch>/voc-datalake/lambda/shared/test/test_feedback_workspace.py:58: in test_each_partition_of_a_workspaces_request_is_its_own
+    assert keys == [f'WS#{A.ws}#CATEGORY#delivery']
 E   AssertionError: assert ['CATEGORY#delivery'] == ['WS#ws_01JC3...ORY#delivery']
 E     
 E     At index 0 diff: 'CATEGORY#delivery' != 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#CATEGORY#delivery'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_each_partition_of_a_workspaces_request_is_its_own
-========================= 1 failed, 1 warning in 0.30s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_each_partition_of_a_workspaces_request_is_its_own
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
 
-After `feedback.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_feedback_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_feedback_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_each_partition_of_a_workspaces_request_is_its_own
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_feedback_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+============================== 1 passed in 0.41s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.39s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,5 @@ voc-datalake/lambda/shared/test/test_feedback_workspace.py .             [100%]
 - **Fails on the break.** With the deployment's category partition, the request names it (line 58).
 - **Stable.** Green 3/3 after the restore (and the two files, 41 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.195.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

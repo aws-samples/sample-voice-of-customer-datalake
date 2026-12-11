@@ -1,12 +1,12 @@
 ---
 item: 7.467.01
 test: voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerMoved::test_an_agent_archived_meanwhile_is_404_not_owner_moved
-digest: 7ecc767b032539d5282ed26216bc3e655692757b976f4552fe5145cdd003bbbf
+digest: 15186e40d044e1b64b86737f72cde6179c8af52a7bdcf41e6a70da664277ec78
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 43c817834b63e3e23f62b0427c0bca5eabbff28a
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,13 +56,13 @@ voc-datalake/lambda/api/test/test_agents_owner_codes.py:99: in test_an_agent_arc
     assert status == 404
 E   assert 409 == 404
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_agent:598","message":"Agent created","timestamp":"2026-12-08 12:00:00,556+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='252914958390608'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252914958390944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252914958391280'>","agent_id":"ag_6ddb370f09ea","workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,557+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252914958390944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252914958391280'>","cpu_ms":11.2,"wall_ms":11.2,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
-{"_aws":{"Timestamp":1796731200557,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"answer:442","message":"Conflict error: This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again","timestamp":"2026-12-08 12:00:00,575+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='252914958390608'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252914958390944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252914958391280'>","workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,575+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252914958390944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252914958391280'>","cpu_ms":18.0,"wall_ms":18.0,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"create_agent:603","message":"Agent created","timestamp":"2026-12-11 12:00:00,546+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278962304737904'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278962304738240'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278962304738576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278962304738912'>","agent_id":"ag_0238ec129066","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,546+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278962304737904'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278962304738576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278962304738912'>","cpu_ms":10.4,"wall_ms":10.4,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796990400547,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278962304737904'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:486","message":"Conflict error: This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again","timestamp":"2026-12-11 12:00:00,564+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278962304737904'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278962304738240'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278962304738576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278962304738912'>","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,564+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278962304737904'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278962304738576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278962304738912'>","cpu_ms":17.1,"wall_ms":17.1,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:agents_handler.py:598 Agent created
+INFO     test-voc-api:agents_handler.py:603 Agent created
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'agents_handler.update_agent' method
 Traceback (most recent call last):
@@ -91,7 +91,7 @@ The above exception was the direct cause of the following exception:
 
 Traceback (most recent call last):
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/agents_handler.py", line 637, in update_agent
+  File "<scratch>/voc-datalake/lambda/api/agents_handler.py", line 644, in update_agent
     updated = store.update_agent(_agents_table(), agent_id, fields, updated_by=caller.subject, now=store.utc_now(),
                                  workspace=_scope(context), owner_read=_owner_kept(fields, existing))
   File "<home>/.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py", line 1176, in __call__
@@ -107,11 +107,11 @@ Traceback (most recent call last):
   File "<scratch>/voc-datalake/lambda/shared/agents_store.py", line 856, in update_agent
     raise ConflictError(OWNER_MOVED, code=OWNER_MOVED_CODE) from exc
 shared.exceptions.ConflictError: This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again
-INFO     test-voc-api:api.py:442 Conflict error: This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again
+INFO     test-voc-api:api.py:486 Conflict error: This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerMoved::test_an_agent_archived_meanwhile_is_404_not_owner_moved
-============================== 1 failed in 0.73s ===============================
+============================== 1 failed in 0.71s ===============================
 ```
 
 ## Green
@@ -154,7 +154,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
 
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ## Reasons
@@ -162,3 +162,4 @@ voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
 `test_an_agent_archived_meanwhile_is_404_not_owner_moved`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850): the entry moved with r2a and r2b's edits to the agents' files, which also moved the code its Break edits, so the Break is the same rule refitted to today's lines; replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_a_prefixed_deployment_reads_and_writes_its_own_names
-digest: 2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead
+digest: 15ec0012d7132a9bd1050450868b0d6b5246ec3c938ffc3a13ef62c83a339b76
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ The deployment's Exa key name ignores the deployment prefix. In the scratch tree
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3469,1 +3469,1 @@
+@@ -4496,1 +4496,1 @@
 -    return f'/{prefix}-voc/radar/exa-api-key' if prefix else '/voc/radar/exa-api-key'
 +    return '/voc/radar/exa-api-key'
 ```
@@ -52,26 +52,26 @@ __________ test_a_prefixed_deployment_reads_and_writes_its_own_names ___________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py:194: in test_a_prefixed_deployment_reads_and_writes_its_own_names
     assert _default_key(prefixed) == {'api_key': EXA_KEY}
 E   AssertionError: assert None == {'api_key': 'example_exa_key_0123'}
-E    +  where None = _default_key(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xeea666005640>, meta=<function store_fo..., key_id='6b1a3851-6cc7-4466-a1fa-f2c12a041384', name='/b-voc/ws/ws_01M9DASG4ZRKJ7ZY7686T1ETVC/credentials/_radar_exa'))
+E    +  where None = _default_key(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xeb5ea5af56f0>, meta=<function store_fo..., key_id='e2d98d8f-cd2c-44f4-b466-e4c23af6fd8e', name='/b-voc/ws/ws_01M9JFJY4KPP0Q88593EST080D/credentials/_radar_exa'))
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_a_prefixed_deployment_reads_and_writes_its_own_names
-============================== 1 failed in 1.44s ===============================
+============================== 1 failed in 1.50s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_a_prefixed_deployment_reads_and_writes_its_own_names
-============================== 1 passed in 1.31s ===============================
+============================== 1 passed in 1.21s ===============================
 ```
 
 ```
-============================== 1 passed in 1.40s ===============================
+============================== 1 passed in 1.17s ===============================
 ```
 
 ```
-============================== 1 passed in 1.50s ===============================
+============================== 1 passed in 1.14s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

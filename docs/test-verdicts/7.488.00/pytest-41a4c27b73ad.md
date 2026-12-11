@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_an_unreadable_key_skips_exa_and_the_scan_goes_on
-digest: 284c8e61d909aa7a0a1a0c0f6670e9b45b25c4e4f17021f86ef2e3cce69eb353
+digest: f3363909943005e1ac27710a162ca4eabe306f3b3af52ba272897495f77dbaa9
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -35,46 +35,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A malformed prefix is read silently as no prefix, so the unreadable key is never logged. In the scratch tree:
+A malformed prefix is read silently as no prefix, so the unreadable key is never logged.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/radar_exa_key.py b/voc-datalake/lambda/shared/radar_exa_key.py
 --- a/voc-datalake/lambda/shared/radar_exa_key.py
 +++ b/voc-datalake/lambda/shared/radar_exa_key.py
-@@ -112,2 +112,2 @@
+@@ -109,7 +109,7 @@
+     when it saved none, no prefix is configured, or it cannot be read or is not ``{"api_key": text}`` (logged by type,
+     never the value): never raises, never the deployment's key."""
+     prefix = os.environ.get('WORKSPACE_PARAMETER_PREFIX', '')
 -    if not prefix:
--        return None
 +    if not prefix.startswith('/'):
-+        return None
+         return None
+     try:
+         return read_radar_exa_key(_ssm(), prefix, ws)
 ```
 
 ## Red
 
 ```
-____________ test_an_unreadable_key_skips_exa_and_the_scan_goes_on _____________
-<scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py:69: in test_an_unreadable_key_skips_exa_and_the_scan_goes_on
-    assert "Radar: the workspace's Exa key could not be read (Exa is skipped)" in caplog.text
+collected 1 item
+voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py F [100%]
+voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py:69: in test_an_unreadable_key_skips_exa_and_the_scan_goes_on
 E   assert "Radar: the workspace's Exa key could not be read (Exa is skipped)" in ''
-E    +  where '' = <_pytest.logging.LogCaptureFixture object at 0xfd126b6a0980>.text
-FAILED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_an_unreadable_key_skips_exa_and_the_scan_goes_on
-============================== 1 failed in 0.91s ===============================
+E    +  where '' = <_pytest.logging.LogCaptureFixture object at 0xf1538f3652b0>.text
+FAILED voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_an_unreadable_key_skips_exa_and_the_scan_goes_on
+========================= 1 failed, 1 warning in 0.90s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `radar_exa_key.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_an_unreadable_key_skips_exa_and_the_scan_goes_on
-============================== 1 passed in 1.19s ===============================
-```
-
-```
-============================== 1 passed in 1.16s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py . [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py . [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py . [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -84,3 +96,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_worksp
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.488.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

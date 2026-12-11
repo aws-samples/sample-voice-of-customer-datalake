@@ -1,12 +1,12 @@
 ---
 item: 7.498.00
 test: voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only
-digest: 50fc299c4bb9f8eb936f11ea1310d32a750096d12fdbcec3885ad9054bdee990
+digest: 58d136f8560df29715df6cc85552bdecd229c4255cfb83e4c0155e4ac99f561d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,17 +55,17 @@ The recorded break replayed on this tree; the test red at its own assertion:
 ___ TestAWorkspacesOwnErasure.test_it_reaches_that_workspace_s_personas_only ___
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py:147: in test_it_reaches_that_workspace_s_personas_only
     assert _copiers(aws, WS) == (None, None)
-E   AssertionError: assert (None, '10c7a...bd7a6840682b') == (None, None)
+E   AssertionError: assert (None, '92a3c...dcc3b5c749b1') == (None, None)
 E     
-E     At index 1 diff: '10c7a5d2-b0d5-437a-8b0a-bd7a6840682b' != None
+E     At index 1 diff: '92a3cf90-2984-442d-a3ad-dcc3b5c749b1' != None
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,403+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-11 12:00:00,411+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only
-============================== 1 failed in 0.59s ===============================
+============================== 1 failed in 0.60s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.498.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

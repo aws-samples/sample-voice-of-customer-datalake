@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-digest: 7b858960e08ccbf0d48bae4873ad7495a99f4752b945807364fe9bd9fefecd20
+digest: a6cdf8deb683390c135bb84a3fa2fa05045c4566594e97f919d0bd685c5040d9
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The clear's condition dropped: the address is removed whatever the ask holds now
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -473,8 +473,8 @@
+@@ -474,8 +474,8 @@
                  raise
          try:
              table_view(scope, self._participants).update_item(
@@ -49,63 +49,41 @@ diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/l
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ TestTheAsksSenders.test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing _
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:419: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-    assert again._run.get(ASK_SENDER_COUNTER) is None
 E   AssertionError: assert 1 is None
-E    +  where 1 = <built-in method get of dict object at 0xe10b17b18940>('ask_senders_cleared')
-E    +    where <built-in method get of dict object at 0xe10b17b18940> = {'mode': 'erase', 'run_id': '5173d3152f29', 'started_at': '2026-12-10T12:00:00.289964+00:00', 'generation': 0, ...}.get
-E    +      where {'mode': 'erase', 'run_id': '5173d3152f29', 'started_at': '2026-12-10T12:00:00.289964+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xe10b17bb9f90>._run
-=========================== short test summary info ============================
+E    +  where 1 = <built-in method get of dict object at 0xe4ce886e1540>('ask_senders_cleared')
+E    +    where <built-in method get of dict object at 0xe4ce886e1540> = {'mode': 'erase', 'run_id': 'ecddcdc72939', 'started_at': '2026-12-11T12:00:00.387202+00:00', 'generation': 0, ...}.get
+E    +      where {'mode': 'erase', 'run_id': 'ecddcdc72939', 'started_at': '2026-12-11T12:00:00.387202+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xe4ce886fc050>._run
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-============================== 1 failed in 0.40s ===============================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `participants.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.36s ===============================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.36s ===============================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.36s ===============================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -118,3 +96,4 @@ A second erasure of the same address finds nothing to clear: the first record is
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.327.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

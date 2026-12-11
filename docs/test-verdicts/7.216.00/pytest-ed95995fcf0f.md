@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_notes.py::test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package
-digest: a9844c011a66c41d8a8cc281eb4d19f087b41bf9e96c7c73f5ab2af346c616b1
+digest: e60e4f3a64cde40b1fce847e09b01188c39c22163b7fc7cabfaba2776ec55a3b
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,61 +30,51 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-With `root_is_own`, any package label is taken as the shard's package, not only the root's.
+With `root_is_own`, any package label is taken as the shard's package, not only the root's. (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/notes.py b/voc-datalake/lambda/engineering/knowledge/notes.py
 --- a/voc-datalake/lambda/engineering/knowledge/notes.py
 +++ b/voc-datalake/lambda/engineering/knowledge/notes.py
-@@ -170,7 +170,7 @@
+@@ -183,5 +183,5 @@
                  _drop(dropped, 'schema')
              continue
          named = data.get('package', package)
 -        if root_is_own and named == ROOT:
 +        if root_is_own:
              named = package
-         if not isinstance(named, str) or named not in packages:
-             _drop(dropped, 'package')
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_notes.py F           [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_notes.py:104: in test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package
+____ test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package ____
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_notes.py:104: in test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package
+    assert [(n.package, n.claim) for n in batch.notes] == [('packages/web', json.loads(line())['claim']),
 E   AssertionError: assert [('packages/w... a package.')] == [('packages/w...of the API.')]
 E     
 E     At index 1 diff: ('packages/web', 'Said of the API.') != ('packages/api', 'Said of the API.')
 E     Left contains one more item: ('packages/web', 'Not a package.')
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_notes.py::test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package
-========================= 1 failed, 1 warning in 0.32s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_notes.py::test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `notes.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_notes.py .           [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_notes.py .           [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_notes.py::test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_notes.py .           [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+============================== 1 passed in 0.32s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.32s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +85,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_notes.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.216.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

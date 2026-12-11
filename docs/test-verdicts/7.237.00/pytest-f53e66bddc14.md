@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspace_project_deleted_during_the_model_calls_ends_not_writable_and_writes_no_persona[True]
-digest: 27ab728ff7d02a7537eaa45387b26f82043c921ac90dad608eebea85bb16cdb7
+digest: 1cc83dd2bb80959b6295c832e99ba718dcc86e497e5379f2ac2d8d0cd9b3cb94
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ projects: `persona_save.require_writable_project(projects_table, project_id, wor
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -2896,7 +2896,7 @@
+@@ -3024,7 +3024,7 @@
  
          if generate_avatars and persona_items:
              # The avatars are the billed tail: none for a project deleted during the model calls.
@@ -50,35 +50,42 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-_ test_a_workspace_project_deleted_during_the_model_calls_ends_not_writable_and_writes_no_persona[True] _
-<scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py:228: in test_a_workspace_project_deleted_during_the_model_calls_ends_not_writable_and_writes_no_persona
-    assert {name: stores.scopes().get(name) for name in ('writable', 'sweep')} == {
+collected 1 item
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py F [100%]
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py:228: in test_a_workspace_project_deleted_during_the_model_calls_ends_not_writable_and_writes_no_persona
 E   AssertionError: assert {'writable': ...Y4A5B6C7D8')}} == {'writable': ...Y4A5B6C7D8')}}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'writable': {None}} != {'writable': {WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')}}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspace_project_deleted_during_the_model_calls_ends_not_writable_and_writes_no_persona[True]
-============================== 1 failed in 0.74s ===============================
+FAILED voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspace_project_deleted_during_the_model_calls_ends_not_writable_and_writes_no_persona[True]
+========================= 1 failed, 1 warning in 1.35s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `projects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspace_project_deleted_during_the_model_calls_ends_not_writable_and_writes_no_persona[True]
-============================== 1 passed in 0.66s ===============================
-```
-
-```
-============================== 1 passed in 0.69s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
+========================= 1 passed, 1 warning in 1.19s =========================
 ```
 
 ```
-============================== 1 passed in 0.69s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.78s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_ge
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.237.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

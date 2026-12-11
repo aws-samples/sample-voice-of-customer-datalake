@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_keys_left_unprocessed_raise_never_a_none
-digest: dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2
+digest: 2b8a179ad6150f81fc39124017de11852ec49d3f4a25df63f70d16f85fc73fff
 verdict: ACCEPT
-evaluator: voc-eval/162
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 5341ee683
-tree: 10c5463c4325050b630dda6929e405c152c978b4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,37 +50,29 @@ diff --git a/voc-datalake/lambda/shared/ingest_tables.py b/voc-datalake/lambda/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_connector_last_import.py F             [100%]
-voc-datalake/lambda/api/test/test_connector_last_import.py:98: in test_keys_left_unprocessed_raise_never_a_none
 E   Failed: DID NOT RAISE UnprocessedKeysError
-FAILED voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_keys_left_unprocessed_raise_never_a_none
-========================= 1 failed, 1 warning in 0.47s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_keys_left_unprocessed_raise_never_a_none
+============================== 1 failed in 0.51s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `ingest_tables.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_connector_last_import.py .             [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_connector_last_import.py .             [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_keys_left_unprocessed_raise_never_a_none
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_connector_last_import.py .             [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+============================== 1 passed in 0.47s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.48s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +83,5 @@ voc-datalake/lambda/api/test/test_connector_last_import.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/162 on voc-lead's carry of voc-mp-c's fed7cba87 as 7.251.00 (tree 10c5463c, at 5341ee683), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.253.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

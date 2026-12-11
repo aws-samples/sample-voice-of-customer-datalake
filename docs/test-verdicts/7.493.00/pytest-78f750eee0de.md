@@ -1,12 +1,12 @@
 ---
 item: 7.493.00
 test: voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_naming_a_workspace_enriches_its_request_against_its_categories
-digest: f03f697fcb0c245c774f049c083336ad39744e3091a7b069623f16b4d8131290
+digest: 0dddcfc7b60ed9cc0fff4b0787464243b3c826272918fa2fd370f3b87994497c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 418943abe
-tree: f3ee30ba10b1e049c94ba42b1178cd2fe9b64d9b
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the job enriches against the deployment's categories whatever workspace it names
 diff --git a/voc-datalake/lambda/shared/feature_requests_enrich.py b/voc-datalake/lambda/shared/feature_requests_enrich.py
 --- a/voc-datalake/lambda/shared/feature_requests_enrich.py
 +++ b/voc-datalake/lambda/shared/feature_requests_enrich.py
-@@ -383,7 +383,7 @@
+@@ -395,7 +395,7 @@
          logger.warning('Enrichment job without a valid request id')
          return {'status': 'ignored'}
      table = engagement_config.feature_requests_table()
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: None != 'onboarding'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_naming_a_workspace_enriches_its_request_against_its_categories
-========================= 1 failed, 1 warning in 0.83s =========================
+========================= 1 failed, 1 warning in 0.90s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `feature_requests_enrich.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,6 @@ voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py . [100
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 33 as 7.493.00 (at 418943abe, tree f3ee30ba), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.493.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.493.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

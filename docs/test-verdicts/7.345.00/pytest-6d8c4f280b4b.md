@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lambda/shared/test/test_platform_workspaces.py::test_a_default_slug_held_by_an_admins_workspace_is_no_migration_copy
-digest: 0f55a4ff7600e9dca80f76c94ea5754fc359a742630454ac1e0dd852a4ac5255
+digest: dd0a7ee9e66f380080fe8827acb24a06fbd7ac14b1ff60f83108817896e177f5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 740b2ee67
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/shared/test/test_platform_workspaces.py F            [100%]
 voc-datalake/lambda/shared/test/test_platform_workspaces.py:315: in test_a_default_slug_held_by_an_admins_workspace_is_no_migration_copy
-E   AssertionError: assert ('ws_01M9DASF...G7BGRF4PYHEF') == ('ws_01M9DASF...4PYHEF', None)
+E   AssertionError: assert ('ws_01M9JFJX...F5V0T0H6SBKM') == ('ws_01M9JFJX...H6SBKM', None)
 E     
-E     At index 1 diff: 'ws_01M9DASFXKKQ0DG7BGRF4PYHEF' != None
+E     At index 1 diff: 'ws_01M9JFJXXX22K8F5V0T0H6SBKM' != None
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_platform_workspaces.py::test_a_default_slug_held_by_an_admins_workspace_is_no_migration_copy
-========================= 1 failed, 1 warning in 0.55s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `platform_workspaces.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_platform_workspaces.py .            [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_platform_workspaces.py .            [100%]
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_platform_workspaces.py .            [100%]
 ========================= 1 passed, 1 warning in 0.52s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_platform_workspaces.py .            [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_platform_workspaces.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.345.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 34 (at 740b2ee67) as 7.345.00: 7.496.00 edited this test's file or its chain, which moved its digest, and the code it breaks. This Break is the earlier one's rule on the code as it is now (refitted). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.345.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.388.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_the_filter_takes_defaults_items_only_with_a_copy
-digest: 34ffa300e29ac9d5249c61ced29ef27eadd4abd06c497a6deb95a59eb6fbd4a1
+digest: 7bdb242f34684a11d21466e715505a13b4ae1cab902affed1250ce89b5eb097d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,14 +55,14 @@ The recorded break replayed on this tree; the test red at its own assertion:
 ____________ test_the_filter_takes_defaults_items_only_with_a_copy _____________
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:323: in test_the_filter_takes_defaults_items_only_with_a_copy
     assert retention.erase_filter('email', JANE, None, copy=COPY) == retention.erase_filter('email', JANE, None)
-E   AssertionError: assert <boto3.dynamodb.conditions.And object at 0xf9dc907ecd10> == <boto3.dynamodb.conditions.And object at 0xf9dc907ede10>
-E    +  where <boto3.dynamodb.conditions.And object at 0xf9dc907ecd10> = <function erase_filter at 0xf9dc9189df30>('email', 'jane@example.com', None, copy=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'))
-E    +    where <function erase_filter at 0xf9dc9189df30> = retention.erase_filter
-E    +  and   <boto3.dynamodb.conditions.And object at 0xf9dc907ede10> = <function erase_filter at 0xf9dc9189df30>('email', 'jane@example.com', None)
-E    +    where <function erase_filter at 0xf9dc9189df30> = retention.erase_filter
+E   AssertionError: assert <boto3.dynamodb.conditions.And object at 0xe01d078a2030> == <boto3.dynamodb.conditions.And object at 0xe01d078a3130>
+E    +  where <boto3.dynamodb.conditions.And object at 0xe01d078a2030> = <function erase_filter at 0xe01d0896a350>('email', 'jane@example.com', None, copy=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'))
+E    +    where <function erase_filter at 0xe01d0896a350> = retention.erase_filter
+E    +  and   <boto3.dynamodb.conditions.And object at 0xe01d078a3130> = <function erase_filter at 0xe01d0896a350>('email', 'jane@example.com', None)
+E    +    where <function erase_filter at 0xe01d0896a350> = retention.erase_filter
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_the_filter_takes_defaults_items_only_with_a_copy
-============================== 1 failed in 0.15s ===============================
+============================== 1 failed in 0.14s ===============================
 ```
 
 ## Green
@@ -119,3 +119,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.388.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.388.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

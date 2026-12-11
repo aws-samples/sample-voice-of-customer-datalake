@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-digest: 25c0c2df91646a06095777c8096cab4753d57ed0c99456757d979f032d5fcca6
+digest: 0666291660227c9a77c62c05fddc031571e3763cf4c16172d252fa52280b77ae
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,15 +55,15 @@ The recorded break replayed on this tree; the test red at its own assertion:
 ____ test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued _____
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:259: in test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
     assert 'wanted_by' not in _lock_row(aws)
-E   AssertionError: assert 'wanted_by' not in {'pk': 'MIGRATION#lock', 'sk': 'LOCK', 'job_id': 'migration-m2-page-1', 'locked_at': '2026-12-09T12:00:00.234955+00:00', ...}
-E    +  where {'pk': 'MIGRATION#lock', 'sk': 'LOCK', 'job_id': 'migration-m2-page-1', 'locked_at': '2026-12-09T12:00:00.234955+00:00', ...} = _lock_row({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...})
+E   AssertionError: assert 'wanted_by' not in {'pk': 'MIGRATION#lock', 'sk': 'LOCK', 'job_id': 'migration-m2-page-1', 'locked_at': '2026-12-11T12:00:00.246272+00:00', ...}
+E    +  where {'pk': 'MIGRATION#lock', 'sk': 'LOCK', 'job_id': 'migration-m2-page-1', 'locked_at': '2026-12-11T12:00:00.246272+00:00', ...} = _lock_row({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...})
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"take:96","message":"The migration lock is held by another holder","timestamp":"2026-12-09 12:00:00,301+0000","service":"test-voc","mode":"retention","tries":1,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"take:128","message":"The migration lock is held by another holder","timestamp":"2026-12-11 12:00:00,318+0000","service":"test-voc","mode":"retention","tries":1,"workspace_id":"DEPLOYMENT"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc:migration_hold.py:96 The migration lock is held by another holder
+INFO     test-voc:migration_hold.py:128 The migration lock is held by another holder
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-============================== 1 failed in 0.41s ===============================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
@@ -120,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

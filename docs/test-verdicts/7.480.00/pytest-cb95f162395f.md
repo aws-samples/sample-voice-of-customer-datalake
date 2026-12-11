@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_runs_before_the_participants_index_is_dropped
-digest: bd054903f82cd07ff328d85050727563fa97665cb5c527deb836c555924c0c0b
+digest: eac1fcf60d44a77d9e99daebd128725723712799a86bc450143edab090ba3f0e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,13 +59,13 @@ ______ test_the_token_sweep_runs_before_the_participants_index_is_dropped ______
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:93: in test_the_token_sweep_runs_before_the_participants_index_is_dropped
     assert names.index('participant_tokens') < names.index('participants')
 E   AssertionError: assert 29 < 28
-E    +  where 29 = <built-in method index of list object at 0xff6e5b31f3c0>('participant_tokens')
-E    +    where <built-in method index of list object at 0xff6e5b31f3c0> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
-E    +  and   28 = <built-in method index of list object at 0xff6e5b31f3c0>('participants')
-E    +    where <built-in method index of list object at 0xff6e5b31f3c0> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
+E    +  where 29 = <built-in method index of list object at 0xfac45bc55700>('participant_tokens')
+E    +    where <built-in method index of list object at 0xfac45bc55700> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
+E    +  and   28 = <built-in method index of list object at 0xfac45bc55700>('participants')
+E    +    where <built-in method index of list object at 0xfac45bc55700> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_runs_before_the_participants_index_is_dropped
-============================== 1 failed in 0.12s ===============================
+============================== 1 failed in 0.13s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
 
-============================== 1 passed in 0.09s ===============================
+============================== 1 passed in 0.10s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
 
-============================== 1 passed in 0.09s ===============================
+============================== 1 passed in 0.10s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
 
-============================== 1 passed in 0.09s ===============================
+============================== 1 passed in 0.10s ===============================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

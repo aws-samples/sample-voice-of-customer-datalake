@@ -1,12 +1,12 @@
 ---
 item: 7.541.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_row_at_the_links_key_that_is_not_its_copy_stops_the_registry_rows_delete[another-project]
-digest: ffb0b7635c754733b9e162d1579495e38f1f3a192162a697d7744db9a6241825
+digest: 64727cf287334258e3ac4eb5515e7f69e85302d02c298035353e5e4b3b72b00a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 90e5b3a68
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ a registry row's link copy is taken as the migration's copy even when it names a
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4100,8 +4100,7 @@
+@@ -4103,8 +4103,7 @@
      there = store.read_copy(table, {**link, 'pk': copier.default_prefix(ws) + link['pk']})
      if there is None:
          return False, set()
@@ -59,12 +59,18 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_row_at_the_links_key_that_is_not_its_copy_stops_the_registry_rows_delete[another-project]
-========================= 1 failed, 1 warning in 1.24s =========================
+========================= 1 failed, 1 warning in 1.20s =========================
 ```
 
 ## Green
 
 After `migrate_copy.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
+========================= 1 passed, 1 warning in 1.14s =========================
+```
 
 ```
 collected 1 item
@@ -75,13 +81,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
+========================= 1 passed, 1 warning in 1.14s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.541.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.541.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.541.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.541.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

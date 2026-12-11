@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-digest: bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328
+digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 37139a4a8
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ The unmark's transaction clears the mark but leaves default's META active (its m
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -255,2 +255,3 @@
+@@ -266,2 +266,3 @@
 -        items = unmark_items(default, mark_holder, workspaces_table=workspaces_table,
 -                             aggregates_table=aggregates_table, freeze_holder=freeze_holder, holder=holder, now=now())
 +        items = [item for item in unmark_items(default, mark_holder, workspaces_table=workspaces_table,
@@ -54,31 +54,31 @@ The unmark's transaction clears the mark but leaves default's META active (its m
 
 ```
 _ test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:268: in test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:270: in test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
     assert _state(control) == (False, 'migrating')
 E   AssertionError: assert (False, 'active') == (False, 'migrating')
 E     
 E     At index 1 diff: 'active' != 'migrating'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-============================== 1 failed in 3.75s ===============================
+============================== 1 failed in 0.69s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction
-============================== 1 passed in 3.47s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

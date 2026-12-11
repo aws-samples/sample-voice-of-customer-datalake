@@ -1,12 +1,12 @@
 ---
 item: 7.471.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_the_deployment_s_reviews_never_count_for_default_s_agent
-digest: ba42a19cc335a09748347b730c8c5cd496e4a512b31c31604cc2fcd1bc0fde6f
+digest: 3252378a5102e46d65e1954e6a217dbf3c9a89805d16f5228553daeb1192507b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -62,18 +62,18 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:87: in tes
     assert hb.run_heartbeat(_context(), now=NOW)['started'] == 0
 E   assert 1 == 0
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"get_raw_categories_config:548","message":"Loaded 2 categories from settings","timestamp":"2026-12-09 12:00:00,362+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"get_raw_categories_config:548","message":"Loaded 2 categories from settings","timestamp":"2026-12-09 12:00:00,368+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"process_agent:507","message":"Agent run started","timestamp":"2026-12-09 12:00:00,387+0000","service":"test-voc","agent_id":"ag_22867da19042","run_id":"ar_01a10b660dc01bd3b479","trigger":"new_reviews","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"run_heartbeat:593","message":"Agent heartbeat finished","timestamp":"2026-12-09 12:00:00,387+0000","service":"test-voc","evaluated":1,"started":1,"outcomes":{"started":1},"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"get_raw_categories_config:595","message":"Loaded 2 categories from settings","timestamp":"2026-12-11 12:00:00,393+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"get_raw_categories_config:595","message":"Loaded 2 categories from settings","timestamp":"2026-12-11 12:00:00,401+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"process_agent:507","message":"Agent run started","timestamp":"2026-12-11 12:00:00,419+0000","service":"test-voc","agent_id":"ag_d805558ad143","run_id":"ar_01a10b660dc0a7e8b258","trigger":"new_reviews","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"run_heartbeat:593","message":"Agent heartbeat finished","timestamp":"2026-12-11 12:00:00,420+0000","service":"test-voc","evaluated":1,"started":1,"outcomes":{"started":1},"workspace_id":"UNATTRIBUTED"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc:api.py:548 Loaded 2 categories from settings
-INFO     test-voc:api.py:548 Loaded 2 categories from settings
+INFO     test-voc:api.py:595 Loaded 2 categories from settings
+INFO     test-voc:api.py:595 Loaded 2 categories from settings
 INFO     test-voc:handler.py:507 Agent run started
 INFO     test-voc:handler.py:593 Agent heartbeat finished
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_the_deployment_s_reviews_never_count_for_default_s_agent
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -116,10 +116,11 @@ collected 1 item
 
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
 
 `test_the_deployment_s_reviews_never_count_for_default_s_agent`: as its name says. Real path: the agents' heartbeat's own tick (agents/heartbeat/handler.py) over moto's tables, the membership read a stand-in where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 15:2x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant
-digest: b16e3923430eb756507e399b26f9ce40393e7b3d1b857a6f636492384120adc9
+digest: a16f3d5997af8f78ad01dce601a893efd46f790bb55d0020a7f54449403fac51
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ The read asks for an attribute the grant does not name.
 diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambda/shared/migration_freeze.py
 --- a/voc-datalake/lambda/shared/migration_freeze.py
 +++ b/voc-datalake/lambda/shared/migration_freeze.py
-@@ -20,7 +20,7 @@
+@@ -46,7 +46,7 @@
  FREEZE_PARTITION: Final = 'MIGRATION#freeze'
  FREEZE_KEY: Final = {'pk': FREEZE_PARTITION, 'sk': 'freeze'}
  #: What a reader reads of the row: its keys alone (its presence is the freeze).
 -FREEZE_READ_ATTRIBUTES: Final = ('pk', 'sk')
 +FREEZE_READ_ATTRIBUTES: Final = ('pk', 'sk', 'status')
- 
- 
- def deployment_frozen(workspaces: Any) -> bool:
+ #: The freeze row's hold (7.533.00): its end and its start, written by M3's ``run --hold`` (its one home: the script
+ #: takes both names from here).
+ HOLD_UNTIL: Final = 'hold_until'
 ```
 
 ## Red
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migration_freeze.py F               [100%]
 voc-datalake/lambda/shared/test/test_migration_freeze.py:73: in test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant
 E   assert "MIGRATION_FREEZE_READ_ATTRIBUTES = ['pk', 'sk', 'status'] as const;" in '/**\n * What a domain API Lambda needs to act in a workspace (lambda/shared/request_workspace.py, docs/multi-workspac...y?.grant(role, ...KEY_ACTIONS_FOR_WRITE_ONLY_GRANT);\n  return { WORKSPACES_TABLE: workspacesTable.tableName };\n}\n\n'
 FAILED voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant
-========================= 1 failed, 1 warning in 0.37s =========================
+========================= 1 failed, 1 warning in 0.34s =========================
 ```
 
 ## Green
@@ -71,13 +71,13 @@ voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.373.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

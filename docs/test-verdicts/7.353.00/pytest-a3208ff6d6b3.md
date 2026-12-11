@@ -1,12 +1,12 @@
 ---
 item: 7.353.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_workspaces_prototype_pins_resume_across_invocations
-digest: 864d82784a5d66ae0f1366288943c70925ff801d1a5ec3755f478304ae65de79
+digest: cb9a4cc7da802d5f8ca6348a556f008f9a580b3a58d7fdc1e421afef530ce6a7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 3fe4e1720
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The request's workspace dropped where the slice threads it: in `jobs/workspace_e
 diff --git a/voc-datalake/lambda/jobs/workspace_export/entities.py b/voc-datalake/lambda/jobs/workspace_export/entities.py
 --- a/voc-datalake/lambda/jobs/workspace_export/entities.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/entities.py
-@@ -464,7 +464,7 @@
+@@ -465,7 +465,7 @@
          form, forms_start = cursor.get('form'), cursor.get('forms_start')
          pin_start = cursor.get('start')
          if not isinstance(form, str):  # None between forms; any other value is refused by check_pins_cursor
@@ -68,19 +68,19 @@ After `entities.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.33s =========================
+========================= 1 passed, 1 warning in 1.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.23s =========================
+========================= 1 passed, 1 warning in 1.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_handler.py .         [100%]
-========================= 1 passed, 1 warning in 1.27s =========================
+========================= 1 passed, 1 warning in 1.30s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ What it asserts: Three clock checks an invocation, so hand-overs fall inside a f
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.353.00, for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.353.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 44 (at 3fe4e1720) as 7.353.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.353.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

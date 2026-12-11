@@ -1,12 +1,12 @@
 ---
 item: 7.226.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_b_checks_thinned_claim_is_marked_for_the_approver
-digest: 80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac
+digest: 1ba8398dad00679abafa5687132fa797c5563f8e99b35d3862abbc9145dba719
 verdict: ACCEPT
-evaluator: voc-eval/134
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 3cf53836f
-tree: a36ab34ec3aa049256524524330353173eae0cd2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The approver's render never shows the refused mark.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -525,7 +525,7 @@
+@@ -607,7 +607,7 @@
      for note in claims:
          marks = ''.join(f'[^{numbers.setdefault(c, len(numbers) + 1)}]' for c in note.citations)
          about = f'**{_escape(note.subject)}**: ' if note.subject else ''
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py:41: in test_the_b_checks_thinned_claim_is_marked_for_the_approver
+__________ test_the_b_checks_thinned_claim_is_marked_for_the_approver __________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py:41: in test_the_b_checks_thinned_claim_is_marked_for_the_approver
+    assert f'Each operation has a test of its own.[^1] {MARK}' in shown
 E   AssertionError: assert 'Each operation has a test of its own.[^1] _(its other citations were refused: 2)_' in '# Test strategy: `tests`\n\n- **tested operations**: Each operation has a test of its own.[^1]\n\n[^1]: `tests/test_ops.py:3`\n'
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_b_checks_thinned_claim_is_marked_for_the_approver
-========================= 1 failed, 1 warning in 0.51s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_b_checks_thinned_claim_is_marked_for_the_approver
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_b_checks_thinned_claim_is_marked_for_the_approver
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+============================== 1 passed in 0.36s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.35s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/134 on voc-lead's carry of voc-mp-b's 57333b13e as 7.226.00 (tree a36ab34e, at 3cf53836f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

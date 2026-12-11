@@ -1,12 +1,12 @@
 ---
 item: 7.500.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestAnotherPersonsRunUnderWay::test_is_not_counted_and_the_job_is_complete
-digest: 94098eff72057130a52e3232983fc3be860c821f33b036323861e575ab982e3b
+digest: 5cc81bef4a501b0156904bc01e6b283ffda5a43d2e67fca7bec938f19cad1cc3
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
-tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E     At index 0 diff: Decimal('1') != None
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestAnotherPersonsRunUnderWay::test_is_not_counted_and_the_job_is_complete
-============================== 1 failed in 0.92s ===============================
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
 
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
 
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
 
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ## Reasons
@@ -118,3 +118,4 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [10
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.500.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

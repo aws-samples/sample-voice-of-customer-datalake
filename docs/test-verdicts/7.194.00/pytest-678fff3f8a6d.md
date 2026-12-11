@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/agents/test/test_plan_workspace_waits.py::test_with_the_seam_on_a_workspace_plans_project_job_wait_reads_its_workspaces_job
-digest: 1e86932c32fbb4b1fbf0a4b65bc055d478d6d301b1df6bb693b989539addb0d4
+digest: 366c9a9238e859a5def47dd007f878368218eec58fdf6e001d0246a99c135cdc
 verdict: ACCEPT
-evaluator: voc-eval/30
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: 26ea026fdfb67be834328a5633154dc10c6a2259
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -32,62 +32,51 @@ on Python 3.15.2. Recorded at 6f8c7adfb as the author asked. The author's tree w
 
 ## Break
 
-`_wait_workspace` no longer lets a project job's wait follow the seam (`SEAM_KINDS` dropped).
+`_wait_workspace` no longer lets a project job's wait follow the seam (`SEAM_KINDS` dropped). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/agents/conductor/plan_decide.py b/voc-datalake/lambda/agents/conductor/plan_decide.py
 --- a/voc-datalake/lambda/agents/conductor/plan_decide.py
 +++ b/voc-datalake/lambda/agents/conductor/plan_decide.py
-@@ -72,8 +72,7 @@
+@@ -75,5 +75,4 @@
      (shared/ws_repo.py ``scope_from_message``) when the META's field names no workspace: never read deployment-wide
      instead."""
      kind = wait.get('for')
 -    in_workspace = kind in plan_waits.WORKSPACE_KINDS or (kind in plan_waits.SEAM_KINDS
 -                                                          and project_request_scope.RESOLVE)
 +    in_workspace = kind in plan_waits.WORKSPACE_KINDS
-     if not in_workspace or WORKSPACE_FIELD not in state.meta:
-         return None
-     return scope_from_message(state.meta)
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_workspace_waits.py F           [100%]
-voc-datalake/lambda/agents/test/test_plan_workspace_waits.py:211: in test_with_the_seam_on_a_workspace_plans_project_job_wait_reads_its_workspaces_job
+_ test_with_the_seam_on_a_workspace_plans_project_job_wait_reads_its_workspaces_job _
+<scratch>/voc-datalake/lambda/agents/test/test_plan_workspace_waits.py:211: in test_with_the_seam_on_a_workspace_plans_project_job_wait_reads_its_workspaces_job
+    assert plan_decide._wait_workspace(_state(JOB_WAIT, **{WORKSPACE_FIELD: WS}), JOB_WAIT) == WorkspaceScope(WS)
 E   AssertionError: assert None == WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-E    +  where None = <function _wait_workspace at 0xfa8bc0a9a560>(PlanState(meta={'plan_id': 'plan_1', 'status': 'running', 'approver_sub': 'sub-ada', 'approver_username': 'ada', 'work..._1', 'job_id': 'job_7'}}}, order=['s0', 's1'], now=datetime.datetime(2026, 11, 14, 9, 0, tzinfo=datetime.timezone.utc)), {'for': 'project_job', 'project_id': 'proj_1', 'job_id': 'job_7'})
-E    +    where <function _wait_workspace at 0xfa8bc0a9a560> = plan_decide._wait_workspace
+E    +  where None = <function _wait_workspace at 0xf16b80402a30>(PlanState(meta={'plan_id': 'plan_1', 'status': 'running', 'approver_sub': 'sub-ada', 'approver_username': 'ada', 'work..._1', 'job_id': 'job_7'}}}, order=['s0', 's1'], now=datetime.datetime(2026, 11, 14, 9, 0, tzinfo=datetime.timezone.utc)), {'for': 'project_job', 'project_id': 'proj_1', 'job_id': 'job_7'})
+E    +    where <function _wait_workspace at 0xf16b80402a30> = plan_decide._wait_workspace
 E    +    and   PlanState(meta={'plan_id': 'plan_1', 'status': 'running', 'approver_sub': 'sub-ada', 'approver_username': 'ada', 'work..._1', 'job_id': 'job_7'}}}, order=['s0', 's1'], now=datetime.datetime(2026, 11, 14, 9, 0, tzinfo=datetime.timezone.utc)) = _state({'for': 'project_job', 'project_id': 'proj_1', 'job_id': 'job_7'}, **{'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
 E    +  and   WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-FAILED voc-datalake/lambda/agents/test/test_plan_workspace_waits.py::test_with_the_seam_on_a_workspace_plans_project_job_wait_reads_its_workspaces_job
-========================= 1 failed, 1 warning in 0.19s =========================
+FAILED <scratch>/voc-datalake/lambda/agents/test/test_plan_workspace_waits.py::test_with_the_seam_on_a_workspace_plans_project_job_wait_reads_its_workspaces_job
+============================== 1 failed in 0.35s ===============================
 ```
 
 ## Green
 
-After `plan_decide.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_workspace_waits.py .           [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_workspace_waits.py .           [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+PASSED <scratch>/voc-datalake/lambda/agents/test/test_plan_workspace_waits.py::test_with_the_seam_on_a_workspace_plans_project_job_wait_reads_its_workspaces_job
+============================== 1 passed in 0.27s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_workspace_waits.py .           [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.26s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.26s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +86,5 @@ voc-datalake/lambda/agents/test/test_plan_workspace_waits.py .           [100%]
   code under test computed.
 - **Stable.** Green 3/3 after the restore (and its five files, 87 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.194.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

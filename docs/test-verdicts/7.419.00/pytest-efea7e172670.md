@@ -1,12 +1,12 @@
 ---
 item: 7.419.00
 test: voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks
-digest: a5b198575370f4fc4e924b2370d7fafa25418f79e69f10a3f909629d856dfb77
+digest: 70db2830ddea88c5e6fe06543b9a1b3a73a71a55a50e87017cf0f534566a3d48
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: c9289346d
-tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,47 +39,61 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Each project's `META` read also asks for its name. In the scratch tree:
+Each project's `META` read also asks for its name.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_people.py b/voc-datalake/scripts/workspaces/migration_people.py
 --- a/voc-datalake/scripts/workspaces/migration_people.py
 +++ b/voc-datalake/scripts/workspaces/migration_people.py
-@@ -319,1 +319,1 @@
+@@ -316,7 +316,7 @@
+                     if is_share_id(row.get('sk')) and _registered_project(row.get('project_id')))
+     keys = [project_meta_key(project, workspace=None) for project in sorted(links)]
+     metas = {str(item['pk']).removeprefix('PROJECT#'): item
 -             for item in _batch_items(dynamodb, projects.name, keys, ('pk', 'status', PROJECT_DELETION_ATTRIBUTE))}
 +             for item in _batch_items(dynamodb, projects.name, keys, ('pk', 'status', PROJECT_DELETION_ATTRIBUTE, 'name'))}
+     return {project: count for project, count in sorted(links.items())
+             if project not in metas or is_project_tombstone(metas[project])}
+ 
 ```
 
 ## Red
 
 ```
-__ test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks __
-<scratch>/voc-datalake/lambda/shared/test/test_migration_people_script.py:866: in test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks
-    assert set(got['ExpressionAttributeNames'].values()) == {'pk', 'status', 'deletion_started_at'}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_people_script.py F        [100%]
+voc-datalake/lambda/shared/test/test_migration_people_script.py:866: in test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks
 E   AssertionError: assert {'deletion_st...pk', 'status'} == {'deletion_st...pk', 'status'}
 E     
 E     Extra items in the left set:
 E     'name'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks
-============================== 1 failed in 0.48s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_people.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks
-============================== 1 passed in 0.43s ===============================
-```
-
-```
-============================== 1 passed in 0.43s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_people_script.py
 - **not_tautology**: the expected counts, projects, names, message and arguments are the test's literals or read from its mocks' calls, not values the code under test computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto and mocks, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.419.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

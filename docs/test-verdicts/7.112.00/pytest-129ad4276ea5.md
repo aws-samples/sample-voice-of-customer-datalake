@@ -1,12 +1,12 @@
 ---
 item: 7.112.00
 test: voc-datalake/lambda/shared/test/test_product_extract.py::TestTheProposal::test_an_answer_asked_for_without_the_schema_may_key_its_fields_by_field
-digest: 6e293234181f54cb213239722bb796639a8b05df3a20c1341222e75b37dd2fba
+digest: 1f65f2f332deac89d0e7e795e418bc625039147b4e42848fb9d337940456beae
 verdict: ACCEPT
-evaluator: voc-eval/30
+evaluator: voc-eval/248
 author: voc-p7109-02/author
-sha: 6f8c7adfb
-tree: 26ea026fdfb67be834328a5633154dc10c6a2259
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ Re-evaluated (voc-eval/6) on the release as moved onto ecce2e15e and renumbered 
 diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda/shared/product_extract.py
 --- a/voc-datalake/lambda/shared/product_extract.py
 +++ b/voc-datalake/lambda/shared/product_extract.py
-@@ -483,7 +483,7 @@
+@@ -482,7 +482,7 @@
      so its ``fields`` is the schema's array; one asked for in the prompt alone (the fallback,
      shared/product_extract_model.py) may key them by field instead (``_entries``)."""
      by_id = {source.source_id: source for source in sources}
@@ -57,39 +57,38 @@ diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_product_extract.py F                [100%]
-_ TestTheProposal.test_an_answer_asked_for_without_the_schema_may_key_its_fields_by_field _
-voc-datalake/lambda/shared/test/test_product_extract.py:417: in test_an_answer_asked_for_without_the_schema_may_key_its_fields_by_field
+voc-datalake/lambda/shared/test/test_product_extract.py:447: in test_an_answer_asked_for_without_the_schema_may_key_its_fields_by_field
 E   AssertionError: assert ('gap', '') == ('proposed', 'Orbit')
 E     
 E     At index 0 diff: 'gap' != 'proposed'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_product_extract.py::TestTheProposal::test_an_answer_asked_for_without_the_schema_may_key_its_fields_by_field
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 1.50s =========================
 ```
 
 ## Green
 
-After `product_extract.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+After `product_extract.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -104,3 +103,4 @@ voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/30, tree 26ea026f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_extract.py) red at line 443, green 3/3 (0.51, 0.46, 0.47 s).
 - **Judged again** (voc-eval/30, tree 26ea026f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_extract.py) red at line 447, green 3/3 (0.59, 0.55, 0.56 s).
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.112.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.448.00
 test: voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_probe_in_a_workspace_learns_nothing_of_a_known_external_address
-digest: 746bc78c154a574379a1f8210958095ad25de2932eb68f629a05b78a04342656
+digest: a2da02503f7873baaa465394c38c9cd3f2a48ff01241c4387674ead09af7084a
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/lambda/shared/participants_intake.py`, `_checked_before_lookup(
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_intake.py b/voc-datalake/lambda/shared/participants_intake.py
-index 51b0381fb..ab8f4623b 100644
 --- a/voc-datalake/lambda/shared/participants_intake.py
 +++ b/voc-datalake/lambda/shared/participants_intake.py
-@@ -99,7 +99,7 @@ def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, A
+@@ -101,7 +101,7 @@
      for entry in new_people:
          try:
              if not reader:
@@ -48,65 +47,44 @@ index 51b0381fb..ab8f4623b 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____ test_a_probe_in_a_workspace_learns_nothing_of_a_known_external_address ____
+collected 1 item
+voc-datalake/lambda/shared/test/test_participant_settings_workspace.py F [100%]
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py:112: in test_a_probe_in_a_workspace_learns_nothing_of_a_known_external_address
-    assert (intake.person_ids, [entry['reason'] for entry in intake.rejected]) == ([], [REASON_EXTERNAL])
-E   AssertionError: assert (['per_43c9776965a9b49b'], []) == ([], ['external_not_allowed'])
+E   AssertionError: assert (['per_34815a998ae4c86b'], []) == ([], ['external_not_allowed'])
 E     
-E     At index 0 diff: ['per_43c9776965a9b49b'] != []
+E     At index 0 diff: ['per_34815a998ae4c86b'] != []
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_probe_in_a_workspace_learns_nothing_of_a_known_external_address
-============================== 1 failed in 0.47s ===============================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `participants_intake.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
-
-============================== 1 passed in 0.43s ===============================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
-
-============================== 1 passed in 0.43s ===============================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
-
-============================== 1 passed in 0.43s ===============================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The email probes (``reader`` False) are refused before the address is looked up when the workspace's settings would refuse it, so the answer never tells whether it is known: an external person the workspace already holds is rejected like a new one, never returned (the deployment's open settings passed in do not decide). Real path: the participants' stores and intake (shared/participants_store.py, participants_intake.py, participants_settings.py), the settings route through the API's handler and M2's own script, over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.448.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_command_lines_hold_max_rule_is_the_same
-digest: 52f68bfeb2c8d96c1223ee61fc2ea65d3f80c8466ef352b0999b2cf396997109
+digest: c6f6cdf5cbbe45fc0a45cdb0df1fda98cb6e62f6a0b7a780c715dd7dbcced482
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______________ test_the_command_lines_hold_max_rule_is_the_same _______________
@@ -57,14 +57,14 @@ E   assert [True, False,..., True, False] == [False, False..., True, False]
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold.py::test_the_command_lines_hold_max_rule_is_the_same
-========================= 2 failed, 39 passed in 0.90s =========================
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -102,9 +102,10 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_hold.py .                   [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
 
 The command line refuses a --hold-max before any read by this one rule. Real path: M3's hold and resume (scripts/workspaces/migrate_cutover.py, migrate_opening.py), the freeze row's hold reader (shared/migration_freeze.py) and voc-retention's take (jobs/retention/migration_hold.py) over moto's tables, or over the test's recording stores where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-e's 401f94716, voc-lead.md 04:0x), its breaks run again here on the freeze.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

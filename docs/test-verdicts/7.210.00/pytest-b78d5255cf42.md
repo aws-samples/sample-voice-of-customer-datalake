@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py::test_the_check_knows_paths_and_lines_only_and_reads_each_file_once
-digest: 9ba8761ca835edfe8484f123bce915eecafef7f47d00875769e97bf7dec83b61
+digest: 2d6244ef9b0002fcb6c8b49434e5ff7ae93cc96f7132194477d5273a2598d05d
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,61 +30,49 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-Each citation reads its file again (no cache).
+Each citation reads its file again (no cache). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/understand.py b/voc-datalake/lambda/engineering/knowledge/understand.py
 --- a/voc-datalake/lambda/engineering/knowledge/understand.py
 +++ b/voc-datalake/lambda/engineering/knowledge/understand.py
-@@ -108,7 +108,7 @@
-             return None
+@@ -111,3 +111,3 @@
          if path not in sizes:
              return False if _owner(path, packages) == package else None
 -        if path not in lengths:
 +        if True:
-             size = sizes[path]
-             if (len(lengths) >= MAX_CHECKED_FILES or size > MAX_CHECKED_FILE_BYTES
-                     or spent + size > MAX_CHECKED_BYTES):
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py:107: in test_the_check_knows_paths_and_lines_only_and_reads_each_file_once
+______ test_the_check_knows_paths_and_lines_only_and_reads_each_file_once ______
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py:107: in test_the_check_knows_paths_and_lines_only_and_reads_each_file_once
+    assert reads == [APP, HOME]
 E   AssertionError: assert ['packages/we...utes/home.ts'] == ['packages/we...utes/home.ts']
 E     
 E     At index 1 diff: 'packages/web/src/app.ts' != 'packages/web/src/routes/home.ts'
 E     Left contains 2 more items, first extra item: 'packages/web/src/app.ts'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py::test_the_check_knows_paths_and_lines_only_and_reads_each_file_once
-========================= 1 failed, 1 warning in 0.30s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py::test_the_check_knows_paths_and_lines_only_and_reads_each_file_once
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-After `understand.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py::test_the_check_knows_paths_and_lines_only_and_reads_each_file_once
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+============================== 1 passed in 0.34s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.52s ===============================
+```
 
 ## Reasons
 
@@ -94,5 +82,6 @@ voc-datalake/lambda/engineering/knowledge/test/test_understand_marks.py . [100%]
 - **Fails on the break.** With no cache, a file is read twice (line 107).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

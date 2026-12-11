@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_with_no_opening_is_refused_before_anything_is_read
-digest: b3bc23d02ea474f11fe51b717d7d0fb5413cec2e6cbff1a395e7ef553e6a2dfd
+digest: ef1bb3a85ddda9df0fc69c36be9dc1ec5bb46d1fd862fd5ca42cbf26036d17f0
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,13 +54,13 @@ _______ test_a_verify_with_no_opening_is_refused_before_anything_is_read _______
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py:163: in test_a_verify_with_no_opening_is_refused_before_anything_is_read
     assert report.get('reason') == 'opening_not_built'
 E   AssertionError: assert None == 'opening_not_built'
-E    +  where None = <built-in method get of dict object at 0xfd8c149a5a40>('reason')
-E    +    where <built-in method get of dict object at 0xfd8c149a5a40> = {'status': 'ready', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
+E    +  where None = <built-in method get of dict object at 0xe2ee7beac800>('reason')
+E    +    where <built-in method get of dict object at 0xe2ee7beac800> = {'status': 'ready', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
 ----------------------------- Captured stderr call -----------------------------
 a mark exists: the freeze row stays, for the opening of writes or the rollback
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_with_no_opening_is_refused_before_anything_is_read
-============================== 1 failed in 0.38s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
 
 `test_a_verify_with_no_opening_is_refused_before_anything_is_read`: as its name says. Real path: M3's own run (scripts/workspaces/migrate_cutover.py ``run_step``, ``mark_held``, ``lifted``) over the test's recording store and its stand-in verify and opening (seams the run takes); the rule under test is the script's own code, none of it mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

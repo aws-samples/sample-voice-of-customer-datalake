@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_the_deployments_channel_is_never_a_workspaces_address
-digest: fcc9a1f0072561dc6b60b27aa91b66c79f266d5be70d6318887d6bbed51d71ee
+digest: 9b06348aef1cdf04050f33ae908de5f43c6bca2ea008adaa3d8b0981a90fc9ae
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,48 +46,62 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The deployment's channel is taken from every delivered alias, the workspaces' addresses included. In the scratch tree:
+The deployment's channel is taken from every delivered alias, the workspaces' addresses included.
 
 ```diff
+diff --git a/voc-datalake/lambda/email_intake/intake.py b/voc-datalake/lambda/email_intake/intake.py
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -349,1 +349,1 @@
+@@ -347,7 +347,7 @@
+     # (a workspace's email: its own address is its channel; the deployment's: the aliases it was delivered to, E3)
+     delivered = (ctx.delivered_locals if ctx.delivered_locals is not None
+                  else mime.recipient_aliases(parsed.message, ctx.inbox_domain))
 -    aliases = [ctx.inbox_local] if ctx.routed is not None else [a for a in delivered if a not in ctx.workspace_locals]
 +    aliases = [ctx.inbox_local] if ctx.routed is not None else list(delivered)
+     channel, feedback_type = compose.channel_and_type(aliases, text_cleanup.subject_tags(parsed.subject))
+     attachments_key = _archive(ctx, key, prepared.item_id)
+     item = compose.EmailItem(
 ```
 
 ## Red
 
 ```
-__________ test_the_deployments_channel_is_never_a_workspaces_address __________
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:235: in test_the_deployments_channel_is_never_a_workspaces_address
-    assert channels == {'': 'someone', WS_A: 'acme'}
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py F        [100%]
+voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:235: in test_the_deployments_channel_is_never_a_workspaces_address
 E   AssertionError: assert {'': 'acme', ...C7D8': 'acme'} == {'': 'someone...C7D8': 'acme'}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'': 'acme'} != {'': 'someone'}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_the_deployments_channel_is_never_a_workspaces_address
-============================== 1 failed in 0.44s ===============================
+FAILED voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_the_deployments_channel_is_never_a_workspaces_address
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `intake.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_the_deployments_channel_is_never_a_workspaces_address
-============================== 1 passed in 0.48s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py .        [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
-============================== 1 passed in 0.43s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py .        [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py .        [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -99,3 +113,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 7408e547 at 0999139bb (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.331.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

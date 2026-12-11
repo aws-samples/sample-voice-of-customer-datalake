@@ -1,12 +1,12 @@
 ---
 item: 7.134.00
 test: voc-datalake/lambda/shared/test/test_system_log_sources.py::TestDiscovery::test_each_target_keeps_its_groups_creation_time
-digest: 5b2a47bb85960a94a5843b0e9dba730770e3099125280cef159285c4806752e2
+digest: a34ab382c674bd7431f7a6d5ecbfa5e2a30be52aeb183d5cc760e8e8aa8e60cc
 verdict: ACCEPT
-evaluator: voc-eval/24
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 73c55ea39
-tree: 78f5a61bc07bd20f710e7e91988eb5ba3bcf5e9e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,37 +55,34 @@ diff --git a/voc-datalake/lambda/shared/system_log_sources.py b/voc-datalake/lam
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_system_log_sources.py F
-voc-datalake/lambda/shared/test/test_system_log_sources.py:99: in test_each_target_keeps_its_groups_creation_time
 E   AssertionError: assert {'projects-as...n': None, ...} == {'projects-as...n': None, ...}
-FAILED voc-datalake/lambda/shared/test/test_system_log_sources.py::TestDiscovery::test_each_target_keeps_its_groups_creation_time
-========================= 1 failed, 1 warning in 0.36s =========================
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Differing items:
+E     {'projects-assist': None} != {'projects-assist': 1763000000000}
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_system_log_sources.py::TestDiscovery::test_each_target_keeps_its_groups_creation_time
+============================== 1 failed in 0.62s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `system_log_sources.py` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_system_log_sources.py .
-========================= 1 passed, 1 warning in 0.82s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_system_log_sources.py .
-========================= 1 passed, 1 warning in 0.48s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_system_log_sources.py::TestDiscovery::test_each_target_keeps_its_groups_creation_time
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_system_log_sources.py .
-========================= 1 passed, 1 warning in 0.56s =========================
+============================== 1 passed in 0.39s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.39s ===============================
+```
 
 ## Reasons
 
@@ -100,3 +97,5 @@ voc-datalake/lambda/shared/test/test_system_log_sources.py .
 - **Re-recorded.** Judged again on tree 7f1fd725 (on b702d5c02): the same break red at line 99, and green 3/3 (0.31/0.31/0.31 s).
 - **Renumbered.** The item was renumbered 7.129.00 to 7.132.00 (tree 78f5a61b): this test's digest and every product file of the break are byte-identical to the tree judged (7f1fd725).
 - **Re-recorded.** Recorded under 7.132.00 by voc-eval/24.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.134.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

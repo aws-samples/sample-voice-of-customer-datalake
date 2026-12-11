@@ -1,12 +1,12 @@
 ---
 item: 7.542.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_first_attempts_put_the_deployment_then_dropped_whole_is_deleted_never_another_writers
-digest: 580a605108d047ffb9684d2fe04fac708f5a391c8581e45174eac22b281f0638
+digest: ad81bbba5fda71af7fbe31ed912728a3571d2a4dadff9be2d54f3b82a1db3096
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ diff --git a/voc-datalake/lambda/shared/plugin_configs.py b/voc-datalake/lambda/
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_first_attempts_put_the_deployment_then_dropped_whole_is_deleted_never_another_writers _
@@ -60,14 +60,18 @@ E     - [{"id": "a2", "app_name": "Example two"}]
 E     ?           ^                       ----
 E     + [{"id": "a1", "app_name": "Example"}]
 E     ?           ^
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,586+0000","service":"test-shared","workspace_id":"ws_01M9JFJY260EPCFHV23HGMX771"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py::test_a_first_attempts_put_the_deployment_then_dropped_whole_is_deleted_never_another_writers
-========================= 3 failed, 29 passed in 9.12s =========================
+============================== 1 failed in 1.44s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -79,20 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py .      [100%]
 
-============================== 1 passed in 1.23s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py .      [100%]
-
-============================== 1 passed in 1.33s ===============================
+============================== 1 passed in 1.39s ===============================
 ```
 
 ```
@@ -105,9 +96,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py .      [100%]
 
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 1.31s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror.py .      [100%]
+
+============================== 1 passed in 1.35s ===============================
 ```
 
 ## Reasons
 
 The rerun's row still names the first attempt's settings whole (``put_before``): once the deployment drops the plugin, a later freeze deletes them (its list kept as a history row), never ``plugin_differs``. Real path: M3's delta of the plugins, design-tools and radar-exa steps (scripts/workspaces/migrate_copy.py) through the store's real wiring over moto's tables, parameters and secrets, and the delete helpers (shared/plugin_configs.py delete_configs, shared/workspace_credentials.py) over moto; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-c's d4739c64c, voc-lead.md 13:xx), its breaks run again here on the freeze.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.472.00
 test: voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_another_workspace_s_plan_still_fails_the_wait_without_a_read
-digest: 5da01d9d75a3e725d9fe1addf07d44a4d7de4488578bfa1c872de42b1f44bda2
+digest: df99a725d6c8a8c0b742b6ed54a71b74aa25c46d953a49b782a69ff511e36365
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,8 +55,8 @@ ______ test_another_workspace_s_plan_still_fails_the_wait_without_a_read _______
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:130: in test_another_workspace_s_plan_still_fails_the_wait_without_a_read
     assert plan_decide._poll_wait(_workspace_wait_state(), 's2') is True
 E   AssertionError: assert False is True
-E    +  where False = <function _poll_wait at 0xf917742c45c0>(PlanState(meta={'plan_id': 'pl_000000000001', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, rows={'s1': {'status':...', 'timeout_minutes': 30}}}, order=['s1', 's2'], now=datetime.datetime(2026, 3, 2, 9, 1, tzinfo=datetime.timezone.utc)), 's2')
-E    +    where <function _poll_wait at 0xf917742c45c0> = plan_decide._poll_wait
+E    +  where False = <function _poll_wait at 0xeb6ac6ceada0>(PlanState(meta={'plan_id': 'pl_000000000001', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, rows={'s1': {'status':...', 'timeout_minutes': 30}}}, order=['s1', 's2'], now=datetime.datetime(2026, 3, 2, 9, 1, tzinfo=datetime.timezone.utc)), 's2')
+E    +    where <function _poll_wait at 0xeb6ac6ceada0> = plan_decide._poll_wait
 E    +    and   PlanState(meta={'plan_id': 'pl_000000000001', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, rows={'s1': {'status':...', 'timeout_minutes': 30}}}, order=['s1', 's2'], now=datetime.datetime(2026, 3, 2, 9, 1, tzinfo=datetime.timezone.utc)) = _workspace_wait_state()
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_another_workspace_s_plan_still_fails_the_wait_without_a_read
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.14s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.14s ===============================
 ```
 
 ## Reasons
 
 `test_another_workspace_s_plan_still_fails_the_wait_without_a_read`: as its name says. Real path: the plan conductor's wait (agents/conductor/plan_decide.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 15:2x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

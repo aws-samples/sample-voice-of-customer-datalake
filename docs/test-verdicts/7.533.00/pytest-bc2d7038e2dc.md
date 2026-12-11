@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
-digest: 912b929619930fb0539b6c1dc9d6f86e0335a40f9ea4d4ea93f1ddca3d94729e
+digest: 6056b8ce969cb66ae0e9d44cb8d6ae70559525e807b3493074fe5649b1b71f81
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py:110: in test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
 E   AssertionError: assert True is False
-E    +  where True = <function store_for.<locals>.<lambda> at 0xebcc87846820>('migration-m3-other', '2026-12-07T22:00:00+00:00')
-E    +    where <function store_for.<locals>.<lambda> at 0xebcc87846820> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xebcc8786e980>, meta=<function store_for.<locals>.<lamb...als>.schedule at 0xebcc8786eb90>, delete_hold_schedule=<function _hold_alarm_wiring.<locals>.delete at 0xebcc8786ea30>).mark_opening_begun
+E    +  where True = <function store_for.<locals>.<lambda> at 0xfdcfae1ca980>('migration-m3-other', '2026-12-07T22:00:00+00:00')
+E    +    where <function store_for.<locals>.<lambda> at 0xfdcfae1ca980> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xfdcfae36f8a0>, meta=<function store_for.<locals>.<lamb...als>.schedule at 0xfdcfae36ee50>, delete_hold_schedule=<function _hold_alarm_wiring.<locals>.delete at 0xfdcfae36f950>).mark_opening_begun
 FAILED voc-datalake/lambda/shared/test/test_migrate_hold_report.py::test_the_wired_store_marks_step_7_and_the_hold_on_m3s_freeze_row_only_for_its_holder
-========================= 1 failed, 1 warning in 0.62s =========================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 1.18s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -87,3 +87,6 @@ voc-datalake/lambda/shared/test/test_migrate_hold_report.py .            [100%]
 Through ``store_for``'s own wiring: step 7's start as ``opening_begun_at``, the hold as ``hold_until``, each written only while the row's holder is the one given. Real path: M3's hold and resume (scripts/workspaces/migrate_cutover.py, migrate_opening.py), the freeze row's hold reader (shared/migration_freeze.py) and voc-retention's take (jobs/retention/migration_hold.py) over moto's tables, or over the test's recording stores where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-e's 401f94716, voc-lead.md 04:0x), its breaks run again here on the freeze.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.533.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.533.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.533.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.533.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

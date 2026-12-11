@@ -1,12 +1,12 @@
 ---
 item: 7.465.00
 test: voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_apps_own_secret
-digest: aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6
+digest: 4e58984a9474530a2f84d17b6b577eeedff4aacefaeb9d8fef756348055e80e2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ Whether the delivery can be the App's is decided by its routing, not its path. I
 ```diff
 --- a/voc-datalake/plugins/github_issues/webhook/handler.py
 +++ b/voc-datalake/plugins/github_issues/webhook/handler.py
-@@ -140,1 +140,1 @@
+@@ -147,1 +147,1 @@
 -        if on_workspace_path(event) or not app_id:
 +        if self.on_workspace_route or not app_id:
 ```
@@ -58,12 +58,12 @@ _ test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_ap
     assert status == 200
 E   assert 401 == 200
 FAILED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_apps_own_secret
-============================== 1 failed in 0.34s ===============================
+============================== 1 failed in 0.35s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_apps_own_secret
@@ -86,3 +86,4 @@ PASSED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webh
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

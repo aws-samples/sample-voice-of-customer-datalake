@@ -1,12 +1,12 @@
 ---
 item: 7.251.00
 test: voc-datalake/lambda/shared/test/test_plan_schema_mutation.py::TestLimits::test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts
-digest: 129c4308c84c2bb28f19dd77aafa49b5e9a19464e85615e9db00b5beb22ead5c
+digest: 1d9d81ee227c3f3ae2ab49bdf439d6d56a9f7bc84196688c89a479d9cb870f21
 verdict: ACCEPT
-evaluator: voc-eval/163
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 5341ee683
-tree: 1f9ae2d1680fd6bf5278ff53701b46763b97eb15
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,43 +50,35 @@ diff --git a/voc-datalake/lambda/shared/plan_schema.py b/voc-datalake/lambda/sha
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_schema_mutation.py F           [100%]
-voc-datalake/lambda/shared/test/test_plan_schema_mutation.py:296: in test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts
 E   AssertionError: assert {'run_source'...steps'}], ...} == {'run_source'...steps'}], ...}
 E     
 E     Differing items:
-E     {'generate_personas': [{'message': 'at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, generate_personas, generate_document, build_prototype)', 'field': 'steps'}]} != {'generate_personas': [{'message': 'at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, generate_personas, generate_document, build_prot
-E     {'merge_documents': []} != {'merge_documents': [{'message': 'at most 6 steps that start a background job (run_source, run...
+E     {'generate_personas': [{'message': 'at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, generate_personas, generate_document, build_prototype)', 'field': 'steps'}]} != {'generate_personas': [{'message': 'at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, generate_personas, generate_document, build_prototype, merge_documents)', 'field': 'steps'}]}
+E     {'generate_document': [{'message': 'at most 6 steps that start a background job (run_source, run_scraper, run_agent, star...
 E     
 E     ...Full output truncated, use '-vv' to show
-FAILED voc-datalake/lambda/shared/test/test_plan_schema_mutation.py::TestLimits::test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts
-========================= 1 failed, 1 warning in 0.36s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_plan_schema_mutation.py::TestLimits::test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts
+============================== 1 failed in 0.41s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `plan_schema.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_schema_mutation.py .           [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_schema_mutation.py .           [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_plan_schema_mutation.py::TestLimits::test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_schema_mutation.py .           [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.57s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +89,5 @@ voc-datalake/lambda/shared/test/test_plan_schema_mutation.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/163 on voc-lead's carry of voc-mp-e's bd38244a9 as 7.251.00 (tree 1f9ae2d1, at 5341ee683), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.251.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

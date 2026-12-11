@@ -1,12 +1,12 @@
 ---
 item: 7.261.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_b_checks_workflow_citation_reaches_the_tests_draft
-digest: d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9
+digest: 8812176f97908d7ec7e6a373397d78369c2d53faf32894818566a90e8360378f
 verdict: ACCEPT
-evaluator: voc-eval/175
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 4bd8925fe
-tree: 8a8b46dfeaef91850b573945cf65b1765488a7c7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Only a top-level file is repository-level at the run's end (a `.github/` file is
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -158,7 +158,7 @@
+@@ -160,7 +160,7 @@
      top-level file, or a path under a top-level dot-folder such as ``.github/``): where a package's tooling and CI live.
      The one exception to the package-prefix rule: such a path, cited by a package's mapper, is that package's evidence
      (``cited_paths``), and it never decides where a note goes (``_destination``)."""
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-dat
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:62: in test_the_b_checks_workflow_citation_reaches_the_tests_draft
+_________ test_the_b_checks_workflow_citation_reaches_the_tests_draft __________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:62: in test_the_b_checks_workflow_citation_reaches_the_tests_draft
+    assert runs.claim in cited
 E   AssertionError: assert 'The test workflow runs pytest on each push.' in {}
 E    +  where 'The test workflow runs pytest on each push.' = Note(kind='ci', package='tests', claim='The test workflow runs pytest on each push.', citations=('.github/workflows/test.yml:8',), subject='test workflow', author='', refused=0).claim
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_b_checks_workflow_citation_reaches_the_tests_draft
-========================= 1 failed, 1 warning in 0.53s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_b_checks_workflow_citation_reaches_the_tests_draft
+============================== 1 failed in 0.38s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_b_checks_workflow_citation_reaches_the_tests_draft
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/175 on voc-lead's carry of voc-mp-b's 3ebd941e8 with its must-fix as 7.261.00 (tree 8a8b46df, at 4bd8925fe), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.261.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

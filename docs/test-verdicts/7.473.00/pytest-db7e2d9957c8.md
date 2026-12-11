@@ -1,12 +1,12 @@
 ---
 item: 7.473.00
 test: voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheWorkspacesSenderRows::test_a_listed_workspaces_rows_are_deleted
-digest: 7f46cda3a253ee324ebd8196605d1f2dceaaa4e8df5e6bcebd08dbfd900820db
+digest: 700d0cdf2fc4c2e129b58944c49230e2ff96779aa04820cf7fd6ac01fa7669bf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,19 +55,19 @@ The recorded break replayed on this tree; the test red at its own assertion:
 ____ TestTheWorkspacesSenderRows.test_a_listed_workspaces_rows_are_deleted _____
 voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py:160: in test_a_listed_workspaces_rows_are_deleted
     assert _sources(watermarks) & rows == set()
-E   AssertionError: assert {'WS#ws_01JC3...6-12-09', ...} == set()
+E   AssertionError: assert {'WS#ws_01JC3...6-12-11', ...} == set()
 E     
 E     Extra items in the left set:
-E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-05'
-E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-04'
-E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-06'
-E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-08'
-E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-04'...
+E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-08'
+E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-09'
+E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-10'
+E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-09'
+E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#email_intake#sender#3d9b196e8e2ece7005eb0ee1d1bd70a1#2026-12-11'...
 E     
 E     ...Full output truncated, use '-vv' to show
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheWorkspacesSenderRows::test_a_listed_workspaces_rows_are_deleted
-============================== 1 failed in 0.56s ===============================
+============================== 1 failed in 1.01s ===============================
 ```
 
 ## Green
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py .   [100%]
 
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py .   [100%]
 
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py .   [100%]
 
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons
@@ -123,3 +123,4 @@ voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py .   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 30 as 7.473.00 (at 5a86bab0d, tree 627bd96c), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

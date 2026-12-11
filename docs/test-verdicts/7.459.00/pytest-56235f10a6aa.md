@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_unrecorded_step_keeps_its_removed_objects_in_the_report
-digest: 574a163ffb850ce87041e73a2a4aba7cef42dc64126dde3255a6eaba90a82b3e
+digest: 778755cb5ce7e4845132464935a943b77039a177baba60762c1b937589715f22
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ An unrecorded step's changed families are left out of the report. In the scratch
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -386,3 +386,1 @@
+@@ -521,3 +521,1 @@
 -            if done.get('run_recorded') is False:  # its writes made, its D4 record missing: stop, named, whatever else
 -                if families := _changed_families(done):
 -                    changed[name] = families
@@ -63,24 +63,24 @@ E
 E     At index 2 diff: None != {'plugins': ['plugins']}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_unrecorded_step_keeps_its_removed_objects_in_the_report
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_unrecorded_step_keeps_its_removed_objects_in_the_report
-============================== 1 passed in 0.84s ===============================
-```
-
-```
 ============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.44s ===============================
+```
+
+```
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::te
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

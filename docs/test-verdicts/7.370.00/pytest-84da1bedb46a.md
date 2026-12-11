@@ -1,12 +1,12 @@
 ---
 item: 7.370.00
 test: voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_selected_pin_names_the_form_its_version_lists_it_from_never_the_deployments_formula
-digest: ce36f2ee8bc2759cac77119e7255bae6af54bb6f53a52278bebe29fdbef44828
+digest: 66b8b8699e2b33a9e171fabfad7611c17c5a5d59821b182aa906874b54cb801c
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ E
 E     At index 0 diff: {'pin_id': 'pin_20261115090000000000abc123', 'form_id': 'pf_bcdb63b3f3f03ed4', 'document_id': 'prototype_636fb56e7fb1f6bea8bd', 'version': 1} != {'pin_id': 'pin_20261115090000000000abc123', 'form_id': 'pf_422b1fb6d18a58a7', 'document_id': 'prototype_636fb56e7fb1f6bea8bd', 'version': 1}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_selected_pin_names_the_form_its_version_lists_it_from_never_the_deployments_formula
-========================= 1 failed, 1 warning in 0.63s =========================
+========================= 1 failed, 1 warning in 0.69s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `prototype_feedback.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 1.53s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -87,3 +87,4 @@ voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 
 A workspace version's row stores its own scoped pin form. A pin listed from that form, whose own row lacks a `form_id`, must be accepted by `selected_pins` with that form, so Apply marks and replies to it where it lives, never under the deployment's `pin_form_id(document_id)`. Real store over moto's tables, its expected form id the test's own `scoped_pin_form_id`. Red on this break: the accepted pin names the deployment formula's form. Dropping the stamp alone crashes in the product (KeyError), so it is not the evidence; restoring only the old fallback stays green, as it should, because the stamp still supplies the form. (Plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here; voc-eval3's 03:35, 03:49 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.370.00, for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.370.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

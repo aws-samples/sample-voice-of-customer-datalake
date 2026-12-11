@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_agent_pack_review_sections.py::test_the_agents_read_holds_no_flagged_or_dropped_claim
-digest: f380febe632a4dfa2fa2b8281461f051edb438044c9928df7497a05e811544f1
+digest: 68926301efd8a6dfc4efbfcc30ab9133e4f7442cdda747bd33574c6d3e84adc2
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The agents' read renders the approver's parts too (`review=True`).
 diff --git a/voc-datalake/lambda/engineering/knowledge/store.py b/voc-datalake/lambda/engineering/knowledge/store.py
 --- a/voc-datalake/lambda/engineering/knowledge/store.py
 +++ b/voc-datalake/lambda/engineering/knowledge/store.py
-@@ -383,7 +383,7 @@
+@@ -442,7 +442,7 @@
          if approved is None:
              return None
          fence = nonce()
@@ -53,7 +53,7 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/store.py b/voc-datalake/l
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_agent_pack_review_sections.py F [100%]
 voc-datalake/lambda/engineering/knowledge/test/test_agent_pack_review_sections.py:41: in test_the_agents_read_holds_no_flagged_or_dropped_claim
-E   AssertionError: assert '## Flagged ... not applied' not in '<<<DATA kno...38addc6b0>>>'
+E   AssertionError: assert '## Flagged ... not applied' not in '<<<DATA kno...475d58278>>>'
 E     
 E     '## Flagged for rev...n edit, not applied' is contained here:
 E        person)
@@ -61,7 +61,6 @@ E
 E       ## Flagged for review: contradicts an edit, not applied
 E       
 E       - **errors**: Errors are returned as values.[^1]...
-E     
 FAILED voc-datalake/lambda/engineering/knowledge/test/test_agent_pack_review_sections.py::test_the_agents_read_holds_no_flagged_or_dropped_claim
 ```
 
@@ -72,19 +71,19 @@ After `store.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_agent_pack_review_sections.py . [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_agent_pack_review_sections.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_agent_pack_review_sections.py . [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +97,4 @@ voc-datalake/lambda/engineering/knowledge/test/test_agent_pack_review_sections.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

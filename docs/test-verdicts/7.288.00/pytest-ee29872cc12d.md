@@ -1,12 +1,12 @@
 ---
 item: 7.288.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_an_ended_runs_end_names_nothing_and_logs_no_failure
-digest: ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2
+digest: 42597e5bf85086c8e9de21af589c2a7a42faf10ed92a1c4aeae0f5810594f6dc
 verdict: ACCEPT
-evaluator: voc-eval/210
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: d3b11c956
-tree: fee474669d6476e4d0d39284e88cee2881c93a73
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py:153: in test_an_ended_runs_end_names_nothing_and_logs_no_failure
 E   assert not [<LogRecord: test-voc, 20, <scratch>/voc-datalake/lambda/engineering/runtime/understand_end.py, 478, "engineering pack: the run moved on before its undrafted packages were named">]
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_an_ended_runs_end_names_nothing_and_logs_no_failure
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `understand_end.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_not
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/210 on voc-lead's carry of voc-mp-b's db6b9d868 as 7.288.00 (tree fee47466, at d3b11c956), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.288.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

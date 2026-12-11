@@ -1,12 +1,12 @@
 ---
 item: 7.200.00
 test: voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_a_run_stopped_midway_and_run_again_records_each_removal_once
-digest: 005a6775c318402f4539f493c1a68b77752abac29ed951adb516a530fc3e0274
+digest: 4b8eef4efd04296b56ba6cbfe4ce6e6966bc18e09dcc4ab19c139936e84a45d9
 verdict: ACCEPT
-evaluator: voc-eval/105
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b77f0f3fa
-tree: b92f7446ab756d98fc3594dc8d40c9a92cda6a9f
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/shared/delete_audit.py b/voc-datalake/lambda/shared/delete_audit.py
 --- a/voc-datalake/lambda/shared/delete_audit.py
 +++ b/voc-datalake/lambda/shared/delete_audit.py
-@@ -104,7 +104,7 @@
+@@ -108,7 +108,7 @@
      7.199.00) gives the delete's own time, and the row's ``recorded_at`` says when it was written. Unlike
      ``record_delete`` it RAISES on any other failure: the delete is not done until its record is."""
      try:
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/delete_audit.py b/voc-datalake/lambda/sh
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py F [100%]
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py:219: in test_a_run_stopped_midway_and_run_again_records_each_removal_once
-E   AssertionError: assert ['comment_ser...429847+00:00'] == ['comment_ser...b98d7d5c2cb6']
+______ test_a_run_stopped_midway_and_run_again_records_each_removal_once _______
+<scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py:219: in test_a_run_stopped_midway_and_run_again_records_each_removal_once
+    assert sorted(audits) == sorted({'comment_series#gone#' + SERIES, 'comment_series#never#' + SERIES,
+E   AssertionError: assert ['comment_ser...517551+00:00'] == ['comment_ser...b98d7d5c2cb6']
 E     
-E     At index 0 diff: 'comment_series#gone#ser_aaaaaaaaaaaaaaaaaaaaaaaa#2026-11-30T12:00:00.445199+00:00' != 'comment_series#gone#ser_aaaaaaaaaaaaaaaaaaaaaaaa'
+E     At index 0 diff: 'comment_series#gone#ser_aaaaaaaaaaaaaaaaaaaaaaaa#2026-12-11T12:00:00.533478+00:00' != 'comment_series#gone#ser_aaaaaaaaaaaaaaaaaaaaaaaa'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_a_run_stopped_midway_and_run_again_records_each_removal_once
-========================= 1 failed, 1 warning in 0.57s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_a_run_stopped_midway_and_run_again_records_each_removal_once
+============================== 1 failed in 0.64s ===============================
 ```
 
 ## Green
 
-After `delete_audit.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_a_run_stopped_midway_and_run_again_records_each_removal_once
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+============================== 1 passed in 0.61s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.62s ===============================
+```
 
 ## Reasons
 
@@ -93,5 +86,5 @@ voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [
 - **Fails on the break.** With a key per attempt, the second run records the link again (line 219).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa; its shared one-off command line moved this test's digest): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.200.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

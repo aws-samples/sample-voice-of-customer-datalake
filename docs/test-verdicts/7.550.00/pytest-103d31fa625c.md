@@ -1,12 +1,12 @@
 ---
 item: 7.550.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py::test_an_erasure_job_row_is_exported_without_its_hashes_or_secret
-digest: 025b8ae039594a02f96aa92e6b4f146efc34626706eeb60aa27b1e0f93bad868
+digest: e7a79b0d3d343b391bdc5edf501dffa22c42e3ec574bf768a45710daea14a537
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 0dcb4720d
-tree: ece0395195383593eb650fd05b7b3442e8bd93dd
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -69,19 +69,19 @@ After `entities.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.08s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.08s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100%]
-========================= 1 passed, 1 warning in 0.08s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,6 @@ voc-datalake/lambda/jobs/workspace_export/test/test_erasure_job_hashes.py . [100
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 46 as 7.550.00 (at 0dcb4720d, tree ece03951), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.550.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.550.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

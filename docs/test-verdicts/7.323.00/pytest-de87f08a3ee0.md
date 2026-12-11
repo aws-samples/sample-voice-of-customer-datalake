@@ -1,12 +1,12 @@
 ---
 item: 7.323.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
-digest: b6694bf8a6ec0a83a91039144842c1c775f07cd69672e40ee0196d846e5b84d7
+digest: edcdcbc39569ad1eb7848bea55ee3c4d70ee59cd94fec0e4bf268ea27af1650b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,11 +39,11 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A reference whose tokens cannot be read records no error (the refresh still answers error). In the scratch tree:
+(Refitted to the code as it is now, the same rule: A reference whose tokens cannot be read records no error to retry: its outcome is still written with status 'error' but an empty reason in place of the try-again message, so the test's own (status, error) comparison fails.) A reference whose tokens cannot be read records no error (the refresh still answers error). In the scratch tree:
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/design_references.py b/voc-datalake/lambda/shared/design_references.py
-index e6c94f9b6..ae108b14b 100644
+index e6c94f9b6..e84978b80 100644
 --- a/voc-datalake/lambda/shared/design_references.py
 +++ b/voc-datalake/lambda/shared/design_references.py
 @@ -724,7 +724,7 @@ def process_reference_event(table: Any, event: Mapping[str, Any],
@@ -51,7 +51,7 @@ index e6c94f9b6..ae108b14b 100644
          # Recorded as an error to try again, never read as a collaborator that is not there (no tokens).
          now = now_iso()
 -        record_outcome(table, str(ref_id), error_outcome(str(exc), now), now, workspace=workspace)
-+        pass
++        record_outcome(table, str(ref_id), error_outcome('', now), now, workspace=workspace)  # voc-eval3 break
          logger.warning('Design reference refresh not started: a collaborator is unavailable')
          return {'status': 'error'}
      outcome = process_reference(table, item, deps)
@@ -65,17 +65,19 @@ The recorded break replayed on this tree; the test red at its own assertion:
 __ test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry __
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:481: in test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
     assert (row['status'], row['error']) == ('error', 'The design-tool tokens could not be read; try Fetch again')
-                           ^^^^^^^^^^^^
-E   KeyError: 'error'
+E   AssertionError: assert ('error', '') == ('error', 'Th... Fetch again')
+E     
+E     At index 1 diff: '' != 'The design-tool tokens could not be read; try Fetch again'
+E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_workspace_tokens:1536","message":"A workspace's design-tool tokens are unreadable: ClientError","timestamp":"2026-12-09 12:00:01,529+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"WARNING","location":"process_reference_event:728","message":"Design reference refresh not started: a collaborator is unavailable","timestamp":"2026-12-09 12:00:01,529+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"_workspace_tokens:1539","message":"A workspace's design-tool tokens are unreadable: ClientError","timestamp":"2026-12-11 12:00:01,129+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"process_reference_event:728","message":"Design reference refresh not started: a collaborator is unavailable","timestamp":"2026-12-11 12:00:01,133+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
-WARNING  test-voc-api:settings_handler.py:1536 A workspace's design-tool tokens are unreadable: ClientError
+WARNING  test-voc-api:settings_handler.py:1539 A workspace's design-tool tokens are unreadable: ClientError
 WARNING  test-voc-api:design_references.py:728 Design reference refresh not started: a collaborator is unavailable
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
-============================== 1 failed in 1.73s ===============================
+============================== 1 failed in 1.29s ===============================
 ```
 
 ## Green
@@ -92,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.54s ===============================
+============================== 1 passed in 1.28s ===============================
 ```
 
 ```
@@ -105,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 3.22s ===============================
+============================== 1 passed in 1.20s ===============================
 ```
 
 ```
@@ -118,7 +120,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 2.66s ===============================
+============================== 1 passed in 1.16s ===============================
 ```
 
 ## Reasons
@@ -134,3 +136,5 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

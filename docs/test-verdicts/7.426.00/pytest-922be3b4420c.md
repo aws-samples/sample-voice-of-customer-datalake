@@ -1,12 +1,12 @@
 ---
 item: 7.426.00
 test: voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py::test_a_later_invocation_under_the_migrations_lock_waits_and_deletes_nothing
-digest: 9c84b657e2ab435fe1ab382a51f0f2fc524e844c9481f4056dfc93dd518c930a
+digest: d40499f7429f430d2deae2800adcef8f8f28d272d7d95ddc6c1d1a13263ac549
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,12 +60,12 @@ E
 E     - waiting
 E     + completed
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"take:96","message":"The migration lock is held by another holder","timestamp":"2026-12-09 12:00:00,258+0000","service":"test-voc","mode":"retention","tries":1,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"take:128","message":"The migration lock is held by another holder","timestamp":"2026-12-11 12:00:00,251+0000","service":"test-voc","mode":"retention","tries":1,"workspace_id":"DEPLOYMENT"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc:migration_hold.py:96 The migration lock is held by another holder
+INFO     test-voc:migration_hold.py:128 The migration lock is held by another holder
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py::test_a_later_invocation_under_the_migrations_lock_waits_and_deletes_nothing
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py . [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py . [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py . [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 24 as 7.426.00 (at 78db8383a, tree fec66c02), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

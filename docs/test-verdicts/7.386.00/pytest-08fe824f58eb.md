@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_an_erasure_by_email_sweeps_the_copies_of_a_board_rows_raw_folder
-digest: e90a2e6bd2e621f0b2c575a3d6586d9e2bc1191379072cc538d90855f36ea3c4
+digest: cfacd992dc094723c0fb923d21eaa073c352a6e3322ffcd341976bfee50996e5
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,16 +59,16 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:478: in 
 E   AssertionError: assert {'raw/feature...0bb/abc.json'} == {'raw/feature...0bb/abc.json'}
 E     
 E     Extra items in the left set:
-E     'ws/ws_01M9DASFZJ4HD4C56PEVVBJDD4/raw/feature_requests/2026/03/04/fr_000000000001/abc.json'
-E     'ws/ws_01M9DASFZJ4HD4C56PEVVBJDD4/raw/feature_requests/2026/03/04/sup_0000000000aa/abc.json'
+E     'ws/ws_01M9JFJXQX5SCBH6AT3QX632ZM/raw/feature_requests/2026/03/04/fr_000000000001/abc.json'
+E     'ws/ws_01M9JFJXQX5SCBH6AT3QX632ZM/raw/feature_requests/2026/03/04/sup_0000000000aa/abc.json'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,613+0000","service":"test-voc","workspace_id":"ws_01M9DASFZJ4HD4C56PEVVBJDD4"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,308+0000","service":"test-voc","workspace_id":"ws_01M9JFJXQX5SCBH6AT3QX632ZM"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_an_erasure_by_email_sweeps_the_copies_of_a_board_rows_raw_folder
-============================== 1 failed in 0.91s ===============================
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
@@ -85,7 +85,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -98,7 +98,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
@@ -111,7 +111,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.386.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

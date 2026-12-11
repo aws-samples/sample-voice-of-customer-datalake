@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_the_row_is_live_when_the_window_takes_the_migration_lock
-digest: 58a6473b22bb95397b6a9b7288133fa2f9a7090093f5db2290095cc3ce81d046
+digest: 944dee472579cc7650326643627ef25a5fda4bf1592004a8af55534f2947aab1
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The window's invocation runs after its run row is ended, so it works unseen.
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1111,7 +1111,7 @@
+@@ -1413,7 +1413,7 @@
                                                    str(context.aws_request_id), now=now, ends_by=now + RUN_DEADLINE))
          except _AWS_ERRORS as error:
              return _not_recorded(tables, event, mode, error)
@@ -49,61 +49,39 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-________ test_the_row_is_live_when_the_window_takes_the_migration_lock _________
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py F     [100%]
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py:87: in test_the_row_is_live_when_the_window_takes_the_migration_lock
-    assert all(counted == {'retention_window': 1} for counted in at_take)
 E   assert False
-E    +  where False = all(<generator object test_the_row_is_live_when_the_window_takes_the_migration_lock.<locals>.<genexpr> at 0xf543fd4d0040>)
-=========================== short test summary info ============================
+E    +  where False = all(<generator object test_the_row_is_live_when_the_window_takes_the_migration_lock.<locals>.<genexpr> at 0xfd65ccfa0820>)
 FAILED voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_the_row_is_live_when_the_window_takes_the_migration_lock
-============================== 1 failed in 0.40s ===============================
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-
-============================== 1 passed in 0.37s ===============================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-
-============================== 1 passed in 0.37s ===============================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-
-============================== 1 passed in 0.37s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -115,3 +93,4 @@ voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.413.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

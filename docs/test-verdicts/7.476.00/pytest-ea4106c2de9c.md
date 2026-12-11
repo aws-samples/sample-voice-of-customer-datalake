@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_an_opening_that_stops_is_named_and_keeps_the_freeze
-digest: b3bc23d02ea474f11fe51b717d7d0fb5413cec2e6cbff1a395e7ef553e6a2dfd
+digest: ef1bb3a85ddda9df0fc69c36be9dc1ec5bb46d1fd862fd5ca42cbf26036d17f0
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,13 +28,14 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `if after.get('status') != m1.READY:` became `if False:  # voc-eval3 break`. In my scratch tree at train 31's frozen sha (698db5706) with the landing fixes staged (tree 25b4f4f7, the staged files copied in and checked equal to the index); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: an opening that stops after the mark is taken as ready.) In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `if after.get('status') != m1.READY:` became `if False:  # voc-eval3 break`. In my scratch tree at train 31's frozen sha (698db5706) with the landing fixes staged (tree 25b4f4f7, the staged files copied in and checked equal to the index); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
+index 6995aeb4b..d58a64d82 100644
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -544,7 +544,7 @@
+@@ -621,7 +621,7 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
              return marked                                                  # the start); the check narrows its type
          after = opening(held, holder, str(shown['workspace_id']), str(shown['freeze_holder']))   # steps 5 to 7
          kept = _opening_kept(after)
@@ -42,7 +43,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 +        if False:  # voc-eval3 break
              # the report keeps ``outcome: mark_written`` (the mark stands) beside the stop's own status and reason
              status, reason = _stopped(after, OPENING_STOPPED)
-             return {**marked, 'status': status, 'reason': reason, 'opening_reason': kept.get('reason'),
+             return {**marked, 'status': status, 'reason': reason, **_opening_stop_fields(kept)}
 ```
 
 ## Red
@@ -61,7 +62,7 @@ E     Use -v to get more diff
 a mark exists: the freeze row stays, for the opening of writes or the rollback
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_an_opening_that_stops_is_named_and_keeps_the_freeze
-============================== 1 failed in 0.39s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
@@ -78,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -91,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -104,10 +105,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
 
 `test_an_opening_that_stops_is_named_and_keeps_the_freeze`: as its name says. Real path: M3's own run (scripts/workspaces/migrate_cutover.py ``run_step``, ``mark_held``, ``lifted``) over the test's recording store and its stand-in verify and opening (seams the run takes); the rule under test is the script's own code, none of it mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.291.00
 test: voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_every_package_takes_the_pins_major_and_no_other
-digest: d051e39488e3d478c500f3068f252eb6759b34108bf8baa1c38e228e213eb36d
+digest: 1392ef9a48bae6bebf8ac1584f078986f4c087174b63f7f4884ef2252cd19680
 verdict: ACCEPT
-evaluator: voc-eval/246
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: aa999a39c
-tree: 0f0f4670ad245fb1b989da50be88b4141ed23e6e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E     At index 0 diff: {'package.json': '>=26.13.0 <27', 'tools/kiro-acp-bridge/
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_every_package_takes_the_pins_major_and_no_other
-========================= 1 failed, 1 warning in 0.35s =========================
+========================= 1 failed, 1 warning in 0.34s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `package.json` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
 - **Judged** by voc-eval/214 on voc-lead's carry of voc-mp-c's a38cfe24e as 7.291.00 (tree ac537e10, at b2146e06e), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/215 on voc-lead's carry of voc-mp-c's a38cfe24e as 7.291.00 (tree 53fe1cb0, at b2146e06e): its file changed with voc-lead's landing lint fix (the same assertion), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/246 on voc-lead's train 17 (at aa999a39c, 7.407.00 staged): 7.407.00 moved the pin to Node 26.13.1, which moved this test's digest and the lines its earlier Break named. The Break above is the earlier verdict's own wall at Node 26; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.291.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

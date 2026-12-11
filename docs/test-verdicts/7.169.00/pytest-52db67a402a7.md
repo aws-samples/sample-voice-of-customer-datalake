@@ -1,12 +1,12 @@
 ---
 item: 7.169.00
 test: voc-datalake/lambda/api/test/test_product_proposal_routes.py::TestTheProposal::test_the_latest_proposal_names_the_prompt_its_extract_ran_with
-digest: 1545819dd1a12b878a3fc317532a014a84c8b50b90092a04c55746d5b2f0ecd8
+digest: 9862a5c605613524af055f28453f948e124834dad8533a1159ee592358b28685
 verdict: ACCEPT
-evaluator: voc-eval/66
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 38d1567e9
-tree: e65c0903918b743ff05d1e294aecaf230451adb0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/shared/product_proposals.py b/voc-datalake/lambda/shared/product_proposals.py
 --- a/voc-datalake/lambda/shared/product_proposals.py
 +++ b/voc-datalake/lambda/shared/product_proposals.py
-@@ -294,7 +294,7 @@
+@@ -290,7 +290,7 @@
                 for source in (listed if isinstance(listed, list) else []) if isinstance(source, dict)]
      return {'proposal_id': row.get('proposal_id'), 'status': row.get('status'), 'job_id': row.get('job_id'),
              'created_at': row.get('created_at'), 'model_id': model.get('id'), 'effort': model.get('effort'),
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: None != 'product-extract@3'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_product_proposal_routes.py::TestTheProposal::test_the_latest_proposal_names_the_prompt_its_extract_ran_with
-========================= 1 failed, 1 warning in 1.05s =========================
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `product_proposals.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_product_proposal_routes.py .           [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 2.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_product_proposal_routes.py .           [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_product_proposal_routes.py .           [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_product_proposal_routes.py .           [100%]
 - **Stable.** Green 3/3 after the restore (and its file, 32 passed, before the break); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/66 on tree e65c0903 (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.169.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

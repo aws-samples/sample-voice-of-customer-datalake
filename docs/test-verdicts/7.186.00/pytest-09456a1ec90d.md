@@ -1,12 +1,12 @@
 ---
 item: 7.186.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_refresh_whose_notes_cover_some_documents_keeps_v1s_others_with_their_citations
-digest: f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634
+digest: 9844db5505136faf8a249cc376d3ca32c5ac496b917774a614ffdea561798438
 verdict: ACCEPT
-evaluator: voc-eval/93
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 642f9b29c
-tree: fc08780667d9b28282589d293a0ae3b97d03adfe
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -108,7 +108,7 @@
-     documents: dict[str, tuple[Note, ...]] = {}
-     flagged: list[Flagged] = []
+@@ -366,7 +366,7 @@
+                                   [e for e in edits if e.kind == kind])
+                  for kind in KINDS if kind in learned} if previous is not None else {}
      for kind in KINDS:
 -        if previous is not None and kind not in learned:
 +        if False:
              documents[kind] = tuple(previous.documents.get(kind, ()))
              flagged.extend(f for f in previous.flagged if f.claim.kind == kind)
-             continue
+             reworded.extend(f for f in previous.reworded if f.claim.kind == kind)
 ```
 
 ## Red
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py F    [100%]
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py:34: in test_a_refresh_whose_notes_cover_some_documents_keeps_v1s_others_with_their_citations
-E   AssertionError: assert () == (Note(kind='t..., author=''),)
+E   AssertionError: assert () == (Note(kind='t..., refused=0),)
 E     
-E     Right contains one more item: Note(kind='test-strategy', package='packages/web', claim='Tests sit beside the code.', citations=('packages/web/test/app.test.ts:1', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), subject='tests', author='')
+E     Right contains one more item: Note(kind='test-strategy', package='packages/web', claim='Tests sit beside the code.', citations=('packages/web/test/app.test.ts:1', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), subject='tests', author='', refused=0)
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_refresh_whose_notes_cover_some_documents_keeps_v1s_others_with_their_citations
-========================= 1 failed, 1 warning in 0.27s =========================
+========================= 1 failed, 1 warning in 0.31s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py .    [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.27s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py .    [100%]
-========================= 1 passed, 1 warning in 0.23s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py .    [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded** by voc-eval/93 at voc-lead's carry of 7.173.00 as 7.186.00 (tree fc087806, at 642f9b29c): the same break; the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.186.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

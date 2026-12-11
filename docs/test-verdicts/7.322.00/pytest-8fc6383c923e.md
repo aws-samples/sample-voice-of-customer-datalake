@@ -1,12 +1,12 @@
 ---
 item: 7.322.00
 test: voc-datalake/lambda/design_capture/test_design_capture_worker.py::TestAWorkspacesWebsiteReference::test_an_event_naming_a_workspace_never_captures_the_deployments_reference
-digest: ab8ce0ed218466a87700e5e20abdaadf78fb83cc259281eb4cf80411c058c614
+digest: 82a38411770f65a40791fd7a7a4e7cd34e5752a05ddda53217cfd879b633dde2
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -78,60 +78,46 @@ E     Differing items:
 E     {'status': 'ready'} != {'status': 'skipped'}
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"bedrock_call_with_retry:965","message":"[BEDROCK] Attempt 1/1 for step 'design_logo_pick'","timestamp":"2026-12-05 12:00:00,405+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"bedrock_call_with_retry:969","message":"[BEDROCK] Calling client.converse(logo pick) for step 'design_logo_pick'...","timestamp":"2026-12-05 12:00:00,405+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"ERROR","location":"bedrock_call_with_retry:1010","message":"[BEDROCK] Unexpected error for step 'design_logo_pick' after 0.05s: NotImplementedError: The converse action has not been implemented","timestamp":"2026-12-05 12:00:00,457+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","exception":"Traceback (most recent call last):\n  File \"<scratch>/voc-datalake/lambda/shared/converse.py\", line 970, in bedrock_call_with_retry\n    result = call()\n  File \"<scratch>/voc-datalake/lambda/shared/converse.py\", line 470, in <lambda>\n    lambda: client.converse(**kwargs),\n            ~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py\", line 606, in _api_call\n    return self._make_api_call(operation_name, kwargs)\n           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<scratch>/voc-datalake/lambda/shared/test/strict_iam.py\", line 128, in judged_call\n    return original(self, operation_name, api_params)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py\", line 123, in wrapper\n    return func(*args, **kwargs)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py\", line 1076, in _make_api_call\n    http, parsed_response = self._make_request(\n                            ~~~~~~~~~~~~~~~~~~^\n        operation_model, request_dict, request_context\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py\", line 1100, in _make_request\n    return self._endpoint.make_request(operation_model, request_dict)\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py\", line 119, in make_request\n    return self._send_request(request_dict, operation_model)\n           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py\", line 231, in _send_request\n    raise exception\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py\", line 278, in _do_get_response\n    responses = self._event_emitter.emit(event_name, request=request)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py\", line 412, in emit\n    return self._emitter.emit(aliased_event_name, **kwargs)\n           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py\", line 256, in emit\n    return self._emit(event_name, kwargs)\n           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py\", line 239, in _emit\n    response = handler(**kwargs)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py\", line 40, in __call__\n    response = self.process_request(request)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py\", line 110, in process_request\n    status, headers, body = method_to_execute(\n                            ~~~~~~~~~~~~~~~~~^\n        normalized_request,\n        ^^^^^^^^^^^^^^^^^^^\n        normalized_request.raw_url,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        normalized_request.headers,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py\", line 218, in dispatch\n    return cls()._dispatch(*args, **kwargs)\n           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py\", line 399, in _dispatch\n    return self.call_action()\n           ~~~~~~~~~~~~~~~~^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py\", line 504, in call_action\n    raise NotImplementedError(f\"The {action} action has not been implemented\")\nNotImplementedError: The converse action has not been implemented","exception_name":"NotImplementedError","stack_trace":{"type":"NotImplementedError","value":"The converse action has not been implemented","module":"builtins","frames":[{"file":"<scratch>/voc-datalake/lambda/shared/converse.py","line":970,"function":"bedrock_call_with_retry","statement":"result = call()"},{"file":"<scratch>/voc-datalake/lambda/shared/converse.py","line":470,"function":"<lambda>","statement":"lambda: client.converse(**kwargs),"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py","line":606,"function":"_api_call","statement":"return self._make_api_call(operation_name, kwargs)"},{"file":"<scratch>/voc-datalake/lambda/shared/test/strict_iam.py","line":128,"function":"judged_call","statement":"return original(self, operation_name, api_params)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py","line":123,"function":"wrapper","statement":"return func(*args, **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py","line":1076,"function":"_make_api_call","statement":"http, parsed_response = self._make_request("},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py","line":1100,"function":"_make_request","statement":"return self._endpoint.make_request(operation_model, request_dict)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py","line":119,"function":"make_request","statement":"return self._send_request(request_dict, operation_model)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py","line":231,"function":"_send_request","statement":"raise exception"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py","line":278,"function":"_do_get_response","statement":"responses = self._event_emitter.emit(event_name, request=request)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py","line":412,"function":"emit","statement":"return self._emitter.emit(aliased_event_name, **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py","line":256,"function":"emit","statement":"return self._emit(event_name, kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py","line":239,"function":"_emit","statement":"response = handler(**kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py","line":40,"function":"__call__","statement":"response = self.process_request(request)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py","line":110,"function":"process_request","statement":"status, headers, body = method_to_execute("},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py","line":218,"function":"dispatch","statement":"return cls()._dispatch(*args, **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py","line":399,"function":"_dispatch","statement":"return self.call_action()"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py","line":504,"function":"call_action","statement":"raise NotImplementedError(f\"The {action} action has not been implemented\")"}]}}
-{"level":"ERROR","location":"bedrock_call_with_retry:1020","message":"[BEDROCK] Step 'design_logo_pick' failed after 1 attempts: The converse action has not been implemented","timestamp":"2026-12-05 12:00:00,460+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","exception":"Traceback (most recent call last):\n  File \"<scratch>/voc-datalake/lambda/shared/converse.py\", line 970, in bedrock_call_with_retry\n    result = call()\n  File \"<scratch>/voc-datalake/lambda/shared/converse.py\", line 470, in <lambda>\n    lambda: client.converse(**kwargs),\n            ~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py\", line 606, in _api_call\n    return self._make_api_call(operation_name, kwargs)\n           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<scratch>/voc-datalake/lambda/shared/test/strict_iam.py\", line 128, in judged_call\n    return original(self, operation_name, api_params)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py\", line 123, in wrapper\n    return func(*args, **kwargs)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py\", line 1076, in _make_api_call\n    http, parsed_response = self._make_request(\n                            ~~~~~~~~~~~~~~~~~~^\n        operation_model, request_dict, request_context\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py\", line 1100, in _make_request\n    return self._endpoint.make_request(operation_model, request_dict)\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py\", line 119, in make_request\n    return self._send_request(request_dict, operation_model)\n           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py\", line 231, in _send_request\n    raise exception\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py\", line 278, in _do_get_response\n    responses = self._event_emitter.emit(event_name, request=request)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py\", line 412, in emit\n    return self._emitter.emit(aliased_event_name, **kwargs)\n           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py\", line 256, in emit\n    return self._emit(event_name, kwargs)\n           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py\", line 239, in _emit\n    response = handler(**kwargs)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py\", line 40, in __call__\n    response = self.process_request(request)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py\", line 110, in process_request\n    status, headers, body = method_to_execute(\n                            ~~~~~~~~~~~~~~~~~^\n        normalized_request,\n        ^^^^^^^^^^^^^^^^^^^\n        normalized_request.raw_url,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        normalized_request.headers,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py\", line 218, in dispatch\n    return cls()._dispatch(*args, **kwargs)\n           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py\", line 399, in _dispatch\n    return self.call_action()\n           ~~~~~~~~~~~~~~~~^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py\", line 504, in call_action\n    raise NotImplementedError(f\"The {action} action has not been implemented\")\nNotImplementedError: The converse action has not been implemented","exception_name":"NotImplementedError","stack_trace":{"type":"NotImplementedError","value":"The converse action has not been implemented","module":"builtins","frames":[{"file":"<scratch>/voc-datalake/lambda/shared/converse.py","line":970,"function":"bedrock_call_with_retry","statement":"result = call()"},{"file":"<scratch>/voc-datalake/lambda/shared/converse.py","line":470,"function":"<lambda>","statement":"lambda: client.converse(**kwargs),"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py","line":606,"function":"_api_call","statement":"return self._make_api_call(operation_name, kwargs)"},{"file":"<scratch>/voc-datalake/lambda/shared/test/strict_iam.py","line":128,"function":"judged_call","statement":"return original(self, operation_name, api_params)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py","line":123,"function":"wrapper","statement":"return func(*args, **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py","line":1076,"function":"_make_api_call","statement":"http, parsed_response = self._make_request("},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py","line":1100,"function":"_make_request","statement":"return self._endpoint.make_request(operation_model, request_dict)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py","line":119,"function":"make_request","statement":"return self._send_request(request_dict, operation_model)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py","line":231,"function":"_send_request","statement":"raise exception"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py","line":278,"function":"_do_get_response","statement":"responses = self._event_emitter.emit(event_name, request=request)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py","line":412,"function":"emit","statement":"return self._emitter.emit(aliased_event_name, **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py","line":256,"function":"emit","statement":"return self._emit(event_name, kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py","line":239,"function":"_emit","statement":"response = handler(**kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py","line":40,"function":"__call__","statement":"response = self.process_request(request)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py","line":110,"function":"process_request","statement":"status, headers, body = method_to_execute("},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py","line":218,"function":"dispatch","statement":"return cls()._dispatch(*args, **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py","line":399,"function":"_dispatch","statement":"return self.call_action()"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py","line":504,"function":"call_action","statement":"raise NotImplementedError(f\"The {action} action has not been implemented\")"}]}}
-{"level":"WARNING","location":"choose_logo:134","message":"Logo pick call failed: NotImplementedError","timestamp":"2026-12-05 12:00:00,463+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"choose_logo:140","message":"Logo pick answer unusable; rules decide","timestamp":"2026-12-05 12:00:00,463+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"choose_logo:142","message":"Logo picked","timestamp":"2026-12-05 12:00:00,463+0000","service":"test-voc","by":"head_icon","fallback":"touch-icon","candidates":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"record_outcome:809","message":"Design reference archived or removed before its refresh finished; outcome dropped","timestamp":"2026-12-05 12:00:00,472+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"run_capture:432","message":"Design capture finished","timestamp":"2026-12-05 12:00:00,472+0000","service":"test-voc","status":"ready","ref_id":"ref_0123456789ab","host":"kirocrew.dev","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"bedrock_call_with_retry:965","message":"[BEDROCK] Attempt 1/1 for step 'design_logo_pick'","timestamp":"2026-12-11 12:00:00,442+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"bedrock_call_with_retry:969","message":"[BEDROCK] Calling client.converse(logo pick) for step 'design_logo_pick'...","timestamp":"2026-12-11 12:00:00,443+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"choose_logo:134","message":"Logo pick call failed: NotImplementedError","timestamp":"2026-12-11 12:00:00,504+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"choose_logo:140","message":"Logo pick answer unusable; rules decide","timestamp":"2026-12-11 12:00:00,504+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"choose_logo:142","message":"Logo picked","timestamp":"2026-12-11 12:00:00,504+0000","service":"test-voc","by":"head_icon","fallback":"touch-icon","candidates":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"record_outcome:809","message":"Design reference archived or removed before its refresh finished; outcome dropped","timestamp":"2026-12-11 12:00:00,514+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"run_capture:432","message":"Design capture finished","timestamp":"2026-12-11 12:00:00,515+0000","service":"test-voc","status":"ready","ref_id":"ref_0123456789ab","host":"kirocrew.dev","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:converse.py:965 [BEDROCK] Attempt 1/1 for step 'design_logo_pick'
 INFO     test-voc:converse.py:969 [BEDROCK] Calling client.converse(logo pick) for step 'design_logo_pick'...
-ERROR    test-voc:converse.py:1010 [BEDROCK] Unexpected error for step 'design_logo_pick' after 0.05s: NotImplementedError: The converse action has not been implemented
+ERROR    test-voc:converse.py:1010 [BEDROCK] Unexpected error for step 'design_logo_pick' after 0.06s: NotImplementedError: The converse action has not been implemented
 Traceback (most recent call last):
   File "<scratch>/voc-datalake/lambda/shared/converse.py", line 970, in bedrock_call_with_retry
     result = call()
   File "<scratch>/voc-datalake/lambda/shared/converse.py", line 470, in <lambda>
     lambda: client.converse(**kwargs),
             ~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 606, in _api_call
     return self._make_api_call(operation_name, kwargs)
            ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
   File "<scratch>/voc-datalake/lambda/shared/test/strict_iam.py", line 128, in judged_call
     return original(self, operation_name, api_params)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py", line 123, in wrapper
     return func(*args, **kwargs)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 1076, in _make_api_call
     http, parsed_response = self._make_request(
                             ~~~~~~~~~~~~~~~~~~^
         operation_model, request_dict, request_context
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 1100, in _make_request
     return self._endpoint.make_request(operation_model, request_dict)
            ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py", line 119, in make_request
     return self._send_request(request_dict, operation_model)
            ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py", line 231, in _send_request
     raise exception
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py", line 278, in _do_get_response
     responses = self._event_emitter.emit(event_name, request=request)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py", line 412, in emit
     return self._emitter.emit(aliased_event_name, **kwargs)
            ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py", line 256, in emit
     return self._emit(event_name, kwargs)
            ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py", line 239, in _emit
     response = handler(**kwargs)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py", line 40, in __call__
     response = self.process_request(request)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py", line 110, in process_request
     status, headers, body = method_to_execute(
                             ~~~~~~~~~~~~~~~~~^
         normalized_request,
@@ -142,13 +128,10 @@ Traceback (most recent call last):
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py", line 218, in dispatch
     return cls()._dispatch(*args, **kwargs)
            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py", line 399, in _dispatch
     return self.call_action()
            ~~~~~~~~~~~~~~~~^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py", line 504, in call_action
     raise NotImplementedError(f"The {action} action has not been implemented")
 NotImplementedError: The converse action has not been implemented
 ERROR    test-voc:converse.py:1020 [BEDROCK] Step 'design_logo_pick' failed after 1 attempts: The converse action has not been implemented
@@ -158,41 +141,29 @@ Traceback (most recent call last):
   File "<scratch>/voc-datalake/lambda/shared/converse.py", line 470, in <lambda>
     lambda: client.converse(**kwargs),
             ~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 606, in _api_call
     return self._make_api_call(operation_name, kwargs)
            ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
   File "<scratch>/voc-datalake/lambda/shared/test/strict_iam.py", line 128, in judged_call
     return original(self, operation_name, api_params)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py", line 123, in wrapper
     return func(*args, **kwargs)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 1076, in _make_api_call
     http, parsed_response = self._make_request(
                             ~~~~~~~~~~~~~~~~~~^
         operation_model, request_dict, request_context
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 1100, in _make_request
     return self._endpoint.make_request(operation_model, request_dict)
            ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py", line 119, in make_request
     return self._send_request(request_dict, operation_model)
            ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py", line 231, in _send_request
     raise exception
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/endpoint.py", line 278, in _do_get_response
     responses = self._event_emitter.emit(event_name, request=request)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py", line 412, in emit
     return self._emitter.emit(aliased_event_name, **kwargs)
            ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py", line 256, in emit
     return self._emit(event_name, kwargs)
            ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/hooks.py", line 239, in _emit
     response = handler(**kwargs)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py", line 40, in __call__
     response = self.process_request(request)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/botocore_stubber.py", line 110, in process_request
     status, headers, body = method_to_execute(
                             ~~~~~~~~~~~~~~~~~^
         normalized_request,
@@ -203,13 +174,10 @@ Traceback (most recent call last):
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py", line 218, in dispatch
     return cls()._dispatch(*args, **kwargs)
            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py", line 399, in _dispatch
     return self.call_action()
            ~~~~~~~~~~~~~~~~^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/moto/core/responses.py", line 504, in call_action
     raise NotImplementedError(f"The {action} action has not been implemented")
 NotImplementedError: The converse action has not been implemented
 WARNING  test-voc:logo_pick.py:134 Logo pick call failed: NotImplementedError
@@ -219,7 +187,7 @@ INFO     test-voc:design_references.py:809 Design reference archived or removed 
 INFO     test-voc:capture_worker.py:432 Design capture finished
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/design_capture/test_design_capture_worker.py::TestAWorkspacesWebsiteReference::test_an_event_naming_a_workspace_never_captures_the_deployments_reference
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
@@ -236,7 +204,7 @@ collected 1 item
 
 voc-datalake/lambda/design_capture/test_design_capture_worker.py .       [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -249,7 +217,7 @@ collected 1 item
 
 voc-datalake/lambda/design_capture/test_design_capture_worker.py .       [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -262,7 +230,7 @@ collected 1 item
 
 voc-datalake/lambda/design_capture/test_design_capture_worker.py .       [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
@@ -274,3 +242,4 @@ voc-datalake/lambda/design_capture/test_design_capture_worker.py .       [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto and fakes, in process).
 - **runs_in_gate**: a `test_` method of a `Test` class in `lambda/design_capture/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

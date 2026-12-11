@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_caps_and_counters_are_its_own
-digest: fcc9a1f0072561dc6b60b27aa91b66c79f266d5be70d6318887d6bbed51d71ee
+digest: 9b06348aef1cdf04050f33ae908de5f43c6bca2ea008adaa3d8b0981a90fc9ae
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,29 +46,26 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Two walls taken down together: a workspace's counters are kept under the deployment's stats key, and its state writes past the workspace's view. In the scratch tree:
+Two walls taken down together: a workspace's counters are kept under the deployment's stats key, and its state writes past the workspace's view. (Refitted at train 47's (A), 688a5a0a4: A workspace's caps are read from the deployment's settings row (none here: the defaults, daily cap 200) instead of its own, while its counters stay its own.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/lambda/email_intake/state.py
 +++ b/voc-datalake/lambda/email_intake/state.py
-@@ -90,1 +90,1 @@
--        self._view = None if workspace is None else ws_table(workspace, table, key_attribute)
-+        self._view = None
-@@ -162,1 +162,1 @@
--        return stats_key(self.day) if self.workspace is None else workspace_stats_key(self.workspace.ws, self.day)
-+        return stats_key(self.day)
+@@ -173,1 +173,1 @@
+-            self._caps = caps_from_row(self._config())
++            self._caps = caps_from_row(self._tables[1].get_item(Key=dict(CONFIG_KEY)).get('Item') or {})
 ```
 
 ## Red
 
 ```
 _______________ test_a_workspaces_caps_and_counters_are_its_own ________________
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:112: in test_a_workspaces_caps_and_counters_are_its_own
-    stats = aws['aggregates'].get_item(Key=inbox.workspace_stats_key(WS_A, DAY))['Item']
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   KeyError: 'Item'
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:115: in test_a_workspaces_caps_and_counters_are_its_own
+    with pytest.raises(intake.DailyCapError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE DailyCapError
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_caps_and_counters_are_its_own
-============================== 1 failed in 0.41s ===============================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
@@ -77,15 +74,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_caps_and_counters_are_its_own
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -97,4 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 7408e547 at 0999139bb (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

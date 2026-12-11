@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_tokens_name_it_and_are_listed_and_remembered_there
-digest: 588078338112faf1176126f32476dc79a200a4acf6822f4013c30caaa238c715
+digest: 52b7f26dde2f68e7ef310ac6fbcb9492df1e34d4520024933143fa01928f5cae
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/shared/participants_store.py b/voc-datalake/lam
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py F   [100%]
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py:102: in test_a_workspaces_tokens_name_it_and_are_listed_and_remembered_there
-E   AssertionError: assert ({'3c9cd6085b...e0547117422c') == ({'3c9cd6085b...7ba39ce8de44')
+E   AssertionError: assert ({'0309f4ce3f...53bb4783507f') == ({'0309f4ce3f...81d6d50c1c5d')
 E     
-E     At index 1 diff: '3c9cd6085b5ef7eb2273e0547117422c' != '3c9cd6085b5ef7eb2273e0547117422c0891a8af56e05be3e1b97ba39ce8de44'
+E     At index 1 diff: '0309f4ce3f428c8ac40e53bb4783507f' != '0309f4ce3f428c8ac40e53bb4783507f8b5f4c079953ad703e1481d6d50c1c5d'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_tokens_name_it_and_are_listed_and_remembered_there
-========================= 1 failed, 1 warning in 0.54s =========================
+========================= 1 failed, 1 warning in 0.63s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `participants_store.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,6 @@ voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.480.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

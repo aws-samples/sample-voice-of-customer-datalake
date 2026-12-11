@@ -1,12 +1,12 @@
 ---
 item: 7.428.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_default_s_hard_delete_reaches_every_copied_row
-digest: b7d61fe8f94ba126c13d4e3af1caf8df1017a0650bd75ff8014152303b67b688
+digest: 48c260e968869a376605b10f7963d447b47e07d020fa47311b78f13bfe515405
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,19 +54,19 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _____________ test_default_s_hard_delete_reaches_every_copied_row ______________
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py:158: in test_default_s_hard_delete_reaches_every_copied_row
     assert {pk for pk, _sk in _copies(deployment)} <= reached
-E   AssertionError: assert {'WS#ws_01M9A...0123456789ab'} <= {'WS#ws_01M9A...ENT_REGISTRY'}
+E   AssertionError: assert {'WS#ws_01M9J...0123456789ab'} <= {'WS#ws_01M9J...ENT_REGISTRY'}
 E     
 E     Extra items in the left set:
-E     'WS#ws_01M9ARCS1THGW6RSPMA1NMRSHR#AGENT#ag_0123456789ac'
-E     'WS#ws_01M9ARCS1THGW6RSPMA1NMRSHR#WORKFLOW#wf_0123456789ab'
-E     'WS#ws_01M9ARCS1THGW6RSPMA1NMRSHR#AGENT#ag_0123456789ab'
+E     'WS#ws_01M9JFJY69Q5YKQTYQV1SK51EB#WORKFLOW#wf_0123456789ab'
+E     'WS#ws_01M9JFJY69Q5YKQTYQV1SK51EB#AGENT#ag_0123456789ac'
+E     'WS#ws_01M9JFJY69Q5YKQTYQV1SK51EB#AGENT#ag_0123456789ab'
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,574+0000","service":"test-shared","workspace_id":"ws_01M9ARCS1THGW6RSPMA1NMRSHR"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,720+0000","service":"test-shared","workspace_id":"ws_01M9JFJY69Q5YKQTYQV1SK51EB"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_default_s_hard_delete_reaches_every_copied_row
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 1.27s ===============================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
 
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
@@ -96,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
 
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
@@ -109,10 +109,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
 
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ## Reasons
 
 jobs/workspace_delete/sweeps.py: the agents' owner list reads ``WS#{d}#AGENT_REGISTRY`` and deletes each partition it names whole, then the registry: every copy is in one of them. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

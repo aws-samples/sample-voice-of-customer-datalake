@@ -1,12 +1,12 @@
 ---
 item: 7.245.00
 test: voc-datalake/lambda/api/test/test_app_configs.py::TestSaveAppConfig::test_a_blank_app_name_is_a_400[app_reviews_ios]
-digest: 5331a25b5086285e10822bdd7e962fb5d397a1cc9c13605388fe65e513c18c15
+digest: f4e93681cc04f66fae22f8ef3bf57b5ae2bd70a2372a27dcccf637c5815c3583
 verdict: ACCEPT
-evaluator: voc-eval/156
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 5e5041841
-tree: 63a6030d542aa472548ddee1f062d7fd1d9c4848
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A blank (whitespace) app name is saved.
 diff --git a/voc-datalake/lambda/api/integrations_handler.py b/voc-datalake/lambda/api/integrations_handler.py
 --- a/voc-datalake/lambda/api/integrations_handler.py
 +++ b/voc-datalake/lambda/api/integrations_handler.py
-@@ -883,7 +883,7 @@
+@@ -884,7 +884,7 @@
          app_config['id'] = str(uuid.uuid4())[:8]
      name = app_config.get('app_name')
      # A name of spaces too: an app-review plugin strips it, so its reviews would import as plain `_iOS` / `_Android`.
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/api/test/test_app_configs.py F                       [100%]
 voc-datalake/lambda/api/test/test_app_configs.py:122: in test_a_blank_app_name_is_a_400
 E   assert 'app_name is required' in '{"success": false, "error": "Reviews cannot be imported under that app_name: use visible text with no \\"#\\", at most 252 characters once normalised."}'
-E    +  where '{"success": false, "error": "Reviews cannot be imported under that app_name: use visible text with no \\"#\\", at most 252 characters once normalised."}' = <function dumps at 0xedcd32dd10c0>({'success': False, 'error': 'Reviews cannot be imported under that app_name: use visible text with no "#", at most 252 characters once normalised.'})
-E    +    where <function dumps at 0xedcd32dd10c0> = json.dumps
+E    +  where '{"success": false, "error": "Reviews cannot be imported under that app_name: use visible text with no \\"#\\", at most 252 characters once normalised."}' = <function dumps at 0xfdd3dc4150c0>({'success': False, 'error': 'Reviews cannot be imported under that app_name: use visible text with no "#", at most 252 characters once normalised.'})
+E    +    where <function dumps at 0xfdd3dc4150c0> = json.dumps
 FAILED voc-datalake/lambda/api/test/test_app_configs.py::TestSaveAppConfig::test_a_blank_app_name_is_a_400[app_reviews_ios]
-========================= 1 failed, 1 warning in 0.64s =========================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `integrations_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_app_configs.py .                       [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_app_configs.py .                       [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_app_configs.py .                       [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/api/test/test_app_configs.py .                       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/156 on voc-lead's carry of voc-mp-e's 93406b2af as 7.245.00 (tree 63a6030d, at 5e5041841), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.245.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

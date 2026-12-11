@@ -1,12 +1,12 @@
 ---
 item: 7.539.00
 test: voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
-digest: 0f1c417b2f3f5683e3160ff24931d9ba98e9668c4081a7e74111caa751a735da
+digest: 834b1075561cede83bd8b3d9d0ba17f25cb668de26c3e1a0247bd676416a6e19
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 3fe4e1720
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ ___ test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded ____
     assert (_link(aws, key), _records(aws)) == (before, [])
 E   AssertionError: assert ({'pk': 'DOCS...links', ...}]) == ({'pk': 'DOCS...am', ...}, [])
 E     
-E     At index 1 diff: [{'pk': 'AUDIT#tombstone#migration_saved_links', 'sk': 'link#a71363d057ca5c843eb67cbb#73682d08c401', 'source': 'migration_saved_links', 'store': 'migration_saved_links', 'mode': 'erase', 'run_id': '73682d08c401', 'legal_basis': 'not recorded (set before 6.00.00)', 'started_at': '2026-12-10T12:00:00.318523+00:00', 'action': 'deidentifying', 'kind': 'saved_link'}] != []
+E     At index 1 diff: [{'pk': 'AUDIT#tombstone#migration_saved_links', 'sk': 'link#a71363d057ca5c843eb67cbb#a92fa26bf81a', 'source': 'migration_saved_links', 'store': 'migration_saved_links', 'mode': 'erase', 'run_id': 'a92fa26bf81a', 'legal_basis': 'not recorded (set before 6.00.00)', 'started_at': '2026-12-11T12:00:00.325773+00:00', 'action': 'deidentifying', 'kind': 'saved_link'}] != []
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
 ============================== 1 failed in 0.42s ===============================
@@ -70,15 +70,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_a_saved_link_that_does_not_name_the_address_is_left_and_unrecorded
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -90,5 +90,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::te
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.539.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree ce6e7955 at 3fe4e1720 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 44 (at 3fe4e1720) as 7.539.00, taken for voc-eval/248 (voc-lead's 17:35 split: 7.539.00's moved test_saved_links.py entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

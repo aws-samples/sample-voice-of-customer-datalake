@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason
-digest: 5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd
+digest: 228d028b2ab2e02f0ff8caf6410e17a1fa95814181ba98703454aced548c0990
 verdict: ACCEPT
-evaluator: voc-eval/130
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0f2ae766f
-tree: 77d803f58b7f8edd23078a5d1335d09f493bafa5
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,12 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A dropped note is recorded by its claim text instead of its subject, so the claim reaches the log.
+A dropped note is recorded by its claim text instead of its subject, so the claim reaches the log. (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/notes.py b/voc-datalake/lambda/engineering/knowledge/notes.py
 --- a/voc-datalake/lambda/engineering/knowledge/notes.py
 +++ b/voc-datalake/lambda/engineering/knowledge/notes.py
-@@ -185,7 +185,7 @@
+@@ -194,6 +194,6 @@
              reason = 'citation' if not kept else 'cap' if len(notes) >= MAX_NOTES else ''
          if reason:
              _drop(dropped, reason)
@@ -44,46 +43,38 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/notes.py b/voc-datalake/l
 +            subjects.append((reason, str(data.get('claim'))))
              continue
          removed += len(data['citations']) - len(kept)
-         notes.append(Note(kind=str(data['kind']), package=str(named), claim=safe_text(data['claim'], MAX_CLAIM),
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py:121: in test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason
+_ test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason _
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py:121: in test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason
+    assert [(r.__dict__['package'], r.__dict__['tasks'], r.__dict__['subject'], r.__dict__['reason']) for r in logged] \
 E   AssertionError: assert [('calculator..., 'citation')] == [('calculator..., 'citation')]
 E     
 E     At index 0 diff: ('calculator', ['t-1'], 'Each operation has a test of its own.', 'citation') != ('calculator', ['t-1'], 'test layout', 'citation')
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason
-========================= 1 failed, 1 warning in 0.43s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-After `notes.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+============================== 1 passed in 0.34s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.33s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +85,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

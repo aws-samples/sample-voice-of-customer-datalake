@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_tick_without_the_workspaces_table_cannot_tell_and_raises_after_the_fan_out
-digest: 8f7ab0a0cba22c8a3eee4cfadb69ddbedbce0bb4f7b8afdd6926964bc9d0877d
+digest: d77d43c57ca5584ac768ffa1b413b252824d8a30a0190270fea69d1db6415aeb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -65,19 +65,19 @@ After `base_ingestor.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.10s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.10s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.10s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.373.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.373.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

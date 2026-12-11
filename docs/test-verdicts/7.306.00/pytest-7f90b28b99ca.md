@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_each_form_the_design_does_not_place_yet_refuses_as_unplaced[BRIEF#-voc-aggregates]
-digest: 8ab4539a41c552655507227a35dec549f081a025f225e82d5991c8fe96fd6586
+digest: fa364f746124b94b01bf17570b8ad98286586065c3e96928a0cc5443d5828d46
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 70b57a7b9..0721d5ef1 100644
 
 ## Red
 
-The test case run on this break (1 red, this one); its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_each_form_the_design_does_not_place_yet_refuses_as_unplaced[BRIEF#-voc-aggregates] _
@@ -58,14 +58,14 @@ E   AssertionError: assert 'kept' == 'unplaced'
 E     
 E     - unplaced
 E     + kept
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_each_form_the_design_does_not_place_yet_refuses_as_unplaced[BRIEF#-voc-aggregates]
-============================== 1 failed in 0.32s ===============================
+============================== 1 failed in 0.35s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 
-============================== 1 passed in 0.30s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
-
-============================== 1 passed in 0.28s ===============================
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
@@ -103,9 +90,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.34s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
+
+============================== 1 passed in 0.33s ===============================
 ```
 
 ## Reasons
 
 Each form `KNOWN_UNPLACED` lists, here voc-aggregates' `BRIEF#` (a briefing's rows), must classify as kind `unplaced`, so M1's dry run refuses a deployment that holds one, named, until its slice places it. The expected kind is the module's own constant, not one the code computed. Red on this break: the form classifies as `kept`. This parameter replaces 7.306.00's `[AGENTSEED-voc-agents]`, gone since 7.382.00 placed AGENTSEED. voc-lead dropped that entry by hand at train 13 and registered this one in its place, as voc-mp-d/author (the gate never replaces an accepted test).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

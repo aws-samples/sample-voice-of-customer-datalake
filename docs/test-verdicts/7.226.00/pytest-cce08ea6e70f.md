@@ -1,12 +1,12 @@
 ---
 item: 7.226.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_never_decides_where_a_note_goes
-digest: 3ce67c149b9447d244a0993b9dcd0ceef1c10444ae90b1be3759227da1ad45f9
+digest: 060fd5706e6c9f3a89b70c2669da94f359dee6275ae547aa2575ad9e58c0a73d
 verdict: ACCEPT
-evaluator: voc-eval/134
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 3cf53836f
-tree: a36ab34ec3aa049256524524330353173eae0cd2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A note moved to another package loses its root-file citations (the root file tak
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -252,7 +252,7 @@
+@@ -256,7 +256,7 @@
      other = next(iter(holders)) if len(holders) == 1 else None
      if other is None or other == package:
          return package, raw
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-dat
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py:68: in test_a_root_file_never_decides_where_a_note_goes
+_______________ test_a_root_file_never_decides_where_a_note_goes _______________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py:68: in test_a_root_file_never_decides_where_a_note_goes
+    assert _cited(world, CALC)[about_calc.claim] == ('calculator/ops.py:4', 'pyproject.toml:2')
 E   AssertionError: assert ('calculator/ops.py:4',) == ('calculator/...oject.toml:2')
 E     
 E     Right contains one more item: 'pyproject.toml:2'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_never_decides_where_a_note_goes
-========================= 1 failed, 1 warning in 0.56s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_never_decides_where_a_note_goes
+============================== 1 failed in 0.39s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_never_decides_where_a_note_goes
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+============================== 1 passed in 0.56s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.46s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_fi
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/134 on voc-lead's carry of voc-mp-b's 57333b13e as 7.226.00 (tree a36ab34e, at 3cf53836f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_lost_hold_stops_the_undo_named
-digest: 647bbf9b04759ff667275d912d4f39aaa90c92609e6b3304c0585dc127c985d0
+digest: ef5ad8acaed7ab2cc7d0b6f272933ac6702d655038ac773e73df1e0dba54aef3
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 37139a4a8
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ The tokens' pages are walked without the guard, so a lost hold is first seen aft
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_unroute.py
 +++ b/voc-datalake/scripts/workspaces/migration_unroute.py
-@@ -201,2 +201,2 @@
+@@ -206,2 +206,2 @@
 -    _pages(walk, lambda cursor: walk.store.routes.query_page(
 -        routes.TOKENS_TABLE, GLOBAL_TOKEN_PK, routes.TOKEN_SK_PREFIX, routes.TOKEN_ROUTING_FIELDS, cursor), page)
 +    _pages(Walk(walk.store, walk.ws, walk.key, walk.apply, _no_guard, walk.max_pages), lambda cursor: walk.store.routes.query_page(
@@ -53,31 +53,31 @@ The tokens' pages are walked without the guard, so a lost hold is first seen aft
 
 ```
 ____________________ test_a_lost_hold_stops_the_undo_named _____________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:267: in test_a_lost_hold_stops_the_undo_named
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py:281: in test_a_lost_hold_stops_the_undo_named
     assert (answer['status'], answer['reason'], answer['stopped_at']) == ('stopped', 'lock_lost', 'tokens')
 E   AssertionError: assert ('stopped', '...ice-sessions') == ('stopped', '...st', 'tokens')
 E     
 E     At index 2 diff: 'voice-sessions' != 'tokens'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_lost_hold_stops_the_undo_named
-============================== 1 failed in 1.00s ===============================
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.py::test_a_lost_hold_stops_the_undo_named
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_unroute.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

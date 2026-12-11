@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening.py::test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close
-digest: de7682828aec727e19dc4da631abd47bb1f457461074f198284de7fa685f01d9
+digest: d2f6ba1fcb2209de7259a60a44e748aa18b40327452865d9cf5fe1782712f00f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b00a9ee68
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ E
 E     At index 1 diff: 'open-writes' != 'clear-pending'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
@@ -64,7 +64,7 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -72,7 +72,7 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_o
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -83,4 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_o
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

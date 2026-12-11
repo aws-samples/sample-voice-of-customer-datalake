@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_deployment_credential_is_checked_in_the_deployment_as_before
-digest: 30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217
+digest: 41a941ded334948c6633f04e2b732e61a20a43de4c11749600bf319cc0680788
 verdict: ACCEPT
-evaluator: voc-eval/182
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: e9a8a54db
-tree: 468f3c614cf8de25b1dfaae4a31a1420768a5867
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,40 +52,33 @@ diff --git a/voc-datalake/lambda/shared/mcp_workspace_pin.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py F             [100%]
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py:246: in test_a_deployment_credential_is_checked_in_the_deployment_as_before
+_____ test_a_deployment_credential_is_checked_in_the_deployment_as_before ______
+<scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin.py:246: in test_a_deployment_credential_is_checked_in_the_deployment_as_before
+    assert _refusal(table, IN_B, None) == (NotFoundError, 'Project not found')
 E   AssertionError: assert (<class 'None... 'no refusal') == (<class 'shar...ct not found')
 E     
 E     At index 0 diff: <class 'NoneType'> != <class 'shared.exceptions.NotFoundError'>
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_deployment_credential_is_checked_in_the_deployment_as_before
-========================= 1 failed, 1 warning in 0.48s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_deployment_credential_is_checked_in_the_deployment_as_before
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-After `mcp_workspace_pin.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_deployment_credential_is_checked_in_the_deployment_as_before
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+============================== 1 passed in 0.52s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +89,5 @@ voc-datalake/lambda/shared/test/test_mcp_credential_pin.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

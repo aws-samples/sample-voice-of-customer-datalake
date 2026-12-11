@@ -1,12 +1,12 @@
 ---
 item: 7.487.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept
-digest: ef2bbab90940ba74442f183f189c75127add15609e3f2823949dfd20d918de5c
+digest: 9ca7b54bf653ef1c72e471f4baea32917bb74b42eaf732bef3f781f5782e8593
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -38,16 +38,22 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Design tokens another writer put are put again over. In the scratch tree:
+(Refitted to the code as it is now, the same rule: design tokens another writer put in default are put again over (taken as the migration's own), never stopping the delta.) Design tokens another writer put are put again over. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index 81c410e7d..0d644d4d6 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1074,2 +1074,2 @@
--    if not is_ours(store.migration_key(ws, False), there, recorded):
+@@ -1299,7 +1299,7 @@ def _design_tools_to_write(store: Store, ws: str, there: Mapping[str, Any],
+     recorded = migration_digests(_step_rows(store, ws, DESIGN_TOOLS_RECORD_SK),
+                                  single=DESIGN_TOOLS).get(DESIGN_TOOLS, frozenset())
+     if not is_ours(store.migration_key(ws, False), there, recorded):
 -        raise copier.FamilyDiffers(DESIGN_TOOLS)
-+    if not is_ours(store.migration_key(ws, False), there, recorded):
-+        return True
++        return PUT, there  # voc-eval3 break: another writer's tokens put again over
+     if not tokens:
+         return CLEAR, there
+     if set(there) - set(tokens):
 ```
 
 ## Red
@@ -56,40 +62,19 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______ test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept _______
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:459: in test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept
-    report = tools._run(script, _delta(tokens_copied.store))
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py:67: in _run
-    return script.STEP_RUNS['design-tools'](store, lambda: {'status': 'ready', 'checks': []}, apply=apply,
-voc-datalake/scripts/workspaces/migrate_copy.py:1277: in design_tools_step
-    return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/scripts/workspaces/migrate_copy.py:535: in _recorded
-    result = {**work(), 'operator': operator}
-                ^^^^^^
-voc-datalake/scripts/workspaces/migrate_copy.py:1277: in <lambda>
-    return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
-                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/scripts/workspaces/migrate_copy.py:1383: in _copy_design_tools
-    return _copy_credential(store, ws, holder, report, now, CredentialCopy(
-voc-datalake/scripts/workspaces/migrate_copy.py:1374: in _copy_credential
-    stopped = _held_or_stopped(store, holder, copy, lock, stop,
-voc-datalake/scripts/workspaces/migrate_copy.py:627: in _held_or_stopped
-    _held_for_a_page(store, holder, work, state)
-voc-datalake/scripts/workspaces/migrate_copy.py:592: in _held_for_a_page
-    return work()
-           ^^^^^^
-voc-datalake/scripts/workspaces/migrate_copy.py:1352: in copy
-    verdict, held = one.to_write()
-    ^^^^^^^^^^^^^
-E   TypeError: cannot unpack non-iterable bool object
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:461: in test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept
+    assert (report['status'], report.get('reason')) == ('refused', 'design_tools_differs')
+E   AssertionError: assert ('ready', None) == ('refused', '...ools_differs')
+E     
+E     At index 0 diff: 'ready' != 'refused'
+E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,529+0000","service":"test-shared","workspace_id":"ws_01M9FX670D8Y68HXW5BW3CBC4N"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,582+0000","service":"test-shared","workspace_id":"ws_01M9JFJY22MAABFBK6TDBQ8BCW"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept
-============================== 1 failed in 1.19s ===============================
+============================== 1 failed in 1.23s ===============================
 ```
 
 ## Green
@@ -106,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.11s ===============================
+============================== 1 passed in 1.20s ===============================
 ```
 
 ```
@@ -119,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.09s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ```
@@ -132,7 +117,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.12s ===============================
+============================== 1 passed in 1.18s ===============================
 ```
 
 ## Reasons
@@ -145,3 +130,5 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00's changes to the delta settings and radar-exa test files moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_every_store_the_generation_calls_is_handed_the_jobs_scope[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8]
-digest: 27ab728ff7d02a7537eaa45387b26f82043c921ac90dad608eebea85bb16cdb7
+digest: 1cc83dd2bb80959b6295c832e99ba718dcc86e497e5379f2ac2d8d0cd9b3cb94
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ projects: `feedback_items = get_feedback_context(filters, limit=fetch_limit, wor
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1733,7 +1733,7 @@
+@@ -1861,7 +1861,7 @@
  def _fetch_persona_feedback(filters: dict, fetch_limit: int, *, workspace: WorkspaceScope | None) -> list[dict]:
      """The feedback matching ``filters`` in ``workspace`` (at most ``fetch_limit``); 400 when there is none."""
      try:
@@ -50,35 +50,42 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-_ test_every_store_the_generation_calls_is_handed_the_jobs_scope[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8] _
-<scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py:151: in test_every_store_the_generation_calls_is_handed_the_jobs_scope
-    assert stores.scopes() == {'feedback': scope, 'labels': scope, 'avatar': scope, 'writable': scope, 'sweep': scope,
+collected 1 item
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py F [100%]
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py:151: in test_every_store_the_generation_calls_is_handed_the_jobs_scope
 E   AssertionError: assert {'feedback': ...6C7D8')}, ...} == {'feedback': ...6C7D8')}, ...}
 E     
 E     Omitting 6 identical items, use -vv to show
 E     Differing items:
 E     {'feedback': {None}} != {'feedback': {WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')}}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_every_store_the_generation_calls_is_handed_the_jobs_scope[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8]
-============================== 1 failed in 0.74s ===============================
+FAILED voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_every_store_the_generation_calls_is_handed_the_jobs_scope[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8]
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `projects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_every_store_the_generation_calls_is_handed_the_jobs_scope[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8]
-============================== 1 passed in 0.71s ===============================
-```
-
-```
-============================== 1 passed in 0.71s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
+========================= 1 passed, 1 warning in 1.87s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_ge
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.237.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

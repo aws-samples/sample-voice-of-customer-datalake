@@ -1,12 +1,12 @@
 ---
 item: 7.418.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_another_row_at_a_copys_key_stops_the_step_and_is_kept
-digest: 9cb7e9f9f5797a515414d23a1f277f2c5768e184b305184d5efc0d366c81f2df
+digest: 78a0520bc4f77be37979aec3cee751afb266481cfe0cf80e5da2bf1dd5411256
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ Another row at a copy's key stops the step under another reason than `family_dif
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1853,7 +1853,7 @@
+@@ -2528,7 +2528,7 @@
  WOULD_COPY: Final = 'would_copy'
  COPIED: Final = 'copied'
  MORE_PAGES: Final = 'more_pages'
 -FAMILY_DIFFERS: Final = 'family_differs'
 +FAMILY_DIFFERS: Final = 'row_differs'
- #: M3's delta pass reached what M3-3b does not put again yet (the plugins' and design tools' settings): refused by
- #: name, never a walk reported done that did not walk.
- DELTA_NOT_BUILT: Final = 'delta_not_built'
+ #: M3's delta pass reached a gone copy whose delete or expiry is not built (a ``delete`` or ``expire`` family outside
+ #: ``GONE_APPLIED``): refused by name, never a walk reported done that did not walk. Since 7.543.00 every such family
+ #: is built, so it guards one placed later.
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'row_differs' != 'family_differs'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_another_row_at_a_copys_key_stops_the_step_and_is_kept
-========================= 1 failed, 1 warning in 1.03s =========================
+========================= 1 failed, 1 warning in 0.98s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.418.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.418.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.418.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.418.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

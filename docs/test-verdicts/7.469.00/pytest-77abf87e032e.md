@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions
-digest: 19ed3d73f2e5e21bc75b46ad3f82c7a923953c366e4541734c1c4c442fc8feb3
+digest: 4a93ef2d1c1b173008f6186eeb58f48a2446420e8d51ef41c8147561fecd5788
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The extra data_version bump for default's own partition on a flipped run is drop
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1261,7 +1261,7 @@
+@@ -1458,7 +1458,7 @@
                  bump_data_version(tables['aggregates'], named)
          elif state['deleted_items'] > before[0]:
              bump_data_version(tables['aggregates'])
@@ -49,67 +49,40 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-___________ test_past_the_mark_defaults_job_moves_both_data_versions ___________
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py F     [100%]
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py:35: in test_past_the_mark_defaults_job_moves_both_data_versions
-    assert versions.get(f'WS#{default}#METRIC#meta') == 1   # default's copies went: its readers' caches move on
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert None == 1
-E    +  where None = <built-in method get of dict object at 0xe9844a7af540>('WS#ws_01M9DASFRJAAJ405P5M009KKQ1#METRIC#meta')
-E    +    where <built-in method get of dict object at 0xe9844a7af540> = {'METRIC#meta': Decimal('1')}.get
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,277+0000","service":"test-voc","workspace_id":"ws_01M9DASFRJAAJ405P5M009KKQ1"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+E    +  where None = <built-in method get of dict object at 0xf85d84ced4c0>('WS#ws_01M9JFJXTAYFJX2GCE5WR5Z7AC#METRIC#meta')
+E    +    where <built-in method get of dict object at 0xf85d84ced4c0> = {'METRIC#meta': Decimal('1')}.get
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions
-============================== 1 failed in 0.56s ===============================
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-
-============================== 1 passed in 0.55s ===============================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-
-============================== 1 passed in 0.54s ===============================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-
-============================== 1 passed in 0.52s ===============================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -121,3 +94,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.469.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

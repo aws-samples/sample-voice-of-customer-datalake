@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/shared/test/test_import_runs_links.py::test_a_dataset_upload_keeps_its_queued_links_on_both_rows_and_answers_them
-digest: f67afd08fb13f70b8cce4155288129bc1ec950516b80c72fe4224038df891d45
+digest: 81b95bb74c856eb30806caea7f678d64b2467c099b8fcb4a4ee8f61483d31de8
 verdict: ACCEPT
-evaluator: voc-eval/90
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: b60246511
-tree: c34a0d85a76c501f7a98c7bf80b856c53b4ae8ac
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/shared/import_runs.py b/voc-datalake/lambda/sha
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_import_runs_links.py F              [100%]
-voc-datalake/lambda/shared/test/test_import_runs_links.py:11: in test_a_dataset_upload_keeps_its_queued_links_on_both_rows_and_answers_them
+__ test_a_dataset_upload_keeps_its_queued_links_on_both_rows_and_answers_them __
+<scratch>/voc-datalake/lambda/shared/test/test_import_runs_links.py:11: in test_a_dataset_upload_keeps_its_queued_links_on_both_rows_and_answers_them
+    assert import_runs.run_view(summary)['links_queued'] == 250
 E   assert None == 250
-FAILED voc-datalake/lambda/shared/test/test_import_runs_links.py::test_a_dataset_upload_keeps_its_queued_links_on_both_rows_and_answers_them
-========================= 1 failed, 1 warning in 0.33s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_import_runs_links.py::test_a_dataset_upload_keeps_its_queued_links_on_both_rows_and_answers_them
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-After `import_runs.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_import_runs_links.py .              [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_import_runs_links.py .              [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_import_runs_links.py::test_a_dataset_upload_keeps_its_queued_links_on_both_rows_and_answers_them
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_import_runs_links.py .              [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.58s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.39s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,5 @@ voc-datalake/lambda/shared/test/test_import_runs_links.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.183.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

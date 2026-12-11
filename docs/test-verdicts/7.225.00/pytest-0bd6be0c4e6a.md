@@ -1,12 +1,12 @@
 ---
 item: 7.225.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_path_the_run_s_end_keeps_is_taken
-digest: 1cf68e21094b98f8e91c62099d87ef757c4fc1b37b6f52144a73f03d2e131467
+digest: 131b2d3185b78519b95759a42c83155a6f7c3a350884659b57f75badde9cd5c6
 verdict: ACCEPT
-evaluator: voc-eval/137
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: ec52a0d28
-tree: a50d2e580f3adedff730b3b62f8fd29f3159a37a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A cited path may not hold `@` or `+` (the run's end keeps them).
 diff --git a/voc-datalake/lambda/engineering/runtime/outputs.py b/voc-datalake/lambda/engineering/runtime/outputs.py
 --- a/voc-datalake/lambda/engineering/runtime/outputs.py
 +++ b/voc-datalake/lambda/engineering/runtime/outputs.py
-@@ -113,7 +113,7 @@
+@@ -119,7 +119,7 @@
  
  #: A note's cited path (``path:line``) as the run's end keeps it (knowledge/notes.py ``CitationRules``) and the
  #: harness's ``write_notes`` checks it: path characters only, relative, no empty or ``..`` segment.
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/outputs.py b/voc-datalake/l
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:221: in test_a_path_the_run_s_end_keeps_is_taken
+___________________ test_a_path_the_run_s_end_keeps_is_taken ___________________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:221: in test_a_path_the_run_s_end_keeps_is_taken
+    assert not _write(w, _note('The scope exports one.', 'calculator/@scope/a-b+c.ts:1')).error
 E   AssertionError: assert not True
 E    +  where True = ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...ers, digits and _ . / @ + - only, relative, no ./, // or ..', error=True, finished=None, checkpoint=None, paused=False).error
-E    +    where ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...ers, digits and _ . / @ + - only, relative, no ./, // or ..', error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...90/test_a_pat
+E    +    where ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...ers, digits and _ . / @ + - only, relative, no ./, // or ..', error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...1/test_a_path_the_run_s_end_keep0/repo', home='<tmp>/home'), {'kind': 'convention', 'subject': 'operations', 'claim': 'The scope exports one.', 'citations': ['calculator/@scope/a-b+c.ts:1']})
 E    +      where {'kind': 'convention', 'subject': 'operations', 'claim': 'The scope exports one.', 'citations': ['calculator/@scope/a-b+c.ts:1']} = _note('The scope exports one.', 'calculator/@scope/a-b+c.ts:1')
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_path_the_run_s_end_keeps_is_taken
-========================= 1 failed, 1 warning in 0.23s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_path_the_run_s_end_keeps_is_taken
+============================== 1 failed in 0.19s ===============================
 ```
 
 ## Green
 
-After `outputs.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.20s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_path_the_run_s_end_keeps_is_taken
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+============================== 1 passed in 0.17s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.16s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [10
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/133 on voc-lead's carry of voc-mp-b's 5f973e802 as 7.225.00 (tree 28ff6acf, at 9d53c124f), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28): its file changed one case of another test (a range, now taken, became a backwards span) and the shape refusal's words, which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.225.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

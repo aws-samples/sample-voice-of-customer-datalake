@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/api/test/test_email_inbox_not_deployed.py::test_the_address_is_off_without_the_inbox_even_with_its_row_and_claim
-digest: eea55179003b4292ebbbe1842cdff4138cd9b410271808be0565f6f5f906fd89
+digest: 6649c5e945be8e0818dea2e444d2c6391cd402f32aa63c4ea0c578b60b84d7f8
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ The address reads on without the inbox deployed (the check dropped). In the scra
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2553,2 +2553,2 @@
+@@ -2565,2 +2565,2 @@
 -    return (bool(INBOUND_EMAIL_DOMAIN) and caps_row.get(inbox.ADDRESS_ENABLED) is True and bool(slug)
 -            and claimed_by(table, slug) == ws)
 +    return (caps_row.get(inbox.ADDRESS_ENABLED) is True and bool(slug)
@@ -65,27 +65,27 @@ ____ test_the_address_is_off_without_the_inbox_even_with_its_row_and_claim _____
 <scratch>/voc-datalake/lambda/api/test/test_email_inbox_not_deployed.py:32: in test_the_address_is_off_without_the_inbox_even_with_its_row_and_claim
     assert settings_handler._address_on(table, ON, 'acme', WS) is False
 E   AssertionError: assert True is False
-E    +  where True = <function _address_on at 0xf3fd320fefb0>(<MagicMock id='268268782900224'>, {'address_enabled': True}, 'acme', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-E    +    where <function _address_on at 0xf3fd320fefb0> = settings_handler._address_on
+E    +  where True = <function _address_on at 0xf17c6c56f110>(<MagicMock id='265516732499008'>, {'address_enabled': True}, 'acme', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+E    +    where <function _address_on at 0xf17c6c56f110> = settings_handler._address_on
 FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_not_deployed.py::test_the_address_is_off_without_the_inbox_even_with_its_row_and_claim
-============================== 1 failed in 0.55s ===============================
+============================== 1 failed in 0.75s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_not_deployed.py::test_the_address_is_off_without_the_inbox_even_with_its_row_and_claim
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -96,3 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_not_deployed.py::
 - **not_tautology**: the expected keys, ids and answers are the test's literals and the stand-ins' calls, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (stand-ins, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_flip_is_the_servers
-digest: c4d2f425f6939b22094e79e3c9ae4bd113f5e384466b38c38da8da909effed8d
+digest: 71e573ac7989a6de37ffb62d4bb23a9b27d31209329dfa043cd2403cd5cace59
 verdict: ACCEPT
-evaluator: voc-eval/220
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 8aeb3bcae0bf64573166ed6c191eedf2101fe1ff
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_plan_step_shared_rule.py F             [100%]
-voc-datalake/lambda/api/test/test_plan_step_shared_rule.py:37: in test_its_flip_is_the_servers
+_________________________ test_its_flip_is_the_servers _________________________
+<scratch>/voc-datalake/lambda/api/test/test_plan_step_shared_rule.py:37: in test_its_flip_is_the_servers
+    assert _ts_constant(rule, 'DEPLOYMENT_RESOLVED') == json.dumps(project_request_scope.SHARED_STORES_SPLIT)
 E   AssertionError: assert 'true' == 'false'
 E     
 E     - false
 E     + true
-FAILED voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_flip_is_the_servers
-========================= 1 failed, 1 warning in 0.46s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_flip_is_the_servers
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-After `workspace-sharing.ts` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_flip_is_the_servers
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+============================== 1 passed in 0.47s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.47s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,5 @@ voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
 - **Re-recorded** by voc-eval/185 on voc-lead's carry of voc-mp-e's 575c6c88f as 7.271.00 (tree a5c8783a, at e6235f5dd): the rule it reads moved to assistant/session/workspace-sharing.ts, so its file changed and its break moved with the constant. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/187 on voc-lead's carry of the workspace release (voc-mp-e's 575c6c88f with its fix) as 7.272.00 (tree 4ae161e0, at f1af504ab): the rule it reads moved to assistant/session/workspace-sharing.ts, so its file changed and its break moved with the constant. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.258.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

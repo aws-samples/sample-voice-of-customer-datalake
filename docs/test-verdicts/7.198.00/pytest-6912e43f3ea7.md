@@ -1,12 +1,12 @@
 ---
 item: 7.198.00
 test: voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admin_is_decided_without_roles_but_reads_meta_once_for_its_existence
-digest: ba0741dc8b0ec293f70f64ddc3799768958537b2a0d8e74b9d7454e22098d907
+digest: 1bb353c015da1fe8c3e9c5b51b07fd5a4391e5db17c20e9aa52e411a6f039ef0
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ voc-datalake/lambda/shared/test/test_project_gate.py:119: in test_an_admin_is_de
 E   AssertionError: Expected 'mock' to be called once. Called 0 times.
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admin_is_decided_without_roles_but_reads_meta_once_for_its_existence
-============================== 1 failed in 0.32s ===============================
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
 
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
 
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
 
-============================== 1 passed in 0.30s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ## Reasons
@@ -115,3 +115,4 @@ voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
 - **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

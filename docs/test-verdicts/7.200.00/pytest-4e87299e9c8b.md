@@ -1,12 +1,12 @@
 ---
 item: 7.200.00
 test: voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_fence_is_a_finished_delete_with_its_time
-digest: 005a6775c318402f4539f493c1a68b77752abac29ed951adb516a530fc3e0274
+digest: 4b8eef4efd04296b56ba6cbfe4ce6e6966bc18e09dcc4ab19c139936e84a45d9
 verdict: ACCEPT
-evaluator: voc-eval/105
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b77f0f3fa
-tree: b92f7446ab756d98fc3594dc8d40c9a92cda6a9f
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/projects/sweep_deleted_project_reviews.py b/vo
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py F [100%]
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py:161: in test_the_fence_is_a_finished_delete_with_its_time
+______________ test_the_fence_is_a_finished_delete_with_its_time _______________
+<scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py:161: in test_the_fence_is_a_finished_delete_with_its_time
+    assert (meta['status'], meta['deleted_at'] == meta['deletion_started_at']) == ('deleted', True)
 E   AssertionError: assert ('deleted', False) == ('deleted', True)
 E     
 E     At index 1 diff: False != True
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_fence_is_a_finished_delete_with_its_time
-========================= 1 failed, 1 warning in 0.48s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_fence_is_a_finished_delete_with_its_time
+============================== 1 failed in 0.59s ===============================
 ```
 
 ## Green
 
-After `sweep_deleted_project_reviews.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_fence_is_a_finished_delete_with_its_time
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+============================== 1 passed in 0.56s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -93,5 +86,5 @@ voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [
 - **Fails on the break.** With a `deleted_at` that is not its time, the comparison fails (line 161).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa; its shared one-off command line moved this test's digest): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.200.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.277.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py::test_the_differs_heading_names_what_the_page_offers
-digest: 73caadacc29d18d5a5fd72d908908b6cc3a74e2b507554d38665172c57c25ba0
+digest: a8d748d34e397fd8e6d455a4999e262f5c1feaa9d58ee1fa2b976c5c1cd3695d
 verdict: ACCEPT
-evaluator: voc-eval/196
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: b36240827
-tree: dc2b962b389189bf2274e2e880c05d000d70f5fc
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -51,37 +51,30 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py:59: in test_the_differs_heading_names_what_the_page_offers
+_____________ test_the_differs_heading_names_what_the_page_offers ______________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py:59: in test_the_differs_heading_names_what_the_page_offers
+    assert 'rejecting applies nothing from this draft' in heading
 E   assert 'rejecting applies nothing from this draft' in "## Flagged for review: differs from version 3's claim on this subject: check whether it adds to it or replaces it; not applied (approving applies the rest of this draft and keeps version 3's claim as it is)"
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py::test_the_differs_heading_names_what_the_page_offers
-========================= 1 failed, 1 warning in 0.34s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py::test_the_differs_heading_names_what_the_page_offers
+============================== 1 failed in 0.35s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py . [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py . [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py::test_the_differs_heading_names_what_the_page_offers
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py . [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+============================== 1 passed in 0.33s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.32s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py . [1
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/196 on voc-lead's carry of voc-mp-b's beedc08dc as 7.277.00 (tree dc2b962b, at b36240827), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.277.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

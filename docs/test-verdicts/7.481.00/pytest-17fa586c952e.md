@@ -1,12 +1,12 @@
 ---
 item: 7.481.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_one_workspace_job_carrying_a_queue_fails_the_step
-digest: 1181f8f16528ac337550d863f72004300b48577b5c0d0c3fd9a19f64013d56cf
+digest: c3563b865100510a375688a6d3b4b59a11dd09d63cd31245da39e12145174947
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_sende
 E   Failed: DID NOT RAISE ValueError
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_one_workspace_job_carrying_a_queue_fails_the_step
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
 
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ## Reasons
@@ -118,3 +118,4 @@ voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_sende
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

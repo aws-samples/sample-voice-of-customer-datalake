@@ -1,12 +1,12 @@
 ---
 item: 7.198.00
 test: voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py::TestOnlyAnAdminDeletesARow::test_an_admin_still_deletes_a_row_whose_project_is_gone
-digest: f96b1c49ffdab1aa0ae759a6b6b339fbacc1b9ffe824722908ae9e53a2207fd9
+digest: 01989744e2ea8bd42c45afca60143c80416afe219f154df068530eaf54693d4c
 verdict: ACCEPT
-evaluator: voc-eval/101
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 7c537f179
-tree: 35dc5853f12e837a980be82eac8f4b5942b93c6e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A board row's delete loses its clean-up pass (`_require_row_project_edit(..., fo
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -3972,7 +3972,7 @@
+@@ -4112,7 +4112,7 @@
      # private projects' rows. A deleted project's row is still the admin's to delete (for_cleanup, 7.198.00).
      row_project = row.get('project_id')
      if isinstance(row_project, str) and row_project:
@@ -50,40 +50,32 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py F   [100%]
-voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py:5599: in test_an_admin_still_deletes_a_row_whose_project_is_gone
 E   AssertionError: assert (500, ['ROW#r...#user:alice']) == (200, [], [])
 E     
 E     At index 0 diff: 500 != 200
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py::TestOnlyAnAdminDeletesARow::test_an_admin_still_deletes_a_row_whose_project_is_gone
-========================= 1 failed, 1 warning in 0.81s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py::TestOnlyAnAdminDeletesARow::test_an_admin_still_deletes_a_row_whose_project_is_gone
+============================== 1 failed in 0.94s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py .   [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py .   [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py::TestOnlyAnAdminDeletesARow::test_an_admin_still_deletes_a_row_whose_project_is_gone
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py .   [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+============================== 1 passed in 0.59s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.61s ===============================
+```
 
 ## Reasons
 
@@ -93,5 +85,5 @@ voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py .   [100%]
 - **Fails on the break.** With the clean-up pass gone, the delete is refused (line 5599).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/51 after the author reshaped this case for jscpd (it deletes the one row and checks the status, the rows and the ballots together, with the real gate check): the same break, and the Red and Green above are this run's.
-- **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.198.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

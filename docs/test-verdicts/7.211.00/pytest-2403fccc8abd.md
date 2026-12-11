@@ -1,12 +1,12 @@
 ---
 item: 7.211.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
-digest: 48e50b3cdc421ad2fe93664139d175f13cc23c5a1447e545d044a2b988feea76
+digest: 8e669aa738abf4ce7e2f8639bb197805ece6991bc8ba3107993dca7c47f98d3e
 verdict: ACCEPT
-evaluator: voc-eval/116
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: f4f68aac1
-tree: b9be0b355052d2658cb309eafe1f8b829ea633bd
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,47 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A refreshed claim is flagged against one kept claim only, not each on its subject.
+A refreshed claim is flagged against one kept claim only, not each on its subject. (Refitted at train 47's (A), 688a5a0a4: _against_each's Flagged now carries whether the pair opposes (split over two lines); the flag is appended once against its own edit, not against each kept claim, as before.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -214,7 +214,7 @@
-     flags: list[Flagged] = []
-     for flag in contradicted:
-         if flag.edit.id in held_ids:
--            flags.extend(Flagged(flag.claim, kept, since) for kept in by_subject[flag.claim.subject])
-+            flags.append(Flagged(flag.claim, flag.edit, since))
-         else:
-             flags.append(flag)
-     return flags
+@@ -530,2 +530,1 @@
+-            flags.extend(Flagged(flag.claim, kept, since, _contradicts(flag.claim.claim, kept.claim))
+-                         for kept in by_subject[flag.claim.subject])
++            flags.append(Flagged(flag.claim, flag.edit, since, _contradicts(flag.claim.claim, flag.edit.claim)))
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py:157: in test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
+___ test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject ___
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py:157: in test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
+    assert sorted(f.edit.claim for f in refreshed.flagged) == sorted([ONLY_DIVIDE.claim, also.claim])
 E   AssertionError: assert ['Only divide...s its input.'] == ['Only divide...s its types.']
 E     
 E     Right contains one more item: 'multiply() checks its types.'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
-========================= 1 failed, 1 warning in 0.29s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+============================== 1 passed in 0.32s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.33s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +82,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [1
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/112 on the carry of 7.176.00 as 7.211.00 (tree 696eed69, at 01dde8fe1), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/116 on the carry of voc-mp-b's 4b2f8e1ae as 7.213.02 (tree b9be0b35, at f4f68aac1): three tests added to this file moved its digest, this test's body unchanged; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.211.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

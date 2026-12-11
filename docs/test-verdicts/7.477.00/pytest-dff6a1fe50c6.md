@@ -1,12 +1,12 @@
 ---
 item: 7.477.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_made_before_the_stamp_stops_the_family_by_its_own_name_and_is_kept
-digest: 2d1e4e77149328a701d355fec9b026207366f148440bdc4814050cbb666b7adc
+digest: d74655373fb1db6a42181cc35021b00dd50a60f6900bf40d265a8bc02125ae2d
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: ecf475a6b9eed8a5a65f6e4417f2c42d4dfe362c
-tree: 4bba21eed95d3a62f8bb4655ec2d07238d9102fa
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migration_objects.py`, `unstamped = there_sh
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -644,7 +644,7 @@
+@@ -645,7 +645,7 @@
      there_headers = headers_digest(_headers(there), _tags(s3, bucket, target))
      if there_sha != source_sha or there_headers != header_sha:
          if not changed_ok:
@@ -47,72 +47,46 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_copy_made_before_the_stamp_stops_the_family_by_its_own_name_and_is_kept _
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:98: in test_a_copy_made_before_the_stamp_stops_the_family_by_its_own_name_and_is_kept
-    _stops_and_is_kept(script, deployment, b'id,text\n1,good\n', {}, 'copy_unstamped')
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:92: in _stops_and_is_kept
-    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'processed')
 E   AssertionError: assert ('refused', '..., 'processed') == ('refused', '..., 'processed')
 E     
 E     At index 1 diff: 'object_differs' != 'copy_unstamped'
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,527+0000","service":"test-shared","workspace_id":"ws_01M9FX670B5Q0GPQPF516W0NKX"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_made_before_the_stamp_stops_the_family_by_its_own_name_and_is_kept
-============================== 1 failed in 0.75s ===============================
+========================= 1 failed, 1 warning in 0.93s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_objects.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-
-============================== 1 passed in 0.74s ===============================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-
-============================== 1 passed in 0.70s ===============================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
-
-============================== 1 passed in 0.72s ===============================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The source's bytes and headers without the stamp: an earlier M2's copy, ``copy_unstamped``. Real path: M2's import-processed copy step (scripts/workspaces/migrate_copy.py, migration_objects.py) over moto's buckets; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. The three tests 7.485.00 split out of this item's stop test, each given a break of its own rule here.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.477.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

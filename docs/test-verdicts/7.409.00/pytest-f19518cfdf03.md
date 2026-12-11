@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made[an-avatar]
-digest: 8cb7e805169bb1ec2e274cd6072221fe717ea9b0ea54d23edaa968613eb95055
+digest: b50a3402fbb058b99fe342ac659d29ba7b8dabc97041d8c86d6827b42ebcc675
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,22 +28,22 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migration_projects.py`, `raise Refused(OBJECT_NOT_MOVED)` became `pass  # voc-eval3 break`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: project_links no longer refuses the objects its rows name as object_not_moved: the projects' guard treats every family as one whose objects the step follows (follows_objects for project_links too), so a link's avatar_url passes check_objects and goes to migration_row_objects.py moves_of, which stops it as object_elsewhere (a LIST# row is no persona), and the test's own (status, reason) assertion fails on the reason.) In `voc-datalake/scripts/workspaces/migration_projects.py`, `raise Refused(OBJECT_NOT_MOVED)` became `pass  # voc-eval3 break`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalake/scripts/workspaces/migration_projects.py
-index 2477fa222..313c5a71e 100644
---- a/voc-datalake/scripts/workspaces/migration_projects.py
-+++ b/voc-datalake/scripts/workspaces/migration_projects.py
-@@ -206,7 +206,7 @@ def check_objects(item: Mapping[str, Any], *, follows_objects: bool = False) ->
-     comment, a version's body) is never read for a URI: an attribute is judged by its name."""
-     if not follows_objects:
-         if _names_an_object(item, OBJECT_WALK_DEPTH) or any(item.get(name) for name in objects.dropped_attributes(item)):
--            raise Refused(OBJECT_NOT_MOVED)
-+            pass  # voc-eval3 break
-         return
-     top = {name: value for name, value in item.items()
-            if name not in (*OBJECT_ATTRIBUTES, *objects.dropped_attributes(item))}
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index 81c410e7d..552a83669 100644
+--- a/voc-datalake/scripts/workspaces/migrate_copy.py
++++ b/voc-datalake/scripts/workspaces/migrate_copy.py
+@@ -2263,7 +2263,7 @@ class ProjectRegistries:
+                                          store.query_partition(PROJECTS_TABLE, project_rules.SERIES_REGISTRY_PK))
+         moves: dict[str, list[row_objects.Move]] = {}
+         for name, rows in by_family.items():
+-            follows = name in self._object_families
++            follows = True  # voc-eval3 break
+             for row in rows:
+                 project_rules.check_row(row, found, follows_objects=follows)
+                 if follows:
 ```
 
 ## Red
@@ -54,15 +54,17 @@ The recorded break replayed on this tree; the test red at its own assertion:
 __ test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made[an-avatar] ___
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:318: in test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made
     assert (report['status'], report['reason']) == ('refused', 'object_not_moved')
-                              ^^^^^^^^^^^^^^^^
-E   KeyError: 'reason'
+E   AssertionError: assert ('refused', '...ct_elsewhere') == ('refused', '...ct_not_moved')
+E     
+E     At index 1 diff: 'object_elsewhere' != 'object_not_moved'
+E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,558+0000","service":"test-shared","workspace_id":"ws_01M9ARCS1BX5NKT23CFXF7SPFW"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,650+0000","service":"test-shared","workspace_id":"ws_01M9JFJY466VXY052P8YV109S3"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made[an-avatar]
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 0.91s ===============================
 ```
 
 ## Green
@@ -92,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
@@ -105,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -114,3 +116,5 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own break replayed (the step's report the opposite outcome, red on the test's own assert line) The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

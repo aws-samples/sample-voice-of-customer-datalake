@@ -1,12 +1,12 @@
 ---
 item: 7.388.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_a_job_that_names_a_workspace_never_reaches_default
-digest: 34ffa300e29ac9d5249c61ced29ef27eadd4abd06c497a6deb95a59eb6fbd4a1
+digest: 7bdb242f34684a11d21466e715505a13b4ae1cab902affed1250ce89b5eb097d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -87,18 +87,18 @@ The recorded break replayed on this tree; the test red at its own assertion:
 ___________ test_a_job_that_names_a_workspace_never_reaches_default ____________
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:130: in test_a_job_that_names_a_workspace_never_reaches_default
     assert (copied['pk'], copied['sk']) in _left(aws)
-E   AssertionError: assert ('WS#ws_01M9DASFQJNCHX6P0YX0TW9MB8#SOURCE#web', 'FEEDBACK#f1') in set()
+E   AssertionError: assert ('WS#ws_01M9JFJXR3XT2B93MERQF0VBR6#SOURCE#web', 'FEEDBACK#f1') in set()
 E    +  where set() = _left({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...})
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,287+0000","service":"test-voc","workspace_id":"ws_01M9DASFQJNCHX6P0YX0TW9MB8"}
-{"level":"ERROR","location":"_run:1512","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,362+0000","service":"test-voc","mode":"erase","error_type":"ValueError","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
-{"_aws": {"Timestamp": 1796817600362, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "ValueError", "RetentionRunFailed": 1}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,314+0000","service":"test-voc","workspace_id":"ws_01M9JFJXR3XT2B93MERQF0VBR6"}
+{"level":"ERROR","location":"_run:1558","message":"Retention run failed","timestamp":"2026-12-11 12:00:00,393+0000","service":"test-voc","mode":"erase","error_type":"ValueError","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+{"_aws": {"Timestamp": 1796990400393, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "ValueError", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-ERROR    test-voc:handler.py:1512 Retention run failed
+ERROR    test-voc:handler.py:1558 Retention run failed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_a_job_that_names_a_workspace_never_reaches_default
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
@@ -115,7 +115,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -128,7 +128,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
@@ -141,7 +141,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ## Reasons
@@ -155,3 +155,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.388.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.388.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now (the earlier hunks still apply as they were; only their line numbers moved). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.430.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_board.py::test_a_row_whose_project_default_does_not_hold_refuses_the_step_before_any_write[True-no-claim]
-digest: 2be6946a0421564013038f10a0c8d18a01c857c51a18080af24e4606e85b9162
+digest: f9ee56fe66866e9f10791c5b63674dda7d71ed671915c3009c3a021c4d36997b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,18 +52,18 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _ test_a_row_whose_project_default_does_not_hold_refuses_the_step_before_any_write[True-no-claim] _
 voc-datalake/lambda/shared/test/test_migrate_copy_board.py:173: in test_a_row_whose_project_default_does_not_hold_refuses_the_step_before_any_write
     assert (report['status'], report.get('reason')) == ('refused', 'row_project_missing'), report
-E   AssertionError: {'status': 'ready', 'step': 'board', 'applied': True, 'checked_at': '2026-12-08T12:00:00.619687+00:00', ...}
+E   AssertionError: {'status': 'ready', 'step': 'board', 'applied': True, 'checked_at': '2026-12-11T12:00:00.746852+00:00', ...}
 E   assert ('ready', None) == ('refused', '...ject_missing')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,565+0000","service":"test-shared","workspace_id":"ws_01M9ARCS1HFV490A0WH11ECBK5"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,677+0000","service":"test-shared","workspace_id":"ws_01M9JFJY5165MJJ3GST6ETHZQ5"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_board.py::test_a_row_whose_project_default_does_not_hold_refuses_the_step_before_any_write[True-no-claim]
-============================== 1 failed in 0.77s ===============================
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_board.py .             [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_board.py .             [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
@@ -113,3 +113,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_board.py .             [100%]
 
 A row is a project's: one naming a project whose claim does not name default (the projects step not run for it, or the project another workspace's) refuses, named, rather than copy a row default's board would not show. This case: `True-no-claim`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (8 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

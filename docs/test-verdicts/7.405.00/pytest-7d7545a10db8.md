@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py::test_the_tick_is_recorded_live_while_it_runs
-digest: fa58d3c997a629cd793b2a446d922a7913da317bd1b48fa9e3b00431d7b99fbf
+digest: 39b5e45ef6cd4cfde8b121c555f08a55b418ff41691f240c7c84f219f5193cc6
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The agents' heartbeat records and ends its row before the tick runs.
 diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lambda/agents/heartbeat/handler.py
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -573,4 +573,5 @@
+@@ -658,4 +658,5 @@
      # lands. Without ``AGGREGATES_TABLE`` the tick fails before it reads an agent.
      aggregates = _table(AGGREGATES_TABLE) if AGGREGATES_TABLE else None
      with recorded_run(aggregates, 'agent_heartbeat', context, datetime.now(UTC)):
@@ -56,7 +56,7 @@ E
 E     At index 0 diff: [('agent_heartbeat#req-scheduled-1', True)] != [('agent_heartbeat#req-scheduled-1', False)]
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py::test_the_tick_is_recorded_live_while_it_runs
-========================= 1 failed, 1 warning in 0.50s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py .   [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py .   [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py .   [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.405.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

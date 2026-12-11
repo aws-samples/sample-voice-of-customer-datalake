@@ -1,12 +1,12 @@
 ---
 item: 7.454.00
 test: voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_persons_erasure_never_releases_a_token_naming_another_scope
-digest: 1ef499c4313e8abedf30cc7f2e43948a7106d49e816c20165206a763efc9ffd0
+digest: 0e4c09bc55a22174221daa977b1769548539e7d1341e447f57d1aa6a8540d67e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lamb
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_workspace_persons_erasure_never_releases_a_token_naming_another_scope _
@@ -60,14 +60,18 @@ E
 E     Extra items in the left set:
 E     ('TOKEN#dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', 'UNSUB')
 E     ('TOKEN#bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'UNSUB')
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-11 12:00:00,428+0000","service":"test-shared","person_id":"per_0000000000000001","lists":0,"asks":0,"tokens":2,"projects":0,"index_rows_kept":0,"workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-shared:participants_erasure.py:245 Participant erased
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_persons_erasure_never_releases_a_token_naming_another_scope
-========================= 1 failed, 9 passed in 1.12s ==========================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -79,20 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 
-============================== 1 passed in 0.51s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
-
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
@@ -105,9 +96,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.49s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_participant_asks_workspace.py .     [100%]
+
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
 
 Since 7.480.00 a token holder is erased (its tokens released); a hash on the person whose token row names another workspace, or none (the deployment's), is never deleted by this workspace's erasure. Real path: the participants' asks and erasure (shared/participants_asks.py delete_ask and release_token, shared/participants_erasure.py) over moto's voc-participants; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

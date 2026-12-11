@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_the_settings_say_whether_the_workspaces_own_key_is_stored_never_the_deployments
-digest: e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd
+digest: f40c9d48e0ee448e456fbcb7058d14e4fc78440f93170f21bbc124aaf0072e5d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -53,24 +53,24 @@ _ test_the_settings_say_whether_the_workspaces_own_key_is_stored_never_the_deplo
     assert _call_in(world, lambda_context, 'GET', path)[1]['settings']['exa_configured'] is False
 E   assert True is False
 FAILED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_the_settings_say_whether_the_workspaces_own_key_is_stored_never_the_deployments
-============================== 1 failed in 1.16s ===============================
+============================== 1 failed in 1.04s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_the_settings_say_whether_the_workspaces_own_key_is_stored_never_the_deployments
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 1.22s ===============================
 ```
 
 ```
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 1.23s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::t
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

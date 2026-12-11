@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py::test_an_ask_still_sending_sends_without_a_reply_to_once_its_senders_address_is_removed
-digest: ed10c63064cea29ddca55b83bb8d8a2f4d5bec7089f59f6e4393354b74027696
+digest: ee3ce0448b313b3f059e9b89bb2f608d7bf76ea7508711886b8dbba5a0265eb5
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 4b695ab04..202e08224 100644
 
 ## Red
 
-The test file run on this break (1 of 2 red, this one); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_an_ask_still_sending_sends_without_a_reply_to_once_its_senders_address_is_removed _
@@ -58,14 +58,31 @@ E   AssertionError: assert [['ada@exampl...example.com']] == [['ada@exampl...], 
 E     
 E     At index 1 diff: ['ada@example.com'] != None
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,600+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273365056410960'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273365056411632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273365056411968'>","cpu_ms":63.2,"wall_ms":63.2,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796990400601,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273365056410960'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"post_members:213","message":"List members added","timestamp":"2026-12-11 12:00:00,631+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273365056410960'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273365056411296'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273365056411632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273365056411968'>","list_id":"lst_20f9f92a51a98e01","added":3,"people_created":3,"rejected":0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,631+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273365056410960'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273365056411632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273365056411968'>","cpu_ms":30.2,"wall_ms":30.2,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"post_ask:302","message":"Ask created","timestamp":"2026-12-11 12:00:00,647+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273365056410960'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273365056411296'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273365056411632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273365056411968'>","ask_id":"ask_2173f04557475b75","recipients":3,"active":3,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,647+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273365056410960'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273365056411632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273365056411968'>","cpu_ms":15.6,"wall_ms":15.6,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"_finish:174","message":"Ask sent","timestamp":"2026-12-11 12:00:00,698+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273365056410960'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273365056411296'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273365056411632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273365056411968'>","ask_id":"ask_2173f04557475b75","status":"sent","recipients":3,"sent":3,"failed":0,"skipped":0,"responded":0,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,698+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273365056410960'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273365056411632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273365056411968'>","cpu_ms":51.2,"wall_ms":51.2,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:participants_routes.py:213 List members added
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:participants_ask_routes.py:302 Ask created
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:participants_send.py:174 Ask sent
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py::test_an_ask_still_sending_sends_without_a_reply_to_once_its_senders_address_is_removed
-========================= 1 failed, 1 passed in 0.85s ==========================
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py .   [100%]
 
-============================== 1 passed in 0.73s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py .   [100%]
-
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
@@ -103,9 +107,23 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py .   [100%]
 
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.74s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py .   [100%]
+
+============================== 1 passed in 0.75s ===============================
 ```
 
 ## Reasons
 
 An ask still sending when its sender's address is erased sends its later emails without a Reply-To: the real send job, the email client faked at its edge, reads the ask before each send. Red when it uses the ask as read at its start (the erased address is still the Reply-To).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

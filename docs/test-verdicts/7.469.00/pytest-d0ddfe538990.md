@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_waiting_for_the_migration_lock_renews_its_own_lock
-digest: 19ed3d73f2e5e21bc75b46ad3f82c7a923953c366e4541734c1c4c442fc8feb3
+digest: 4a93ef2d1c1b173008f6186eeb58f48a2446420e8d51ef41c8147561fecd5788
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -57,17 +57,17 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py:49: in test_p
     assert lock['locked_at'] > LONG_AGO.isoformat()   # renewed while it waits, not left to go stale
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert '2026-01-01T00:00:00+00:00' > '2026-01-01T00:00:00+00:00'
-E    +  where '2026-01-01T00:00:00+00:00' = <built-in method isoformat of datetime.datetime object at 0xeaad415b2eb0>()
-E    +    where <built-in method isoformat of datetime.datetime object at 0xeaad415b2eb0> = datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc).isoformat
+E    +  where '2026-01-01T00:00:00+00:00' = <built-in method isoformat of datetime.datetime object at 0xed2cd30ecd20>()
+E    +    where <built-in method isoformat of datetime.datetime object at 0xed2cd30ecd20> = datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc).isoformat
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,252+0000","service":"test-voc","workspace_id":"ws_01M9DASFQJ5SVS83T9YJ598X20"}
-{"level":"INFO","location":"take:96","message":"The migration lock is held by another holder","timestamp":"2026-12-09 12:00:00,408+0000","service":"test-voc","mode":"erase","tries":26,"workspace_id":"ws_01M9DASFQJ5SVS83T9YJ598X20"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,279+0000","service":"test-voc","workspace_id":"ws_01M9JFJXRANYWS65M399PMH90G"}
+{"level":"INFO","location":"take:128","message":"The migration lock is held by another holder","timestamp":"2026-12-11 12:00:00,467+0000","service":"test-voc","mode":"erase","tries":26,"workspace_id":"ws_01M9JFJXRANYWS65M399PMH90G"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-INFO     test-voc:migration_hold.py:96 The migration lock is held by another holder
+INFO     test-voc:migration_hold.py:128 The migration lock is held by another holder
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_waiting_for_the_migration_lock_renews_its_own_lock
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -123,3 +123,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

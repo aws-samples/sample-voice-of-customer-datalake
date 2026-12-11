@@ -1,12 +1,12 @@
 ---
 item: 7.426.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-digest: 5b1fc7c82db1696d904eedda493d553f53094c00871ece5aa64454b4013260c7
+digest: bc0912de83accc42b23d92c85d079271608fdc60b61143fb504dc3be872feda6
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Default is created with a trial that has already expired, so the trial expiry wo
 diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
 --- a/voc-datalake/lambda/shared/platform_workspaces.py
 +++ b/voc-datalake/lambda/shared/platform_workspaces.py
-@@ -170,7 +170,8 @@
+@@ -174,7 +174,8 @@
      time, before ``at``, so an erasure's day walk of default (shared/reprocess_slices.py ``first_walk_day``) starts
      before every copied item; the guard and the audit row keep ``at``, when default was made."""
      base = {'name': DEFAULT_WORKSPACE_NAME, 'slug': DEFAULT_WORKSPACE_SLUG}
@@ -54,9 +54,9 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py F       [100%]
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py:128: in test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-E   AssertionError: assert not [{'pk': 'WORKSPACES', 'sk': 'default#ws_01M9ARCRYV5RX3PECSZ5HER4A2', 'workspace_id': 'ws_01M9ARCRYV5RX3PECSZ5HER4A2', ...: 'Default', ...}, {'pk': 'WS#ws_01M9ARCRYV5RX3PECSZ5HER4A2', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}]
+E   AssertionError: assert not [{'pk': 'WORKSPACES', 'sk': 'default#ws_01M9JFJXYK8D607KXBBX2EAJF7', 'workspace_id': 'ws_01M9JFJXYK8D607KXBBX2EAJF7', ...: 'Default', ...}, {'pk': 'WS#ws_01M9JFJXYK8D607KXBBX2EAJF7', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}]
 FAILED voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-========================= 1 failed, 1 warning in 0.60s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `platform_workspaces.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 24 as 7.426.00 (at 78db8383a, tree fec66c02), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.426.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

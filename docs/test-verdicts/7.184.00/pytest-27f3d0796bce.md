@@ -1,12 +1,12 @@
 ---
 item: 7.184.00
 test: voc-datalake/lambda/api/test/test_paste_files_named.py::test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file
-digest: 1a2a52297786cf710039b325526be8d24014573763e4c1f98c42d074e621c271
+digest: 0a37559f91945f483743df5b5c11db856d6a0598865a189c730f22ec7e40d6ad
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 645effe98bb20bc8fd5d8c0c363f8be873334de4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'skipped' != 'success'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_paste_files_named.py::test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file
-============================== 1 failed in 0.76s ===============================
+============================== 1 failed in 1.02s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_paste_files_named.py::test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_paste_files_named.py::test_th
 - **Stable.** Green 3/3 after the restore; no sleep (the claim times are set relative to now).
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 645effe9 at 6f7c469d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

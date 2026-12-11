@@ -1,12 +1,12 @@
 ---
 item: 7.112.00
 test: voc-datalake/lambda/shared/test/test_product_source_links.py::TestAPublicPage::test_a_meta_naming_an_ebcdic_charset_leaves_the_page_in_utf_8[cp037]
-digest: dd9a662f7cfd32b59b2ea887e087b82833b10708a8b7fd2b6919d87fb3754812
+digest: 5940d8848b6bbe57f073baf5ffd8f2fd9111f1d2f1c69fee93ec9a987e042483
 verdict: ACCEPT
-evaluator: voc-eval/3
+evaluator: voc-eval2/1
 author: voc-p7109-02/author
-sha: a7be22d5c6c5269039f3ce2455c872845e186c19
-tree: 2f561aaf65887edd3c472843d96a770db0192ccc
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ the page's charset.
 diff --git a/voc-datalake/lambda/shared/product_source_links.py b/voc-datalake/lambda/shared/product_source_links.py
 --- a/voc-datalake/lambda/shared/product_source_links.py
 +++ b/voc-datalake/lambda/shared/product_source_links.py
-@@ -205,4 +205,4 @@
+@@ -208,4 +208,4 @@
      parser = _MetaCharset()
      parser.feed(data[:META_PRESCAN_BYTES].decode('latin-1'))
      codec = _text_codec(parser.charset)
@@ -50,41 +50,33 @@ diff --git a/voc-datalake/lambda/shared/product_source_links.py b/voc-datalake/l
 
 ## Red
 
-The page is decoded as EBCDIC; its text is garbled (cut here):
+```
+E   AssertionError: assert 'Acme Notes café keeps' in '\x14ÇÈ_%\x9e\x14ÇÁ/À\x9e\x14_ÁÈ/\x80ÄÇ/ÊËÁÈ\x15\x82Äø\x90\x93\x04\x82\x9e\x14ÈÑÈ%Á\x9e Ä_Á\x80+?ÈÁË\x80\x17/_ø\x9b\x8...Ï\x80ÏÇ?\x80/ÈÈÁ>ÀÁÀ\x80/>À\x80ÏÇ/È\x80ÈÇÁ\x80_ÁÁÈÑ>Å\x80Ï/Ë\x80/Â?ÍÈ\x06\x14\x07ø\x9e\x14\x07Â?À`\x9e\x14\x07ÇÈ_%\x9e'
+E    +  where '\x14ÇÈ_%\x9e\x14ÇÁ/À\x9e\x14_ÁÈ/\x80ÄÇ/ÊËÁÈ\x15\x82Äø\x90\x93\x04\x82\x9e\x14ÈÑÈ%Á\x9e Ä_Á\x80+?ÈÁË\x80\x17/_ø\x9b\x8...Ï\x80ÏÇ?\x80/ÈÈÁ>ÀÁÀ\x80/>À\x80ÏÇ/È\x80ÈÇÁ\x80_ÁÁÈÑ>Å\x80Ï/Ë\x80/Â?ÍÈ\x06\x14\x07ø\x9e\x14\x07Â?À`\x9e\x14\x07ÇÈ_%\x9e' = Extraction(text='\x14ÇÈ_%\x9e\x14ÇÁ/À\x9e\x14_ÁÈ/\x80ÄÇ/ÊËÁÈ\x15\x82Äø\x90\x93\x04\x82\x9e\x14ÈÑÈ%Á\x9e Ä_Á\x80+?ÈÁË\x...0_ÁÁÈÑ>Å\x80Ï/Ë\x80/Â?ÍÈ\x06\x14\x07ø\x9e\x14\x07Â?À`\x9e\x14\x07ÇÈ_%\x9e', pages=None, truncated=False, method='text').text
+E    +    where Extraction(text='\x14ÇÈ_%\x9e\x14ÇÁ/À\x9e\x14_ÁÈ/\x80ÄÇ/ÊËÁÈ\x15\x82Äø\x90\x93\x04\x82\x9e\x14ÈÑÈ%Á\x9e Ä_Á\x80+?ÈÁË\x...0_ÁÁÈÑ>Å\x80Ï/Ë\x80/Â?ÍÈ\x06\x14\x07ø\x9e\x14\x07Â?À`\x9e\x14\x07ÇÈ_%\x9e', pages=None, truncated=False, method='text') = PageReading(extraction=Extraction(text='\x14ÇÈ_%\x9e\x14ÇÁ/À\x9e\x14_ÁÈ/\x80ÄÇ/ÊËÁÈ\x15\x82Äø\x90\x93\x04\x82\x9e\x14È...lse, method='text'), final_url='https://www.example.com/product', title=None, content_type='text/html', size_bytes=610).extraction
+E    +      where PageReading(extraction=Extraction(text='\x14ÇÈ_%\x9e\x14ÇÁ/À\x9e\x14_ÁÈ/\x80ÄÇ/ÊËÁÈ\x15\x82Äø\x90\x93\x04\x82\x9e\x14È...lse, method='text'), final_url='https://www.example.com/product', title=None, content_type='text/html', size_bytes=610) = _read(Pages(answers={'https://www.example.com/product': <Response [200]>}, calls=[{'url': 'https://www.example.com/product',...: 'text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.1'}, 'timeout': 20, 'max_bytes': 5242881}]))
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_product_source_links.py::TestAPublicPage::test_a_meta_naming_an_ebcdic_charset_leaves_the_page_in_utf_8[cp037]
+============================== 1 failed in 0.80s ===============================
+```
 
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_source_links.py F           [100%]
-_ TestAPublicPage.test_a_meta_naming_an_ebcdic_charset_leaves_the_page_in_utf_8[cp037] _
-voc-datalake/lambda/shared/test/test_product_source_links.py:165: in test_a_meta_naming_an_ebcdic_charset_leaves_the_page_in_utf_8
-E   AssertionError: assert 'Acme Notes café keeps' in '\x14ÇÈ_%\x9e\x14ÇÁ/À\x9e\x14_ÁÈ/\x80ÄÇ/ÊËÁÈ\x15\x82Äø\x90\x93\x04\x82\x9e\x14ÈÑÈ%Á\x9e Ä_Á\x80+?ÈÁË\x80\x17/_ø\x9b\x8...'
-FAILED voc-datalake/lambda/shared/test/test_product_source_links.py::TestAPublicPage::test_a_meta_naming_an_ebcdic_charset_leaves_the_page_in_utf_8[cp037]
-========================= 1 failed, 1 warning in 0.46s =========================
-```
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `product_source_links.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_source_links.py .           [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_source_links.py .           [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_product_source_links.py::TestAPublicPage::test_a_meta_naming_an_ebcdic_charset_leaves_the_page_in_utf_8[cp037]
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_source_links.py .           [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+============================== 1 passed in 0.66s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.45s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +88,5 @@ voc-datalake/lambda/shared/test/test_product_source_links.py .           [100%]
 - **Fails on the break.** Decoded as EBCDIC, the text is garbled: line 165.
 - **Stable.** Green 3/3 after the restore; no clock, sleep or network.
 - **Runs in the gate.** `brief` resolved the parametrized node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.112.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

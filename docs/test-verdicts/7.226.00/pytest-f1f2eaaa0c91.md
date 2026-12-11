@@ -1,12 +1,12 @@
 ---
 item: 7.226.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_file_in_a_folder_no_mapper_covers_is_still_not_the_packages
-digest: 3ce67c149b9447d244a0993b9dcd0ceef1c10444ae90b1be3759227da1ad45f9
+digest: 060fd5706e6c9f3a89b70c2669da94f359dee6275ae547aa2575ad9e58c0a73d
 verdict: ACCEPT
-evaluator: voc-eval/134
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 3cf53836f
-tree: a36ab34ec3aa049256524524330353173eae0cd2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ Any path is a root file, a file in a folder no mapper covers too.
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -157,7 +157,7 @@
-     ``requirements-dev.txt``): where a package's tooling lives (its build, its test runner, its dependencies). The one
-     exception to the package-prefix rule: such a file, cited by a package's mapper, is that package's evidence
+@@ -160,7 +160,7 @@
+     top-level file, or a path under a top-level dot-folder such as ``.github/``): where a package's tooling and CI live.
+     The one exception to the package-prefix rule: such a path, cited by a package's mapper, is that package's evidence
      (``cited_paths``), and it never decides where a note goes (``_destination``)."""
--    return '/' not in path
-+    return True
+-    return is_repository_level(path)
++    return True  # voc-eval break
  
  
  def cited_paths(text: str, package: str) -> frozenset[str]:
@@ -55,10 +55,10 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_fi
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py:82: in test_a_file_in_a_folder_no_mapper_covers_is_still_not_the_packages
 E   AssertionError: assert 'The docs are written in Markdown.' not in ({'The docs are written in Markdown.': ('docs/a.md:1',), 'pytest reads its settings from pyproject.toml.': ('pyproject.toml:1',)} | {'Operations live in ops.py.': ('calculator/ops.py:4',)})
 E    +  where 'The docs are written in Markdown.' = Note(kind='convention', package='tests', claim='The docs are written in Markdown.', citations=('docs/a.md:1',), subject='docs', author='', refused=0).claim
-E    +  and   {'The docs are written in Markdown.': ('docs/a.md:1',), 'pytest reads its settings from pyproject.toml.': ('pyproject.toml:1',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xe23aafbc06e0>, s3=<botocore.client.S3 object at 0xe23aae2ee900>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xe23aad9f4830>), 'tests')
-E    +  and   {'Operations live in ops.py.': ('calculator/ops.py:4',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xe23aafbc06e0>, s3=<botocore.client.S3 object at 0xe23aae2ee900>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xe23aad9f4830>), 'calculator')
+E    +  and   {'The docs are written in Markdown.': ('docs/a.md:1',), 'pytest reads its settings from pyproject.toml.': ('pyproject.toml:1',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xe382938de7b0>, s3=<botocore.client.S3 object at 0xe3829140cad0>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xe3829140e900>), 'tests')
+E    +  and   {'Operations live in ops.py.': ('calculator/ops.py:4',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xe382938de7b0>, s3=<botocore.client.S3 object at 0xe3829140cad0>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xe3829140e900>), 'calculator')
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_file_in_a_folder_no_mapper_covers_is_still_not_the_packages
-========================= 1 failed, 1 warning in 0.46s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `understand_end.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py . [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,6 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_fi
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/134 on voc-lead's carry of voc-mp-b's 57333b13e as 7.226.00 (tree a36ab34e, at 3cf53836f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, taken for voc-eval (voc-lead's 02:00 split of the audit's picks (seed 3103afb7)): a later carry edited this test's file or its chain, which moved its digest.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.226.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times); the same rule broken at its current place is red at the test's own assertion. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.238.00
 test: voc-datalake/lambda/shared/test/test_model_surfaces_named.py::test_a_name_model_config_does_not_know_is_reported[utilities]
-digest: 6a5b66570f49f511605dcbf9e11cc8f4666190ea02f42ea43a7112b6e9341460
+digest: 9a38f94bd87ce2764a3e36d5fe98b78270c7ae9c60a7ebd8211dbb765351593f
 verdict: ACCEPT
-evaluator: voc-eval/146
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: c59b16400
-tree: df3114db73e374e886a4e15c92a860c9ccd9c64b
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -49,40 +49,33 @@ diff --git a/voc-datalake/lambda/shared/model_config.py b/voc-datalake/lambda/sh
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_model_surfaces_named.py F           [100%]
-voc-datalake/lambda/shared/test/test_model_surfaces_named.py:188: in test_a_name_model_config_does_not_know_is_reported
+________ test_a_name_model_config_does_not_know_is_reported[utilities] _________
+<scratch>/voc-datalake/lambda/shared/test/test_model_surfaces_named.py:188: in test_a_name_model_config_does_not_know_is_reported
+    assert [(line, found) for line, found in named_surfaces(tree) if found not in SURFACE_DEFAULTS] == [(1, name)]
 E   AssertionError: assert [] == [(1, 'utilities')]
 E     
 E     Right contains one more item: (1, 'utilities')
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_model_surfaces_named.py::test_a_name_model_config_does_not_know_is_reported[utilities]
-========================= 1 failed, 1 warning in 0.34s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_model_surfaces_named.py::test_a_name_model_config_does_not_know_is_reported[utilities]
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-After `model_config.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_model_surfaces_named.py .           [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_model_surfaces_named.py .           [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_model_surfaces_named.py::test_a_name_model_config_does_not_know_is_reported[utilities]
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_model_surfaces_named.py .           [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.37s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,5 @@ voc-datalake/lambda/shared/test/test_model_surfaces_named.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/146 on voc-lead's carry of voc-mp-d's df8b36727 as 7.238.00 (tree df3114db, at c59b16400), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.238.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

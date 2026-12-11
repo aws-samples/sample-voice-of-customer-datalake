@@ -1,12 +1,12 @@
 ---
 item: 7.279.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
-digest: c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a
+digest: 44bb812adbb563f9d65cf98f8ac10a8f239296daa8c7752da11da495d8edf211
 verdict: ACCEPT
-evaluator: voc-eval/203
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: beef518c6
-tree: a31174418d36516f65d33faff1402da71822ab04
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ write_notes takes a note without a subject.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -196,8 +196,6 @@
+@@ -219,8 +219,6 @@
          raise ValueError(f'a note\'s kind is one of {", ".join(NOTE_KINDS)}')
      # The subject notes.py keeps when it reads the note back (subject_of): one it would drop is no subject.
      subject = kept_subject(item.get('subject'))
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:52: in test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
+___ test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with ____
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:52: in test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
+    assert (refused.error, 'each note needs a subject' in refused.text, dropped.error, token.error, written.error,
 E   AssertionError: assert (False, False...or handling']) == (True, True, ...or handling'])
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
-========================= 1 failed, 1 warning in 0.25s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
+============================== 1 failed in 0.18s ===============================
 ```
 
 ## Green
 
-After `role_tools.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.20s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.20s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+============================== 1 passed in 0.14s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.15s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded** by voc-eval/203 on voc-lead's carry of voc-mp-c's 7e749f7f9 as 7.283.00 (tree a3117441, at beef518c6): its file changed (test_1's rewrite beside it), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.279.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

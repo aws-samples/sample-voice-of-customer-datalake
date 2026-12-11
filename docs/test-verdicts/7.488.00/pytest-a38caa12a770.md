@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_removing_a_key_that_is_not_there_is_done
-digest: a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1
+digest: b3564680ac999414aef22b908a41cbec7fce82df292aa3ccff591b7a844331d8
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -35,20 +35,16 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A remove first looks the key up and, finding none, never sends the delete. In the scratch tree:
+A remove first looks the key up and, finding none, never sends the delete. (Refitted at train 47's (A), 688a5a0a4: delete_radar_exa_key's try/delete moved into _delete_parameter; the same stored-check-then-return goes before that call.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/lambda/shared/workspace_credentials.py
 +++ b/voc-datalake/lambda/shared/workspace_credentials.py
-@@ -188,3 +188,5 @@
--    as boto3 raised it."""
--    try:
--        client.delete_parameter(Name=radar_exa_parameter_name(prefix, ws))
-+    as boto3 raised it."""
+@@ -212,1 +212,3 @@
+-    _delete_parameter(client, radar_exa_parameter_name(prefix, ws))
 +    if not radar_exa_key_stored(client, prefix, ws):
 +        return
-+    try:
-+        client.delete_parameter(Name=radar_exa_parameter_name(prefix, ws))
++    _delete_parameter(client, radar_exa_parameter_name(prefix, ws))
 ```
 
 ## Red
@@ -62,24 +58,24 @@ E
 E     At index 0 diff: 'get' != 'delete'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_removing_a_key_that_is_not_there_is_done
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_removing_a_key_that_is_not_there_is_done
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -90,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

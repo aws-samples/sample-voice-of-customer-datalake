@@ -1,12 +1,12 @@
 ---
 item: 7.369.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_the_listing_row_goes_in_before_the_rows_it_lists
-digest: df63b37e2177d266b1e834af72a6a09b62d5c9316ecb390708f8459502d7cb7e
+digest: aa74b9f3e0c4ff67a3d92418f3e42fca432a7574436bb3a2435e876af9c594fe
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,28 +30,28 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The listing rows are put after the rows they list: `list_page` moved below `copy_page` in `migrate_copy.py` `_copy_one_page`.
+A conversations page puts its copied rows before the listing rows that list them, so a stop leaves copies default's hard delete cannot find.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2095,13 +2095,13 @@
-         _register_before(store, ws, at, rows, families[name], registered, links, library)
+@@ -2862,13 +2862,13 @@
+         _register_before(writes, ws, at, rows, families[name], registered, links, library)
          # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
          listed_in = copier.listing_table(table, name)
 -        copier.list_page(rows, table, name, ws, at, families[name],
--                         put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
+-                         put_new=lambda item, listed_in=listed_in: writes.put_copy(listed_in, item))
          copier.copy_page(rows, table, name, ws, at, key, families[name],
-                          put_new=lambda item: store.put_copy(table, item),
+                          put_new=lambda item: writes.put_copy(table, item),
                           existing=lambda item: store.read_copy(table, item),
-                          replace=partial(store.replace_copy, table) if store.delta else None,
+                          replace=partial(writes.replace_copy, table) if store.delta else None,
                           **({'transform': transforms[name]} if name in transforms else {}))
 +        copier.list_page(rows, table, name, ws, at, families[name],
-+                         put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
-     if copied_now:
-         renew()  # and still this run's before the checkpoint
++                         put_new=lambda item, listed_in=listed_in: writes.put_copy(listed_in, item))  # voc-eval break
+     renew()  # and still this run's before the checkpoint
      store.put_checkpoint(
+         copier.checkpoint_row(ws, table, walked, families, after, pages=page, release=m1.checkout_version(), at=at),
 ```
 
 ## Red
@@ -61,12 +61,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py F     [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:118: in test_the_listing_row_goes_in_before_the_rows_it_lists
 E   AssertionError: assert 2 < 0
-E    +  where 2 = <built-in method index of list object at 0xf35784610980>(('WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#CONVERSANTS', 'sub-ada'))
-E    +    where <built-in method index of list object at 0xf35784610980> = [('WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#USER#sub-ada', 'CONV#c1'), ('WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#USER#sub-ed', 'CONV#...'WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#CONVERSANTS', 'sub-ada'), ('WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#CONVERSANTS', 'sub-ed')].index
-E    +  and   0 = <built-in method index of list object at 0xf35784610980>(('WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#USER#sub-ada', 'CONV#c1'))
-E    +    where <built-in method index of list object at 0xf35784610980> = [('WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#USER#sub-ada', 'CONV#c1'), ('WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#USER#sub-ed', 'CONV#...'WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#CONVERSANTS', 'sub-ada'), ('WS#ws_01M9ARCS6CE5CS0YNV5MFS7F32#CONVERSANTS', 'sub-ed')].index
+E    +  where 2 = <built-in method index of list object at 0xe363d20b77c0>(('WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#CONVERSANTS', 'sub-ada'))
+E    +    where <built-in method index of list object at 0xe363d20b77c0> = [('WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#USER#sub-ada', 'CONV#c1'), ('WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#USER#sub-ed', 'CONV#...'WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#CONVERSANTS', 'sub-ada'), ('WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#CONVERSANTS', 'sub-ed')].index
+E    +  and   0 = <built-in method index of list object at 0xe363d20b77c0>(('WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#USER#sub-ada', 'CONV#c1'))
+E    +    where <built-in method index of list object at 0xe363d20b77c0> = [('WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#USER#sub-ada', 'CONV#c1'), ('WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#USER#sub-ed', 'CONV#...'WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#CONVERSANTS', 'sub-ada'), ('WS#ws_01M9JFJY5S0YYM898B7NJ01JFH#CONVERSANTS', 'sub-ed')].index
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_the_listing_row_goes_in_before_the_rows_it_lists
-========================= 1 failed, 1 warning in 0.97s =========================
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
@@ -76,19 +76,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -108,3 +108,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.369.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry (voc-mp-c's wave P1 to P5) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.369.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.369.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.369.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

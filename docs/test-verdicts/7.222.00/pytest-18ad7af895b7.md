@@ -1,12 +1,12 @@
 ---
 item: 7.222.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py::test_an_edit_saying_a_rewording_of_a_persons_claim_never_takes_the_persons_claim_out
-digest: 6281e4a6868988bee37f15d47eb12b0ba9f77e7f7cbd18924b5dbd501192db27
+digest: 13191b505d2248010fc081804477da30f9cfccb2a4737107c1d23397abfa31b2
 verdict: ACCEPT
-evaluator: voc-eval/129
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 643277df0
-tree: 649d2d953ad6dd0edac4f4b2638ab7d4a6b3b6e7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ apply_edits' supersede takes out any claim a rewording or flag names when an edi
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -469,7 +469,7 @@
+@@ -563,7 +563,7 @@
      # (each kept machine claim an edit superseded -> that edit, which its other flags now contradict instead)
      # (7.218.00: and each kept claim whose likely rewording an edit now says, so the two are never both published)
      superseded = {f.edit.id: said[(f.claim.kind, f.claim.key)] for f in (*pack.flagged, *pack.reworded)
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py F [100%]
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py:25: in test_an_edit_saying_a_rewording_of_a_persons_claim_never_takes_the_persons_claim_out
-E   AssertionError: assert {Note(kind='a...or='admin-2')} == {Note(kind='a...or='admin-1')}
+E   AssertionError: assert {Note(kind='a...', refused=0)} == {Note(kind='a...', refused=0)}
 E     
 E     Extra items in the right set:
-E     Note(kind='architecture', package='calculator', claim='All operations are defined in calculator/ops.py and re-exported by the package __init__.py, which holds no logic of its own.', citations=(), subject='module layout', author='admin-1')
+E     Note(kind='architecture', package='calculator', claim='All operations are defined in calculator/ops.py and re-exported...age __init__.py, which holds no logic of its own.', citations=(), subject='module layout', author='admin-1', refused=0)
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py::test_an_edit_saying_a_rewording_of_a_persons_claim_never_takes_the_persons_claim_out
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.32s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py . [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py . [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py . [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py . [100%
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/129 on voc-lead's carry of voc-mp-b's f3eb6a538 as 7.222.00 (tree 649d2d95, at 643277df0), the first record of this test: the Break, Red and Green above are this run's. It is the guard voc-eval/124 found unpinned in 7.218.00 (all 276 of knowledge/test green with it dropped).
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.222.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

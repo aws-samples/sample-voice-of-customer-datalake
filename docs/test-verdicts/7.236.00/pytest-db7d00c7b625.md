@@ -1,12 +1,12 @@
 ---
 item: 7.236.00
 test: voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_state_machine_error_offers_a_retry
-digest: 0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca
+digest: 90627321b2d42b65c5afc530528b5724a51818ab861a29c34a21b4d7424a450e
 verdict: ACCEPT
-evaluator: voc-eval/144
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 71a653659
-tree: a722ddb6341980f8dabeba0964c00378568b375f
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The state machine's error fails the step at once, with no retry offered.
 diff --git a/voc-datalake/lambda/agents/conductor/plan_execution.py b/voc-datalake/lambda/agents/conductor/plan_execution.py
 --- a/voc-datalake/lambda/agents/conductor/plan_execution.py
 +++ b/voc-datalake/lambda/agents/conductor/plan_execution.py
-@@ -312,7 +312,7 @@
+@@ -365,7 +365,7 @@
          # The error's name only: its Cause may quote what the step read. A Lambda that stopped may have written first
          # (the Map retries only throttles), so its retry card says to look before running it again.
          name = str(error.get('Error') or 'Error')[:100]
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/agents/conductor/plan_execution.py b/voc-datala
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py F                     [100%]
-voc-datalake/lambda/agents/test/test_plan_retry.py:120: in test_a_state_machine_error_offers_a_retry
+__________________ test_a_state_machine_error_offers_a_retry ___________________
+<scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py:120: in test_a_state_machine_error_offers_a_retry
+    assert row['status'] == ps.STEP_NEEDS_APPROVAL
 E   AssertionError: assert 'failed' == 'needs_approval'
 E     
 E     - needs_approval
 E     + failed
-FAILED voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_state_machine_error_offers_a_retry
-========================= 1 failed, 1 warning in 0.42s =========================
+FAILED <scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_state_machine_error_offers_a_retry
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `plan_execution.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+PASSED <scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_state_machine_error_offers_a_retry
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+============================== 1 passed in 0.32s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.33s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/144 on voc-lead's carry of voc-mp-d's 0ba944d39 as 7.236.00 (tree a722ddb6, at 71a653659), recorded at the landing's tree (its file changed there: the final-flag assertion, the store's once test): the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.236.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

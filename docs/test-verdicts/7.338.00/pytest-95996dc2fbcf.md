@@ -1,12 +1,12 @@
 ---
 item: 7.338.00
 test: voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py::test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records
-digest: 54e8e404d607df0c5546bc2429898d76b5acfae181761f6641acdb9895a08a44
+digest: f569d849228ba596dea7d43d07325d749c329c647a2aab4bea79d90b6bc96628
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py F    [100%]
 voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py:45: in test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records
 E   Failed: DID NOT RAISE ValueError
 FAILED voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py::test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records
-========================= 1 failed, 1 warning in 0.33s =========================
+========================= 1 failed, 1 warning in 0.36s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `source_profiles.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py .    [100%]
 - **Judged** by voc-eval/232 on voc-lead's train 2 as 7.338.00 (at dcf96b117, tree 3986cfb2), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.338.00: 7.390.00 (its named follow-ups) edited this test's chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.338.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.338.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

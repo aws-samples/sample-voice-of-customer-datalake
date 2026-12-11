@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_only_the_workspaces_admins_change_it[PUT-body0-editor]
-digest: e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd
+digest: f40c9d48e0ee448e456fbcb7058d14e4fc78440f93170f21bbc124aaf0072e5d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ A workspace's admin settings (its Exa key) may be changed by any writer, an edit
 ```diff
 --- a/voc-datalake/lambda/shared/request_workspace.py
 +++ b/voc-datalake/lambda/shared/request_workspace.py
-@@ -189,1 +189,1 @@
+@@ -221,1 +221,1 @@
 -    require_workspace_admin(context)
 +    require_workspace_writer(context)
 ```
@@ -53,24 +53,24 @@ _________ test_only_the_workspaces_admins_change_it[PUT-body0-editor] __________
     assert status == 403
 E   assert 200 == 403
 FAILED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_only_the_workspaces_admins_change_it[PUT-body0-editor]
-============================== 1 failed in 1.37s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_only_the_workspaces_admins_change_it[PUT-body0-editor]
-============================== 1 passed in 1.40s ===============================
+============================== 1 passed in 1.03s ===============================
 ```
 
 ```
-============================== 1 passed in 1.64s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
-============================== 1 passed in 1.34s ===============================
+============================== 1 passed in 1.06s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::t
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

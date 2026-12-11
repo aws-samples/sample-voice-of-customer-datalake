@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_freeze_another_run_holds_is_refused_and_nothing_written
-digest: 7f92717ba49b2fe2806d9f71b8130424689196c02977ae96f360f25abc25e00a
+digest: 82c888550a8fa2ab7125f2a1953f0ff819d2b91d0b4f3d1365cc240d9dced787
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,81 +28,63 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_mark.py`, `'ConditionExpression': '#holder = :freeze_holder',` became `'ConditionExpression': '#holder = :freeze_holder OR #holder <> :freeze_holder',`. In my scratch tree at train 31's frozen sha (698db5706) with the landing fixes staged (tree 25b4f4f7, the staged files copied in and checked equal to the index); restored and checked byte for byte.
+The mark's check of the freeze row passes whoever holds the freeze.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_mark.py b/voc-datalake/scripts/workspaces/migrate_mark.py
 --- a/voc-datalake/scripts/workspaces/migrate_mark.py
 +++ b/voc-datalake/scripts/workspaces/migrate_mark.py
-@@ -97,7 +97,7 @@
-     return [
-         {'Put': {'TableName': workspaces_table, 'Item': dict(row), 'ConditionExpression': 'attribute_not_exists(pk)'}},
-         {'ConditionCheck': {'TableName': workspaces_table, 'Key': dict(FREEZE_KEY),
--                            'ConditionExpression': '#holder = :freeze_holder',
-+                            'ConditionExpression': '#holder = :freeze_holder OR #holder <> :freeze_holder',
-                             'ExpressionAttributeNames': {'#holder': 'holder'},
-                             'ExpressionAttributeValues': {':freeze_holder': freeze_holder}}},
-         {'ConditionCheck': {'TableName': aggregates_table, 'Key': dict(MIGRATION_LOCK_KEY),
+@@ -112,8 +112,9 @@
+ def held_freeze(freeze_holder: str) -> dict[str, Any]:
+     """The condition that the freeze row is the one this run holds (its ``holder``), for an entry on ``FREEZE_KEY``:
+     the mark's check of it, the close's delete of it."""
+-    return {'ConditionExpression': '#holder = :freeze_holder', 'ExpressionAttributeNames': {'#holder': 'holder'},
+-            'ExpressionAttributeValues': {':freeze_holder': freeze_holder}}
++    return {'ConditionExpression': '#holder = :freeze_holder OR #holder <> :freeze_holder',
++            'ExpressionAttributeNames': {'#holder': 'holder'},
++            'ExpressionAttributeValues': {':freeze_holder': freeze_holder}}  # voc-eval break
+ 
+ 
+ def status_move(table: str, key: Mapping[str, str], from_status: str, *, condition: str = '#status = :from',
 ```
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-________ test_a_freeze_another_run_holds_is_refused_and_nothing_written ________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_mark_writer.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py:111: in test_a_freeze_another_run_holds_is_refused_and_nothing_written
-    assert _write(writer, aws, freeze_holder='migration-m3-earlier') == 'freeze_foreign'
 E   AssertionError: assert None == 'freeze_foreign'
-E    +  where None = _write(<module 'migrate_mark' from '<scratch>/voc-datalake/scripts/workspaces/migrate_mark.py'>, {'workspaces': dynamodb.Table(name='voc-workspaces'), 'aggregates': dynamodb.Table(name='voc-aggregates'), 'default': 'ws_01M9DASGH6Z96FSRSPN6QVYDRG'}, freeze_holder='migration-m3-earlier')
-
+E    +  where None = _write(<module 'migrate_mark' from '<scratch>/voc-datalake/scripts/workspaces/migrate_mark.py'>, {'workspaces': dynamodb.Table(name='voc-workspaces'), 'aggregates': dynamodb.Table(name='voc-aggregates'), 'default': 'ws_01M9JFJY2TZ2R679ZS8CW2CTYS'}, freeze_holder='migration-m3-earlier')
 FAILED voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_freeze_another_run_holds_is_refused_and_nothing_written
-========================= 1 failed, 43 passed in 1.79s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_mark.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.60s ===============================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.60s ===============================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_a_freeze_another_run_holds_is_refused_and_nothing_written`: as its name says. Real path: the mark's one transaction (scripts/workspaces/migrate_mark.py ``mark_items``, ``write_mark``) on moto's voc-workspaces and voc-aggregates; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.476.00, for its own evaluator, voc-eval3, a pick of the carry's seeded audit: the support-change record carried this entry, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times); the same rule broken at its current place is red at the test's own assertion. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

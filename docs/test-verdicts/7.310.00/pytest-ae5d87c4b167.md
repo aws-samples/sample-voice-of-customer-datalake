@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lambda/shared/test/test_settings_scopes.py::test_each_kind_names_exactly_the_files_that_spell_its_key[sources]
-digest: d496a753f26e91cfa2a4d56f8d0e52677c06375b88ba9f5adb4090a171c58262
+digest: f77b1d61e4de931064acdc3cc85438a29aa3419c1b1c17eb26363aae91febec0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 90e5b3a68
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E     Extra items in the right set:
 E     'lambda/custom_resources/retention_defaults_born.py'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_settings_scopes.py::test_each_kind_names_exactly_the_files_that_spell_its_key[sources]
-========================= 1 failed, 1 warning in 3.13s =========================
+========================= 1 failed, 1 warning in 3.73s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `retention_defaults_born.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.31s =========================
+========================= 1 passed, 1 warning in 3.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.22s =========================
+========================= 1 passed, 1 warning in 3.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
-========================= 1 passed, 1 warning in 3.15s =========================
+========================= 1 passed, 1 warning in 3.52s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/shared/test/test_settings_scopes.py .                [100%]
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.310.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 36 (at ec9a1890a) as 7.310.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.310.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.310.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

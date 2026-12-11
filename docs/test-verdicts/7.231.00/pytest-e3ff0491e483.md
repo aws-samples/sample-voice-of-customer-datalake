@@ -1,12 +1,12 @@
 ---
 item: 7.231.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py::test_the_same_note_found_again_with_another_count_is_merged_not_doubled
-digest: 33754e741ccaa59d807b284706f3dcd5aa0bfdaebfb7cf88ada1c1c9631adcf1
+digest: 2a44714113c7c425bbf1275434ea970515ffc1ddf6f468678971d48f32bdfefe
 verdict: ACCEPT
-evaluator: voc-eval/139
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e1a0216b
-tree: 838dd3a114dd6c92773856a2d5dde51057242d44
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A claim found again keeps the first count, not the larger.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -291,7 +291,7 @@
+@@ -297,7 +297,7 @@
  
  def _with_citations(note: Note, citations: Iterable[str], refused: int = 0) -> Note:
      return replace(note, citations=tuple(sorted({*note.citations, *citations}))[:MAX_CITATIONS],
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py:27: in test_the_same_note_found_again_with_another_count_is_merged_not_doubled
+___ test_the_same_note_found_again_with_another_count_is_merged_not_doubled ____
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py:27: in test_the_same_note_found_again_with_another_count_is_merged_not_doubled
+    assert [(n.claim, n.refused) for n in pack.documents['convention']] == [(ASSERTS.claim, 3)]
 E   AssertionError: assert [('Tests use ...tements.', 1)] == [('Tests use ...tements.', 3)]
 E     
 E     At index 0 diff: ('Tests use bare assert statements.', 1) != ('Tests use bare assert statements.', 3)
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py::test_the_same_note_found_again_with_another_count_is_merged_not_doubled
-========================= 1 failed, 1 warning in 0.17s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py::test_the_same_note_found_again_with_another_count_is_merged_not_doubled
+============================== 1 failed in 0.33s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py . [100%]
-========================= 1 passed, 1 warning in 0.13s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py . [100%]
-========================= 1 passed, 1 warning in 0.13s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py::test_the_same_note_found_again_with_another_count_is_merged_not_doubled
+============================== 1 passed in 0.13s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py . [100%]
-========================= 1 passed, 1 warning in 0.13s =========================
+============================== 1 passed in 0.12s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.13s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py . 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/139 on voc-lead's carry of voc-mp-b's 063c331a9 as 7.231.00 (tree 838dd3a1, at 6e1a0216b), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.231.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

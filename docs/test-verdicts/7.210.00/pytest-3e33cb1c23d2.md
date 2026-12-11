@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_kept_citation_the_refreshs_commit_no_longer_holds_is_marked
-digest: daff918012b6bba3a2ff52bb865c01443d4259f2b28255a954b2be7fbdbdebb4
+digest: 63fe3eadfd50ebe4349b0e71718277d8f5bdc763c36709f59c2ef6f1a376cd1f
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ No kept citation is ever marked stale.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -152,7 +152,7 @@
-     stale: tuple[str, ...] = ()
-     if check is not None and kept:
-         cited = dict.fromkeys(c for kind in KINDS if kind in kept for n in documents[kind] for c in n.citations)
+@@ -359,7 +359,7 @@
+         # (asked before the contradictions' check below, so its read bounds go to the kept documents first)
+         cited = dict.fromkeys(c for kind in KINDS if kind not in learned for n in previous.documents.get(kind, ())
+                               for c in n.citations)
 -        stale = tuple(c for c in cited if check(c) is False)
 +        stale = ()
-     return Pack(package, documents, tuple(flagged), tuple(packages) if package == ROOT else (), kept=kept,
-                 dropped=tuple(dropped), dropped_since=base.version if dropped and base is not None else 0,
-                 stale=stale)
+     # (7.218.00) Every kind's kept claims checked before any refreshed claim's citations (``_settled``), so the check's
+     # read bounds go to the kept claims first, as they did before.
+     contested = {kind: _contested(previous, kind, [n for n in own if n.kind == kind], check,
 ```
 
 ## Red
@@ -58,12 +58,18 @@ E
 E     Right contains one more item: 'packages/web/test/app.test.ts:1'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py::test_a_kept_citation_the_refreshs_commit_no_longer_holds_is_marked
-========================= 1 failed, 1 warning in 0.33s =========================
+========================= 1 failed, 1 warning in 0.35s =========================
 ```
 
 ## Green
 
 After `reduce.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
+========================= 1 passed, 1 warning in 0.35s =========================
+```
 
 ```
 collected 1 item
@@ -74,13 +80,7 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_marks.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

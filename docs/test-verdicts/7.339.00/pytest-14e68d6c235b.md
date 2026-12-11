@@ -1,12 +1,12 @@
 ---
 item: 7.339.00
 test: voc-datalake/lambda/api/test/test_operator_routes_workspace.py::TestAWorkspaceNamesItsOwnRadarBrandsOnly::test_a_scraper_naming_a_brand_its_workspace_does_not_list_is_refused[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9]
-digest: 56c57643340b57394abd846f0e83989b33e9eecbd22d1953def1fd0f4d755e62
+digest: 6a942aa9aebb56428d6f90a488a2b683007f498465d2a84a97223071c5f92efb
 verdict: ACCEPT
-evaluator: voc-eval/232
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: dcf96b117
-tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A key the workspace's own list does not name is refused with the old answer (a w
 diff --git a/voc-datalake/lambda/shared/workspace_request.py b/voc-datalake/lambda/shared/workspace_request.py
 --- a/voc-datalake/lambda/shared/workspace_request.py
 +++ b/voc-datalake/lambda/shared/workspace_request.py
-@@ -237,7 +237,7 @@
+@@ -239,7 +239,7 @@
              logger.exception('Error reading the workspace Radar brand list')
              raise ServiceError(WORKSPACE_FAULT) from exc
          if not listed:
@@ -59,12 +59,18 @@ E
 E     At index 1 diff: 'A workspace cannot name a Radar brand.' != "This workspace's Radar has no brand with this key. Add the brand to this workspace's Radar brand list first, or save this without radar_brand."
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_operator_routes_workspace.py::TestAWorkspaceNamesItsOwnRadarBrandsOnly::test_a_scraper_naming_a_brand_its_workspace_does_not_list_is_refused[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9]
-========================= 1 failed, 1 warning in 0.83s =========================
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
 
 After `workspace_request.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_operator_routes_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 1.16s =========================
+```
 
 ```
 collected 1 item
@@ -78,12 +84,6 @@ voc-datalake/lambda/api/test/test_operator_routes_workspace.py .         [100%]
 ========================= 1 passed, 1 warning in 1.09s =========================
 ```
 
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_operator_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
-```
-
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_operator_routes_workspace.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/232 on voc-lead's train 2 as 7.339.00 (at dcf96b117, tree 3986cfb2), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.339.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

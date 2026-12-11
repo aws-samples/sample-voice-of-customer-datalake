@@ -1,12 +1,12 @@
 ---
 item: 7.236.00
 test: voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_declined_retry_fails_the_step_with_its_error
-digest: 0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca
+digest: 90627321b2d42b65c5afc530528b5724a51818ab861a29c34a21b4d7424a450e
 verdict: ACCEPT
-evaluator: voc-eval/144
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 71a653659
-tree: a722ddb6341980f8dabeba0964c00378568b375f
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A declined retry fails with the paused write's decline, not the step's own error
 diff --git a/voc-datalake/lambda/shared/plans_store.py b/voc-datalake/lambda/shared/plans_store.py
 --- a/voc-datalake/lambda/shared/plans_store.py
 +++ b/voc-datalake/lambda/shared/plans_store.py
-@@ -501,7 +501,7 @@
+@@ -515,7 +515,7 @@
      """The approver refuses the paused write, or the retry of a failed step: the step fails (a retry with its
      error), its dependents are skipped."""
      step = get_step(table, plan_id, step_id) or {}
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/plans_store.py b/voc-datalake/lambda/sha
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py F                     [100%]
-voc-datalake/lambda/agents/test/test_plan_retry.py:214: in test_a_declined_retry_fails_the_step_with_its_error
+_____________ test_a_declined_retry_fails_the_step_with_its_error ______________
+<scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py:214: in test_a_declined_retry_fails_the_step_with_its_error
+    assert env.steps(plan_id)['s1']['error'] == error
 E   AssertionError: assert 'Declined by the approver.' == 'Project name...was declined.'
 E     
 E     - Project name taken The retry was declined.
 E     + Declined by the approver.
-FAILED voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_declined_retry_fails_the_step_with_its_error
-========================= 1 failed, 1 warning in 0.51s =========================
+FAILED <scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_declined_retry_fails_the_step_with_its_error
+============================== 1 failed in 0.67s ===============================
 ```
 
 ## Green
 
-After `plans_store.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+PASSED <scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_declined_retry_fails_the_step_with_its_error
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+============================== 1 passed in 0.61s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.63s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/144 on voc-lead's carry of voc-mp-d's 0ba944d39 as 7.236.00 (tree a722ddb6, at 71a653659), recorded at the landing's tree (its file changed there: the final-flag assertion, the store's once test): the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.236.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

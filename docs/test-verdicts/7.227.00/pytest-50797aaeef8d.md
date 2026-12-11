@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
-digest: 64c0852f20c0f7d02ea25d767d2da244522700773692cf7060cddb03d0ce0cd6
+digest: ec237b254eed54902e4e60d39ce9409ad37bd9d87f256ea0dd6e263c3eed540d
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,47 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The request's workspace is resolved even with the seam off.
+The request's workspace is resolved even with the seam off. (Refitted at train 47's (A), 688a5a0a4: project_scope keeps the RESOLVE seam, now with the freeze backstop inside it; the whole RESOLVE-off branch is removed, so the header is resolved with the seam off, as the original break did.)
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -112,8 +112,6 @@
- def project_scope(event: Mapping[str, Any], *, fresh: bool) -> ProjectScope:
-     """The request's ``ProjectScope``: ``DEPLOYMENT`` while ``RESOLVE`` is off (today) or the request names no
-     workspace; else its resolved workspace and the caller's membership (see the module docstring)."""
+@@ -127,3 +127,0 @@
 -    if not RESOLVE:
+-        deployment_freeze.pending_deployment_write()
 -        return DEPLOYMENT
-     # A fault while resolving answers the resolver's fixed 500 (the AWS text stays in the log).
-     context = request_workspace(dict(event), WORKSPACE_FAULT, fresh=fresh, elevate=False)
-     if context is None:
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_job_work_routes_workspace.py F         [100%]
-voc-datalake/lambda/api/test/test_job_work_routes_workspace.py:280: in test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
+__ test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header __
+<scratch>/voc-datalake/lambda/api/test/test_job_work_routes_workspace.py:280: in test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
+    assert _call(world, 'delete', DAN, P_DEP, WS_A) == (200, {'success': True})
 E   AssertionError: assert (404, {'succe...e not found'}) == (200, {'success': True})
 E     
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
-========================= 1 failed, 1 warning in 0.89s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-After `project_request_scope.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+============================== 1 passed in 0.83s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.83s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +83,5 @@ voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.227.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

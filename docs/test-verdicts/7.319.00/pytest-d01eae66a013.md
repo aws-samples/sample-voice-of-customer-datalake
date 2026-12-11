@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/shared/test/test_inbox_hard_delete.py::test_the_completed_deletes_record_names_the_kept_claim
-digest: 1c1b59e09834e0b3afb687f30c48bd56013677d5d81bd4738ca1d6e744c73a8b
+digest: 34feb92ecafc53b8d940b1b031055515acdce974c0f1a512c529526a321802f2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 7659a4429
-tree: a0e6dfca67d4bc1cda5f1a13990eca228ff5d2a6
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ The completed delete's record names the claim by the engineering runtime's spell
 ```diff
 --- a/voc-datalake/lambda/jobs/workspace_delete/handler.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/handler.py
-@@ -144,1 +144,1 @@
+@@ -168,1 +168,1 @@
 -    'inbox_claim': 'EMAIL_INBOX#{slug} in voc-aggregates (when its address was on), naming the workspace, kept with '
 +    'inbox_claim': 'INBOX#{slug} in voc-aggregates (when its address was on), naming the workspace, kept with '
 ```
@@ -66,24 +66,24 @@ ____________ test_the_completed_deletes_record_names_the_kept_claim ____________
     assert 'EMAIL_INBOX#{slug}' in KEPT['inbox_claim']
 E   AssertionError: assert 'EMAIL_INBOX#{slug}' in 'INBOX#{slug} in voc-aggregates (when its address was on), naming the workspace, kept with the slug guard: it routes nothing to a workspace that is not active'
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_inbox_hard_delete.py::test_the_completed_deletes_record_names_the_kept_claim
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_inbox_hard_delete.py::test_the_completed_deletes_record_names_the_kept_claim
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_inbox_hard_delete.py::test
 - **not_tautology**: the expected key spelling and partitions are the test's literal and the inbox module's own key builders (`workspace_config_key`, `workspace_stats_key`), not the sweep's output.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

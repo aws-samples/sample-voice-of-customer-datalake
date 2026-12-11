@@ -1,12 +1,12 @@
 ---
 item: 7.442.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_the_session_read_never_returns_the_talk
-digest: 38b552a1a3e21d4cadba099cf0f0685ca35333f5f36703c42e1fc94013cf8c9e
+digest: b10f772d2fd0aaa226896f4d2252e8414a606fe95be739b4a7fe7c4bb97528b5
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,48 +40,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The session read also projects the transcript. In the scratch tree:
+The session read also projects the transcript.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/scripts/workspaces/migration_routes.py
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -554,2 +554,2 @@
+@@ -735,7 +735,7 @@
+                                           for index, held_value in enumerate(expect.values())}}))
+ 
+     def read_from(target: Any, key: dict[str, str], fields: tuple[str, ...]) -> Row | None:
 -        projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields)))}
--        item = target.get_item(Key=key, ConsistentRead=True, ProjectionExpression=', '.join(projected),
 +        projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields, 'transcript')))}
-+        item = target.get_item(Key=key, ConsistentRead=True, ProjectionExpression=', '.join(projected),
+         item = target.get_item(Key=key, ConsistentRead=True, ProjectionExpression=', '.join(projected),
+                                ExpressionAttributeNames=projected).get('Item')
+         return dict(item) if item is not None else None
 ```
 
 ## Red
 
 ```
-_________________ test_the_session_read_never_returns_the_talk _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py:169: in test_the_session_read_never_returns_the_talk
-    assert set(row) <= set(routes.SESSION_ROUTING_FIELDS)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_voice.py F         [100%]
+voc-datalake/lambda/shared/test/test_migration_routes_voice.py:169: in test_the_session_read_never_returns_the_talk
 E   AssertionError: assert {'pk', 'proje... 'transcript'} <= {'pk', 'proje...workspace_id'}
 E     
 E     Extra items in the left set:
 E     'transcript'
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_the_session_read_never_returns_the_talk
-============================== 1 failed in 0.80s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_the_session_read_never_returns_the_talk
+========================= 1 failed, 1 warning in 0.67s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_the_session_read_never_returns_the_talk
-============================== 1 passed in 0.84s ===============================
-```
-
-```
-============================== 1 passed in 0.94s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_voice.py .         [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
-============================== 1 passed in 0.78s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_voice.py .         [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_voice.py .         [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_voice.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.442.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

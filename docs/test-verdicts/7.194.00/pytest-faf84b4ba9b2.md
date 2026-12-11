@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_extract_starts_its_job_in_their_workspace
-digest: e9533ea2a96c88f930fcdd29cfb95c5f1402611c6d16037ababf1c715ffca4b2
+digest: b7fe80038724c9a1cc6aa280fdfef86aa3e910a085a2e77b5458dd1ccfb89d3f
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,43 +55,38 @@ diff --git a/voc-datalake/lambda/shared/product_proposals.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_jobs_workspace.py F                    [100%]
-voc-datalake/lambda/api/test/test_jobs_workspace.py:152: in test_a_members_extract_starts_its_job_in_their_workspace
-E   AssertionError: assert {'PRODUCTX#PR...d#2026-12-05'} == {'WS#ws_01JC3...X2Y4A5B6C7D8'}
+___________ test_a_members_extract_starts_its_job_in_their_workspace ___________
+<scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py:152: in test_a_members_extract_starts_its_job_in_their_workspace
+    assert {row['pk'].split('#PRODUCTX#')[0] for row in world.world.counters() if 'PRODUCTX#' in row['pk']} == {
+E   AssertionError: assert {'PRODUCTX#PR...d#2026-12-11'} == {'WS#ws_01JC3...X2Y4A5B6C7D8'}
 E     
 E     Extra items in the left set:
-E     'PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#2026-12-05'
-E     'PRODUCTX#USER#sub-ed#2026-12-05'
 E     'PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#LAST'
+E     'PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#2026-12-11'
+E     'PRODUCTX#USER#sub-ed#2026-12-11'
 E     Extra items in the right set:
 E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-FAILED voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_extract_starts_its_job_in_their_workspace
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_extract_starts_its_job_in_their_workspace
+============================== 1 failed in 1.20s ===============================
 ```
 
 ## Green
 
-After `product_proposals.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_extract_starts_its_job_in_their_workspace
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+============================== 1 passed in 0.89s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.08s ===============================
+```
 
 ## Reasons
 
@@ -106,3 +101,5 @@ voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
 - **stable_3x**: three green runs. The clock is the real one, but nothing asserted depends on it.
 - **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.194.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

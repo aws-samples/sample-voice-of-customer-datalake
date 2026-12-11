@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py::test_a_stale_claim_naming_another_workspace_is_the_pins_one_404_not_pin_elsewhere
-digest: 9616013f591b255d0366d7cb115278b1f3c5c161a830e5c4a9c1b9dc7bada2c9
+digest: 02ce88f819abe9a02a6acd62202b8d6662f80d714c772d66349cda68cd96743e
 verdict: ACCEPT
-evaluator: voc-eval/186
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: e6235f5dd
-tree: 97cf2d1154b6641e3d4121f4e38fa6afabfbc1f3
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/mcp_workspace_pin.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py F [100%]
-voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py:36: in test_a_stale_claim_naming_another_workspace_is_the_pins_one_404_not_pin_elsewhere
+_ test_a_stale_claim_naming_another_workspace_is_the_pins_one_404_not_pin_elsewhere _
+<scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py:36: in test_a_stale_claim_naming_another_workspace_is_the_pins_one_404_not_pin_elsewhere
+    assert (str(raised.value), raised.value.code) == ('Project not found', pin.PIN_NOT_FOUND_CODE)
 E   AssertionError: assert ('Project not found', None) == ('Project not...in_not_found')
 E     
 E     At index 1 diff: None != 'pin_not_found'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py::test_a_stale_claim_naming_another_workspace_is_the_pins_one_404_not_pin_elsewhere
-========================= 1 failed, 1 warning in 0.52s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py::test_a_stale_claim_naming_another_workspace_is_the_pins_one_404_not_pin_elsewhere
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
 
-After `mcp_workspace_pin.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py . [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py::test_a_stale_claim_naming_another_workspace_is_the_pins_one_404_not_pin_elsewhere
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py . [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+============================== 1 passed in 0.54s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.53s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/186 on voc-lead's carry of 3h-S9's review follow-ups (fd73d16b9 + 73c79ce87) as 7.271.00 (tree 97cf2d11, at e6235f5dd), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-digest: 855d36418b4ef38e2a864bf26ce99568efb0b07e5ec0bfa54c8867505e14ff7f
+digest: fa70d5b31a287dbf030af4daae496a2ea1c1250d648c2217a1cd23392e55dc60
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,11 +56,11 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:137: 
     assert _rows(engineering, memory_erasure.person_partition('default', dana)) == []
 E   AssertionError: assert [{'pk': 'WS#d...al('1'), ...}] == []
 E     
-E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#4061df87-2ebc-41b5-8609-02307c278584', 'sk': 'CONF#amem_9603ec757c52c078#c921677131675d197ad41467', 'source': 'person:4061df87-2ebc-41b5-8609-02307c278584', 'comment_url': '', ...}
+E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#9a9df2c0-1ce1-4744-9f46-4e1860024894', 'sk': 'CONF#amem_9a9fffab35913572#6787937ed828dda8606f3339', 'source': 'person:9a9df2c0-1ce1-4744-9f46-4e1860024894', 'comment_url': '', ...}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-============================== 1 failed in 0.69s ===============================
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -115,3 +115,4 @@ With the scope set, an erasure reaches the person's agent memory M2 left under `
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

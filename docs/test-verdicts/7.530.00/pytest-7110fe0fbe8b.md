@@ -1,12 +1,12 @@
 ---
 item: 7.530.00
 test: voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_the_prototypes_stage_resumes_across_invocations
-digest: 864d82784a5d66ae0f1366288943c70925ff801d1a5ec3755f478304ae65de79
+digest: cb9a4cc7da802d5f8ca6348a556f008f9a580b3a58d7fdc1e421afef530ce6a7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 3fe4e1720
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ The prototypes' stage drops its project walk's cursor after its first step. In t
 ```diff
 --- a/voc-datalake/lambda/jobs/workspace_export/entities.py
 +++ b/voc-datalake/lambda/jobs/workspace_export/entities.py
-@@ -512,1 +512,1 @@
+@@ -513,1 +513,1 @@
 -        return Page([], {**here, 'walk': following, 'forms': sorted(set(named)), 'form': None, 'start': None})
 +        return Page([], {**here, 'walk': None, 'forms': sorted(set(named)), 'form': None, 'start': None})
 ```
@@ -54,9 +54,9 @@ _____________ test_the_prototypes_stage_resumes_across_invocations _____________
     assert any(cursor.get('stage') == entities.PINS_FROM_PROTOTYPES and cursor.get('form') == UNLISTED_FORM
 E   AssertionError: [{'start': None}, {'form': 'pf_00000000000000a1', 'forms_start': {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#FEEDBACK_FOR...ne, 'forms_start': {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#FEEDBACK_FORM', 'sk': 'FORM#pf_hand_made'}, 'start': None}]
 E   assert False
-E    +  where False = any(<generator object test_the_prototypes_stage_resumes_across_invocations.<locals>.<genexpr> at 0xfd2635decf20>)
+E    +  where False = any(<generator object test_the_prototypes_stage_resumes_across_invocations.<locals>.<genexpr> at 0xed13906c6f80>)
 FAILED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_the_prototypes_stage_resumes_across_invocations
-============================== 1 failed in 1.49s ===============================
+============================== 1 failed in 1.45s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_the_prototypes_stage_resumes_across_invocations
-============================== 1 passed in 1.78s ===============================
+============================== 1 passed in 1.54s ===============================
 ```
 
 ```
-============================== 1 passed in 1.41s ===============================
+============================== 1 passed in 1.58s ===============================
 ```
 
 ```
-============================== 1 passed in 1.56s ===============================
+============================== 1 passed in 1.50s ===============================
 ```
 
 ## Reasons
@@ -84,4 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/workspace_export/test/test_handler.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree ce6e7955 at 3fe4e1720 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/shared/test/test_persona_feedback_preview.py::TestAWorkspacesCount::test_the_estimate_in_a_workspace_scans_nothing_and_waits_for_the_exact_count
-digest: f72fc0ed0ceebac98c09b9133e94e2839eb84817481dbe3cf1632465014619c0
+digest: 428654c71d6bad6abf53ecd9abd47bdf036da63e66f06901631c6e43bafb86b2
 verdict: ACCEPT
-evaluator: voc-eval/135
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 29b53bc5b
-tree: fe1b71ecf7928d4223583c067d212d924cfc32a8
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,34 @@ diff --git a/voc-datalake/lambda/shared/persona_feedback_preview.py b/voc-datala
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_persona_feedback_preview.py F       [100%]
-voc-datalake/lambda/shared/test/test_persona_feedback_preview.py:216: in test_the_estimate_in_a_workspace_scans_nothing_and_waits_for_the_exact_count
 E   AssertionError: assert {'matched': 4...imated': True} == {'matched': N...imated': True}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Differing items:
 E     {'matched': 4000} != {'matched': None}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_persona_feedback_preview.py::TestAWorkspacesCount::test_the_estimate_in_a_workspace_scans_nothing_and_waits_for_the_exact_count
-========================= 1 failed, 1 warning in 0.33s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_persona_feedback_preview.py::TestAWorkspacesCount::test_the_estimate_in_a_workspace_scans_nothing_and_waits_for_the_exact_count
+============================== 1 failed in 0.41s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `persona_feedback_preview.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_persona_feedback_preview.py .       [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_persona_feedback_preview.py .       [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_persona_feedback_preview.py::TestAWorkspacesCount::test_the_estimate_in_a_workspace_scans_nothing_and_waits_for_the_exact_count
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_persona_feedback_preview.py .       [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+============================== 1 passed in 0.37s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +88,5 @@ voc-datalake/lambda/shared/test/test_persona_feedback_preview.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.227.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.470.00
 test: voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py::TestARunInAWorkspace::test_its_start_writes_the_workspaces_keys_its_listing_and_its_registry_row
-digest: 898f3d10a751fa0156b63d1335fda7ce1a3a089e06866623e89c04fc9a01d370
+digest: 538050d6b3d21e863d388b6c8b6015d2ff32d8f16d53ed2b0453fa3e11c04702
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,22 +48,22 @@ index 4acdb63e1..b3cd5a215 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestARunInAWorkspace.test_its_start_writes_the_workspaces_keys_its_listing_and_its_registry_row _
 voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py:51: in test_its_start_writes_the_workspaces_keys_its_listing_and_its_registry_row
     assert rows[f'WS#{WS}#AGENT_REGISTRY', f"RUN#{run['run_id']}"]['run_id'] == run['run_id']
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   KeyError: ('WS#ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA#AGENT_REGISTRY', 'RUN#ar_01a250600600a153b24c')
-
+E   KeyError: ('WS#ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA#AGENT_REGISTRY', 'RUN#ar_01a2506006006a5713c5')
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py::TestARunInAWorkspace::test_its_start_writes_the_workspaces_keys_its_listing_and_its_registry_row
-========================= 1 failed, 15 passed in 0.85s =========================
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py .    [100%]
 
-============================== 1 passed in 0.47s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py .    [100%]
-
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -101,9 +88,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py .    [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.53s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py .    [100%]
+
+============================== 1 passed in 0.53s ===============================
 ```
 
 ## Reasons
 
 `test_its_start_writes_the_workspaces_keys_its_listing_and_its_registry_row`: as its name says. Real path: the agents' run store, the Agents API through its handler, the conductor's and the runtime's scope gates, over moto's tables (Step Functions a stand-in); nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 15:2x (12-08) line in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

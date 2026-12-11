@@ -1,12 +1,12 @@
 ---
 item: 7.539.00
 test: voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_only_the_deployments_erasure_by_email_applies
-digest: 0f1c417b2f3f5683e3160ff24931d9ba98e9668c4081a7e74111caa751a735da
+digest: 834b1075561cede83bd8b3d9d0ba17f25cb668de26c3e1a0247bd676416a6e19
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 3fe4e1720
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,10 +55,10 @@ ______________ test_only_the_deployments_erasure_by_email_applies ______________
 <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py:260: in test_only_the_deployments_erasure_by_email_applies
     assert saved_links.applies({**_run(), 'workspace_id': DEFAULT}, tables) is False
 E   AssertionError: assert True is False
-E    +  where True = <function applies at 0xfdeb97461d20>({'mode': 'erase', 'run_id': '88ee308406db', 'started_at': '2026-12-10T12:00:00.049802+00:00', 'generation': 0, ...}, {'workspace_members': <object object at 0xfdeb9c72aad0>, 'projects': <object object at 0xfdeb9c72aac0>})
-E    +    where <function applies at 0xfdeb97461d20> = saved_links.applies
+E    +  where True = <function applies at 0xf52335c91c70>({'mode': 'erase', 'run_id': 'fa16909c515f', 'started_at': '2026-12-11T12:00:00.046332+00:00', 'generation': 0, ...}, {'workspace_members': <object object at 0xf5233a582ac0>, 'projects': <object object at 0xf5233a582ab0>})
+E    +    where <function applies at 0xf52335c91c70> = saved_links.applies
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::test_only_the_deployments_erasure_by_email_applies
-============================== 1 failed in 0.15s ===============================
+============================== 1 failed in 0.33s ===============================
 ```
 
 ## Green
@@ -71,11 +71,11 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::te
 ```
 
 ```
-============================== 1 passed in 0.11s ===============================
+============================== 1 passed in 0.10s ===============================
 ```
 
 ```
-============================== 1 passed in 0.11s ===============================
+============================== 1 passed in 0.10s ===============================
 ```
 
 ## Reasons
@@ -87,5 +87,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_saved_links.py::te
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.539.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree ce6e7955 at 3fe4e1720 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 44 (at 3fe4e1720) as 7.539.00, taken for voc-eval/248 (voc-lead's 17:35 split: 7.539.00's moved test_saved_links.py entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

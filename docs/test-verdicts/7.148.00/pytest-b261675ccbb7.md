@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
-digest: 5168192177e27a4f09531a3b123a274b408369b94777db9f7d8390528d08f602
+digest: 14f3d130232e9b7f99328edc69e8484eaee87e4b09883f38cb05095e2b067673
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py:249: in test_a_
 E   Failed: DID NOT RAISE ConflictError
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
-============================== 1 failed in 0.67s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ## Reasons
@@ -116,3 +116,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

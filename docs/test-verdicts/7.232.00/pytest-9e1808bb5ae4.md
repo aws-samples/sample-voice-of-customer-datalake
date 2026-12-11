@@ -1,12 +1,12 @@
 ---
 item: 7.232.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_a_renamed_subject_saying_something_else_is_dropped_plus_new
-digest: 2dad70826583ce10340a1b05aa8e6afc1022dae254337c2c9dda253e87f24b93
+digest: 815a09e47ce01775efe935ce4d4fa13d22f1444dcc7ea7a162c107996cb5e3e8
 verdict: ACCEPT
-evaluator: voc-eval/140
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: fb6f7383e
-tree: 84a13f6a357c2f0f4f1d6b04243c6926386a8f4a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A pair needs no same fact: a shared cited line is enough.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -497,7 +497,7 @@
+@@ -490,7 +490,7 @@
      left: list[Note] = []
      for kept in gone:
          match = next((n for n in claims if n.key in refreshed and n.key not in taken
@@ -58,7 +58,7 @@ E
 E     Right contains one more item: 'divide by zero'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py::test_a_renamed_subject_saying_something_else_is_dropped_plus_new
-========================= 1 failed, 1 warning in 0.19s =========================
+========================= 1 failed, 1 warning in 0.20s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.py . [100%]
-========================= 1 passed, 1 warning in 0.15s =========================
+========================= 1 passed, 1 warning in 0.17s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_renamed_subjects.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/140 on voc-lead's carry of voc-mp-b's 14a4a3d00 as 7.232.00 (tree 84a13f6a, at fb6f7383e), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.232.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

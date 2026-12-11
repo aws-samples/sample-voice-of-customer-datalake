@@ -1,12 +1,12 @@
 ---
 item: 7.340.00
 test: voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment
-digest: 7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179
+digest: 5f84c3c8ccf186cb2eda521483a32e31a5c0cf01a9328689f3c66b248542d4a4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,46 +46,59 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A recipient's domain is no longer checked. In the scratch tree:
+A recipient's domain is no longer checked.
 
 ```diff
+diff --git a/voc-datalake/lambda/email_intake/mime.py b/voc-datalake/lambda/email_intake/mime.py
 --- a/voc-datalake/lambda/email_intake/mime.py
 +++ b/voc-datalake/lambda/email_intake/mime.py
-@@ -306,1 +306,1 @@
+@@ -303,6 +303,6 @@
+     for address in addresses:
+         local, _, at = address.strip().lower().rpartition('@')
+         alias = local.split('+', 1)[0]
 -        if at == domain and alias and alias not in aliases:
 +        if alias and alias not in aliases:
+             aliases.append(alias)
+     return aliases
 ```
 
 ## Red
 
 ```
-_ test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment _
-<scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:78: in test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment
-    assert _owners(aws) == ['']
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py F         [100%]
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py:78: in test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment
 E   AssertionError: assert ['ws_01JC3Q8Z...X2Y4A5B6C7D8'] == ['']
 E     
 E     At index 0 diff: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' != ''
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment
-============================== 1 failed in 0.44s ===============================
+FAILED voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `mime.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment
-============================== 1 passed in 0.40s ===============================
-```
-
-```
-============================== 1 passed in 0.41s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.38s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +108,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:
 - **not_tautology**: the expected owners, channels, outcomes and tuples are the test's literals or messages and objects read back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.340.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

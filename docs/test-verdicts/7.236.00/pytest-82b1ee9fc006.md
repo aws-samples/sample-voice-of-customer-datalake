@@ -1,12 +1,12 @@
 ---
 item: 7.236.00
 test: voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_failure_voc_plan_step_calls_final_fails_at_once
-digest: 0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca
+digest: 90627321b2d42b65c5afc530528b5724a51818ab861a29c34a21b4d7424a450e
 verdict: ACCEPT
-evaluator: voc-eval/144
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 71a653659
-tree: a722ddb6341980f8dabeba0964c00378568b375f
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A failure voc-plan-step calls final is offered a retry anyway.
 diff --git a/voc-datalake/lambda/agents/conductor/plan_execution.py b/voc-datalake/lambda/agents/conductor/plan_execution.py
 --- a/voc-datalake/lambda/agents/conductor/plan_execution.py
 +++ b/voc-datalake/lambda/agents/conductor/plan_execution.py
-@@ -298,7 +298,7 @@
+@@ -351,7 +351,7 @@
          return _record_paused(state, step_id, result)
      if status == 'failed':
          # `final`: voc-plan-step knows a retry would fail the same way (the tool cannot run, a missing output).
@@ -50,42 +50,36 @@ diff --git a/voc-datalake/lambda/agents/conductor/plan_execution.py b/voc-datala
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py F                     [100%]
-voc-datalake/lambda/agents/test/test_plan_retry.py:184: in test_a_failure_voc_plan_step_calls_final_fails_at_once
-voc-datalake/lambda/agents/test/test_plan_retry.py:85: in _ended_with_s1_failed
+____________ test_a_failure_voc_plan_step_calls_final_fails_at_once ____________
+<scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py:184: in test_a_failure_voc_plan_step_calls_final_fails_at_once
+    _ended_with_s1_failed(env, plan_id)
+<scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py:85: in _ended_with_s1_failed
+    assert drive(env, plan_id).get('status') == ps.PLAN_COMPLETED_WITH_ERRORS
 E   AssertionError: assert None == 'completed_with_errors'
-E    +  where None = <built-in method get of dict object at 0xf51b1d314a40>('status')
-E    +    where <built-in method get of dict object at 0xf51b1d314a40> = {'kind': 'wait', 'wait_seconds': 30}.get
-E    +      where {'kind': 'wait', 'wait_seconds': 30} = drive(PlanEnv(agents=dynamodb.Table(name='test-plan-agents'), aggregates=dynamodb.Table(name='test-plan-aggs'), jobs=dynamod...name': 'bob', 'cognito:groups': 'users', 'voc:acting_subject': 'user-sub', 'voc:principal': 'plan:pl_49d130abac13'}}])), 'pl_49d130abac13')
+E    +  where None = <built-in method get of dict object at 0xe810305432c0>('status')
+E    +    where <built-in method get of dict object at 0xe810305432c0> = {'kind': 'wait', 'wait_seconds': 30}.get
+E    +      where {'kind': 'wait', 'wait_seconds': 30} = drive(PlanEnv(agents=dynamodb.Table(name='test-plan-agents'), aggregates=dynamodb.Table(name='test-plan-aggs'), jobs=dynamod...name': 'bob', 'cognito:groups': 'users', 'voc:acting_subject': 'user-sub', 'voc:principal': 'plan:pl_307581b4cc58'}}])), 'pl_307581b4cc58')
 E    +  and   'completed_with_errors' = ps.PLAN_COMPLETED_WITH_ERRORS
-FAILED voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_failure_voc_plan_step_calls_final_fails_at_once
-========================= 1 failed, 1 warning in 0.45s =========================
+FAILED <scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_failure_voc_plan_step_calls_final_fails_at_once
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
 
-After `plan_execution.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+PASSED <scratch>/voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_failure_voc_plan_step_calls_final_fails_at_once
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+============================== 1 passed in 0.40s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.40s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +90,5 @@ voc-datalake/lambda/agents/test/test_plan_retry.py .                     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/144 on voc-lead's carry of voc-mp-d's 0ba944d39 as 7.236.00 (tree a722ddb6, at 71a653659), recorded at the landing's tree (its file changed there: the final-flag assertion, the store's once test): the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.236.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

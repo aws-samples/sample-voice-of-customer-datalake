@@ -1,12 +1,12 @@
 ---
 item: 7.505.00
 test: voc-datalake/lambda/shared/test/test_migrate_close_writer.py::test_a_cancellation_for_another_cause_is_named_and_wrote_nothing
-digest: a112cc12d3a4ab4f9fc747fc38e956b144405391855094a1d69683706f4e2435
+digest: f247efe73eb4f196f4e26ccacef102168e580b28117e3330879636c788b6766e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 033a5de5f
-tree: ea9696eec862c28f09e85e0bed3b5c5a13d20a26
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ E
 E     - close_cancelled
 E     + lock_lost
 FAILED voc-datalake/lambda/shared/test/test_migrate_close_writer.py::test_a_cancellation_for_another_cause_is_named_and_wrote_nothing
-========================= 1 failed, 1 warning in 0.88s =========================
+========================= 1 failed, 1 warning in 1.03s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migrate_close.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_close_writer.py .           [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_close_writer.py .           [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 1.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_close_writer.py .           [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 1.13s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_close_writer.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 35 as 7.505.00 (at 033a5de5f, tree ea9696ee), the first record of this test. The Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.505.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

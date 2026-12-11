@@ -1,12 +1,12 @@
 ---
 item: 7.533.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_an_erasure_waits_through_the_hold_deleting_nothing
-digest: b555c3fc97f8a946da1619589e6a1e8deefb5851fb1efbd333749f0167584c8d
+digest: 25fcb29562e57d266879b33e165927afebb33c43a328ddf9eec2d2ae86435b9f
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: b00a9ee685589fdf05ad165fd31be13e3a74c596
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___________ test_an_erasure_waits_through_the_hold_deleting_nothing ____________
@@ -57,14 +57,19 @@ E   AssertionError: assert ('failed', 'f...e, True, None) == ('waiting', '...', 
 E     
 E     At index 0 diff: 'failed' != 'waiting'
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"ERROR","location":"_run:1560","message":"Retention run failed","timestamp":"2026-12-11 12:00:00,341+0000","service":"test-voc","mode":"erase","error_type":"FaultyGuard","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796990400341, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "FaultyGuard", "RetentionRunFailed": 1}
+------------------------------ Captured log call -------------------------------
+ERROR    test-voc:handler.py:1560 Retention run failed
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py::test_an_erasure_waits_through_the_hold_deleting_nothing
-========================= 1 failed, 12 passed in 1.86s =========================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py .      [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -102,9 +107,10 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold_m3.py .      [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
 
 `test_an_erasure_waits_through_the_hold_deleting_nothing`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on its commit (voc-mp-e's 401f94716, voc-lead.md 04:0x), its breaks run again here on the freeze.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

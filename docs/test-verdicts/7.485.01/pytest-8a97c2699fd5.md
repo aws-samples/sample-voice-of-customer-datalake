@@ -1,12 +1,12 @@
 ---
 item: 7.485.01
 test: voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_record_names_the_marker_as_soon_as_the_delete_answers_and_keeps_it
-digest: 1eb592b3cc4d9efde17cd8ae2808b94734c5259d4762f9f0da6126e18caac4d8
+digest: 8140ce2d51803780183ec9e4badac54e513525b94c31185530c4917b3904f351
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,25 +47,25 @@ diff --git a/voc-datalake/scripts/workspaces/migration_processed_expiry.py b/voc
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_the_record_names_the_marker_as_soon_as_the_delete_answers_and_keeps_it __
 voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:196: in test_the_record_names_the_marker_as_soon_as_the_delete_answers_and_keeps_it
     assert seen == [('pending', None), ('marked', marker), ('deleted', marker)]
-E   AssertionError: assert [('pending', ...05a8b9bd466')] == [('pending', ...05a8b9bd466')]
+E   AssertionError: assert [('pending', ...9fb3eab595f')] == [('pending', ...9fb3eab595f')]
 E     
-E     At index 1 diff: ('deleted', '15c8acee-b9d8-4a03-ac7c-f05a8b9bd466') != ('marked', '15c8acee-b9d8-4a03-ac7c-f05a8b9bd466')
-E     Right contains one more item: ('deleted', '15c8acee-b9d8-4a03-ac7c-f05a8b9bd466')
+E     At index 1 diff: ('deleted', '165004ea-1b26-4c0a-afa3-49fb3eab595f') != ('marked', '165004ea-1b26-4c0a-afa3-49fb3eab595f')
+E     Right contains one more item: ('deleted', '165004ea-1b26-4c0a-afa3-49fb3eab595f')
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_record_names_the_marker_as_soon_as_the_delete_answers_and_keeps_it
-========================= 3 failed, 93 passed in 3.45s =========================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -103,9 +103,10 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_processed_expiry.py .     [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ## Reasons
 
 So a stop after the delete leaves a record that can tell its own marker from any other (the runner's settle). Real path: the expiry's own pieces (scripts/workspaces/migration_processed_expiry.py) and the command's settle (scripts/workspaces/expire_processed.py) over moto's bucket and tables, or over the test's recording store where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha, one per rule (a fix whose tests drive its new store).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

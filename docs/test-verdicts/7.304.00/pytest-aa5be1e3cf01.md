@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_who_may_not_regenerate_in_the_workspace_gets_a_403_and_no_job[library-a-viewer-in-admins]
-digest: 7eeac26c3514f4c69e04f4255365d075d7a30cf0b6297eb29f5dec07dcbf0ef8
+digest: 731b33e0e69a8bae12111e8c25de8eb3978a1411a2eedede604ba6ab4026a4fb
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The library's regenerate skips the library gate. In the scratch tree.
+The library's regenerate skips the library gate.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalake/lambda/shared/company_personas_routes.py
@@ -65,7 +65,7 @@ voc-datalake/lambda/api/test/test_avatar_routes_workspace.py F           [100%]
 voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:180: in test_who_may_not_regenerate_in_the_workspace_gets_a_403_and_no_job
 E   assert 202 == 403
 FAILED voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_who_may_not_regenerate_in_the_workspace_gets_a_403_and_no_job[library-a-viewer-in-admins]
-========================= 1 failed, 1 warning in 0.94s =========================
+========================= 1 failed, 1 warning in 1.03s =========================
 ```
 
 ## Green
@@ -75,13 +75,13 @@ After `company_personas_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
@@ -102,3 +102,4 @@ voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.304.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.202.00
 test: voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py::test_apply_touches_no_project_and_no_other_row
-digest: 28a7a9076c9c8808a18cff57285d664e38d096aad19ea77fafc52353104f7bab
+digest: e638d25c721f7890e250ff923e9d672a35db4e0c3d834f11747445be43c95cfa
 verdict: ACCEPT
-evaluator: voc-eval/105
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b77f0f3fa
-tree: b92f7446ab756d98fc3594dc8d40c9a92cda6a9f
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,41 +50,34 @@ diff --git a/voc-datalake/scripts/projects/backfill_project_delete_audit.py b/vo
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py F [100%]
-voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py:81: in test_apply_touches_no_project_and_no_other_row
+________________ test_apply_touches_no_project_and_no_other_row ________________
+<scratch>/voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py:81: in test_apply_touches_no_project_and_no_other_row
+    assert sorted(row['sk'] for row in _audits(table)) == [
 E   AssertionError: assert ['2026-11-20T...ect#timeless'] == ['2026-11-20T...ect#timeless']
 E     
 E     At index 3 diff: 'project#live' != 'project#timeless'
 E     Left contains 2 more items, first extra item: 'project#stopped'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py::test_apply_touches_no_project_and_no_other_row
-========================= 1 failed, 1 warning in 0.60s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py::test_apply_touches_no_project_and_no_other_row
+============================== 1 failed in 0.65s ===============================
 ```
 
 ## Green
 
-After `backfill_project_delete_audit.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py::test_apply_touches_no_project_and_no_other_row
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py . [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+============================== 1 passed in 0.61s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.61s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/shared/test/test_backfill_project_delete_audit_script.py . [
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.202.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

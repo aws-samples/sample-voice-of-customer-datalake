@@ -1,12 +1,12 @@
 ---
 item: 7.523.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_test_response_deleted_alone_takes_only_its_own_copy
-digest: 4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07
+digest: 080ca0323279a0efd68cdd4cb1bc7e6aaa922c347f847932d2b7acd3ed666258
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ The apply deletes every copy of the forms, gone or not. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3727,3 +3727,3 @@
+@@ -4034,3 +4034,3 @@
 -        if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
 -            continue
 -        held()
@@ -60,7 +60,7 @@ E
 E     At index 1 diff: {'feedback_forms': 6} != {'feedback_forms': 1}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_test_response_deleted_alone_takes_only_its_own_copy
-============================== 1 failed in 1.93s ===============================
+============================== 1 failed in 1.33s ===============================
 ```
 
 ## Green
@@ -69,15 +69,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_test_response_deleted_alone_takes_only_its_own_copy
-============================== 1 passed in 1.96s ===============================
+============================== 1 passed in 1.56s ===============================
 ```
 
 ```
-============================== 1 passed in 1.21s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 1.14s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree ce31f891 at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

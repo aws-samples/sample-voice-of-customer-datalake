@@ -1,12 +1,12 @@
 ---
 item: 7.261.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_top_level_ci_package_still_maps_as_a_package
-digest: d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9
+digest: 8812176f97908d7ec7e6a373397d78369c2d53faf32894818566a90e8360378f
 verdict: ACCEPT
-evaluator: voc-eval/175
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 4bd8925fe
-tree: 8a8b46dfeaef91850b573945cf65b1765488a7c7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A note citing only another package's code never moves to that package.
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -251,7 +251,7 @@
+@@ -253,7 +253,7 @@
          # root's notes, and a parent package's, never leave it for a package nested in it; review round 1)
          return package, raw
      holders = {_holder(path, packages) for path in paths}
@@ -50,39 +50,32 @@ diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-dat
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:79: in test_a_top_level_ci_package_still_maps_as_a_package
+_____________ test_a_top_level_ci_package_still_maps_as_a_package ______________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py:79: in test_a_top_level_ci_package_still_maps_as_a_package
+    assert about_ci.claim in _cited(world, CI)
 E   AssertionError: assert 'The release script lives in ci/release.py.' in {'release.py tags the release.': ('ci/release.py:2',)}
 E    +  where 'The release script lives in ci/release.py.' = Note(kind='convention', package='tests', claim='The release script lives in ci/release.py.', citations=('ci/release.py:1',), subject='release script', author='', refused=0).claim
-E    +  and   {'release.py tags the release.': ('ci/release.py:2',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xe024fc033230>, s3=<botocore.client.S3 object at 0xe024f9c8d550>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xe024f9c8f380>), 'ci')
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_top_level_ci_package_still_maps_as_a_package
-========================= 1 failed, 1 warning in 0.53s =========================
+E    +  and   {'release.py tags the release.': ('ci/release.py:2',)} = _cited(World(client=<botocore.client.DynamoDB object at 0xef123c19a120>, s3=<botocore.client.S3 object at 0xef1239de0440>, workspace=<engineering.workspace.store.WorkspaceStore object at 0xef1239de2270>), 'ci')
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_top_level_ci_package_still_maps_as_a_package
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_top_level_ci_package_still_maps_as_a_package
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+============================== 1 passed in 0.39s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/175 on voc-lead's carry of voc-mp-b's 3ebd941e8 with its must-fix as 7.261.00 (tree 8a8b46df, at 4bd8925fe), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.261.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

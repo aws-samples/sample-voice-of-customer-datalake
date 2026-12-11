@@ -1,12 +1,12 @@
 ---
 item: 7.510.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_a_one_digest_record_where_the_caller_names_none_is_refused
-digest: c6e251df2a9c7cf736db395de27aa75c4d87236d7351c9b0f6f819c300b05aa2
+digest: 4d8efddcefe8001191906383cb97c66f5aef45eafaac9ca54fc37fc92f47ad7c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,28 +28,29 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_copy.py`, `if single is None:; raise ValueError('a one-digest record in a step that names no family for it'); found.setdefault(single, set()).add(str(row['digest']))` became `found.setdefault(single or DESIGN_TOOLS, set()).add(str(row['digest']))  # voc-eval3 break`. In my scratch tree at train 36's frozen sha (ec9a1890a, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: a one-digest record where the caller names none taken as the design tools'.) In `voc-datalake/scripts/workspaces/migrate_copy.py`, `if single is None:; raise ValueError('a one-digest record in a step that names no family for it'); found.setdefault(single, set()).add(str(row['digest']))` became `found.setdefault(single or DESIGN_TOOLS, set()).add(str(row['digest']))  # voc-eval3 break`. In my scratch tree at train 36's frozen sha (ec9a1890a, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index 81c410e7d..1fd38bf9b 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -812,9 +812,7 @@
-         for family, digests in (row.get(PUT_BEFORE) or {}).items():
-             found.setdefault(str(family), set()).update(str(digest) for digest in digests)
-         if row.get('digest'):  # a one-record step's record (the design tools', the Radar Exa key's): one digest
--            if single is None:
--                raise ValueError('a one-digest record in a step that names no family for it')
--            found.setdefault(single, set()).add(str(row['digest']))
-+            found.setdefault(single or DESIGN_TOOLS, set()).add(str(row['digest']))  # voc-eval3 break
-     return {family: frozenset(digests) for family, digests in found.items()}
+@@ -913,9 +913,7 @@ def _add_one_digest(found: dict[str, set[str]], row: Mapping[str, Any], single:
+     """A one-digest record's ``digest`` added under ``single``, the family the caller names; a ``ValueError``
+     where it names none (a step with no one-digest record, the plugins')."""
+     if row.get('digest'):
+-        if single is None:
+-            raise ValueError('a one-digest record in a step that names no family for it')
+-        found.setdefault(single, set()).add(str(row['digest']))
++        found.setdefault(single or DESIGN_TOOLS, set()).add(str(row['digest']))  # voc-eval3 break
  
  
+ #: A delta pass's record (the plugins'; ``_copy_credential``'s, the design tools' and the Radar Exa key's): every whole
 ```
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______ test_a_one_digest_record_where_the_caller_names_none_is_refused ________
@@ -57,14 +58,14 @@ voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py:31: in te
     with pytest.raises(ValueError, match="a one-digest record in a step that names no family for it"):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ValueError
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_a_one_digest_record_where_the_caller_names_none_is_refused
-========================= 1 failed, 5 passed in 0.50s ==========================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py . [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -89,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py . [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -108,3 +109,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py . [100%]
 ## Reasons
 
 A plugins' step has no one-digest record: one there is never filed under some family by default. Real path: M3's delta digests readers (scripts/workspaces/migrate_copy.py migration_digests, put_before, record_key) on the records the test builds; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
-digest: 548829fe9f0b4b8e7a90a26be42f1bd841fd898ba83c4be576d6ddbafff31301
+digest: 91e40b44b852a1f6e27f5e5e286f6bf222d10c18aa288418a1ef4133f25eba93
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -65,24 +65,24 @@ E     ?                 ^^ -  ---
 E     + request_scope().membership is None
 E     ?                 ^^^^^  ++
 FAILED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
-============================== 1 failed in 2.09s ===============================
+============================== 1 failed in 0.71s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_th
 - **not_tautology**: the expected shape (the one `if`, its test, the two calls, the refusal) is the test's literals, compared with the parsed source.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

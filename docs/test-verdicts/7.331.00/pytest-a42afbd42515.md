@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/shared/test/test_inbox_routing.py::test_an_active_workspaces_claim_routes_to_it_reading_the_claim_in_the_aggregates
-digest: 4b20dd05161792ebda176e9aa3b85dccbbb64e0e7ba488bf73cfe67ae14b58ba
+digest: 27690e123c96e64611d35ee535cfa40ffd6c38a0289f7d34383efba9fa194073
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ Every claim is ignored: each local part routes to the deployment. In the scratch
 ```diff
 --- a/voc-datalake/lambda/shared/workspace_routing.py
 +++ b/voc-datalake/lambda/shared/workspace_routing.py
-@@ -205,1 +205,1 @@
+@@ -243,1 +243,1 @@
 -    return _routed(workspaces, ws)
 +    return None
 ```
@@ -60,29 +60,28 @@ Every claim is ignored: each local part routes to the deployment. In the scratch
 
 ```
 _ test_an_active_workspaces_claim_routes_to_it_reading_the_claim_in_the_aggregates _
-<scratch>/voc-datalake/lambda/shared/test/test_inbox_routing.py:25: in test_an_active_workspaces_claim_routes_to_it_reading_the_claim_in_the_aggregates
-    assert route_inbox(aggregates, 'acme', workspaces).ws == WS
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   AttributeError: 'NoneType' object has no attribute 'ws'
+<scratch>/voc-datalake/lambda/shared/test/test_inbox_routing.py:26: in test_an_active_workspaces_claim_routes_to_it_reading_the_claim_in_the_aggregates
+    assert routed is not None
+E   assert None is not None
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_inbox_routing.py::test_an_active_workspaces_claim_routes_to_it_reading_the_claim_in_the_aggregates
-============================== 1 failed in 0.40s ===============================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_inbox_routing.py::test_an_active_workspaces_claim_routes_to_it_reading_the_claim_in_the_aggregates
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -93,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_inbox_routing.py::test_an_
 - **not_tautology**: the expected keys, ids and answers are the test's literals and the stand-ins' calls, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (stand-ins, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

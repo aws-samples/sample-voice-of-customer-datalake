@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_lock_that_is_not_this_runs_live_hold_is_refused
-digest: 7f92717ba49b2fe2806d9f71b8130424689196c02977ae96f360f25abc25e00a
+digest: 82c888550a8fa2ab7125f2a1953f0ff819d2b91d0b4f3d1365cc240d9dced787
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,84 +28,67 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_mark.py`, `'ConditionExpression': ('#job = :holder AND attribute_not_exists(#released) '; 'AND #locked >= :stale'),` became `'ConditionExpression': ('#job = :holder '; 'AND #locked >= :stale AND (attribute_exists(#released) OR attribute_not_exists(#released))'),`. In my scratch tree at train 31's frozen sha (698db5706) with the landing fixes staged (tree 25b4f4f7, the staged files copied in and checked equal to the index); restored and checked byte for byte.
+The live-hold check of the migration lock passes a lock that was released.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_mark.py b/voc-datalake/scripts/workspaces/migrate_mark.py
 --- a/voc-datalake/scripts/workspaces/migrate_mark.py
 +++ b/voc-datalake/scripts/workspaces/migrate_mark.py
-@@ -101,8 +101,8 @@
-                             'ExpressionAttributeNames': {'#holder': 'holder'},
-                             'ExpressionAttributeValues': {':freeze_holder': freeze_holder}}},
-         {'ConditionCheck': {'TableName': aggregates_table, 'Key': dict(MIGRATION_LOCK_KEY),
--                            'ConditionExpression': ('#job = :holder AND attribute_not_exists(#released) '
--                                                    'AND #locked >= :stale'),
-+                            'ConditionExpression': ('#job = :holder '
-+                                                    'AND #locked >= :stale AND (attribute_exists(#released) OR attribute_not_exists(#released))'),
-                             'ExpressionAttributeNames': {'#job': 'job_id', '#released': 'released_at',
-                                                          '#locked': 'locked_at'},
-                             'ExpressionAttributeValues': {':holder': holder,
+@@ -130,12 +130,12 @@
+     released, renewed within ``STALE_AFTER`` (the boundary as shared/migration_lock.py ``holder`` reads it). The
+     mark's and the opening's close's (scripts/workspaces/migrate_close.py) one spelling."""
+     return {'ConditionCheck': {'TableName': aggregates_table, 'Key': dict(MIGRATION_LOCK_KEY),
+-                               'ConditionExpression': ('#job = :holder AND attribute_not_exists(#released) '
+-                                                       'AND #locked >= :stale'),
++                               'ConditionExpression': ('#job = :holder '
++                                                       'AND #locked >= :stale AND (attribute_exists(#released) OR attribute_not_exists(#released))'),
+                                'ExpressionAttributeNames': {'#job': 'job_id', '#released': 'released_at',
+                                                             '#locked': 'locked_at'},
+                                'ExpressionAttributeValues': {':holder': holder,
+-                                                             ':stale': (now - STALE_AFTER).isoformat()}}}
++                                                             ':stale': (now - STALE_AFTER).isoformat()}}}  # voc-eval break
+ 
+ 
+ def first_refusal(error: Exception, reasons: tuple[str, ...]) -> str | None:
 ```
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-____________ test_a_lock_that_is_not_this_runs_live_hold_is_refused ____________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_mark_writer.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py:119: in test_a_lock_that_is_not_this_runs_live_hold_is_refused
-    assert _write(writer, aws) == 'lock_lost'   # released
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert None == 'lock_lost'
-E    +  where None = _write(<module 'migrate_mark' from '<scratch>/voc-datalake/scripts/workspaces/migrate_mark.py'>, {'workspaces': dynamodb.Table(name='voc-workspaces'), 'aggregates': dynamodb.Table(name='voc-aggregates'), 'default': 'ws_01M9DASGMZVMB0NHP9WKEMQ09D'})
-
+E    +  where None = _write(<module 'migrate_mark' from '<scratch>/voc-datalake/scripts/workspaces/migrate_mark.py'>, {'workspaces': dynamodb.Table(name='voc-workspaces'), 'aggregates': dynamodb.Table(name='voc-aggregates'), 'default': 'ws_01M9JFJY2NP227XQDY2TG4EAJX'})
 FAILED voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_lock_that_is_not_this_runs_live_hold_is_refused
-========================= 1 failed, 43 passed in 1.86s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_mark.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.61s ===============================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.61s ===============================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_mark_writer.py .            [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_a_lock_that_is_not_this_runs_live_hold_is_refused`: as its name says. Real path: the mark's one transaction (scripts/workspaces/migrate_mark.py ``mark_items``, ``write_mark``) on moto's voc-workspaces and voc-aggregates; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.476.00, for its own evaluator, voc-eval3, a pick of the carry's seeded audit: the support-change record carried this entry, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times); the same rule broken at its current place is red at the test's own assertion. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.513.00
 test: voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_company_board_in_a_workspace_reads_the_workspaces_own_domains
-digest: ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c
+digest: c8023b7aac8ec30d0e9b6c393f357e35c63f585a0ea87fa52f98cdb05516a861
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,62 +47,41 @@ diff --git a/voc-datalake/lambda/auth/board_triggers.py b/voc-datalake/lambda/au
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_____ test_a_company_board_in_a_workspace_reads_the_workspaces_own_domains _____
+collected 1 item
+voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py F   [100%]
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py:143: in test_a_company_board_in_a_workspace_reads_the_workspaces_own_domains
-    assert _admitted('bo@team.example', board_workspace='team-a')
 E   AssertionError: assert False
 E    +  where False = _admitted('bo@team.example', board_workspace='team-a')
-
 FAILED voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_company_board_in_a_workspace_reads_the_workspaces_own_domains
-========================= 2 failed, 35 passed in 2.54s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `board_triggers.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
-
-============================== 1 passed in 0.38s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The workspace's company domains, never the deployment's (example.com); none saved there admits nobody. Real path: the board pool's PreSignUp trigger (auth/board_triggers.py) on moto's tables (the slug guard, the status and the workspace's own rows); nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.513.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

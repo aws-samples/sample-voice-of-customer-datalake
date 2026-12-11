@@ -1,12 +1,12 @@
 ---
 item: 7.229.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py::test_a_span_running_on_past_the_window_is_still_near
-digest: 5fb985b5798b7b20fd701fcfab6c468b9262392d2dfcdcfc36664cac033bc651
+digest: 0b30dbdd0b0c68558137dd55170635ffc7c3de36d535c9acb82ac9e2abd4b302
 verdict: ACCEPT
-evaluator: voc-eval/137
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: ec52a0d28
-tree: f48fa009d94eb31027e15c11b762160c14ac8ddb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A span is near a name only when its last line is within the window after it.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -209,7 +209,7 @@
+@@ -265,7 +265,7 @@
      """A cited line, or any line of a cited span ``first``-``last`` (one line: both the same), is at an occurrence of a
      name: at most ``BEFORE_LINES`` before it or ``AFTER_LINES`` after it, or a definition line (``_DEFINITION``) at
      most ``AFTER_LINES`` above it (a claim about a function may cite its ``def``; review round 1)."""
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py:129: in test_a_span_running_on_past_the_window_is_still_near
+_____________ test_a_span_running_on_past_the_window_is_still_near _____________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py:129: in test_a_span_running_on_past_the_window_is_still_near
+    assert not _write(w, _note('alpha_value starts at 1.', 'calculator/settings.py:1-30')).error
 E   AssertionError: assert not True
 E    +  where True = ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...add a citation of the definition line of the body it is in)', error=True, finished=None, checkpoint=None, paused=False).error
-E    +    where ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...add a citation of the definition line of the body it is in)', error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...47/test_a_spa
+E    +    where ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...add a citation of the definition line of the body it is in)', error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...3/test_a_span_running_on_past_th0/repo', home='<tmp>/home'), {'kind': 'convention', 'subject': 'operations', 'claim': 'alpha_value starts at 1.', 'citations': ['calculator/settings.py:1-30']})
 E    +      where {'kind': 'convention', 'subject': 'operations', 'claim': 'alpha_value starts at 1.', 'citations': ['calculator/settings.py:1-30']} = _note('alpha_value starts at 1.', 'calculator/settings.py:1-30')
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py::test_a_span_running_on_past_the_window_is_still_near
-========================= 1 failed, 1 warning in 0.26s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py::test_a_span_running_on_past_the_window_is_still_near
+============================== 1 failed in 0.21s ===============================
 ```
 
 ## Green
 
-After `role_tools.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.23s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py::test_a_span_running_on_past_the_window_is_still_near
+============================== 1 passed in 0.17s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.23s =========================
+============================== 1 passed in 0.16s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.16s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.p
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/137 after voc-lead's landing fix (tree f48fa009, at ec52a0d28): the test file's helper `_cited` now builds its pack through 7.226.00's `_tests_pack` (jscpd's clone), which moved its digest; the steps and every assertion are the same. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.229.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

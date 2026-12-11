@@ -1,12 +1,12 @@
 ---
 item: 7.182.00
 test: voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py::test_no_name_leaves_the_sub_and_the_answer_stands[a failed look-up]
-digest: 4a00690d519884172361c5b4ec2a9f99dbc283d367777e1b64725128f173f7b9
+digest: 4e1da1fa4a57fc2a9ac3d575bd44b072a2e67cec68cf8e7e36b42158423d91f3
 verdict: ACCEPT
-evaluator: voc-eval/116
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: f4f68aac1
-tree: b9be0b355052d2658cb309eafe1f8b829ea633bd
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ When there is no name, the answer's sub is replaced by it (`view[key]` set to th
 diff --git a/voc-datalake/lambda/shared/agents_engineering_knowledge_routes.py b/voc-datalake/lambda/shared/agents_engineering_knowledge_routes.py
 --- a/voc-datalake/lambda/shared/agents_engineering_knowledge_routes.py
 +++ b/voc-datalake/lambda/shared/agents_engineering_knowledge_routes.py
-@@ -189,7 +189,7 @@
+@@ -190,7 +190,7 @@
          logger.warning('Left approver names out: the names could not be read')
          names = {}
      for view in views:
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/agents_engineering_knowledge_routes.py b
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py F [100%]
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py:106: in test_no_name_leaves_the_sub_and_the_answer_stands
+_____ test_no_name_leaves_the_sub_and_the_answer_stands[a failed look-up] ______
+<scratch>/voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py:106: in test_no_name_leaves_the_sub_and_the_answer_stands
+    assert (answer[key], answer[f'{key}_name']) == ('admin-sub', None)
 E   AssertionError: assert (None, None) == ('admin-sub', None)
 E     
 E     At index 0 diff: None != 'admin-sub'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py::test_no_name_leaves_the_sub_and_the_answer_stands[a failed look-up]
-========================= 1 failed, 1 warning in 0.92s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py::test_no_name_leaves_the_sub_and_the_answer_stands[a failed look-up]
+============================== 1 failed in 1.01s ===============================
 ```
 
 ## Green
 
-After `agents_engineering_knowledge_routes.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py . [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py . [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py::test_no_name_leaves_the_sub_and_the_answer_stands[a failed look-up]
+============================== 1 passed in 1.16s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py . [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+============================== 1 passed in 0.93s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.14s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py . [100%]
 - **Stable.** Green 3/3 after the restore (and its file, 6 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded** by voc-eval/116 on the carry of voc-mp-b's 4b2f8e1ae as 7.213.02 (tree b9be0b35, at f4f68aac1): three tests added to this file moved its digest, this test's body unchanged; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.182.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

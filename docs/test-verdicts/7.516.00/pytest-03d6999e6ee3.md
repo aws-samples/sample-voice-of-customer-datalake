@@ -1,12 +1,12 @@
 ---
 item: 7.516.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_the_dry_run_refuses_a_one_digest_record_by_the_steps_name
-digest: 12e445e2de006c48627dd413dc40c9b54186f90bf411ea2bcaa9e09beb5d3cc9
+digest: 57a030b46934c94438720a71f6aade00d9b0686365bec6ee3c076e1c9fea4ef3
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ________ test_the_dry_run_refuses_a_one_digest_record_by_the_steps_name ________
@@ -59,14 +59,18 @@ E   AssertionError: assert ('ready', None, None) == ('refused', '...s', 'plugins
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,566+0000","service":"test-shared","workspace_id":"ws_01M9JFJY1KM8CSMW80EK2E9BPT"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_the_dry_run_refuses_a_one_digest_record_by_the_steps_name
-========================= 2 failed, 1 passed in 1.68s ==========================
+============================== 1 failed in 1.21s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -78,20 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
 
-============================== 1 passed in 1.22s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
-
-============================== 1 passed in 1.38s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
@@ -104,9 +95,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
 
-============================== 1 passed in 1.73s ===============================
+============================== 1 passed in 1.16s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py . [100%]
+
+============================== 1 passed in 1.23s ===============================
 ```
 
 ## Reasons
 
 `test_the_dry_run_refuses_a_one_digest_record_by_the_steps_name`: as its name says. Real path: M2's and M3's plugins step (scripts/workspaces/migrate_copy.py) over moto's tables and parameters through the store's real wiring; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Judged as a fix: with its own change reverted (commit 03ee5260a in reverse) the two refusal tests fail on the bug itself, migration_digests' bare ValueError, inside the code; so each is also red at its own assertion on the break above (the refusal skipped quietly: the step goes on 'ready'). The guard (outside the delta) is green on the revert, as it must be, and red on a break of its own (M2 reading the step's records).
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

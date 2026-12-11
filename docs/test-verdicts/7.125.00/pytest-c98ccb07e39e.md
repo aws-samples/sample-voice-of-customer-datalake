@@ -1,12 +1,12 @@
 ---
 item: 7.125.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
-digest: e26ab097cd8696ce376dcbf20c2eced9da8097d9100307ed307ede730bce93c4
+digest: 83f14ace84724c17da738373a3603d08ae80405a6b1902a62eb9eb50b1a7c72d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 431b352de
-tree: 34a7ec1c05f9d201656d1e905445c9da3e5599e6
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -57,33 +57,31 @@ kept out of the session's own record (`harness/kiro.py`, `load`), in the scratch
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-collected 1 item
 ____ test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process ____
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py:262: in test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
+    _loads_the_saved_session(tmp_path, (SAVED, SAID))
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py:282: in _loads_the_saved_session
+    assert loaded['replayed'] >= 2
 E   assert 0 >= 2
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
-============================== 1 failed in 0.95s ===============================
+============================== 1 failed in 0.38s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged tree's file), then three runs:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.32s ===============================
 ```
 
 ## Reasons
@@ -105,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_k
   clock.
 - **runs_in_gate**: a module-level `test_` function in a `test/` folder under the testpaths, with no skip mark. The
   brief resolves it.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

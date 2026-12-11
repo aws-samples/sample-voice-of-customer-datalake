@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_workspace_avatar_skip.py::test_a_workspaces_persona_is_generated_in_its_workspace
-digest: 87a02b9d768502b27cc6bfa02f917e91cc29d000005f4ca0628fae2debeefe2a
+digest: 693a759b7f874db0c844d9af95d0bfe2c4e63210f53b7a3dbc001af0f000fa74
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The skip before 3h-S6 is put back: a workspace's persona gets no avatar. In the 
 ```diff
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -357,2 +357,4 @@
+@@ -375,2 +375,4 @@
      """
 -    return _generate_persona_avatar(persona_data, s3_bucket, project_id, workspace=workspace)
 +    if workspace is not None:
@@ -62,12 +62,12 @@ ___________ test_a_workspaces_persona_is_generated_in_its_workspace ____________
     generator.assert_called_once_with(PERSONA, 'bucket', 'p1', workspace=WorkspaceScope(WS))
 E   AssertionError: Expected 'mock' to be called once. Called 0 times.
 FAILED <scratch>/voc-datalake/lambda/api/test/test_workspace_avatar_skip.py::test_a_workspaces_persona_is_generated_in_its_workspace
-============================== 1 failed in 0.58s ===============================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_workspace_avatar_skip.py::test_a_workspaces_persona_is_generated_in_its_workspace
@@ -79,7 +79,7 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_workspace_avatar_skip.py::tes
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_workspace_avatar_skip.py::tes
   persona and key name it) or rows and objects read back from moto, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

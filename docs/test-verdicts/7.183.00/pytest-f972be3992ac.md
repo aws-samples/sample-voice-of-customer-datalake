@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-digest: 678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f
+digest: 5507673431f5bab1167d90ed8ea9f9d1352c500e3a18063d6e28a764409942ad
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 645effe98bb20bc8fd5d8c0c363f8be873334de4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,14 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The processor links any URI (the `linkable` check gone).
+The processor links any URI (the `linkable` check gone). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/csv_links.py b/voc-datalake/lambda/shared/csv_links.py
 --- a/voc-datalake/lambda/shared/csv_links.py
 +++ b/voc-datalake/lambda/shared/csv_links.py
-@@ -54,4 +54,4 @@
-     other failure raises (``ClientError``, ``BotoCoreError``)."""
+@@ -55,1 +55,1 @@
 -    if not isinstance(uri, str) or not raw_file_links.linkable(key, uri, bucket):
 +    if not isinstance(uri, str):
-         return SKIPPED
-     try:
 ```
 
 (Restated by voc-eval2/1 at 46218482d: 7.205.00 moved the processor's link write into `shared/csv_links.py`
@@ -53,9 +49,9 @@ diff --git a/voc-datalake/lambda/shared/csv_links.py b/voc-datalake/lambda/share
 _ test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own _
 <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py:74: in test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
     assert 'also_in_files' not in item
-E   AssertionError: assert 'also_in_files' not in {'pk': 'SOURCE#manual_import', 'sk': 'FEEDBACK#64c53abae95b594e066e01db4e142477', 'gsi1pk': 'DATE#2026-11-30', 'gsi1sk': '2026-11-30T12:00:00.524368+00:00#64c53abae95b594e066e01db4e142477', ...}
+E   AssertionError: assert 'also_in_files' not in {'pk': 'SOURCE#manual_import', 'sk': 'FEEDBACK#64c53abae95b594e066e01db4e142477', 'gsi1pk': 'DATE#2026-12-11', 'gsi1sk': '2026-12-11T12:00:00.574134+00:00#64c53abae95b594e066e01db4e142477', ...}
 FAILED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-============================== 1 failed in 0.67s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
@@ -64,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -85,4 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::te
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
 - **Recorded again** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c; the `.get` edit to the test file moved its digest): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 645effe9 at 6f7c469d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

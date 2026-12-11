@@ -1,12 +1,12 @@
 ---
 item: 7.340.00
 test: voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_ignores_an_ses_notification_for_another_bucket
-digest: 7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179
+digest: 5f84c3c8ccf186cb2eda521483a32e31a5c0cf01a9328689f3c66b248542d4a4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,47 +46,59 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A notification for another bucket is handled as this bucket's. In the scratch tree:
+A notification for another bucket is handled as this bucket's.
 
 ```diff
+diff --git a/voc-datalake/lambda/email_intake/handler.py b/voc-datalake/lambda/email_intake/handler.py
 --- a/voc-datalake/lambda/email_intake/handler.py
 +++ b/voc-datalake/lambda/email_intake/handler.py
-@@ -173,2 +173,1 @@
--            logger.warning('Notification for another bucket ignored')
+@@ -173,7 +173,6 @@
+     for bucket, key, envelope in notified_emails(str(record.get('body', ''))):
+         if bucket != ctx.bucket:
+             logger.warning('Notification for another bucket ignored')
 -            continue
-+            logger.warning('Notification for another bucket ignored')
+         try:
+             if _handle_object(ctx, key, envelope).status == 'kept':
+                 _retry_kept(ctx, record)
 ```
 
 ## Red
 
 ```
-________ test_the_worker_ignores_an_ses_notification_for_another_bucket ________
-<scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:174: in test_the_worker_ignores_an_ses_notification_for_another_bucket
-    assert queued(aws) == []
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py F         [100%]
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py:174: in test_the_worker_ignores_an_ses_notification_for_another_bucket
 E   assert [{'id': 'em_0...00:00Z', ...}] == []
 E     
 E     Left contains one more item: {'id': 'em_02ef8598611a6cf417a0d1067030b147', 'source_platform': 'email_intake', 'text': 'Hello,\n\nThe checkout fails...my card. It says "card declined"\nalthough the card works everywhere else.', 'created_at': '2026-03-02T09:00:00Z', ...}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_ignores_an_ses_notification_for_another_bucket
-============================== 1 failed in 0.41s ===============================
+FAILED voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_ignores_an_ses_notification_for_another_bucket
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_ignores_an_ses_notification_for_another_bucket
-============================== 1 passed in 0.30s ===============================
-```
-
-```
-============================== 1 passed in 0.30s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
-============================== 1 passed in 0.30s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
+========================= 1 passed, 1 warning in 0.37s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +108,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:
 - **not_tautology**: the expected owners, channels, outcomes and tuples are the test's literals or messages and objects read back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.340.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

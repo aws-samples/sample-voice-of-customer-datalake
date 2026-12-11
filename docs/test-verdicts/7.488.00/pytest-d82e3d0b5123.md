@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_the_key_is_beside_the_plugins_and_never_one
-digest: a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1
+digest: b3564680ac999414aef22b908a41cbec7fce82df292aa3ccff591b7a844331d8
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -68,24 +68,24 @@ E   )
 E   
 E   You can reproduce this example by temporarily adding @reproduce_failure('6.135.0', b'AAGBMABBAIEwQQA=') as a decorator on your test case
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_the_key_is_beside_the_plugins_and_never_one
-============================== 1 failed in 2.98s ===============================
+============================== 1 failed in 2.67s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_the_key_is_beside_the_plugins_and_never_one
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
@@ -96,3 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

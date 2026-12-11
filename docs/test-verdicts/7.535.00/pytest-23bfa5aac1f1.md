@@ -1,12 +1,12 @@
 ---
 item: 7.535.00
 test: voc-datalake/lambda/jobs/retention/test/test_handler_mutation.py::TestTheErasureJobRow::test_the_write_that_ends_a_job_drops_its_secret_and_one_not_asked_keeps_it
-digest: 83fa0efd23b689264d6fe79199cb2cd2264478941f894fa1d304bf150b58315e
+digest: a5c0bd262016b71af1f6241ee0a9d28a9ed7ee9141d38aa5567036a2cd1cf3d4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 37139a4a83e6eec2ff176910fd5bbbbb97d55724
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E     At index 0 diff: True != False
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_handler_mutation.py::TestTheErasureJobRow::test_the_write_that_ends_a_job_drops_its_secret_and_one_not_asked_keeps_it
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_handler_mutation.py .       [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_handler_mutation.py .       [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -102,10 +102,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_handler_mutation.py .       [100%]
 
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ## Reasons
 
 The secret lives only while the job is unfinished: the write that ends it, asked to, removes it (completed or failed alike); a write not asked keeps it, so the drop is the write's own and nothing else's. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by me on voc-mp-g's patches (voc-lead.md 04:4x), re-judged here on voc-lead's carry fixes (a +1's tombstone create-only, every terminal write dropping the secret).
 - **Re-recorded** by voc-eval3/1: Moved at train 40's freeze (37139a4a8): 7.538.00's two pin edits in test_handler_mutation.py moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

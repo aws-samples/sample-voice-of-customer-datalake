@@ -1,12 +1,12 @@
 ---
 item: 7.186.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_refresh_with_no_notes_at_all_is_v1
-digest: f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634
+digest: 9844db5505136faf8a249cc376d3ca32c5ac496b917774a614ffdea561798438
 verdict: ACCEPT
-evaluator: voc-eval/93
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 642f9b29c
-tree: fc08780667d9b28282589d293a0ae3b97d03adfe
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,64 +30,52 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-`reduce_package` drops the previous version's documents (the keep branch never taken).
+`reduce_package` drops the previous version's documents (the keep branch never taken). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -108,7 +108,7 @@
-     documents: dict[str, tuple[Note, ...]] = {}
-     flagged: list[Flagged] = []
+@@ -368,2 +368,2 @@
      for kind in KINDS:
 -        if previous is not None and kind not in learned:
 +        if False:
-             documents[kind] = tuple(previous.documents.get(kind, ()))
-             flagged.extend(f for f in previous.flagged if f.claim.kind == kind)
-             continue
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py F    [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py:47: in test_a_refresh_with_no_notes_at_all_is_v1
-E   AssertionError: assert {'architectur...egy': (), ...} == {'architectur...or=''),), ...}
+__________________ test_a_refresh_with_no_notes_at_all_is_v1 ___________________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py:47: in test_a_refresh_with_no_notes_at_all_is_v1
+    assert reduce_package(WEB, [], v1).documents == v1.documents
+E   AssertionError: assert {'architectur...egy': (), ...} == {'architectur...sed=0),), ...}
 E     
 E     Omitting 4 identical items, use -vv to show
 E     Differing items:
-E     {'convention': ()} != {'convention': (Note(kind='convention', package='packages/web', claim='Errors are typed results.', citations=('packages/web/src/app.ts:12',), subject='errors', author=''),)}
-E     {'architecture': ()} != {'architecture': (Note(kind='architecture', package='packages/web', claim='Routes live under src/routes.', citations=('packages/web/src/routes/home.ts:3',), subject='', author=''),)}
-E     {'test-strategy': ()} != {'test-strategy': (Note(kind='test-strategy', package='packages/web', claim='Tests sit besi...
+E     {'convention': ()} != {'convention': (Note(kind='convention', package='packages/web', claim='Errors are typed results.', citations=('packages/web/src/app.ts:12',), subject='errors', author='', refused=0),)}
+E     {'architecture': ()} != {'architecture': (Note(kind='architecture', package='packages/web', claim='Routes live under src/routes.', citations=('packages/web/src/routes/home.ts:3',), subject='', author='', refused=0),)}
+E     {'test-strategy': ()} != {'test-strategy': (Note(kind='test-strategy', package='packages/web',...
 E     
 E     ...Full output truncated, use '-vv' to show
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_refresh_with_no_notes_at_all_is_v1
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_refresh_with_no_notes_at_all_is_v1
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py .    [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py .    [100%]
-========================= 1 passed, 1 warning in 0.23s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_refresh_with_no_notes_at_all_is_v1
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py .    [100%]
-========================= 1 passed, 1 warning in 0.23s =========================
+============================== 1 passed in 0.32s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.32s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +86,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded** by voc-eval/93 at voc-lead's carry of 7.173.00 as 7.186.00 (tree fc087806, at 642f9b29c): the same break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.186.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_digest_is_keyed_over_the_key_the_bytes_and_the_headers
-digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
+digest: ed46190dfa991a03bebd9db6f42ca627da66afff9960ba4088b8c83e7da38cc3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An object's digest record leaves out its headers' digest.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -628,5 +628,5 @@
+@@ -677,5 +677,5 @@
  
  def object_record(key: str, copied: Copied) -> str:
      """The canonical text an object's keyed digest is taken over: its key and its two digests (no content)."""
@@ -51,14 +51,14 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:321: in test_each_digest_is_keyed_over_the_key_the_bytes_and_the_headers
-E   AssertionError: assert {'8dd24dcf2f3...07ae20634b4c'} == {'53c6303c8d0...11cce89ad0fa'}
+E   AssertionError: assert {'2f550b78339...84770aef087f'} == {'0800ab55878...79e146239e44'}
 E     
 E     Extra items in the left set:
-E     'ad9c201f1eed05ff68d53428406bda271625f6d999131289a3c10779779a3f8f'
-E     '8dd24dcf2f370f0eea5e0d052b14ddda625b9403366c049daf66316f2f6e42cb'
-E     'db0eb1af15b5fe1865f9e109e4c9536c21f5b0aaf5658ebdcf5807ae20634b4c'
+E     '6495f7e0d806fb50b1e79c75736445f1c890533d0f0e0ba1d12e84770aef087f'
+E     '54783391bf1f237cbc5a45924f24009aa4bfda720fce9fc23e93a2fe9c3a4da0'
+E     '2f550b78339ed95961157c581c7247ad3588ddb6506707864375d10b5e0c2a0b'
 E     Extra items in the right set:
-E     'd4fdcc41b8bf56a3c66218a7d61bc11c6adbee2eb420c827820e11cce89ad0fa'...
+E     '93f39e72b888e64fcd923a8087861d0b1900a631ec14fab1feab79e146239e44'...
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_digest_is_keyed_over_the_key_the_bytes_and_the_headers
 ```
 
@@ -69,19 +69,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 ========================= 1 passed, 1 warning in 0.99s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.387.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

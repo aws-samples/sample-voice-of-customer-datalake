@@ -1,12 +1,12 @@
 ---
 item: 7.248.00
 test: voc-datalake/lambda/shared/test/test_plan_choice_rules.py::test_the_contract_names_the_two_fields_a_choice_may_fill
-digest: f7bb1eac828ce1bb45f86b7b7da7ede724d32c5980e683f9819021de0dc961a6
+digest: fcdc940ed53320825564d904d0bdb645cbecdf4f8b3e081f9b26848a614d7e5a
 verdict: ACCEPT
-evaluator: voc-eval/159
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 4f8698fd3
-tree: c568332aeb657e1fdde8b666b4ff9b8d930d3f16
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The contract's choice fields are read without generate_personas' custom_instruct
 diff --git a/voc-datalake/lambda/shared/plan_schema.py b/voc-datalake/lambda/shared/plan_schema.py
 --- a/voc-datalake/lambda/shared/plan_schema.py
 +++ b/voc-datalake/lambda/shared/plan_schema.py
-@@ -49,7 +49,7 @@
+@@ -51,7 +51,7 @@
  # The output a think step's answer is keyed under when it declares no ``produces``.
  THINK_DEFAULT_OUTPUT: Final[str] = CONTRACT['think_default_output']
  # A choosing step's texts may fill only these fields, each from the output of the same name (choice-rules.ts).
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lambda/shared/plan_schema.py b/voc-datalake/lambda/sha
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_choice_rules.py F              [100%]
-voc-datalake/lambda/shared/test/test_plan_choice_rules.py:28: in test_the_contract_names_the_two_fields_a_choice_may_fill
+___________ test_the_contract_names_the_two_fields_a_choice_may_fill ___________
+<scratch>/voc-datalake/lambda/shared/test/test_plan_choice_rules.py:28: in test_the_contract_names_the_two_fields_a_choice_may_fill
+    assert CHOICE_FIELDS == {'generate_document': ['feature_idea'], 'generate_personas': ['custom_instructions']}
 E   AssertionError: assert {'generate_do...eature_idea']} == {'generate_do...nstructions']}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Right contains 1 more item:
 E     {'generate_personas': ['custom_instructions']}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_plan_choice_rules.py::test_the_contract_names_the_two_fields_a_choice_may_fill
-========================= 1 failed, 1 warning in 0.34s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_plan_choice_rules.py::test_the_contract_names_the_two_fields_a_choice_may_fill
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-After `plan_schema.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_choice_rules.py .              [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_choice_rules.py .              [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_plan_choice_rules.py::test_the_contract_names_the_two_fields_a_choice_may_fill
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_choice_rules.py .              [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,5 @@ voc-datalake/lambda/shared/test/test_plan_choice_rules.py .              [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/159 on voc-lead's carry of voc-mp-e's 14c6fb99e as 7.248.00 (tree 0705a65d, at 4f8698fd3), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/159 on voc-lead's carry (tree c568332a, at 4f8698fd3): the jscpd fix moved the file's shared helpers into the plan rule kit (shared/test/plan_rule_kit.py, plan/rule-test-kit.ts), which moved its digest; its assertions are unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.248.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_a_token_minted_in_a_workspace_pins_a_project_of_that_workspace
-digest: 5f5ecaa6af8fb50a6720f86a912902a4fe694a45941e01f7b3a81abb45343168
+digest: 1dc2dc5c2aee972ae35b87c927b29d0e7118d2099f41259e56a736254b942b8e
 verdict: ACCEPT
-evaluator: voc-eval/182
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: e9a8a54db
-tree: 468f3c614cf8de25b1dfaae4a31a1420768a5867
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/lambda/api/mcp_tokens_handler.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py F         [100%]
-voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py:68: in test_a_token_minted_in_a_workspace_pins_a_project_of_that_workspace
+_____ test_a_token_minted_in_a_workspace_pins_a_project_of_that_workspace ______
+<scratch>/voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py:68: in test_a_token_minted_in_a_workspace_pins_a_project_of_that_workspace
+    assert status == 200, minted
 E   AssertionError: {'success': False, 'error': 'Project not found', 'code': 'pin_not_found'}
 E   assert 404 == 200
-FAILED voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_a_token_minted_in_a_workspace_pins_a_project_of_that_workspace
-========================= 1 failed, 1 warning in 0.89s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_a_token_minted_in_a_workspace_pins_a_project_of_that_workspace
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-After `mcp_tokens_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py .         [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py .         [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_a_token_minted_in_a_workspace_pins_a_project_of_that_workspace
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py .         [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+============================== 1 passed in 0.82s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.81s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,5 @@ voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

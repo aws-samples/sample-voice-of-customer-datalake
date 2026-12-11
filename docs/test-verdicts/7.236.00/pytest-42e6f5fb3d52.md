@@ -1,12 +1,12 @@
 ---
 item: 7.236.00
 test: voc-datalake/lambda/api/test/test_agents_plans_routes.py::test_the_approver_retries_a_failed_step_through_the_approve_route
-digest: 9acd377f4d73ba1185042158e7056f040c7c07db5f0c23ace65f8d10dd60a75e
+digest: e14f8476acbad6e0a88c507b1dbec84fdf431f78009d07db2de2ae05403e61fd
 verdict: ACCEPT
-evaluator: voc-eval/144
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 71a653659
-tree: a722ddb6341980f8dabeba0964c00378568b375f
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Approving a failed step's retry is taken as approving a paused write (its error 
 diff --git a/voc-datalake/lambda/shared/plans_store.py b/voc-datalake/lambda/shared/plans_store.py
 --- a/voc-datalake/lambda/shared/plans_store.py
 +++ b/voc-datalake/lambda/shared/plans_store.py
-@@ -479,7 +479,7 @@
+@@ -493,7 +493,7 @@
          return None
      if step.get('pending_fingerprint') != fingerprint:
          raise StepChanged(STEP_CHANGED_ERROR)
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_agents_plans_routes.py::test_the_approver_retries_a_failed_step_through_the_approve_route
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `plans_store.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_plans_routes.py .               [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_plans_routes.py .               [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_agents_plans_routes.py .               [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_agents_plans_routes.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/144 on voc-lead's carry of voc-mp-d's 0ba944d39 as 7.236.00 (tree a722ddb6, at 71a653659), recorded at the landing's tree (its file changed there: the final-flag assertion, the store's once test): the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.236.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

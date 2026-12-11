@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_any_other_object_is_copied_byte_for_byte[ws/default/runs/r1/coder/_transcripts/attempt-1/0001.jsonl]
-digest: 5746eab0d4fdea350c3c2d43ce0001f73f1052b084e3dfc95bd7e76c602177bd
+digest: e550b45e65a54b447b8a58f3888c81e5eecd872c550dd176d3940f2ff7d5fa4f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-Every object's body is taken as one the rules read, so the walk reads a transcript or a patch whole.
+Every object's body is taken as one the rules read, so the walk reads a transcript or a patch whole instead of streaming it.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_engineering_objects.py b/voc-datalake/scripts/workspaces/migration_engineering_objects.py
@@ -41,7 +41,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_engineering_objects.py b/
      """Whether the object at ``key`` is one whose body the rules read (a ``.json`` object): every other object is
      copied as it is, streamed, never read whole."""
 -    return key.endswith(JSON_SUFFIX)
-+    return key.endswith((JSON_SUFFIX, '.jsonl', '.md', '.diff'))
++    return key.endswith((JSON_SUFFIX, '.jsonl', '.md', '.diff'))  # voc-eval break
  
  
  def _form_of(text: str, parsed: Any) -> Mapping[str, Any] | None:
@@ -63,11 +63,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py F  [100%]
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py:113: in test_any_other_object_is_copied_byte_for_byte
 E   AssertionError: assert not True
-E    +  where True = <function rewritten at 0xe1294b4d6b90>('ws/default/runs/r1/coder/_transcripts/attempt-1/0001.jsonl')
-E    +    where <function rewritten at 0xe1294b4d6b90> = <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'>.rewritten
+E    +  where True = <function rewritten at 0xfe9c37afc040>('ws/default/runs/r1/coder/_transcripts/attempt-1/0001.jsonl')
+E    +    where <function rewritten at 0xfe9c37afc040> = <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'>.rewritten
 E    +      where <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.eng_objects
 FAILED voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_any_other_object_is_copied_byte_for_byte[ws/default/runs/r1/coder/_transcripts/attempt-1/0001.jsonl]
-========================= 1 failed, 1 warning in 0.54s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
@@ -77,19 +77,19 @@ After `migration_engineering_objects.py` was copied back and compared byte-ident
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -105,3 +105,6 @@ voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (2 hunks). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

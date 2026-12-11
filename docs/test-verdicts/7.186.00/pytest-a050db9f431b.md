@@ -1,12 +1,12 @@
 ---
 item: 7.186.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py::test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
-digest: cb74c4044e12604c4ec5984ef382ef782415138ebdff21793b02a04cd94a5242
+digest: 8a41a92675a3c376c6373cd4c9a21bf351bd4277bd01e39f46dd602223f6f959
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,47 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-`reduce_package` drops the previous version's documents (the keep branch never taken).
+`reduce_package` drops the previous version's documents (the keep branch never taken). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -165,7 +165,7 @@
-                               for c in n.citations)
-         stale = tuple(c for c in cited if check(c) is False)
+@@ -368,2 +368,2 @@
      for kind in KINDS:
 -        if previous is not None and kind not in learned:
 +        if False:
-             documents[kind] = tuple(previous.documents.get(kind, ()))
-             flagged.extend(f for f in previous.flagged if f.claim.kind == kind)
-             if base is not None and documents[kind]:
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py:64: in test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
-E   AssertionError: assert () == (Note(kind='t..., author=''),)
+___ test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again ____
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py:64: in test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
+    assert v2.pack.documents['test-strategy'] == (V1_TESTS,)
+E   AssertionError: assert () == (Note(kind='t..., refused=0),)
 E     
-E     Right contains one more item: Note(kind='test-strategy', package='packages/web', claim='Tests sit beside the code.', citations=('packages/web/test/app.test.ts:1',), subject='tests', author='')
+E     Right contains one more item: Note(kind='test-strategy', package='packages/web', claim='Tests sit beside the code.', citations=('packages/web/test/app.test.ts:1',), subject='tests', author='', refused=0)
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py::test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
-========================= 1 failed, 1 warning in 0.51s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py::test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py::test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+============================== 1 passed in 0.48s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.42s ===============================
+```
 
 ## Reasons
 
@@ -94,6 +81,6 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.p
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded** by voc-eval/93 at voc-lead's carry of 7.173.00 as 7.186.00 (tree fc087806, at 642f9b29c): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/93 on tree 9d96a48a (the carry test's run helper rewritten as a loop over the two mappers for jscpd, same world): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/111 on tree 0893ec92 (the landing validate's jscpd fixes moved shared setup into a helper, so this test's digest moved; no assertion changed): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.186.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

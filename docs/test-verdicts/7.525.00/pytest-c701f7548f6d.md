@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_last_check_runs_before_open_writes_and_the_close_is_handed_its_answer
-digest: de7682828aec727e19dc4da631abd47bb1f457461074f198284de7fa685f01d9
+digest: d2f6ba1fcb2209de7259a60a44e748aa18b40327452865d9cf5fe1782712f00f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b00a9ee68
-tree: 529f652d9b572359259105d12d7c2a484ba15ca2
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ _ test_the_last_check_runs_before_open_writes_and_the_close_is_handed_its_answer
     assert run.count(f'last-check:{HOLDER}') == 1   # never taken again after the delete
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <built-in method count of list object at 0xe0615fc44a40>('last-check:migration-m3-run777')
-E    +    where <built-in method count of list object at 0xe0615fc44a40> = ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...].count
+E    +  where 2 = <built-in method count of list object at 0xe63efc7e1dc0>('last-check:migration-m3-run777')
+E    +    where <built-in method count of list object at 0xe63efc7e1dc0> = ['listing-name', 'tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', ...].count
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_last_check_runs_before_open_writes_and_the_close_is_handed_its_answer
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
@@ -64,7 +64,7 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_last_check_runs_before_open_writes_and_the_close_is_handed_its_answer
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -72,7 +72,7 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_t
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons
@@ -83,4 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_opening.py::test_t
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 529f652d at b00a9ee68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

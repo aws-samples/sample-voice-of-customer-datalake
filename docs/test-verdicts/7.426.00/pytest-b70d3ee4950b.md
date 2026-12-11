@@ -1,12 +1,12 @@
 ---
 item: 7.426.00
 test: voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py::test_a_daily_window_under_the_migrations_lock_deletes_nothing_and_says_why
-digest: 9c84b657e2ab435fe1ab382a51f0f2fc524e844c9481f4056dfc93dd518c930a
+digest: d40499f7429f430d2deae2800adcef8f8f28d272d7d95ddc6c1d1a13263ac549
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,16 +30,17 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A daily window that cannot take the migration lock at its start waits and hands over instead of being skipped.
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) A daily window that cannot take the migration lock at its start waits and hands over instead of being skipped.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
+index dc35dd1a3..e45783a07 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1209,7 +1209,7 @@
+@@ -1517,7 +1517,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
          held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
                                     tries=1 if starting_window else migration_hold.MAX_TRIES,
-                                    mark=not starting_window)
+                                    mark=not starting_window, workspaces=tables.get(members.STORE_MEMBERS))
 -        if held == migration_hold.LOCKED_OUT and starting_window:
 +        if False and held == migration_hold.LOCKED_OUT and starting_window:
              # A daily window that cannot take it at its start is skipped at once, never queued nor slept on: the next
@@ -60,9 +61,9 @@ E
 E     - completed
 E     + waiting
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"take:96","message":"The migration lock is held by another holder","timestamp":"2026-12-09 12:00:00,319+0000","service":"test-voc","mode":"retention","tries":1,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"take:128","message":"The migration lock is held by another holder","timestamp":"2026-12-11 12:00:00,261+0000","service":"test-voc","mode":"retention","tries":1,"workspace_id":"DEPLOYMENT"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc:migration_hold.py:96 The migration lock is held by another holder
+INFO     test-voc:migration_hold.py:128 The migration lock is held by another holder
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py::test_a_daily_window_under_the_migrations_lock_deletes_nothing_and_says_why
 ============================== 1 failed in 0.41s ===============================
@@ -95,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py . [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
@@ -108,7 +109,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py . [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ## Reasons
@@ -121,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 24 as 7.426.00 (at 78db8383a, tree fec66c02), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

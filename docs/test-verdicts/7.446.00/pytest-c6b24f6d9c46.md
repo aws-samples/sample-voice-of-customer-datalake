@@ -1,12 +1,12 @@
 ---
 item: 7.446.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_slug_is_unique_within_its_workspace_only
-digest: 52cd52658f41fa6e172a14d16e1c0b49417824ca2457da26f00d8578e6888ea8
+digest: ee7cc8df71de8d249b89aa798bc587ac74e6649b0cf28fc3051e388bf3ea0af4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,13 +54,13 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _______________ test_a_slug_is_unique_within_its_workspace_only ________________
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py:101: in test_a_slug_is_unique_within_its_workspace_only
     assert [each['board_id'] for each in boards.list_boards(table, workspace=scope)] == [board['board_id']]
-E   AssertionError: assert ['brd_b89f6fe6'] == ['brd_ba8333af']
+E   AssertionError: assert ['brd_f87627ea'] == ['brd_4e46fdc6']
 E     
-E     At index 0 diff: 'brd_b89f6fe6' != 'brd_ba8333af'
+E     At index 0 diff: 'brd_f87627ea' != 'brd_4e46fdc6'
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_slug_is_unique_within_its_workspace_only
-============================== 1 failed in 0.64s ===============================
+============================== 1 failed in 0.71s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
 
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
 
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
 
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ## Reasons
 
 `test_a_slug_is_unique_within_its_workspace_only`: as its name says. Real path: the boards' stores (shared/feature_boards_store.py, feature_requests_store.py, feature_boards_limits.py) over moto's table and its listing index; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.252.00
 test: voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_another_agents_run_of_the_same_id_is_not_read
-digest: 5da01d9d75a3e725d9fe1addf07d44a4d7de4488578bfa1c872de42b1f44bda2
+digest: df99a725d6c8a8c0b742b6ed54a71b74aa25c46d953a49b782a69ff511e36365
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: ef03e12803a51cfe802353fe7f9d32888735fc65
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.31s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.31s ===============================
 ```
 
 ## Reasons
@@ -124,3 +124,4 @@ voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 - **Judged** by voc-eval/164 on voc-lead's carry of voc-mp-e's 3387716d0 as 7.252.00 (tree 939c72e4, at 7ee7d0a6f), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 29 (at e1b8b3850) as 7.252.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

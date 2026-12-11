@@ -1,12 +1,12 @@
 ---
 item: 7.337.00
 test: voc-datalake/lambda/processor/test/test_radar_workspace.py::test_the_switch_is_on_since_retention_reaches_a_workspaces_radar_reviews
-digest: c1cf46f2b949ceba0d199f08dd1331524ce5288bf64b639253a05727fc4e7111
+digest: ae5b7c0fbfc862de5f3d376bbf72fa26258460cf2d72becdcb2f61768eb23ebb
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -37,9 +37,9 @@ diff --git a/voc-datalake/lambda/processor/handler.py b/voc-datalake/lambda/proc
 --- a/voc-datalake/lambda/processor/handler.py
 +++ b/voc-datalake/lambda/processor/handler.py
 @@ -1080,7 +1080,7 @@
- #: retention and erasure reach them (jobs/retention: a person's erasure, a window, a workspace's own job). The
- #: producers still may not stamp one in a workspace until R3, so in practice only a redrive reaches this path. Kept as
- #: a switch an operator's hotfix can turn off; off, a workspace's stamped message is refused here before any read.
+ #: retention and erasure reach them (jobs/retention: a person's erasure, a window, a workspace's own job). Off, every
+ #: stamped message from a workspace's scrapers, app connectors, review pages or uploads is refused here before any
+ #: read (retried, then dead-lettered).
 -WORKSPACE_RADAR_REVIEWS: bool = True
 +WORKSPACE_RADAR_REVIEWS: bool = False
  
@@ -56,7 +56,7 @@ voc-datalake/lambda/processor/test/test_radar_workspace.py:174: in test_the_swit
 E   assert False is True
 E    +  where False = handler.WORKSPACE_RADAR_REVIEWS
 FAILED voc-datalake/lambda/processor/test/test_radar_workspace.py::test_the_switch_is_on_since_retention_reaches_a_workspaces_radar_reviews
-========================= 1 failed, 1 warning in 0.50s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/processor/test/test_radar_workspace.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.337.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.337.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

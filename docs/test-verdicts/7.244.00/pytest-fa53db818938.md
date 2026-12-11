@@ -1,12 +1,12 @@
 ---
 item: 7.244.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied
-digest: 7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af
+digest: 15eea6f77012eec53328bb13b64b441db2e43ecfd5bb0ba35fce9ebe944a27e7
 verdict: ACCEPT
-evaluator: voc-eval/155
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 800d303ba
-tree: dead1e20da6816ac7bcd2ff1e18a91a0cbecfe74
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A refreshed claim that opposes a kept one contradicts it, the same fact or not (
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -511,7 +511,7 @@
+@@ -512,7 +512,7 @@
      a contradiction from a rewording, so the pair reads as differing (7.231.00's heading: the approver checks whether
      it adds or replaces): still flagged, with the same weight, never applied and never "said again". Four rules that
      tried to decide it by shared words each missed a real contradiction or opposed a rewording (review rounds)."""
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py:41: in test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied
+_______ test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied _______
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py:41: in test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied
+    assert [(f.claim.claim, f.opposed) for f in pack.flagged] == [(V10_LAYOUT, False)]
 E   AssertionError: assert [('All logic ...ogic.', True)] == [('All logic ...gic.', False)]
 E     
 E     At index 0 diff: ('All logic lives in calculator/ops.py; __init__.py only re-exports names and holds no logic.', True) != ('All logic lives in calculator/ops.py; __init__.py only re-exports names and holds no logic.', False)
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied
-========================= 1 failed, 1 warning in 0.34s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py . [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+============================== 1 passed in 0.32s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.32s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py . [
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/155 on voc-lead's carry of voc-mp-b's 030c9309d as 7.244.00 (tree dead1e20, at 800d303ba), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.244.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

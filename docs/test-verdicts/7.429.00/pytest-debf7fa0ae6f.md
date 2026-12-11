@@ -1,12 +1,12 @@
 ---
 item: 7.429.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_board.py::test_a_verification_fixtures_board_row_refuses_the_step_as_the_projects_step_does[True-fixture0]
-digest: 2be6946a0421564013038f10a0c8d18a01c857c51a18080af24e4606e85b9162
+digest: f9ee56fe66866e9f10791c5b63674dda7d71ed671915c3009c3a021c4d36997b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,18 +54,18 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _ test_a_verification_fixtures_board_row_refuses_the_step_as_the_projects_step_does[True-fixture0] _
 voc-datalake/lambda/shared/test/test_migrate_copy_board.py:153: in test_a_verification_fixtures_board_row_refuses_the_step_as_the_projects_step_does
     assert (report['status'], report.get('reason')) == ('refused', 'verification_fixture_project'), report
-E   AssertionError: {'status': 'refused', 'step': 'board', 'applied': True, 'checked_at': '2026-12-08T12:00:00.658117+00:00', ...}
+E   AssertionError: {'status': 'refused', 'step': 'board', 'applied': True, 'checked_at': '2026-12-11T12:00:00.659653+00:00', ...}
 E   assert ('refused', '...wn_board_row') == ('refused', '...ture_project')
 E     
 E     At index 1 diff: 'unknown_board_row' != 'verification_fixture_project'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,611+0000","service":"test-shared","workspace_id":"ws_01M9ARCS2ZH3P44FXG227JTTE2"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,615+0000","service":"test-shared","workspace_id":"ws_01M9JFJY33S62A1MHWH7AG9RF6"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_board.py::test_a_verification_fixtures_board_row_refuses_the_step_as_the_projects_step_does[True-fixture0]
-============================== 1 failed in 0.83s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_board.py .             [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_board.py .             [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
@@ -115,3 +115,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_board.py .             [100%]
 
 `test_a_verification_fixtures_board_row_refuses_the_step_as_the_projects_step_does`: as its name says. This case: `True-fixture0`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

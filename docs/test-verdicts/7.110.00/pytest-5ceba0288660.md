@@ -1,12 +1,12 @@
 ---
 item: 7.110.00
 test: voc-datalake/lambda/api/test/test_workspaces_default_slug.py::test_the_platform_create_refuses_the_slug_default_and_writes_nothing
-digest: 255bfd6067e5e8f621e394819a456a8c512f0456c5b81d549863ddd044698958
+digest: eaf0c3f67ccb36c5c3f993f1f509d1d6cdbe50bedcb4984cf7b1a95402c7ba8e
 verdict: ACCEPT
-evaluator: voc-eval/1
+evaluator: voc-eval2/1
 author: voc-lead-3h/m0b
-sha: a7be22d5c6c5269039f3ce2455c872845e186c19
-tree: 7f37ab1af1925dca0a2e94866471522350a4e302
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,73 +34,54 @@ staged files written into it from the staged blobs (`git show :PATH`). The autho
 ## Break
 
 `default` dropped from `RESERVED_WORKSPACE_SLUGS`, so the set is the five platform words again, as before this
-release.
+release. (Refitted at train 47's (A), 688a5a0a4: The reserved-slug refusal moves past the creation transaction: the workspace with slug default is written, then the create is refused with the reserved slugs' 400.)
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/workspace_ids.py b/voc-datalake/lambda/shared/workspace_ids.py
---- a/voc-datalake/lambda/shared/workspace_ids.py
-+++ b/voc-datalake/lambda/shared/workspace_ids.py
-@@ -59,7 +59,7 @@
- #: slug is fixed at creation, decision 15).
- DEFAULT_WORKSPACE_SLUG: Final = 'default'
- #: Slugs no create may take (shared/platform_workspaces.py ``parse_new_workspace``: every create route, trials too).
--RESERVED_WORKSPACE_SLUGS: Final = PLATFORM_SLUGS | {DEFAULT_WORKSPACE_SLUG}
-+RESERVED_WORKSPACE_SLUGS: Final = PLATFORM_SLUGS
- 
- 
- def is_workspace_id(value: object) -> bool:
+--- a/voc-datalake/lambda/shared/platform_workspaces.py
++++ b/voc-datalake/lambda/shared/platform_workspaces.py
+@@ -115,3 +115,1 @@
+-    if slug in RESERVED_WORKSPACE_SLUGS:
+-        raise ValidationError(f'slug "{slug}" is reserved: choose another')
+-    return NewWorkspace(name=name, slug=slug, trial=parse_trial(body.get('trial')))
++    return NewWorkspace(name=name, slug=slug, trial=parse_trial(body.get('trial')))
+@@ -328,1 +328,3 @@
+-    _write_creation(table, ws, _creation_items(table.name, new, ws, creator, now_iso(), plugins, trial))
++    _write_creation(table, ws, _creation_items(table.name, new, ws, creator, now_iso(), plugins, trial))
++    if new.slug in RESERVED_WORKSPACE_SLUGS:
++        raise ValidationError(f'slug "{new.slug}" is reserved: choose another')
 ```
 
 ## Red
 
-The route creates the workspace (its log line `Workspace created`), so the answer carries no `error` and the
-assertion's own tuple fails on it:
-
 ```
-collected 3 items
-
-voc-datalake/lambda/api/test/test_workspaces_default_slug.py FF          [100%]
-
-=================================== FAILURES ===================================
 _____ test_the_platform_create_refuses_the_slug_default_and_writes_nothing _____
-voc-datalake/lambda/api/test/test_workspaces_default_slug.py:52: in test_the_platform_create_refuses_the_slug_default_and_writes_nothing
+<scratch>/voc-datalake/lambda/api/test/test_workspaces_default_slug.py:52: in test_the_platform_create_refuses_the_slug_default_and_writes_nothing
     assert (status, body['error'], table.scan()['Items']) == (400, REFUSED, [])
-                    ^^^^^^^^^^^^^
-E   KeyError: 'error'
------------------------------- Captured log call -------------------------------
-WARNING  test-voc-api:enabled_sources.py:42 ENABLED_SOURCES is not set; listing no plugin sources
-INFO     test-voc-api:platform_workspaces.py:171 Workspace created
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/api/test/test_workspaces_default_slug.py::test_the_platform_create_refuses_the_slug_default_and_writes_nothing
+E   assert (400, 'slug "...fault', ...}]) == (400, 'slug "... another', [])
+E     
+E     At index 2 diff: [{'pk': 'AUDIT#WS#ws_01M9JFJY32HC740WS0C6R3JJH7', 'sk': '2026-12-11T12:00:00.610947+00:00#dc7bfec50e79ad8a', 'kind': 'workspace_created', 'actor': 'sub-pat', 'at': '2026-12-11T12:00:00.610947+00:00', 'slug': 'default'}, {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': 'ws_01M9JFJY32HC740WS0C6R3JJH7', 'created_at': '2026-12-11T12:00:00.610947+00:00'}, {'pk': 'USER#sub-pat', 'sk': 'WS#ws_01M9JFJY32HC740WS0C6R3JJH7', 'name': 'Default', 'slug': 'default', 'role': 'admin'}, {'pk': 'WORKSPACES', 'sk': 'default#ws_01M9JFJY32HC740WS0C6R3JJH7', 'workspace_id...
+E     
+E     ...Full output truncated, use '-vv' to show
+FAILED <scratch>/voc-datalake/lambda/api/test/test_workspaces_default_slug.py::test_the_platform_create_refuses_the_slug_default_and_writes_nothing
+============================== 1 failed in 0.78s ===============================
 ```
-
-(This run held this test, the trial test and the parser test of the same item; their failures are in their own
-verdicts.)
 
 ## Green
 
-After `workspace_ids.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_workspaces_default_slug.py .           [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_workspaces_default_slug.py .           [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_workspaces_default_slug.py::test_the_platform_create_refuses_the_slug_default_and_writes_nothing
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_workspaces_default_slug.py .           [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+============================== 1 passed in 0.74s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.73s ===============================
+```
 
 ## Reasons
 
@@ -115,3 +96,5 @@ voc-datalake/lambda/api/test/test_workspaces_default_slug.py .           [100%]
   AssertionError that shows the whole tuple.
 - **Stable.** Green 3/3 after the restore; no clock, sleep or wall-clock limit.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.110.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

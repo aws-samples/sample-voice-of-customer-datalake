@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_once_the_migration_frees_the_lock_the_waiting_erasure_runs_to_its_end
-digest: 25c0c2df91646a06095777c8096cab4753d57ed0c99456757d979f032d5fcca6
+digest: 0666291660227c9a77c62c05fddc031571e3763cf4c16172d252fa52280b77ae
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -57,12 +57,12 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:232: in test_once
     assert 'waiting_for' not in job
 E   AssertionError: assert 'waiting_for' not in {'pk': 'JOB#erasure', 'sk': 'er_00000000a7a7', 'job_id': 'er_00000000a7a7', 'status': 'running', ...}
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"take:96","message":"The migration lock is held by another holder","timestamp":"2026-12-09 12:00:00,322+0000","service":"test-voc","mode":"erase","tries":1,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"take:128","message":"The migration lock is held by another holder","timestamp":"2026-12-11 12:00:00,311+0000","service":"test-voc","mode":"erase","tries":1,"workspace_id":"DEPLOYMENT"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc:migration_hold.py:96 The migration lock is held by another holder
+INFO     test-voc:migration_hold.py:128 The migration lock is held by another holder
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_once_the_migration_frees_the_lock_the_waiting_erasure_runs_to_its_end
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

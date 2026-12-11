@@ -1,12 +1,12 @@
 ---
 item: 7.279.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it
-digest: c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a
+digest: 44bb812adbb563f9d65cf98f8ac10a8f239296daa8c7752da11da495d8edf211
 verdict: ACCEPT
-evaluator: voc-eval/203
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: beef518c6
-tree: a31174418d36516f65d33faff1402da71822ab04
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The shipped bundle's mapper skill text loses the worked-example rule (its agent 
 diff --git a/voc-datalake/lambda/shared/orchestration_bundle.json b/voc-datalake/lambda/shared/orchestration_bundle.json
 --- a/voc-datalake/lambda/shared/orchestration_bundle.json
 +++ b/voc-datalake/lambda/shared/orchestration_bundle.json
-@@ -4558,7 +4558,7 @@
+@@ -4561,7 +4561,7 @@
     "kind": "skill",
     "id": "mapper",
     "path": "agents/mapper/SKILL.md",
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/orchestration_bundle.json b/voc-datalake
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:41: in test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it
+_ test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it _
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:41: in test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it
+    assert [flat(WORKED_EXAMPLE_RULE) in flat(text) for text in [skill, *shipped]] == [True, True, True]
 E   assert [True, True, False] == [True, True, True]
 E     
 E     At index 2 diff: False != True
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it
-========================= 1 failed, 1 warning in 0.25s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it
+============================== 1 failed in 0.18s ===============================
 ```
 
 ## Green
 
-After `orchestration_bundle.json` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it
+============================== 1 passed in 0.15s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+============================== 1 passed in 0.15s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.15s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/203 on voc-lead's carry of voc-mp-c's 7e749f7f9 as 7.283.00 (tree a3117441, at beef518c6): the first record of this test, which now holds each bundle copy apart. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.279.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_audit_names_no_copy_it_did_not_list
-digest: e90a2e6bd2e621f0b2c575a3d6586d9e2bc1191379072cc538d90855f36ea3c4
+digest: cfacd992dc094723c0fb923d21eaa073c352a6e3322ffcd341976bfee50996e5
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,14 +55,14 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _________________ test_the_audit_names_no_copy_it_did_not_list _________________
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:585: in test_the_audit_names_no_copy_it_did_not_list
     assert 'files_needing_review' not in audit
-E   AssertionError: assert 'files_needing_review' not in {'pk': 'AUDIT#retention', 'sk': '2026-12-09T12:00:00.352468+00:00#8dd64306e4aa', 'run_id': '8dd64306e4aa', 'mode': 'erase', ...}
+E   AssertionError: assert 'files_needing_review' not in {'pk': 'AUDIT#retention', 'sk': '2026-12-11T12:00:00.393477+00:00#ae18f48793f6', 'run_id': 'ae18f48793f6', 'mode': 'erase', ...}
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,276+0000","service":"test-voc","workspace_id":"ws_01M9DASFQFYV501JGPCQF9M8QG"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,310+0000","service":"test-voc","workspace_id":"ws_01M9JFJXR089PJR2MZX28N8GS2"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_audit_names_no_copy_it_did_not_list
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
@@ -119,3 +119,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.386.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

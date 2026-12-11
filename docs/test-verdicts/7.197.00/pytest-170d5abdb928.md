@@ -1,12 +1,12 @@
 ---
 item: 7.197.00
 test: voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner[deployment-admin]
-digest: 9b225089479bb4d05b4f9498c4e745f8bf460a0920a2259a54c0896cf76a28a4
+digest: 386c2a6088cee5d80211472d8f642db5a6c220de89eccd63c919a872dca3e641
 verdict: ACCEPT
-evaluator: voc-eval/102
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 747e4d4af
-tree: cfad9b02cbae661eae4c82d54ae160e63d4ab803
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The gate no longer checks a deployment admin's project (`_require_live_for_admin
 diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/shared/project_gate.py
 --- a/voc-datalake/lambda/shared/project_gate.py
 +++ b/voc-datalake/lambda/shared/project_gate.py
-@@ -123,8 +123,6 @@
+@@ -129,8 +129,6 @@
      project_access.require_membership(caller, workspace=workspace, membership=membership)
      if membership is None:
          if caller.is_admin:
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/sh
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py F         [100%]
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:89: in test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner
+_ test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner[deployment-admin] _
+<scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:89: in test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner
+    assert read.call_count == 1
 E   AssertionError: assert 0 == 1
-E    +  where 0 = <MagicMock name='_gate_meta' id='280787307236384'>.call_count
-FAILED voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner[deployment-admin]
-========================= 1 failed, 1 warning in 0.66s =========================
+E    +  where 0 = <MagicMock name='_gate_meta' id='278154997290320'>.call_count
+FAILED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner[deployment-admin]
+============================== 1 failed in 0.89s ===============================
 ```
 
 ## Green
 
-After `project_gate.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner[deployment-admin]
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+============================== 1 passed in 0.80s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.78s ===============================
+```
 
 ## Reasons
 
@@ -91,6 +84,5 @@ voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
 - **Fails on the break.** With the check not made, the admin's route reads META no times (line 89).
 - **Stable.** Green 3/3 after the restore (and its file, 24 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/100 on voc-lead's carry of 7.150.00 as 7.197.00 (tree e7556987, at 0974c6d95): the same behaviour break, on the carried projects_handler.py; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 moves the admin's existence check from the projects API's middleware into the project gate, so this test's digest moved): the same rule broken where it now lives; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.197.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

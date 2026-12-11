@@ -1,12 +1,12 @@
 ---
 item: 7.378.00
 test: voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_build_never_reads_the_freeze
-digest: e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05
+digest: 75f8cf0bff97f7a0afa608daa1bb77568253adcde126c2b4394f8b8d5b76c968
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A build reads the freeze.
 diff --git a/voc-datalake/lambda/briefing/handler.py b/voc-datalake/lambda/briefing/handler.py
 --- a/voc-datalake/lambda/briefing/handler.py
 +++ b/voc-datalake/lambda/briefing/handler.py
-@@ -78,6 +78,7 @@
+@@ -79,6 +79,7 @@
  
  def consume(event: Mapping[str, Any], now: datetime) -> dict[str, list[dict[str, str]]]:
      """Partial-batch response: the records to retry."""
@@ -65,19 +65,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/briefing/test/test_dispatch_freeze.py .              [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/briefing/test/test_dispatch_freeze.py .              [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/briefing/test/test_dispatch_freeze.py .              [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.23s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/briefing/test/test_dispatch_freeze.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.378.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.378.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

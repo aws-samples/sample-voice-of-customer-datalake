@@ -1,12 +1,12 @@
 ---
 item: 7.134.00
 test: voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py::test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
-digest: 1305be8f93ee1c78f231a0fe85d7e75562dd8663aeaa974179bef39ec7dfb0ce
+digest: 64a446c8bdd3a388f54204775bdac0a3b939b964936f87251c4988ca47705a04
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,60 +39,49 @@ author wrapped the call so the failure is the test's own check (below), and this
 
 ## Break
 
-`groups_of_day` keeps every group again, whatever its creation time, as before this fix.
+`groups_of_day` keeps every group again, whatever its creation time, as before this fix. (Refitted at train 47's (A), 688a5a0a4: A day with a log group created after its end is counted as left out but never rolled up: the day is not written (the bug's outcome, with no refused query and no RollupIncomplete).)
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/cost_rollup/handler.py b/voc-datalake/lambda/jobs/cost_rollup/handler.py
 --- a/voc-datalake/lambda/jobs/cost_rollup/handler.py
 +++ b/voc-datalake/lambda/jobs/cost_rollup/handler.py
-@@ -172,7 +172,7 @@
-     time is kept). Insights refuses a query whose end is before a named group's creation; a group created at the end or
-     later holds no line of the window but one logged in the moments before the group existed (the stacks create every
-     group at deploy, before its function runs)."""
--    return [group.name for group in groups if group.created_ms is None or group.created_ms < end_ms]
-+    return [group.name for group in groups]
- 
- 
- # ── Reading a day ─────────────────────────────────────────────────────────────────────────────────────────────
+@@ -367,2 +367,3 @@
+-            if skipped := len(groups) - len(groups_of_day(groups, (_epoch(day) + SECONDS_PER_DAY) * 1000)):
+-                left_out[day.isoformat()] = skipped
++            if skipped := len(groups) - len(groups_of_day(groups, (_epoch(day) + SECONDS_PER_DAY) * 1000)):
++                left_out[day.isoformat()] = skipped
++                continue
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py F          [100%]
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py:164: in test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
-voc-datalake/lambda/jobs/cost_rollup/handler.py:379: in handle_event
-E   jobs.cost_rollup.handler.RollupIncomplete: days not written: 2026-11-12, 2026-11-13
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py:167: in test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
-E   Failed: a day was not written: days not written: 2026-11-12, 2026-11-13
-FAILED voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py::test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
-========================= 1 failed, 1 warning in 0.47s =========================
+_ test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written _
+<scratch>/voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py:170: in test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
+    assert sorted(outcome['written']) == [BEFORE, YESTERDAY]
+E   AssertionError: assert [] == ['2026-11-12', '2026-11-13']
+E     
+E     Right contains 2 more items, first extra item: '2026-11-12'
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py::test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py::test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+============================== 1 passed in 0.51s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.51s ===============================
+```
 
 ## Reasons
 
@@ -110,3 +99,5 @@ voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .          [100%]
 - **Renumbered.** The item was renumbered 7.129.00 to 7.132.00 (tree 78f5a61b): this test's digest and every product file of the break are byte-identical to the tree judged (7f1fd725).
 - **Re-recorded.** Recorded under 7.132.00 by voc-eval/24.
 - **Re-recorded** by voc-eval/241 on voc-lead's train 12 (at c59e10e5c) as 7.134.00: M3s-6 edited this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.134.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

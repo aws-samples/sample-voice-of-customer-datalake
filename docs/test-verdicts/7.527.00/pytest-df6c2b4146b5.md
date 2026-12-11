@@ -1,12 +1,12 @@
 ---
 item: 7.527.00
 test: voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py::test_a_resume_whose_invoke_fails_is_said_only_when_it_was_the_last[the-last]
-digest: 5092020bead09c0e6ce44539536adfbe8690b14e50265860b16c8735303c608e
+digest: 12c845bc8f06b7473a44cd9a4c79b256e7909f2fbd3600fd0e18246746d713d0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The last resume whose invoke fails no longer says it needs an operator.
 diff --git a/voc-datalake/lambda/shared/workspace_deletes.py b/voc-datalake/lambda/shared/workspace_deletes.py
 --- a/voc-datalake/lambda/shared/workspace_deletes.py
 +++ b/voc-datalake/lambda/shared/workspace_deletes.py
-@@ -990,7 +990,7 @@
+@@ -991,7 +991,7 @@
          # The row reads moving since the update above: it ends `failed` again (best effort), so the platform admin
          # can resume at once instead of an hour later, and is told so.
          _fail_unstarted(workspaces, scope.ws, RESUME_FAILED)
@@ -58,10 +58,10 @@ E    +  where 0 = len([])
 E    +    where [] = metric_lines('')
 E    +      where '' = CaptureResult(out='', err='').out
 E    +        where CaptureResult(out='', err='') = readouterr()
-E    +          where readouterr = <_pytest.capture.CaptureFixture object at 0xeef7dad9eba0>.readouterr
+E    +          where readouterr = <_pytest.capture.CaptureFixture object at 0xeaa05f45b230>.readouterr
 E    +  and   1 = int(True)
 FAILED voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py::test_a_resume_whose_invoke_fails_is_said_only_when_it_was_the_last[the-last]
-========================= 1 failed, 1 warning in 0.60s =========================
+========================= 1 failed, 1 warning in 0.63s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `workspace_deletes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py . [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,6 @@ voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.527.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.527.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_no_mark_and_no_finished_unmark_is_refused
-digest: bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328
+digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 37139a4a8
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ With no mark, M3's freeze alone is taken for a finished unmark (default's status
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -121,2 +121,1 @@
+@@ -130,2 +130,1 @@
 -        if frozen is not None and cutover.is_m3s(frozen) and isinstance(default, str) and \
 -                (store.meta(default) or {}).get('status') == MIGRATING:
 +        if frozen is not None and cutover.is_m3s(frozen) and isinstance(default, str):
@@ -52,10 +52,10 @@ With no mark, M3's freeze alone is taken for a finished unmark (default's status
 
 ```
 ________________ test_no_mark_and_no_finished_unmark_is_refused ________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:139: in test_no_mark_and_no_finished_unmark_is_refused
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:141: in test_no_mark_and_no_finished_unmark_is_refused
     assert _refused(Rollback(script, monkeypatch, mark=None)) == 'not_marked'
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:132: in _refused
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:134: in _refused
     assert report['status'] == 'refused', report
 E   AssertionError: {'status': 'ready', 'step': 'rollback', 'applied': True, 'checked_at': '2026-12-07T20:00:00+00:00', ...}
 E   assert 'ready' == 'refused'
@@ -63,16 +63,16 @@ E
 E     - refused
 E     + ready
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_no_mark_and_no_finished_unmark_is_refused
-============================== 1 failed in 0.55s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_no_mark_and_no_finished_unmark_is_refused
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
@@ -80,7 +80,7 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.321.00
 test: voc-datalake/lambda/shared/test/test_workspace_credentials_properties.py::test_a_workspaces_design_tool_tokens_are_its_own_and_never_a_plugins
-digest: 91c5a495a31fc91ef063253a7a713e97ce81dbc989fdbb4268ffde7f2f078e10
+digest: cfa4d5db60b61c10db249700763aa30fe8c97728f76c9e9e3de7a4eb234b0bb5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -44,16 +44,16 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A save of the design-tool tokens writes even when nothing changed. In the scratch tree:
+A save of the design-tool tokens writes even when nothing changed. (Refitted at train 47's (A), 688a5a0a4: save_design_tools now names its label DESIGN_TOOLS_CREDENTIALS instead of 'design-tool'; its unchanged-values early return is removed as before.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/lambda/shared/workspace_credentials.py
 +++ b/voc-datalake/lambda/shared/workspace_credentials.py
-@@ -116,3 +116,1 @@
+@@ -134,3 +134,1 @@
 -    if dict(values) == dict(stored):
 -        return
--    value = checked_credentials('design-tool', values)
-+    value = checked_credentials('design-tool', values)
+-    value = checked_credentials(DESIGN_TOOLS_CREDENTIALS, values)
++    value = checked_credentials(DESIGN_TOOLS_CREDENTIALS, values)
 ```
 
 ## Red
@@ -72,33 +72,33 @@ E     Use -v to get more diff
 E   Falsifying example: test_a_workspaces_design_tool_tokens_are_its_own_and_never_a_plugins(
 E       # The test sometimes passed when commented parts were varied together.
 E       prefix='/0',  # or any other generated value
-E       pair=('ws_00000000000000000000000000',
-E        'ws_01000000000000000000000000'),  # or any other generated value
+E       pair=('ws_01000000000000000000000000',
+E        'ws_00000000000000000000000000'),  # or any other generated value
 E       plugin='0',  # or any other generated value
 E       first={},
 E       second={},  # or any other generated value
 E   )
 E   
-E   You can reproduce this example by temporarily adding @reproduce_failure('6.135.0', b'AXicY2w0YHBkmGmACzA4sjgyOjI0GjgyMDAAAMb7B/c=') as a decorator on your test case
+E   You can reproduce this example by temporarily adding @reproduce_failure('6.135.0', b'AXicY2w0YHBkmGlogAMwOLI4AhU0GjgyMDAAAMcYB/c=') as a decorator on your test case
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_credentials_properties.py::test_a_workspaces_design_tool_tokens_are_its_own_and_never_a_plugins
-============================== 1 failed in 3.76s ===============================
+============================== 1 failed in 3.60s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_credentials_properties.py::test_a_workspaces_design_tool_tokens_are_its_own_and_never_a_plugins
-============================== 1 passed in 0.98s ===============================
-```
-
-```
 ============================== 1 passed in 0.79s ===============================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 1.00s ===============================
+```
+
+```
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
@@ -109,3 +109,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_credentials_prop
 - **not_tautology**: the expected names, writes and readings are the test's own computations from its generated inputs (the puts a save should make, the other workspace's empty read), and the fake's records, not values the code under test computed.
 - **stable_3x**: three green runs, each alone. Hypothesis's examples are drawn under the suite's pinned profile; no clock, sleep or network.
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark (the suite's Hypothesis profile, `PROPERTY`).
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

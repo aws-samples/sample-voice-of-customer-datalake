@@ -1,12 +1,12 @@
 ---
 item: 7.490.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_three_attempts_of_a_pass_keep_the_first_attempts_tokens_known
-digest: ef2bbab90940ba74442f183f189c75127add15609e3f2823949dfd20d918de5c
+digest: 9ca7b54bf653ef1c72e471f4baea32917bb74b42eaf732bef3f781f5782e8593
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,12 +58,12 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:543: in _rer
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE RuntimeError
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,586+0000","service":"test-shared","workspace_id":"ws_01M9FX6726FWWCM1AMN327D46D"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,589+0000","service":"test-shared","workspace_id":"ws_01M9JFJY293V0A99J5D0RV056J"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_three_attempts_of_a_pass_keep_the_first_attempts_tokens_known
-============================== 1 failed in 1.30s ===============================
+============================== 1 failed in 1.31s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.37s ===============================
+============================== 1 passed in 1.34s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.37s ===============================
+============================== 1 passed in 1.27s ===============================
 ```
 
 ```
@@ -106,10 +106,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
 
-============================== 1 passed in 1.29s ===============================
+============================== 1 passed in 1.28s ===============================
 ```
 
 ## Reasons
 
 A puts and stops; B's put fails; C's put fails: default still holds A, which the third pending row still names (the second's ``put_before`` carried), so a later freeze puts over A. Real path: M3's delta pass (scripts/workspaces/migrate_copy.py's plugins, design-tools and radar-exa steps) over moto's tables and secrets through the store's real wiring; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Judged as a fix: red with the fix reverted (its own change, every hunk); its breaks written here.
 - **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00 (the mirror) rewrote the code around the Break; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

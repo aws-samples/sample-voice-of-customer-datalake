@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py::test_a_deployments_job_carried_as_a_defaults_fails_and_deletes_nothing
-digest: 13d3a7caa442380de4bc89f6c8371b8598bc33607d9ed71575352754601d3f1f
+digest: 6962aa8c802647d28f77b201b852c6e40715a4b9c6d0cc1d0c67cc0d4f237626
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,13 +34,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
-index 54594d549..da9e6824d 100644
+index dc35dd1a3..2d49b6609 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -514,7 +514,7 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
-     scope = _named_workspace(job, workspaces, aggregates_table)
-     if (scope.ws if scope else None) != (partition.ws if partition else None):
-         raise ValueError('The job row names another workspace than its partition')
+@@ -535,7 +535,7 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
+     run['erasure_id'] = erasure_of(job)
+     run[retention.REKEY_KEY_FIELD] = (take_rekey_key(aggregates_table, partition, job, datetime.now(UTC))
+                                       if boards.applies(run) else None)
 -    if scope is None and run.get(AS_DEPLOYMENT_OF):
 +    if False and scope is None and run.get(AS_DEPLOYMENT_OF):  # voc-eval break
          raise ValueError("The deployment's own job was carried as a default's")   # only a default's job flips
@@ -61,12 +61,12 @@ E
 E     - failed
 E     + completed
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,285+0000","service":"test-voc","workspace_id":"ws_01M9DASFRSSHEPT0H3AS0WJF30"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,287+0000","service":"test-voc","workspace_id":"ws_01M9JFJXRW9JFV052Q2ST8B40Z"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py::test_a_deployments_job_carried_as_a_defaults_fails_and_deletes_nothing
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
@@ -96,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -109,7 +109,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
 
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

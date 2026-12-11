@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_every_plugin_of_the_ceiling_is_enabled_in_default
-digest: 6dc9c534f42ef6024bc04ebc06df62e0da57cfca17f1049f967e357ba8ac6114
+digest: 4b1ce05c48fca399f977721872336de2d492b18f1c5283ed547a109afd74fdb4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -52,15 +52,15 @@ Only the plugins that hold a setting are enabled.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -776,7 +776,7 @@
-             else:
-                 raise copier.FamilyDiffers(plugin)
-             digests[plugin] = copier.keyed_digest(key, copier.canonical(values))
+@@ -1197,7 +1197,7 @@
+         for plugin in sorted(plan.clear):
+             store.clear_plugin_values(ws, plugin, plan.clear_held[plugin])
+             counts[SETTINGS_CLEARED] = counts.get(SETTINGS_CLEARED, 0) + 1
 -        for plugin in on:
 +        for plugin in sorted(settings):
              outcome = store.enable_plugin(ws, plugin)
              counts['enabled' if outcome == MIGRATION_PLUGIN_ENABLED else 'enabled_already'] += 1
-         store.put_checkpoint({'pk': f'WS#{ws}', 'sk': PLUGINS_RECORD_SK, 'digests': digests, 'done': True,
+         store.put_checkpoint({**record, 'digests': digests, 'done': True, 'at': now().isoformat()}, ())
 ```
 
 ## Red
@@ -75,7 +75,7 @@ E     At index 2 diff: 'webscraper' != 'web_reviews'
 E     Right contains one more item: 'webscraper'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_every_plugin_of_the_ceiling_is_enabled_in_default
-========================= 1 failed, 1 warning in 1.33s =========================
+========================= 1 failed, 1 warning in 1.50s =========================
 ```
 
 ## Green
@@ -85,19 +85,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.34s =========================
+========================= 1 passed, 1 warning in 1.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.41s =========================
+========================= 1 passed, 1 warning in 1.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.36s =========================
+========================= 1 passed, 1 warning in 1.37s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -114,3 +114,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

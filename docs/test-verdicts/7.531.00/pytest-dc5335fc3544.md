@@ -1,12 +1,12 @@
 ---
 item: 7.531.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_copied_avatar_anywhere_but_its_own_folder_under_default_is_refused[deployments-key]
-digest: 07d9202716f3a18f7f45be6367d69735d62e346f2a0a86faaf2ec01ea25d2986
+digest: e9ce2e6cacb0f247dc371d25d3ecae3fe488a21107a0d08e377e7d5a59d8b82a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,44 +36,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The avatar URI is held only to contain its persona's avatars/{id}/ folder anywhere, not to start with default's folder of it. In the scratch tree:
+The avatar URI is held only to contain its persona's avatars/{id}/ folder anywhere, not to start with default's folder of it.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -395,1 +395,1 @@
+@@ -392,7 +392,7 @@
+     if uri is None or uri == '' or (isinstance(uri, str) and not uri.startswith(S3_URI_PREFIX)):
+         return None
+     folder = f'{S3_URI_PREFIX}{bucket}/{persona_folder(ws, checked_persona(copy, family))}'
 -    if not isinstance(uri, str) or not uri.startswith(folder):  # the folder itself: its empty segment, below
 +    if not isinstance(uri, str) or f'/{AVATAR_PREFIX}{checked_persona(copy, family)}/' not in uri:
+         raise engine.ObjectRefused(family, OBJECT_ELSEWHERE)
+     key = uri.removeprefix(f'{S3_URI_PREFIX}{bucket}/')
+     if not _plain(key):
 ```
 
 ## Red
 
 ```
-_ test_a_copied_avatar_anywhere_but_its_own_folder_under_default_is_refused[deployments-key] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:310: in test_a_copied_avatar_anywhere_but_its_own_folder_under_default_is_refused
-    with pytest.raises(script.objects.ObjectRefused) as refused:
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py F    [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py:310: in test_a_copied_avatar_anywhere_but_its_own_folder_under_default_is_refused
 E   Failed: DID NOT RAISE ObjectRefused
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_copied_avatar_anywhere_but_its_own_folder_under_default_is_refused[deployments-key]
-============================== 1 failed in 1.02s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_copied_avatar_anywhere_but_its_own_folder_under_default_is_refused[deployments-key]
+========================= 1 failed, 1 warning in 1.12s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_row_objects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py::test_a_copied_avatar_anywhere_but_its_own_folder_under_default_is_refused[deployments-key]
-============================== 1 passed in 0.92s ===============================
-```
-
-```
-============================== 1 passed in 1.01s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.13s =========================
 ```
 
 ```
-============================== 1 passed in 0.99s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_personas.py .    [100%]
+========================= 1 passed, 1 warning in 1.03s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -83,3 +96,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_persona
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.531.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

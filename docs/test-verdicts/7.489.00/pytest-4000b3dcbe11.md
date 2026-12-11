@@ -1,12 +1,12 @@
 ---
 item: 7.489.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze
-digest: 95907c4caec299c72bd42ef462a8b774f9e9c51bf67fb5ac5e4299cd43a2c1c9
+digest: ae20c1ecd93f5b5e85c98158696737ccdd13df95b19e05734f75f607cb50301a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 90e5b3a68d8607c3c9e5b20ec0a9b52c3b424b4e
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,12 +56,12 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py:158: in tes
     assert exa._run(script, _pass(copied.store, LATER))['copied'] is True
 E   assert False is True
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-10 12:00:00,560+0000","service":"test-shared","workspace_id":"ws_01M9FX671CJ7BC2E7P6F4JKDJ2"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,577+0000","service":"test-shared","workspace_id":"ws_01M9JFJY1XEW2F11FKTJ72BJE3"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze
-============================== 1 failed in 1.26s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 
-============================== 1 passed in 1.33s ===============================
+============================== 1 passed in 1.25s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 1.28s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 
-============================== 1 passed in 1.23s ===============================
+============================== 1 passed in 1.26s ===============================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 42's freeze (90e5b3a68): 7.542.00's changes to the delta settings and radar-exa test files moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

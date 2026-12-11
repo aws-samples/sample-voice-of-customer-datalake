@@ -1,12 +1,12 @@
 ---
 item: 7.539.00
 test: voc-datalake/lib/stacks/processing-stack-retention-saved-links.test.ts::the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy
-digest: 51f866d339c12a9d767e9d692d067367181d07919ad9b678286252198cdf0427
+digest: 0b2be20525ad0f33198e4c4a3c80eb5cf15b6dff2c9aafd16a3339d83b1e2fd8
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: e95dcaafd
-tree: 4034907de5b3e6d5f5af6726b802980e64e93a5b
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalak
 ## Red
 
 ```
-     × reads and de-identifies a workspace partition's keys and link only, in its migration policy 11ms
- Test Files  1 failed (1)
-      Tests  1 failed (1)
+   → expected [ [ 'dynamodb:GetItem', …(1) ], …(1) ] to strictly equal [ [ 'dynamodb:GetItem', …(1) ], …(1) ]
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy
 AssertionError: expected [ [ 'dynamodb:GetItem', …(1) ], …(1) ] to strictly equal [ [ 'dynamodb:GetItem', …(1) ], …(1) ]
 - Expected
 + Received
--     "Null": {
--       "dynamodb:Attributes": "false",
--     },
- ❯ lib/stacks/processing-stack-retention-saved-links.test.ts:28:53
+     28|     expect([statement.Action, statement.Condition]).toStrictEqual([
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `workspace-resolution-grants.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 6ms
- Test Files  1 passed (1)
-      Tests  1 passed | 0 skipped (1)
-```
-
-```
- ✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 6ms
- Test Files  1 passed (1)
-      Tests  1 passed | 0 skipped (1)
+✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 10ms
+Test Files  1 passed (1)
+Tests  1 passed (1)
 ```
 
 ```
- ✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 6ms
- Test Files  1 passed (1)
-      Tests  1 passed | 0 skipped (1)
+✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 7ms
+Test Files  1 passed (1)
+Tests  1 passed (1)
+```
+
+```
+✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 9ms
+Test Files  1 passed (1)
+Tests  1 passed (1)
 ```
 
 ## Reasons
@@ -97,3 +90,5 @@ After `workspace-resolution-grants.ts` was copied back and compared byte-identic
 - **Fails on the break.** With the break (the grant no longer requires a GetItem to name its attributes, so one with no projection would read the whole row), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (train 47's (A): M3-2's conftest moved its digest, and the carry that took it was reverted): the Break above, applied again, and its Red and Green are that run's, in a scratch tree equal to 688a5a0a4.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.539.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

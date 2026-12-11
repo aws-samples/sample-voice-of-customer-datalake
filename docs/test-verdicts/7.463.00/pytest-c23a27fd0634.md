@@ -1,12 +1,12 @@
 ---
 item: 7.463.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_more_pages_than_the_cap_stop_it_and_keep_what_it_did_not_reach
-digest: 4187b54dbe35dbe74e03767fc3e2ce85196bd41a5508047271101dc0cde06359
+digest: fd96f7f384a71655c68b2747267395e6aeed66c882b4606f7d8e6ea72bf55a0c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,50 +40,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Reaching the page cap ends the drop as if it were done. In the scratch tree:
+Reaching the page cap ends the drop as if it were done.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/scripts/workspaces/migration_routes.py
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -657,3 +657,3 @@
--        if cursor is None:
--            return
+@@ -683,7 +683,7 @@
+                 counts['dropped'] += 1
+         if cursor is None:
+             return
 -    raise RouteStopped(PAGE_CAP_REACHED)
-+        if cursor is None:
-+            return
 +    return
+ 
+ 
+ def _written(write: Callable[[], Any]) -> bool:
 ```
 
 ## Red
 
 ```
-_____ test_more_pages_than_the_cap_stop_it_and_keep_what_it_did_not_reach ______
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py:129: in test_more_pages_than_the_cap_stop_it_and_keep_what_it_did_not_reach
-    assert (report.get('status'), report.get('reason'), report.get('dropped')) == ('stopped', 'page_cap_reached', 2)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py F    [100%]
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py:129: in test_more_pages_than_the_cap_stop_it_and_keep_what_it_did_not_reach
 E   AssertionError: assert ('ready', None, 2) == ('stopped', '...p_reached', 2)
 E     
 E     At index 0 diff: 'ready' != 'stopped'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_more_pages_than_the_cap_stop_it_and_keep_what_it_did_not_reach
-============================== 1 failed in 0.92s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_more_pages_than_the_cap_stop_it_and_keep_what_it_did_not_reach
+========================= 1 failed, 1 warning in 0.63s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_more_pages_than_the_cap_stop_it_and_keep_what_it_did_not_reach
-============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================== 1 passed in 0.77s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_link
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.463.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

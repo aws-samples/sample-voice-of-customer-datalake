@@ -1,12 +1,12 @@
 ---
 item: 7.497.00
 test: voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_listing_row_moved_meanwhile_is_a_change_meanwhile_not_a_migration
-digest: 75dec93fa281f8b5ed5c73669ffe5d5a7eba47fa61db2a2d34dd7cc7a75ac842
+digest: 0946ae9ea1e7206d19848960e225a64766a1305b9bf0a8e1b5c9e096fc90a980
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,15 +58,15 @@ E
 E     At index 1 diff: "This workspace is still being set up by the deployment's move into workspaces: it can be deleted once that move opens it to writes" != 'The workspace changed while the delete was being requested. Reload and try again'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"answer:444","message":"Conflict error: This workspace is still being set up by the deployment's move into workspaces: it can be deleted once that move opens it to writes","timestamp":"2026-12-09 12:00:01,555+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264661984192096'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='264661984192432'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264661984192768'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264661984193104'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:01,556+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264661984192096'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264661984192768'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264661984193104'>","cpu_ms":26.0,"wall_ms":1026.0,"cpu_pct_of_allocation":17.5,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796817601556,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264661984192096'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:486","message":"Conflict error: This workspace is still being set up by the deployment's move into workspaces: it can be deleted once that move opens it to writes","timestamp":"2026-12-11 12:00:01,547+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261900788888112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='261900788888448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261900788888784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261900788889120'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:01,547+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261900788888112'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261900788888784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261900788889120'>","cpu_ms":25.0,"wall_ms":1025.1,"cpu_pct_of_allocation":16.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796990401548,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261900788888112'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:api.py:444 Conflict error: This workspace is still being set up by the deployment's move into workspaces: it can be deleted once that move opens it to writes
+INFO     test-voc-api:api.py:486 Conflict error: This workspace is still being set up by the deployment's move into workspaces: it can be deleted once that move opens it to writes
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_listing_row_moved_meanwhile_is_a_change_meanwhile_not_a_migration
-============================== 1 failed in 1.70s ===============================
+============================== 1 failed in 1.68s ===============================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 1.68s ===============================
+============================== 1 passed in 1.66s ===============================
 ```
 
 ```
@@ -96,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 1.71s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ```
@@ -109,7 +109,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 1.80s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 A rename moves the listing row to a new sort key after the request read the name: the transaction's listing entry finds no row, META still active. That is a change meanwhile (a reload settles it), never LISTING_NOT_ACTIVE. Real path: the workspace delete's routes through the API's handler (shared/workspace_deletes.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

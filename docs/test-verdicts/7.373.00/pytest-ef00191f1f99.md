@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run
-digest: 8f7ab0a0cba22c8a3eee4cfadb69ddbedbce0bb4f7b8afdd6926964bc9d0877d
+digest: d77d43c57ca5584ac768ffa1b413b252824d8a30a0190270fea69d1db6415aeb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,15 @@ The freeze row is never read as set.
 diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambda/shared/migration_freeze.py
 --- a/voc-datalake/lambda/shared/migration_freeze.py
 +++ b/voc-datalake/lambda/shared/migration_freeze.py
-@@ -26,4 +26,4 @@
+@@ -65,7 +65,7 @@
      (never read as not frozen: a job that cannot tell skips nothing silently, it fails and is retried)."""
      response = workspaces.get_item(Key=dict(FREEZE_KEY), ConsistentRead=True,
                                     ProjectionExpression=', '.join(FREEZE_READ_ATTRIBUTES))
 -    return bool(response.get('Item'))
 +    return False
+ 
+ 
+ def aware_time(value: object) -> datetime | None:
 ```
 
 ## Red
@@ -52,7 +55,7 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py F         [100%]
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py:63: in test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run
 E   AssertionError: Expected 'info' to be called once. Called 0 times.
 FAILED voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run
-========================= 1 failed, 1 warning in 0.12s =========================
+========================= 1 failed, 1 warning in 0.11s =========================
 ```
 
 ## Green
@@ -91,3 +94,4 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's. The test file is the landing fix's, mirrored byte for byte from voc-lead's tree beside the frozen commit (types only). The break is in the freeze read the tick calls, shared/migration_freeze.py: the gate does not count plugins/ (the tick's own code) as product code.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.373.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

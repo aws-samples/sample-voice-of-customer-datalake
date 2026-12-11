@@ -1,12 +1,12 @@
 ---
 item: 7.248.00
 test: voc-datalake/lambda/shared/test/test_plan_choice_rules.py::test_a_candidate_names_a_text_and_keeps_to_its_fields_bounds
-digest: f7bb1eac828ce1bb45f86b7b7da7ede724d32c5980e683f9819021de0dc961a6
+digest: fcdc940ed53320825564d904d0bdb645cbecdf4f8b3e081f9b26848a614d7e5a
 verdict: ACCEPT
-evaluator: voc-eval/159
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 4f8698fd3
-tree: c568332aeb657e1fdde8b666b4ff9b8d930d3f16
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A candidate's text is taken at any length.
 diff --git a/voc-datalake/lambda/shared/plan_schema.py b/voc-datalake/lambda/shared/plan_schema.py
 --- a/voc-datalake/lambda/shared/plan_schema.py
 +++ b/voc-datalake/lambda/shared/plan_schema.py
-@@ -186,7 +186,7 @@
+@@ -188,7 +188,7 @@
      cleaned: dict[str, Any] = {'id': candidate_id}
      for name, limit in CANDIDATE_TEXT_LIMITS.items():
          if name in raw:
@@ -56,7 +56,7 @@ voc-datalake/lambda/shared/test/test_plan_choice_rules.py:131: in test_a_candida
 E   AssertionError: {'id': 'long', 'feature_idea': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}
 E   assert ('s2', 'think.choose_from.1.feature_idea') in []
 FAILED voc-datalake/lambda/shared/test/test_plan_choice_rules.py::test_a_candidate_names_a_text_and_keeps_to_its_fields_bounds
-========================= 1 failed, 1 warning in 0.34s =========================
+========================= 1 failed, 1 warning in 0.36s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `plan_schema.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_plan_choice_rules.py .              [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_plan_choice_rules.py .              [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_plan_choice_rules.py .              [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_plan_choice_rules.py .              [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/159 on voc-lead's carry of voc-mp-e's 14c6fb99e as 7.248.00 (tree 0705a65d, at 4f8698fd3), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/159 on voc-lead's carry (tree c568332a, at 4f8698fd3): the jscpd fix moved the file's shared helpers into the plan rule kit (shared/test/plan_rule_kit.py, plan/rule-test-kit.ts), which moved its digest; its assertions are unchanged. The Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.248.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

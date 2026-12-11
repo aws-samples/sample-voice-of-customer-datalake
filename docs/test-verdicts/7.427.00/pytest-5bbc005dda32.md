@@ -1,12 +1,12 @@
 ---
 item: 7.427.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_the_copies_are_defaults_rows_to_m1
-digest: c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d
+digest: 173c8854adebb13794c5ad827b6d22bbbb1cbe73bf17c42a96f052d010112eb7
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,15 +55,15 @@ ___________________ test_the_copies_are_defaults_rows_to_m1 ____________________
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py:189: in test_the_copies_are_defaults_rows_to_m1
     assert defaults_rows_to_m1(script, TABLE, _copies(deployment))
 E   AssertionError: assert False
-E    +  where False = defaults_rows_to_m1(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, 'voc-radar', {('WS#ws_01M9ARCS4HATCZCMQERBA4EQW0#RADARSCAN', 'LAST'): {'pk': 'WS#ws_01M9ARCS4HATCZCMQERBA4EQW0#RADARSCAN', 'sk': 'L...ERBA4EQW0#RADARSCAN#acme', 'migrated_from': {'pk': 'RADARSCAN#acme'}, 'migrated_at': '2026-12-07T12:00:00+00:00'}, ...})
-E    +    where {('WS#ws_01M9ARCS4HATCZCMQERBA4EQW0#RADARSCAN', 'LAST'): {'pk': 'WS#ws_01M9ARCS4HATCZCMQERBA4EQW0#RADARSCAN', 'sk': 'L...ERBA4EQW0#RADARSCAN#acme', 'migrated_from': {'pk': 'RADARSCAN#acme'}, 'migrated_at': '2026-12-07T12:00:00+00:00'}, ...} = _copies(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xffd91dc0e560>, meta=<function store_fo...workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={'voc-radar': dynamodb.Table(name='voc-radar')}))
+E    +  where False = defaults_rows_to_m1(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, 'voc-radar', {('WS#ws_01M9JFJY0YCEYSGCN6AQFVY8G0#RADARSCAN', 'LAST'): {'pk': 'WS#ws_01M9JFJY0YCEYSGCN6AQFVY8G0#RADARSCAN', 'sk': 'L...6AQFVY8G0#RADARSCAN#acme', 'migrated_from': {'pk': 'RADARSCAN#acme'}, 'migrated_at': '2026-12-07T12:00:00+00:00'}, ...})
+E    +    where {('WS#ws_01M9JFJY0YCEYSGCN6AQFVY8G0#RADARSCAN', 'LAST'): {'pk': 'WS#ws_01M9JFJY0YCEYSGCN6AQFVY8G0#RADARSCAN', 'sk': 'L...6AQFVY8G0#RADARSCAN#acme', 'migrated_from': {'pk': 'RADARSCAN#acme'}, 'migrated_at': '2026-12-07T12:00:00+00:00'}, ...} = _copies(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf6a1f4223ab0>, meta=<function store_fo...workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={'voc-radar': dynamodb.Table(name='voc-radar')}))
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,661+0000","service":"test-shared","workspace_id":"ws_01M9ARCS4HATCZCMQERBA4EQW0"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,546+0000","service":"test-shared","workspace_id":"ws_01M9JFJY0YCEYSGCN6AQFVY8G0"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_the_copies_are_defaults_rows_to_m1
-============================== 1 failed in 0.92s ===============================
+============================== 1 failed in 0.78s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -106,10 +106,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ## Reasons
 
 `test_the_copies_are_defaults_rows_to_m1`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

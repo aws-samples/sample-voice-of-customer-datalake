@@ -1,12 +1,12 @@
 ---
 item: 7.456.00
 test: voc-datalake/lambda/api/test/test_users_category_access_workspace.py::test_a_save_in_a_workspace_bumps_that_workspaces_config_version_only
-digest: 5ffba47c6df3841c51aea29f988c8e2ab38a06486e27603fdd781460032e8f7d
+digest: 02611d904c9fd26fc120f5942ef3bfd7d624fbfffdb8a093643bab3acd0b8b25
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,24 +48,29 @@ index b3f4a75f8..f44b48e1b 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____ test_a_save_in_a_workspace_bumps_that_workspaces_config_version_only _____
 voc-datalake/lambda/api/test/test_users_category_access_workspace.py:76: in test_a_save_in_a_workspace_bumps_that_workspaces_config_version_only
     assert 'Item' in world.get_item(Key=config_version_key(A))
-E   AssertionError: assert 'Item' in {'ResponseMetadata': {'RequestId': 'f70OodPeDUsZVmhc0XMf9nnRNTWmZ36lPQPFytxBQuYrTNYr0PAl', 'HTTPStatusCode': 200, 'HTT...e, 08 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}
-E    +  where {'ResponseMetadata': {'RequestId': 'f70OodPeDUsZVmhc0XMf9nnRNTWmZ36lPQPFytxBQuYrTNYr0PAl', 'HTTPStatusCode': 200, 'HTT...e, 08 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#meta', 'sk': 'config_version'})
+E   AssertionError: assert 'Item' in {'ResponseMetadata': {'RequestId': 'vF5hsOiTelwxEQrapkNNmPbh6LT5HQlf3gBtSwD2f9YQTta0lqmC', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}
+E    +  where {'ResponseMetadata': {'RequestId': 'vF5hsOiTelwxEQrapkNNmPbh6LT5HQlf3gBtSwD2f9YQTta0lqmC', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#meta', 'sk': 'config_version'})
 E    +    where get_item = dynamodb.Table(name='aggregates').get_item
-E    +    and   {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#meta', 'sk': 'config_version'} = <function config_version_key at 0xeeb3f40f52d0>(WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-
+E    +    and   {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#meta', 'sk': 'config_version'} = <function config_version_key at 0xfd57cc06e2a0>(WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,496+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278553466539712'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278553466540384'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278553466540720'>","cpu_ms":14.3,"wall_ms":14.3,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796990400497,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278553466539712'>","service":"test-voc-api","ColdStart":[1.0]}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_users_category_access_workspace.py::test_a_save_in_a_workspace_bumps_that_workspaces_config_version_only
-========================= 1 failed, 20 passed in 7.38s =========================
+============================== 1 failed in 0.64s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -90,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_users_category_access_workspace.py .   [100%]
 
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
@@ -109,3 +114,4 @@ voc-datalake/lambda/api/test/test_users_category_access_workspace.py .   [100%]
 ## Reasons
 
 Its cached reads hold the grant (docs/caching.md): a save in A invalidates A's, never the deployment's. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

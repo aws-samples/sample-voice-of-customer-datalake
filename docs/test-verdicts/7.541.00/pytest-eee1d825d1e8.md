@@ -1,12 +1,12 @@
 ---
 item: 7.541.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_registry_row_met_first_takes_its_links_copy_before_its_own[past-ttl]
-digest: ffb0b7635c754733b9e162d1579495e38f1f3a192162a697d7744db9a6241825
+digest: 64727cf287334258e3ac4eb5515e7f69e85302d02c298035353e5e4b3b72b00a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h
-sha: 90e5b3a68
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ a registry row's link copy taken first expires with no tombstone when its ttl ha
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4104,7 +4104,7 @@
+@@ -4107,7 +4107,7 @@
              or there.get('project_id') != copy.get('project_id')):
          raise copier.FamilyDiffers(DOCSHARES)  # a row at the link's key that is not the migration's copy of it
      held()
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py:157: in test_a_registry_row_met_first_takes_its_links_copy_before_its_own
 E   AssertionError: assert 1 == 2
-E    +  where 1 = len([{'pk': 'WS#ws_01M9FX6762XDMGE7296QFJFYVK', 'sk': 'MIGRATION#tombstone#docshares#3f5f496119b9efa94a09d51809e93d1703da3760231cb1ef1609ef7f5e7df4c4', 'family': 'docshares', 'holder': 'migration-m3-dsh123', ...}])
-E    +    where [{'pk': 'WS#ws_01M9FX6762XDMGE7296QFJFYVK', 'sk': 'MIGRATION#tombstone#docshares#3f5f496119b9efa94a09d51809e93d1703da3760231cb1ef1609ef7f5e7df4c4', 'family': 'docshares', 'holder': 'migration-m3-dsh123', ...}] = tombstones(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe0c3c18fbb60>, meta=<function store_fo...S3 object at 0xe0c3c206f230>, cmk='61a50
+E    +  where 1 = len([{'pk': 'WS#ws_01M9JFJY8NRAAWE9DHBM39HC2P', 'sk': 'MIGRATION#tombstone#docshares#95bb7e3dca275e5a63e5a0ec7aec467da56c4ffef81716731def1af2cfdf5f7c', 'family': 'docshares', 'holder': 'migration-m3-dsh123', ...}])
+E    +    where [{'pk': 'WS#ws_01M9JFJY8NRAAWE9DHBM39HC2P', 'sk': 'MIGRATION#tombstone#docshares#95bb7e3dca275e5a63e5a0ec7aec467da56c4ffef81716731def1af2cfdf5f7c', 'family': 'docshares', 'holder': 'migration-m3-dsh123', ...}] = tombstones(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfb69b97ecd50>, meta=<function store_fo...S3 object at 0xfb69ba1434d0>, cmk='98d87
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py::test_a_registry_row_met_first_takes_its_links_copy_before_its_own[past-ttl]
-========================= 1 failed, 1 warning in 1.14s =========================
+========================= 1 failed, 1 warning in 1.23s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+========================= 1 passed, 1 warning in 1.20s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+========================= 1 passed, 1 warning in 1.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+========================= 1 passed, 1 warning in 1.13s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_docshares.py .   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 41 as 7.541.00 (at e95dcaafd, tree 4034907d), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 42 (at 90e5b3a68) as 7.541.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.541.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.541.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

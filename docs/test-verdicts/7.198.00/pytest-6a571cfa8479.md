@@ -1,12 +1,12 @@
 ---
 item: 7.198.00
 test: voc-datalake/lambda/api/test/test_ballots_project_access.py::test_an_admin_still_reads_and_closes_a_deleted_projects_vote
-digest: 0ff340268a9817529aa2832ddd3263f61527cdf546d481728f8bb77ab6337c98
+digest: 8d7e05b3771581de14fcb0e378e668d59a3ceb19a77756629ec52ebdb80efa01
 verdict: ACCEPT
-evaluator: voc-eval/101
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 7c537f179
-tree: 35dc5853f12e837a980be82eac8f4b5942b93c6e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,57 +30,45 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-Closing a deleted project's vote loses its clean-up pass (`for_cleanup=False`).
+Closing a deleted project's vote loses its clean-up pass (`for_cleanup=False`). (Refitted at train 47's (A), 688a5a0a4: The call now passes scope= instead of workspace=; for_cleanup=True becomes False as before (reflowed so the statement's first line changes).)
 
 ```diff
-diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/api/ballots_handler.py
 --- a/voc-datalake/lambda/api/ballots_handler.py
 +++ b/voc-datalake/lambda/api/ballots_handler.py
-@@ -593,7 +593,7 @@
-     require_deployment(workspace, BALLOT_ROWS_STORE)
-     # Both callers (a vote's status read and its close) are the delete's clean-up: an admin keeps the pass (7.198.00).
-     _require_project_level(_session_project_id(item, workspace=workspace), level, 'Voting session not found',
--                           workspace=workspace, for_cleanup=True)
-+                           workspace=workspace, for_cleanup=False)
- 
- 
- def _project_gone(project_id: Any, *, workspace: 'WorkspaceScope | None') -> bool:
+@@ -607,2 +607,2 @@
+-    _require_project_level(_session_project_id(item, workspace=scope.workspace), level, 'Voting session not found',
+-                           scope=scope, for_cleanup=True)
++    _require_project_level(_session_project_id(item, workspace=scope.workspace), level, 'Voting session not found', scope=scope,
++                           for_cleanup=False)
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_project_access.py F            [100%]
-voc-datalake/lambda/api/test/test_ballots_project_access.py:334: in test_an_admin_still_reads_and_closes_a_deleted_projects_vote
+_________ test_an_admin_still_reads_and_closes_a_deleted_projects_vote _________
+<scratch>/voc-datalake/lambda/api/test/test_ballots_project_access.py:334: in test_an_admin_still_reads_and_closes_a_deleted_projects_vote
+    assert _facilitator(tables, 'GET', path, ADMIN)[0] == 200
 E   assert 404 == 200
-FAILED voc-datalake/lambda/api/test/test_ballots_project_access.py::test_an_admin_still_reads_and_closes_a_deleted_projects_vote
-========================= 1 failed, 1 warning in 0.64s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_ballots_project_access.py::test_an_admin_still_reads_and_closes_a_deleted_projects_vote
+============================== 1 failed in 0.70s ===============================
 ```
 
 ## Green
 
-After `ballots_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_project_access.py .            [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_project_access.py .            [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_ballots_project_access.py::test_an_admin_still_reads_and_closes_a_deleted_projects_vote
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_project_access.py .            [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+============================== 1 passed in 0.67s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.69s ===============================
+```
 
 ## Reasons
 
@@ -90,4 +78,5 @@ voc-datalake/lambda/api/test/test_ballots_project_access.py .            [100%]
 - **Fails on the break.** With the clean-up pass gone, the close is refused (line 334).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.198.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

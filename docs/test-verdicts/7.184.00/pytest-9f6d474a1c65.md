@@ -1,12 +1,12 @@
 ---
 item: 7.184.00
 test: voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_second_confirm_is_refused_and_writes_no_second_file
-digest: 686fa72787c647505c139cc9c34579ca4712d17dc4646abfb48d07b50a6e8e2a
+digest: 7f554408badaf999d405cb6ecf72588e471754269f4702f48a55b69a8acd29a3
 verdict: ACCEPT
-evaluator: voc-eval/232
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: dcf96b117
-tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -49,40 +49,33 @@ diff --git a/voc-datalake/lambda/api/manual_import_handler.py b/voc-datalake/lam
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_paste_confirm_once.py F                [100%]
-voc-datalake/lambda/api/test/test_paste_confirm_once.py:41: in test_a_second_confirm_is_refused_and_writes_no_second_file
+__________ test_a_second_confirm_is_refused_and_writes_no_second_file __________
+<scratch>/voc-datalake/lambda/api/test/test_paste_confirm_once.py:41: in test_a_second_confirm_is_refused_and_writes_no_second_file
+    assert (status, body.get('code'), body.get('imported', {}).get('count')) == (409, 'paste_imported', 1)
 E   AssertionError: assert (200, None, None) == (409, 'paste_imported', 1)
 E     
 E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_second_confirm_is_refused_and_writes_no_second_file
-========================= 1 failed, 1 warning in 0.77s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_second_confirm_is_refused_and_writes_no_second_file
+============================== 1 failed in 1.10s ===============================
 ```
 
 ## Green
 
-After `manual_import_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_second_confirm_is_refused_and_writes_no_second_file
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+============================== 1 passed in 1.06s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.02s ===============================
+```
 
 ## Reasons
 
@@ -92,6 +85,7 @@ voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
 - **Fails on the break.** With no claim, the second confirm imports again (line 40).
 - **Stable.** Green 3/3 after the restore; no sleep (the claim times are set relative to now).
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/65 after the first round's REJECT (its .reject-1.md: red only by a KeyError while the assertion was built): the test now reads the answer with `body.get`, and the same break is red at the comparison itself (Red above), then green 3/3, in a scratch tree equal to the author's.
 - **Recorded** by voc-eval/92 at voc-lead's carry of 7.167.00 as 7.185.00 (tree 4cc0667c, at 7cc46c459; the test's `.get('code')` edit came with it): the same break, red at the test's comparison; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/232 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at dcf96b117): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.184.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.511.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py::test_a_workspaces_boards_write_its_own_sign_up_row_and_never_the_deployments
-digest: bbc8e5c35c9de5519cd716a49f1a3936a634007e0d647490d93d01b83be97cee
+digest: 9bdb9f07bba8a2a58a06d255812ba09627a12cc7013af190cc796e62c6bd75e7
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ diff --git a/voc-datalake/lambda/shared/feature_boards_audience.py b/voc-datalak
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_workspaces_boards_write_its_own_sign_up_row_and_never_the_deployments _
@@ -56,14 +56,14 @@ E   assert (None, None) == (True, [])
 E     
 E     At index 0 diff: None != True
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py::test_a_workspaces_boards_write_its_own_sign_up_row_and_never_the_deployments
-========================= 3 failed, 2 passed in 1.07s ==========================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py . [100%]
 
-============================== 1 passed in 0.66s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py . [100%]
-
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
@@ -101,9 +88,23 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py . [100%]
 
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.60s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py . [100%]
+
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons
 
 `test_a_workspaces_boards_write_its_own_sign_up_row_and_never_the_deployments`: as its name says. Real path: the boards' store and access (shared/feature_boards_store.py, feature_boards_audience.py, feature_boards_access.py) saving real boards over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_names_categories_by_its_own_labels[brief]
-digest: 97cc680d1dfdc4a4d75a09e974a9e07dbfce48f6dcc83991843f1c759d85741f
+digest: 9e56d17d22251bce973ab5cc70d88dd29db59bd2e555cc400b6b98c14fe29d6e
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ The brief's (and the research questions') prompt labels read from the deployment
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -373,7 +373,7 @@
+@@ -391,7 +391,7 @@
      """A single-call assist's sampled feedback as prompt text, its statistics, the product context and how many
      reviews were sampled, all read in ``workspace`` (the document brief's and the research questions'; 3h-S8)."""
      feedback_items = get_scoped_feedback_context(filters, limit, category_scope, workspace=workspace)
@@ -61,40 +61,33 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_assists_workspace.py F                 [100%]
-voc-datalake/lambda/api/test/test_assists_workspace.py:190: in test_a_workspaces_assist_names_categories_by_its_own_labels
+______ test_a_workspaces_assist_names_categories_by_its_own_labels[brief] ______
+<scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py:190: in test_a_workspaces_assist_names_categories_by_its_own_labels
+    assert [label for label in ('Alderbrook', 'Bramblewood', 'Deployment') if f'{label} Deliveries' in prompt] == \
 E   AssertionError: assert ['Deployment'] == ['Alderbrook']
 E     
 E     At index 0 diff: 'Deployment' != 'Alderbrook'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_names_categories_by_its_own_labels[brief]
-========================= 1 failed, 1 warning in 0.94s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_names_categories_by_its_own_labels[brief]
+============================== 1 failed in 1.19s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_names_categories_by_its_own_labels[brief]
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+============================== 1 passed in 1.25s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.17s ===============================
+```
 
 ## Reasons
 
@@ -106,5 +99,6 @@ voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
 - **not_tautology**: the labels are the test's literals, distinct per scope.
 - **stable_3x**: three green runs, with no sleep.
 - **runs_in_gate**: a parametrized module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.195.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

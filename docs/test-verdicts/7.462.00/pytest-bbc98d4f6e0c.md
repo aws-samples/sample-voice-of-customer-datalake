@@ -1,12 +1,12 @@
 ---
 item: 7.462.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentAlreadyOff::test_it_is_left_ownerless_and_not_counted
-digest: 1b1b31ca03f27830798233fc623768d4dc9d45fd792b786084db13f979c82532
+digest: c4568049af631cb26bc48089c1fe15e9beb5e271fa700faefa9ab8e285959a96
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E   AssertionError: assert 'agents_turned_off' not in {'pk': 'JOB#erasure', 'sk'
 E    +  where {'pk': 'JOB#erasure', 'sk': 'er_00000000c0de', 'job_id': 'er_00000000c0de', 'status': 'completed', ...} = _job({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...})
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentAlreadyOff::test_it_is_left_ownerless_and_not_counted
-============================== 1 failed in 0.53s ===============================
+============================== 1 failed in 0.60s ===============================
 ```
 
 ## Green
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
 
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ## Reasons
@@ -109,3 +109,4 @@ voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
 `test_it_is_left_ownerless_and_not_counted`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

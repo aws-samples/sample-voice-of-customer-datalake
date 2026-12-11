@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_a_malformed_workspace_id_or_prefix_is_refused_before_any_call
-digest: a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1
+digest: b3564680ac999414aef22b908a41cbec7fce82df292aa3ccff591b7a844331d8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -35,46 +35,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The save builds the key's name by hand, so a malformed id or prefix is never refused. In the scratch tree:
+The save builds the key's name by hand, so a malformed id or prefix is never refused.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/workspace_credentials.py b/voc-datalake/lambda/shared/workspace_credentials.py
 --- a/voc-datalake/lambda/shared/workspace_credentials.py
 +++ b/voc-datalake/lambda/shared/workspace_credentials.py
-@@ -181,2 +181,2 @@
+@@ -179,7 +179,7 @@
+     """Store (or replace) workspace ``ws``'s Radar Exa key (already checked by shared/radar_exa_key.py
+     ``validate_exa_key``): a SecureString under ``key_id`` (the deployment's customer-managed key), standard tier,
+     overwritten whole. The name is built first, so a bad prefix or id is a ``ValueError`` before any call."""
 -    name = radar_exa_parameter_name(prefix, ws)
--    client.put_parameter(Name=name, Value=json.dumps({_EXA_FIELD: key}), Type='SecureString', KeyId=key_id,
 +    name = f'{prefix}/{ws}/credentials/_radar_exa'
-+    client.put_parameter(Name=name, Value=json.dumps({_EXA_FIELD: key}), Type='SecureString', KeyId=key_id,
+     client.put_parameter(Name=name, Value=json.dumps({_EXA_FIELD: key}), Type='SecureString', KeyId=key_id,
+                          Overwrite=True, Tier='Standard')
+ 
 ```
 
 ## Red
 
 ```
-______ test_a_malformed_workspace_id_or_prefix_is_refused_before_any_call ______
-<scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py:166: in test_a_malformed_workspace_id_or_prefix_is_refused_before_any_call
-    with pytest.raises(ValueError, match=r'not a workspace id|no parameter prefix'):
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py F        [100%]
+voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py:166: in test_a_malformed_workspace_id_or_prefix_is_refused_before_any_call
 E   Failed: DID NOT RAISE ValueError
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_a_malformed_workspace_id_or_prefix_is_refused_before_any_call
-============================== 1 failed in 0.62s ===============================
+FAILED voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_a_malformed_workspace_id_or_prefix_is_refused_before_any_call
+========================= 1 failed, 1 warning in 0.37s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `workspace_credentials.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_a_malformed_workspace_id_or_prefix_is_refused_before_any_call
-============================== 1 passed in 0.41s ===============================
-```
-
-```
-============================== 1 passed in 0.57s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py .        [100%]
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
-============================== 1 passed in 0.38s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py .        [100%]
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py .        [100%]
+========================= 1 passed, 1 warning in 0.33s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -84,3 +95,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.488.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

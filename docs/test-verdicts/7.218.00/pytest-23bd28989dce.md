@@ -1,12 +1,12 @@
 ---
 item: 7.218.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither
-digest: 579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d
+digest: 392f85763948e630a57d8e119bde47025cf9774963c77cee47df7a0afa9bfe35
 verdict: ACCEPT
-evaluator: voc-eval/124
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: ff5ea2493
-tree: 6bd1e186b1fbabd53ff9d271f3e139866c748eea
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,14 +30,12 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The approver's section not rendered.
+The approver's section not rendered. (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -578,7 +578,7 @@
-         lines += _contradictions([f for f in contradicted if not f.edit.author and f.since == since], numbers)
+@@ -699,6 +699,6 @@
      said_again = [f for f in pack.reworded if f.claim.kind == kind] if review else []
      if said_again:
 -        lines += ['', REWORDED, '', REWORDED_HELP, '', *_rewordings(said_again, numbers)]
@@ -50,38 +48,31 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py:223: in test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither
+_ test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither _
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py:223: in test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither
+    assert len(section) == 2
 E   AssertionError: assert 1 == 2
 E    +  where 1 = len(['# Conventions: `calculator`\n\n- **percent\\_of semantics**: percent\\_of(pct, value) returns value \\* pct / 100, s...200) == 30; the docstring gives this example.[^1][^2]\n\n[^1]: `calculator/ops.py:24`\n[^2]: `calculator/ops.py:25`\n'])
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither
-========================= 1 failed, 1 warning in 0.28s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py . [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+============================== 1 passed in 0.51s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.60s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +83,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py . [100%
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/124 on the carry of voc-mp-b's af408b09a as 7.218.00 (tree 6bd1e186, at ff5ea2493), the first record of this test on this tree: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.218.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

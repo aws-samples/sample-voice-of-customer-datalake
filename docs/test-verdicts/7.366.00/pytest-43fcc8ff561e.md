@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled
-digest: 6dc9c534f42ef6024bc04ebc06df62e0da57cfca17f1049f967e357ba8ac6114
+digest: 4b1ce05c48fca399f977721872336de2d492b18f1c5283ed547a109afd74fdb4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,23 +46,21 @@ not edited.
 
 ## Break
 
-Two walls taken down together: the shared secret's namespaces are read for a plugin the ceiling does not name (`synthetic_reviews`), and kept without the filter to the ceiling's workspace plugins.
+The plugins step keeps the shared secret's settings of every plugin of the checkout but the deployment-only ones, not only the ceiling's workspace plugins, so a plugin the ceiling does not name gets its credentials copied into default.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -741,8 +741,8 @@
-     # Each key given to its plugin over the whole ceiling, the deployment-only plugins and every plugin of the
-     # checkout, then only the workspace plugins kept: ``s3_import_<key>`` is never read as an ``s3`` plugin's
+@@ -1136,7 +1136,7 @@
      # ``import_<key>``, nor a plugin's that left the ceiling as a shorter id's.
--    every = plugin_namespaces(store.shared_secret(), [*ceiling, *DEPLOYMENT_ONLY_PLUGINS, *store.known_plugins()])
+     secret = store.shared_secret()
+     every = plugin_namespaces(secret, [*ceiling, *DEPLOYMENT_ONLY_PLUGINS, *store.known_plugins()])
 -    settings = {plugin: values for plugin, values in every.items() if plugin in on}
-+    secret = store.shared_secret()
-+    settings = plugin_namespaces(secret, [*ceiling, 'synthetic_reviews'])
-     refused = sorted(plugin for plugin, values in settings.items() if _refused_settings(plugin, values))
-     if refused:  # before anything is written, the dry run too
-         return report(m1.REFUSED, reason=PLUGIN_SETTINGS_REFUSED, family=refused[0], workspace_id=found)
++    settings = {plugin: values for plugin, values in every.items() if plugin not in DEPLOYMENT_ONLY_PLUGINS}  # voc-eval break
+     # every name the secret holds a value under: a recorded plugin with one is never cleared (out of the ceiling or of
+     # the checkout, its source turned off, not its credentials cleared); a shorter id's prefix stops too, never deletes
+     secret_names = frozenset(str(name) for name, value in secret.items() if value not in ('', None))
 ```
 
 ## Red
@@ -76,12 +74,18 @@ E
 E     At index 0 diff: {'seed': 'example-seed'} != None
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugin_outside_the_ceiling_is_never_copied_nor_enabled
-========================= 1 failed, 1 warning in 1.33s =========================
+========================= 1 failed, 1 warning in 1.24s =========================
 ```
 
 ## Green
 
 After `migrate_copy.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
+========================= 1 passed, 1 warning in 1.24s =========================
+```
 
 ```
 collected 1 item
@@ -92,13 +96,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.23s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.19s =========================
+========================= 1 passed, 1 warning in 1.31s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -115,3 +113,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.366.00, as (A): train 47's carry of this entry was reverted with its support-change record, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times). The Break is that rule broken at its current place; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

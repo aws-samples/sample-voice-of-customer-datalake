@@ -1,12 +1,12 @@
 ---
 item: 7.495.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_listed_token_naming_no_row_of_the_workspace_counts_once_as_not_released
-digest: bd054903f82cd07ff328d85050727563fa97665cb5c527deb836c555924c0c0b
+digest: eac1fcf60d44a77d9e99daebd128725723712799a86bc450143edab090ba3f0e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -65,7 +65,7 @@ index adc47cecb..4e81e3bfa 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_listed_token_naming_no_row_of_the_workspace_counts_once_as_not_released _
@@ -75,14 +75,22 @@ E   assert (4, 6) == (4, 1)
 E     
 E     At index 1 diff: 6 != 1
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"WARNING","location":"<module>:331","message":"IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time","timestamp":"2026-12-11 12:00:00,278+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log setup ------------------------------
+WARNING  test-voc:handler.py:331 IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time
+----------------------------- Captured stdout call -----------------------------
+{"level":"WARNING","location":"_release_tokens:1694","message":"Workspace delete skipped an index row not shaped like a token","timestamp":"2026-12-11 12:00:01,098+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+WARNING  test-voc:sweeps.py:1694 Workspace delete skipped an index row not shaped like a token
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_listed_token_naming_no_row_of_the_workspace_counts_once_as_not_released
-========================= 2 failed, 2 passed in 3.52s ==========================
+============================== 1 failed in 1.20s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -94,20 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
 
-============================== 1 passed in 1.27s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-
-============================== 1 passed in 1.26s ===============================
+============================== 1 passed in 1.17s ===============================
 ```
 
 ```
@@ -120,9 +115,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
 
-============================== 1 passed in 1.30s ===============================
+============================== 1 passed in 1.15s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
+
+============================== 1 passed in 1.15s ===============================
 ```
 
 ## Reasons
 
 An index row whose token is gone already (or was never the workspace's) releases nothing: counted once. Real path: the workspace delete's token sweep (jobs/workspace_delete/sweeps.py) and M2's participant-asks copy step (scripts/workspaces/migrate_copy.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Judged as plumbing: each test red on an isolating break of the rule it holds; written here, at the frozen sha.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

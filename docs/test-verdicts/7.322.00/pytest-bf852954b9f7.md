@@ -1,12 +1,12 @@
 ---
 item: 7.322.00
 test: voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py::TestAWorkspacesGithubSvgLogo::test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment
-digest: e8b33f9a00388462c6e700b5e3fa879dc1bc08a6852e53fc731c2252d9223fcb
+digest: 630c97a6c12e56edb43a24019b2ac6b41bf57839060d9f2b9466956092371c89
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -78,14 +78,14 @@ E     - ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref
 E     ? ---------------------------------
 E     + company-context/design/logo_preview_ref_0123456789ab.png
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"_render_once:339","message":"SVG logo rendered","timestamp":"2026-12-05 12:00:00,399+0000","service":"test-voc","bytes":274,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"run_logo_render:153","message":"Logo render finished","timestamp":"2026-12-05 12:00:00,406+0000","service":"test-voc","status":"rendered","ref_id":"ref_0123456789ab","written":true,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"_render_once:339","message":"SVG logo rendered","timestamp":"2026-12-11 12:00:00,427+0000","service":"test-voc","bytes":274,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"run_logo_render:153","message":"Logo render finished","timestamp":"2026-12-11 12:00:00,435+0000","service":"test-voc","status":"rendered","ref_id":"ref_0123456789ab","written":true,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:logo_render.py:339 SVG logo rendered
 INFO     test-voc:logo_job.py:153 Logo render finished
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py::TestAWorkspacesGithubSvgLogo::test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py .  [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -115,7 +115,7 @@ collected 1 item
 
 voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py .  [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -128,7 +128,7 @@ collected 1 item
 
 voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py .  [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -140,3 +140,4 @@ voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py .  [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto and fakes, in process).
 - **runs_in_gate**: a `test_` method of a `Test` class in `lambda/design_capture/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

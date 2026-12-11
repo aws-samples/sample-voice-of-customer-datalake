@@ -1,12 +1,12 @@
 ---
 item: 7.404.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_scheduled_run.py::test_a_scheduled_run_that_cannot_record_itself_is_skipped
-digest: 847e4de0dde98bba1b8225c9ab259ab90ffa8e1efc4c3adb8c25b5ca730455f0
+digest: 6ab004fc724a830b2ec2ec62d57ad87f9f3c20642ea998c13baeb37c390e96be
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A run whose row could not be written is taken as recorded and runs unseen.
 diff --git a/voc-datalake/plugins/_shared/base_ingestor.py b/voc-datalake/plugins/_shared/base_ingestor.py
 --- a/voc-datalake/plugins/_shared/base_ingestor.py
 +++ b/voc-datalake/plugins/_shared/base_ingestor.py
-@@ -709,7 +709,7 @@
+@@ -712,7 +712,7 @@
                  ConditionExpression='attribute_not_exists(pk)')
          except (BotoCoreError, ClientError, TypeError) as e:
              logger.warning(f"Scheduled run not recorded: {e}", exc_info=True)
@@ -71,13 +71,13 @@ After `base_ingestor.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_scheduled_run.py .  [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_scheduled_run.py .  [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
 
 ```
@@ -97,3 +97,4 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_scheduled_run.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.404.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.404.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

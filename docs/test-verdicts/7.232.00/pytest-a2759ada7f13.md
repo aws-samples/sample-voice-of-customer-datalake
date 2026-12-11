@@ -1,12 +1,12 @@
 ---
 item: 7.232.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py::test_a_run_drafted_already_logs_its_dropped_notes_no_second_time
-digest: 96bb74831566e1af7ff535ac454fe607e76c9e5301dffa3c464f0352bcacaeb0
+digest: 307ac074343251f2b38216ca9236788b1371ddac2e37c6bece1ef0d25361bd12
 verdict: ACCEPT
-evaluator: voc-eval/140
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: fb6f7383e
-tree: 84a13f6a357c2f0f4f1d6b04243c6926386a8f4a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A run drafted already says its dropped notes again.
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -387,7 +387,8 @@
+@@ -393,7 +393,8 @@
                         extra={'run_id': run_id, 'packages': unreadable[:20]})
      if not _claimed(store, connection, run_id, list(to_draft), unreadable, said):
          logger.info('engineering pack: the run drafted its packs already', extra={'run_id': run_id})
@@ -51,40 +51,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-dat
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py:52: in test_a_run_drafted_already_logs_its_dropped_notes_no_second_time
+_______ test_a_run_drafted_already_logs_its_dropped_notes_no_second_time _______
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py:52: in test_a_run_drafted_already_logs_its_dropped_notes_no_second_time
+    assert _said(caplog, 'engineering pack: a note was dropped') == ['docs']
 E   AssertionError: assert ['docs', 'docs'] == ['docs']
 E     
 E     Left contains one more item: 'docs'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py::test_a_run_drafted_already_logs_its_dropped_notes_no_second_time
-========================= 1 failed, 1 warning in 0.41s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py::test_a_run_drafted_already_logs_its_dropped_notes_no_second_time
+============================== 1 failed in 0.38s ===============================
 ```
 
 ## Green
 
-After `understand_end.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py . [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py::test_a_run_drafted_already_logs_its_dropped_notes_no_second_time
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py . [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+============================== 1 passed in 0.34s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.34s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_drop_log_once.py .
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/140 on voc-lead's carry of voc-mp-b's 14a4a3d00 as 7.232.00 (tree 84a13f6a, at fb6f7383e), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.232.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

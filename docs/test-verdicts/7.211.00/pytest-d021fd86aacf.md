@@ -1,12 +1,12 @@
 ---
 item: 7.211.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_refresh_saying_the_same_claim_flags_nothing_and_keeps_one_claim
-digest: 48e50b3cdc421ad2fe93664139d175f13cc23c5a1447e545d044a2b988feea76
+digest: 8e669aa738abf4ce7e2f8639bb197805ece6991bc8ba3107993dca7c47f98d3e
 verdict: ACCEPT
-evaluator: voc-eval/116
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: f4f68aac1
-tree: b9be0b355052d2658cb309eafe1f8b829ea633bd
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A subject counts as contested even when the refresh only repeats what it said th
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -196,11 +196,11 @@
+@@ -414,11 +414,11 @@
      (``check``, asked only for these). A claim the refresh says again is merged as before."""
      # (contested: a subject the refresh says something new on, not only what the previous document said there)
      before = _pairs(previous.documents.get(kind, ()))
@@ -55,40 +55,34 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py:76: in test_the_refresh_saying_the_same_claim_flags_nothing_and_keeps_one_claim
-E   AssertionError: assert (Note(kind='c..., author=''),) == (Note(kind='c..., author=''),)
+___ test_the_refresh_saying_the_same_claim_flags_nothing_and_keeps_one_claim ___
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py:76: in test_the_refresh_saying_the_same_claim_flags_nothing_and_keeps_one_claim
+    assert refreshed.documents[KIND] == (again,)   # (said again: the refresh's claim, with its citations, as before)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert (Note(kind='c..., refused=0),) == (Note(kind='c..., refused=0),)
 E     
-E     At index 0 diff: Note(kind='convention', package='packages/web', claim='Only divide() validates its input.', citations=('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1', 'packages/web/src/app.ts:12'), subject='input validation', author='') != Note(kind='convention', package='packages/web', claim='Only divide() validates its input.', citations=('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1',), subject=
+E     At index 0 diff: Note(kind='convention', package='packages/web', claim='Only divide() validates its input.', citations=('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1', 'packages/web/src/app.ts:12'), subject='input validation', author='', refused=0) != Note(kind='convention', package='packages/web', claim='Only divide() validates its input.', citations=('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1',), subject='input validation', author='', refused=0)
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_refresh_saying_the_same_claim_flags_nothing_and_keeps_one_claim
-========================= 1 failed, 1 warning in 0.28s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_refresh_saying_the_same_claim_flags_nothing_and_keeps_one_claim
+============================== 1 failed in 0.38s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.25s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.25s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_refresh_saying_the_same_claim_flags_nothing_and_keeps_one_claim
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.25s =========================
+============================== 1 passed in 0.34s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.35s ===============================
+```
 
 ## Reasons
 
@@ -100,3 +94,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [1
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/112 on the carry of 7.176.00 as 7.211.00 (tree 696eed69, at 01dde8fe1), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/116 on the carry of voc-mp-b's 4b2f8e1ae as 7.213.02 (tree b9be0b35, at f4f68aac1): three tests added to this file moved its digest, this test's body unchanged; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.211.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

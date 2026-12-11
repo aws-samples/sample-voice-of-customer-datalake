@@ -1,12 +1,12 @@
 ---
 item: 7.463.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest
-digest: 4187b54dbe35dbe74e03767fc3e2ce85196bd41a5508047271101dc0cde06359
+digest: fd96f7f384a71655c68b2747267395e6aeed66c882b4606f7d8e6ea72bf55a0c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,50 +40,62 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The guard is asked before the first page only. In the scratch tree:
+The guard is asked before the first page only.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/scripts/workspaces/migration_routes.py
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -650,2 +650,3 @@
--    for _page in range(max_pages):
+@@ -675,7 +675,8 @@
+     """Default's saved link rows page by page; RouteStopped past ``max_pages`` (what it did not reach is kept)."""
+     cursor: Cursor = None
+     for _page in range(max_pages):
 -        guard()
-+    for _page in range(max_pages):
 +        if not _page:
 +            guard()
+         rows, cursor = store.query_control(f'WS#{ws}', SAVED_LINK_SK_PREFIX, ('pk', 'sk'), cursor)
+         for row in rows:
+             counts['read'] += 1
 ```
 
 ## Red
 
 ```
-__________ test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest __________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py:113: in test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest
-    assert (report.get('status'), report.get('reason'), report.get('dropped')) == ('stopped', 'lock_lost', 1), report
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py F    [100%]
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py:113: in test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest
 E   AssertionError: {'route': 'drop-saved-links', 'status': 'ready', 'outcome': 'dropped', 'read': 3, ...}
 E   assert ('ready', None, 3) == ('stopped', 'lock_lost', 1)
 E     
 E     At index 0 diff: 'ready' != 'stopped'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest
-============================== 1 failed in 0.65s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py::test_a_lock_lost_between_pages_stops_it_and_keeps_the_rest
-============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================== 1 passed in 0.87s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_drop_links.py .    [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_drop_link
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.463.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

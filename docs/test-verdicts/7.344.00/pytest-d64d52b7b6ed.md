@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_held_lock_is_tried_again_until_it_is_freed
-digest: 25c0c2df91646a06095777c8096cab4753d57ed0c99456757d979f032d5fcca6
+digest: 0666291660227c9a77c62c05fddc031571e3763cf4c16172d252fa52280b77ae
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,19 +30,20 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-In `migration_hold.py` line 69, one condition changed: `sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = True,` becomes `sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = False,`.
+(Refitted to the code as it is now, the same rule: take's mark defaults to False.) In `migration_hold.py` line 69, one condition changed: `sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = True,` becomes `sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = False,`.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/migration_hold.py b/voc-datalake/lambda/jobs/retention/migration_hold.py
+index 69873cc03..1b0283fa8 100644
 --- a/voc-datalake/lambda/jobs/retention/migration_hold.py
 +++ b/voc-datalake/lambda/jobs/retention/migration_hold.py
-@@ -66,7 +66,7 @@
+@@ -98,7 +98,7 @@ def _take_once(table: Any, run: dict[str, Any], now: datetime, *, mark: bool, wo
  
  
  def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
 -         sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = True,
 +         sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = False,
-          now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str:
+          now: Callable[[], datetime] = lambda: datetime.now(UTC), workspaces: Any = None) -> str:
      """Take the lock for the run, waiting while another holder has it: ``HELD`` taken at once (or for a run that does
      not hold it), ``HELD_AFTER_WAIT`` taken after a wait with time left (the caller checks its job again first),
 ```
@@ -62,7 +63,7 @@ E     At index 0 diff: ('erasure-r1', False) != ('erasure-r1', True)
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_held_lock_is_tried_again_until_it_is_freed
-============================== 1 failed in 0.14s ===============================
+============================== 1 failed in 0.13s ===============================
 ```
 
 ## Green
@@ -79,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 
-============================== 1 passed in 0.10s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ```
@@ -92,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 
-============================== 1 passed in 0.10s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ```
@@ -105,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 
-============================== 1 passed in 0.10s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ## Reasons
@@ -119,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4): not carried by m3-2-freeze, and its Break's context had moved; the test unchanged, its Break refitted by hand to the same changed line. The Break above is the recorded one, replayed; the Red and Green above are this run's.

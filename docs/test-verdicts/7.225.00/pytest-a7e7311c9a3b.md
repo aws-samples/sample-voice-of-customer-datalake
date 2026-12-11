@@ -1,12 +1,12 @@
 ---
 item: 7.225.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_camelcase_name_is_checked_only_in_backticks[prose]
-digest: 1cf68e21094b98f8e91c62099d87ef757c4fc1b37b6f52144a73f03d2e131467
+digest: 131b2d3185b78519b95759a42c83155a6f7c3a350884659b57f75badde9cd5c6
 verdict: ACCEPT
-evaluator: voc-eval/137
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: ec52a0d28
-tree: a50d2e580f3adedff730b3b62f8fd29f3159a37a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A CamelCase name in prose is checked too, not only in backticks.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -194,7 +194,7 @@
+@@ -250,7 +250,7 @@
      """The code identifiers ``claim`` names, each once, in order (their bare names: `divide()` is `divide`)."""
      in_code = {token for span in _CODE_SPAN.findall(claim) for token in _IDENTIFIER.findall(span)}
      found = (token for token in _IDENTIFIER.findall(claim)
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:170: in test_a_camelcase_name_is_checked_only_in_backticks
+__________ test_a_camelcase_name_is_checked_only_in_backticks[prose] ___________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:170: in test_a_camelcase_name_is_checked_only_in_backticks
+    assert _write(w, _note(claim, 'calculator/settings.py:2')).error is refused
 E   AssertionError: assert True is False
 E    +  where True = ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...add a citation of the definition line of the body it is in)', error=True, finished=None, checkpoint=None, paused=False).error
-E    +    where ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...add a citation of the definition line of the body it is in)', error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...10/test_a_cam
+E    +    where ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...add a citation of the definition line of the body it is in)', error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...5/test_a_camelcase_name_is_check0/repo', home='<tmp>/home'), {'kind': 'convention', 'subject': 'operations', 'claim': 'The settings are written in TypeScript and kept on GitHub.', 'citations': ['calculator/settings.py:2']})
 E    +      where {'kind': 'convention', 'subject': 'operations', 'claim': 'The settings are written in TypeScript and kept on GitHub.', 'citations': ['calculator/settings.py:2']} = _note('The settings are written in TypeScript and kept on GitHub.', 'calculator/settings.py:2')
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_camelcase_name_is_checked_only_in_backticks[prose]
-========================= 1 failed, 1 warning in 0.22s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_camelcase_name_is_checked_only_in_backticks[prose]
+============================== 1 failed in 0.19s ===============================
 ```
 
 ## Green
 
-After `role_tools.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_camelcase_name_is_checked_only_in_backticks[prose]
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+============================== 1 passed in 0.15s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.15s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [10
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/133 on voc-lead's carry of voc-mp-b's 5f973e802 as 7.225.00 (tree 28ff6acf, at 9d53c124f), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28): its file changed one case of another test (a range, now taken, became a backwards span) and the shape refusal's words, which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.225.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

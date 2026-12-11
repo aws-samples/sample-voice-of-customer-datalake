@@ -1,12 +1,12 @@
 ---
 item: 7.508.00
 test: voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_no_enrichment_is_kept_once_its_request_is_being_deleted
-digest: b4e61b1f8786a42990e9d3d820981be6dd87b4b7e3341384d0dfdc3e9f0dca52
+digest: 95e16b467eadac6b353241d8288975e3f87c39fad6e9c9d28576bb560aff7b70
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ diff --git a/voc-datalake/lambda/shared/feature_requests_enrich.py b/voc-datalak
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _________ test_no_enrichment_is_kept_once_its_request_is_being_deleted _________
@@ -59,14 +59,27 @@ E
 E     At index 0 diff: 'ENRICH#2026-12-09T00:00:00Z#aaaaaaaaaaaaaaaa' != 'META'
 E     Left contains one more item: 'META'
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py::test_no_enrichment_is_kept_once_its_request_is_being_deleted
-========================= 1 failed, 23 passed in 2.32s =========================
+============================== 1 failed in 0.60s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py . [100%]
+
+============================== 1 passed in 0.60s ===============================
+```
 
 ```
 ============================= test session starts ==============================
@@ -91,22 +104,10 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py . [100%]
 
-============================== 1 passed in 0.58s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_feature_request_support_outlives_nothing.py . [100%]
-
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
 
 `test_no_enrichment_is_kept_once_its_request_is_being_deleted`: as its name says. Real path: the feature requests' store (shared/feature_requests_store.py, feature_requests_enrich.py, jobs/retention/boards_rekey.py) over moto's table, for the deployment and a workspace; a write's conflict injected where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/shared/test/test_migration_lock.py::test_the_mark_is_read_strongly_consistent_and_a_failed_read_raises
-digest: ed25d6b432cbab3e72f53ebbe1cda6fb0a945a77cc44358f16dcfa7b3dedb826
+digest: 821d91a0145ca40e0daafef2a34ad995f858a3531d35d4550d976c677bf55467
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The lock's mark is read eventually consistent.
 diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/shared/migration_lock.py
 --- a/voc-datalake/lambda/shared/migration_lock.py
 +++ b/voc-datalake/lambda/shared/migration_lock.py
-@@ -120,7 +120,7 @@
+@@ -122,7 +122,7 @@
  def wanted(table: Any, now: datetime) -> str | None:
      """Who was refused the lock within ``WANTED_FOR`` and has not taken it since (the row's mark, unless it names the
      row's own holder: that taker has it), or None: one strongly consistent GetItem. A failed read raises."""
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migration_lock.py .                 [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.344.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

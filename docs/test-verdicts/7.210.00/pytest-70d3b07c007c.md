@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py::test_a_kept_citation_the_check_does_not_know_is_not_marked
-digest: 93663949dd84d0eeb736bd4b5325f91e18b13c0c057dc485e3cb5f4838aeb067
+digest: b7684c1a36072e54727544c5523e762976d8124d0e94c47441b6dad14011d065
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,46 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A kept citation the check does not know (None) is marked stale too (`check(c) is False` loosened to `not check(c)`).
+A kept citation the check does not know (None) is marked stale too (`check(c) is False` loosened to `not check(c)`). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -152,7 +152,7 @@
-     stale: tuple[str, ...] = ()
-     if check is not None and kept:
-         cited = dict.fromkeys(c for kind in KINDS if kind in kept for n in documents[kind] for c in n.citations)
+@@ -362,1 +362,1 @@
 -        stale = tuple(c for c in cited if check(c) is False)
 +        stale = tuple(c for c in cited if not check(c))
-     return Pack(package, documents, tuple(flagged), tuple(packages) if package == ROOT else (), kept=kept,
-                 dropped=tuple(dropped), dropped_since=base.version if dropped and base is not None else 0,
-                 stale=stale)
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py F [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py:41: in test_a_kept_citation_the_check_does_not_know_is_not_marked
+__________ test_a_kept_citation_the_check_does_not_know_is_not_marked __________
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py:41: in test_a_kept_citation_the_check_does_not_know_is_not_marked
+    assert refreshed.stale == ()
 E   AssertionError: assert ('aaaaaaaaaaa...aaaaaaaaaaa',) == ()
 E     
 E     Left contains one more item: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py::test_a_kept_citation_the_check_does_not_know_is_not_marked
-========================= 1 failed, 1 warning in 0.30s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py::test_a_kept_citation_the_check_does_not_know_is_not_marked
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py::test_a_kept_citation_the_check_does_not_know_is_not_marked
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+============================== 1 passed in 0.33s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.33s ===============================
+```
 
 ## Reasons
 
@@ -93,4 +79,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_marks_check_edges.py . [100%
 - **Fails on the break.** With unknown citations marked, `stale` is not empty (line 41).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

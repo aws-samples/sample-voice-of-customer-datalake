@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_without_voc_workspaces_every_email_is_the_deployments
-digest: fcc9a1f0072561dc6b60b27aa91b66c79f266d5be70d6318887d6bbed51d71ee
+digest: 9b06348aef1cdf04050f33ae908de5f43c6bca2ea008adaa3d8b0981a90fc9ae
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0999139bb
-tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -46,28 +46,38 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Without voc-workspaces an email is decided for no one. In the scratch tree:
+Without voc-workspaces an email is decided for no one. (Refitted at train 47's (A), 688a5a0a4: Without voc-workspaces the worker still routes a claimed address to its workspace, on the claim in voc-aggregates alone (no status read).) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -407,2 +407,2 @@
+@@ -408,2 +408,2 @@
 -    if ctx.workspaces is None or not aliases:
 -        return True, [], ()
-+    if ctx.workspaces is None or not aliases:
-+        return False, [], ()
++    if not aliases:
++        return True, [], ()
+--- a/voc-datalake/lambda/shared/workspace_routing.py
++++ b/voc-datalake/lambda/shared/workspace_routing.py
+@@ -241,3 +241,5 @@
+-    if not is_workspace_id(ws):
+-        raise Unroutable
+-    return _routed(workspaces, ws)
++    if not is_workspace_id(ws):
++        raise Unroutable
++    if workspaces is None:
++        return RoutedWorkspace(WorkspaceScope(ws))
++    return _routed(workspaces, ws)
 ```
 
 ## Red
 
 ```
 __________ test_without_voc_workspaces_every_email_is_the_deployments __________
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:81: in test_without_voc_workspaces_every_email_is_the_deployments
-    [message] = queued(aws)
-    ^^^^^^^^^
-E   ValueError: not enough values to unpack (expected 1, got 0)
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:82: in test_without_voc_workspaces_every_email_is_the_deployments
+    assert 'workspace_id' not in message
+E   assert 'workspace_id' not in {'id': 'em_02ef8598611a6cf417a0d1067030b147', 'source_platform': 'email_intake', 'text': 'Hello,\n\nThe checkout fails...my card. It says "card declined"\nalthough the card works everywhere else.', 'created_at': '2026-03-02T09:00:00Z', ...}
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_without_voc_workspaces_every_email_is_the_deployments
-============================== 1 failed in 0.32s ===============================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
@@ -84,7 +94,7 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
 ```
 
 ```
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ## Reasons
@@ -96,4 +106,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 7408e547 at 0999139bb (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

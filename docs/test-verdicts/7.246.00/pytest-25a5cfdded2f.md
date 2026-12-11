@@ -1,12 +1,12 @@
 ---
 item: 7.246.00
 test: voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_a_run_step_naming_no_agent_is_reported_the_same_way_as_in_typescript
-digest: 7242639d4ea106168bf0ee8bdc6b0a82c40a6a0f2806d9f05e3b3f05625f2001
+digest: 08af7564b0e9318638246b2673341e2d7a2af0ed6b2a6b88f865b568d07a3cce
 verdict: ACCEPT
-evaluator: voc-eval/159
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 4f8698fd3
-tree: c568332aeb657e1fdde8b666b4ff9b8d930d3f16
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A run step naming no agent reports `None`, not an empty name.
 diff --git a/voc-datalake/lambda/shared/plan_schema.py b/voc-datalake/lambda/shared/plan_schema.py
 --- a/voc-datalake/lambda/shared/plan_schema.py
 +++ b/voc-datalake/lambda/shared/plan_schema.py
-@@ -459,7 +459,7 @@
+@@ -465,7 +465,7 @@
      agent = run['write']['args'].get('agent_id')
      if wait.get('agent_id') == agent:
          return []
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/plan_schema.py b/voc-datalake/lambda/sha
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_wait_rules.py F                [100%]
-voc-datalake/lambda/shared/test/test_plan_wait_rules.py:54: in test_a_run_step_naming_no_agent_is_reported_the_same_way_as_in_typescript
+__ test_a_run_step_naming_no_agent_is_reported_the_same_way_as_in_typescript ___
+<scratch>/voc-datalake/lambda/shared/test/test_plan_wait_rules.py:54: in test_a_run_step_naming_no_agent_is_reported_the_same_way_as_in_typescript
+    assert _errors(plan) == [{'step': 's2', 'field': 'wait.agent_id',
 E   AssertionError: assert [{'message': ...it.agent_id'}] == [{'step': 's2... s1 runs ()'}]
 E     
 E     At index 0 diff: {'message': 'an agent_run wait must name the agent step s1 runs (None)', 'step': 's2', 'field': 'wait.agent_id'} != {'step': 's2', 'field': 'wait.agent_id', 'message': 'an agent_run wait must name the agent step s1 runs ()'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_a_run_step_naming_no_agent_is_reported_the_same_way_as_in_typescript
-========================= 1 failed, 1 warning in 0.33s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_a_run_step_naming_no_agent_is_reported_the_same_way_as_in_typescript
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-After `plan_schema.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_wait_rules.py .                [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_wait_rules.py .                [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_a_run_step_naming_no_agent_is_reported_the_same_way_as_in_typescript
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_plan_wait_rules.py .                [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/shared/test/test_plan_wait_rules.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/157 on voc-lead's carry of voc-mp-e's 13d33b19c as 7.246.00 (tree de2394c9, at 033be5937), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/159 on voc-lead's carry (tree c568332a, at 4f8698fd3): the jscpd fix moved the file's shared helpers into the plan rule kit (shared/test/plan_rule_kit.py, plan/rule-test-kit.ts), which moved its digest; its assertions are unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.246.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

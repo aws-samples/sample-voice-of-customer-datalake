@@ -1,12 +1,12 @@
 ---
 item: 7.441.00
 test: voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_the_route_never_reads_a_tokens_secret
-digest: f57b37540e8605f1b832dd18ae72391bd1b2f409392fd24c5b986cfde500768e
+digest: e601a3d1b94499c06db8de095ebd47af824832d1be55ca3217e520bc71ba7db0
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,46 +40,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The route's read also projects the secret's hash. In the scratch tree:
+The route's read also projects the secret's hash.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_routes.py b/voc-datalake/scripts/workspaces/migration_routes.py
 --- a/voc-datalake/scripts/workspaces/migration_routes.py
 +++ b/voc-datalake/scripts/workspaces/migration_routes.py
-@@ -523,2 +523,2 @@
+@@ -710,7 +710,7 @@
+ 
+     def query_from(target: Any, pk: str, sk_prefix: str, fields: tuple[str, ...],
+                    cursor: Cursor) -> tuple[list[Row], Cursor]:
 -        projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields)))}
--        by_prefix = bool(sk_prefix)  # DynamoDB refuses an empty prefix: none reads the whole partition
 +        projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields, 'secret_hash')))}
-+        by_prefix = bool(sk_prefix)  # DynamoDB refuses an empty prefix: none reads the whole partition
+         by_prefix = bool(sk_prefix)  # DynamoDB refuses an empty prefix: none reads the whole partition
+         request: dict[str, Any] = {
+             'KeyConditionExpression': '#pk = :pk' + (' AND begins_with(#sk, :prefix)' if by_prefix else ''),
 ```
 
 ## Red
 
 ```
-__________________ test_the_route_never_reads_a_tokens_secret __________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py:117: in test_the_route_never_reads_a_tokens_secret
-    assert all(set(row) <= set(routes.TOKEN_ROUTING_FIELDS) for row in rows)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_tokens.py F        [100%]
+voc-datalake/lambda/shared/test/test_migration_routes_tokens.py:117: in test_the_route_never_reads_a_tokens_secret
 E   assert False
-E    +  where False = all(<generator object test_the_route_never_reads_a_tokens_secret.<locals>.<genexpr> at 0xecf2672b7790>)
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_the_route_never_reads_a_tokens_secret
-============================== 1 failed in 0.89s ===============================
+E    +  where False = all(<generator object test_the_route_never_reads_a_tokens_secret.<locals>.<genexpr> at 0xe69af02c97b0>)
+FAILED voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_the_route_never_reads_a_tokens_secret
+========================= 1 failed, 1 warning in 0.66s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_the_route_never_reads_a_tokens_secret
-============================== 1 passed in 0.76s ===============================
-```
-
-```
-============================== 1 passed in 1.20s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_tokens.py .        [100%]
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
-============================== 1 passed in 1.72s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_tokens.py .        [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_routes_tokens.py .        [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.441.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

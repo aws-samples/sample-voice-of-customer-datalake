@@ -1,12 +1,12 @@
 ---
 item: 7.380.00
 test: voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_a_freeze_that_cannot_be_read_leaves_the_deployment_rolls_up_the_workspaces_then_fails[throttled]
-digest: 481ec966b0723cf27b9c2722e02c5cbcf30102bc53126603589b72fd75ab737b
+digest: 7d139cf3ca158791368642d047771e2c443a7a3e82005461bb92434354422d48
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An unread freeze is not counted as the deployment's failure, so the run ends as 
 diff --git a/voc-datalake/lambda/jobs/adoption_rollup/handler.py b/voc-datalake/lambda/jobs/adoption_rollup/handler.py
 --- a/voc-datalake/lambda/jobs/adoption_rollup/handler.py
 +++ b/voc-datalake/lambda/jobs/adoption_rollup/handler.py
-@@ -245,7 +245,6 @@
+@@ -246,7 +246,6 @@
          left = deployment_frozen(rollup.workspaces)
      except (ClientError, BotoCoreError) as error:  # the deployment's scope fails; the workspaces' still run
          logger.exception("The migration's freeze could not be read; the deployment's adoption figures are left")
@@ -54,7 +54,7 @@ voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py F [
 voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py:58: in test_a_freeze_that_cannot_be_read_leaves_the_deployment_rolls_up_the_workspaces_then_fails
 E   Failed: DID NOT RAISE RollupIncomplete
 FAILED voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_a_freeze_that_cannot_be_read_leaves_the_deployment_rolls_up_the_workspaces_then_fails[throttled]
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -64,7 +64,7 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
@@ -76,7 +76,7 @@ voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py . [
 ```
 collected 1 item
 voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py . [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py . [
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.380.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.380.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.223.00
 test: voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-digest: 34325a2dc114b3a9b8b4ae0d4a699ffbe678e66e6994962987992035cd5eeba7
+digest: 833c4058701ab6e9ffea2d22c8f226e395b6c7eba80bc1b839cff86647c4a351
 verdict: ACCEPT
-evaluator: voc-eval/130
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 0f2ae766f
-tree: 77d803f58b7f8edd23078a5d1335d09f493bafa5
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/engineering/board/flow_guard.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/board/test/test_fanout_packs.py F        [100%]
-voc-datalake/lambda/engineering/board/test/test_fanout_packs.py:60: in test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
+____ test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too _____
+<scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py:60: in test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
+    assert (status, answer['shards'], answer['added'], mapper['shards_left']) == (
 E   AssertionError: assert (200, ['calcu...'calculator']) == (200, ['calcu...or', 'tests'])
 E     
 E     At index 1 diff: ['calculator'] != ['calculator', 'tests']
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
-========================= 1 failed, 1 warning in 0.65s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-After `flow_guard.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/board/test/test_fanout_packs.py .        [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/board/test/test_fanout_packs.py .        [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/board/test/test_fanout_packs.py .        [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+============================== 1 passed in 0.56s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.65s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/board/test/test_fanout_packs.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/130 on voc-lead's carry of voc-mp-b's ca2479dd5 as 7.223.00 (tree 77d803f5, at 0f2ae766f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.223.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

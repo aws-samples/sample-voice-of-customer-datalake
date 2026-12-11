@@ -1,12 +1,12 @@
 ---
 item: 7.284.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_read_pack_reads_a_packages_approved_pack_fenced_as_data
-digest: 8092e49005d5c5ad9460b8888c0570ee8bc73e24f57551e733c027a42dba79b5
+digest: f4e4151987ab8eda2dbad54ee80cd5c772c724c7a88fb4cb2de9fd18afbb45f1
 verdict: ACCEPT
-evaluator: voc-eval/204
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 59c4b8712
-tree: 4d22fb4e26b9565d88bdd437f626ed52be81cf0e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,41 +50,35 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/knowledge_tools.py 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py:73: in test_read_pack_reads_a_packages_approved_pack_fenced_as_data
-E   AssertionError: assert 'ffd0c7fa16ddddd7' in 'Operations live in ops.py.'
-E    +  where 'ffd0c7fa16ddddd7' = AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='understander', brief=Tas...leep=<built-in function sleep>, model_wait=<engineering.runtime.harness.model_wait.ModelWait object at 0xea7577c4e270>).fence
-E    +    where AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='understander', brief=Tas...leep=<built-in function sleep>, model_wait=<engineering.runtime.harness.model_wait.ModelWait object at 0xea7577c4e270>) = AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='und...se, stopped_for='', 
-E    +      where AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='und...se, stopped_for='', handed=[], seen_since_save=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None) = World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...31/test_read_pack_
+_________ test_read_pack_reads_a_packages_approved_pack_fenced_as_data _________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py:73: in test_read_pack_reads_a_packages_approved_pack_fenced_as_data
+    assert w.session.context.fence in answer.text   # (the harness's own fence around the store's)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert '2eec4035804c14f6' in 'Operations live in ops.py.'
+E    +  where '2eec4035804c14f6' = AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='understander', brief=Tas...leep=<built-in function sleep>, model_wait=<engineering.runtime.harness.model_wait.ModelWait object at 0xf83672fa8d70>).fence
+E    +    where AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='understander', brief=Tas...leep=<built-in function sleep>, model_wait=<engineering.runtime.harness.model_wait.ModelWait object at 0xf83672fa8d70>) = AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='und...se, stopped_for='', handed=[], seen_since_save=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None).context
+E    +      where AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task-1', role='und...se, stopped_for='', handed=[], seen_since_save=[], seed=None, seed_conflict='', seed_refused='', checkpoint_extra=None) = World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...3/test_read_pack_reads_a_package0/repo', home='<tmp>/home').session
 E    +  and   'Operations live in ops.py.' = ToolResult(text='Operations live in ops.py.', error=False, finished=None, checkpoint=None, paused=False).text
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_read_pack_reads_a_packages_approved_pack_fenced_as_data
-========================= 1 failed, 1 warning in 0.25s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_read_pack_reads_a_packages_approved_pack_fenced_as_data
+============================== 1 failed in 0.18s ===============================
 ```
 
 ## Green
 
-After `knowledge_tools.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_read_pack_reads_a_packages_approved_pack_fenced_as_data
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+============================== 1 passed in 0.15s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.15s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +89,5 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [10
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/204 on voc-lead's carry of voc-mp-b's f2a9da2ab as 7.284.00 (tree 4d22fb4e, at 59c4b8712), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.284.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

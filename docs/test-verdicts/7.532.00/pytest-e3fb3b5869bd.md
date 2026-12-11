@@ -1,12 +1,12 @@
 ---
 item: 7.532.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_deleted_forms_copy_leaves_no_routing_row
-digest: 4b2ec134d4ba0081450ed543cba0abb2d586c28f125aa44c7975630be06cfc07
+digest: 080ca0323279a0efd68cdd4cb1bc7e6aaa922c347f847932d2b7acd3ed666258
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: b00a9ee68
-tree: ce31f8918d37edb802b39cb820b2dfe80f697a53
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The delta's apply keeps a gone form's copy, so the forms route that runs after i
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3727,1 +3727,1 @@
+@@ -4034,1 +4034,1 @@
 -        if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
 +        if family not in GONE_APPLIED or family == 'feedback_forms' or store.source_exists(table, copy[copier.MIGRATED_FROM]):
 ```
@@ -51,27 +51,27 @@ _______________ test_a_deleted_forms_copy_leaves_no_routing_row ________________
 <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py:171: in test_a_deleted_forms_copy_leaves_no_routing_row
     assert (f"WS#{deployment.ws}#FEEDBACK_FORM", gone_form['sk']) not in _copies(deployment)  # the delta's delete
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   AssertionError: assert ('WS#ws_01M9FX676WQCHPWGQYNBDEQKH4#FEEDBACK_FORM', 'FORM#ff_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') not in {('WS#ws_01M9FX676WQCHPWGQYNBDEQKH4#FEEDBACK_FORM', 'FORM#ff_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), ('WS#ws_01M9FX676WQCHPWGQYNBDEQKH4#FEEDBACK_FORM', 'FORM#ff_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')}
-E    +  where {('WS#ws_01M9FX676WQCHPWGQYNBDEQKH4#FEEDBACK_FORM', 'FORM#ff_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), ('WS#ws_01M9FX676WQCHPWGQYNBDEQKH4#FEEDBACK_FORM', 'FORM#ff_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')} = _copies(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfcb403b29900>, meta=<function store_fo...oc-projects'), 'voc-radar': dynamodb.Table(name='voc-radar'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks')}))
+E   AssertionError: assert ('WS#ws_01M9JFJY5H39R9BKFZPSNW8WHW#FEEDBACK_FORM', 'FORM#ff_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') not in {('WS#ws_01M9JFJY5H39R9BKFZPSNW8WHW#FEEDBACK_FORM', 'FORM#ff_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), ('WS#ws_01M9JFJY5H39R9BKFZPSNW8WHW#FEEDBACK_FORM', 'FORM#ff_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')}
+E    +  where {('WS#ws_01M9JFJY5H39R9BKFZPSNW8WHW#FEEDBACK_FORM', 'FORM#ff_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), ('WS#ws_01M9JFJY5H39R9BKFZPSNW8WHW#FEEDBACK_FORM', 'FORM#ff_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')} = _copies(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfa9e38f8d590>, meta=<function store_fo...oc-projects'), 'voc-radar': dynamodb.Table(name='voc-radar'), 'voc-watermarks': dynamodb.Table(name='voc-watermarks')}))
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_deleted_forms_copy_leaves_no_routing_row
-============================== 1 failed in 1.25s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_deleted_forms_copy_leaves_no_routing_row
-============================== 1 passed in 1.30s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 0.99s ===============================
 ```
 
 ```
-============================== 1 passed in 1.10s ===============================
+============================== 1 passed in 1.32s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

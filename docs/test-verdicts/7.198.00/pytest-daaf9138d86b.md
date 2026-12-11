@@ -1,12 +1,12 @@
 ---
 item: 7.198.00
 test: voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admins_missing_or_deleted_project_is_the_projects_404[deleted]
-digest: ba0741dc8b0ec293f70f64ddc3799768958537b2a0d8e74b9d7454e22098d907
+digest: 1bb353c015da1fe8c3e9c5b51b07fd5a4391e5db17c20e9aa52e411a6f039ef0
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The gate no longer checks a deployment admin's project (`_require_live_for_admin
 diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/shared/project_gate.py
 --- a/voc-datalake/lambda/shared/project_gate.py
 +++ b/voc-datalake/lambda/shared/project_gate.py
-@@ -123,8 +123,6 @@
+@@ -129,8 +129,6 @@
      project_access.require_membership(caller, workspace=workspace, membership=membership)
      if membership is None:
          if caller.is_admin:
@@ -49,61 +49,38 @@ diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/sh
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ TestRequireProjectLevel.test_an_admins_missing_or_deleted_project_is_the_projects_404[deleted] _
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_gate.py F                   [100%]
 voc-datalake/lambda/shared/test/test_project_gate.py:126: in test_an_admins_missing_or_deleted_project_is_the_projects_404
-    with pytest.raises(NotFoundError):
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE NotFoundError
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admins_missing_or_deleted_project_is_the_projects_404[deleted]
-============================== 1 failed in 0.32s ===============================
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `project_gate.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -116,3 +93,4 @@ voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
 - **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.198.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

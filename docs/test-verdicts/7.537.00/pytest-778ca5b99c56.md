@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_unknown_timeout_keeps_the_freeze
-digest: bc142030b7cdf76ef6dcafd73e0c29fd7603ed131484591584af3b3ab46cb328
+digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 37139a4a8
-tree: 0531b4c53ac919973ba925cff6e893fb645e8f95
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -42,7 +42,7 @@ An unknown function timeout (no wait possible) still lifts the freeze on its way
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -212,1 +212,1 @@
+@@ -223,1 +223,1 @@
 -        return report(m1.REFUSED, reason=TIMEOUT_UNKNOWN, **shown)
 +        return report(m1.REFUSED, reason=TIMEOUT_UNKNOWN, freeze_lifted=store.delete_freeze(cutover.HOLDER_PREFIX), **shown)
 ```
@@ -51,7 +51,7 @@ An unknown function timeout (no wait possible) still lifts the freeze on its way
 
 ```
 ___________________ test_an_unknown_timeout_keeps_the_freeze ___________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:211: in test_an_unknown_timeout_keeps_the_freeze
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:213: in test_an_unknown_timeout_keeps_the_freeze
     assert _calls(world, 'delete_freeze') == []
 E   AssertionError: assert [('delete_fre...gration-m3-')] == []
 E     
@@ -63,19 +63,19 @@ FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_unknown_timeout_keeps_the_freeze
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -86,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_every_threaded_persona_and_research_route_has_its_isolation_case
-digest: 662b96eb505086378eca49d4a90892607d82a25d5cf5dcc7a19a00b67e6db20b
+digest: a47574ed940931f7b69fa5d89504d125e6062bac8ddd8f18b335cd3fc1912b9e
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The persona and research routes are put back under NOT_YET (3h-S8), refused in a
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -498,6 +498,7 @@
+@@ -510,6 +510,7 @@
      # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
      # count, the persona import, a documents merge, persona generation and research in its part 5.)
  }
@@ -49,41 +49,34 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py F [100%]
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:136: in test_every_threaded_persona_and_research_route_has_its_isolation_case
+____ test_every_threaded_persona_and_research_route_has_its_isolation_case _____
+<scratch>/voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:136: in test_every_threaded_persona_and_research_route_has_its_isolation_case
+    assert projects_handler.PERSONA_RESEARCH_ROUTES.isdisjoint(projects_handler.NOT_YET)
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of frozenset object at 0xf9e32ae61ee0>({('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('DELETE', '/projects/<project_id>'): '3h-S4', ('POST', '...ment_id>/drafts'): '3h-S7', ('GET', '/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>'): '3h-S7', ...})
-E    +    where <built-in method isdisjoint of frozenset object at 0xf9e32ae61ee0> = frozenset({('POST', '/projects/<project_id>/personas/generate'), ('POST', '/projects/<project_id>/research')}).isdisjoint
+E    +  where False = <built-in method isdisjoint of frozenset object at 0xe0b0d72b9700>({('POST', '/projects/<project_id>/personas/generate'): '3h-S8', ('POST', '/projects/<project_id>/research'): '3h-S8'})
+E    +    where <built-in method isdisjoint of frozenset object at 0xe0b0d72b9700> = frozenset({('POST', '/projects/<project_id>/personas/generate'), ('POST', '/projects/<project_id>/research')}).isdisjoint
 E    +      where frozenset({('POST', '/projects/<project_id>/personas/generate'), ('POST', '/projects/<project_id>/research')}) = projects_handler.PERSONA_RESEARCH_ROUTES
-E    +    and   {('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('DELETE', '/projects/<project_id>'): '3h-S4', ('POST', '...ment_id>/drafts'): '3h-S7', ('GET', '/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>'): '3h-S7', ...} = projects_handler.NOT_YET
-FAILED voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_every_threaded_persona_and_research_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.65s =========================
+E    +    and   {('POST', '/projects/<project_id>/personas/generate'): '3h-S8', ('POST', '/projects/<project_id>/research'): '3h-S8'} = projects_handler.NOT_YET
+FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_every_threaded_persona_and_research_route_has_its_isolation_case
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_every_threaded_persona_and_research_route_has_its_isolation_case
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+============================== 1 passed in 0.54s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.54s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.237.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

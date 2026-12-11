@@ -1,12 +1,12 @@
 ---
 item: 7.112.00
 test: voc-datalake/lambda/shared/test/test_product_extract_fallback.py::TestTheStateInAnyCase::test_a_lifecycle_state_in_another_case_or_with_spaces_is_that_state[upper-case]
-digest: 67ff59b73d03c179e93af8a3cac2a9b1480f42ea2519cd842eb64cfbf7b4b6c6
+digest: 8f1dfc2da4072ba731329d74d6c70697628665aeb63bc477fad61e3252c8a29c
 verdict: ACCEPT
-evaluator: voc-eval/6
+evaluator: voc-eval2/1
 author: voc-p7109-02/author
-sha: ecce2e15e525cb9a9979b95196802600d775a0a2
-tree: a3bbc5b2335459ff601460b268423f6663e88b18
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ The state's case and spaces are no longer folded before the value is checked aga
 diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda/shared/product_extract.py
 --- a/voc-datalake/lambda/shared/product_extract.py
 +++ b/voc-datalake/lambda/shared/product_extract.py
-@@ -425,7 +425,7 @@
+@@ -424,7 +424,7 @@
      value = raw.get('value')
      if name == CURRENT_STATE and isinstance(value, str):
          # The schema leaves the state a string (7.109.01), so "GA" or " Beta" is the state the rules name (7.112.00).
@@ -54,41 +54,32 @@ diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py F       [100%]
-_ TestTheStateInAnyCase.test_a_lifecycle_state_in_another_case_or_with_spaces_is_that_state[upper-case] _
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py:123: in test_a_lifecycle_state_in_another_case_or_with_spaces_is_that_state
 E   AssertionError: assert ('gap', '') == ('proposed', 'ga')
 E     
 E     At index 0 diff: 'gap' != 'proposed'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_product_extract_fallback.py::TestTheStateInAnyCase::test_a_lifecycle_state_in_another_case_or_with_spaces_is_that_state[upper-case]
-========================= 1 failed, 1 warning in 0.47s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_product_extract_fallback.py::TestTheStateInAnyCase::test_a_lifecycle_state_in_another_case_or_with_spaces_is_that_state[upper-case]
+============================== 1 failed in 0.64s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `product_extract.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py .       [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py .       [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_product_extract_fallback.py::TestTheStateInAnyCase::test_a_lifecycle_state_in_another_case_or_with_spaces_is_that_state[upper-case]
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_product_extract_fallback.py .       [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+============================== 1 passed in 0.64s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.64s ===============================
+```
 
 ## Reasons
 
@@ -102,3 +93,5 @@ voc-datalake/lambda/shared/test/test_product_extract_fallback.py .       [100%]
 - **Fails on the break.** Without the fold, "GA" is no state: line 123, `('gap', '')`.
 - **Stable.** Green 3/3 after the restore; pure function, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the parametrized node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.112.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

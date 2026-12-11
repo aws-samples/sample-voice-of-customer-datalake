@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_another_key_already_in_default_stops_the_step_and_is_never_overwritten
-digest: 2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead
+digest: 15ec0012d7132a9bd1050450868b0d6b5246ec3c938ffc3a13ef62c83a339b76
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -35,17 +35,18 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Any key already in default is taken as the migration's own and replaced. In the scratch tree:
+Any key already in default is taken as the migration's own and replaced. (Refitted at train 47's (A), 688a5a0a4: _radar_exa_to_write's is_ours check (now over `held`, split over two lines, the verdict a tuple) is removed as before, so any key in default is taken as the migration's and replaced.) In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1207,4 +1207,1 @@
--    recorded = migration_digests(_step_rows(store, ws, RADAR_EXA_RECORD_SK), RADAR_EXA).get(RADAR_EXA, frozenset())
--    if not is_ours(store.migration_key(ws, False), {'api_key': there}, recorded):
+@@ -1451,5 +1451,1 @@
+-    recorded = migration_digests(_step_rows(store, ws, RADAR_EXA_RECORD_SK),
+-                                 single=RADAR_EXA).get(RADAR_EXA, frozenset())
+-    if not is_ours(store.migration_key(ws, False), held, recorded):
 -        raise copier.FamilyDiffers(RADAR_EXA)
--    if key is None:
-+    if key is None:
+-    return (CLEAR if key is None else PUT), held
++    return (CLEAR if key is None else PUT), held
 ```
 
 ## Red
@@ -59,24 +60,24 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_another_key_already_in_default_stops_the_step_and_is_never_overwritten
-============================== 1 failed in 2.37s ===============================
+============================== 1 failed in 1.45s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_another_key_already_in_default_stops_the_step_and_is_never_overwritten
-============================== 1 passed in 1.96s ===============================
+============================== 1 passed in 1.42s ===============================
 ```
 
 ```
-============================== 1 passed in 1.98s ===============================
+============================== 1 passed in 1.12s ===============================
 ```
 
 ```
-============================== 1 passed in 1.43s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ## Reasons
@@ -87,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py:
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

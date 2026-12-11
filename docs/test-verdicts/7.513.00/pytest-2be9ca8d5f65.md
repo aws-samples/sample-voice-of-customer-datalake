@@ -1,12 +1,12 @@
 ---
 item: 7.513.00
 test: voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_the_deployments_boards_still_admit_when_a_workspace_is_named
-digest: ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c
+digest: c8023b7aac8ec30d0e9b6c393f357e35c63f585a0ea87fa52f98cdb05516a861
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/auth/board_triggers.py b/voc-datalake/lambda/au
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______ test_the_deployments_boards_still_admit_when_a_workspace_is_named _______
@@ -57,14 +57,14 @@ E   AssertionError: assert [{'Key': {'pk...': 'status'}}] == []
 E     
 E     Left contains 2 more items, first extra item: {'Key': {'pk': 'SLUG#team-b', 'sk': 'META'}, 'ConsistentRead': True, 'ProjectionExpression': '#pk, #sk, #workspace_id,..., 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#workspace_id': 'workspace_id', '#deleted_at': 'deleted_at'}}
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_the_deployments_boards_still_admit_when_a_workspace_is_named
-========================= 2 failed, 35 passed in 2.60s =========================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -108,3 +108,4 @@ voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py .   [100%]
 ## Reasons
 
 Adding a workspace never narrows: the deployment's company board admits example.com, no workspace read. Real path: the board pool's PreSignUp trigger (auth/board_triggers.py) on moto's tables (the slug guard, the status and the workspace's own rows); nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

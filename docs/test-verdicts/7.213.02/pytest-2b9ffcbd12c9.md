@@ -1,12 +1,12 @@
 ---
 item: 7.213.02
 test: voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded
-digest: 22e79e42bd8dc83feba3e6efb7ba2137f9563a6f5c7408dd0ab7b1aa168c3825
+digest: 5c32e3ffcc0cc3670b3476d818b5868f32257ee65b22ecb020a3143408b2bf20
 verdict: ACCEPT
-evaluator: voc-eval/116
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: f4f68aac1
-tree: b9be0b355052d2658cb309eafe1f8b829ea633bd
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A rejection's reason is only trimmed: its runs of spaces and line breaks are kep
 diff --git a/voc-datalake/lambda/engineering/knowledge/store.py b/voc-datalake/lambda/engineering/knowledge/store.py
 --- a/voc-datalake/lambda/engineering/knowledge/store.py
 +++ b/voc-datalake/lambda/engineering/knowledge/store.py
-@@ -308,7 +308,7 @@
+@@ -332,7 +332,7 @@
          transaction; it can no longer be approved, and the agents never read it (they read the approved version)."""
          if not (by.kind == 'person' and by.admin):
              raise PackForbidden('only an administrator rejects a knowledge pack')
@@ -50,41 +50,34 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/store.py b/voc-datalake/l
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py F [100%]
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py:68: in test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded
+_______ test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded ________
+<scratch>/voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py:68: in test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded
+    assert answer['version']['rejected_reason'] == REASON
 E   AssertionError: assert 'The conventi... indent rule.' == 'The conventi... indent rule.'
 E     
 E     - The conventions document misreads the indent rule.
 E     + The conventions   document
 E     +  misreads	the indent rule.
-FAILED voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded
-========================= 1 failed, 1 warning in 0.90s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded
+============================== 1 failed in 1.23s ===============================
 ```
 
 ## Green
 
-After `store.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py . [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py . [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded
+============================== 1 passed in 1.12s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py . [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+============================== 1 passed in 0.91s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.10s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,5 @@ voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py . [100%
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/116 on the carry of voc-mp-b's 4b2f8e1ae as 7.213.02 (tree b9be0b35, at f4f68aac1), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.213.02, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

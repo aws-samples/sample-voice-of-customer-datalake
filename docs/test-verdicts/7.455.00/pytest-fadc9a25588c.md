@@ -1,12 +1,12 @@
 ---
 item: 7.455.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_every_admin_write_in_a_workspace_takes_its_admin_never_the_deployments_group[board-edit]
-digest: a63fd33c70b1e31662598414fea302d61d4f63a4d5a096894bb675acc0c062b4
+digest: 43033bdcb2810f3cc2fa9c6b410ef65cb47dc716ae5e7f59d27f87296fd9eb09
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,15 +56,15 @@ voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py:111: in tes
     assert status == 403
 E   assert 200 == 403
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"put_board:110","message":"Board updated","timestamp":"2026-12-09 12:00:00,613+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='276638509883680'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='276638509884016'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='276638509884352'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='276638509884688'>","board_id":"brd_0000000a","changed":["gsi1sk","name"],"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,614+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='276638509883680'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='276638509884352'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='276638509884688'>","cpu_ms":68.8,"wall_ms":68.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796817600615,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='276638509883680'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"put_board:110","message":"Board updated","timestamp":"2026-12-11 12:00:00,709+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247261613747440'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247261613747776'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247261613748112'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247261613748448'>","board_id":"brd_0000000a","changed":["gsi1sk","name"],"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,710+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247261613747440'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247261613748112'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247261613748448'>","cpu_ms":99.8,"wall_ms":99.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796990400710,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247261613747440'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:feature_boards_routes.py:110 Board updated
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_every_admin_write_in_a_workspace_takes_its_admin_never_the_deployments_group[board-edit]
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.82s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

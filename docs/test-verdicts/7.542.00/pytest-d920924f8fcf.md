@@ -1,12 +1,12 @@
 ---
 item: 7.542.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py::test_a_list_saved_between_the_re_read_and_the_delete_stops_the_clear_and_keeps_both
-digest: 0ed757c96cc4fe1d47b89a747214c1b104f04754554bddbe1f0294a6b5cade74
+digest: 741e48b16168e6f58864b9d0c9400b773ddf47cdcb6cb819fc33a28acd559b79
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: bd180cd86
-tree: bb11cb1574e29d1a95109f18a5efb3ae4ae42af0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A ConflictError at the delete's transaction is swallowed, so the clear goes on a
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4519,8 +4519,8 @@
+@@ -4522,8 +4522,8 @@
      if row is not None:
          try:
              delete_configs(view, plugin, replaced=row, deleted_by=MIGRATION_ACTOR)
@@ -60,7 +60,7 @@ E
 E     At index 0 diff: None != 'plugin_differs'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py::test_a_list_saved_between_the_re_read_and_the_delete_stops_the_clear_and_keeps_both
-========================= 1 failed, 1 warning in 1.31s =========================
+========================= 1 failed, 1 warning in 1.43s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py . [100%]
-========================= 1 passed, 1 warning in 1.31s =========================
+========================= 1 passed, 1 warning in 1.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py . [100%]
-========================= 1 passed, 1 warning in 1.27s =========================
+========================= 1 passed, 1 warning in 1.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py . [100%]
-========================= 1 passed, 1 warning in 1.43s =========================
+========================= 1 passed, 1 warning in 1.37s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,6 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_mirror_conflict.py . [10
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 45 as 7.542.00 (at bd180cd86, tree bb11cb15), the first record of this test. The Break, Red and Green above are this run's. Recorded for voc-eval3's share (its session was not running), on a break of voc-eval's of the rule the test pins.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.542.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.542.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.528.00
 test: voc-datalake/lib/stacks/workspace-delete-worker.test.ts::the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern
-digest: 63772b9a162e14149ff47bb598ead43eccf1902764907d40a26c2aeb73b909bb
+digest: 1840612c1e05d71a3ead7f4d31fd7c02caecd3362db1030c117167dcf3251dc8
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: ecf475a6b
-tree: 7b539b1bc82e967b38624ea3acf004e3bd66d62a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -50,41 +50,35 @@ diff --git a/voc-datalake/lib/stacks/workspace-delete-worker.ts b/voc-datalake/l
 ## Red
 
 ```
-     × reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 9ms
- Test Files  1 failed (1)
-      Tests  1 failed | 48 skipped (49)
+   → expected [ Array(1) ] to strictly equal [ Array(1) ]
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern
 AssertionError: expected [ Array(1) ] to strictly equal [ Array(1) ]
 - Expected
 + Received
--     "ws/ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA/*",
-+     "ws/ws_??????????????????????????/*",
- ❯ lib/stacks/workspace-delete-worker.test.ts:600:8
+    600|       .toStrictEqual([[`ws/${SCOPE_ID}/*`]]);
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `workspace-delete-worker.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 6ms
- Test Files  1 passed (1)
-      Tests  1 passed | 48 skipped (49)
-```
-
-```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 7ms
- Test Files  1 passed (1)
-      Tests  1 passed | 48 skipped (49)
+✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 12ms
+Test Files  1 passed (1)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ```
- ✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 7ms
- Test Files  1 passed (1)
-      Tests  1 passed | 48 skipped (49)
+✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 10ms
+Test Files  1 passed (1)
+Tests  1 passed | 48 skipped (49)
+```
+
+```
+✓ lib/stacks/workspace-delete-worker.test.ts > the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern 12ms
+Test Files  1 passed (1)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ## Reasons
@@ -96,3 +90,5 @@ After `workspace-delete-worker.ts` was copied back and compared byte-identical t
 - **Fails on the break.** With the break (the job's engineering grants are built for a fixed placeholder id, not the discard's), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (train 47's (A): M3-2's conftest moved its digest, and the carry that took it was reverted): the Break above, applied again, and its Red and Green are that run's, in a scratch tree equal to 688a5a0a4.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.528.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

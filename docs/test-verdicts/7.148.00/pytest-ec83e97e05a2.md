@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_link_whose_record_cannot_be_written_is_kept_for_the_retry
-digest: 5168192177e27a4f09531a3b123a274b408369b94777db9f7d8390528d08f602
+digest: 14f3d130232e9b7f99328edc69e8484eaee87e4b09883f38cb05095e2b067673
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,30 +59,29 @@ _______ test_a_link_whose_record_cannot_be_written_is_kept_for_the_retry _______
 voc-datalake/lambda/api/test/test_project_delete_review_links.py:163: in test_a_link_whose_record_cannot_be_written_is_kept_for_the_retry
     assert table.get_item(Key=key, ConsistentRead=True).get('Item') is not None
 E   AssertionError: assert None is not None
-E    +  where None = <built-in method get of dict object at 0xf32f70ae9580>('Item')
-E    +    where <built-in method get of dict object at 0xf32f70ae9580> = {'ResponseMetadata': {'RequestId': 'klLirb0opNTMcX13YSVslz0OtBWZ3ciYiHh5NeQG6NAUXahqLn7P', 'HTTPStatusCode': 200, 'HTT...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'ResponseMetadata': {'RequestId': 'klLirb0opNTMcX13YSVslz0OtBWZ3ciYiHh5NeQG6NAUXahqLn7P', 'HTTPStatusCode': 200, 'HTT...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'DOCSHARE#shr_97e6b17c176b5ffdb5f3aa6d26f1817f', 'sk': 'META'}, ConsistentRead=True)
+E    +  where None = <built-in method get of dict object at 0xe3ffdc270100>('Item')
+E    +    where <built-in method get of dict object at 0xe3ffdc270100> = {'ResponseMetadata': {'RequestId': 'Vzg5qZxqnUt824Iigmc0BPEQJhOZRxCneGjBcLSYJLIc4wUAbVkX', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'ResponseMetadata': {'RequestId': 'Vzg5qZxqnUt824Iigmc0BPEQJhOZRxCneGjBcLSYJLIc4wUAbVkX', 'HTTPStatusCode': 200, 'HTT...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'DOCSHARE#shr_3cd25c4d14e1328b2a31840372018b20', 'sk': 'META'}, ConsistentRead=True)
 E    +        where get_item = dynamodb.Table(name='projects').get_item
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"lambda_handler:6083","message":"Returning response","timestamp":"2026-12-05 12:00:00,694+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='267385175467616'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='267385175468624'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='267385175468960'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='267385175469296'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,695+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='267385175467616'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='267385175468960'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='267385175469296'>","cpu_ms":15.1,"wall_ms":15.1,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
-{"_aws":{"Timestamp":1796472000696,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='267385175467616'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"lambda_handler:6083","message":"Returning response","timestamp":"2026-12-05 12:00:00,709+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='267385175467616'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='267385175468624'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='267385175468960'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='267385175469296'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,709+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='267385175467616'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='267385175468960'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='267385175469296'>","cpu_ms":13.5,"wall_ms":13.5,"cpu_pct_of_allocation":690.9,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-11 12:00:00,671+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250687951976976'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='250687951977984'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250687952109648'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250687952109984'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,672+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250687951976976'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250687952109648'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250687952109984'>","cpu_ms":14.5,"wall_ms":14.5,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+{"_aws":{"Timestamp":1796990400672,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250687951976976'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-11 12:00:00,685+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250687951976976'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='250687951977984'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250687952109648'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250687952109984'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,685+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250687951976976'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250687952109648'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250687952109984'>","cpu_ms":12.8,"wall_ms":12.8,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-voc-api:projects_handler.py:6083 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:projects_handler.py:6083 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ------------------------------ Captured log call -------------------------------
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'projects.delete_project' method
 Traceback (most recent call last):
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/projects.py", line 1736, in delete_project
+  File "<scratch>/voc-datalake/lambda/api/projects.py", line 1758, in delete_project
     _delete_project_review_links(project_id, project_key, actor, workspace=workspace)
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/projects.py", line 1628, in _delete_project_review_links
+  File "<scratch>/voc-datalake/lambda/api/projects.py", line 1635, in _delete_project_review_links
     record_delete_once(projects_table, kind='review_link', record_id=link.digest,
     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
                        target=link.audit_target(project_id), actor=actor)
@@ -100,7 +99,7 @@ Traceback (most recent call last):
 RuntimeError: audit down
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_link_whose_record_cannot_be_written_is_kept_for_the_retry
-============================== 1 failed in 0.83s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
@@ -117,7 +116,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
@@ -130,7 +129,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -158,3 +157,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 and its landing fixes changed this test's file, so its digest moved; its assertions are unchanged. The code around the recorded break moved, so the same reordering was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

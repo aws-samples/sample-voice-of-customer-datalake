@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_every_write_from_a_public_board_page_is_refused_until_f3_and_changes_nothing[own-request-edit]
-digest: 400ea454b19bd886a65a6d840b28f9c3dd6af0628805b465fbca0816058ce293
+digest: 7ab31e793c93a140c2ef1cf9bea213471f31497b54b434de6162ddc32b6de5d1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 3fe4e1720de8947fbb9c07bf874800616e50cb44
-tree: ce6e795515e61a649f60569b83625ee5d3213a41
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -28,22 +28,30 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-(Refitted to the code as it is now, the same rule: 7.536.00 made the public page's refusal an opt-in (a route not saying it is a public read is refused) in place of GET-only; the break still lets a write through: the refusal skipped.) In `voc-datalake/lambda/shared/feature_boards_access.py`, `if event.get('httpMethod') != 'GET':  # every board read is a GET route` became `if False:  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: A write from a public board page is no longer refused before it writes: the reporter's own edit (PUT /feature-requests/<id>) takes a public-read scope, updates A's request, and only then answers the page's 400 NOT_ON_PUBLIC_BOARD_YET, so the refused write changes rows (the test's own `_every_row() == before` assertion).) in place of GET-only; the break still lets a write through: the refusal skipped.) In `voc-datalake/lambda/shared/feature_boards_access.py`, `if event.get('httpMethod') != 'GET':  # every board read is a GET route` became `if False:  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte.
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/feature_boards_access.py b/voc-datalake/lambda/shared/feature_boards_access.py
-index 21d290215..e262bce9f 100644
---- a/voc-datalake/lambda/shared/feature_boards_access.py
-+++ b/voc-datalake/lambda/shared/feature_boards_access.py
-@@ -193,7 +193,7 @@ def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: Workspac
-     workspace = board_page_workspace(event, FAILED_WORKSPACE)
-     if workspace is None:
-         raise NotFoundError(BOARD_NOT_FOUND)
--    if not public_read:
-+    if False:  # voc-eval3 break
-         raise ValidationError(NOT_ON_PUBLIC_BOARD_YET, code=NOT_PER_WORKSPACE_YET_CODE)
-     return scope_for(viewer, workspace, seeds=False,
-                      workspace_slug=request_header(event, BOARD_WORKSPACE_HEADER) or '')
+diff --git a/voc-datalake/lambda/shared/feature_requests_routes.py b/voc-datalake/lambda/shared/feature_requests_routes.py
+index bb5e1198a..c8fffe220 100644
+--- a/voc-datalake/lambda/shared/feature_requests_routes.py
++++ b/voc-datalake/lambda/shared/feature_requests_routes.py
+@@ -265,7 +265,7 @@ def get_request(request_id: str):
+ @tracer.capture_method
+ def put_request(request_id: str):
+     """The reporter or an admin: title, description and (all of) the board's request fields."""
+-    scope = _scope(write=True)
++    scope = _scope(write=True, public_read=True)  # voc-eval3 break
+     request, board = _scoped(scope, request_id)
+     _own_or_admin(scope.viewer, request.get('reporter_email'))
+     _not_paused(board)
+@@ -277,6 +277,7 @@ def put_request(request_id: str):
+     if not changes:
+         raise ValidationError('Nothing to update: send title, description or fields')
+     updated = update_request(scope.table, request_id, changes, workspace=scope.workspace)
++    _scope(write=True)  # voc-eval3 break
+     _stored(scope, updated)
+     if 'fields' in changes:
+         return {'request': _recomputed(scope, request_id, board)}
 ```
 
 ## Red
@@ -52,48 +60,36 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_every_write_from_a_public_board_page_is_refused_until_f3_and_changes_nothing[own-request-edit] _
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:175: in test_every_write_from_a_public_board_page_is_refused_until_f3_and_changes_nothing
-    assert (status, answer['error']) == (400, NOT_ON_PUBLIC_BOARD_YET)
-                    ^^^^^^^^^^^^^^^
-E   KeyError: 'error'
+voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:176: in test_every_write_from_a_public_board_page_is_refused_until_f3_and_changes_nothing
+    assert _every_row() == before
+E   AssertionError: assert [{'table': 'r...00000a'}, ...] == [{'table': 'r...00000a'}, ...]
+E     
+E     At index 10 diff: {'table': 'requests', 'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#FR#fr_00000000000000a1', 'sk': 'META', 'request_id': 'fr_00000000000000a1', 'board_id': 'brd_0000000a', 'title': 'Renamed', 'description': '', 'status': 'new', 'fields': {}, 'reporter_email': 'rhea@example.com', 'reporter_name': 'Rhea', 'totals': {'supporters': Decimal('1')}, 'version': Decimal('1'), 'created_at': '2026-11-01T00:00:00Z', 'updated_at': '2026-12-11T12:00:00.702562+00:00', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#FRS', 'gsi1sk': '2026-11-01T00:00:00Z#fr_00000000000000a1'} !=...
+E     
+E     ...Full output truncated, use '-vv' to show
 ----------------------------- Captured stdout call -----------------------------
-{"level":"ERROR","location":"_cached_settings:471","message":"Source profiles lookup failed; using defaults","timestamp":"2026-12-10 12:00:01,113+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256554168105488'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='256554168100448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256554168100784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256554168101456'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","exception":"Traceback (most recent call last):\n  File \"<scratch>/voc-datalake/lambda/shared/source_profiles.py\", line 469, in _cached_settings\n    settings = load_source_settings(get_dynamodb_resource().Table(table_name), scope)\n  File \"<scratch>/voc-datalake/lambda/shared/source_profiles.py\", line 386, in load_source_settings\n    item = get_config_item(table, SOURCES_KIND, SOURCES_SETTINGS_KEY, scope)\n  File \"<scratch>/voc-datalake/lambda/shared/workspace_config.py\", line 38, in get_config_item\n    return get_scoped_item(table, config_key(kind, deployment_key, scope), scope, **options)\n  File \"<scratch>/voc-datalake/lambda/shared/workspace_config.py\", line 49, in get_scoped_item\n    response = ws_table(scope, table).get_item(key, **options)\n  File \"<scratch>/voc-datalake/lambda/shared/ws_repo.py\", line 1682, in get_item\n    return self._unscoped_table.get_item(Key=dict(key), **kwargs)\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/boto3/resources/factory.py\", line 581, in do_action\n    response = action(self, *args, **kwargs)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/boto3/resources/action.py\", line 88, in __call__\n    response = getattr(parent.meta.client, operation_name)(*args, **params)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py\", line 606, in _api_call\n    return self._make_api_call(operation_name, kwargs)\n           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<scratch>/voc-datalake/lambda/shared/test/strict_iam.py\", line 128, in judged_call\n    return original(self, operation_name, api_params)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py\", line 123, in wrapper\n    return func(*args, **kwargs)\n  File \"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py\", line 1094, in _make_api_call\n    raise error_class(parsed_response, operation_name)\nbotocore.errorfactory.ResourceNotFoundException: An error occurred (ResourceNotFoundException) when calling the GetItem operation: Requested resource not found","exception_name":"ResourceNotFoundException","stack_trace":{"type":"ResourceNotFoundException","value":"An error occurred (ResourceNotFoundException) when calling the GetItem operation: Requested resource not found","module":"botocore.errorfactory","frames":[{"file":"<scratch>/voc-datalake/lambda/shared/source_profiles.py","line":469,"function":"_cached_settings","statement":"settings = load_source_settings(get_dynamodb_resource().Table(table_name), scope)"},{"file":"<scratch>/voc-datalake/lambda/shared/source_profiles.py","line":386,"function":"load_source_settings","statement":"item = get_config_item(table, SOURCES_KIND, SOURCES_SETTINGS_KEY, scope)"},{"file":"<scratch>/voc-datalake/lambda/shared/workspace_config.py","line":38,"function":"get_config_item","statement":"return get_scoped_item(table, config_key(kind, deployment_key, scope), scope, **options)"},{"file":"<scratch>/voc-datalake/lambda/shared/workspace_config.py","line":49,"function":"get_scoped_item","statement":"response = ws_table(scope, table).get_item(key, **options)"},{"file":"<scratch>/voc-datalake/lambda/shared/ws_repo.py","line":1682,"function":"get_item","statement":"return self._unscoped_table.get_item(Key=dict(key), **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/boto3/resources/factory.py","line":581,"function":"do_action","statement":"response = action(self, *args, **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/boto3/resources/action.py","line":88,"function":"__call__","statement":"response = getattr(parent.meta.client, operation_name)(*args, **params)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py","line":606,"function":"_api_call","statement":"return self._make_api_call(operation_name, kwargs)"},{"file":"<scratch>/voc-datalake/lambda/shared/test/strict_iam.py","line":128,"function":"judged_call","statement":"return original(self, operation_name, api_params)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py","line":123,"function":"wrapper","statement":"return func(*args, **kwargs)"},{"file":"<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py","line":1094,"function":"_make_api_call","statement":"raise error_class(parsed_response, operation_name)"}]}}
-{"level":"WARNING","location":"_unreadable:79","message":"Raw copy not written: the source policy is unreadable","timestamp":"2026-12-10 12:00:01,125+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256554168105488'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='256554168100448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256554168100784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256554168101456'>","source":"feature_requests","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-10 12:00:01,128+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256554168105488'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256554168100784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256554168101456'>","cpu_ms":36.4,"wall_ms":45.3,"cpu_pct_of_allocation":554.5,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796904001129,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256554168105488'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:486","message":"Validation error: Changes on a workspace's public board aren't available yet.","timestamp":"2026-12-11 12:00:00,709+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='265228228259392'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='265228228260064'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='265228228260736'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='265228228261072'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,710+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='265228228259392'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='265228228260736'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='265228228261072'>","cpu_ms":20.5,"wall_ms":20.5,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796990400710,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='265228228259392'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
-ERROR    test-voc-api:source_profiles.py:471 Source profiles lookup failed; using defaults
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.feature_requests_routes.put_request' method
 Traceback (most recent call last):
-  File "<scratch>/voc-datalake/lambda/shared/source_profiles.py", line 469, in _cached_settings
-    settings = load_source_settings(get_dynamodb_resource().Table(table_name), scope)
-  File "<scratch>/voc-datalake/lambda/shared/source_profiles.py", line 386, in load_source_settings
-    item = get_config_item(table, SOURCES_KIND, SOURCES_SETTINGS_KEY, scope)
-  File "<scratch>/voc-datalake/lambda/shared/workspace_config.py", line 38, in get_config_item
-    return get_scoped_item(table, config_key(kind, deployment_key, scope), scope, **options)
-  File "<scratch>/voc-datalake/lambda/shared/workspace_config.py", line 49, in get_scoped_item
-    response = ws_table(scope, table).get_item(key, **options)
-  File "<scratch>/voc-datalake/lambda/shared/ws_repo.py", line 1682, in get_item
-    return self._unscoped_table.get_item(Key=dict(key), **kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/boto3/resources/factory.py", line 581, in do_action
-    response = action(self, *args, **kwargs)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/boto3/resources/action.py", line 88, in __call__
-    response = getattr(parent.meta.client, operation_name)(*args, **params)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 606, in _api_call
-    return self._make_api_call(operation_name, kwargs)
-           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/test/strict_iam.py", line 128, in judged_call
-    return original(self, operation_name, api_params)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py", line 123, in wrapper
-    return func(*args, **kwargs)
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 1094, in _make_api_call
-    raise error_class(parsed_response, operation_name)
-botocore.errorfactory.ResourceNotFoundException: An error occurred (ResourceNotFoundException) when calling the GetItem operation: Requested resource not found
-WARNING  test-voc-api:raw_copy.py:79 Raw copy not written: the source policy is unreadable
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/feature_requests_routes.py", line 280, in put_request
+    _scope(write=True)  # voc-eval3 break
+    ~~~~~~^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/feature_requests_routes.py", line 97, in _scope
+    return scope_in(event, context, public_read=public_read)
+  File "<scratch>/voc-datalake/lambda/shared/feature_boards_access.py", line 215, in scope_in
+    return _page_scope(event, viewer, context, public_read=public_read)
+  File "<scratch>/voc-datalake/lambda/shared/feature_boards_access.py", line 199, in _page_scope
+    raise ValidationError(NOT_ON_PUBLIC_BOARD_YET, code=NOT_PER_WORKSPACE_YET_CODE)
+shared.exceptions.ValidationError: Changes on a workspace's public board aren't available yet.
+INFO     test-voc-api:api.py:486 Validation error: Changes on a workspace's public board aren't available yet.
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_every_write_from_a_public_board_page_is_refused_until_f3_and_changes_nothing[own-request-edit]
-============================== 1 failed in 1.27s ===============================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
@@ -110,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -123,7 +119,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -136,7 +132,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -145,3 +141,5 @@ Reads only: the reporter's own edits too, which the deployment's boards allow he
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): 7.536.00 changed the code around the Break; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

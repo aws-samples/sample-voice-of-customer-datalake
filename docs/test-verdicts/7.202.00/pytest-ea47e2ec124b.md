@@ -1,12 +1,12 @@
 ---
 item: 7.202.00
 test: voc-datalake/lambda/shared/test/test_project_delete_record.py::test_a_row_under_its_own_key_counts_whatever_the_window
-digest: 6d2aa93ef1387412631a51424a264409d17594e5da91b45da44e54190c766894
+digest: 06bdc33b6f59b762ada2fe757dc06d35edbfa01e4d6033f529ca6f8ee036b79a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E   AssertionError: assert False is True
 E    +  where False = project_delete_recorded(dynamodb.Table(name='projects'), 'p1', {'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'status': 'deleted', ...})
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_project_delete_record.py::test_a_row_under_its_own_key_counts_whatever_the_window
-============================== 1 failed in 0.47s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -115,3 +115,4 @@ voc-datalake/lambda/shared/test/test_project_delete_record.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

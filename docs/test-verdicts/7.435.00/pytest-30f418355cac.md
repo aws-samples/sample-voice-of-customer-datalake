@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_an_erasure_that_stays_the_deployments_reaches_defaults_copy_of_its_radar_reviews
-digest: 34ffa300e29ac9d5249c61ced29ef27eadd4abd06c497a6deb95a59eb6fbd4a1
+digest: 7bdb242f34684a11d21466e715505a13b4ae1cab902affed1250ce89b5eb097d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -54,14 +54,14 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _ test_an_erasure_that_stays_the_deployments_reaches_defaults_copy_of_its_radar_reviews _
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:313: in test_an_erasure_that_stays_the_deployments_reaches_defaults_copy_of_its_radar_reviews
     assert not {(key['pk'], key['sk']) for key in erased} & left
-E   AssertionError: assert not ({('RADAR#rival#ITEMS#2026-01', '2026-01-01#r1'), ('WS#ws_01M9DASFQS7YX1RQ07X1FN1XF9#RADAR#rival#ITEMS#2026-01', '2026-01-01#r1')} & {('RADAR#rival#ITEMS#2026-01', '2026-01-01#r2'), ('RADARID#rival', 'r2'), ('SETTINGS#radar', 'version'), ('WS#ws_01JC3...Y4A5B6C7D8#RADARID#rival', 'r1'), ('WS#ws_01M9DASFQS7YX1RQ07X1FN1XF9#RADAR#rival#ITEMS#2026-01', '2026-01-01#r1'), ...})
+E   AssertionError: assert not ({('RADAR#rival#ITEMS#2026-01', '2026-01-01#r1'), ('WS#ws_01M9JFJXRGXQMGEAQAPP7X20QB#RADAR#rival#ITEMS#2026-01', '2026-01-01#r1')} & {('RADAR#rival#ITEMS#2026-01', '2026-01-01#r2'), ('RADARID#rival', 'r2'), ('SETTINGS#radar', 'version'), ('WS#ws_01JC3...Y4A5B6C7D8#RADARID#rival', 'r1'), ('WS#ws_01M9JFJXRGXQMGEAQAPP7X20QB#RADAR#rival#ITEMS#2026-01', '2026-01-01#r1'), ...})
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,288+0000","service":"test-voc","workspace_id":"ws_01M9DASFQS7YX1RQ07X1FN1XF9"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,336+0000","service":"test-voc","workspace_id":"ws_01M9JFJXRGXQMGEAQAPP7X20QB"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_an_erasure_that_stays_the_deployments_reaches_defaults_copy_of_its_radar_reviews
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -104,10 +104,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
 
 TENETS.md D5: with default migrating, an erasure by author removes the deployment's Radar review and default's copy of it, each with its own marker; another person's review and another workspace's stay. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

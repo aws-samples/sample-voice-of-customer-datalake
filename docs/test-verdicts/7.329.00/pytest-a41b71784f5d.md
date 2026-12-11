@@ -1,12 +1,12 @@
 ---
 item: 7.329.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_list_that_names_no_maker_is_no_ones_but_an_administrators
-digest: 30ec360656d208c74c306677cc39e1a9e9eb8969a8d979dbce6b3e91c84b6389
+digest: 16c5e0a37cfedebada5d8eb2772ea5da5259a22267069fb09703dc0cb69db63e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -60,18 +60,18 @@ E
 E     At index 0 diff: 400 != 404
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,511+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","cpu_ms":3.6,"wall_ms":3.6,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
-{"_aws":{"Timestamp":1796731200551,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"answer:442","message":"Not found: List not found","timestamp":"2026-12-08 12:00:00,557+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279955550392336'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,557+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","cpu_ms":3.6,"wall_ms":3.6,"cpu_pct_of_allocation":690.9,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"answer:442","message":"Not found: List not found","timestamp":"2026-12-08 12:00:00,559+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279955550392336'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,560+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","cpu_ms":2.3,"wall_ms":2.3,"cpu_pct_of_allocation":690.8,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"answer:442","message":"Not found: List not found","timestamp":"2026-12-08 12:00:00,565+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279955550392336'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,565+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","cpu_ms":5.0,"wall_ms":5.0,"cpu_pct_of_allocation":690.9,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"answer:442","message":"Not found: List not found","timestamp":"2026-12-08 12:00:00,569+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279955550392336'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,569+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","cpu_ms":4.3,"wall_ms":4.3,"cpu_pct_of_allocation":690.8,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"answer:442","message":"Validation error: no_recipients","timestamp":"2026-12-08 12:00:00,572+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279955550392336'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,572+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279955550392000'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279955550392672'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279955550393008'>","cpu_ms":3.1,"wall_ms":3.1,"cpu_pct_of_allocation":690.6,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,550+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","cpu_ms":43.8,"wall_ms":43.8,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796990400551,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:486","message":"Not found: List not found","timestamp":"2026-12-11 12:00:00,557+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='260504415428560'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,557+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","cpu_ms":3.5,"wall_ms":3.5,"cpu_pct_of_allocation":690.9,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"answer:486","message":"Not found: List not found","timestamp":"2026-12-11 12:00:00,559+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='260504415428560'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,559+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","cpu_ms":2.3,"wall_ms":2.3,"cpu_pct_of_allocation":690.8,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"answer:486","message":"Not found: List not found","timestamp":"2026-12-11 12:00:00,564+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='260504415428560'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,564+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","cpu_ms":5.0,"wall_ms":5.0,"cpu_pct_of_allocation":690.9,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"answer:486","message":"Not found: List not found","timestamp":"2026-12-11 12:00:00,569+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='260504415428560'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,569+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","cpu_ms":4.3,"wall_ms":4.3,"cpu_pct_of_allocation":690.8,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"answer:486","message":"Validation error: no_recipients","timestamp":"2026-12-11 12:00:00,572+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='260504415428560'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,572+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260504415428224'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260504415428896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260504415429232'>","cpu_ms":3.1,"wall_ms":3.1,"cpu_pct_of_allocation":690.7,"workspace_id":"UNATTRIBUTED"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.participants_routes.post_members' method
@@ -83,7 +83,7 @@ Traceback (most recent call last):
   File "<scratch>/voc-datalake/lambda/shared/participants_access.py", line 75, in refuse_others_lists
     raise NotFoundError(LIST_NOT_FOUND)
 shared.exceptions.NotFoundError: List not found
-INFO     test-voc-api:api.py:442 Not found: List not found
+INFO     test-voc-api:api.py:486 Not found: List not found
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.participants_routes.put_list' method
 Traceback (most recent call last):
@@ -94,7 +94,7 @@ Traceback (most recent call last):
   File "<scratch>/voc-datalake/lambda/shared/participants_access.py", line 75, in refuse_others_lists
     raise NotFoundError(LIST_NOT_FOUND)
 shared.exceptions.NotFoundError: List not found
-INFO     test-voc-api:api.py:442 Not found: List not found
+INFO     test-voc-api:api.py:486 Not found: List not found
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.participants_routes.post_person' method
 Traceback (most recent call last):
@@ -108,12 +108,12 @@ Traceback (most recent call last):
   File "<scratch>/voc-datalake/lambda/shared/participants_access.py", line 75, in refuse_others_lists
     raise NotFoundError(LIST_NOT_FOUND)
 shared.exceptions.NotFoundError: List not found
-INFO     test-voc-api:api.py:442 Not found: List not found
+INFO     test-voc-api:api.py:486 Not found: List not found
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.participants_ask_routes.post_project_participants' method
 Traceback (most recent call last):
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 135, in post_project_participants
+  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 136, in post_project_participants
     own_lists(_event(), table, list_ids)
     ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "<scratch>/voc-datalake/lambda/shared/participants_access.py", line 85, in own_lists
@@ -122,18 +122,18 @@ Traceback (most recent call last):
   File "<scratch>/voc-datalake/lambda/shared/participants_access.py", line 75, in refuse_others_lists
     raise NotFoundError(LIST_NOT_FOUND)
 shared.exceptions.NotFoundError: List not found
-INFO     test-voc-api:api.py:442 Not found: List not found
+INFO     test-voc-api:api.py:486 Not found: List not found
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.participants_ask_routes.post_ask' method
 Traceback (most recent call last):
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 294, in post_ask
+  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 295, in post_ask
     _check_capacity(table, active if admin else len(recipients), capped_sender)
     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 239, in _check_capacity
+  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 240, in _check_capacity
     raise ValidationError('no_recipients')
 shared.exceptions.ValidationError: no_recipients
-INFO     test-voc-api:api.py:442 Validation error: no_recipients
+INFO     test-voc-api:api.py:486 Validation error: no_recipients
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_list_that_names_no_maker_is_no_ones_but_an_administrators
@@ -154,36 +154,37 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 
-============================== 1 passed in 0.63s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-
-============================== 1 passed in 0.63s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-
 ============================== 1 passed in 0.64s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+
+============================== 1 passed in 0.63s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+
+============================== 1 passed in 0.62s ===============================
 ```
 
 ## Reasons
 
 A legacy list with no `created_by`, named by a user at every write (an ask included), is answered as an unknown list, while an administrator still reaches it. Real API handler, moto. Red when the ask's lists skip the owner check: the user's ask sends to it.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

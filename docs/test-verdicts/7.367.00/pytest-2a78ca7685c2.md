@@ -1,12 +1,12 @@
 ---
 item: 7.367.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_other_tokens_already_in_default_are_never_overwritten
-digest: 080f75ed65f58d9d90a369d4ce89c881f1465e4d56cb0affd1391d97ea5fc8ee
+digest: 002c3153fc612c223aee333de83fd3c43923e5d34e34065b17261aefb490ad0d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -40,21 +40,21 @@ tree was not edited.
 
 ## Break
 
-Tokens default already holds are overwritten.
+Design tokens default already holds (not the migration's own) are overwritten instead of stopping the step.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -846,7 +846,7 @@
-     FamilyDiffers."""
-     if copier.canonical(there) == copier.canonical(tokens):
-         return False
--    if there:
-+    if False:
+@@ -1298,7 +1298,7 @@
+         return PUT, there
+     recorded = migration_digests(_step_rows(store, ws, DESIGN_TOOLS_RECORD_SK),
+                                  single=DESIGN_TOOLS).get(DESIGN_TOOLS, frozenset())
+-    if not is_ours(store.migration_key(ws, False), there, recorded):
++    if False and not is_ours(store.migration_key(ws, False), there, recorded):  # voc-eval break
          raise copier.FamilyDiffers(DESIGN_TOOLS)
-     return True
- 
+     if not tokens:
+         return CLEAR, there
 ```
 
 ## Red
@@ -71,7 +71,7 @@ E     Left contains 1 more item:
 E     {'github_token': 'example-github-token'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_other_tokens_already_in_default_are_never_overwritten
-========================= 1 failed, 1 warning in 1.78s =========================
+========================= 1 failed, 1 warning in 1.39s =========================
 ```
 
 ## Green
@@ -81,19 +81,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.98s =========================
+========================= 1 passed, 1 warning in 1.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.70s =========================
+========================= 1 passed, 1 warning in 1.27s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 2.88s =========================
+========================= 1 passed, 1 warning in 1.26s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -110,3 +110,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.367.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its earlier verdict's Break no longer places on the code as it is now (break text found 0 times); the same rule broken at its current place is red at the test's own assertion. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py::test_a_workspaces_extract_job_runs_in_its_workspace
-digest: 8b26a1f863b49cd8babae77f8f23139e0bf84622ecc08298cf442155a89567c2
+digest: 18a900ae2782bdc373aaeae3bd9c9298dd16717719ff8eb5d15c7492c44235b9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -58,17 +58,17 @@ _____________ test_a_workspaces_extract_job_runs_in_its_workspace ______________
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py:67: in test_a_workspaces_extract_job_runs_in_its_workspace
     assert run.call_args.args[0].workspace == WorkspaceScope(WS)
 E   AssertionError: assert None == WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-E    +  where None = <shared.jobs.JobContext object at 0xfebb1b408050>.workspace
+E    +  where None = <shared.jobs.JobContext object at 0xedfb05c75940>.workspace
 E    +  and   WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"wrapper:474","message":"[JOB] Starting handle_job for project=p1, job=job_1","timestamp":"2026-12-06 12:00:00,278+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"wrapper:486","message":"[JOB] Completed handle_job for job=job_1","timestamp":"2026-12-06 12:00:00,279+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"wrapper:474","message":"[JOB] Starting handle_job for project=p1, job=job_1","timestamp":"2026-12-11 12:00:00,464+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"wrapper:486","message":"[JOB] Completed handle_job for job=job_1","timestamp":"2026-12-11 12:00:00,464+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:jobs.py:474 [JOB] Starting handle_job for project=p1, job=job_1
 INFO     test-voc:jobs.py:486 [JOB] Completed handle_job for job=job_1
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py::test_a_workspaces_extract_job_runs_in_its_workspace
-============================== 1 failed in 0.37s ===============================
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
@@ -85,7 +85,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -98,7 +98,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 1.22s ===============================
 ```
 
 ```
@@ -111,7 +111,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.p
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

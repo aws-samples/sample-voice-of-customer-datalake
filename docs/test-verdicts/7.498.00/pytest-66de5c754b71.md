@@ -1,12 +1,12 @@
 ---
 item: 7.498.00
 test: voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestTheDeploymentsErasure::test_the_person_s_copies_no_longer_name_them_the_rest_kept
-digest: 50fc299c4bb9f8eb936f11ea1310d32a750096d12fdbcec3885ad9054bdee990
+digest: 58d136f8560df29715df6cc85552bdecd229c4255cfb83e4c0155e4ac99f561d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -55,13 +55,13 @@ The recorded break replayed on this tree; the test red at its own assertion:
 _ TestTheDeploymentsErasure.test_the_person_s_copies_no_longer_name_them_the_rest_kept _
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py:103: in test_the_person_s_copies_no_longer_name_them_the_rest_kept
     assert _copiers(aws, ws) == (None, None)
-E   AssertionError: assert (None, '2e42a...448a51021301') == (None, None)
+E   AssertionError: assert (None, 'a8bd2...864181d9b5d9') == (None, None)
 E     
-E     At index 1 diff: '2e42a34f-1f12-4aee-af23-448a51021301' != None
+E     At index 1 diff: 'a8bd2f82-72f5-4fda-8791-864181d9b5d9' != None
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestTheDeploymentsErasure::test_the_person_s_copies_no_longer_name_them_the_rest_kept
-============================== 1 failed in 0.60s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
@@ -78,33 +78,33 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 
+============================== 1 passed in 0.62s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
+
+============================== 1 passed in 0.61s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
+
 ============================== 1 passed in 0.59s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-
-============================== 1 passed in 0.57s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-
-============================== 1 passed in 0.57s ===============================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.498.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

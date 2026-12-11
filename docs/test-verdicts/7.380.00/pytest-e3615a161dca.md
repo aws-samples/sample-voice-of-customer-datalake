@@ -1,12 +1,12 @@
 ---
 item: 7.380.00
 test: voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_a_freeze_that_cannot_be_read_leaves_the_deployments_writes_the_workspaces_then_fails[throttled]
-digest: 9daa63c136c3b8cd65025f98cdf16edd8a4385f7ec66b4123c35865edf27da0a
+digest: 4e1ab25ab0dba06fdd56a99f341d9da2777d12ac8243230894a08102423d44cf
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An unread freeze does not fail the cost run.
 diff --git a/voc-datalake/lambda/jobs/cost_rollup/handler.py b/voc-datalake/lambda/jobs/cost_rollup/handler.py
 --- a/voc-datalake/lambda/jobs/cost_rollup/handler.py
 +++ b/voc-datalake/lambda/jobs/cost_rollup/handler.py
-@@ -371,7 +371,7 @@
+@@ -372,7 +372,7 @@
                  failed[day.isoformat()] = str(error)
              except (ClientError, BotoCoreError) as error:
                  failed[day.isoformat()] = f'AWS refused a call ({aws_error_code(error)})'
@@ -55,7 +55,7 @@ voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py F   [100%]
 voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py:59: in test_a_freeze_that_cannot_be_read_leaves_the_deployments_writes_the_workspaces_then_fails
 E   Failed: DID NOT RAISE RollupIncomplete
 FAILED voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_a_freeze_that_cannot_be_read_leaves_the_deployments_writes_the_workspaces_then_fails[throttled]
-========================= 1 failed, 1 warning in 0.46s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py .   [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py .   [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py .   [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.380.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.380.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.135.00
 test: voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
-digest: 49bbda23c244235b4e3b64e1b1c2853610b2f32b130cdc04bfdddf7dd1c00a8e
+digest: 17a590ef21b0dcb92c15abc950bb4d5855667c511237dd9cf9327d53026d809a
 verdict: ACCEPT
-evaluator: voc-eval/66
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 38d1567e9
-tree: e65c0903918b743ff05d1e294aecaf230451adb0
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -38,13 +38,12 @@ on the line. The command was run on a scratch tree at fc9db36c6 plus the carried
 
 ## Break
 
-The per-minute limit put back as it was before 7.135.00: counted under the UTC minute's key, with no rolling window.
+The per-minute limit put back as it was before 7.135.00: counted under the UTC minute's key, with no rolling window. (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/product_proposals.py b/voc-datalake/lambda/shared/product_proposals.py
 --- a/voc-datalake/lambda/shared/product_proposals.py
 +++ b/voc-datalake/lambda/shared/product_proposals.py
-@@ -723,7 +723,7 @@
+@@ -716,7 +716,7 @@
      ``EXTRACT_WINDOW``, 7.135.00: the UTC calendar minute let 12:00:59.9 and 12:01:00.1 both pass) and its count of
      ``now``'s UTC day, and the person's of that day, in ``workspace`` (``WS#{ws}#…``; None: the deployment's)."""
      day = f'{now:%Y-%m-%d}'
@@ -53,8 +52,7 @@ diff --git a/voc-datalake/lambda/shared/product_proposals.py b/voc-datalake/lamb
               ONE_PER_WINDOW),
              ({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#{day}'), 'sk': 'COUNT'},
               PROJECT_EXTRACTS_PER_DAY),
-@@ -739,7 +739,7 @@
-     require_deployment(workspace, PRODUCT_EXTRACT_STORE)
+@@ -731,6 +731,6 @@
      message = (f'Too many extracts: at most {ONE_PER_WINDOW} a minute and {PROJECT_EXTRACTS_PER_DAY} a day per '
                 f'project, {PERSON_EXTRACTS_PER_DAY} a day per person. Try again later.')
 -    windows = (EXTRACT_WINDOW, None, None)
@@ -67,40 +65,32 @@ diff --git a/voc-datalake/lambda/shared/product_proposals.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py F    [100%]
-voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py:45: in test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
 E   AssertionError: assert (202, None) == (429, 'rate_limited')
 E     
 E     At index 0 diff: 202 != 429
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
-========================= 1 failed, 1 warning in 0.76s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
+============================== 1 failed in 0.85s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `product_proposals.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py .    [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py .    [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py .    [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+============================== 1 passed in 0.96s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.26s ===============================
+```
 
 ## Reasons
 
@@ -118,4 +108,5 @@ voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py .    [100%]
 - **not_tautology**: the status, code, message and instants are the test's literals.
 - **stable_3x**: three green runs, 1 passed each, with no sleep.
 - **runs_in_gate**: a method of `TestTheExtract` in `api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval/66 on tree e65c0903 (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.135.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

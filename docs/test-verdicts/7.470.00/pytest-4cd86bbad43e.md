@@ -1,12 +1,12 @@
 ---
 item: 7.470.00
 test: voc-datalake/lambda/agents/test/test_store_workspace_runs.py::test_a_cancelled_workspace_runs_end_leaves_its_listing
-digest: 6ac4158b483d0f1a6ee2049c09f3b762c9a9391e13cb73808aa5fd8617a9b396
+digest: 4a1b9423bae0fc3c87a4bed0010fab3cbe586ac9d0048ca4c92d855d89422dbb
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 98ab6c027..539c2b26e 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____________ test_a_cancelled_workspace_runs_end_leaves_its_listing ____________
@@ -58,14 +58,14 @@ E   assert (False, False) == (True, False)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/agents/test/test_store_workspace_runs.py::test_a_cancelled_workspace_runs_end_leaves_its_listing
-========================= 1 failed, 3 passed in 0.71s ==========================
+============================== 1 failed in 0.31s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/test/test_store_workspace_runs.py .           [100%]
 
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/test/test_store_workspace_runs.py .           [100%]
 
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
@@ -109,3 +109,4 @@ voc-datalake/lambda/agents/test/test_store_workspace_runs.py .           [100%]
 ## Reasons
 
 `test_a_cancelled_workspace_runs_end_leaves_its_listing`: as its name says. Real path: the agents' run store, the Agents API through its handler, the conductor's and the runtime's scope gates, over moto's tables (Step Functions a stand-in); nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 15:2x (12-08) line in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.323.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-digest: b6694bf8a6ec0a83a91039144842c1c775f07cd69672e40ee0196d846e5b84d7
+digest: edcdcbc39569ad1eb7848bea55ee3c4d70ee59cd94fec0e4bf268ea27af1650b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-lead-3h/b4wland
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -69,18 +69,18 @@ ___ test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error ___
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:505: in test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
     assert settings_handler._reference_deps(WorkspaceScope(WS_A), 'figma').secrets == {}
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:2162: in _reference_deps
+voc-datalake/lambda/api/settings_handler.py:2169: in _reference_deps
     secrets = _design_tokens(workspace, strict=True) if uses_tokens else {}
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:1548: in _design_tokens
+voc-datalake/lambda/api/settings_handler.py:1551: in _design_tokens
     return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:1535: in _workspace_tokens
+voc-datalake/lambda/api/settings_handler.py:1538: in _workspace_tokens
     raise design_references.DepsUnavailable(TOKENS_UNREADABLE)
 E   shared.design_references.DepsUnavailable: The design-tool tokens could not be read; try Fetch again
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-============================== 1 failed in 1.13s ===============================
+============================== 1 failed in 1.21s ===============================
 ```
 
 ## Green
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.08s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.39s ===============================
+============================== 1 passed in 1.14s ===============================
 ```
 
 ```
@@ -123,7 +123,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.57s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ## Reasons
@@ -139,3 +139,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

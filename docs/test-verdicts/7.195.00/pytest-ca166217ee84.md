@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_started_assist_completes_in_the_worker_in_its_workspace[questions]
-digest: 97cc680d1dfdc4a4d75a09e974a9e07dbfce48f6dcc83991843f1c759d85741f
+digest: 9e56d17d22251bce973ab5cc70d88dd29db59bd2e555cc400b6b98c14fe29d6e
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -61,41 +61,34 @@ diff --git a/voc-datalake/lambda/shared/assist_jobs.py b/voc-datalake/lambda/sha
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_assists_workspace.py F                 [100%]
-voc-datalake/lambda/api/test/test_assists_workspace.py:174: in test_a_started_assist_completes_in_the_worker_in_its_workspace
+__ test_a_started_assist_completes_in_the_worker_in_its_workspace[questions] ___
+<scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py:174: in test_a_started_assist_completes_in_the_worker_in_its_workspace
+    assert assist_jobs.run(event, projects_handler.ASSIST_WORK) == {'status': assist_jobs.COMPLETED}
 E   AssertionError: assert {'status': 'failed'} == {'status': 'completed'}
 E     
 E     Differing items:
 E     {'status': 'failed'} != {'status': 'completed'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_started_assist_completes_in_the_worker_in_its_workspace[questions]
-========================= 1 failed, 1 warning in 0.93s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_started_assist_completes_in_the_worker_in_its_workspace[questions]
+============================== 1 failed in 1.00s ===============================
 ```
 
 ## Green
 
-After `assist_jobs.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_started_assist_completes_in_the_worker_in_its_workspace[questions]
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+============================== 1 passed in 1.14s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.13s ===============================
+```
 
 ## Reasons
 
@@ -108,5 +101,6 @@ voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
 - **not_tautology**: the expected status, workspace, key and phrase are literals.
 - **stable_3x**: three green runs, with no sleep.
 - **runs_in_gate**: a parametrized module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.195.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

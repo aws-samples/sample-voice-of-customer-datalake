@@ -1,12 +1,12 @@
 ---
 item: 7.543.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key1-delta_source_gone]
-digest: 12b40d29140ff3ca15bf18a5e0d1e5a792bf230ae9cf1907af8b88945ddf7da0
+digest: 112597c6aebabdb575d68ee61bbaa6421cfd6d790aeac58778a27d90e2b6c712
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 90e5b3a68
-tree: 054bc08940babfcf88ac8e2c3c2bfb9d2764de35
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -38,48 +38,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A gone row of a project with no `META` (neither live, deleting nor deleted) is taken for a delete under way, so M3 stops as `delta_project_deleting` rather than as a source gone that no route removes. (The first draft took such a project for live, which let the apply reach S3 in this world's bucket-less setup: a SetupError, not the test's assertion.) In the scratch tree:
+A gone row of a project with no `META` (neither live, deleting nor deleted) is taken for a delete under way, so M3 stops as `delta_project_deleting` rather than as a source gone that no route removes. (The first draft took such a project for live, which let the apply reach S3 in this world's bucket-less setup: a SetupError, not the test's assertion.)
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3689,2 +3689,2 @@
--    if state != PROJECT_LIVE_STATE:
+@@ -3690,7 +3690,7 @@
+         return DELETED if kind != 'series' or store.partition_empty(PROJECTS_TABLE, f'DCOMMENTS#{rest}') else (
+             NOT_A_ROUTE)  # a series' list row goes after its threads
+     if state != PROJECT_LIVE_STATE:
 -        return NOT_A_ROUTE
-+    if state != PROJECT_LIVE_STATE:
 +        return PROJECT_DELETING
+     return DELETED if rest.startswith(CHILD_DELETES.get(kind, ())) or (kind, rest) == SHARE_POINTER else NOT_A_ROUTE
+ 
+ 
 ```
 
 ## Red
 
 ```
-_ test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key1-delta_source_gone] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:580: in test_nothing_expires_while_any_gone_source_stops_m3
-    assert report.get('reason') == reason
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:580: in test_nothing_expires_while_any_gone_source_stops_m3
 E   AssertionError: assert 'delta_project_deleting' == 'delta_source_gone'
 E     
 E     - delta_source_gone
 E     + delta_project_deleting
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key1-delta_source_gone]
-============================== 1 failed in 1.12s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key1-delta_source_gone]
+========================= 1 failed, 1 warning in 1.11s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key1-delta_source_gone]
-============================== 1 passed in 1.10s ===============================
-```
-
-```
-============================== 1 passed in 0.86s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
-============================== 1 passed in 1.08s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 1.11s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 1.05s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +101,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.543.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

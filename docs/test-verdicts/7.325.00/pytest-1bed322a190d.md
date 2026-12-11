@@ -1,12 +1,12 @@
 ---
 item: 7.325.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_a_delete_stopped_after_the_session_rows_before_their_pointers_resumes_and_finishes
-digest: 4da861415485fbdf90788794807ac2400e675a72821d1ce3be3e354e6ee8b6f9
+digest: 176101c97579c00568e781daa003d56ebc151dd5a69ea4b335e8f55cb11fc56a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: a38210c7d
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The sweep no longer releases the session rows: the `_release_sessions(ctx, batch
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1246,7 +1246,7 @@
+@@ -1613,7 +1613,7 @@
      """A page's rows, each by its table's key, in the table its partition is in; first the voice session rows its
      pointers name (``_release_sessions``), so a delete stopped between the two finds the pointers again, and through
      them the rows still left."""
@@ -56,7 +56,7 @@ E
 E     At index 0 diff: {'pk': 'VOICE#vs_proj_c7d8_ended', 'sk': 'SESSION', 'session_id': 'vs_proj_c7d8_ended', 'project_id': 'proj_c7d8', 'status': 'ended', 'kind': 'persona_interview', 'persona_id': 'persona_1', 'starter_sub': 'sub-ada', 'seconds': Decimal('42'), 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'} != None
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_a_delete_stopped_after_the_session_rows_before_their_pointers_resumes_and_finishes
-========================= 1 failed, 1 warning in 1.81s =========================
+========================= 1 failed, 1 warning in 2.47s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-========================= 1 passed, 1 warning in 2.46s =========================
+========================= 1 passed, 1 warning in 2.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-========================= 1 passed, 1 warning in 2.47s =========================
+========================= 1 passed, 1 warning in 3.01s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-========================= 1 passed, 1 warning in 2.46s =========================
+========================= 1 passed, 1 warning in 3.33s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
 A delete stopped after the rows and before their pointers resumes and finishes: the job is run with a time-out hand-over (the injected clock, the true edge) and run again; the rows end gone. Red with the release dropped.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.325.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.325.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.325.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

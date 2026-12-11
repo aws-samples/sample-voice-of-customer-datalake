@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_every_form_the_code_writes_is_placed_or_named
-digest: 8ab4539a41c552655507227a35dec549f081a025f225e82d5991c8fe96fd6586
+digest: fa364f746124b94b01bf17570b8ad98286586065c3e96928a0cc5443d5828d46
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,22 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A form the code writes (`CIRCUIT#`) has no family.
+(Refitted to the code as it is now, the same rule: a form the code writes (`CIRCUIT#`) has no family.) A form the code writes (`CIRCUIT#`) has no family.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
+index 7962493ec..5ed8fdab0 100644
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -87,7 +87,7 @@
+@@ -94,7 +94,7 @@ class Form:
  
  def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
-            owner: str | None = None) -> tuple[Form, ...]:
--    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys)
-+    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys if key != 'CIRCUIT#')
+            owner: str | None = None, names_sort_key: bool = False) -> tuple[Form, ...]:
+-    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys)
++    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys if key != 'CIRCUIT#')  # voc-eval3 break
  
  
- _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
+ #: A sort key a report may show (``Form.names_sort_key``): shaped like a setting's name as the code writes one, lower
 ```
 
 ## Red
@@ -63,7 +64,7 @@ E     {'CIRCUIT#': ['lambda/shared/plugin_circuit.py']}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_every_form_the_code_writes_is_placed_or_named
-============================== 1 failed in 2.16s ===============================
+============================== 1 failed in 4.74s ===============================
 ```
 
 ## Green
@@ -80,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 
-============================== 1 passed in 2.09s ===============================
+============================== 1 passed in 2.21s ===============================
 ```
 
 ```
@@ -93,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 
-============================== 1 passed in 2.09s ===============================
+============================== 1 passed in 2.25s ===============================
 ```
 
 ```
@@ -106,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 
-============================== 1 passed in 2.11s ===============================
+============================== 1 passed in 2.25s ===============================
 ```
 
 ## Reasons
@@ -121,3 +122,4 @@ voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 - **Re-recorded** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 (7.314.00 to 7.316.00, at 7b9add4b5): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); the test unchanged, its Break refitted by hand to the same rule on the code as it is now, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

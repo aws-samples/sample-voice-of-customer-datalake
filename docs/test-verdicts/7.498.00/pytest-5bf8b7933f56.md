@@ -1,12 +1,12 @@
 ---
 item: 7.498.00
 test: voc-datalake/lambda/jobs/retention/test/test_plan_approver_erasure.py::TestThePersonsPlans::test_each_loses_its_approver_and_listing_key_the_cap_row_left
-digest: 489407f4a4d5a965764e89e7b23fbc688698ca58b47da420c2b610ee546cc8d9
+digest: 0abc6db6b58cdf34c43b16f47a67a9f319e329a9d0b492752d0b46911c745069
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -64,7 +64,7 @@ E     At index 2 diff: True != False
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_plan_approver_erasure.py::TestThePersonsPlans::test_each_loses_its_approver_and_listing_key_the_cap_row_left
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_plan_approver_erasure.py .  [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_plan_approver_erasure.py .  [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
@@ -120,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_plan_approver_erasure.py .  [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.498.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.

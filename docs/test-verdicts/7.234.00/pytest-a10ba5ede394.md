@@ -1,12 +1,12 @@
 ---
 item: 7.234.00
 test: voc-datalake/lambda/api/test/test_integrations_handler_mutation.py::TestRunningASource::test_no_aggregates_table_is_a_500_and_nothing_runs
-digest: de82d9218b16ec370a7781fc9777516d26e98610b7282babefffcbd824a7053d
+digest: fde9c9593cab57880746b3751de18904eace9a81afccc9909beb95cc67c70bf0
 verdict: ACCEPT
-evaluator: voc-eval/156
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 5e5041841
-tree: 63a6030d542aa472548ddee1f062d7fd1d9c4848
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ With no aggregates table the route answers that the run was triggered, with no r
 diff --git a/voc-datalake/lambda/api/integrations_handler.py b/voc-datalake/lambda/api/integrations_handler.py
 --- a/voc-datalake/lambda/api/integrations_handler.py
 +++ b/voc-datalake/lambda/api/integrations_handler.py
-@@ -1069,7 +1069,7 @@
+@@ -1070,7 +1070,7 @@
      table = _aggregates()
      if not table:
          logger.error("No aggregates table: the run could not be recorded", extra={"source": source})
@@ -50,40 +50,32 @@ diff --git a/voc-datalake/lambda/api/integrations_handler.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_integrations_handler_mutation.py F     [100%]
-voc-datalake/lambda/api/test/test_integrations_handler_mutation.py:572: in test_no_aggregates_table_is_a_500_and_nothing_runs
-E   AssertionError: assert (200, {'succe...00_c3cd6772'}) == (500, {'succe... Try again.'})
+E   AssertionError: assert (200, {'succe...00_fd465748'}) == (500, {'succe... Try again.'})
 E     
 E     At index 0 diff: 200 != 500
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_integrations_handler_mutation.py::TestRunningASource::test_no_aggregates_table_is_a_500_and_nothing_runs
-========================= 1 failed, 1 warning in 0.78s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_integrations_handler_mutation.py::TestRunningASource::test_no_aggregates_table_is_a_500_and_nothing_runs
+============================== 1 failed in 0.58s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `integrations_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_integrations_handler_mutation.py .     [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_integrations_handler_mutation.py .     [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_integrations_handler_mutation.py::TestRunningASource::test_no_aggregates_table_is_a_500_and_nothing_runs
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_integrations_handler_mutation.py .     [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+============================== 1 passed in 0.53s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.54s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +87,5 @@ voc-datalake/lambda/api/test/test_integrations_handler_mutation.py .     [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/142 on voc-lead's carry of voc-mp-e's 5e0a7379b as 7.234.00 (tree ce7e095d, at f89cd5cd8), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/156 on voc-lead's carry of 7.245.00 (tree 63a6030d, at 5e5041841): the release edits this file, which moved its digest; the test is unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.234.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

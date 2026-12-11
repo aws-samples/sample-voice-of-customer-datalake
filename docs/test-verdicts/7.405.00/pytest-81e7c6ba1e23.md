@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_scan_is_recorded_live_while_it_runs_and_ended_after
-digest: 30e2cbbf75889abd02bf35983363332113dc949c82daa2d1558946fc1db7ce0b
+digest: a1b7d87693a1a8f1804edf53abf1411b7cff82ab5b45a9f708397be2fec75780
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ E
 E     At index 0 diff: [[('memory_scanner#req-scheduled-1', True)]] != [[('memory_scanner#req-scheduled-1', False)]]
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_scan_is_recorded_live_while_it_runs_and_ended_after
-========================= 1 failed, 1 warning in 0.28s =========================
+========================= 1 failed, 1 warning in 0.30s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/memory/test/test_workers_recorded.py .               [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/memory/test/test_workers_recorded.py .               [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.27s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/memory/test/test_workers_recorded.py .               [100%]
-========================= 1 passed, 1 warning in 0.24s =========================
+========================= 1 passed, 1 warning in 0.27s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/memory/test/test_workers_recorded.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.405.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

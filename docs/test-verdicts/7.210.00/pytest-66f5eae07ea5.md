@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py::test_the_approval_draft_marks_what_it_kept_and_dropped
-digest: a884958cbc1f0f8f9a31266171b63d322ac7d7bccc521dcab539ab087bed4246
+digest: de8f7648e4a5bf1fac6e8de25673a394a07a0de9cc1ec4fa5d83df0dbcaaa23f
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -30,57 +30,44 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A kept document is never marked (its origin not recorded).
+A kept document is never marked (its origin not recorded). (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -169,7 +169,7 @@
-             documents[kind] = tuple(previous.documents.get(kind, ()))
-             flagged.extend(f for f in previous.flagged if f.claim.kind == kind)
+@@ -373,2 +373,2 @@
              if base is not None and documents[kind]:
 -                kept[kind] = previous.kept.get(kind, base)
 +                pass
-             continue
-         mapped = [n for n in own if n.kind == kind]
-         own_edits = [e for e in edits if e.kind == kind]
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py:24: in test_the_approval_draft_marks_what_it_kept_and_dropped
+____________ test_the_approval_draft_marks_what_it_kept_and_dropped ____________
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py:24: in test_the_approval_draft_marks_what_it_kept_and_dropped
+    assert f'Kept from version 1 (built from commit `{SHA[:12]}`)' in v2.documents['test-strategy']
 E   AssertionError: assert 'Kept from version 1 (built from commit `d4d4d4d4d4d4`)' in '# Test strategy: `packages/web`\n\n- **tests**: Tests sit beside the code.[^1]\n\n[^1]: `packages/web/test/app.test.ts:1`\n'
-FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py::test_the_approval_draft_marks_what_it_kept_and_dropped
-========================= 1 failed, 1 warning in 0.44s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py::test_the_approval_draft_marks_what_it_kept_and_dropped
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-After `reduce.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py::test_the_approval_draft_marks_what_it_kept_and_dropped
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.py . [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+============================== 1 passed in 0.45s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.43s ===============================
+```
 
 ## Reasons
 
@@ -90,6 +77,6 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_marks.p
 - **Fails on the break.** With no origin, the draft's kept line is missing (line 24).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same behaviour break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval/111 on tree 0893ec92 (the landing validate's jscpd fixes moved shared setup into a helper, so this test's digest moved; no assertion changed): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.210.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.

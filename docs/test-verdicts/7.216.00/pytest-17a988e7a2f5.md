@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_understand.py::test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package
-digest: c25a3989c1171dc651edd14529a0ed4f45ddcf0c42e462b548412f04065fdb09
+digest: 2570dc72c110bc03eac8b0239c0d9fc997b4030364c596af37c96592f87a1239
 verdict: ACCEPT
-evaluator: voc-eval/121
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 67141373a
-tree: e02d94eddff464e512deaa74b05228e84aa02d39
+sha: 688a5a0a4
+tree: a543effef35e2650fe5631fe1cc747d900fbf677
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The mapper's notes are parsed without `root_is_own`: a root-labelled note is the
 diff --git a/voc-datalake/lambda/engineering/knowledge/mapper.py b/voc-datalake/lambda/engineering/knowledge/mapper.py
 --- a/voc-datalake/lambda/engineering/knowledge/mapper.py
 +++ b/voc-datalake/lambda/engineering/knowledge/mapper.py
-@@ -106,4 +106,4 @@
+@@ -103,4 +103,4 @@
      answer = model.complete(ModelRequest(agent=f'mapper:{shard.kind}', model_id=MAP_MODEL, system=SYSTEM,
                                           prompt=prompt, max_tokens=MAX_ANSWER_TOKENS))
      # (the shard's notes are its package's own: one labelled the root `.` is attributed to it, 7.216.00)
@@ -47,43 +47,36 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/mapper.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand.py F      [100%]
-voc-datalake/lambda/engineering/knowledge/test/test_understand.py:120: in test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package
+_____ test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package ______
+<scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand.py:120: in test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package
+    assert {n.claim for kind in pack.documents for n in pack.documents[kind]} == {
 E   AssertionError: assert set() == {'Commit mess... src/routes.'}
 E     
 E     Extra items in the right set:
 E     'Reviewers ask for a test with each change.'
-E     'Commit messages follow a type(scope) prefix.'
 E     'Routes live under src/routes.'
+E     'Commit messages follow a type(scope) prefix.'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/engineering/knowledge/test/test_understand.py::test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package
-========================= 1 failed, 1 warning in 0.56s =========================
+FAILED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand.py::test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
 
-After `mapper.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand.py .      [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand.py .      [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+PASSED <scratch>/voc-datalake/lambda/engineering/knowledge/test/test_understand.py::test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/engineering/knowledge/test/test_understand.py .      [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+============================== 1 passed in 0.59s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.61s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/engineering/knowledge/test/test_understand.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.216.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
