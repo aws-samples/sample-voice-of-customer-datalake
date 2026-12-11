@@ -18,6 +18,51 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.555.00] - 2026-12-11
+
+The feature gate's carry: a support-change record also carries an entry on its digest alone, which is what `check` took
+before the recorded change.
+
+### Fixed
+
+- **7.554.00's record carried almost none of the entries it was built for** (`scripts/feature_gate/carry.py`). The
+  carry compared each entry's whole evidence with what was judged: the product modules its test imports, the support
+  modules, the toolchain. A dry run on train 47 carried none of the first 2000 of M3-2's ~3400 moved entries. Each had
+  a difference older than M3-2, or one in the product code M3-2 itself changed. Those entries had stood on their
+  digest until then: `check` keeps an acceptance whose digest still matches, and the digest covers the test file, its
+  conftest chain, the configs and the test-side imports, never product code.
+- **Now `decide` first tries the digest route.** The entry carries by a usable record when, of its digest's files,
+  exactly one is that record's conftest, holding the record's after content, and the digest with the record's before
+  content in that file's place is the verdict's. That is voc-eval's condition 3, as `check` reads an acceptance: the
+  test's own file and every other conftest unchanged. The acceptance must be committed, and the commit that made it
+  must give back the verdict's digest, and the entry's own fields and verdict file must be as that commit holds
+  them. Together these bind the route to the acceptance as `judged` binds the full route. A
+  digest file that is a link or outside the repository refuses the route. Otherwise the whole evidence is compared, as in 7.554.00.
+- **What the route compares, and what it does not.** It stands where `check` stood on an acceptance no carry held:
+  the digest's files only. The toolchain, the product code a test imports and the item's records are not compared
+  on it, as `check` never compared them; the seeded audit's replays judge them. The record's conditions stand: it
+  is reviewed, unvoided and passing its machine check, and the revert voids every record its entries name.
+
+### Tests
+
+- `scripts/feature_gate/test/test_support_change.py`:
+  `test_product_code_changed_beside_the_recorded_conftest_still_carries_on_the_digest`. The product module the test
+  imports changed beside the conftest. The entry carries by the record, and `check` accepts it. Before this release
+  it was moved for its break target. The other 28 cases pass unchanged. A change to the test file, or the conftest
+  changed again, still moves the entry.
+- `test_a_link_among_the_digests_files_refuses_the_digest_route` and
+  `test_an_acceptance_not_committed_refuses_the_digest_route`, and
+  `test_a_verdict_edited_after_its_acceptance_refuses_the_digest_route` (its binding): the route's refusals.
+
+### Tenet check
+
+- **Tenet 1 and D4:** a carried entry holds exactly what `check` held before the change: its digest's inputs, but
+  for the one recorded, reviewed and machine-checked conftest. Product code moves no acceptance, as it never did. The
+  audit's seeded replays are what judge the product side.
+- **Scale and cost:** untouched; internal tooling, nothing deployed.
+- **What it is not:** no change to the record, its machine check, the review or the revert, and none to the carry of
+  an entry no record covers.
+
 ## [7.554.00] - 2026-12-10
 
 The feature gate's carry: a reviewed support-change record takes one autouse fixture added to a conftest for no change

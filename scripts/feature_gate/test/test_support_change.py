@@ -259,3 +259,60 @@ def test_a_malformed_record_is_refused_at_its_review(trained: tuple[Path, str], 
     capsys.readouterr()
     assert run(repo, 'support-change', 'review', 'm3-2-freeze', '--sha', 'HEAD', '--session', 'eval-2/a') == 2
     assert 'cannot be read' in capsys.readouterr().err
+
+
+def test_product_code_changed_beside_the_recorded_conftest_still_carries_on_the_digest(
+        trained: tuple[Path, str], capsys: pytest.CaptureFixture[str]):
+    # The digest never covered product code (check kept an acceptance whose product module changed): with the only
+    # change to the digest's inputs the recorded conftest, the entry carries as check took it before the change.
+    repo, train = trained
+    path = repo / 'voc-datalake/lambda/api/widget.py'
+    path.write_text(path.read_text(encoding='utf-8').replace('return len(items)', 'return len(list(items))'),
+                    encoding='utf-8')
+    commit_all(repo, 'the product changed too')
+    reviewed(repo, train)
+    out = carry_out(repo, capsys, '--write')
+    assert f'{ITEM}: {TEST}: carried from' in out
+    assert entry(repo)[carry.CARRIED_KEY][support_change.CARRIED_SUPPORT_KEY] == 'm3-2-freeze'
+    capsys.readouterr()
+    assert run(repo, 'check') == 0
+
+
+def test_a_link_among_the_digests_files_refuses_the_digest_route(trained: tuple[Path, str],
+                                                                  capsys: pytest.CaptureFixture[str]):
+    repo, train = trained
+    reviewed(repo, train)
+    support = repo / 'voc-datalake/lambda/api/test/support.py'
+    copy = repo / 'voc-datalake/lambda/api/test/support_copy.py'
+    copy.write_text(support.read_text(encoding='utf-8'), encoding='utf-8')
+    support.unlink()
+    support.symlink_to(copy.name)
+    commit_all(repo, 'a support module turned into a link')
+    out = carry_out(repo, capsys)
+    assert f'{ITEM}: {TEST}: moved, for an evaluator' in out   # a link is never read: no route carries it
+    assert f'{ITEM}: {TEST}: carried from' not in out
+
+
+def test_an_acceptance_not_committed_refuses_the_digest_route(trained: tuple[Path, str],
+                                                               capsys: pytest.CaptureFixture[str],
+                                                               monkeypatch: pytest.MonkeyPatch):
+    repo, train = trained
+    reviewed(repo, train)
+    monkeypatch.setattr(carry, 'recorded_at', lambda *_: None)
+    out = carry_out(repo, capsys)
+    assert 'the acceptance is not committed' in out
+    assert f'{ITEM}: {TEST}: carried from' not in out
+
+
+def test_a_verdict_edited_after_its_acceptance_refuses_the_digest_route(trained: tuple[Path, str],
+                                                                       capsys: pytest.CaptureFixture[str]):
+    # The route is bound to the acceptance: the commit that made it gives back the verdict's digest, and the entry's
+    # own fields and verdict file are as that commit holds them.
+    repo, train = trained
+    reviewed(repo, train)
+    path = repo / str(entry(repo)['verdict'])
+    path.write_text(path.read_text(encoding='utf-8') + '\nA line added after the acceptance.\n', encoding='utf-8')
+    commit_all(repo, 'the verdict edited')
+    out = carry_out(repo, capsys)
+    assert f'{ITEM}: {TEST}: carried from' not in out
+    assert f'{ITEM}: {TEST}: moved, for an evaluator' in out

@@ -24,7 +24,11 @@ writes ``judged``. Compared:
 3. every file the digest covers (the conftest chain, pytest.ini, its in-repo imports, ``drives``) and every test-support
    module those reach (followed to their closure; past ``SUPPORT_CAP`` nothing carries), the same; none joined or left; none of
    them, nor any file the verdict's Break touches, untracked; except one conftest whose only change a reviewed support-change
-   record names (support_change.py: one autouse fixture, the owner's (B) of 2026-12-10);
+   record names (support_change.py: one autouse fixture, the owner's (B) of 2026-12-10). With such a record an entry
+   first tries the digest route (``_digest_route``, 7.555.00): its digest's files only, the recorded conftest at its
+   before, bound to the acceptance's commit and the entry's own fields; conditions 3 and 4 beyond the digest (the
+   support closure, the break's targets, the toolchain) and the item's records are not compared there, as ``check``
+   never compared them on an acceptance no carry held;
 4. every file the verdict's Break touches, and the toolchain (``TOOLCHAIN``: the interpreters, the runners, their
    configs, the pinned runner script), the same (a lockfile's own version fields aside);
 5. the item's kind, title and exemption and its decision and exemption records, as ``judged`` holds them (the
@@ -628,6 +632,13 @@ def decide(git: gitio.Git, root: Path, item: dict[str, Any], entry: dict[str, An
     d.reasons += [f'the node is not one case: {p}' for p in resolve.case_problems(root, entry)]
     if verdict._normal(resolve.command(entry)) not in verdict._normal(v.sections.get('Command', '')):   # its rule
         d.reasons.append("the test's command is not the verdict's")
+    recorded = recorded_at(git, str(item['id']), entry) if not d.reasons and not found.problems else None
+    # Bound to the acceptance (as judged is, above): the commit that made it gives back the verdict's digest.
+    if recorded is not None and registry.is_sha(v.front.get('sha')) and digest_at(
+            git, recorded, list(found.files)) == v.front.get('digest') and _own_fields_hold(
+            git, root, item, entry, recorded) and (rid := _digest_route(git, root, v, found)):
+        d.support, d.judged, d.base = rid, True, str(v.front.get('sha'))
+        return d
     ev = evidence(git, root, v, found)
     d.reasons += ev.problems
     if found.problems:
@@ -665,6 +676,59 @@ def _usable(git: gitio.Git, root: Path) -> Usable:
             recs, lambda sha, rel: gitio.show(git, sha, rel), lambda sha: gitio.commit_of(git, f'{sha}^', ours=True))
         _USABLE[git] = usable, {**blocked, **({'*': unread} if unread else {})}
     return _USABLE[git]
+
+
+def _digest_route(git: gitio.Git, root: Path, v: verdict.Verdict, found: resolve.Resolved) -> str | None:
+    """The support-change record by which ``found`` carries on its digest alone: exactly one file of the digest is a
+    usable record's conftest, holding the record's after content now, and the digest with that file's before content
+    in its place is the verdict's (support_change.py, condition 3: nothing else of the digest changed). None
+    otherwise, and the carry compares the whole evidence as before. It stands where ``check`` stands on an
+    acceptance no carry holds: the digest's files, never the toolchain, product code or the item's records, which
+    the seeded audit's replays judge. A digest file that is a link or outside the repository refuses the route."""
+    if any(not resolve._safe(root, name) or (root / name).is_symlink() for name in found.files) or untracked(
+            git, list(found.files)):
+        return None   # never read a link, a path outside the repository or a file git does not track
+    usable, _ = _usable(git, root)
+    read = tree_reader(root)
+    hits = [(rel, r) for rel in found.files for r in usable.get(rel, ())
+            if (text := read(rel)) is not None and support_change.sha256(text) == r['after']]
+    if len(hits) != 1:
+        return None
+    rel, rec = hits[0]
+    before = _before_text(git, root, rec['id'], rel)
+    if before is None or support_change.sha256(before) != rec['before']:
+        return None
+    h = hashlib.sha256()
+    for name in found.files:
+        data = before.encode('utf-8') if name == rel else (root / name).read_bytes()
+        h.update(name.encode('utf-8') + b'\0' + data + b'\0')
+    return str(rec['id']) if h.hexdigest() == v.front.get('digest') else None
+
+
+def _own_fields_hold(git: gitio.Git, root: Path, item: dict[str, Any], entry: dict[str, Any], recorded: str) -> bool:
+    """The entry's own fields (``ENTRY_FIELDS``) and its verdict file as the commit that made the acceptance holds
+    them, as the full route compares them."""
+    at = _entry_at(git, recorded, str(item['id']), resolve.test_id(entry))
+    if at is None:
+        return False
+    then = _records_part(*at, git_reader(git, recorded))
+    now = _records_part(item, entry, tree_reader(root))
+    own = [k for k in then if k not in _item_records(then)]
+    return all(then[k] == now.get(k) for k in own)
+
+
+_BEFORE: weakref.WeakKeyDictionary[Callable[..., Any], dict[tuple[str, str], str | None]] = weakref.WeakKeyDictionary()
+
+
+def _before_text(git: gitio.Git, root: Path, rec_id: str, rel: str) -> str | None:
+    """The record's file as the train's first parent holds it, read once per git callable (one run)."""
+    seen = _BEFORE.setdefault(git, {})
+    if (rec_id, rel) not in seen:
+        recs, _ = support_change.load(root)
+        train = next((str(r['train']) for r in recs if r['id'] == rec_id), None)
+        parent = gitio.commit_of(git, f'{train}^', ours=True) if train else None
+        seen[(rec_id, rel)] = gitio.show(git, parent, rel) if parent else None
+    return seen[(rec_id, rel)]
 
 
 def _is_toolchain(rel: str) -> bool:

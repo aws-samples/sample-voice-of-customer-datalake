@@ -1,0 +1,23 @@
+{
+  "id": "m3-2-freeze",
+  "train": "3e7bb16567c8398d38c6c9678c7844d6cdcf13b3",
+  "files": [
+    {
+      "path": "voc-datalake/lambda/conftest.py",
+      "before": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+      "after": "c347a04b1c9adea84c22199b44a8ea8f4a16fdf9fa3ea0bd55b8dca96a9db2d7",
+      "fixture": "the_deployment_is_not_frozen"
+    },
+    {
+      "path": "voc-datalake/plugins/conftest.py",
+      "before": "86673bcc6873762fa4b5971a81c1056f1a4153945d465c996b687520ad9be9e5",
+      "after": "2da5f73267a7b755e290c6730a11bdf7a2d9cc4c5990b1c9efc070e92f5f6769",
+      "fixture": "the_deployment_is_not_frozen"
+    }
+  ],
+  "reason": "M3-2 (7.551.00) pins the migration's freeze to not frozen in every test: shared/deployment_freeze.FREEZE read as a FreezeCache that answers not frozen without a voc-workspaces read, the production default every test assumed before M3-2 (no freeze row in any test's store). In the lambda conftest a new autouse fixture; in the plugins conftest the existing autouse fixture of the same name extended by the same two lines. A test of the freeze puts its own FreezeCache there.",
+  "proposed_by": "voc-lead-3h/b4wland",
+  "reviewed_by": "voc-eval/248",
+  "reviewed_at": "6fa80e1026ca4c4cd3cd8f925b479ee09b77f06d",
+  "voided_at": null
+}

@@ -548,9 +548,18 @@ support_change.py`):
    with that fixture's block taken out (its decorators to its last line, and the blank lines after it; at the file's
    end, the ones before it) is the same, byte for byte, before and after. Any second change fails it, at the proposal,
    at the review and at every carry.
-3. Only that file: an entry carries by a record only when, of its evidence's changed files, exactly one is covered
-   from the record's before to its after. Any other difference moves the entry as before, and so do two recorded
-   conftests in one chain. The carried record names it (`carried.support`).
+3. Only that file, on one of two routes. The carried record names the record (`carried.support`).
+   - **The digest route (7.555.00), tried first:** of the digest's files exactly one is a usable record's
+     conftest holding the record's after content, and the digest with the before content in its place is the
+     verdict's. Any other change to a digest file (the test's own file, another conftest, a config, a test-side
+     import) refuses it, as do two recorded conftests. That is what `check` took before the change, since the
+     digest never covered product code. So the toolchain, product code and the item's records are not compared
+     on this route; the seeded audit's replays judge them. It needs the acceptance committed, its commit giving
+     back the verdict's digest (bound to the acceptance, as `judged` is), and refuses a digest file that is a link
+     or outside the repository.
+   - **The full-evidence route, otherwise:** of the evidence's changed files exactly one is covered from the
+     record's before to its after. Any other difference moves the entry, as before 7.554.00, and so do two
+     recorded conftests in one chain.
 4. The audit as above. `carry --revert <sha>` also voids each record a reverted carry used (`voided_at`), and a
    voided record carries nothing again, nor does another record naming the same file and hashes (its proposal is
    refused). An entry moved past a recorded conftest names why the record did not carry it. A revert voids every record
