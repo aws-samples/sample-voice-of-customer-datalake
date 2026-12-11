@@ -219,13 +219,14 @@ def test_the_refusals_sentence_reads_the_move_only_when_refusing(freeze, resolve
     assert reads.count == 1
 
 
-def _seam_write(resolve: bool) -> None:
+def _seam_scope(resolve: bool) -> object:
     """A governed write that named a workspace (the middleware's mark) reaching the seam with no workspace resolved:
-    with the switch off, always the deployment's; with it on, a backstop (the resolver answers none)."""
+    with the switch off, always the deployment's; with it on, a backstop (the resolver answers none). Its scope, or
+    the seam's refusal raised."""
     with patch.object(project_request_scope, 'RESOLVE', resolve), \
             patch.object(project_request_scope, 'request_workspace', return_value=None), \
             deployment_freeze.deployment_write_pending():
-        assert project_scope({'headers': {'X-Workspace-Id': WS}}, fresh=True) == DEPLOYMENT
+        return project_scope({'headers': {'X-Workspace-Id': WS}}, fresh=True)
 
 
 @pytest.mark.parametrize(('resolve', 'code', 'message'), [
@@ -235,17 +236,24 @@ def _seam_write(resolve: bool) -> None:
 def test_after_the_move_the_seams_refusal_says_what_helps(freeze, resolve, code, message):
     freeze(False, mark=MARKED)
     with pytest.raises(WorkspaceRequired) as raised:
-        _seam_write(resolve)
+        _seam_scope(resolve)
     assert (raised.value.code, raised.value.message) == (code, message)
 
 
 @pytest.mark.parametrize('resolve', [True, False], ids=['switch-on', 'switch-off'])
 def test_before_the_move_the_seams_backstop_lets_the_write_through(freeze, resolve):
+    """Before the move (no freeze, no mark) the write goes on in the deployment's scope, the switch on or off: a
+    refusal is this test's failure, said here, never a crash before its assert."""
     freeze(False, mark=None)
-    _seam_write(resolve)
+    try:
+        scope = _seam_scope(resolve)
+    except WorkspaceRequired as refused:
+        pytest.fail(f'the seam refused a write before the move: {refused.code}')
+    else:
+        assert scope == DEPLOYMENT
 
 
 def test_with_the_switch_on_a_mark_that_cannot_be_read_is_the_retryable_503(freeze):
     freeze(False, mark=UNREADABLE)
     with pytest.raises(deployment_freeze.DeploymentMoving):
-        _seam_write(True)
+        _seam_scope(True)

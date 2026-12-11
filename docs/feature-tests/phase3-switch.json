@@ -219545,6 +219545,40 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "724b6aa1f"
       }
+    },
+    {
+      "id": "7.568.00",
+      "aliases": [
+        "7.568.0"
+      ],
+      "title": "7.567.00's rejected seam backstop test now fails at its own check.",
+      "source": {
+        "changelog": "7.568.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_split_switch.py::test_before_the_move_the_seams_backstop_lets_the_write_through[switch-on]",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e86c2f39e96459117dd6ddbba921f953d79baecabab578f2e7684eab50ac57fa",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "7.568.00 rewrites one unit test and adds its CHANGELOG entry: no change a person sees, so no user flow to test.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

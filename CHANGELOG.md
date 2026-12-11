@@ -18,6 +18,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.568.00] - 2026-12-11
+
+**7.567.00's rejected seam backstop test now fails at its own check.** Tests and this entry only.
+
+### Tests
+
+- `lambda/api/test/test_route_split_switch.py`
+  `test_before_the_move_the_seams_backstop_lets_the_write_through`: before the move (no freeze, no mark), a governed
+  write reaching the projects seam goes on in the deployment's scope, with the switch on or off. Its only assertion
+  used to sit in the file's helper, so a break of its rule (the seam refusing before the move) raised
+  `WorkspaceRequired` before any assertion ran: red by a crash, not by its check. Now the test catches the refusal
+  and fails with `pytest.fail`, naming its code, then asserts `scope == DEPLOYMENT` itself. The helper `_seam_scope`
+  returns the scope. The `_seam_write` wrapper is gone; its two other callers sit inside `pytest.raises`, so a missing
+  refusal still fails them.
+  - On the record's own break (`refuse_after_the_move(ROUTE_MOVED)` replaced by `raise WorkspaceRequired()`), it fails
+    in its own function: "the seam refused a write before the move: workspace_required".
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.568.00 is seeded with a `feature -> no-behaviour` decision and an e2e
+  `no-user-flow` exemption: a test rewrite, no change a person sees. The rewritten `[switch-on]` case, the one
+  rejected, is registered under 7.568.00, and its 7.567.00 entry's retire is proposed: it leaves 7.567.00 once
+  reviewed. The `[switch-off]` case was accepted and stays in 7.567.00. It and the file's other accepted entries are
+  to be judged again at the file's new digest, in the evaluators' records.
+- `lib/test-support/baseline.json`: the version's template hashes only.
+
+### Tenet check
+
+- **Tenet 6 (fail-closed):** the seam's backstop is pinned by a test that is red where it judges.
+- **Tenets 1 to 5 and 7, D1 to D8:** untouched (no code change).
+- **What it is not:** no rule loosened, and no product code changed.
+
 ## [7.567.00] - 2026-12-11
 
 The route split's slice B (docs/multi-workspace.md, the cut-over's precondition (e4); B1, question 1
