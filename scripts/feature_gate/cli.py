@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import fcntl
+import json
 import os
 import sys
 from collections.abc import Iterator
@@ -34,7 +35,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import carry, checks, gitio, items, ratchet, records, registry, report, resolve, verdict
+from . import carry, checks, gitio, items, ratchet, records, registry, report, resolve, support_change, verdict
 from .checks import Ctx
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -376,6 +377,10 @@ def _carry_revert(ctx: Ctx, reg: registry.Registry, accepted: list[tuple[dict[st
         ctx.say(f'moved again, for an evaluator: {resolve.test_id(entry)}')
     if dropped:
         registry.save(ctx.root, reg)
+    # Every record a reverted entry names, even one a later train's carry used: voiding sends entries back to an
+    # evaluator and never accepts one, so voiding too much is the safe side (voc-eval's condition 4).
+    _void_support(ctx, {str(e[carry.CARRIED_KEY][support_change.CARRIED_SUPPORT_KEY]) for e in dropped
+                        if e[carry.CARRIED_KEY].get(support_change.CARRIED_SUPPORT_KEY)}, sha)
     ctx.say(f'feature_gate carry --revert {sha}: {len(dropped)} carry(ies) reverted')
     return 0 if dropped else 1
 
@@ -431,6 +436,106 @@ def cmd_carry(ctx: Ctx, args: argparse.Namespace) -> int:
             registry.save(ctx.root, reg)
     ctx.say(f'feature_gate carry: {done} carried, {refused} moved for an evaluator'
             + ('' if args.write else ' (dry run: --write saves the carries)'))
+    return 0
+
+
+def _support_record(ctx: Ctx, rec_id: str) -> tuple[Path, dict[str, Any]]:
+    path = ctx.root / support_change.record_path(rec_id)
+    if not path.is_file():
+        raise Refused(f'no support-change record {rec_id} ({support_change.record_path(rec_id)})')
+    try:
+        rec = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as err:
+        raise Refused(f'{support_change.record_path(rec_id)} cannot be read ({err})') from err
+    if not isinstance(rec, dict):
+        raise Refused(f'{support_change.record_path(rec_id)} is not a record (an object)')
+    return path, rec
+
+
+def _write_support(path: Path, rec: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rec, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+
+
+def _void_support(ctx: Ctx, used: set[str], sha: str) -> None:
+    """Void each support-change record a reverted carry used (after the revert is saved, so a record that cannot
+    be read stops nothing: it is named, and its carries are reverted all the same)."""
+    for rec_id in sorted(used):
+        try:
+            path, rec = _support_record(ctx, rec_id)
+        except (Refused, ValueError) as err:
+            ctx.say(f'the support-change record {rec_id} could not be voided ({err}): void it by hand')
+            continue
+        if rec.get('voided_at') is None:
+            _write_support(path, {**rec, 'voided_at': sha})
+            ctx.say(f'voided the support-change record {rec_id}: it carries nothing again')
+
+
+def _support_problems(ctx: Ctx, rec: dict[str, Any]) -> list[str]:
+    return support_change.problems_of(rec, lambda sha, rel: gitio.show(ctx.git, sha, rel),
+                                      lambda sha: gitio.commit_of(ctx.git, f'{sha}^', ours=True))
+
+
+def cmd_support_change(ctx: Ctx, args: argparse.Namespace) -> int:
+    """Propose a support-change record (support_change.py: one autouse fixture added to, or extended in, a conftest
+    by the train's commit), or review another session's. The machine check runs on both; a review records the
+    reviewer and the commit reviewed on."""
+    session = _session(args)
+    if args.action == 'propose':
+        return _propose_support(ctx, args, session)
+    return _review_support(ctx, args, session)
+
+
+def _propose_support(ctx: Ctx, args: argparse.Namespace, session: str) -> int:
+    path = ctx.root / support_change.record_path(args.id)
+    if path.exists():
+        raise Refused(f'{support_change.record_path(args.id)} exists: a record is written once')
+    if not args.train:
+        raise Refused('propose takes --train <the commit that made the change>')
+    train = gitio.commit_of(ctx.git, args.train)
+    parent = gitio.commit_of(ctx.git, f'{args.train}^', ours=True) if train else None
+    if train is None or parent is None:
+        raise Refused(f'--train {args.train}: no commit with a parent here')
+    files = []
+    for spec in args.file or []:
+        rel, sep, name = spec.partition(':')
+        if not sep or not name:
+            raise Refused(f'--file {spec!r} is not PATH:FIXTURE')
+        before, after = gitio.show(ctx.git, parent, rel), gitio.show(ctx.git, train, rel)
+        files.append({'path': rel, 'before': support_change.sha256(before or ''),
+                      'after': support_change.sha256(after or ''), 'fixture': name})
+    rec = {'id': args.id, 'train': train, 'files': files, 'reason': args.reason or '', 'proposed_by': session,
+           'reviewed_by': None, 'reviewed_at': None, 'voided_at': None}
+    voided = support_change.voided_changes(support_change.load(ctx.root)[0])
+    if any((f['path'], f['before'], f['after']) in voided for f in files):
+        raise Refused('a voided record named this change: it never carries again (an evaluator replays its '
+                      'entries)')
+    problems = support_change.shape_problems(rec) + [
+        p for p in _support_problems(ctx, rec) if p != 'not reviewed yet']
+    if problems:
+        raise Refused('; '.join(problems))
+    _write_support(path, rec)
+    ctx.say(f'proposed the support-change record {args.id} ({support_change.record_path(args.id)}): it carries once '
+            'another session reviews it (support-change review)')
+    return 0
+
+
+def _review_support(ctx: Ctx, args: argparse.Namespace, session: str) -> int:
+    path, rec = _support_record(ctx, args.id)
+    if rec.get('reviewed_by') is not None:
+        raise Refused(f"{args.id} was reviewed by {rec['reviewed_by']} at {rec['reviewed_at']}")
+    sha = gitio.commit_of(ctx.git, args.sha or '')
+    if sha is None:
+        raise Refused('--sha: the commit you reviewed it on, here')
+    if not gitio.descends(ctx.git, str(rec.get('train')), sha):
+        raise Refused(f"--sha {sha} does not hold the record's train {rec.get('train')}: review it on a commit "
+                      'that has the change')
+    rec = {**rec, 'reviewed_by': session, 'reviewed_at': sha}
+    problems = support_change.shape_problems(rec) + _support_problems(ctx, rec)
+    if problems:
+        raise Refused('; '.join(problems))
+    _write_support(path, rec)
+    ctx.say(f'reviewed the support-change record {args.id} at {sha}')
     return 0
 
 
@@ -683,6 +788,19 @@ def _add_carry_and_run(sub: Any) -> None:
     run.add_argument('--sha', required=True)
 
 
+def _add_support_change(sub: Any) -> None:
+    support = sub.add_parser('support-change', help='propose or review a support-change record (the carry past one '
+                                                    'autouse fixture added to a conftest)')
+    support.add_argument('action', choices=('propose', 'review'))
+    support.add_argument('id', help='the record\'s id, a lower-case slug (its file is support-changes/<id>.json)')
+    support.add_argument('--train', help='propose: the commit that made the change')
+    support.add_argument('--file', action='append', metavar='PATH:FIXTURE',
+                         help='propose: a conftest and the fixture the train added or extended; repeat for each')
+    support.add_argument('--reason', help='propose: why the fixture changes no test\'s evidence')
+    support.add_argument('--sha', help='review: the commit you reviewed it on')
+    support.add_argument('--session')
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog='feature_gate.py', description='The roadmap gate (docs/feature-tests/README.md).')
     sub = p.add_subparsers(dest='command', required=True)
@@ -752,13 +870,14 @@ def _parser() -> argparse.ArgumentParser:
     gap.add_argument('--reason', required=True,
                      help="the owner's approval, quoted, and what the pre-landing live check showed")
     gap.add_argument('--session')
+    _add_support_change(sub)
     _add_carry_and_run(sub)
     return p
 
 
 COMMANDS = {'check': cmd_check, 'seed': cmd_seed, 'baseline': cmd_baseline, 'stats': cmd_stats,
             'register': cmd_register, 'brief': cmd_brief, 'accept': cmd_accept, 'reject': cmd_reject,
-            'exempt': cmd_exempt, 'review-exemption': cmd_review_exemption, 'live-verdict': cmd_live_verdict,
+            'exempt': cmd_exempt, 'review-exemption': cmd_review_exemption, 'support-change': cmd_support_change, 'live-verdict': cmd_live_verdict,
             'propose-gap': cmd_propose_gap,
             'propose-change': cmd_propose_change, 'review-change': cmd_review_change, 'carry': cmd_carry,
             'run': cmd_run}

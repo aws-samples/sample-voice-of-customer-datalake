@@ -533,6 +533,38 @@ audit is what would catch them. Another test's body is not compared (the rule le
 target and leaves state behind is likewise the audit's to catch. Every `package-lock.json` and Python pin counts for
 every test (voc-eval's condition 4, repo-wide): a dependency move anywhere carries nothing.
 
+### A support-change record (7.554.00)
+
+A conftest's change moves the digest of every test under it, and the carry's rule (3) carries none of them. One kind of
+change can be carried anyway: a train adds one autouse fixture to a `conftest.py`, or extends one in place, to pin a
+production default every test already assumed (M3-2's `the_deployment_is_not_frozen`, which moved about 3400 accepted
+entries). The owner chose this on 2026-12-10, held to the evaluators' five conditions (`scripts/feature_gate/
+support_change.py`):
+
+1. A record, `docs/feature-tests/support-changes/<id>.json`, names the train's commit, and for each conftest its
+   sha256 before (at the train's first parent) and after (at the train), and the fixture
+   (`support-change propose <id> --train <sha> --file <path>:<fixture> --reason R`).
+2. A machine check: the fixture is one top-level `@pytest.fixture(autouse=True)` after the change, and the file
+   with that fixture's block taken out (its decorators to its last line, and the blank lines after it; at the file's
+   end, the ones before it) is the same, byte for byte, before and after. Any second change fails it, at the proposal,
+   at the review and at every carry.
+3. Only that file: an entry carries by a record only when, of its evidence's changed files, exactly one is covered
+   from the record's before to its after. Any other difference moves the entry as before, and so do two recorded
+   conftests in one chain. The carried record names it (`carried.support`).
+4. The audit as above. `carry --revert <sha>` also voids each record a reverted carry used (`voided_at`), and a
+   voided record carries nothing again, nor does another record naming the same file and hashes (its proposal is
+   refused). An entry moved past a recorded conftest names why the record did not carry it. A revert voids every record
+   its reverted entries name, even one only a later train's carry used: voiding sends entries back to an
+   evaluator and never accepts one, so it errs on that side. A review's `--sha` must hold the train.
+5. A record counts only once another session (another root) reviewed it on a commit
+   (`support-change review <id> --sha <HEAD>`), and only while its machine check passes. `check` compares the same way
+   every time.
+
+A record is read from its train's commit and that commit's first parent, so it carries only while both are in the
+clone. A train the line never rewrites (a fast-forward push) keeps them; where they are gone, its entries are moved
+again, for an evaluator, as without a record. A fixture extended in place must have been an autouse fixture before
+too: no other function becomes one under a record.
+
 ## The program
 
 | Command | Does |
@@ -553,7 +585,8 @@ every test (voc-eval's condition 4, repo-wide): a dependency move anywhere carri
 | `live-verdict --item X --run R --sha S --time T --evidence P --reason "…"` | records the live check that closes a reviewed `live-only` exemption's `e2e` layer (`live-verdict.md`); refused without that reviewed exemption or when the record would not hold |
 | `propose-gap --item X --approved T --reason "…"` | proposes the owner-approved gap (`owner-gap.md`) that closes that `e2e` layer until its live verdict can be recorded; another session signs it with `review-change X --gap` |
 | `carry [--write]` | carries each moved acceptance whose evidence still holds (above), with no replay; lists the rest, each with its reason, for an evaluator; a dry run unless `--write` |
-| `carry --audit --seed <nonce>` / `carry --revert <sha>` | names the carried entries the train replays anyway / marks the carries made at that sha reverted (they stay moved until replayed) |
+| `carry --audit --seed <nonce>` / `carry --revert <sha>` | names the carried entries the train replays anyway / marks the carries made at that sha reverted (they stay moved until replayed), and voids the support-change records they used |
+| `support-change propose <id> --train <sha> --file <path>:<fixture> --reason R` / `support-change review <id> --sha <HEAD>` | proposes a support-change record (above), after its machine check / another session reviews it |
 | `run --sha <sha>` | the full run per build: a stub for now (TODO, `scripts/feature_gate/report.py`) |
 
 Run from the repository root: `bash scripts/pinned.sh python scripts/feature_gate.py <command>`. The package:

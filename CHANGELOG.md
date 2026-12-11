@@ -18,6 +18,60 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.554.00] - 2026-12-10
+
+The feature gate's carry: a reviewed support-change record takes one autouse fixture added to a conftest for no change
+(the owner, 2026-12-10: option (B), on the evaluators' five conditions).
+
+### Added
+
+- **`scripts/feature_gate/support_change.py` and `feature_gate.py support-change propose|review`.** A record,
+  `docs/feature-tests/support-changes/<id>.json`, names a train's commit, and for each conftest it covers: its sha256
+  before (at the train's parent) and after (at the train), and the fixture. Before, a conftest change moved every
+  accepted entry under it, and an evaluator replayed each one. Now the carry takes that one file's change for none, on
+  five conditions, each checked by the tool:
+  1. **The record names each file** with its hashes, the fixture and the train.
+  2. **A machine check:** the file is a `conftest.py`, the fixture is one top-level `@pytest.fixture(autouse=True)`
+     after the change, and the file with that fixture's block taken out is the same, byte for byte, before and
+     after. Any second change in the file fails it. A fixture extended in place passes the same way.
+  3. **Only that file:** of the files that changed since what was judged, exactly one is covered, from the record's
+     before to its after. Any other difference still moves the entry: the test, its own file, a support module,
+     another conftest, the toolchain, the records. So do two recorded conftests in one chain.
+  4. **The audit:** the seeded tenth is replayed as before. `carry --revert <sha>` reverts every carry made at that
+     sha, and voids each record they used (`voided_at`). A voided record carries nothing again, nor does any other
+     record naming the same change: a proposal of one is refused.
+  5. **Reviewed:** a record counts only once a session other than its proposer reviewed it on a commit, and only
+     while its machine check passes. `check` runs the same comparison every time.
+- A carried entry names the record it carried by (`carried.support`). An entry moved past a recorded conftest names
+  why the record did not carry it: not reviewed, voided, its machine check, or unreadable.
+
+### Tests
+
+- `scripts/feature_gate/test/test_support_change.py` (28 cases):
+  - the block taken out, at the file's end and in mid-file, and a fixture extended in place;
+  - the machine check, against each kind of second change: another line, another function, the fixture twice, not
+    autouse, unchanged;
+  - `substitute`, for one recorded file, two, and a change no record names;
+  - on a planted repository under git:
+    - no record, or an unreviewed one, moves the entry;
+    - a reviewed one carries it and `check` accepts it;
+    - its proposer cannot review it;
+    - a second change is refused at the proposal;
+    - another change in the evidence, or the conftest changed again, moves the entry;
+    - a revert voids the record and every carry made by it, and the same change under a new id is refused;
+    - a function that was no fixture cannot become one, a revert whose record is gone still reverts, and check
+      refuses a carry once its record stops counting;
+    - a review on a commit without the train, and a malformed record, are refused.
+
+### Tenet check
+
+- **Tenet 1 and D4:** an acceptance carries only when the one difference is a reviewed, machine-checked fixture the
+  record names, and every other comparison stands. The audit's sample is still replayed, and one miss sends every
+  carry made with the record back to an evaluator.
+- **Scale and cost:** untouched; internal tooling, nothing deployed.
+- **What it is not:** no record is written here. A record covers only a `conftest.py` and only an autouse fixture.
+  Nothing changes for a support module or for any other test file.
+
 ## [7.553.00] - 2026-12-10
 
 The feature gate's tooling: a vitest test's own title no longer decides whether its line passes. A title with a failure

@@ -156991,11 +156991,26 @@
           "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
           "name": "createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time",
           "written_by": "voc-mp-d/author",
-          "accepted_by": null,
-          "accepted_at": null,
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "0016572fe",
           "digest": "b592cb964a8dded92906d1777db27a72bc1ec7baf253f72ae10ed34ab3a06d35",
-          "verdict": null,
-          "rejections": []
+          "verdict": "docs/test-verdicts/7.551.00/vitest-beefa7766471.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts": "333e3b92897d5ce0476b4e2132fae32bdf934bb4fd7a32ca8471cf4f504a9dea",
+              "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts": "f3b2307fb91a1fcab2ce0421ede16ccfc52c17c4416a53eb88ebade59e996a61",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {},
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "a1d8d5d4a17dd0c6fbf4c37be35bcecc033b897e36a768fa620e1b88040dd47d",
+              "item.exemption": "1fa9ce4dbdd41657914a21b06ec62f760ee6de33d8269fc4a77794937cd3b0fc",
+              "docs/test-verdicts/7.551.00/decision.md": null,
+              "docs/test-verdicts/7.551.00/exemption.md": null
+            }
+          }
         },
         {
           "runner": "vitest",
@@ -157913,8 +157928,8 @@
         "kind": "live-only",
         "reason": "The freeze row and the cut-over's mark are written only by M3's cut-over script on a deployed stack (migrate_cutover.py, a staged rehearsal first); no dev mock or e2e fixture sets them. What a person sees, the 503 deployment_moving sentence and its retry, is held by the frontend unit test client.deploymentMoving.test.ts; the live check is M3's rehearsal on a staged stack, where a write during the freeze answers the 503, a read goes on, a workspace's write goes on except in the marked workspace, and in the marked workspace only what removes access goes on.",
         "proposed_by": "voc-mp-d/author",
-        "reviewed_by": null,
-        "reviewed_at": null
+        "reviewed_by": "voc-eval/248",
+        "reviewed_at": "0016572fe"
       }
     },
     {
@@ -158584,6 +158599,29 @@
         "layer": "all",
         "kind": "no-behaviour",
         "reason": "A fix of the feature gate's own program (scripts/feature_gate/verdict.py _passing_line), outside the pytest rootdir (voc-datalake/), so its tests cannot be registered as product tests; no product behaviour changes. Its tests, in scripts/feature_gate/test/test_verdict.py: test_a_vitest_title_that_holds_a_failure_word_passes_on_its_passing_line (3 cases, red before the fix), test_a_vitest_title_that_holds_a_failure_word_still_fails_on_a_failing_line (12 cases) and test_a_vitest_title_that_holds_a_pass_word_gives_its_line_no_pass_mark (2 cases, its skipped line red before the fix); they run in the features step of every validate.",
+        "proposed_by": "voc-lead-3h/author",
+        "reviewed_by": "voc-eval/248",
+        "reviewed_at": "967ff9cb4"
+      }
+    },
+    {
+      "id": "7.554.00",
+      "aliases": [
+        "7.554.0"
+      ],
+      "title": "The feature gate's carry: a reviewed support-change record takes one autouse fixture added to a conftest for no change (the owner, 2026-12-10: option (B), on the evaluators' five conditions).",
+      "source": {
+        "changelog": "7.554.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A change to the feature gate's own program (scripts/feature_gate/support_change.py, carry.py and cli.py: the support-change record, the owner's (B) of 2026-12-10), outside the pytest rootdir (voc-datalake/), so its tests cannot be registered as product tests; no product behaviour changes. Its tests, scripts/feature_gate/test/test_support_change.py (28 cases: the block taken out, the machine check against each second change, substitute, and on a planted repository the carry, check, the review and the revert), run in the features step of every validate.",
         "proposed_by": "voc-lead-3h/author",
         "reviewed_by": null,
         "reviewed_at": null

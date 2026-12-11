@@ -23,7 +23,8 @@ writes ``judged``. Compared:
    unchanged byte for byte;
 3. every file the digest covers (the conftest chain, pytest.ini, its in-repo imports, ``drives``) and every test-support
    module those reach (followed to their closure; past ``SUPPORT_CAP`` nothing carries), the same; none joined or left; none of
-   them, nor any file the verdict's Break touches, untracked;
+   them, nor any file the verdict's Break touches, untracked; except one conftest whose only change a reviewed support-change
+   record names (support_change.py: one autouse fixture, the owner's (B) of 2026-12-10);
 4. every file the verdict's Break touches, and the toolchain (``TOOLCHAIN``: the interpreters, the runners, their
    configs, the pinned runner script), the same (a lockfile's own version fields aside);
 5. the item's kind, title and exemption and its decision and exemption records, as ``judged`` holds them (the
@@ -52,7 +53,7 @@ from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from . import gitio, pytest_static, registry, resolve, verdict
+from . import gitio, pytest_static, registry, resolve, support_change, verdict
 
 CARRIED_KEY = 'carried'
 #: Written by ``accept`` (voc-eval's 15:42 (1)): what the evaluator judged, as content hashes.
@@ -97,6 +98,7 @@ class Decision:
     base: str | None = None
     fingerprint: Fingerprint = field(default_factory=dict)
     judged: bool = False   # compared with the entry's judged: the record keeps no copy of it
+    support: str | None = None   # the support-change record it carries by (support_change.py), if any
 
     @property
     def carries(self) -> bool:
@@ -636,11 +638,33 @@ def decide(git: gitio.Git, root: Path, item: dict[str, Any], entry: dict[str, An
         return d
     keys = sorted({*ev.keys, *then['files_checked']} - {TOOLCHAIN_KEY})
     now = fingerprint(entry, keys, tree_reader(root), cfg, _records_part(item, entry, tree_reader(root)))
+    usable, blocked = _usable(git, root)
+    unread = [f'a support-change record cannot be used: {p}' for p in blocked.get('*', ())]
+    d.support, why = support_change.substitute(then['files_checked'], now['files_checked'], usable, {
+        rel: [*blocked.get(rel, ()), *unread] for rel in {*blocked, *now['files_checked']}
+        if PurePosixPath(rel).name == 'conftest.py'})
+    d.reasons += why
     test = resolve.test_id(entry).partition('::')[2]
     since = 'what was judged' if d.judged else (d.base or '?')   # judged is the evaluator's tree, not d.base's
     d.reasons += _differences(then, now, dict.fromkeys(ev.targets, "the break's target"), test, since)
     d.fingerprint = then
     return d
+
+
+Usable = tuple[dict[str, list[dict[str, Any]]], dict[str, list[str]]]
+_USABLE: weakref.WeakKeyDictionary[Callable[..., Any], Usable] = weakref.WeakKeyDictionary()
+
+
+def _usable(git: gitio.Git, root: Path) -> Usable:
+    """The support-change records that may carry now (support_change.py: reviewed, not voided, every file's
+    machine check passing), and why each other one carries nothing, read once per git callable (one run). A record
+    that cannot be read is named for every conftest an entry's evidence changed."""
+    if git not in _USABLE:
+        recs, unread = support_change.load(root)
+        usable, blocked = support_change.usable(
+            recs, lambda sha, rel: gitio.show(git, sha, rel), lambda sha: gitio.commit_of(git, f'{sha}^', ours=True))
+        _USABLE[git] = usable, {**blocked, **({'*': unread} if unread else {})}
+    return _USABLE[git]
 
 
 def _is_toolchain(rel: str) -> bool:
@@ -688,7 +712,7 @@ def shape_problems(carried: object, sha: str) -> list[str]:
         return ['carried is not an object']
     out = [f'carried: missing {key!r}' for key in CARRIED_KEYS if key not in carried]
     out += [f'carried: unknown key {key!r}' for key in carried
-            if key not in (*CARRIED_KEYS, *FINGERPRINT_KEYS, REVERTED_KEY)]
+            if key not in (*CARRIED_KEYS, *FINGERPRINT_KEYS, REVERTED_KEY, support_change.CARRIED_SUPPORT_KEY)]
     if carried.get('by') != CARRY_BY:
         out.append(f"carried: by {carried.get('by')!r} is not {CARRY_BY} (a carry is the tool's, never a session's)")
     if carried.get('from') != sha:
@@ -723,7 +747,8 @@ def record(previous: object, sha: str, head: str, d: Decision, now: datetime) ->
     trains = same.get('trains')
     before = [t for t in trains if t != head] if isinstance(trains, list) else []
     return {'from': sha, 'to': head, 'trains': [*before, head], 'since': same.get('since') or stamp, 'base': d.base,
-            **({} if d.judged else {k: d.fingerprint[k] for k in FINGERPRINT_KEYS}), 'at': stamp, 'by': CARRY_BY}
+            **({} if d.judged else {k: d.fingerprint[k] for k in FINGERPRINT_KEYS}), 'at': stamp, 'by': CARRY_BY,
+            **({support_change.CARRIED_SUPPORT_KEY: d.support} if d.support else {})}
 
 
 def _stamp(value: object, now: datetime) -> datetime | None:
