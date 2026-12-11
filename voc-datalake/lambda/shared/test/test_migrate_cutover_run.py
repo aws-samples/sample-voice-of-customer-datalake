@@ -224,7 +224,7 @@ def test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2(script, mon
     monkeypatch.setattr(script.m1, 'read_deployment', never)
     monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
     path = tmp_path / 'report.json'
-    assert script.main(['run', '--apply', '--region', 'us-west-2', '--report', str(path)]) == 1
+    assert script.main(['run', '--apply', '--hold', '--region', 'us-west-2', '--report', str(path)]) == 1
     written = json.loads(path.read_text())
     assert (written['status'], written['reason'], written['step']) == ('refused', 'runs_after_m3_2', 'run')
 

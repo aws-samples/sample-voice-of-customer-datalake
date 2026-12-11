@@ -1,0 +1,197 @@
+"""``scripts/workspaces/migrate_cutover.py``'s half of the route split, slice B: the projects' switch is deployed during
+M3's hold (``-c workspacesNative=true``), so ``run --apply`` is refused without ``--hold`` before any read
+(``run_apply_needs_hold``), and ``resume`` opens writes only once M1's release check passes again
+(``release_not_deployed``) and every function of the stacks carries the switch, its update finished
+(``projects_switch_off``, each named: scripts/workspaces/migrate_switch.py), both read dry and again under the lock."""
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from typing import Any
+
+from botocore.exceptions import ClientError
+
+from shared.test.test_migrate_cutover_run import (  # noqa: F401  (run_script: a fixture, taken by name)
+    HOLDER,
+    NOW,
+    _m2_store,
+    run_script,
+)
+from shared.test.test_migrate_cutover_script import FREEZE_ROW
+from shared.test.test_migrate_hold import READY, UNTIL, HeldStore
+
+#: The store's fields without a default: every other one is left at the store's own default.
+REQUIRED = ('default_holder', 'meta', 'operator', 'take_lock', 'release_lock', 'renew_lock', 'record_run', 'freeze_row',
+            'mark_row', 'put_freeze', 'delete_freeze', 'longest_timeout', 'still_held')
+OFF = ['voc-projects-api: the switch is off', 'voc-projects-api:live: its last update is not Successful']
+
+
+def _with(script, *, release: str | None = None, off: list[str] | None = None) -> Any:
+    """A held run's store whose hold's deploy reads as given: the release check's detail (None: passed), and what
+    keeps the switch off (empty: every function carries it)."""
+    return replace(HeldStore().store(script), release_differs=lambda: release, projects_switch=lambda: list(off or []))
+
+
+def _resumed(script, store, *, apply: bool = True) -> tuple[dict[str, Any], list[str]]:
+    opened: list[str] = []
+
+    def opening(held, holder: str, _default: str, _freeze_holder: str) -> dict[str, Any]:
+        opened.append(holder)
+        held.take_lock(holder)
+        return READY
+
+    report = script.resume_step(store, _m2_store(script, []), apply=apply, holder=HOLDER, now=lambda: NOW,
+                                opening=opening)
+    return report, opened
+
+
+def test_a_resume_with_a_function_off_is_refused_naming_each_and_step_7_never_runs(script):
+    for apply in (False, True):
+        report, opened = _resumed(script, _with(script, off=OFF), apply=apply)
+        assert (report['status'], report.get('reason'), report.get('switch_off'), opened) == (
+            'refused', 'projects_switch_off', OFF, [])
+
+
+def test_a_resume_whose_checkout_is_not_the_release_is_refused_before_the_switch_is_read(script):
+    read: list[str] = []
+
+    def switch() -> list[str]:
+        read.append('switch')
+        return []
+
+    store = replace(_with(script, release='the checkout (7.586.0) and the release differ: [7.585.0] deployed'),
+                    projects_switch=switch)
+    report, opened = _resumed(script, store)
+    assert (report['status'], report.get('reason'), opened, read) == ('refused', 'release_not_deployed', [], [])
+    assert report.get('release_detail') == 'the checkout (7.586.0) and the release differ: [7.585.0] deployed'
+
+
+def test_a_store_that_cannot_read_the_deploy_never_opens_writes(script):
+    """Unwired (the store's defaults), the release check and then the switch each refuse by name."""
+    base = HeldStore().store(script)
+    defaults = script.Store(**{field: getattr(base, field) for field in REQUIRED})
+    report, opened = _resumed(script, defaults, apply=False)
+    assert (report['status'], report.get('reason'), report.get('release_detail'), opened) == (
+        'refused', 'release_not_deployed', script.RELEASE_NOT_WIRED, [])
+    report, opened = _resumed(script, replace(defaults, release_differs=lambda: None), apply=False)
+    assert (report.get('reason'), report.get('switch_off'), opened) == (
+        'projects_switch_off', [script.SWITCH_NOT_WIRED], [])
+
+
+def test_the_runs_record_keeps_the_refusals_code_never_their_details(script):
+    """The record keeps codes only: the reason, never the release check's sentence or the functions' list (both stay
+    in the report)."""
+    assert 'reason' in script.RUN_FIELDS
+    assert not {'release_detail', 'switch_off'} & set(script.RUN_FIELDS)
+
+
+def test_the_switch_is_read_again_under_the_lock(script):
+    """A function's update went back between the dry checks and the take: refused under the lock, step 7 never run."""
+    reads = {'count': 0}
+
+    def switch() -> list[str]:
+        reads['count'] += 1
+        return [] if reads['count'] == 1 else OFF[:1]
+
+    report, opened = _resumed(script, replace(_with(script), projects_switch=switch))
+    assert (report['status'], report.get('reason'), report.get('switch_off'), opened, reads['count']) == (
+        'refused', 'projects_switch_off', OFF[:1], [], 2)
+
+
+def test_a_begun_step_7_is_held_to_the_switch_too(script):
+    fake = HeldStore(freeze={**FREEZE_ROW, 'hold_until': UNTIL, 'opening_begun_at': NOW.isoformat()})
+    report, opened = _resumed(script, replace(fake.store(script), release_differs=lambda: None,
+                                              projects_switch=lambda: OFF[:1]))
+    assert (report['status'], report.get('reason'), opened) == ('refused', 'projects_switch_off', [])
+
+
+def test_with_the_deploy_made_resume_opens_writes(script):
+    report, opened = _resumed(script, _with(script))
+    assert (report['status'], report.get('outcome'), opened) == ('ready', 'resumed', [HOLDER])
+
+
+def test_main_refuses_run_apply_without_hold_before_reading_the_stacks(script, monkeypatch, tmp_path):
+    def never(*_args, **_kwargs):
+        raise AssertionError('the stacks were read')
+
+    monkeypatch.setattr(script.m1, 'read_deployment', never)
+    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
+    path = tmp_path / 'report.json'
+    assert script.main(['run', '--apply', '--region', 'us-west-2', '--report', str(path)]) == 1
+    written = json.loads(path.read_text())
+    assert (written['status'], written.get('reason'), written['step']) == ('refused', 'run_apply_needs_hold', 'run')
+
+
+class _Lambda:
+    """GetFunctionConfiguration over a dict of environments (``raises``: the error every read answers)."""
+
+    def __init__(self, envs: dict[str, dict[str, str]], raises: Exception | None = None):
+        self.envs, self.raises, self.read = envs, raises, []
+
+    def get_function_configuration(self, FunctionName: str, **qualifier: str) -> dict[str, Any]:
+        self.read.append((FunctionName, qualifier.get('Qualifier')))
+        if self.raises is not None:
+            raise self.raises
+        return {'Environment': {'Variables': self.envs[FunctionName]}, 'LastUpdateStatus': 'Successful'}
+
+
+RESOURCES = [{'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'ProjectsApi',
+              'PhysicalResourceId': 'voc-projects-api'},
+             {'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'MetricsApi',
+              'PhysicalResourceId': 'voc-metrics-api'}]
+
+
+def test_the_release_check_is_m1s_read_again(script):
+    on = {'voc-projects-api': {'APP_VERSION': '7.586.0'}, 'voc-metrics-api': {'APP_VERSION': '7.586.0'}}
+    assert script.release_differs(_Lambda(on), RESOURCES, checkout=lambda: ('abc', True),
+                                  version=lambda: '7.586.0') is None
+    older = {**on, 'voc-metrics-api': {'APP_VERSION': '7.585.0'}}
+    assert script.release_differs(_Lambda(older), RESOURCES, checkout=lambda: ('abc', True),
+                                  version=lambda: '7.586.0') == (
+        "the checkout (7.586.0) and the release differ: ['7.585.0'] deployed")
+    assert script.release_differs(_Lambda(on), RESOURCES, checkout=lambda: ('abc', False),
+                                  version=lambda: '7.586.0') == (
+        'the checkout has uncommitted changes: run it from a clean checkout')
+
+
+def test_a_release_check_that_cannot_read_the_functions_refuses(script):
+    denied = ClientError({'Error': {'Code': 'AccessDeniedException'}}, 'GetFunctionConfiguration')
+    assert script.release_differs(_Lambda({}, raises=denied), RESOURCES, checkout=lambda: ('abc', True),
+                                  version=lambda: '7.586.0') == 'the functions could not be read: ClientError'
+
+
+class _Aws:
+    """boto3 as store_for asks it: the Lambda client given, and DynamoDB tables by name only (never called here)."""
+
+    def __init__(self, lambda_client: Any):
+        self.lambda_client = lambda_client
+
+    def client(self, name: str) -> Any:
+        assert name == 'lambda'
+        return self.lambda_client
+
+    def resource(self, _name: str) -> Any:
+        return type('DynamoDB', (), {'Table': staticmethod(lambda table: table)})()
+
+
+def test_the_wired_release_check_reads_the_functions_and_the_checkout(script, monkeypatch):
+    """store_for's ``release_differs``: M1's release check over the deployment's functions and this checkout."""
+    client = _Lambda({'voc-projects-api': {'APP_VERSION': '7.586.0'}, 'voc-metrics-api': {'APP_VERSION': '7.585.0'}})
+    deployment = script.m1.Deployment(resources=RESOURCES, tables={'workspaces': 'w'},
+                                      family_tables={'voc-aggregates': 'a'})
+    monkeypatch.setattr(script.m1, 'checkout_version', lambda: '7.586.0')
+    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
+    store = script.store_for(_Aws(client), deployment)
+    assert store.release_differs() == "the checkout (7.586.0) and the release differ: ['7.585.0'] deployed"
+    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', False))
+    assert store.release_differs() == 'the checkout has uncommitted changes: run it from a clean checkout'
+
+
+def test_the_wired_switch_reads_every_function_of_the_stacks(script):
+    """store_for's ``projects_switch``: migrate_switch over the deployment's resources and its Lambda client."""
+    client = _Lambda({'voc-projects-api': {'PROJECTS_RESOLVE': 'true'}, 'voc-metrics-api': {}})
+    deployment = script.m1.Deployment(resources=RESOURCES, tables={'workspaces': 'w'},
+                                      family_tables={'voc-aggregates': 'a'})
+    store = script.store_for(_Aws(client), deployment)
+    assert store.projects_switch() == ['voc-metrics-api: the switch is off']
+    assert [name for name, _qualifier in client.read] == ['voc-projects-api', 'voc-metrics-api']

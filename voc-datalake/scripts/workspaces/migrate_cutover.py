@@ -109,6 +109,7 @@ import migrate_close as closer  # this folder too: the opening's close, its one 
 import migrate_copy as m2  # this folder: M2's steps (own_default, the lock's run wrapper, the run record)
 import migrate_hold_alarm as hold_alarm  # this folder too: the alarm at the hold's end (7.534.00)
 import migrate_mark as mark_writer  # this folder too: the mark's one transaction (M3-4 part 2)
+import migrate_switch as switch  # this folder too: the projects' switch on every function (the route split, B)
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import migration_freeze, migration_lock, migration_mark
@@ -264,6 +265,14 @@ class Store:
     #: Unwired puts nothing, and deletes nothing (True: nothing to delete).
     schedule_hold: Callable[[str, str], bool] = lambda _freeze_holder, _until: False
     delete_hold_schedule: Callable[[str], bool] = lambda _freeze_holder: True
+    #: M1's release check read again (the route split, slice B: the hold's deploy changes every function): None when
+    #: the checkout is clean and the release every function carries, else the check's detail. Unwired refuses: resume
+    #: stops ``release_not_deployed``.
+    release_differs: Callable[[], str | None] = lambda: RELEASE_NOT_WIRED
+    #: What keeps the projects' switch off on the stacks' functions (scripts/workspaces/migrate_switch.py
+    #: ``switch_off``: each ``<name>: <reason>``; empty when every one carries it, its update finished). Unwired names
+    #: that it is not wired: resume stops ``projects_switch_off``.
+    projects_switch: Callable[[], list[str]] = lambda: [SWITCH_NOT_WIRED]
 
 
 def new_holder() -> str:
@@ -816,7 +825,10 @@ def resume_step(store: Store, m2_store: m2.Store, *, apply: bool, holder: str, n
     lock. Refused, nothing written: no mark (``not_marked``), a mark naming another workspace than the guard's
     default (``mark_not_default``), no freeze row (``not_frozen``) or another's (``freeze_foreign``), a freeze no
     hold recorded (``not_held``: a run that stopped, not held), a hold past its end (``hold_past_max``: the way back
-    is M4's rollback). A dry run reports ``would_resume`` and the hold's end. Applied, under the lock: the mark and
+    is M4's rollback), the checkout not the release deployed (``release_not_deployed``: M1's release check read again,
+    the hold's deploy changing every function) or a function of the stacks without the projects' switch, or its
+    update not finished (``projects_switch_off``, each named: the route split, slice B).
+    A dry run reports ``would_resume`` and the hold's end. Applied, under the lock: the mark and
     the row read again, then ``opening(held, holder, default, freeze_holder)`` (``migrate_opening.resumed_opening_for``:
     step 7), its freeze holder the held run's (the close's transaction checks that row and this run's live hold).
     Its report is the run's: the opening kept as codes, the freeze as ``lifted`` finds it (never lifted under the
@@ -868,7 +880,23 @@ def _resume_checks(store: Store, now: Callable[[], datetime]) -> dict[str, Any]:
         return {'status': m1.REFUSED, 'reason': NOT_FROZEN, 'workspace_id': default}
     if not is_m3s(frozen):
         return {'status': m1.REFUSED, 'reason': FREEZE_FOREIGN, 'workspace_id': default}
-    return _hold_checks(frozen, {'workspace_id': default, 'freeze_holder': frozen['holder']}, now)
+    held = _hold_checks(frozen, {'workspace_id': default, 'freeze_holder': frozen['holder']}, now)
+    return held if 'status' in held else _deploy_checks(store, held)
+
+
+def _deploy_checks(store: Store, held: dict[str, Any]) -> dict[str, Any]:
+    """``_resume_checks``' deploy (the route split, slice B): the hold's deploy of ``-c workspacesNative=true``
+    changes every function, so the checkout must be the release again (M1's release check), and writes open only once
+    every function of the stacks carries the projects' switch, its update finished, so a projects write naming no
+    workspace lands in default's keys. A begun step 7 is held to it too: its writes are the same."""
+    shown = {key: held[key] for key in ('workspace_id', 'freeze_holder')}
+    release = store.release_differs()
+    if release is not None:
+        return {'status': m1.REFUSED, 'reason': RELEASE_NOT_DEPLOYED, 'release_detail': release, **shown}
+    off = store.projects_switch()
+    if off:
+        return {'status': m1.REFUSED, 'reason': PROJECTS_SWITCH_OFF, 'switch_off': list(off), **shown}
+    return held
 
 
 def _hold_checks(frozen: Mapping[str, Any], shown: dict[str, Any], now: Callable[[], datetime]) -> dict[str, Any]:
@@ -977,6 +1005,20 @@ def longest_function_timeout(lambda_client: Any, resources: Iterable[Mapping[str
     return max(timeouts) if timeouts else None
 
 
+def release_differs(lambda_client: Any, resources: Iterable[Mapping[str, Any]], *,
+                    checkout: Callable[[], tuple[str, bool]], version: Callable[[], str]) -> str | None:
+    """M1's release check read again (the route split, slice B): None when the checkout is clean and every function
+    carrying ``APP_VERSION`` carries its version; else the check's detail. A failed read of the functions is a
+    refusal, never a pass; a checkout that cannot be read (its commit or its release) raises, as M1's own check does,
+    and the resume stops before step 7."""
+    try:
+        deployed = m1.deployed_versions(lambda_client, resources)
+    except (ClientError, BotoCoreError) as error:
+        return f'the functions could not be read: {type(error).__name__}'
+    check = m1.release_check(version(), checkout()[1], deployed)
+    return None if check.passed else check.detail
+
+
 def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] = m1.utc_now) -> Store:
     dynamodb = aws.resource('dynamodb')
     workspaces = dynamodb.Table(deployment.tables['workspaces'])
@@ -1012,7 +1054,11 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
             workspaces, freeze_holder, {HOLD_UNTIL: until, HELD_AT: at}),
         mark_opening_begun=lambda freeze_holder, at: set_freeze_attributes(workspaces, freeze_holder,
                                                                            {OPENING_BEGUN_AT: at}),
-        schedule_hold=alarm.schedule, delete_hold_schedule=alarm.delete)
+        schedule_hold=alarm.schedule, delete_hold_schedule=alarm.delete,
+        release_differs=lambda: release_differs(aws.client('lambda'), deployment.resources,
+                                                checkout=m1.checkout_commit, version=m1.checkout_version),
+        projects_switch=lambda: switch.switch_off(switch.function_switches(aws.client('lambda'),
+                                                                           deployment.resources)))
 
 
 @dataclass(frozen=True)
@@ -1077,11 +1123,24 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 # refuses while scripts/projects/backfill_deleted_project_links.py's dry run still counts links of deployment
 # deletes finished before 7.558.00 (after the flip nothing removes default's copies of them).
 RUNS_AFTER_M3_2: Final = 'runs_after_m3_2'
+#: The command line's refusal of ``run --apply`` without ``--hold`` (the route split, slice B): the projects' switch is
+#: deployed during the hold (``-c workspacesNative=true``), so a run that would open writes at once never runs.
+RUN_APPLY_NEEDS_HOLD: Final = 'run_apply_needs_hold'
+#: resume's refusals of the hold's deploy (``_deploy_checks``), and their unwired stores' answers.
+RELEASE_NOT_DEPLOYED: Final = 'release_not_deployed'
+PROJECTS_SWITCH_OFF: Final = 'projects_switch_off'
+RELEASE_NOT_WIRED: Final = 'the release check is not wired'
+SWITCH_NOT_WIRED: Final = "(the projects' switch check is not wired)"
 
 
 def run_apply_refused(now: Callable[[], datetime]) -> dict[str, Any]:
     """``run --apply``'s refusal from the command line (``RUNS_AFTER_M3_2``), before any read."""
     return m2.Reporter(RUN, True, now)(m1.REFUSED, reason=RUNS_AFTER_M3_2)
+
+
+def run_apply_without_hold_refused(now: Callable[[], datetime]) -> dict[str, Any]:
+    """``run --apply``'s refusal without ``--hold`` (``RUN_APPLY_NEEDS_HOLD``), before any read."""
+    return m2.Reporter(RUN, True, now)(m1.REFUSED, reason=RUN_APPLY_NEEDS_HOLD)
 
 
 def freeze_apply_refused(now: Callable[[], datetime]) -> dict[str, Any]:
@@ -1133,6 +1192,8 @@ def main(argv: list[str] | None = None) -> int:
             return freeze_apply_refused(m1.utc_now)
         if options.step == RUN and options.hold and not hold_max_valid(options.hold_max):   # (d), before any read
             return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
+        if options.step == RUN and options.apply and not options.hold:   # the switch is deployed during the hold
+            return run_apply_without_hold_refused(m1.utc_now)
         if options.step in (RUN, RESUME) and options.apply:
             return run_apply_refused(m1.utc_now)
         deployment = m1.read_deployment(aws, options.prefix)

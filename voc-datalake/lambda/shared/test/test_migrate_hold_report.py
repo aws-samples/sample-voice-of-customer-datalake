@@ -40,9 +40,10 @@ def test_main_refuses_a_hold_over_four_hours_before_any_read(script, monkeypatch
 
 
 def test_main_checks_hold_max_only_for_a_held_run(script, monkeypatch, tmp_path):
-    """Round 1's nit: another step given a --hold-max is not refused by it (here: run --apply's own refusal)."""
+    """Round 1's nit: another step given a --hold-max is not refused by it (here: run --apply's own refusal, without
+    --hold since the route split's slice B)."""
     written = _main(script, monkeypatch, tmp_path, 'run', '--apply', '--hold-max', '0')
-    assert written['reason'] == 'runs_after_m3_2'
+    assert written['reason'] == 'run_apply_needs_hold'
 
 
 def _held_opening():

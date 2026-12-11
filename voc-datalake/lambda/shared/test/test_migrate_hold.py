@@ -43,6 +43,11 @@ class HeldStore(FakeStore):
         mark_row = {**MARK_KEY, MIGRATED_TO: OURS} if mark == 'default' else mark
         super().__init__(mark=mark_row, freeze=given.pop('freeze', freeze), **given)
 
+    def store(self, script):
+        """The hold's deploy made (the route split, slice B): the checkout is the release, and every function carries
+        the projects' switch."""
+        return replace(super().store(script), release_differs=lambda: None, projects_switch=list)
+
 
 def _resume(script, fake, *, apply: bool = True, opening=None, now=NOW):
     seen: list[tuple[Any, ...]] = []

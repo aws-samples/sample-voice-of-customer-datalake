@@ -214951,6 +214951,126 @@
           "digest": "9833aff1a4394007a613abc9a10f0c3c287cb0faf65b4faf3576c3f6714adf4f",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_resume_with_a_function_off_is_refused_naming_each_and_step_7_never_runs",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_resume_whose_checkout_is_not_the_release_is_refused_before_the_switch_is_read",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_store_that_cannot_read_the_deploy_never_opens_writes",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_switch_is_read_again_under_the_lock",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_begun_step_7_is_held_to_the_switch_too",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_with_the_deploy_made_resume_opens_writes",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_main_refuses_run_apply_without_hold_before_reading_the_stacks",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_release_check_is_m1s_read_again",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_a_release_check_that_cannot_read_the_functions_refuses",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_wired_release_check_reads_the_functions_and_the_checkout",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_wired_switch_reads_every_function_of_the_stacks",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2216608846490b99c7fad2934bab93d4f326d018a8e2d78fbd3ef9bb6fc2179",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_resume_switch.py::test_the_runs_record_keeps_the_refusals_code_never_their_details",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "02fb32518991cad0da1579abc32e973de7a35265ce86c282f5e542a4759cc231",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

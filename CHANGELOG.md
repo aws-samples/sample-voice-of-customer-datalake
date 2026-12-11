@@ -20,11 +20,13 @@ the platform package version.
 
 ## [7.567.00] - 2026-12-11
 
-The route split's slice B, its first half (docs/multi-workspace.md, the cut-over's precondition (e4); B1, question 1
+The route split's slice B (docs/multi-workspace.md, the cut-over's precondition (e4); B1, question 1
 of 2026-12-10): the projects' switch (`PROJECTS_RESOLVE=true`, `-c workspacesNative=true`) is
 deployed during M3's hold, so once the close opens writes a projects write naming default lands in default's own keys.
-This half adds the check M3's resume opens writes on, and fixes the Python reader that told default's sharing by the
-switch alone. Nothing changes before a mark exists, and only M3's script, whose command line still refuses
+Its first half adds the check M3's resume opens writes on, and fixes the Python reader that told default's sharing by
+the switch alone; its second half wires that check into M3's resume, with M1's release check read again, and refuses
+`run --apply` without `--hold`.
+Nothing changes before a mark exists, and only M3's script, whose command line still refuses
 `run --apply`, writes one. What changes before any migration: `GET /me/workspaces/current` in a workspace slugged
 `default` reads `MIGRATION#mark` too, and a shared stores' write reads it with the projects' switch off too (in
 default, to tell a workspace that took the slug; in another workspace, for its refusal's sentence) (the freeze's one
@@ -56,6 +58,12 @@ before the move, as before).
     weights (lib/utils/snapstart.ts).
   - `switch_off(reports)` names each one off, still updating or unreadable as `<name>: <reason>`, sorted by name; no
     function at all reads as off (`NO_FUNCTIONS`), never as every function on. M3's resume wires it (B's second half).
+- **M3's resume checks the hold's deploy** (B's second half, `scripts/workspaces/migrate_cutover.py`): before step 7,
+  dry and again under the lock, a begun step 7 included, M1's release check is read again (`Store.release_differs`:
+  the deploy changes every function; refused `release_not_deployed`, its detail in the report), then every function's
+  switch (`Store.projects_switch`, wired to `migrate_switch`; refused `projects_switch_off`, each function or alias
+  named in the report). Unwired, each refuses by name; a failed read refuses, never passes. The run's record keeps
+  the reason only (codes, never the details).
 - **`project_request_scope.is_moved_default(context, state)`**: default after the move is a mark row and no freeze,
   and the workspace both slugged `default` and the one the mark names. **`shared_refused(context, state)`** over it,
   the one rule both the shared stores' refusal and the banner read: every workspace not slugged `default` refused,
@@ -71,6 +79,12 @@ before the move, as before).
 
 ### Changed
 
+- **`run --apply` is refused without `--hold`** (`run_apply_needs_hold`, before any read, ahead of `runs_after_m3_2`):
+  the projects' switch is deployed during the hold. The runbook (docs/multi-workspace.md, step 6): deploy from the
+  clean checkout of the release with `-c workspacesNative=true` beside every flag the deployment is recorded with,
+  each passed as `-c` (`enableProjectsTtl` among them), `--hold-max` sized to the deploy (four hours at most); record
+  the switch in `cdk.context.json` only after `resume` has opened writes, since a recorded switch is an uncommitted
+  edit and the release check refuses a checkout with any.
 - **`deployment_shared`** (`lambda/api/workspaces_handler.py`, `GET /me/workspaces/current`: the web app's banner and
   a new automation's refusal) takes the workspace, not its slug, and is `shared_refused`, the rule
   `refuse_deployment_write_in_workspace` refuses by: with the projects' switch on, default no longer shares the
@@ -114,10 +128,6 @@ alias, run by the operator once per resume. No new grant, table or route.
 
 ### Owed (docs/multi-workspace.md, (e4) and (g))
 
-- B's second half: `Store.projects_switch` wired to `migrate_switch.function_switches`, a
-  `projects_switch_off` refusal in `_resume_checks` naming the functions, `run --apply` refused without `--hold`, and
-  the runbook's line (deploy `-c workspacesNative=true`, recorded in cdk.context.json, during the hold; `--hold-max`
-  sized to that deploy, four hours at most).
 - The way back (M4) after that deploy: a redeploy with the switch off once the SSM parameter
   `/[p-]voc/projects/workspaces-native` is deleted (a synth with the switch off fails while it reads `"true"`), sized
   into the hold too; M4's runbook is its own.
@@ -156,7 +166,12 @@ malformed mark's asking an administrator, logged and counted; the seam's backsto
 too, a malformed mark naming none; `move_state`, and its log and count of a malformed mark),
 `lambda/api/test/test_route_split_server.py` (default resolved as the mark's workspace),
 `lambda/api/test/test_route_split_after_the_close.py` (the whole source's sentence names the cleanup and who runs
-it).
+it). B's second half: `lambda/shared/test/test_migrate_resume_switch.py` (a function off refused naming each, dry and
+applied, step 7 never run; the release before the switch; an unwired store refusing each by name; the switch read
+again under the lock; a begun step 7 held to it; the deploy made, writes open; `run --apply` without `--hold` refused
+before any read; the release check M1's, a failed read refusing; both wired through `store_for`), and the held run's
+fake wiring the deploy as made (`test_migrate_hold.py`), so `test_migrate_cutover_run.py`'s `main` test passes
+`--hold` and `test_migrate_hold_report.py`'s `--hold-max` test reads the new refusal. Red with each of 12 cuts.
 
 ## [7.566.00] - 2026-12-11
 
