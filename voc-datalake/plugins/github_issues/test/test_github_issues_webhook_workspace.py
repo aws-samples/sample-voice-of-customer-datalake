@@ -465,6 +465,26 @@ def test_once_writes_open_the_old_address_delivers_into_the_marked_default(hook,
     assert [call.args[0] for call in secrets.call_args_list] == [_parameter(WS_A)]  # never the shared secret
 
 
+def test_after_the_close_with_the_route_split_the_old_address_still_lands_in_default(hook, workspaces, monkeypatch):
+    """The route split (slice A, 7.566.00): the freeze's cache knows the move (a mark, no freeze), and the handler's
+    entry (``delivery_workspace``) still routes the deployment's address into default, so the delivery lands there and
+    nothing reaches the deployment's old keys; the split refuses nothing on this path."""
+    from shared import deployment_freeze
+    from shared.deployment_freeze import FreezeCache
+
+    handler, sqs, _secrets, archive = hook
+    workspaces.marked = WS_A
+    monkeypatch.setattr(deployment_freeze, 'FREEZE', FreezeCache(lambda: False, read_mark=lambda: WS_A,
+                                                                 read_guard=lambda: WS_A))
+    assert deployment_freeze.deployment_moved() is True
+
+    status, body = _call(handler, _delivery(None, SECRET_A))
+
+    assert (status, body.get('items_processed')) == (200, 1)
+    assert [message.get('workspace_id') for message in _queued(sqs)] == [WS_A]
+    assert archive.call_args.kwargs['scope'].ws == WS_A
+
+
 def test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address(hook, workspaces):
     handler, sqs, _secrets, archive = hook
     workspaces.marked = WS_A

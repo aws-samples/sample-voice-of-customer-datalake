@@ -252,8 +252,11 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
     })),
 }
 
-#: The calls a row-routed route makes to refuse when its stored route is the deployment's.
-ROW_CHECK = 'refuse_while_frozen'
+#: The call a row-routed route makes to refuse when its stored route is the deployment's (the freeze's 503, and after
+#: the move the 409 ``moved_into_default``: shared/deployment_freeze.py ``refuse_row_routed``).
+ROW_CHECK = 'refuse_row_routed'
+#: The freeze's own check, which the control-plane routes below call themselves.
+FREEZE_CHECK = 'refuse_while_frozen'
 #: The exempt control-plane routes that refuse part of their writes with the same call: the member add when it would
 #: create an account, the platform-admin route when it grants.
 REFUSED_IN_PART_BY_THE_HANDLER = frozenset({
@@ -527,7 +530,7 @@ def _reached(functions: dict[str, ast.FunctionDef], start: ast.FunctionDef) -> l
 @pytest.mark.parametrize(('file', 'route'), sorted(
     (file, route) for file, table in EXEMPT.items() for route, e in table.items() if e.kind == ROW_ROUTED))
 def test_every_row_routed_route_checks_the_marked_workspace_too(file, route):
-    """Each row check names the stored route's workspace (``refuse_while_frozen(<ws or None>)``), so a route to the
+    """Each row check names the stored route's workspace (``refuse_row_routed(<ws or None>)``), so a route to the
     workspace the cut-over's mark names is refused as the deployment's is (docs/multi-workspace.md, "The cut-over
     mark", step 4); a check without it would let that workspace's public writes through."""
     functions = _module_functions(ast.parse(_route_file(file).read_text(encoding='utf-8')))
@@ -674,11 +677,13 @@ def test_only_the_row_routed_routes_and_the_freezes_own_callers_check_a_stored_r
     """A route that calls the row check is listed ROW_ROUTED (else the middleware would refuse it first, or the check
     would be dead), or is one of the two control-plane routes that refuse part of their writes themselves."""
     row_routed = {(file, route) for file, table in EXEMPT.items() for route, e in table.items() if e.kind == ROW_ROUTED}
-    row_routed |= REFUSED_IN_PART_BY_THE_HANDLER | REFUSED_IN_THE_MARKED_WORKSPACE_BY_THE_HANDLER
-    checking = set()
+    by_the_handler = REFUSED_IN_PART_BY_THE_HANDLER | REFUSED_IN_THE_MARKED_WORKSPACE_BY_THE_HANDLER
+    checking: dict[str, set[tuple[str, str]]] = {ROW_CHECK: set(), FREEZE_CHECK: set()}
     for path in [*_handler_files(), *sorted(SHARED_DIR.glob('*_routes.py'))]:
         functions = _module_functions(ast.parse(path.read_text(encoding='utf-8')))
         for fn in functions.values():
-            if _reaches(functions, fn, ROW_CHECK):
-                checking |= {(path.name, key) for key in _route_keys(fn, WRITES)}
-    assert checking == row_routed
+            for check, found in checking.items():
+                if _reaches(functions, fn, check):
+                    found |= {(path.name, key) for key in _route_keys(fn, WRITES)}
+    assert checking[ROW_CHECK] == row_routed
+    assert checking[FREEZE_CHECK] == by_the_handler

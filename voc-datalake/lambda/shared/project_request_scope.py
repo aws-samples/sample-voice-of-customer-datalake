@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from shared import deployment_freeze
+from shared.deployment_freeze import WORKSPACE_REQUIRED_CODE
 from shared.exceptions import AuthorizationError, ValidationError
 from shared.project_access import WorkspaceMembership
 from shared.request_workspace import current_members, current_role, request_workspace
@@ -50,7 +51,8 @@ from shared.workspace import WORKSPACE_FAULT, WorkspaceContext, membership_of
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'SCOPE_CONTEXT_KEY', 'ProjectScope', 'held_scope', 'is_workspace_member', 'project_scope', 'refuse_deployment_write_in_workspace',
+__all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'SCOPE_CONTEXT_KEY', 'WORKSPACE_REQUIRED_CODE', 'ProjectScope',
+           'held_scope', 'is_workspace_member', 'project_scope', 'refuse_deployment_write_in_workspace',
            'workspace_members', 'workspace_role']
 
 #: The 409's code of a route not per workspace yet, asked in a workspace (3h-S12a-1): the projects routes'
@@ -94,8 +96,9 @@ SHARED_UNTIL_SWITCHED_CODE: Final = 'shared_until_switched_on'
 SHARED_IN_EVERY_WORKSPACE_CODE: Final = 'shared_in_every_workspace'
 #: The 409 of a project request that names no workspace with the switch on (``RESOLVE``, 3h-S12a-2a): a deployment
 #: born on workspaces holds no project of its own. Its words and code.
+#: Its code is the route split's (shared/deployment_freeze.py ``WORKSPACE_REQUIRED_CODE``, its one home: this module
+#: imports that one, never the other way).
 WORKSPACE_REQUIRED: Final = 'Projects are kept in workspaces on this deployment: open a workspace first.'
-WORKSPACE_REQUIRED_CODE: Final = 'workspace_required'
 
 
 @dataclass(frozen=True)
@@ -147,14 +150,19 @@ def refuse_deployment_write_in_workspace(event: Mapping[str, Any]) -> None:
     workspace reads this 400, not the route's 403). Such a person would write the deployment's data without knowing it
     (the pages' note says so; frontend/src/workspace/DeploymentDataNotice.tsx). Not a security boundary: the same
     person may make it outside a workspace or (the projects' switch off) in default, where it goes on as before; with
-    the switch on default is refused too, its projects being its own; once those stores are split nothing is refused
+    the switch on default is refused too, its projects being its own, until the deployment has moved into default
+    (a mark row and no freeze: then default goes on again, route split slice A); once those stores are split
+    nothing is refused
     or resolved here. The workspace is resolved as the request names it (the one 404 for one it may
     not enter); a workspace that took the slug ``default`` before it was reserved reads as default."""
     if SHARED_STORES_SPLIT:
         return
     context = request_workspace(dict(event), WORKSPACE_FAULT, elevate=False)
-    # (with the projects' switch on, default too: its projects are its own then, and these stores read the deployment's)
-    if context is not None and (RESOLVE or context.slug != DEFAULT_WORKSPACE_SLUG):
+    # (with the projects' switch on, default too: its projects are its own then, and these stores read the
+    # deployment's; but after the move default goes on until the stores are split, the deployment's people being
+    # default's own: shared/deployment_freeze.py ``deployment_moved``, a mark that cannot be read refusing as before)
+    default_refused = RESOLVE and deployment_freeze.deployment_moved() is not True
+    if context is not None and (default_refused or context.slug != DEFAULT_WORKSPACE_SLUG):
         if RESOLVE:
             raise ValidationError(SHARED_IN_EVERY_WORKSPACE, code=SHARED_IN_EVERY_WORKSPACE_CODE)
         raise ValidationError(SHARED_UNTIL_SWITCHED, code=SHARED_UNTIL_SWITCHED_CODE)

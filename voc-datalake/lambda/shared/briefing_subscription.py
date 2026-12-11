@@ -179,7 +179,8 @@ def get_preferences(table: Any, sub: str) -> dict[str, Any]:
             changes = ({'email_status': status} if status else
                        {'email_status': prefs.EMAIL_OFF, 'subscription_arn': None, 'email': False})
             row = _without_none({**row, **changes})
-            if deployment_freeze.read_may_write(None):
+            # shared: a person's brief rows stay the deployment's after the move (question 12, until S10)
+            if deployment_freeze.read_may_write(None, shared=True):
                 table.put_item(Item=row)
     return prefs.preferences_view(row)
 

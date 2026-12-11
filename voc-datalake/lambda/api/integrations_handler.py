@@ -48,7 +48,7 @@ from typing import Any, Final
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import config_write_guard
+from shared import config_write_guard, deployment_freeze
 from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin
 from shared.audit_rows import put_new_audit_row
 from shared.aws import get_dynamodb_resource, get_secrets_client, get_ssm_client, put_secret_json
@@ -1435,7 +1435,9 @@ def enable_source(source: str):
     `_build_rule_name`, so an arbitrary value named an EventBridge rule to
     enable. Refused in a workspace (400, `refuse_in_workspace`): use reset there.
     A plugin without a schedule is a 400 (`require_schedule`), before anything is
-    cleared or toggled.
+    cleared or toggled. After the deployment's move into default (the route split,
+    7.566.00) it turns the schedule on and leaves the deployment's moved breaker row,
+    answering `circuit_reset: false`; while the move cannot be told, a retryable 503.
     """
     _request.require_request_admin()
     refuse_in_workspace()
@@ -1444,14 +1446,23 @@ def enable_source(source: str):
 
     # The TRIPPED row first: re-enabling only the schedule left every run skipped
     # at `is_open` until someone deleted the row by hand (pending §8). Both steps
-    # are idempotent, so a failure of either is safe to retry.
-    _clear_tripped_circuit(source)
+    # are idempotent, so a failure of either is safe to retry. After the move the deployment's breaker row is in the
+    # old keys, its family moved into default: it is left, only the shared schedule rule is turned on, and the answer
+    # says the breaker was not reset (default's is reset with POST /sources/<source>/reset in default). While the move
+    # cannot be told, the retryable 503, before anything is done (shared/deployment_freeze_routes.py).
+    moved = deployment_freeze.deployment_moved(reason='write')
+    if moved is None:
+        raise deployment_freeze.DeploymentMoving
+    if not moved:
+        _clear_tripped_circuit(source)
     rule_name = _build_rule_name(source)
     try:
         events_client.enable_rule(Name=rule_name)
     except Exception as e:
         logger.exception(f"Failed to enable source {source}: {e}")
         raise ServiceError('Failed to enable data source') from e
+    if moved:
+        return {'success': True, 'source': source, 'enabled': True, 'circuit_reset': False}
     return {'success': True, 'source': source, 'enabled': True, 'circuit': closed_circuit()}
 
 

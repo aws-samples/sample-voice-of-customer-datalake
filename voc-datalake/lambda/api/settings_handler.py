@@ -151,6 +151,7 @@ from shared.retention import (
     ERASURE_JOB_PREFIX,
     ERASURE_OPTIONAL_COUNTERS,
     SOURCE_FIELD,
+    reaches_workspaces,
 )
 from shared.retention_defaults import WINDOW_FIELDS, carried_windows, read_row
 from shared.scope_names import (
@@ -2938,6 +2939,31 @@ def _release_erasure_lock(job: dict) -> None:
         logger.warning('Could not release the source erasure lock', extra={'error_type': type(exc).__name__})
 
 
+#: The answer to a deployment erasure by a field that stays the deployment's, after the move (the route split,
+#: 7.566.00): the retention worker would fail it (jobs/retention/handler.py ``DeploymentMoved``), so it is refused here.
+ERASURE_PAST_THE_MOVE: Final = ('This deployment has moved into its default workspace: start an erasure by author, '
+                                "source id or row from the default workspace (it reaches the deployment's originals "
+                                'too); an erasure by email still runs here.')
+#: A whole source's (``SOURCE_FIELD``): from default it would reach default's own keys only (TENETS D5, 7.475.00), so
+#: it is not sent there.
+WHOLE_SOURCE_PAST_THE_MOVE: Final = ('This deployment has moved into its default workspace, and erasing a whole source '
+                                     'is not open past the move yet; an erasure by email still runs here.')
+
+
+def _refuse_a_deployment_erasure_past_the_move(field: object) -> None:
+    """Refuse (409 ``moved_into_default``) a deployment erasure by a field other than ``email`` once the deployment has
+    moved, and answer the retryable 503 while that cannot be told: only an erasure by email reaches every workspace
+    (shared/retention.py ``reaches_workspaces``); any other would fail in the worker. Nothing read for email."""
+    if not isinstance(field, str) or reaches_workspaces(field):
+        return
+    moved = deployment_freeze.deployment_moved(reason='write')
+    if moved is None:
+        raise deployment_freeze.DeploymentMoving
+    if moved:
+        message = WHOLE_SOURCE_PAST_THE_MOVE if field == SOURCE_FIELD else ERASURE_PAST_THE_MOVE
+        raise ConflictError(message, code=deployment_freeze.MOVED_INTO_DEFAULT_CODE)
+
+
 @app.post("/settings/erasure")
 @tracer.capture_method
 def start_erasure_route():
@@ -2960,6 +2986,8 @@ def start_erasure_route():
         raise ConfigurationError('Retention worker not configured')
     body = json_object_body(app)
     refuse_field_in_workspace(body.get('field'), context, _configured_table())
+    if context is None:
+        _refuse_a_deployment_erasure_past_the_move(body.get('field'))
     request = _erasure_request(body, context)
     job = _new_erasure_job(request, event, context)
     try:

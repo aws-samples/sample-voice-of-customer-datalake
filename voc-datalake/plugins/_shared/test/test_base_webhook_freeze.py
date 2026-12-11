@@ -3,7 +3,9 @@
 A verified deployment-wide delivery answers the retryable 503 ``deployment_moving`` with ``Retry-After`` while the
 freeze stands, or while it cannot be read, and archives and queues nothing, and so does a delivery routed to the
 workspace the cut-over's mark names (or to any workspace while the mark cannot be read); another workspace's
-delivery goes on; without the freeze everything is as before.
+delivery goes on; without the freeze everything is as before. After the move (a mark and no freeze) a delivery on
+the deployment's address is default's (``_marked_delivery``, 7.465.00): the route split adds no refusal here
+(github_issues/test/test_github_issues_webhook_workspace.py holds the address landing in default).
 """
 import json
 from unittest.mock import MagicMock, patch
@@ -38,15 +40,27 @@ def _workspace_event() -> dict:
     return {**webhook_event(body='{}'), 'pathParameters': {'plugin': 'test_source', 'ws': WS}}
 
 
+def _refused(webhook, event: dict) -> tuple[dict, MagicMock]:
+    """``webhook``'s answer to ``event`` and its audit double, failing if it archives anything."""
+    with patch('_shared.base_webhook.emit_audit_event') as audit, \
+            patch.object(webhook, 'normalize_item', side_effect=AssertionError('archived')):
+        return webhook.handle(event, None), audit
+
+
+def _delivered(webhook_aws, webhook, event: dict) -> dict:
+    """``webhook``'s answer to ``event``, its queue taking every message."""
+    webhook_aws.sqs.send_message_batch.return_value = {'Successful': [{'Id': '0'}], 'Failed': []}
+    with patch('_shared.base_webhook.emit_audit_event', new=MagicMock()), patch('_shared.sqs_utils.metrics'):
+        return webhook.handle(event, None)
+
+
 @pytest.mark.parametrize('answer', [True, ClientError({'Error': {'Code': 'AccessDeniedException'}}, 'GetItem')],
                          ids=['frozen', 'unreadable'])
 @pytest.mark.usefixtures('webhook_aws')
 def test_a_deployment_wide_delivery_is_refused_and_nothing_is_archived_or_queued(webhook_aws, freeze, answer):
     freeze(answer)
     webhook = webhook_parsing([ITEM])
-    with patch('_shared.base_webhook.emit_audit_event') as audit, \
-            patch.object(webhook, 'normalize_item', side_effect=AssertionError('archived')):
-        result = webhook.handle(webhook_event(body='{}'), None)
+    result, audit = _refused(webhook, webhook_event(body='{}'))
     assert result['statusCode'] == 503
     assert result['headers'] == {'Retry-After': '60'}
     # The APIs' own body (shared/deployment_freeze.py `DeploymentMoving.body()`: one builder).
@@ -60,10 +74,7 @@ def test_a_deployment_wide_delivery_is_refused_and_nothing_is_archived_or_queued
 @pytest.mark.usefixtures('webhook_aws')
 def test_a_workspaces_delivery_goes_on_unless_its_workspace_is_marked(webhook_aws, freeze, mark):
     reads = freeze(True, mark=mark)
-    webhook_aws.sqs.send_message_batch.return_value = {'Successful': [{'Id': '0'}], 'Failed': []}
-    webhook = _workspace_webhook()
-    with patch('_shared.base_webhook.emit_audit_event', new=MagicMock()), patch('_shared.sqs_utils.metrics'):
-        result = webhook.handle(_workspace_event(), None)
+    result = _delivered(webhook_aws, _workspace_webhook(), _workspace_event())
     assert (result['statusCode'], json.loads(result['body'])['items_processed']) == (200, 1)
     assert reads.count == 1     # read with the mark, to know whether the delivery's workspace is the marked one
 
@@ -76,9 +87,7 @@ def test_a_delivery_routed_to_the_marked_workspace_is_refused_and_nothing_is_arc
     """The cut-over's mark names the delivery's workspace (or cannot be read): the same 503 as the deployment's."""
     freeze(True, mark=mark)
     webhook = _workspace_webhook()
-    with patch('_shared.base_webhook.emit_audit_event') as audit, \
-            patch.object(webhook, 'normalize_item', side_effect=AssertionError('archived')):
-        result = webhook.handle(_workspace_event(), None)
+    result, audit = _refused(webhook, _workspace_event())
     assert (result['statusCode'], result['headers'], json.loads(result['body'])) == (503, {'Retry-After': '60'}, MOVING)
     webhook_aws.sqs.send_message_batch.assert_not_called()
     audit.assert_called_once_with('webhook.rejected', webhook.source_platform, False,
@@ -88,12 +97,17 @@ def test_a_delivery_routed_to_the_marked_workspace_is_refused_and_nothing_is_arc
 @pytest.mark.usefixtures('webhook_aws')
 def test_without_the_freeze_a_deployment_wide_delivery_is_as_before(webhook_aws, freeze):
     freeze(False)
-    webhook_aws.sqs.send_message_batch.return_value = {'Successful': [{'Id': '0'}], 'Failed': []}
-    webhook = webhook_parsing([ITEM])
-    with patch('_shared.base_webhook.emit_audit_event', new=MagicMock()), patch('_shared.sqs_utils.metrics'):
-        result = webhook.handle(webhook_event(body='{}'), None)
+    result = _delivered(webhook_aws, webhook_parsing([ITEM]), webhook_event(body='{}'))
     assert result['statusCode'] == 200
     assert webhook_aws.sqs.send_message_batch.call_count == 1
+
+
+@pytest.mark.usefixtures('webhook_aws')
+def test_after_the_move_a_workspaces_delivery_goes_on(webhook_aws, freeze):
+    """The route split (7.566.00) adds no refusal to the webhooks: a delivery routed to a workspace, default's (where
+    7.465.00's ``_marked_delivery`` sends the deployment's address after the move) included, goes on."""
+    freeze(False, mark=WS)
+    assert _delivered(webhook_aws, _workspace_webhook(), _workspace_event())['statusCode'] == 200
 
 
 @pytest.mark.usefixtures('webhook_aws')

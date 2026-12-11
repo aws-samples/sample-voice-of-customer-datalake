@@ -684,9 +684,10 @@ def retrieve_memories():
 def _may_mark_used(workspace: WorkspaceScope | None) -> bool:
     """Whether a recall may mark what it returns used (a write, though the route reads): not while M3's freeze
     stands, or cannot be read, in the deployment's memories or in the workspace the cut-over's mark or the
-    ``default`` slug's guard names (or any workspace while the mark or the guard cannot be read;
-    shared/deployment_freeze.py ``write_refused``), so the recall goes on and writes nothing there."""
-    return not deployment_freeze.write_refused(None if workspace is None else workspace.ws, reason='recall')
+    ``default`` slug's guard names (or any workspace while the mark or the guard cannot be read), nor in the
+    deployment's memories after the move, their rows having moved into default (or while the mark cannot be read;
+    shared/deployment_freeze.py ``read_may_write``), so the recall goes on and writes nothing there."""
+    return deployment_freeze.read_may_write(None if workspace is None else workspace.ws, reason='recall')
 
 
 def _conflict_statement() -> str:

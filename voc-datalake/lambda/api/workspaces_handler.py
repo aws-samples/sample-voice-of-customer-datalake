@@ -9,7 +9,11 @@ Routes:
                                 role is the membership row's, while /current answers the effective one.
                                 With the projects' switch on (shared/project_request_scope.py RESOLVE) it also
                                 says `workspaces_required: true` (3h-S12a-2b): the web app opens nothing outside a
-                                workspace then (frontend/src/workspace/workspacesRequired.ts); off, it is absent
+                                workspace then (frontend/src/workspace/workspacesRequired.ts); off, it is absent.
+                                Once the deployment has moved into default (a mark row and no freeze: the route
+                                split, 7.566.00, shared/deployment_freeze.py deployment_moved) it says
+                                `workspaces_required: true` and `deployment_moved: true` whatever the switch;
+                                a mark that cannot be read says neither
     GET /me/workspaces/current  {workspace: {id, name, slug, role, platform_admin, trial, playbook}}: the workspace
                                 the X-Workspace-Id header names, as the caller may act in it. 400 without the
                                 header; 404 for a malformed id, a missing or deleting workspace, or a caller
@@ -284,8 +288,13 @@ def my_workspaces() -> dict:
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Error listing my workspaces')
         raise ServiceError(FAILED_LIST) from exc
-    # Said only with the switch on, so a deployment with it off answers as before (absent reads as no).
-    return {'workspaces': workspaces, **({'workspaces_required': True} if project_request_scope.RESOLVE else {})}
+    # Said only with the switch on or once the deployment has moved into default (a mark row and no freeze: the
+    # route split's 409 workspace_required), so a deployment before either answers as before (absent reads as no). A
+    # mark that cannot be read says nothing (the writes themselves fail closed).
+    moved = deployment_freeze.deployment_moved() is True
+    required = project_request_scope.RESOLVE or moved
+    return {'workspaces': workspaces, **({'workspaces_required': True} if required else {}),
+            **({'deployment_moved': True} if moved else {})}
 
 
 def _workspace(event: dict, public_error: str, *, fresh: bool = False) -> WorkspaceContext:

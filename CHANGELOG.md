@@ -18,6 +18,181 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.566.00] - 2026-12-11
+
+The route split's slice A (docs/multi-workspace.md, the cut-over's precondition (e4)): after M3's close, a Python API
+write that would land in the deployment's old keys answers a non-retryable 409, and the routes the deployment keeps
+go on. 7.551.00 shipped the freeze half only (the owner, 2026-12-10 06:42 UTC, option (a′): "go with your
+recommendations"), so once the close lifted the freeze row nothing refused a write and a write naming no workspace
+landed in keys default no longer reads; (e4) made the route split a precondition on lifting `run --apply`, its moved
+routes answering a non-retryable `409 workspace_required`, its shared routes allowed. The split is five slices (A to
+E), each its own release; this is A. No 409 is answered in production until a mark exists, and only M3's script, whose
+command line still refuses `run --apply`, writes one. What changes before any migration: these now read
+`MIGRATION#mark` too, and while that read fails (with no freeze; a failure is never kept) they answer the retryable
+503 (`deployment_moving`): a moved write naming no workspace; a route moved even with a header, with one; every write
+through the projects seam with a header; a source's enable; a deployment erasure by a field other than email; a
+ballot on the deployment's board. The reads that write skip their own write then (the logo, the agents' and boards'
+seeds) and the memory recall marks nothing used. The freeze row's own failed read already did all of this.
+
+### Added
+
+- **The moved state** (`lambda/shared/deployment_freeze.py`): moved means a mark row and no freeze, as
+  `shared/migration_mark.py` `deployment_moved` defines it; a malformed mark counts as moved (only an absent row is
+  not).
+  - `FreezeState.moved`: with no freeze, `FreezeCache.state()` reads `MIGRATION#mark` (`MARK_KEY`,
+    `MARK_READ_ATTRIBUTES`, the grant every refusing function already holds), cached the same 30 seconds. A failed
+    mark read with no freeze answers `moved=None` and is not kept.
+  - Sticky: once a container sees the move it never reads the mark again for its life (nothing removes a mark after
+    writes open); it still reads the freeze row every 30 seconds, so a freeze written later is seen. A mark removed
+    after writes open needs every function recycled (question 11; docs/multi-workspace.md, the rollback's hard step).
+  - `deployment_moved()`: True, False (also under the freeze, which refuses on its own), or None when it cannot be told.
+  - One read per check: the freeze's refusal and the move's share one read of the rows (`refuse_after_the_move`,
+    `read_may_write`), so a mark that cannot be read (not kept) is not read twice for one write.
+- **The answer** (`WorkspaceRequired`, a `ConflictError`): 409, no `Retry-After`, through `shared/api.py`'s
+  `ConflictError` row, each code with a sentence that says what is true and what to do:
+  - `workspace_required` (the projects' code, which the web app already gates on), for a moved route that named no
+    workspace: "This deployment has moved into its default workspace: open a workspace first.";
+  - `moved_into_default`, for a route that ignores the header, with its group's sentence: Promote is not open in default
+    yet (until B2b-4); add people and change roles in the workspace's Members settings;
+    the engineering agents are not open in default yet (until 3g3-c); a link that no longer takes answers (a
+    row-routed path); a write through the projects seam that can't be changed until projects are switched on; an
+    erasure by author, source id or row, to start from the default workspace; a whole-source erasure, not open past
+    the move yet.
+  - A refusal is counted as `DeploymentMovedWriteRefused`. A mark that cannot be read with no freeze refuses a moved
+    write with the retryable 503 (`deployment_moving`) and lets a shared one through; it is logged with the read's own
+    error type and counted as `DeploymentFreezeUnreadable` by the middleware, the projects seam, the row-routed paths,
+    the reads that write, the recall, a source's enable, the erasure route and a room vote's routing
+    (`deployment_moved(reason=...)`); `GET /me/workspaces` and the shared stores' default check only say less.
+- **The route classes** (`lambda/shared/deployment_freeze_routes.py`): every governed write route (not `EXEMPT`) is in
+  one class (`class_of`). Each placement is one table line with its reason, its table and its family:
+  - `SHARED_AFTER_THE_MOVE`, which go on: the model choice and the category generation; a person's brief (its
+    preferences, refresh and cards: `BRIEF#` and `BRIEFSUB` rows that `FORMS` leaves unplaced until S10, question 12)
+    and onboarding; the retention windows; the erasure request by email (by any other field the route refuses it
+    after the move, 409 `moved_into_default`, since the worker would fail it: `DeploymentMoved`); the URL analysis; a
+    plan's cancel, delete, approve and decline; an agent run's cancel and an engineering run's stop (removals, never
+    refused: an erasure may wait on a run; these two are the only removals that write a moved family's old keys
+    after the move, besides the participants' stores, shared until `SHARED_STORES_SPLIT`, and they leave default's
+    copy of that run stale); the engineering roles' models (`SETTINGS#engineering` / `ROLE_MODELS`,
+    kept); the OAuth client registration (stores nothing) and token exchange (a refresh writes nothing; a code's
+    exchange deletes its single-use binding, voc-jobs `MCPOAUTH#`, which expires anyway, and records its chain on its
+    consent's grant row, which names its workspace: M3's routes step stamps default's id on every grant naming none,
+    `MOVED_IN_PLACE`); the participants, their lists, their asks and a project's links to them,
+    until `SHARED_STORES_SPLIT`; a source's enable and disable (the EventBridge rule; the enable clears the
+    deployment's `CIRCUIT#` breaker row, `circuits`, before the move only); a user's edit and enable (the Cognito
+    account), flags and way of working.
+  - `MOVED_EVEN_WITH_A_HEADER`, which answer `moved_into_default` with a header too (a subset of
+    `DEPLOYMENT_EVEN_WITH_A_HEADER`): Promote (until B2b-4); a new user and a
+    group change (the member pass made them default's `MEMBER#` rows); the engineering agents' routes (until 3g3-c;
+    the GitHub App manifest and install link, whose own write is a setup state that expires, by the flow they start).
+  - `MOVED_HONOURING_THE_HEADER`: a route the freeze refuses with a header that after the move is moved, refused
+    naming no workspace and let through with one: a new plan (`_approval_workspace` reads the header). A plan made
+    with a header is created, but its first agents step fails until slice D: the plan-step Lambda calls the agents
+    API without the header (`internal-api.ts` `deploymentScoped`), which answers 409 `workspace_required`. The
+    middleware applies a class to a call with a header only for a route moved even with one.
+  - Moved, everything else, the fail-safe default: refused naming no workspace, going on with a header as before.
+  - `OUTSIDE_THE_ROWS`: the writes `FORMS` cannot place, being no DynamoDB rows (a Cognito account, the member pass,
+    a schedule rule, nothing stored), each with its kind and reason.
+- **The row-routed paths** (`refuse_row_routed`): a form's submit and beacons and a review link's comments and replies
+  answer 409 `moved_into_default` on a deployment's route after the move; a workspace's route goes on. M3's routes
+  send the live ones into default: M2 copies the forms with their ids and M3 writes each one's lookup row, M1
+  refusing while an enabled form has an id no route routes, so only a disabled form meets the 409; and M3's
+  `route_review_links` stamps default's id on each link in default's registry (`WS#{d}#DOCSHARE_IDS`) whose
+  `DOCSHARE#` row names no workspace, so a link it missed answers the 409, never writing the old keys. A room vote on the deployment's board answers as an unknown session after the move
+  (`ballots_handler.py` `_routed_workspace`: its session has no `VOTE#` row and lives a day), so nothing is written.
+- **The webhooks need no refusal**: after the close a delivery on the deployment's address is default's (7.465.00's
+  `_marked_delivery`), so it lands in default, never in the old keys.
+- **The projects seam** (`pending_deployment_write`): after the move a write whose header (any non-blank one) let it
+  past the middleware but which lands in the deployment's rows with the projects' switch off answers 409
+  `moved_into_default`, until the switch is on (slice B): the projects, the company and personal context, the design
+  system, the email inbox, a room vote's open and close, and the engineering settings and setup.
+
+### Changed
+
+- **The middleware** (`shared/api.py` `_refuse_deployment_writes_while_frozen`): for a write naming no workspace and
+  for every route the deployment owns whatever the header says, `refuse_after_the_move(class_of(route))`, the freeze's
+  refusal and the move's on one read (`refuse_while_frozen` itself stays the freeze's alone). The GETs that save
+  sessions (`WRITING_READS`) follow their class (moved).
+- **The GETs that write and the recall** (`read_may_write(workspace, *, shared=False, reason='read')`): after the move,
+  and while the mark cannot be read, a read's own write in the deployment's scope is skipped (the design system's
+  landed logo, the default and engineering agents' seed, the boards' seed, and the memory recall's mark of what it
+  returns used, `reason='recall'`), but the brief's status and a stale plan's expiry, which the deployment keeps
+  (`shared=True`).
+- `GET /me/workspaces` says `workspaces_required: true` once the deployment has moved (as with the projects' switch
+  on), and `deployment_moved: true`. This turns on the web app's existing workspace gate after the move.
+- `PUT /sources/<source>/enable` after the move turns the schedule on, leaves the deployment's moved breaker row and
+  answers `circuit_reset: false` (never `circuit: closed` while default's breaker is untouched: default's is reset with
+  `POST /sources/<source>/reset` in default); while the move cannot be told it answers the retryable 503 before doing
+  anything.
+- `POST /settings/erasure` without a header, by author, `source_id` or `csv_row_id` (start it from default), or a
+  whole source (not open past the move yet: from default it would reach default's keys only, TENETS D5), answers 409
+  `moved_into_default` after the move (the retryable 503 while the move cannot be told); by email it goes on.
+- `shared/project_request_scope.py` `refuse_deployment_write_in_workspace`: with the projects' switch on, default goes
+  on again after the move until `SHARED_STORES_SPLIT` (the deployment's people are default's then); a mark that cannot
+  be read refuses as before.
+- 7.551.00's tests that held "a mark without the freeze refuses nothing, and the mark is not read" now hold the split's
+  rule; `refuse_while_frozen` still refuses nothing after the move. The wording of a mark naming another workspace than
+  the guard's (7.551.00's review nit): writes are refused in both workspaces, the mark's and the guard's.
+- The feature requests' moved-even routes are Promote alone (its message: "Promote is not open there yet"). Since
+  7.557.00 and 7.560.00 (F3 (a)) a new request and a +1 act in the header's workspace, so after the move one naming no
+  workspace answers `workspace_required`, as every moved route does, and one naming default goes on there.
+
+### Decisions (2026-12-10 22:03 and 22:29; the owner, 2026-12-10 23:23)
+
+- The 22:03 decision took questions 1 to 12 as recommended: projects after the mark by B1 (1, slice B); agents moved,
+  the SPA and the assistant sending default's header after the move (2); filing, +1 and Promote answering the 409
+  until F3 and B2b-4 (3); `POST /users` and a group change refused, pointing to the workspace's members (4); default
+  through for the participants until `SHARED_STORES_SPLIT` (5); the library moved, as `FORMS` places it (6); the
+  deployment's room votes answering as unknown after the move (7); a failed mark read with no freeze a 503 for moved
+  writes only (8); email to the deployment's aliases re-routed to default (9, slice C); S3 objects outside `ws/`
+  refused and kept (10, slice C); the moved answer sticky, a rollback after writes open recycling the functions (11);
+  the briefs covered by precondition 3, which names S3 to S10 threaded (12: `run --apply` stays refused until S10).
+- The 22:29 decision agreed the placements D1 (the engineering roles' models, shared), D3 (the brief routes, shared,
+  held by a named list of their row forms until S10) and the outside-the-rows table; D2 was narrowed in review
+  (2026-12-11 03:54): the whole `POST /oauth/token` is shared (above).
+- The owner accepted question 13 (23:23, "1. accept"): after the move a deployment token routed into default loses
+  the agents tools (`NOT_OFFERED_TO_A_WORKSPACE_TOKEN`), and precondition (a) holds MCP to the split; named in the
+  upgrade notes of the release that lifts `run --apply`. MCP's own token rows are MCP's slice (D's owner).
+
+### Load
+
+New readers of `MIGRATION#mark` (one strongly consistent GetItem, the freeze row's 30-second cache per warm
+container, before any migration; after the move one for a container's life, the answer kept, the freeze row still
+read every 30 seconds): a write the freeze governs; `GET /me/workspaces`; a room vote's routing (its config GET and
+its ballot); `PUT /sources/<source>/enable`; the shared stores' default check with the projects' switch on; the
+deployment erasure route by a field other than email; and the reads that write (the logo, the seeds, the brief's
+status, a plan's expiry) and the memory recall. All share the one cached answer per container: while the reads
+succeed (a failed one is not kept, so the next call reads again) at most about 33 reads a second of the one key at
+the account's default 1,000 concurrent executions, far under a partition's limit. No new grant, table or route.
+
+### Owed (docs/multi-workspace.md, (e4))
+
+- B: the projects seam after the mark (B1). Until it lands, with the projects' switch off, every write through the
+  projects seam answers a 409 after the move (`workspace_required` without a header, `moved_into_default` with any
+  header: the seam would land it in the old keys): the projects, the company and personal context, the design system,
+  the email inbox, a room vote's open and close, the engineering settings and setup.
+- C: the scheduled jobs and the writers no request reaches.
+- D: the chat stream, the assistant and the plan-step Lambda, which must match A's rule, owed (the stream's
+  `deployment-freeze.ts` copy does not know the move yet; `internal-api.ts` `deploymentScoped` sends the agents calls
+  without the header, so until D a plan with agents steps breaks at its first one after the move); and MCP's own
+  token exchange and token rows (the owner's 13: accepted).
+- E: the SPA. A already turns on its existing workspace gate (`workspaces_required` after the move); under it a
+  source's enable and disable answer a 400 inside a workspace (`refuse_in_workspace`), so E must reach them outside
+  one; and `useSourceSchedule.ts` shows the breaker closed after any enable outside a workspace, which after the move
+  must read `circuit_reset: false`. Needs a frontend owner.
+- The engineering agents' routes stay moved even with a header until 3g3-c.
+
+### Tests
+
+`lambda/api/test/test_route_split_inventory.py` (every governed write route in one class, moved-even within
+`DEPLOYMENT_EVEN_WITH_A_HEADER`, each family held to `FORMS`, each moved-even group its own sentence),
+`lambda/api/test/test_route_split_after_the_close.py` (moto: M3's mark and close through their own writers, then a
+real `FreezeCache` over moto voc-workspaces, a clock stepped past the 30 seconds),
+`lambda/api/test/test_route_split_server.py`, `lambda/shared/test/test_deployment_freeze.py`,
+`lambda/shared/test/test_api_freeze.py`, `lambda/api/test/test_freeze_workspace_scoped_routes.py`,
+`lambda/api/test/test_freeze_route_inventory.py`, `plugins/_shared/test/test_base_webhook_freeze.py`,
+`plugins/github_issues/test/test_github_issues_webhook_workspace.py`, `lib/stacks/api-stack-freeze-read.test.ts`
+(every caller of the moved read holds the mark read).
+
 ## [7.565.00] - 2026-12-11
 
 **7.564.00's two follow-ups**: the one change 7.564.00 left out of its own

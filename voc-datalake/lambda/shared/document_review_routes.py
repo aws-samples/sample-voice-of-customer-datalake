@@ -288,9 +288,10 @@ def _reviewer_writing(share_id: str) -> tuple[BoardViewer, dict[str, Any], Works
     """``_reviewer`` for a reviewer's write: refused with the retryable 503 while M3's freeze stands when the link is
     the deployment's or in the workspace the cut-over's mark or the ``default`` slug's guard names
     (shared/deployment_freeze.py), before anything is written; any other workspace's link goes on. The comment box
-    keeps its text, and the reviewer sends it again."""
+    keeps its text, and the reviewer sends it again. After the move a deployment's link answers the non-retryable
+    409 ``moved_into_default`` (``refuse_row_routed``)."""
     viewer, share, workspace = _reviewer(share_id)
-    deployment_freeze.refuse_while_frozen(None if workspace is None else workspace.ws)
+    deployment_freeze.refuse_row_routed(None if workspace is None else workspace.ws)
     return viewer, share, workspace
 
 

@@ -2,7 +2,8 @@
 but it marks what it returns used (``touch_used``, a write). While the freeze stands, or cannot be read, a recall of
 the deployment's memories marks nothing, so the recall goes on and the deployment's rows stay as M3 copied them; a
 workspace's recall marks its own as before, but in the workspace the cut-over's mark names, where it marks nothing
-too."""
+too. After the move (a mark, no freeze; the route split, 7.566.00) a recall naming no workspace marks nothing used:
+the deployment's memories moved into default."""
 from __future__ import annotations
 
 from unittest.mock import patch
@@ -55,7 +56,12 @@ def test_a_workspaces_recall_marks_its_own_unless_the_cut_overs_mark_names_it(fr
     (True, None, None, False),            # frozen: the deployment's marks nothing
     (True, WS_A, WS_A, False),            # frozen, its workspace marked: nothing
     (True, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9', WS_A, True),   # frozen, another marked: its own workspace's are marked
-], ids=['deployment-not-frozen', 'deployment-frozen', 'workspace-marked', 'workspace-another-marked'])
+    # the route split (7.566.00): moved (a mark, no freeze), the deployment's memories moved into default, so a
+    # recall naming no workspace marks nothing used; a workspace's goes on marking its own
+    (False, WS_A, None, False),
+    (False, WS_A, WS_A, True),
+], ids=['deployment-not-frozen', 'deployment-frozen', 'workspace-marked', 'workspace-another-marked',
+        'deployment-moved', 'workspace-after-the-move'])
 def test_the_routes_recall_asks_with_the_requests_workspace(lambda_context, freeze, frozen, mark, header, touch):
     """The handler's wiring: ``POST /memory/retrieve`` hands ``store.retrieve`` the touch the freeze
     and the mark allow for the request's own workspace (the header's), never a fixed one."""

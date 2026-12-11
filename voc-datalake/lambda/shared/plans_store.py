@@ -465,7 +465,8 @@ def expire_if_stale(table: Any, meta: dict, *, now: datetime, while_reading: boo
     and a plan's writes are refused while it stands whatever the header says, so no plan is approved meanwhile."""
     if not stale(meta, now=now):
         return meta
-    if while_reading and not deployment_freeze.read_may_write(None):
+    # shared: a plan's rows are kept where they are after the move (shared/deployment_freeze_routes.py)
+    if while_reading and not deployment_freeze.read_may_write(None, shared=True):
         return meta
     expired = _end_plan(table, str(meta['plan_id']), {
         'status': PLAN_EXPIRED, 'finished_at': iso(now),

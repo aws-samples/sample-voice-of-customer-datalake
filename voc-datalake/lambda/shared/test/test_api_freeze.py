@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from botocore.exceptions import ClientError
 
+from shared import deployment_freeze, deployment_freeze_routes
 from shared.api import create_api_resolver
 from shared.deployment_freeze import DeploymentMoving
 from shared.test import freeze_fixtures
@@ -130,13 +131,58 @@ def test_frozen_without_a_mark_a_write_in_any_workspace_goes_on(app, freeze):
     assert app.ran == ['post plain']
 
 
-def test_marked_without_the_freeze_everything_goes_on_and_the_mark_is_never_read(app, freeze):
-    """The owner's choice (a'), 2026-12-10: the freeze half only; after the close nothing here refuses a write."""
+def test_marked_without_the_freeze_a_moved_write_naming_no_workspace_is_refused_409(app, freeze):
+    """The route split (slice A of (e4), 7.566.00), flipping 7.551.00's "everything goes on": after the close a
+    write naming no workspace on a moved route (``/plain``: in no table, so moved) answers the non-retryable 409
+    ``workspace_required``, no Retry-After, and its route never runs; with a header it goes on, and a read too. The
+    mark is read once, and kept for good."""
     reads = freeze(False, mark=WS)
-    for method, workspace in [('POST', WS), ('DELETE', WS), ('POST', None), ('GET', WS)]:
+    for method, workspace in [('POST', WS), ('DELETE', WS), ('GET', WS), ('GET', None)]:
         assert _call(app, method, '/plain/i1', workspace=workspace)['statusCode'] == 200
+    with patch('shared.api.logger') as logger:
+        result = _call(app, 'POST', '/plain/i1')
+    assert (result['statusCode'], json.loads(result['body'])) == (409, {
+        'success': False, 'code': 'workspace_required',
+        'error': 'This deployment has moved into its default workspace: open a workspace first.'})
+    assert 'Retry-After' not in result['multiValueHeaders']
+    assert [c[0] for c in logger.method_calls] == ['info']
+    assert app.ran == ['post plain', 'delete plain', 'get plain', 'get plain']
     assert reads.marks is not None
-    assert reads.marks.count == 0
+    assert reads.marks.count == 1
+
+
+def test_marked_without_the_freeze_a_route_the_deployment_owns_is_by_its_class(freeze):
+    """A route the freeze refuses whatever the header says: a shared one goes on after the move, a moved-even one
+    answers 409 ``moved_into_default`` with a header too."""
+    resolver = create_api_resolver(ORIGIN)
+    ran: list[str] = []
+    def named(path: str):
+        def handler() -> dict:
+            ran.append(path)
+            return {'ok': True}
+        return handler
+
+    for path in ('/participants/lists', '/feature-requests/<request_id>/promote'):
+        resolver.post(path)(named(path))
+    freeze(False, mark=WS)
+    for workspace in (None, WS):
+        assert resolver.resolve(_event('POST', '/participants/lists', workspace=workspace),
+                                MagicMock())['statusCode'] == 200
+        result = resolver.resolve(_event('POST', '/feature-requests/fr_1/promote', workspace=workspace), MagicMock())
+        body = json.loads(result['body'])
+        assert (result['statusCode'], body['code']) == (409, 'moved_into_default')
+        # its group's own sentence, through the middleware (never the class's general one)
+        assert body['error'] == deployment_freeze_routes.REQUESTS_MOVED_MESSAGE
+    assert ran == ['/participants/lists', '/participants/lists']
+
+
+def test_a_failed_mark_read_without_the_freeze_refuses_a_moved_write_503_and_a_shared_one_goes_on(app, freeze):
+    freeze(False, mark=ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem'))
+    result = _call(app, 'POST', '/plain/i1')
+    assert (result['statusCode'], json.loads(result['body'])['code']) == (503, 'deployment_moving')
+    assert _call(app, 'POST', ALWAYS)['statusCode'] == 200   # the participants' lists: shared
+    assert _call(app, 'POST', '/plain/i1', workspace=WS)['statusCode'] == 200
+    assert app.ran == ['always', 'post plain']
 
 
 def test_a_failed_mark_read_refuses_a_write_in_any_workspace_and_a_read_goes_on(app, freeze):
@@ -261,8 +307,68 @@ def test_a_workspace_write_is_marked_for_the_projects_seam(frozen):
     assert resolver.resolve(_event('POST', '/seam', workspace=WS), MagicMock())['statusCode'] == 503
     frozen(False)
     assert resolver.resolve(_event('POST', '/seam', workspace=WS), MagicMock())['statusCode'] == 200
-    # No freeze and a mark (after the close, the owner's (a')): allowed, and the mark is never read.
-    reads = frozen(False, mark=WS)
+    # No freeze and a mark (after the close): a write naming a workspace goes on (the projects seam with its switch
+    # off is slice B of the route split); the mark is read once, to tell the move.
+    reads = frozen(False, mark=None)
     assert resolver.resolve(_event('POST', '/seam', workspace=WS), MagicMock())['statusCode'] == 200
     assert reads.marks is not None
-    assert reads.marks.count == 0
+    assert reads.marks.count == 1
+
+
+@pytest.mark.parametrize('header', [WS, 'not-a-workspace'], ids=['defaults-id', 'bogus'])
+def test_after_the_move_a_header_cannot_carry_a_write_into_the_deployments_old_keys(frozen, header):
+    """The route split (slice A, 7.566.00): any non-blank header passes the middleware, and with the projects' switch
+    off ``project_scope`` answers the deployment's scope, so the seam refuses the write (409 ``moved_into_default``)
+    before anything is read or written; a read goes on."""
+    from shared import project_request_scope
+
+    resolver = create_api_resolver(ORIGIN)
+    ran: list[str] = []
+
+    @resolver.post('/seam')
+    def seam() -> dict:
+        project_request_scope.project_scope(resolver.current_event.raw_event, fresh=True)
+        ran.append('written')
+        return {'ok': True}
+
+    frozen(False, mark=WS)
+    result = resolver.resolve(_event('POST', '/seam', workspace=header), MagicMock())
+    body = json.loads(result['body'])
+    assert (result['statusCode'], body['code'], ran) == (409, 'moved_into_default', [])
+    assert body['error'] == deployment_freeze.PROJECTS_MOVED_MESSAGE
+    assert project_request_scope.project_scope({'headers': {}}, fresh=True) == project_request_scope.DEPLOYMENT
+
+
+def test_after_the_move_a_new_plan_honours_the_header_and_needs_one(frozen):
+    """``POST /agents/plans`` (``MOVED_HONOURING_THE_HEADER``): refused under the freeze with a header too; after the
+    move refused naming no workspace (409 ``workspace_required``) and let through with a header (the plan is created;
+    its agents steps, which the plan-step Lambda sends without the header, answer the 409 until slice D)."""
+    resolver = create_api_resolver(ORIGIN)
+    ran: list[str] = []
+
+    @resolver.post('/agents/plans')
+    def plans() -> dict:
+        ran.append('plan')
+        return {'ok': True}
+
+    frozen(True)
+    assert resolver.resolve(_event('POST', '/agents/plans', workspace=WS), MagicMock())['statusCode'] == 503
+    frozen(False, mark=WS)
+    result = resolver.resolve(_event('POST', '/agents/plans'), MagicMock())
+    assert (result['statusCode'], json.loads(result['body'])['code']) == (409, 'workspace_required')
+    assert resolver.resolve(_event('POST', '/agents/plans', workspace=WS), MagicMock())['statusCode'] == 200
+    assert ran == ['plan']
+
+
+@pytest.mark.parametrize('grant_type', ['refresh_token', 'authorization_code'])
+def test_after_the_move_the_oauth_token_route_goes_on(frozen, grant_type):
+    """``POST /oauth/token`` is shared: a refresh writes nothing, and a code exchange's chain lands on a grant M3
+    stamped with default's id (or a workspace's own consent). An MCP client sends no header."""
+    resolver = create_api_resolver(ORIGIN)
+
+    @resolver.post('/oauth/token')
+    def token() -> dict:
+        return {'grant_type': grant_type}
+
+    frozen(False, mark=WS)
+    assert resolver.resolve(_event('POST', '/oauth/token'), MagicMock())['statusCode'] == 200

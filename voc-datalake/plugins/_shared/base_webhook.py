@@ -21,7 +21,9 @@ Two paths (docs/multi-workspace.md, "Public and non-user entry points"; docs/plu
 
 While M3's freeze stands (shared/deployment_freeze.py), a verified deployment-wide delivery answers a retryable 503
 (``deployment_moving``, ``Retry-After``) before anything is archived or queued, and so does one routed to the
-workspace the cut-over's mark or the ``default`` slug's guard names; any other workspace's goes on.
+workspace the cut-over's mark or the ``default`` slug's guard names; any other workspace's goes on. After the move
+(a mark row and no freeze) a delivery on the deployment's address is default's (``_marked_delivery``, 7.465.00), so
+it lands in default, never in the deployment's old keys; the route split (7.566.00) adds no refusal here.
 """
 
 import json

@@ -434,8 +434,9 @@ def _refuse_a_deployment_form_while_frozen(routed: RoutedWorkspace | None) -> No
     (shared/deployment_freeze.py), before anything is written, and so does one to a form of the workspace the
     cut-over's mark or the ``default`` slug's guard names (its lookup row); any other workspace's form goes on. The
     widget keeps the answers in the open page and offers Try again (docs/multi-workspace.md, "The public intake
-    during the freeze")."""
-    deployment_freeze.refuse_while_frozen(None if routed is None else routed.ws)
+    during the freeze"). After the move a deployment form answers the non-retryable 409 ``moved_into_default``
+    (``refuse_row_routed``): its rows moved into default, which keeps the form's own route."""
+    deployment_freeze.refuse_row_routed(None if routed is None else routed.ws)
 
 
 # ============================================

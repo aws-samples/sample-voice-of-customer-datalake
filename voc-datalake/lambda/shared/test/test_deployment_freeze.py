@@ -2,9 +2,10 @@
 30 seconds, a freeze set inside the window seen once it ends; a failed read fails closed and is not kept. The
 cut-over's mark and the default slug's guard are read only while the freeze stands (one answer with the freeze row,
 the same 30 seconds): under the freeze a write in the deployment's scope and in default's workspace (the mark's or
-the guard's) is refused, a failed mark or guard read refusing a write in any workspace. Without the freeze neither is
-read and nothing is refused, mark or no mark: nothing is refused after the close (the owner's choice (a'),
-2026-12-10)."""
+the guard's) is refused, a failed mark or guard read refusing a write in any workspace. Without the freeze the guard
+is not read and the freeze refuses nothing; the mark is read to tell the move (the route split, slice A of (e4),
+7.566.00): after the close a moved write naming no workspace answers a non-retryable 409, a shared one goes on, and
+the moved answer is kept for the container's life."""
 from __future__ import annotations
 
 import time
@@ -21,6 +22,7 @@ from shared.deployment_freeze import (
     FreezeCache,
     FreezeState,
     MarkUnreadable,
+    WorkspaceRequired,
 )
 from shared.exceptions import ServiceUnavailableError
 from shared.migration_mark import MalformedMark
@@ -128,10 +130,63 @@ def test_while_frozen_the_mark_is_read_once_with_the_freeze_and_kept_the_same_30
     assert (reads.count, marks.count) == (2, 2)
 
 
-def test_without_the_freeze_the_mark_is_never_read():
-    cache, reads, marks = _cache(False, clock=_Clock(), mark=MARKED)
-    assert cache.state() == FreezeState(frozen=False, marked=None)
-    assert (reads.count, marks.count) == (1, 0)
+def test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky():
+    """The route split (slice A, 7.566.00): with no freeze the mark tells whether the deployment has moved; once seen
+    the mark is never read again for the container's life (nothing removes a mark after writes open), and the freeze
+    row still is, every 30 seconds."""
+    clock = _Clock()
+    cache, reads, marks = _cache(False, clock=clock, mark=MARKED)
+    assert cache.state() == FreezeState(frozen=False, marked=None, moved=True)
+    for _ in range(3):
+        clock.now += 3600
+        assert cache.state().moved is True
+    assert (reads.count, marks.count) == (4, 1)
+
+
+def test_once_moved_a_freeze_written_later_is_seen_and_refuses(freeze):
+    """Sticky keeps the freeze read: moved, then a freeze appears (a new M3 run, or M4), then the deployment's write is
+    refused with the freeze's 503, and once it lifts the container says moved again without reading the mark."""
+    clock = _Clock()
+    reads = freeze(False, True, False, mark=MARKED, clock=clock)
+    assert deployment_freeze.deployment_moved() is True
+    clock.now += 30
+    with pytest.raises(DeploymentMoving):
+        deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_SHARED)
+    clock.now += 30
+    assert deployment_freeze.deployment_moved() is True
+    assert reads.marks is not None
+    assert (reads.count, reads.marks.count) == (3, 2)   # the second mark read was the freeze's own
+
+
+def test_without_the_freeze_and_no_mark_the_deployment_has_not_moved_kept_30_seconds():
+    clock = _Clock()
+    cache, reads, marks = _cache(False, clock=clock, mark=None)
+    assert cache.state() == FreezeState(frozen=False, moved=False)
+    clock.now += 29.999
+    assert cache.state().moved is False
+    assert (reads.count, marks.count) == (1, 1)
+    clock.now += 0.001
+    assert cache.state().moved is False
+    assert (reads.count, marks.count) == (2, 2)
+
+
+def test_a_malformed_mark_with_no_freeze_counts_as_moved():
+    cache, _reads, _marks = _cache(False, clock=_Clock(), mark=MalformedMark())
+    assert cache.state().moved is True
+
+
+def test_a_failed_mark_read_with_no_freeze_is_unknown_and_not_kept():
+    clock = _Clock()
+    reads, marks = _Reads(False), _Reads(_denied(), None)
+    cache = cache_over(reads, marks, clock)
+    assert cache.state() == FreezeState(frozen=False, moved=None)
+    assert cache.state() == FreezeState(frozen=False, moved=False)   # read again at once, not kept
+    assert (reads.count, marks.count) == (2, 2)
+
+
+def test_under_the_freeze_the_deployment_has_not_moved():
+    cache, _reads, _marks = _cache(True, clock=_Clock(), mark=MARKED)
+    assert cache.state().moved is False
 
 
 def test_a_failed_mark_read_raises_mark_unreadable_and_is_not_kept():
@@ -152,27 +207,157 @@ def test_a_failed_mark_read_raises_mark_unreadable_and_is_not_kept():
     (True, MARKED, None, True),         # the deployment's scope, as before
     (True, None, MARKED, False),        # frozen, no mark yet: a workspace's write goes on
     (True, None, None, True),
-    (False, MARKED, MARKED, False),     # no freeze: nothing is refused (and the mark is not read)
+    (False, MARKED, MARKED, False),     # no freeze: the freeze refuses nothing (the mark tells the move only)
     (False, MARKED, None, False),
 ])
 def test_write_refused_by_the_freeze_and_the_mark(freeze, frozen, mark, workspace, refused):
     reads = freeze(frozen, mark=mark)
     assert deployment_freeze.write_refused(workspace) is refused
     assert reads.marks is not None
-    assert reads.marks.count == (1 if frozen else 0)
+    assert reads.marks.count == 1
 
 
-def test_with_no_freeze_and_a_mark_a_write_naming_no_workspace_goes_on_and_the_mark_is_not_read(freeze):
-    """The owner's choice (a'), 2026-12-10: 7.551.00 ships the freeze half only. After the close (a mark, no freeze)
-    nothing refuses a write, a malformed mark neither: the mark is read only while the freeze stands (no mark may be
-    written on a real deployment until the route split, docs/multi-workspace.md (e4))."""
-    for mark in (MARKED, MalformedMark()):
-        reads = freeze(False, mark=mark)
-        assert deployment_freeze.refuse_while_frozen() is None
-        assert deployment_freeze.write_refused(None) is False
-        assert deployment_freeze.read_may_write(None) is True
-        assert reads.marks is not None
-        assert reads.marks.count == 0
+@pytest.mark.parametrize('mark', [MARKED, MalformedMark()], ids=['marked', 'malformed'])
+def test_with_no_freeze_and_a_mark_a_write_naming_no_workspace_is_refused_by_the_split(freeze, mark):
+    """The route split (slice A of (e4), 7.566.00), flipping 7.551.00's "goes on": after the close (a mark, no
+    freeze; a malformed mark too) a moved write naming no workspace answers the non-retryable 409
+    ``workspace_required``, a route ignoring the header ``moved_into_default``, a shared one goes on. The freeze's
+    own check refuses nothing then (``refuse_while_frozen`` stays the freeze's), and the mark is read once."""
+    reads = freeze(False, mark=mark)
+    assert deployment_freeze.refuse_while_frozen() is None
+    assert deployment_freeze.write_refused(None) is False
+    with pytest.raises(WorkspaceRequired) as required:
+        deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED)
+    assert (required.value.status_code, required.value.code, required.value.headers) == (409, 'workspace_required', {})
+    assert required.value.message == 'This deployment has moved into its default workspace: open a workspace first.'
+    with pytest.raises(WorkspaceRequired) as even:
+        deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED_EVEN)
+    assert even.value.code == 'moved_into_default'
+    assert even.value.message == deployment_freeze.MOVED_INTO_DEFAULT_MESSAGE
+    assert 'open a workspace' not in even.value.message
+    with pytest.raises(WorkspaceRequired) as grouped:
+        deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED_EVEN, message='Its own sentence.')
+    assert (grouped.value.code, grouped.value.message) == ('moved_into_default', 'Its own sentence.')
+    assert deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_SHARED) is None
+    assert deployment_freeze.deployment_moved() is True
+    assert reads.marks is not None
+    assert reads.marks.count == 1
+
+
+def test_an_unknown_route_class_reads_as_moved(freeze):
+    freeze(False, mark=MARKED)
+    with pytest.raises(WorkspaceRequired) as required:
+        deployment_freeze.refuse_after_the_move('something-else')
+    assert required.value.code == 'workspace_required'
+
+
+def test_before_the_move_nothing_is_refused_by_the_split(freeze):
+    freeze(False, mark=None)
+    classes = (deployment_freeze.ROUTE_MOVED, deployment_freeze.ROUTE_MOVED_EVEN, deployment_freeze.ROUTE_SHARED)
+    for route_class in classes:
+        assert deployment_freeze.refuse_after_the_move(route_class) is None
+    assert deployment_freeze.refuse_row_routed(None) is None
+    assert deployment_freeze.read_may_write(None) is True
+    assert deployment_freeze.deployment_moved() is False
+
+
+def test_under_the_freeze_the_deployments_scope_answers_the_freezes_503_whatever_its_class(freeze):
+    """``refuse_after_the_move`` holds the freeze's own check (one read for both): under the freeze every class of
+    the deployment's scope answers the retryable 503, never the 409; a workspace's row-routed write goes on."""
+    freeze(True, mark=MARKED)
+    classes = (deployment_freeze.ROUTE_MOVED, deployment_freeze.ROUTE_MOVED_EVEN, deployment_freeze.ROUTE_SHARED)
+    for route_class in classes:
+        with pytest.raises(DeploymentMoving):
+            deployment_freeze.refuse_after_the_move(route_class)
+    assert deployment_freeze.deployment_moved() is False
+    with pytest.raises(DeploymentMoving):
+        deployment_freeze.refuse_row_routed(None)
+    assert deployment_freeze.refuse_row_routed(OTHER) is None
+
+
+def test_with_an_unreadable_mark_the_rows_are_read_once_per_check(freeze):
+    """The freeze's and the move's checks share one read: a mark that cannot be read (not kept) is not read twice."""
+    reads = freeze(False, mark=_denied())
+    with pytest.raises(DeploymentMoving):
+        deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED)
+    assert deployment_freeze.read_may_write(None) is False
+    assert reads.marks is not None
+    assert (reads.count, reads.marks.count) == (2, 2)
+
+
+def test_a_failed_mark_read_with_no_freeze_refuses_a_moved_write_with_the_503_and_a_shared_one_goes_on(freeze):
+    reads = freeze(False, mark=_denied())
+    with patch('shared.logging.logger') as logger, patch('shared.logging.metrics') as metrics, \
+            pytest.raises(DeploymentMoving):
+        deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED)
+    logger.warning.assert_called_once_with(
+        "The cut-over's mark could not be read with no freeze: the write naming no workspace is refused",
+        extra={'error_type': 'ClientError', 'reason': 'write'})   # the mark read's own error
+    metrics.add_metric.assert_called_once_with(name='DeploymentFreezeUnreadable', unit='Count', value=1)
+    assert deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_SHARED) is None
+    assert deployment_freeze.deployment_moved() is None
+    assert reads.marks is not None
+    # not kept: each of the three calls reads again (the shared class's call holds the freeze's own check, so it
+    # reads the rows too, once)
+    assert reads.marks.count == 3
+
+
+def test_the_moves_refusal_is_logged_and_counted(freeze):
+    freeze(False, mark=MARKED)
+    with patch('shared.logging.logger') as logger, patch('shared.logging.metrics') as metrics, \
+            pytest.raises(WorkspaceRequired):
+        deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED_EVEN)
+    logger.info.assert_called_once_with(
+        "A write in the deployment's old keys refused: the deployment has moved into its default workspace", extra={})
+    metrics.add_metric.assert_called_once_with(name='DeploymentMovedWriteRefused', unit='Count', value=1)
+
+
+@pytest.mark.parametrize(('mark', 'workspace', 'refused'), [
+    (MARKED, None, 'moved_into_default'),   # a deployment's route after the move
+    (MARKED, OTHER, None),                  # a workspace's route goes on
+    (None, None, None),                     # before the move
+], ids=['deployment-moved', 'workspace', 'not-moved'])
+def test_a_row_routed_path_after_the_move(freeze, mark, workspace, refused):
+    freeze(False, mark=mark)
+    if refused is None:
+        assert deployment_freeze.refuse_row_routed(workspace) is None
+        return
+    with pytest.raises(WorkspaceRequired) as answer:
+        deployment_freeze.refuse_row_routed(workspace)
+    assert answer.value.code == refused
+
+
+@pytest.mark.parametrize(('mark', 'workspace', 'shared', 'may'), [
+    (MARKED, None, False, False),       # the logo, the agents' and boards' seeds in the deployment's scope: moved
+    (MARKED, None, True, True),         # the brief's status and a plan's expiry: shared
+    (MARKED, OTHER, False, True),       # a workspace's own
+    (None, None, False, True),          # before the move
+    (_denied(), None, False, False),    # the mark unreadable: skipped
+    (_denied(), None, True, True),
+], ids=['moved', 'shared', 'workspace', 'not-moved', 'unreadable', 'unreadable-shared'])
+def test_a_reads_own_write_after_the_move(freeze, mark, workspace, shared, may):
+    freeze(False, mark=mark)
+    assert deployment_freeze.read_may_write(workspace, shared=shared) is may
+
+
+def test_the_recall_marks_nothing_used_in_the_deployments_moved_memories(freeze):
+    """The memory recall (api/memory_handler.py ``_may_mark_used``) asks ``read_may_write`` with reason ``recall``:
+    after the move a recall naming no workspace marks nothing used in the deployment's memories, which moved."""
+    freeze(False, mark=MARKED)
+    assert deployment_freeze.read_may_write(None, reason='recall') is False
+    assert deployment_freeze.read_may_write(OTHER, reason='recall') is True
+    freeze(False, mark=_denied())
+    with patch('shared.logging.logger') as logger:
+        assert deployment_freeze.read_may_write(None, reason='recall') is False
+    logger.warning.assert_called_once_with(
+        "The cut-over's mark could not be read with no freeze: the recall marks nothing used",
+        extra={'error_type': 'ClientError', 'reason': 'recall'})
+
+
+def test_the_codes_are_the_projects_and_the_sentence_is_one():
+    from shared.project_request_scope import WORKSPACE_REQUIRED_CODE
+    assert deployment_freeze.WORKSPACE_REQUIRED_CODE == WORKSPACE_REQUIRED_CODE == 'workspace_required'
+    assert deployment_freeze.MOVED_INTO_DEFAULT_CODE == 'moved_into_default'
 
 
 def test_refuse_while_frozen_refuses_a_write_in_the_marked_workspace_and_counts_it(freeze):

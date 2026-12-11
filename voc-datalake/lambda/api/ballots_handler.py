@@ -1116,7 +1116,9 @@ def _routed_workspace(session_id: str) -> 'tuple[bool, WorkspaceScope | None]':
     deployment's (no routing row), ``(True, scope)`` for an active workspace's (its ``VOTE#{id}`` row,
     shared/workspace_routing.py ``route_vote_id``), ``(False, None)`` when the row routes nowhere (a workspace deleted
     or being deleted), which the routes answer as an unknown session. A header naming a workspace is never read here:
-    a phone in the room is nobody's member."""
+    a phone in the room is nobody's member. After the move (shared/deployment_freeze.py ``deployment_moved``) a
+    session with no routing row is the deployment's, whose board moved into default: it answers as unknown too, so
+    nothing is written to the old keys (a room vote lives at most a day, its ttl)."""
     try:
         routed = route_vote_id(_table(), session_id, _workspaces_table)
     except Unroutable:
@@ -1126,6 +1128,8 @@ def _routed_workspace(session_id: str) -> 'tuple[bool, WorkspaceScope | None]':
     except Exception as e:
         logger.exception(f'Failed to read the route of voting session {_session_ref(session_id)}: {e}')
         raise ServiceError('Failed to read the voting session') from e
+    if routed is None and deployment_freeze.deployment_moved(reason='read'):
+        return False, None
     return True, routed.scope if routed is not None else None
 
 
@@ -1633,8 +1637,9 @@ def submit_ballot(session_id: str):
     if routable:
         # A ballot on the deployment's board while M3's freeze stands, or on a board of the workspace the cut-over's
         # mark or the `default` slug's guard names: the retryable 503 (shared/deployment_freeze.py), before anything
-        # is read or written; any other workspace's session goes on.
-        deployment_freeze.refuse_while_frozen(None if workspace is None else workspace.ws)
+        # is read or written; any other workspace's session goes on. After the move a deployment's session answers
+        # as unknown already (`_routed_workspace`); a mark that cannot be read refuses it with the 503 here.
+        deployment_freeze.refuse_row_routed(None if workspace is None else workspace.ws)
     setup_axes = _scoring_axes(workspace) if routable else axes_mod.default_axes()
     try:
         body = json_object_body(app)

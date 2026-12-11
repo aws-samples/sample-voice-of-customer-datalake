@@ -58,6 +58,9 @@ ignore_names = [
     "membership_of",
     # Test seam: resets the module-level categories cache; 30+ API tests call it between cases.
     "clear_categories_cache",
+    # Test seam (lambda/shared/deployment_freeze.py, 7.566.00): whether the freeze refuses a write, the freeze suites'
+    # question; production asks refusal, read_may_write and refuse_after_the_move.
+    "write_refused",
     # Lockstep, read as source by lib/stacks/adoption-rollup-worker.test.ts (the role's dynamodb:Attributes equal it)
     # and by shared/test/test_adoption_rollup.py (the projection's names within it): shared/adoption_rollup.py.
     "PROJECT_ATTRIBUTES",

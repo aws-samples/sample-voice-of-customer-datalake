@@ -162,10 +162,25 @@ def test_with_a_mark_that_cannot_be_read_each_is_refused_in_any_workspace(freeze
 @pytest.mark.parametrize(('handler', 'file', 'route', 'path', 'targets'), ROUTES, ids=IDS)
 def test_without_the_freeze_each_goes_on_without_a_header_too(freeze, lambda_context, handler, file, route, path,
                                                               targets):
+    """Before the move (no freeze, no mark): the mark is read once, to tell the move."""
     del file
-    reads = freeze(False, mark=MARKED)
+    reads = freeze(False, mark=None)
     status, _body, _retry_after, resolve = _call(lambda_context, handler, route, path, targets, ws=None)
     assert status == 404
     resolve.assert_called()
     assert reads.marks is not None
-    assert reads.marks.count == 0
+    assert reads.marks.count == 1
+
+
+@pytest.mark.parametrize(('handler', 'file', 'route', 'path', 'targets'), ROUTES, ids=IDS)
+def test_after_the_move_each_is_refused_without_a_header_409_and_goes_on_with_one(freeze, lambda_context, handler,
+                                                                                file, route, path, targets):
+    """The route split (slice A, 7.566.00): a mark and no freeze; each of these routes is moved."""
+    del file
+    freeze(False, mark=MARKED)
+    status, body, retry_after, resolve = _call(lambda_context, handler, route, path, targets, ws=None)
+    assert (status, body.get('code'), retry_after) == (409, 'workspace_required', None)
+    resolve.assert_not_called()
+    status, _body, _retry_after, resolve = _call(lambda_context, handler, route, path, targets, ws=MARKED)
+    assert status == 404
+    resolve.assert_called()

@@ -14,8 +14,9 @@ it (``"METHOD /path/<param>"``, unique across the API: API Gateway sends one met
   what the operator may need while frozen (two of them refuse part of their writes in the handler: the member add's
   new account and the platform-admin grant); ``ROW_ROUTED``: a public path
   whose scope is the stored row its id names, never a header, which refuses by its own check when that row is the
-  deployment's or the marked workspace's (each such route calls ``deployment_freeze.refuse_while_frozen`` with its
-  stored route's workspace, None for the deployment's; the inventory test holds it).
+  deployment's or the marked workspace's (each such route calls ``deployment_freeze.refuse_row_routed`` with its
+  stored route's workspace, None for the deployment's: the freeze's 503, and after the move the 409 on a
+  deployment's route; the inventory test holds it).
 * ``DEPLOYMENT_EVEN_WITH_A_HEADER``: refused whether or not the request names a workspace, because the route writes
   the deployment's rows either way (it reads no header, or only to refuse some workspaces).
 * ``WRITING_READS``: the GETs that write (the voice offers and a session's state), which the middleware treats as
@@ -23,7 +24,7 @@ it (``"METHOD /path/<param>"``, unique across the API: API Gateway sends one met
 
 **The marked workspace** (docs/multi-workspace.md, "The cut-over mark", step 4): while the freeze stands, a write
 that names the workspace the cut-over's mark names, or the one the ``default`` slug's guard names (both default's),
-is refused as the deployment's is, whatever its route (shared/deployment_freeze.py ``write_refused``). ``EXEMPT``
+is refused as the deployment's is, whatever its route (shared/deployment_freeze.py ``refusal``). ``EXEMPT``
 does not wholly hold there: the posted reads still go on (they write nothing), and the row-routed paths check their
 stored route against the mark and the guard themselves; but of the control plane only what removes access goes on
 (``REMOVES_ACCESS``: a member's removal, a user's disable or delete, a token's or a grant's revoke, the OAuth revoke,
@@ -42,15 +43,33 @@ A route that names a workspace but takes the projects seam (shared/project_reque
 writes the deployment's rows while the projects' switch is off: it is refused there, not here
 (``deployment_freeze.pending_deployment_write``). lambda/api/test/test_freeze_route_inventory.py classifies every
 write route against these tables, so a new one is placed on purpose.
+
+**After the move** (a mark row and no freeze; slice A of the route split, (e4), 7.566.00): every governed write route
+(not ``EXEMPT``) is in one class (``class_of``), and the middleware asks ``deployment_freeze.refuse_after_the_move``
+with it for a write naming no workspace and for every ``DEPLOYMENT_EVEN_WITH_A_HEADER`` route:
+
+* ``SHARED_AFTER_THE_MOVE``: the deployment keeps it (its rows are kept, expire, are rebuilt, are shared stores until
+  their own split, or are no rows at all): it goes on;
+* ``MOVED_EVEN_WITH_A_HEADER``: its rows moved into default, and the route ignores the header, so it is refused
+  whatever the header says (409 ``moved_into_default``); a subset of ``DEPLOYMENT_EVEN_WITH_A_HEADER``;
+* moved, everything else (the fail-safe default): refused naming no workspace (409 ``workspace_required``), and
+  goes on with a header as before.
+
+Each placement is one line (``_place``), with its reason, the table its write lands in and the family
+scripts/workspaces/migration_families.py ``FORMS`` gives that write; the inventory test holds each family to its
+kind there (shared: kept, ttl or rebuilt, or a shared store until its split; moved-even: moves or blocker). A write
+``FORMS`` cannot place, because it is no DynamoDB row, names a family of ``OUTSIDE_THE_ROWS`` instead.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Final
 
+from shared.deployment_freeze import ROUTE_MOVED, ROUTE_MOVED_EVEN, ROUTE_SHARED
+
 #: What the resolver's middleware imports; the tables and their kinds are read by
 #: lambda/api/test/test_freeze_route_inventory.py.
-__all__ = ['always_refused', 'exempt', 'refused_in_the_marked_workspace', 'writes_on_read']
+__all__ = ['always_refused', 'class_of', 'exempt', 'moved_message', 'refused_in_the_marked_workspace', 'writes_on_read']
 
 POSTED_READ: Final = 'read'
 CONTROL_PLANE: Final = 'control_plane'
@@ -280,6 +299,226 @@ REMOVES_ACCESS: Final = frozenset({
     # One-click unsubscribe (the owner, 2026-12-09): an opt-out, never refused.
     'POST /unsubscribe',
 })
+
+@dataclass(frozen=True)
+class Placement:
+    """Where a governed write route stands after the move: why (``reason``), and the ``table`` and ``family`` its
+    write lands in (migration_families.py ``FORMS``; ``OUTSIDE`` and a family of ``OUTSIDE_THE_ROWS`` for a write that
+    is no DynamoDB row). ``flow``: a family whose flow the route starts or serves, when its own write's family is not
+    the one that decides its class (a GitHub App's setup state, which expires, starts the engineering agents' moved
+    flow; a new plan's rows are kept, but its steps run the deployment's agents, which moved); the inventory test then
+    holds ``flow`` to the class. ``removal``: the route stops or cancels a run, which is never refused (an erasure may
+    wait on the run), whatever its family. ``message``: the 409's sentence for its group (moved even with a header
+    only), saying what is true for it and what to do."""
+
+    reason: str
+    table: str
+    family: str
+    flow: str = ''
+    removal: bool = False
+    message: str = ''
+
+
+#: The table of a write that is no DynamoDB row (``OUTSIDE_THE_ROWS``).
+OUTSIDE: Final = ''
+
+#: The writes ``FORMS`` cannot place, being no DynamoDB rows: each family's kind (migration_families.py's words) and
+#: why. None is a ``FORMS`` family (the inventory test holds it).
+OUTSIDE_THE_ROWS: Final[dict[str, tuple[str, str]]] = {
+    'cognito_accounts': ('kept', ("a person's Cognito account (name, address, enabled): the deployment's identity "
+                                  'in every workspace')),
+    'members': ('moves', ("a new account or a group: the member pass (migration_people.py) turned the groups into "
+                          "default's MEMBER# rows; after the move a workspace's members are its own")),
+    'schedule_rules': ('kept', ("a source's EventBridge schedule rule, one per deployment (the deployment's breaker "
+                                'row is not cleared after the move: integrations_handler.py enable_source)')),
+    'nothing_stored': ('kept', 'the route stores nothing'),
+}
+
+
+def _place(reason: str, table: str, family: str, *routes: str, flow: str = '', removal: bool = False,
+           message: str = '') -> dict[str, Placement]:
+    return dict.fromkeys(routes, Placement(reason, table, family, flow, removal, message))
+
+
+_AGG: Final = 'voc-aggregates'
+_PARTICIPANTS: Final = 'voc-participants'
+_SPLIT_LATER: Final = ("the participants and their asks are read from the deployment's rows until their own split "
+                       '(SHARED_STORES_SPLIT)')
+_BRIEFS: Final = ("a person's brief rows (BRIEF#, BRIEFSUB), deployment-only until S10 places them (question 12, "
+                  "decided 2026-12-10: shared)")
+#: Owners of the routes this slice leaves moved even with a header (decided 2026-12-10 22:29).
+_ENGINEERING_OWNER: Final = '3g3-c'
+
+#: The governed write routes the deployment keeps after the move: they go on with or without a header.
+SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
+    'settings_handler.py': {
+        **_place("the deployment's model choice", _AGG, 'deployment_settings', 'PUT /settings/model'),
+        **_place('an assist job of the deployment (it expires)', 'voc-jobs', 'jobs',
+                 'POST /settings/categories/generate'),
+        **_place("a person's onboarding checklist, theirs in every scope", _AGG, 'person_preferences',
+                 'PUT /settings/my-onboarding'),
+        **_place(_BRIEFS, _AGG, 'briefs', 'PUT /settings/my-briefing', 'POST /settings/my-briefing/refresh',
+                 'PUT /settings/my-briefing/cards'),
+        **_place("the deployment's erasure by email, kept as its job record, which reaches default's copies too; by "
+                 'any other field the route refuses it after the move (settings_handler.py '
+                 '_refuse_a_deployment_erasure_past_the_move)', _AGG, 'jobs_records', 'POST /settings/erasure'),
+    },
+    'retention_windows_routes.py': _place("the platform's retention windows", _AGG, 'platform',
+                                          'PUT /settings/retention-windows'),
+    'scrapers_handler.py': _place("the URL analysis, an assist job of the deployment's (it expires)", 'voc-jobs',
+                                  'jobs', 'POST /scrapers/analyze-url'),
+    'agents_handler.py': {
+        **_place("a plan's rows, keyed alike in every scope, kept where they are", 'voc-agents', 'plans',
+                 'POST /agents/plans/<plan_id>/cancel', 'DELETE /agents/plans/<plan_id>',
+                 'POST /agents/plans/<plan_id>/steps/<step_id>/approve',
+                 'POST /agents/plans/<plan_id>/steps/<step_id>/decline'),
+        **_place("an agent's run cancel: a removal, never refused (an erasure may wait on the run)", 'voc-agents',
+                 'agent_runs', 'POST /agents/<agent_id>/runs/<run_id>/cancel', removal=True),
+        **_place("an engineering run's stop: a removal, never refused (an erasure may wait on the run)",
+                 'voc-engineering', 'engineering', 'POST /agents/engineering/<run_id>/stop', removal=True),
+    },
+    'agents_engineering_registry_routes.py': _place(
+        "the engineering roles' models (SETTINGS#engineering / ROLE_MODELS), the deployment's, scope-free",
+        'voc-agents', 'deployment_settings', 'PUT /agents/engineering/registry/<role>/model'),
+    'mcp_oauth_routes.py': {
+        **_place('the client registration answers a pre-registered client', OUTSIDE, 'nothing_stored',
+                 'POST /oauth/register'),
+        # The owner accepted question 13 (2026-12-10 23:23, "1. accept"): MCP's own token rows are MCP's slice.
+        **_place("a refresh writes nothing; a code exchange deletes its single-use code binding (voc-jobs "
+                 "MCPOAUTH#, expiring) and records its chain on the consent's grant row, which names its workspace (a "
+                 "consent after the move is a workspace's, and M3's routes step stamped default's id on every grant "
+                 "naming none: MOVED_IN_PLACE), so no chain is the deployment's (2026-12-11 03:54: D2 narrowed)",
+                 'voc-projects', 'mcp_tokens', 'POST /oauth/token'),
+    },
+    'participants_routes.py': {
+        **_place(_SPLIT_LATER, _PARTICIPANTS, 'participant_settings', 'PUT /participants/settings'),
+        **_place(_SPLIT_LATER, _PARTICIPANTS, 'participants',
+                 'POST /participants/lists', 'PUT /participants/lists/<list_id>', 'DELETE /participants/lists/<list_id>',
+                 'POST /participants/lists/<list_id>/members',
+                 'DELETE /participants/lists/<list_id>/members/<person_id>', 'POST /participants/people',
+                 'PUT /participants/people/<person_id>', 'DELETE /participants/people/<person_id>'),
+    },
+    'participants_ask_routes.py': {
+        **_place(_SPLIT_LATER, _PARTICIPANTS, 'projects', 'POST /participants/projects/<project_id>',
+                 'DELETE /participants/projects/<project_id>/lists/<list_id>',
+                 'DELETE /participants/projects/<project_id>/people/<person_id>'),
+        **_place(_SPLIT_LATER, _PARTICIPANTS, 'participant_asks', 'POST /participants/asks',
+                 'POST /participants/asks/<ask_id>/cancel', 'DELETE /participants/asks/<ask_id>'),
+    },
+    'integrations_handler.py': _place(
+        "a source's EventBridge schedule rule, the deployment's; before the move the enable also clears the "
+        "deployment's CIRCUIT# breaker row (circuits, which moves), after it leaves it and says so, and while the move "
+        'cannot be told answers the retryable 503 (integrations_handler.py enable_source)', OUTSIDE, 'schedule_rules',
+        'PUT /sources/<source>/enable', 'PUT /sources/<source>/disable'),
+    'users_handler.py': {
+        **_place("a person's account, the deployment's identity", OUTSIDE, 'cognito_accounts',
+                 'PUT /users/<username>', 'PUT /users/<username>/enable'),
+        **_place("a person's flags and way of working, theirs in every scope", _AGG, 'person_flags',
+                 'PUT /users/<username>/flags', 'PUT /users/me/ai-mode'),
+    },
+}
+
+_ENGINEERING_MOVED: Final = ("the engineering agents' rows under their literal scope, which M2 copies into default; "
+                             f'the routes read no header (until {_ENGINEERING_OWNER} opens them in a workspace)')
+_ENGINEERING_SETUP: Final = ("a GitHub App's single-use setup state (CONNECTIONS#default#SETUP, it expires), the first "
+                             "step of the engineering agents' moved connect flow, refused with it")
+#: The sentences of ``moved_into_default`` (shared/deployment_freeze.py), by group: what is true and what to do.
+REQUESTS_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and Promote is not open '
+                                 'there yet: it comes back in a later release.')
+MEMBERS_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace: add people and change their '
+                                "roles in the workspace's Members settings.")
+ENGINEERING_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and the engineering agents '
+                                    'are not open there yet: they come back in a later release.')
+
+#: The governed write routes refused after the move whatever the header says (409 ``moved_into_default``): their
+#: rows moved into default and the route ignores the header. A subset of ``DEPLOYMENT_EVEN_WITH_A_HEADER``.
+MOVED_EVEN_WITH_A_HEADER: Final[dict[str, dict[str, Placement]]] = {
+    'feature_requests_routes.py': _place(
+        "Promote acts on the deployment's requests, which moved into default (until B2b-4 lets a workspace "
+        "promote; a new request and a +1 act in the header's workspace since 7.557.00, F3 (a))",
+        'voc-feature-requests', 'feedback_boards', 'POST /feature-requests/<request_id>/promote',
+        message=REQUESTS_MOVED_MESSAGE),
+    'users_handler.py': _place("a new user or a group change: default's members are its own now (its members page)",
+                               OUTSIDE, 'members', 'POST /users', 'PUT /users/<username>/group',
+                               message=MEMBERS_MOVED_MESSAGE),
+    'agents_handler.py': {
+        **_place(_ENGINEERING_MOVED, 'voc-agents', 'engineering',
+                 'PUT /agents/engineering/connections/<connection_id>',
+                 'DELETE /agents/engineering/connections/<connection_id>',
+                 'POST /agents/engineering/connections/<connection_id>/ci-attestation',
+                 'DELETE /agents/engineering/connections/<connection_id>/ci-attestation',
+                 'PUT /agents/engineering/connections/<connection_id>/issues',
+                 'POST /agents/engineering/connections/<connection_id>/fork',
+                 'PUT /agents/engineering/connections/<connection_id>/upstream',
+                 'POST /agents/engineering/github-apps/conversions',
+                 'POST /agents/engineering/github-apps/installations',
+                 'POST /agents/engineering/github-apps/<app_id>/check',
+                 'DELETE /agents/engineering/github-apps/<app_id>', 'POST /agents/engineering/public-connections',
+                 'POST /agents/engineering/requests', 'POST /agents/engineering/requests/<request_id>/confirm',
+                 'POST /agents/engineering/requests/<request_id>/decline', message=ENGINEERING_MOVED_MESSAGE),
+        **_place(_ENGINEERING_SETUP, 'voc-agents', 'engineering_setup_states',
+                 'POST /agents/engineering/github-apps/manifest', 'POST /agents/engineering/github-apps/<app_id>/install',
+                 flow='engineering', message=ENGINEERING_MOVED_MESSAGE),
+        **_place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+                 'POST /agents/engineering/<run_id>/go', 'POST /agents/engineering/<run_id>/messages',
+                 'POST /agents/engineering/<run_id>/reactions', 'POST /agents/engineering/<run_id>/signals',
+                 'POST /agents/engineering/runs',
+                 'POST /agents/engineering/skills/<role>/versions',
+                 'POST /agents/engineering/skills/<role>/template/adopt',
+                 'POST /agents/engineering/skills/<role>/versions/<version>/accept',
+                 'POST /agents/engineering/skills/<role>/versions/<version>/reject',
+                 'POST /agents/engineering/skills/<role>/versions/<version>/rollback',
+                 'POST /agents/engineering/skills/<role>/versions/<version>/benchmark',
+                 message=ENGINEERING_MOVED_MESSAGE),
+    },
+    'agents_engineering_knowledge_routes.py': _place(
+        _ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+        'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/approve',
+        'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/reject',
+        'POST /agents/engineering/tenets/<connection_id>/versions/<version>/accept',
+        'POST /agents/engineering/tenets/<connection_id>/versions/<version>/reject',
+        'POST /agents/engineering/docs/<connection_id>/publish', message=ENGINEERING_MOVED_MESSAGE),
+    'agents_engineering_registry_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+                                                    'POST /agents/engineering/registry/cards',
+                                                    message=ENGINEERING_MOVED_MESSAGE),
+    'agents_engineering_run_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+                                               'POST /agents/engineering/<run_id>/steer',
+                                               'POST /agents/engineering/<run_id>/restart',
+                                               message=ENGINEERING_MOVED_MESSAGE),
+    'agents_engineering_token_routes.py': _place(_ENGINEERING_MOVED, 'voc-agents', 'engineering',
+                                                 'POST /agents/engineering/token-connections',
+                                                 'PUT /agents/engineering/connections/<connection_id>/token',
+                                                 message=ENGINEERING_MOVED_MESSAGE),
+}
+
+#: The routes the freeze refuses whatever the header says (``DEPLOYMENT_EVEN_WITH_A_HEADER``) that after the move are
+#: moved with the header honoured: refused naming no workspace (409 ``workspace_required``), going on with one.
+MOVED_HONOURING_THE_HEADER: Final[dict[str, dict[str, Placement]]] = {
+    'agents_handler.py': _place(
+        "a new plan reads the header (_approval_workspace); its rows are kept, but its agents steps run the "
+        "deployment's agents, which moved: the plan-step Lambda calls the agents API without the header "
+        "(internal-api.ts deploymentScoped), so a plan made with a header is created but its first agents step "
+        'answers the 409 until slice D', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
+}
+
+_SHARED_KEYS: Final = frozenset(route for routes in SHARED_AFTER_THE_MOVE.values() for route in routes)
+_MOVED_EVEN: Final = {route: placement for routes in MOVED_EVEN_WITH_A_HEADER.values()
+                      for route, placement in routes.items()}
+
+
+def class_of(route: str) -> str:
+    """``route``'s class after the move: ``ROUTE_SHARED``, ``ROUTE_MOVED_EVEN``, or ``ROUTE_MOVED`` for every other
+    (the fail-safe default; ``MOVED_HONOURING_THE_HEADER`` names the ones the freeze refuses with a header)."""
+    if route in _SHARED_KEYS:
+        return ROUTE_SHARED
+    return ROUTE_MOVED_EVEN if route in _MOVED_EVEN else ROUTE_MOVED
+
+
+def moved_message(route: str) -> str | None:
+    """The 409's sentence for a route moved even with a header (its group's), else None (the class's own)."""
+    placement = _MOVED_EVEN.get(route)
+    return (placement.message or None) if placement is not None else None
+
 
 _EXEMPT_KEYS: Final = frozenset(route for routes in EXEMPT.values() for route in routes)
 _CONTROL_PLANE_KEYS: Final = frozenset(route for routes in EXEMPT.values() for route, exemption in routes.items()

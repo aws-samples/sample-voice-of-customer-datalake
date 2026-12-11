@@ -16,13 +16,24 @@ the row (scripts/workspaces/): until it runs, nothing is refused.
   so a reader whose cache still says "frozen, no mark" in the 30 seconds after the mark's transaction refuses
   default's writes all the same. Their reads go on, and every other workspace's writes. Under the freeze the marked
   workspace is the guard's by construction (migrate_cutover.py ``mark_held`` marks the workspace ``default_holder``
-  gave, the guard's), so the mark is read as defence in depth: it catches a mark naming a workspace the guard does
-  not, which M3 never writes, and fails closed.
-* **After the close, nothing** (the owner's choice (a'), 2026-12-10): M3-5's close (scripts/workspaces/
-  migrate_close.py, 7.505.00, which M3's opening runs last, scripts/workspaces/migrate_opening.py, 7.525.00) lifts
-  the freeze row in the transaction that opens default, and from then on nothing here refuses a write; a write naming
-  no workspace lands in the deployment's old keys, which is why no mark may be written on a real deployment until the
-  route split (docs/multi-workspace.md, the cut-over's preconditions, (e4)).
+  gave, the guard's), so the mark is read as defence in depth: a mark naming a workspace the guard does not, which M3
+  never writes, has writes refused in both workspaces, the mark's and the guard's.
+* **After the close, the route split** (the owner's choice (a'), 2026-12-10; slice A of (e4), 7.566.00): M3-5's close
+  (scripts/workspaces/migrate_close.py, 7.505.00, which M3's opening runs last, scripts/workspaces/migrate_opening.py,
+  7.525.00) lifts the freeze row in the transaction that opens default. From then on the deployment has moved (a mark
+  row and no freeze, as shared/migration_mark.py ``deployment_moved`` defines it; a malformed mark counts as moved),
+  and a write that would land in the deployment's old keys is refused for good: a non-retryable 409
+  (``WorkspaceRequired``), code ``workspace_required`` for a route that honours the header and named none,
+  ``moved_into_default`` for one that ignores it (shared/deployment_freeze_routes.py ``MOVED_EVEN_WITH_A_HEADER``,
+  and the row-routed paths on a deployment's route: ``refuse_row_routed``). The routes the deployment keeps after
+  the move (``SHARED_AFTER_THE_MOVE``) go on. ``refuse_while_frozen`` stays the freeze's alone; the move's refusal is
+  ``refuse_after_the_move``, by the route's class. A mark that cannot be read with no freeze refuses a moved write
+  with the retryable 503 and is not kept; a shared route goes on.
+* **The moved answer is sticky**: once a container has seen the move it never reads the mark again for its life
+  (nothing removes a mark after writes open; a mark removed after that recycles the functions, question 11 of the
+  route split, docs/multi-workspace.md's rollback), but still reads the freeze row every 30 seconds, so a freeze
+  written later is seen. Before the move a write reads the mark with the freeze row, at most once per 30 seconds, and
+  the freeze's check and the move's share that one read (``refuse_after_the_move``, ``read_may_write``).
 * **The read** (``FreezeCache``): one per warm container, kept ``CACHE_SECONDS`` (30, the design's) of wall time, so
   a write reads voc-workspaces at most once in 30 seconds; a freeze set inside the window is seen once it ends. The
   freeze row is read keys-only; while it stands the mark right after it (``pk``, ``sk`` and ``migrated_to``,
@@ -59,10 +70,10 @@ import time
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final
 
-from shared.exceptions import ConfigurationError, ServiceUnavailableError
+from shared.exceptions import ConfigurationError, ConflictError, ServiceUnavailableError
 from shared.http_cache import request_header
 from shared.migration_freeze import deployment_frozen
 
@@ -73,9 +84,15 @@ from shared.migration_freeze import deployment_frozen
 __all__ = [
     'DEPLOYMENT_MOVING_CODE',
     'DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS',
+    'MOVED_INTO_DEFAULT_CODE',
+    'ROUTE_MOVED',
+    'ROUTE_MOVED_EVEN',
+    'ROUTE_SHARED',
     'WORKSPACE_HEADER',
+    'WORKSPACE_REQUIRED_CODE',
     'WRITE_METHODS',
     'DeploymentMoving',
+    'deployment_moved',
     'deployment_write_pending',
     'named_workspace',
     'names_a_workspace',
@@ -83,8 +100,9 @@ __all__ = [
     'pending_workspace_write',
     'read_may_write',
     'refusal',
+    'refuse_after_the_move',
+    'refuse_row_routed',
     'refuse_while_frozen',
-    'write_refused',
 ]
 
 #: How long a warm container keeps what it read of the freeze row (the design's 30 seconds; M3 waits the longest
@@ -124,15 +142,67 @@ class DeploymentMoving(ServiceUnavailableError):
         return {'success': False, 'error': self.message, 'code': self.code, **self.details}
 
 
+#: The refusal's code for a route that honours the header and named no workspace, after the move: the projects'
+#: code (shared/project_request_scope.py ``WORKSPACE_REQUIRED_CODE``, which the web app already gates on).
+WORKSPACE_REQUIRED_CODE: Final = 'workspace_required'
+#: The refusal's code for a route that ignores the header, after the move (``MOVED_EVEN_WITH_A_HEADER``, and a
+#: row-routed path on a deployment's route): a header would not help.
+MOVED_INTO_DEFAULT_CODE: Final = 'moved_into_default'
+#: The sentence of ``workspace_required``: the route works in a workspace, so open one.
+WORKSPACE_REQUIRED_MESSAGE: Final = 'This deployment has moved into its default workspace: open a workspace first.'
+#: The general sentence of ``moved_into_default`` (a route that ignores the header: opening a workspace would not
+#: help); the route tables give each of their groups its own (shared/deployment_freeze_routes.py ``Placement``).
+MOVED_INTO_DEFAULT_MESSAGE: Final = ("This deployment has moved into its default workspace, and this action is not "
+                                     'open there yet: it comes back in a later release.')
+#: A row-routed public path's (a form's submit, a review link's comment, a room vote's ballot) on a deployment's
+#: route after the move: what it pointed at moved into default, which serves every live one under its own route.
+ROW_ROUTED_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and this link no longer '
+                                   'takes answers: ask whoever shared it for its new link.')
+#: The projects seam's, with the projects' switch off (a write naming a workspace that would land in the deployment's
+#: rows): every route that takes the seam (the projects, the company and personal context, the design system, the
+#: email inbox, a room vote's open and close, the engineering settings and setup) stays read-only until the switch is
+#: turned on (the route split's slice B), so the sentence names none of them.
+PROJECTS_MOVED_MESSAGE: Final = ("This deployment has moved into its default workspace, and this can't be changed "
+                                 'yet: it opens there once projects are switched on.')
+
+#: A route's class after the move (shared/deployment_freeze_routes.py ``class_of``): the deployment keeps it, it is
+#: moved (refused naming no workspace), or it is moved whatever the header says.
+ROUTE_SHARED: Final = 'shared'
+ROUTE_MOVED: Final = 'moved'
+ROUTE_MOVED_EVEN: Final = 'moved_even'
+
+
+class WorkspaceRequired(ConflictError):
+    """A write that would land in the deployment's old keys after the move (a mark row and no freeze): a
+    non-retryable 409, no ``Retry-After``, code ``workspace_required`` or ``moved_into_default``. ``headers`` (none)
+    and ``body`` match ``DeploymentMoving``'s, so the webhooks answer either the same way.
+
+    HTTP Status: 409 Conflict
+    """
+
+    def __init__(self, code: str = WORKSPACE_REQUIRED_CODE, message: str | None = None) -> None:
+        default = WORKSPACE_REQUIRED_MESSAGE if code == WORKSPACE_REQUIRED_CODE else MOVED_INTO_DEFAULT_MESSAGE
+        super().__init__(message or default, code=code)
+        self.headers: dict[str, str] = {}
+
+    def body(self) -> dict[str, Any]:
+        """The answer's JSON body (shared/api.py's ``_exception_answer`` builds the same)."""
+        return {'success': False, 'error': self.message, 'code': self.code, **self.details}
+
+
 @dataclass(frozen=True)
 class FreezeState:
     """One answer of the freeze read: whether the freeze stands, the workspace id the cut-over's mark names
     (``marked``; None without a mark) and the one the ``default`` slug's guard names (``guarded``); both None without
-    the freeze, when neither is read."""
+    the freeze, when neither is read. ``moved``: with no freeze, whether a mark row stands (the deployment has moved;
+    a malformed mark too), None when the mark could not be read (``failure``: its error's type, for the log); False
+    under the freeze."""
 
     frozen: bool
     marked: str | None = None
     guarded: str | None = None
+    moved: bool | None = False
+    failure: str | None = field(default=None, compare=False)
 
     def refuses(self, workspace: str | None) -> bool:
         """Whether a write in ``workspace`` (its id; None for the deployment's scope) is refused by this answer: under
@@ -141,6 +211,7 @@ class FreezeState:
 
 
 _NOT_FROZEN: Final = FreezeState(frozen=False)
+_MOVED: Final = FreezeState(frozen=False, moved=True)
 
 
 class MarkUnreadable(Exception):
@@ -160,9 +231,12 @@ class FreezeCache:
     once per ``ttl_seconds`` of wall time (``clock``, ``time.time``, injectable; LOCKSTEP with the stream's copy,
     which reads ``Date.now()``): M3's wait assumes 30 seconds of wall time, which a monotonic clock does not promise
     across a sandbox's freeze and restore. A clock that went back since the read (an NTP step) leaves the answer
-    untrusted, so the rows are read again. Without the freeze neither the mark nor the guard is read. A read that
-    raises is not kept: it raises to the caller (a failed mark read as ``MarkUnreadable``, a failed or empty guard as
-    ``GuardUnreadable``), and the next call reads them again."""
+    untrusted, so the rows are read again. Without the freeze the guard is not read, and the mark is read only to
+    tell whether the deployment has moved (``FreezeState.moved``: any mark row, a malformed one too). A read that
+    raises is not kept: it raises to the caller (a failed mark read under the freeze as ``MarkUnreadable``, a failed
+    or empty guard as ``GuardUnreadable``), and the next call reads them again; a failed mark read with no freeze
+    answers ``moved=None``, not kept either. Once moved is seen the mark is never read again for the container's
+    life; the freeze row still is (the module docstring: the moved answer is sticky)."""
 
     def __init__(self, read: Callable[[], bool], *, read_mark: Callable[[], str | None],
                  read_guard: Callable[[], str | None], ttl_seconds: float = CACHE_SECONDS,
@@ -174,16 +248,36 @@ class FreezeCache:
         self._clock = clock
         self._value = _NOT_FROZEN
         self._read_at: float | None = None
+        self._moved_for_good = False
 
     def state(self) -> FreezeState:
         now = self._clock()
         if self._read_at is not None and self._read_at <= now < self._read_at + self._ttl:
             return self._value
-        value = _NOT_FROZEN
         if self._read():
             value = FreezeState(frozen=True, marked=self._marked(), guarded=self._guarded())
+        elif self._moved_for_good:
+            value = _MOVED   # sticky: the mark is not read again, the freeze row still is, every 30 seconds
+        else:
+            moved, failure = self._moved()
+            if moved is None:
+                self._read_at = None   # not kept: the next call reads again
+                return FreezeState(frozen=False, moved=None, failure=failure)
+            self._moved_for_good = moved
+            value = _MOVED if moved else _NOT_FROZEN
         self._value, self._read_at = value, now
         return value
+
+    def _moved(self) -> tuple[bool | None, str | None]:
+        """Whether a mark row stands (read with no freeze): True for any row, a malformed one too
+        (shared/migration_mark.py ``MalformedMark``: only an absent row is not moved), None for a failed read, with
+        its error's type."""
+        try:
+            return self._read_mark() is not None, None
+        except Exception as error:  # noqa: BLE001 - a failed read answers unknown, never not moved
+            from shared.migration_mark import MalformedMark  # at first use: shared/aws.py loads Powertools
+
+            return (True, None) if isinstance(error, MalformedMark) else (None, type(error).__name__)
 
     def _marked(self) -> str | None:
         try:
@@ -238,13 +332,17 @@ def _read_guard_row() -> str | None:
 FREEZE: FreezeCache = FreezeCache(_read_freeze_row, read_mark=_read_mark_row, read_guard=_read_guard_row)
 
 
-def _logged(message: str, *, metric: str, error: BaseException | None = None, reason: str | None = None) -> None:
+def _logged(message: str, *, metric: str, error: BaseException | None = None, error_type: str | None = None,
+            reason: str | None = None) -> None:
+    """One log line (a warning when it names a failed read's error, by its exception or its type's name) and one
+    count of ``metric``."""
     from shared.logging import logger, metrics  # at first use: Powertools only once a write is refused
 
-    extra = {'error_type': type(error).__name__} if error is not None else {}
+    named = type(error).__name__ if error is not None else error_type
+    extra = {'error_type': named} if named is not None else {}
     if reason is not None:
         extra['reason'] = reason
-    (logger.warning if error is not None else logger.info)(message, extra=extra)
+    (logger.warning if named is not None else logger.info)(message, extra=extra)
     metrics.add_metric(name=metric, unit='Count', value=1)
 
 
@@ -280,13 +378,23 @@ _REFUSED: Final = {
 
 
 def refusal(workspace: str | None = None, *, reason: str = 'write') -> DeploymentMoving | None:
-    """The refusal of a write now, in ``workspace`` (its id) or, with None, in the deployment's scope, or None: the
-    freeze stands and the write is the deployment's, or is in the workspace the cut-over's mark or the ``default``
-    slug's guard names; or the freeze, or while it stands the mark or the guard, cannot be read, or the guard names no
-    workspace (fail closed: logged by ``reason``, ``write``, ``recall`` or ``read``, and counted as
-    ``DeploymentFreezeUnreadable``). Without the freeze neither the mark nor the guard is read."""
+    """The freeze's refusal of a write now, in ``workspace`` (its id) or, with None, in the deployment's scope, or
+    None: the freeze stands and the write is the deployment's, or is in the workspace the cut-over's mark or the
+    ``default`` slug's guard names; or the freeze, or while it stands the mark or the guard, cannot be read, or the
+    guard names no workspace (fail closed: logged by ``reason``, ``write``, ``recall`` or ``read``, and counted as
+    ``DeploymentFreezeUnreadable``). Without the freeze the guard is not read, and the mark only to tell the move,
+    which this answer never refuses (``refuse_after_the_move`` does)."""
+    state = _state(reason)
+    if isinstance(state, DeploymentMoving):
+        return state
+    return DeploymentMoving() if state.refuses(workspace) else None
+
+
+def _state(reason: str) -> FreezeState | DeploymentMoving:
+    """This container's answer (``FREEZE.state()``), or, when the freeze, or while it stands the mark or the guard,
+    cannot be read, the retryable 503 it fails closed to (logged by ``reason`` and counted)."""
     try:
-        state = FREEZE.state()
+        return FREEZE.state()
     except MarkUnreadable as unreadable:
         _logged(_MARK_UNREADABLE[reason], metric='DeploymentFreezeUnreadable', error=unreadable.__cause__,
                 reason=reason)
@@ -299,7 +407,6 @@ def refusal(workspace: str | None = None, *, reason: str = 'write') -> Deploymen
     except Exception as error:  # noqa: BLE001 - any failure to tell is read as frozen (fail closed)
         _logged(_UNREADABLE[reason], metric='DeploymentFreezeUnreadable', error=error, reason=reason)
         return DeploymentMoving()
-    return DeploymentMoving() if state.refuses(workspace) else None
 
 
 def write_refused(workspace: str | None = None, *, reason: str = 'write') -> bool:
@@ -307,20 +414,121 @@ def write_refused(workspace: str | None = None, *, reason: str = 'write') -> boo
     return refusal(workspace, reason=reason) is not None
 
 
-def read_may_write(workspace: str | None) -> bool:
+#: A mark that could not be read with no freeze (whether the deployment has moved is unknown), by who asks: a moved
+#: write is refused (the retryable 503), a read's own write in the deployment's scope is skipped.
+_MOVE_UNREADABLE: Final = {
+    'write': "The cut-over's mark could not be read with no freeze: the write naming no workspace is refused",
+    'recall': "The cut-over's mark could not be read with no freeze: the recall marks nothing used",
+    'read': "The cut-over's mark could not be read with no freeze: the read's own write is skipped",
+}
+#: The move's refusal's log line, by its code.
+_MOVED_REFUSED: Final = {
+    WORKSPACE_REQUIRED_CODE: "A write naming no workspace refused: the deployment has moved into its default workspace",
+    MOVED_INTO_DEFAULT_CODE: "A write in the deployment's old keys refused: the deployment has moved into its default "
+                             'workspace',
+}
+
+
+def deployment_moved(*, reason: str | None = None) -> bool | None:
+    """Whether the deployment has moved (a mark row and no freeze: ``FreezeState.moved``), False under the freeze
+    (the freeze refuses, not the move), None when the freeze or the mark cannot be read (the caller fails closed).
+    With ``reason`` (``write``, ``recall`` or ``read``: a caller that fails closed on it, a source's enable, the
+    erasure route, a room vote's routing) a failed read is logged and counted as ``DeploymentFreezeUnreadable``, as
+    the middleware's is; without it (a caller that only says less, ``GET /me/workspaces``, the shared stores' check)
+    it is not."""
+    if reason is None:
+        try:
+            state = FREEZE.state()
+        except Exception:  # noqa: BLE001 - unknown: the caller decides, failing closed
+            return None
+    else:
+        read = _state(reason)
+        if isinstance(read, DeploymentMoving):
+            return None
+        state = read
+    if state.frozen:
+        return False
+    if state.moved is None and reason is not None:
+        _logged(_MOVE_UNREADABLE[reason], metric='DeploymentFreezeUnreadable', error_type=state.failure or 'unknown',
+                reason=reason)
+    return state.moved
+
+
+def _move_refusal(state: FreezeState, route_class: str, message: str | None,
+                  reason: str) -> DeploymentMoving | WorkspaceRequired | None:
+    """The move's refusal, from ``state`` (read once by the caller), of a write in the deployment's scope of
+    ``route_class``, or None: nothing for a shared route or under the freeze (the freeze's own refusal covers it);
+    ``WorkspaceRequired`` once moved (``moved_into_default`` for ``ROUTE_MOVED_EVEN``, with ``message`` when given;
+    any class but these three reads as moved, the safe side); the retryable 503 when the mark could not be read
+    (logged by its error's type, counted as ``DeploymentFreezeUnreadable``)."""
+    if route_class == ROUTE_SHARED or state.frozen:
+        return None
+    if state.moved is None:
+        _logged(_MOVE_UNREADABLE[reason], metric='DeploymentFreezeUnreadable', error_type=state.failure or 'unknown',
+                reason=reason)
+        return DeploymentMoving()
+    if not state.moved:
+        return None
+    code = MOVED_INTO_DEFAULT_CODE if route_class == ROUTE_MOVED_EVEN else WORKSPACE_REQUIRED_CODE
+    _logged(_MOVED_REFUSED[code], metric='DeploymentMovedWriteRefused')
+    return WorkspaceRequired(code, message)
+
+
+def refuse_after_the_move(route_class: str, *, workspace: str | None = None, message: str | None = None) -> None:
+    """The deployment's scope's check, the freeze's and the move's on one read of the rows: ``refuse_while_frozen``'s
+    503 (with ``workspace``, the id of the workspace a row-routed write lands in), then, for a write in the
+    deployment's scope (``workspace`` None), ``WorkspaceRequired`` (a non-retryable 409) for a ``route_class``
+    (shared/deployment_freeze_routes.py ``class_of``) the move refuses, with ``message`` for its group, the retryable
+    503 when the mark cannot be read; nothing otherwise or for a shared route. Call it where a write names no
+    workspace, for a route that ignores the header, and on a row-routed path."""
+    state = _state('write')
+    if isinstance(state, DeploymentMoving) or state.refuses(workspace):
+        _logged(_REFUSED['deployment' if workspace is None else 'workspace'], metric='DeploymentWriteRefused')
+        raise state if isinstance(state, DeploymentMoving) else DeploymentMoving()
+    if workspace is None:
+        moved = _move_refusal(state, route_class, message, 'write')
+        if moved is not None:
+            raise moved
+
+
+def refuse_row_routed(workspace: str | None) -> None:
+    """A row-routed path's check (a form's submit and events, a review link's comments, a voting session's ballot),
+    before it writes anything, with its stored route's workspace (None for the deployment's): the freeze's 503, then,
+    on a deployment's route after the move, the 409 ``moved_into_default`` (the path carries no header to send;
+    ``ROW_ROUTED_MOVED_MESSAGE``). After the move M3's routes send every live form to default (M1 refuses while an
+    enabled one has an id no route routes), and stamp default's id on each review link of default's registry whose
+    row names no workspace (``route_review_links``), so a disabled form, a link that step missed and a deployment room
+    vote's session (which answers as unknown first: api/ballots_handler.py ``_routed_workspace``) can meet it, never
+    writing the old keys. The webhooks
+    need no such check: after the move a delivery on the deployment's address is default's
+    (plugins/_shared/base_webhook.py ``_marked_delivery``)."""
+    refuse_after_the_move(ROUTE_MOVED_EVEN, workspace=workspace, message=ROW_ROUTED_MOVED_MESSAGE)
+
+
+def read_may_write(workspace: str | None, *, shared: bool = False, reason: str = 'read') -> bool:
     """Whether a read may make the write it makes as a side effect (a GET that promotes, expires, creates or saves a
     row: the design system's landed logo, a person's brief subscription, a stale plan's expiry, the default and the
-    engineering agents' seeding), in ``workspace`` (its id) or, with None, in the deployment's scope: False while
-    ``write_refused`` holds, or the freeze, the mark or the guard cannot be read (logged by reason ``read``). The read
-    answers as before either way: a 503 would break the page's read, so only its write waits for the freeze to lift
-    (the recall's rule, api/memory_handler.py)."""
-    return not write_refused(workspace, reason='read')
+    engineering agents' seeding; and the memory recall's mark of what it returns used, ``reason`` ``recall``), in
+    ``workspace`` (its id) or, with None, in the deployment's scope, on one read of the rows: False while the freeze
+    refuses that write, or the freeze, the mark or the guard cannot be read (logged by ``reason``); and in the
+    deployment's scope after the move (or while the mark cannot be read), unless the write is one the deployment keeps
+    (``shared``: the brief's status and a plan's expiry; the logo, the agents' and boards' seeds and the memories are
+    moved). The read answers as before either way: a 503 would break the page's read, so only its write waits."""
+    state = _state(reason)
+    if isinstance(state, DeploymentMoving) or state.refuses(workspace):
+        return False
+    if shared or workspace is not None or state.frozen:
+        return True
+    if state.moved is None:
+        _logged(_MOVE_UNREADABLE[reason], metric='DeploymentFreezeUnreadable', error_type=state.failure or 'unknown',
+                reason=reason)
+    return state.moved is False
 
 
 def refuse_while_frozen(workspace: str | None = None) -> None:
     """``DeploymentMoving`` (a retryable 503) when ``refusal(workspace)``; nothing otherwise. Call it before a write
-    writes anything, with the id of the workspace it writes in (a row-routed path: its stored route's), or None for a
-    write in the deployment's scope."""
+    writes anything, with the id of the workspace it writes in, or None for a write in the deployment's scope. The
+    freeze's alone: after the move it refuses nothing (``refuse_after_the_move``, which includes it, does)."""
     refused = refusal(workspace)
     if refused is not None:
         _logged(_REFUSED['deployment' if workspace is None else 'workspace'], metric='DeploymentWriteRefused')
@@ -363,9 +571,11 @@ def pending_deployment_write() -> None:
     """The projects seam's check, where a request that named a workspace resolves to the deployment's rows
     (shared/project_request_scope.py ``project_scope`` while ``RESOLVE`` is off): ``refuse_while_frozen`` when the
     resolver's middleware marked this request a governed write; nothing for a read, a route the freeze lets through,
-    or a call outside a request."""
+    or a call outside a request. After the move such a write (its header, any non-blank one, let it past the
+    middleware) would land in the deployment's old keys: it answers the 409 ``moved_into_default``
+    (``PROJECTS_MOVED_MESSAGE``) until the projects' switch is on (the route split's slice B)."""
     if _PENDING.get():
-        refuse_while_frozen()
+        refuse_after_the_move(ROUTE_MOVED_EVEN, message=PROJECTS_MOVED_MESSAGE)
 
 
 def pending_workspace_write(workspace: str) -> None:

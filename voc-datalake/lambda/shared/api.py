@@ -394,7 +394,10 @@ def _refuse_deployment_writes_while_frozen(app: APIGatewayRestResolver, next_mid
     it if it lands in the deployment's rows after all (``deployment_write_pending``). A read never reads the freeze
     here, but for the GETs that save sessions (``deployment_freeze_routes.writes_on_read``: the voice offers and a
     session's state), which count as writes; a GET that writes as a side effect asks for its own write itself
-    (``deployment_freeze.read_may_write``)."""
+    (``deployment_freeze.read_may_write``). After the move (a mark row and no freeze), a write naming no workspace
+    and every route the deployment owns whatever the header says ask ``deployment_freeze.refuse_after_the_move`` with
+    the route's class (``deployment_freeze_routes.class_of``): a moved one answers a non-retryable 409
+    ``workspace_required`` (``moved_into_default`` for one that ignores the header), a shared one goes on."""
     event = app.current_event
     route = matched_route_key(app)
     if event.http_method.upper() not in deployment_freeze.WRITE_METHODS and not deployment_freeze_routes.writes_on_read(
@@ -407,7 +410,13 @@ def _refuse_deployment_writes_while_frozen(app: APIGatewayRestResolver, next_mid
             deployment_freeze.refuse_while_frozen(workspace)
         return next_middleware(app)
     if deployment_freeze_routes.always_refused(route) or workspace is None:
-        deployment_freeze.refuse_while_frozen()
+        # The freeze's refusal, then after the move (a mark row, no freeze) the route's class, on one read: a moved
+        # write naming no workspace and a route that ignores the header answer a non-retryable 409, a shared route
+        # goes on; with a header only a route moved even with one is refused (route split, slice A).
+        route_class = deployment_freeze_routes.class_of(route)
+        if workspace is not None and route_class != deployment_freeze.ROUTE_MOVED_EVEN:
+            route_class = deployment_freeze.ROUTE_SHARED
+        deployment_freeze.refuse_after_the_move(route_class, message=deployment_freeze_routes.moved_message(route))
         return next_middleware(app)
     deployment_freeze.refuse_while_frozen(workspace)
     with deployment_freeze.deployment_write_pending():

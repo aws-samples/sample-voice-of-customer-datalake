@@ -318,6 +318,26 @@ describe("M3's freeze read on every refusing API function", () => {
       }
     });
 
+  // The route split (slice A, 7.566.00): the mark is read with no freeze too, to tell the move. Every function that
+  // asks it outside the middleware (shared/deployment_freeze.py `deployment_moved`, `read_may_write`) holds the read:
+  // the integrations API (a source's enable), the ballots API (a room vote's routing), the projects API (the shared
+  // stores' default check), the settings API (the erasure route, the reads that write), the memory API (the recall)
+  // and the webhooks (the old address's route); the workspaces API (`GET /me/workspaces`) reads the whole table.
+  it("lets every caller of the route split's moved read read the mark", () => {
+    const callers = ['integrations_handler.lambda_handler', 'ballots_handler.lambda_handler',
+      'projects_handler.lambda_handler', 'settings_handler.lambda_handler', 'memory_handler.lambda_handler'];
+    const found = functions.filter((fn) => callers.includes(fn.handler) || WEBHOOK_ROLE.test(fn.role));
+    expect(new Set(found.map((fn) => fn.handler)).size).toBeGreaterThanOrEqual(callers.length);
+    const missing = found.filter((fn) => rowReads(fn.role, 'MIGRATION#mark', ['pk', 'sk', 'migrated_to']).length === 0)
+      .map((fn) => `${fn.id} (${fn.handler})`);
+    expect(missing).toStrictEqual([]);
+    const workspaces = functions.filter((fn) => fn.handler === WORKSPACES);
+    expect(workspaces).toHaveLength(1);
+    const wholeTable = rolePolicies(workspaces[0]?.role ?? '').flatMap((policy) => policy.statements)
+      .filter((s) => s.actions.includes('dynamodb:GetItem') && s.resource.includes('Workspaces') && !s.condition);
+    expect(wholeTable.length).toBeGreaterThan(0);
+  });
+
   it('gives every refusing function APP_VERSION, so M1 can hold the deployed release to these refusals', () => {
     const unversioned = everyRefusingFunction().filter((fn) => fn.env.APP_VERSION === undefined)
       .map((fn) => `${fn.id} (${fn.handler})`);
