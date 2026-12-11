@@ -21,7 +21,8 @@
  *    refuses every body that strict model refused, which it already checked for the widget's text/plain beacons
  *    (test_public_body_models_parity.py holds the old model word for word).
  *
- * Every bound below is lockstepped with the Python constant of the same name by api-request-models.test.ts.
+ * Every bound below is lockstepped with the Python constant of the same name by api-request-validation.test.ts;
+ * api-request-models.test.ts holds the beacons' fold (7.556.00) to this model.
  */
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 

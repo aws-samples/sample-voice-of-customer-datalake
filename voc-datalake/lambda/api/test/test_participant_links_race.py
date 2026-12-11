@@ -100,3 +100,28 @@ def test_a_link_whose_list_update_fails_after_its_put_is_taken_back(world, lambd
                                            'admin@acme.example', stands=lambda: True)
 
     assert project_links(world.participants, PUBLIC_PROJECT, workspace=None) == ([], [])
+
+
+def test_a_link_route_whose_project_is_fenced_before_its_intake_answers_404_and_creates_no_person(world, lambda_context):
+    """The route reads the project again before its intake (option (A) of 2026-12-11): a delete whose fence lands after
+    the gate but before the intake is answered 404 with no person created. The window left is the intake's own
+    seconds, which the take-back after the puts covers for the links (the people then kept, as after any promote)."""
+    from shared import participants_ask_routes
+
+    real = participants_ask_routes.own_lists
+
+    def own_lists(*args: Any, **kwargs: Any) -> Any:
+        world.projects.update_item(Key={'pk': f'PROJECT#{PUBLIC_PROJECT}', 'sk': 'META'}, UpdateExpression='SET #d = :d',
+                                   ExpressionAttributeNames={'#d': PROJECT_DELETION_ATTRIBUTE},
+                                   ExpressionAttributeValues={':d': '2026-12-11T13:00:00+00:00'})
+        return real(*args, **kwargs)
+
+    with patch.object(participants_ask_routes, 'own_lists', side_effect=own_lists):
+        status, _answer = call(lambda_context, 'POST', f'/participants/projects/{PUBLIC_PROJECT}', claims=ADMIN,
+                               body={'people': [{'email': 'new@example.com'}]})
+
+    assert status == PROJECT_NOT_FOUND
+    people = [row for row in world.participants.scan(ConsistentRead=True)['Items']
+              if str(row['pk']).startswith('PERSON#') and row['sk'] == 'META']
+    assert people == []
+    assert project_links(world.participants, PUBLIC_PROJECT, workspace=None) == ([], [])

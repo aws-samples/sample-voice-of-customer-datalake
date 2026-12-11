@@ -127,13 +127,13 @@ def require_project_access(event: Mapping[str, Any], project_id: object, level: 
 
 
 def deployment_project_stands(project_id: str) -> bool:
-    """Whether the deployment's project still stands, read again after a link's puts (shared/participants_lists.py
-    ``link_while_live``, 7.558.00): its ``META`` strongly consistent, a tombstone or no row False
-    (shared/project_writes.py ``deployment_project_live``)."""
+    """Whether the deployment's project still stands, read again before a link POST's intake (7.564.00) and after a
+    link's puts (shared/participants_lists.py ``link_while_live``, 7.558.00): its ``META`` strongly consistent, a
+    tombstone or no row False, a failed read a ServiceError (shared/project_writes.py ``deployment_project_live``)."""
     table = get_projects_table()
     if table is None:
         raise ConfigurationError('PROJECTS_TABLE not configured')
-    return deployment_project_live(table, project_id)
+    return deployment_project_live(table, project_id, what='the project')
 
 
 def can_view_project(event: Mapping[str, Any], project_id: str, *, workspace: WorkspaceScope | None) -> bool:

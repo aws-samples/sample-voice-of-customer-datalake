@@ -182,7 +182,7 @@ describe('boardHostFor', () => {
     return fetchMock
   }
 
-  it("names the workspace on every call of a workspace's host, its cache and paths its own, filing closed", async () => {
+  it("names the workspace on every call of a workspace's host, its cache and paths its own (filing open since 7.557.00)", async () => {
     const fetchMock = stubFetch()
     const host = boardHostFor(fakeAuth(), 'northwind-labs')
     await host.api.listBoards()

@@ -18,6 +18,86 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.564.00] - 2026-12-11
+
+**A link request whose project's delete began after its gate creates no person** (option (A) of 2026-12-11; 7.558.00's
+follow-up). `POST /participants/projects/{id}` now reads the project's `META` again before its
+intake, so a delete begun since the gate is answered 404 before anyone is created.
+
+### Fixed
+
+- `lambda/shared/participants_ask_routes.py` `post_project_participants`: before `collect_people`, the project is read
+  again (`deployment_project_stands`, strongly consistent; a tombstone or no row answers the project's 404). Before
+  this, a fence that landed between the gate and the intake still let the intake create its new people. Their links
+  were then taken back, but the people stayed.
+- What is left, named: a delete whose fence lands during the intake itself, in the intake's own seconds. Its links are
+  taken back after the puts (7.558.00), and the people the intake created are kept, as after any promote; a later
+  erasure by email reaches them. No person is removed for a race: D5 keeps removal for a legal obligation, with its
+  basis and record.
+- `lambda/shared/project_writes.py` `deployment_project_live`: a failed read names what it was checking (`what`,
+  "the PRD" by default for the agents API); the link writers' read says "the project".
+
+### Tests
+
+- `lambda/api/test/test_participant_links_race.py`: a link `POST` whose project is fenced after its gate and before its
+  intake answers 404, creates no person and leaves no link. It is red before this release: the person was created. The race
+  tests are as they were.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.564.00 is seeded with its test, and an e2e `no-user-flow` exemption is
+  proposed (a race-only 404). The race test file's 4 accepted entries of 7.558.00 move with it (a test added, the
+  others unchanged); the next carry or an evaluator records them.
+- `lib/test-support/baseline.json`: four template hashes move with the version; no construct name changes.
+
+### Tenet check
+
+- **D5:** no person is created for a project whose delete began before its intake; the intake's own window keeps
+  its people (above). **D4:** no record kind changes, and nothing is removed.
+- **Tenet 6 (fail-closed):** the read refuses on a tombstone or no row, and a failed read is a 500, never an answer;
+  its message names the project (`deployment_project_live`'s `what`), where the link writers' reads said "the
+  PRD".
+- **Tenet 7 and Scale:** one more strongly consistent GetItem of the project's `META` per link `POST`, on its own key.
+- **Tenets 1 to 5, D1 to D3, D6 to D8:** untouched.
+- **What it is not:** no change to the promote (its requesters' list stays, as 7.558.00 says), the take-back or the
+  erasure; the intake's own window is named, not closed.
+
+## [7.563.00] - 2026-12-11
+
+Two test follow-ups of 7.556.00 and 7.557.00. Tests only. The number is a working one, mapped at the carry.
+
+### Tests
+
+- **The beacons' model is held on the real TS model** (lib/stacks/api-request-models.test.ts, new).
+  - 7.556.00's rule is that the submission's model, which bounds `POST …/events`, refuses no body the folded strict
+    model took. Its Python test read only the pinned JSON, so it could not be recorded against the TS model.
+    Any change to the model was already red at the exact pin (api-request-validation.test.ts),
+    but a deliberate change re-pinned in both places was held to the rule only by the Python probe table, a fixed list
+    of bodies.
+  - The new test reads `PUBLIC_BODY_MODELS` itself. It asserts the five facts that make the rule hold in draft 4:
+    - the model is an object model with no top-level keyword but `properties` (no `anyOf`, `not`, `maxProperties`,
+      `patternProperties`, `dependencies` or the like);
+    - it requires no field;
+    - it forbids no extra field;
+    - it says nothing of `event`;
+    - it bounds `test` as the strict model did.
+  - On a break of each in the TS model, its own assertion fails, and the test is green once restored. A combined break
+    of the last four made those four red; an `anyOf` and a `maxProperties` break, which the four don't see, made the
+    first red.
+  - A sixth case pins the public models to the submission's and the ballot's alone.
+  - api-request-models.ts's header now names the test that locksteps its bounds, api-request-validation.test.ts.
+- **boardHost.test.ts's "filing closed" title is gone**: since 7.557.00 the test asserts no closed filing. It is
+  renamed, with the old title's retire proposed (7.515.00) and the new one registered.
+
+### Tenet check
+
+- **Tenet 1 and D6:** no behaviour change; the beacons' fixed contract with the widget (D6) holds. 7.556.00's rule for
+  the beacons' route is now held structurally on the real
+  model the stack synthesizes: a model change, even one re-pinned in both pins, that would refuse a beacon the strict
+  model took is red at its own fact.
+- **The other tenets:** untouched. Tests and one comment only; no route, model, handler, key or read changes.
+- **What it is not:** no change to the submission's model, the forms handler or the gateway.
+
 ## [7.562.00] - 2026-12-11
 
 Tests only: a follow-up to 7.559.00. Its three review-link rewrites now print the step's report on a

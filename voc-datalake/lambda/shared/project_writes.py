@@ -94,13 +94,15 @@ def is_project_tombstone(item: dict[str, Any] | None) -> bool:
 LIVE_PROJECTION: Final = 'pk, sk, #status, #deleting'
 
 
-def deployment_project_live(table: Any, project_id: str) -> bool:
+def deployment_project_live(table: Any, project_id: str, *, what: str = 'the PRD') -> bool:
     """Whether ``project_id`` is one of the deployment's projects, not being deleted (7.80.00): its ``PROJECT#{id}``
     ``META`` (never a workspace's ``WS#{ws}#PROJECT#{id}``), strongly consistent and projected to
     ``LIVE_PROJECTION``. False for no row and for a tombstone (a deletion mark or a terminal status); a failed read is
-    a ServiceError, never an answer. The agents API's PRD check (agents_handler.py ``_require_deployment_prd``)."""
+    a ServiceError, never an answer, naming ``what`` was being checked. The agents API's PRD check
+    (agents_handler.py ``_require_deployment_prd``) and the participant link writers' reads
+    (engagement_identity.py ``deployment_project_stands``)."""
     meta = read_gate_item(
-        table, log_message='PRD project read failed', error_message='Could not check the PRD. Please retry.',
+        table, log_message='Project read failed', error_message=f'Could not check {what}. Please retry.',
         Key=project_meta_key(project_id, workspace=None), ConsistentRead=True, ProjectionExpression=LIVE_PROJECTION,
         ExpressionAttributeNames={'#status': 'status', '#deleting': PROJECT_DELETION_ATTRIBUTE})
     return meta is not None and not is_project_tombstone(meta)

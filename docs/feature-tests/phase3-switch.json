@@ -116758,8 +116758,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_each_link_and_its_registry_row_move_under_defaults_keys",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "6e6183324",
-          "digest": "ef703da3ec20d3c38bac23290528cbd73f4b35f8940f905d0ec78b5befd926ad",
+          "accepted_at": "89ea56be8",
+          "digest": "6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b",
           "verdict": "docs/test-verdicts/7.410.00/pytest-123304903c94.md",
           "rejections": [],
           "judged": {
@@ -116804,8 +116804,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "6e6183324",
-          "digest": "ef703da3ec20d3c38bac23290528cbd73f4b35f8940f905d0ec78b5befd926ad",
+          "accepted_at": "89ea56be8",
+          "digest": "6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b",
           "verdict": "docs/test-verdicts/7.410.00/pytest-fe4f1ff8cb9a.md",
           "rejections": [],
           "judged": {
@@ -116851,8 +116851,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_default_s_hard_delete_reaches_every_copy_through_the_registry",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "6e6183324",
-          "digest": "ef703da3ec20d3c38bac23290528cbd73f4b35f8940f905d0ec78b5befd926ad",
+          "accepted_at": "89ea56be8",
+          "digest": "6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b",
           "verdict": "docs/test-verdicts/7.410.00/pytest-fe77992050c8.md",
           "rejections": [],
           "judged": {
@@ -116943,8 +116943,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_rerun_finds_its_rows_and_writes_none_again",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "6e6183324",
-          "digest": "ef703da3ec20d3c38bac23290528cbd73f4b35f8940f905d0ec78b5befd926ad",
+          "accepted_at": "89ea56be8",
+          "digest": "6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b",
           "verdict": "docs/test-verdicts/7.410.00/pytest-26b73655aed9.md",
           "rejections": [],
           "judged": {
@@ -117193,8 +117193,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_backfills_progress_row_is_not_a_link",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "6e6183324",
-          "digest": "ef703da3ec20d3c38bac23290528cbd73f4b35f8940f905d0ec78b5befd926ad",
+          "accepted_at": "89ea56be8",
+          "digest": "6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b",
           "verdict": "docs/test-verdicts/7.410.00/pytest-c5d758c3d209.md",
           "rejections": [],
           "judged": {
@@ -117377,8 +117377,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_link_step_without_its_guard_fails_closed_and_writes_nothing[True]",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "6e6183324",
-          "digest": "ef703da3ec20d3c38bac23290528cbd73f4b35f8940f905d0ec78b5befd926ad",
+          "accepted_at": "89ea56be8",
+          "digest": "6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b",
           "verdict": "docs/test-verdicts/7.410.00/pytest-49e958882605.md",
           "rejections": [],
           "judged": {
@@ -117422,9 +117422,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_guard_reads_nothing_for_a_page_without_a_link",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval3/1",
-          "accepted_at": "6e618332404fe6075bbf1cbcaf2d8f9117084e8f",
-          "digest": "ef703da3ec20d3c38bac23290528cbd73f4b35f8940f905d0ec78b5befd926ad",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "89ea56be8",
+          "digest": "6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b",
           "verdict": "docs/test-verdicts/7.410.00/pytest-8dc02219c665.md",
           "rejections": [],
           "judged": {
@@ -181483,6 +181483,18 @@
               "docs/test-verdicts/7.515.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Board/boardHost.test.ts",
+          "name": "boardHostFor > names the workspace on every call of a workspace's host, its cache and paths its own (filing open since 7.557.00)",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "572d67cf0234b4e7c6df30c4f0eaf4aab5f26b0b9f8d9707c1af91b27eb8133e",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [
@@ -211359,6 +211371,78 @@
               "docs/test-verdicts/7.556.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-request-models.test.ts",
+          "name": "the beacons' model, the submission's since 7.556.00 > forbids no extra field, so a beacon's event passes the top level",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6a34bbe6051b9c9dec1b4fbe07a6f957ace97f51f19cd8c089ca54febc87b41f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-request-models.test.ts",
+          "name": "the beacons' model, the submission's since 7.556.00 > requires no field (a beacon has neither text nor answers)",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6a34bbe6051b9c9dec1b4fbe07a6f957ace97f51f19cd8c089ca54febc87b41f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-request-models.test.ts",
+          "name": "the beacons' model, the submission's since 7.556.00 > says nothing of event: the handler judges it (feedback_form_handler.py _validated_event)",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6a34bbe6051b9c9dec1b4fbe07a6f957ace97f51f19cd8c089ca54febc87b41f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-request-models.test.ts",
+          "name": "the beacons' model, the submission's since 7.556.00 > bounds a beacon's test token exactly as the strict model did",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6a34bbe6051b9c9dec1b4fbe07a6f957ace97f51f19cd8c089ca54febc87b41f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-request-models.test.ts",
+          "name": "the beacons' model, the submission's since 7.556.00 > the public models are the submission's and the ballot's alone (the beacons' strict one is gone)",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e4386ae8263b81077d941bbd3d368ac774b756a589c7cfa8c8fbd3611b46aa8d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-request-models.test.ts",
+          "name": "the beacons' model, the submission's since 7.556.00 > is an object model with no top-level keyword but its properties (no anyOf, not, maxProperties…)",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c724bdfc004275c7717758542be71e0d34c2be6f0822205eb1119f2fd2f3fa6",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -213722,6 +213806,64 @@
       "e2e": [],
       "exemption": null,
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.563.00",
+      "aliases": [
+        "7.563.0"
+      ],
+      "title": "Two test follow-ups of 7.556.00 and 7.557.00.",
+      "source": {
+        "changelog": "7.563.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: 7.556.00's submissions-model rule pinned against the TS model itself (api-request-models.test.ts, six cases registered under 7.556.00), and boardHost.test.ts's case renamed (registered under 7.515.00, the old title retired); api-request-models.ts changes only its header comment. No route, page, job or stored row changes.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.564.00",
+      "aliases": [
+        "7.564.0"
+      ],
+      "title": "A link request whose project's delete began after its gate creates no person (option (A) of 2026-12-11; 7.558.00's follow-up).",
+      "source": {
+        "changelog": "7.564.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_link_route_whose_project_is_fenced_before_its_intake_answers_404_and_creates_no_person",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7e264bebd52ecef6ddb52e9351b3b02eb6419a47b544521bff35f5369f64b46a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "7.564.00 adds one read of the project before a link POST's intake: a request whose project's delete began after its gate (a race of a request and the project's own delete) is answered the project's 404 before any person is created, as a request a moment later is already answered. No page, flow or answer a person reads otherwise changes. Below the browser, a moto test drives the real route with the fence landing after the gate.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -141,9 +141,14 @@ def post_project_participants(project_id: str):
     # (anyone but an administrator links their own lists only: another's is answered as an unknown list)
     own_lists(_event(), table, list_ids)
     admin = may_read_participants(_event())
+    # Read again before the intake (option (A) of 2026-12-11): a delete begun since the gate creates no person. A delete
+    # whose fence lands during the intake itself still finds its people kept (as after any promote; a later erasure by
+    # email reaches them), its links taken back below.
+    if not deployment_project_stands(project_id):
+        raise NotFoundError(PROJECT_NOT_FOUND)
     intake = collect_people(table, load_settings(table, engagement_config.brand_name(), workspace=None), body,
                             created_by=sub, workspace=None, reader=admin)
-    # Read again after the puts (7.558.00): a delete begun since the gate takes no link it did not read.
+    # Read again after the puts (7.558.00): a delete begun since the read above takes no link it did not read.
     targets = [*(('LIST', list_id) for list_id in list_ids), *(('PERSON', person_id) for person_id in intake.person_ids)]
     if not link_while_live(table, project_id, targets, sub, stands=lambda: deployment_project_stands(project_id)):
         raise NotFoundError(PROJECT_NOT_FOUND)
