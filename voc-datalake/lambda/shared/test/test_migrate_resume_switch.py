@@ -9,6 +9,7 @@ import json
 from dataclasses import replace
 from typing import Any
 
+import pytest
 from botocore.exceptions import ClientError
 
 from shared.test.test_migrate_cutover_run import (  # noqa: F401  (run_script: a fixture, taken by name)
@@ -111,10 +112,7 @@ def test_with_the_deploy_made_resume_opens_writes(script):
 
 
 def test_main_refuses_run_apply_without_hold_before_reading_the_stacks(script, monkeypatch, tmp_path):
-    def never(*_args, **_kwargs):
-        raise AssertionError('the stacks were read')
-
-    monkeypatch.setattr(script.m1, 'read_deployment', never)
+    monkeypatch.setattr(script.m1, 'read_deployment', lambda *_a, **_k: pytest.fail('the stacks were read'))
     monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
     path = tmp_path / 'report.json'
     assert script.main(['run', '--apply', '--region', 'us-west-2', '--report', str(path)]) == 1

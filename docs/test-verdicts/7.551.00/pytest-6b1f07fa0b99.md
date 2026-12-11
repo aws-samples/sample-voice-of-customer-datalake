@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_read_goes_on_and_never_reads_the_freeze
-digest: 601769f049ca41a3d1ad87a874512d324fa0013dc8a98c7a2809def1deee3d04
+digest: a6980b384bf0d265022b77937993e316160df48ffc4b0405fc68a826d67918ed
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: 724b6aa1f
+tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the middleware asks the freeze on every plain read too, before letting it throug
 diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
 --- a/voc-datalake/lambda/shared/api.py
 +++ b/voc-datalake/lambda/shared/api.py
-@@ -399,6 +399,7 @@
+@@ -402,6 +402,7 @@
      route = matched_route_key(app)
      if event.http_method.upper() not in deployment_freeze.WRITE_METHODS and not deployment_freeze_routes.writes_on_read(
              route):
@@ -49,38 +49,31 @@ diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_api_freeze.py F                     [100%]
-voc-datalake/lambda/shared/test/test_api_freeze.py:211: in test_a_read_goes_on_and_never_reads_the_freeze
+________________ test_a_read_goes_on_and_never_reads_the_freeze ________________
+<scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py:257: in test_a_read_goes_on_and_never_reads_the_freeze
+    assert reads.count == 0
 E   assert 1 == 0
-E    +  where 1 = <shared.test.freeze_fixtures.Reads object at 0xea122360a660>.count
-FAILED voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_read_goes_on_and_never_reads_the_freeze
-========================= 1 failed, 1 warning in 0.42s =========================
+E    +  where 1 = <shared.test.freeze_fixtures.Reads object at 0xfa77f6f22a50>.count
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_read_goes_on_and_never_reads_the_freeze
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
-After `api.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_api_freeze.py .                     [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_api_freeze.py .                     [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_read_goes_on_and_never_reads_the_freeze
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_api_freeze.py .                     [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+============================== 1 passed in 0.45s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.44s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,5 @@ voc-datalake/lambda/shared/test/test_api_freeze.py .                     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.551.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 2ed38228 at 724b6aa1f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 51 (at 724b6aa1f) as 7.551.00, taken for voc-eval/248 (voc-eval's 21:53 note, which left 7.566.00's moved entries to voc-eval2): a later carry edited this test's file or its chain, which moved its digest.

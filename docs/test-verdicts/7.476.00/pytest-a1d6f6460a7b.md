@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_default_that_is_no_workspace_id_is_never_marked
-digest: ef1bb3a85ddda9df0fc69c36be9dc1ec5bb46d1fd862fd5ca42cbf26036d17f0
+digest: 9e7221201fec218df65871327208cc6e0bdc61c253e1764316fb4d93c2881d22
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ mark_held drops the workspace-id check (only an empty id is refused), so 'not-a-
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -696,7 +696,7 @@
+@@ -705,7 +705,7 @@
      if store.mark_row() is not None:
          return report(m1.REFUSED, reason=MARKED, **shown)
      default = str(shown.get('workspace_id') or '')
@@ -56,7 +56,7 @@ E
 E     - default_not_a_workspace
 E     + summary_invalid
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_default_that_is_no_workspace_id_is_never_marked
-========================= 1 failed, 1 warning in 0.56s =========================
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py .           [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.476.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.476.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.476.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_mark.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

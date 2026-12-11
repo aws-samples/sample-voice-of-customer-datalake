@@ -1,79 +1,408 @@
 {
   "$comment": "Findings of scripts/audit/patterns.py that are kept on purpose. Every entry: rule, path (glob), optional scope (the enclosing Python function as reported) and contains (substring of the reported line), and the reason it stays. Triaged 2026-10-24 (docs/code-audit.md).",
   "entries": [
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/agents/heartbeat/handler.py", "scope": "walk_reviews", "reason": "early exit: stops reading as soon as `needed` reviews are counted (iter_query's max_items counts items, not in-scope items); count_new_reviews' walk since 7.47.00"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/api/feedback_form_handler.py", "scope": "get_form_submissions", "reason": "stops at `limit` FILTERED rows after the category-access filter, while also feeding the rating stats per page"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/api/mcp_tokens_handler.py", "scope": "token_detail", "reason": "one page plus a client cursor (next_cursor), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/engineering/views.py", "scope": "EngineeringViews.runs", "reason": "one page of a month's runs list plus a client cursor (next, 7.51.00's run workspace), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/jobs/retention/engineering_lineage.py", "scope": "EngineeringLineage._page", "reason": "one page of the issue claims' partition or a month's runs list plus the key the retention worker checkpoints across its hand-overs (a time budget, 7.84.00), not a drain; a page answering with its own start key fails the job"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/jobs/retention/workspaces.py", "scope": "_rewalk_page", "reason": "one page of a re-walk pass over the WORKSPACES listing plus the key the retention worker checkpoints across its hand-overs (a time budget), not a drain; a page answering with its own start key fails the job"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/jobs/retention/participants.py", "scope": "ParticipantEraser._scoped_asks_page", "reason": "checkpointed cursor: one page (ASK_PAGE) of an asks' listing (the deployment's or, since 7.481.00, a workspace's) per step, its last key carried in the retention worker's hand-over (checked_position) and resumed from in its next invocation (7.327.00), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/jobs/retention/radar_walk.py", "scope": "owned_review_pages.page", "reason": "checkpointed cursor: one Query page of a workspace's own Radar review partition per call, its LastEvaluatedKey (or the next owned partition) the cursor the retention worker carries across its hand-overs (7.337.00, R2), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/platform_workspaces.py", "scope": "listing_ids_page", "reason": "one page of the WORKSPACES listing plus the key the retention worker checkpoints across its hand-overs (a time budget), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/platform_workspaces.py", "scope": "list_workspaces", "reason": "one page of the WORKSPACES listing plus a client cursor (next_cursor, GET /platform/workspaces), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/workspace_members.py", "scope": "list_members", "reason": "one page of a workspace's MEMBER# rows plus a client cursor (next_cursor, GET /me/workspaces/current/members), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/persona_feedback_preview.py", "scope": "_scan_sample", "reason": "page budget: the fast estimate reads at most `pages` scan pages of the feedback-id index and reports whether it saw them all (a bounded sample, not a drain; the shared helpers page queries by item count only)"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/api/metrics_handler.py", "reason": "metrics walks carry time budgets, projections, partial-window flags and client cursors (the 5.28 duplicate audit kept these loops)"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/api/projects_handler.py", "scope": "_read_prioritization_partition", "reason": "page cap MAX_PRIORITIZATION_PAGES with an explicit refusal past it (the docstring explains why truncating would be worse)"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/api/projects_handler.py", "scope": "_project_documents", "reason": "page cap MAX_PROJECT_DOCUMENT_PAGES with a logged refusal past it"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/api/projects_handler.py", "scope": "_row_holds_a_value_bearing_ballot", "reason": "early exit on the first value-bearing ballot, plus the page cap"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/api/projects_handler.py", "scope": "_project_row_sort_keys", "reason": "early exit at `limit` matching rows, plus the page cap"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/api/projects_handler.py", "scope": "_row_ballot_sort_keys", "reason": "refuses (ConflictError) past MAX_ROW_BALLOTS_PER_DELETE mid-walk, plus the page cap"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/briefing/signals.py", "scope": "_day_items", "reason": "returns (items, more_exist): the 'more' flag needs the cursor; Limit shrinks per page"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/jobs/category_reprocess/handler.py", "scope": "_reprocess_pages", "reason": "checkpointed cursor: the worker re-invokes itself before its timeout and resumes from it"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/reprocess_slices.py", "scope": "query_day_page", "reason": "checkpointed cursor: one Query page of a workspace walk's day partition and the {day, start} position the category-reprocess worker checkpoints on its job row and resumes from after re-invoking itself before its timeout (no loop: one page per call), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/jobs/retention/item_walk.py", "scope": "_id_read.read", "reason": "checkpointed cursor: one Query page of a workspace erasure's gsi4-by-feedback-id partition and the {id_start} position the retention worker carries in its hand-over and resumes from after re-invoking itself before its timeout (no loop: one page per call), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/jobs/retention/handler.py", "scope": "_walk", "reason": "checkpointed cursor across self re-invocations (time budget)"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/project_walk.py", "scope": "query_page", "reason": "checkpointed cursor: the workspace export and the retention worker's workspace phases read one page a step and hand over between steps before their timeout, resuming from the page's key in the next invocation (a page that answers with its own start key fails the job)"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/jobs/workspace_export/pages.py", "scope": "last_key", "reason": "checkpointed cursor: the export job reads one page at a time and hands over between rows before its timeout, resuming from the row's key in its next invocation"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/memory/scanner/handler.py", "scope": "idle_sessions", "reason": "a Scan (not a Query) with a time-budget stop"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/research/research_step_handler.py", "scope": "_project_items", "reason": "page cap MAX_PROJECT_ITEM_PAGES with a logged warning past it"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/agents_store.py", "scope": "list_runs", "reason": "one page plus an encoded client cursor"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/engineering/skills/store.py", "scope": "SkillStore.versions", "reason": "one page plus a client cursor (next_after, the last version read), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/engineering/skills/store.py", "scope": "SkillStore.lines", "reason": "one page, newest first, plus a client cursor (next_before, the history's page token), not a drain"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/channel_index.py", "scope": "walk_channel", "reason": "row cap and time budget, returns a truncated flag; maps a missing index to ChannelIndexUnavailable"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/feedback_sampling.py", "scope": "_read_partition", "reason": "room cap and time budget, returns an overflow flag"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/import_runs.py", "scope": "list_import_runs", "reason": "one page plus an encoded client cursor (GET /scrapers/manual/history)"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/memory_store.py", "scope": "list_company", "reason": "one page plus a client cursor"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/memory_store.py", "scope": "count_status", "reason": "Select COUNT: sums each page's Count, there are no items for iter_query to yield"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/radar_store.py", "scope": "recent_items", "reason": "one budget shared across several partitions with a per-page Limit of what is left"},
-    {"rule": "dynamo-paging-loop", "path": "voc-datalake/lambda/shared/urgent_pages.py", "scope": "read_urgent_page", "reason": "a client-cursor page walk that hydrates rows and stops when the page is full"},
-
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/engineering/runtime/harness/kiro.py", "scope": "ssm_key.read", "reason": "The agent image's harness (no shared.aws in the image): the Kiro key is read once, just in time, at a session's start and never kept (7.53.00); its specs hand the reader a fake client."},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/api/integrations_handler.py", "scope": "run_source", "reason": "admin 'Run now' only; ~25 integration tests pin a fresh boto3.client('lambda') per call, and caching it would leak one test's stub into the next. Candidate: shared.aws.get_lambda_client with those tests reworked"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/api/projects_handler.py", "scope": "api_run_research", "reason": "one Step Functions start per research request; tests patch projects_handler.boto3.client per call. Candidate for a cached getter with the tests reworked"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/api/projects_handler.py", "scope": "_start_document_generation", "reason": "same as api_run_research: one Step Functions start per document job, factory pinned per call by its tests"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/custom_resources/model_pin.py", "scope": "handler", "reason": "a CloudFormation custom resource: runs once per deploy, never on a request path"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/custom_resources/review_registries_marker.py", "scope": "handler", "reason": "a CloudFormation custom resource, as model_pin.py: runs once per deploy, never on a request path"},
-    {"rule": "utc-now-iso", "path": "voc-datalake/lambda/custom_resources/review_registries_marker.py", "scope": "put_marker", "reason": "an inline custom resource (Code.fromInline: one file, no shared/ to import now_iso from); the marker's completed_at is judged only as a non-empty string (shared/review_registries.py marker_complete)"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/custom_resources/source_policy_default.py", "scope": "handler", "reason": "a CloudFormation custom resource, as review_registries_marker.py: runs once per deploy, never on a request path"},
-    {"rule": "utc-now-iso", "path": "voc-datalake/lambda/custom_resources/source_policy_default.py", "scope": "put_default", "reason": "an inline custom resource (Code.fromInline: one file, no shared/ to import now_iso from), as review_registries_marker.py; the row's updated_at is informational"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/plugins/web_reviews/ingestor/agentcore_browser.py", "scope": "browser_session", "reason": "one client per managed-browser session (minutes long), injectable for tests; the build is noise next to the session"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/engineering/board/api.py", "scope": "_from_environment", "reason": "once per warm container (handler caches the BoardApi in _api): the runtime-launch client needs its own config (a 100 s read timeout, no botocore retry, so a slow launch is never started twice), which the shared get_lambda_client does not take"},
-
-    {"rule": "lazy-getter-without-warm", "path": "voc-datalake/lambda/jobs/category_reprocess/handler.py", "reason": "a 15-minute self re-invoking batch worker that also builds its DynamoDB resource lazily; the ~0.1 s client build is noise next to its Bedrock calls (5.27 warmed only request-path and per-tick workers)"},
-    {"rule": "lazy-getter-without-warm", "path": "voc-datalake/lambda/research/research_step_handler.py", "reason": "a Step Functions research step spending minutes in Bedrock; init-time warming would save ~0.1 s of a multi-minute task"},
-
-    {"rule": "raw-bedrock-call", "path": "voc-datalake/lambda/shared/image_model_status.py", "scope": "_invoke_probe", "reason": "the Settings test of the Stability IMAGE model (persona avatars): InvokeModel with the model's own JSON body, which Converse does not serve; ONE paid call whose throttle is the result (no retry, see test_bedrock_retry_policy EXEMPT)"},
-    {"rule": "raw-bedrock-call", "path": "voc-datalake/lambda/api/manual_import_processor.py", "scope": "_parse_job", "reason": "legacy Anthropic Messages body over invoke_model; moving it to Converse changes the request on the wire and the response parsing (as the 5.28 duplicate audit found), which a byte-identical consolidation must not do. Candidate for a behaviour change with its own tests"},
-
-    {"rule": "stream-raw-bedrock-command", "path": "voc-datalake/lambda/stream/src/assistant/tools/server/persona-consult.ts", "reason": "a one-shot (non-streaming) Converse with a thinking budget on non-adaptive models (the persona answers of consult_personas and the @mention round, moved here from consult-personas.ts in 5.46.00); bedrock/ hosts the streaming client only"},
-    {"rule": "stream-raw-bedrock-command", "path": "voc-datalake/lambda/stream/src/plan-step/deps.ts", "reason": "the plan-step Lambda's one-shot Converse (tools, no thinking); a separate bundle from the streaming assistant"},
-
-    {"rule": "local-date-formatter", "path": "voc-datalake/frontend/src/components/prototypeLinkLifetime.ts", "reason": "a pure expiry formatter with an injected clock: short date only when not today, and a RangeError fallback for a malformed language tag that dateUtils does not have"},
-    {"rule": "local-date-formatter", "path": "voc-datalake/frontend/src/pages/Home/brief/BriefSettings.tsx", "contains": "toLocaleTimeString(language", "reason": "hour-of-day picker labels (hour numeric, minute 2-digit) in the app language; formatTime's timeStyle 'short' zero-pads the hour in some locales (de '09:00'), a visible change"},
-
-    {"rule": "raw-clipboard", "path": "voc-datalake/frontend/src/components/DocumentExportMenu/DocumentExportMenu.tsx", "reason": "the export menu shell shows the 'Copied' flash (useCopiedFlag); the raw write has no feedback of its own (the 5.28 duplicate audit kept it)"},
-    {"rule": "raw-clipboard", "path": "voc-datalake/frontend/src/components/PersonaExportMenu/PersonaExportMenu.tsx", "reason": "same as DocumentExportMenu: the shell flashes"},
-    {"rule": "raw-clipboard", "path": "voc-datalake/frontend/src/components/FeedbackCard/FeedbackCard.tsx", "reason": "best-effort copy with no 'copied' state by design: a refused write is absorbed and the text stays on screen to copy by hand (comment in place)"},
-    {"rule": "raw-clipboard", "path": "voc-datalake/frontend/src/pages/FeedbackDetail/CopyReviewLink.tsx", "reason": "uses useCopiedFlag and flips the label only when the write resolves (a refused clipboard leaves it unchanged); useCopyToClipboard marks before the write settles"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/engineering/runtime/harness/main.py", "scope": "main", "reason": "the engineering harness runs once per process inside an agent's MicroVM, not in a Lambda: one client per run is the module-level client, and shared.aws is not shipped in the images (stdlib + boto3 only, test_engineering_images.py)"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/engineering/runtime/harness/main.py", "scope": "bedrock_client", "reason": "the engineering harness's one Bedrock client, built once per process inside an agent's MicroVM (not a Lambda; shared.aws is not shipped in the images), with its request hook for the model wait (7.58.01)"},
-    {"rule": "raw-bedrock-call", "path": "voc-datalake/lambda/engineering/runtime/harness/converse_loop.py", "scope": "ConverseAdapter._converse", "reason": "a multi-turn tool-use loop inside an agent's MicroVM: shared.converse is single-turn and Lambda-side (not shipped in the images, stdlib + boto3 only); the model is the agent's skill's, granted by its role, and botocore retries"},
-    {"rule": "raw-bedrock-call", "path": "voc-datalake/lambda/shared/product_extract_model.py", "scope": "_start", "reason": "the product extract's one ConverseStream (7.104.00): shared.converse does not stream, and a max-effort answer can outlive one 840 s read; the request is shaped by build_blocks_request (scoped id, no temperature), the model is the product_extract surface's (model_config), throttles go through bedrock_call_with_retry and capacity through run_with_fallback, and the stream's usage is logged with log_stream_usage"},
-    {"rule": "raw-bedrock-call", "path": "voc-datalake/lambda/engineering/coach/model.py", "scope": "BedrockCoachModel.__call__", "reason": "shared.converse.converse takes no client, and the coach's call needs the bounded one (bounded_client); it goes through bedrock_call_with_retry with one attempt (a second could not fit the 5-minute limit), the deployment's inference scope (scope_bedrock_client), one allowlisted model and no continuation, as converse's STRICT-JSON doctrine asks"},
-    {"rule": "stream-raw-bedrock-command", "path": "voc-datalake/lambda/stream/src/voice/bedrock-stream.ts", "reason": "the voice relay's one InvokeModelWithBidirectionalStream (7.69.00): Nova Sonic's audio stream, which the Converse client of lambda/stream/src/bedrock does not speak; a separate bundle (voice/relay.js, the AgentCore Runtime), with its own client and request shape"},
-    {"rule": "boto3-in-function", "path": "voc-datalake/lambda/custom_resources/retention_defaults_born.py", "scope": "handler", "reason": "a CloudFormation custom resource, as source_policy_default.py: runs once at the stack's creation, never on a request path"},
-    {"rule": "utc-now-iso", "path": "voc-datalake/lambda/custom_resources/retention_defaults_born.py", "scope": "put_empty", "reason": "an inline custom resource (Code.fromInline: one file, no shared/ to import now_iso from), as source_policy_default.py; the row's updated_at is informational"}
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/agents/heartbeat/handler.py",
+      "scope": "walk_reviews",
+      "reason": "early exit: stops reading as soon as `needed` reviews are counted (iter_query's max_items counts items, not in-scope items); count_new_reviews' walk since 7.47.00"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/api/feedback_form_handler.py",
+      "scope": "get_form_submissions",
+      "reason": "stops at `limit` FILTERED rows after the category-access filter, while also feeding the rating stats per page"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/api/mcp_tokens_handler.py",
+      "scope": "token_detail",
+      "reason": "one page plus a client cursor (next_cursor), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/engineering/views.py",
+      "scope": "EngineeringViews.runs",
+      "reason": "one page of a month's runs list plus a client cursor (next, 7.51.00's run workspace), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/engineering_lineage.py",
+      "scope": "EngineeringLineage._page",
+      "reason": "one page of the issue claims' partition or a month's runs list plus the key the retention worker checkpoints across its hand-overs (a time budget, 7.84.00), not a drain; a page answering with its own start key fails the job"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/workspaces.py",
+      "scope": "_rewalk_page",
+      "reason": "one page of a re-walk pass over the WORKSPACES listing plus the key the retention worker checkpoints across its hand-overs (a time budget), not a drain; a page answering with its own start key fails the job"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/participants.py",
+      "scope": "ParticipantEraser._scoped_asks_page",
+      "reason": "checkpointed cursor: one page (ASK_PAGE) of an asks' listing (the deployment's or, since 7.481.00, a workspace's) per step, its last key carried in the retention worker's hand-over (checked_position) and resumed from in its next invocation (7.327.00), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/radar_walk.py",
+      "scope": "owned_review_pages.page",
+      "reason": "checkpointed cursor: one Query page of a workspace's own Radar review partition per call, its LastEvaluatedKey (or the next owned partition) the cursor the retention worker carries across its hand-overs (7.337.00, R2), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/platform_workspaces.py",
+      "scope": "listing_ids_page",
+      "reason": "one page of the WORKSPACES listing plus the key the retention worker checkpoints across its hand-overs (a time budget), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/platform_workspaces.py",
+      "scope": "list_workspaces",
+      "reason": "one page of the WORKSPACES listing plus a client cursor (next_cursor, GET /platform/workspaces), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/workspace_members.py",
+      "scope": "list_members",
+      "reason": "one page of a workspace's MEMBER# rows plus a client cursor (next_cursor, GET /me/workspaces/current/members), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/persona_feedback_preview.py",
+      "scope": "_scan_sample",
+      "reason": "page budget: the fast estimate reads at most `pages` scan pages of the feedback-id index and reports whether it saw them all (a bounded sample, not a drain; the shared helpers page queries by item count only)"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/api/metrics_handler.py",
+      "reason": "metrics walks carry time budgets, projections, partial-window flags and client cursors (the 5.28 duplicate audit kept these loops)"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/api/projects_handler.py",
+      "scope": "_read_prioritization_partition",
+      "reason": "page cap MAX_PRIORITIZATION_PAGES with an explicit refusal past it (the docstring explains why truncating would be worse)"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/api/projects_handler.py",
+      "scope": "_project_documents",
+      "reason": "page cap MAX_PROJECT_DOCUMENT_PAGES with a logged refusal past it"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/api/projects_handler.py",
+      "scope": "_row_holds_a_value_bearing_ballot",
+      "reason": "early exit on the first value-bearing ballot, plus the page cap"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/api/projects_handler.py",
+      "scope": "_project_row_sort_keys",
+      "reason": "early exit at `limit` matching rows, plus the page cap"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/api/projects_handler.py",
+      "scope": "_row_ballot_sort_keys",
+      "reason": "refuses (ConflictError) past MAX_ROW_BALLOTS_PER_DELETE mid-walk, plus the page cap"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/briefing/signals.py",
+      "scope": "_day_items",
+      "reason": "returns (items, more_exist): the 'more' flag needs the cursor; Limit shrinks per page"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/category_reprocess/handler.py",
+      "scope": "_reprocess_pages",
+      "reason": "checkpointed cursor: the worker re-invokes itself before its timeout and resumes from it"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/reprocess_slices.py",
+      "scope": "query_day_page",
+      "reason": "checkpointed cursor: one Query page of a workspace walk's day partition and the {day, start} position the category-reprocess worker checkpoints on its job row and resumes from after re-invoking itself before its timeout (no loop: one page per call), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/item_walk.py",
+      "scope": "_id_read.read",
+      "reason": "checkpointed cursor: one Query page of a workspace erasure's gsi4-by-feedback-id partition and the {id_start} position the retention worker carries in its hand-over and resumes from after re-invoking itself before its timeout (no loop: one page per call), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/handler.py",
+      "scope": "_walk",
+      "reason": "checkpointed cursor across self re-invocations (time budget)"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/project_walk.py",
+      "scope": "query_page",
+      "reason": "checkpointed cursor: the workspace export and the retention worker's workspace phases read one page a step and hand over between steps before their timeout, resuming from the page's key in the next invocation (a page that answers with its own start key fails the job)"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/workspace_export/pages.py",
+      "scope": "last_key",
+      "reason": "checkpointed cursor: the export job reads one page at a time and hands over between rows before its timeout, resuming from the row's key in its next invocation"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/memory/scanner/handler.py",
+      "scope": "idle_sessions",
+      "reason": "a Scan (not a Query) with a time-budget stop"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/research/research_step_handler.py",
+      "scope": "_project_items",
+      "reason": "page cap MAX_PROJECT_ITEM_PAGES with a logged warning past it"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/agents_store.py",
+      "scope": "list_runs",
+      "reason": "one page plus an encoded client cursor"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/engineering/skills/store.py",
+      "scope": "SkillStore.versions",
+      "reason": "one page plus a client cursor (next_after, the last version read), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/engineering/skills/store.py",
+      "scope": "SkillStore.lines",
+      "reason": "one page, newest first, plus a client cursor (next_before, the history's page token), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/channel_index.py",
+      "scope": "walk_channel",
+      "reason": "row cap and time budget, returns a truncated flag; maps a missing index to ChannelIndexUnavailable"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/feedback_sampling.py",
+      "scope": "_read_partition",
+      "reason": "room cap and time budget, returns an overflow flag"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/import_runs.py",
+      "scope": "list_import_runs",
+      "reason": "one page plus an encoded client cursor (GET /scrapers/manual/history)"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/memory_store.py",
+      "scope": "list_company",
+      "reason": "one page plus a client cursor"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/memory_store.py",
+      "scope": "count_status",
+      "reason": "Select COUNT: sums each page's Count, there are no items for iter_query to yield"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/radar_store.py",
+      "scope": "recent_items",
+      "reason": "one budget shared across several partitions with a per-page Limit of what is left"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/urgent_pages.py",
+      "scope": "read_urgent_page",
+      "reason": "a client-cursor page walk that hydrates rows and stops when the page is full"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/engineering/runtime/harness/kiro.py",
+      "scope": "ssm_key.read",
+      "reason": "The agent image's harness (no shared.aws in the image): the Kiro key is read once, just in time, at a session's start and never kept (7.53.00); its specs hand the reader a fake client."
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/api/integrations_handler.py",
+      "scope": "run_source",
+      "reason": "admin 'Run now' only; ~25 integration tests pin a fresh boto3.client('lambda') per call, and caching it would leak one test's stub into the next. Candidate: shared.aws.get_lambda_client with those tests reworked"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/api/projects_handler.py",
+      "scope": "api_run_research",
+      "reason": "one Step Functions start per research request; tests patch projects_handler.boto3.client per call. Candidate for a cached getter with the tests reworked"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/api/projects_handler.py",
+      "scope": "_start_document_generation",
+      "reason": "same as api_run_research: one Step Functions start per document job, factory pinned per call by its tests"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/custom_resources/model_pin.py",
+      "scope": "handler",
+      "reason": "a CloudFormation custom resource: runs once per deploy, never on a request path"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/custom_resources/review_registries_marker.py",
+      "scope": "handler",
+      "reason": "a CloudFormation custom resource, as model_pin.py: runs once per deploy, never on a request path"
+    },
+    {
+      "rule": "utc-now-iso",
+      "path": "voc-datalake/lambda/custom_resources/review_registries_marker.py",
+      "scope": "put_marker",
+      "reason": "an inline custom resource (Code.fromInline: one file, no shared/ to import now_iso from); the marker's completed_at is judged only as a non-empty string (shared/review_registries.py marker_complete)"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/custom_resources/source_policy_default.py",
+      "scope": "handler",
+      "reason": "a CloudFormation custom resource, as review_registries_marker.py: runs once per deploy, never on a request path"
+    },
+    {
+      "rule": "utc-now-iso",
+      "path": "voc-datalake/lambda/custom_resources/source_policy_default.py",
+      "scope": "put_default",
+      "reason": "an inline custom resource (Code.fromInline: one file, no shared/ to import now_iso from), as review_registries_marker.py; the row's updated_at is informational"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/plugins/web_reviews/ingestor/agentcore_browser.py",
+      "scope": "browser_session",
+      "reason": "one client per managed-browser session (minutes long), injectable for tests; the build is noise next to the session"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/engineering/board/api.py",
+      "scope": "_from_environment",
+      "reason": "once per warm container (handler caches the BoardApi in _api): the runtime-launch client needs its own config (a 100 s read timeout, no botocore retry, so a slow launch is never started twice), which the shared get_lambda_client does not take"
+    },
+    {
+      "rule": "lazy-getter-without-warm",
+      "path": "voc-datalake/lambda/jobs/category_reprocess/handler.py",
+      "reason": "a 15-minute self re-invoking batch worker that also builds its DynamoDB resource lazily; the ~0.1 s client build is noise next to its Bedrock calls (5.27 warmed only request-path and per-tick workers)"
+    },
+    {
+      "rule": "lazy-getter-without-warm",
+      "path": "voc-datalake/lambda/research/research_step_handler.py",
+      "reason": "a Step Functions research step spending minutes in Bedrock; init-time warming would save ~0.1 s of a multi-minute task"
+    },
+    {
+      "rule": "raw-bedrock-call",
+      "path": "voc-datalake/lambda/shared/image_model_status.py",
+      "scope": "_invoke_probe",
+      "reason": "the Settings test of the Stability IMAGE model (persona avatars): InvokeModel with the model's own JSON body, which Converse does not serve; ONE paid call whose throttle is the result (no retry, see test_bedrock_retry_policy EXEMPT)"
+    },
+    {
+      "rule": "raw-bedrock-call",
+      "path": "voc-datalake/lambda/api/manual_import_processor.py",
+      "scope": "_parse_job",
+      "reason": "legacy Anthropic Messages body over invoke_model; moving it to Converse changes the request on the wire and the response parsing (as the 5.28 duplicate audit found), which a byte-identical consolidation must not do. Candidate for a behaviour change with its own tests"
+    },
+    {
+      "rule": "stream-raw-bedrock-command",
+      "path": "voc-datalake/lambda/stream/src/assistant/tools/server/persona-consult.ts",
+      "reason": "a one-shot (non-streaming) Converse with a thinking budget on non-adaptive models (the persona answers of consult_personas and the @mention round, moved here from consult-personas.ts in 5.46.00); bedrock/ hosts the streaming client only"
+    },
+    {
+      "rule": "stream-raw-bedrock-command",
+      "path": "voc-datalake/lambda/stream/src/plan-step/deps.ts",
+      "reason": "the plan-step Lambda's one-shot Converse (tools, no thinking); a separate bundle from the streaming assistant"
+    },
+    {
+      "rule": "local-date-formatter",
+      "path": "voc-datalake/frontend/src/components/prototypeLinkLifetime.ts",
+      "reason": "a pure expiry formatter with an injected clock: short date only when not today, and a RangeError fallback for a malformed language tag that dateUtils does not have"
+    },
+    {
+      "rule": "local-date-formatter",
+      "path": "voc-datalake/frontend/src/pages/Home/brief/BriefSettings.tsx",
+      "contains": "toLocaleTimeString(language",
+      "reason": "hour-of-day picker labels (hour numeric, minute 2-digit) in the app language; formatTime's timeStyle 'short' zero-pads the hour in some locales (de '09:00'), a visible change"
+    },
+    {
+      "rule": "raw-clipboard",
+      "path": "voc-datalake/frontend/src/components/DocumentExportMenu/DocumentExportMenu.tsx",
+      "reason": "the export menu shell shows the 'Copied' flash (useCopiedFlag); the raw write has no feedback of its own (the 5.28 duplicate audit kept it)"
+    },
+    {
+      "rule": "raw-clipboard",
+      "path": "voc-datalake/frontend/src/components/PersonaExportMenu/PersonaExportMenu.tsx",
+      "reason": "same as DocumentExportMenu: the shell flashes"
+    },
+    {
+      "rule": "raw-clipboard",
+      "path": "voc-datalake/frontend/src/components/FeedbackCard/FeedbackCard.tsx",
+      "reason": "best-effort copy with no 'copied' state by design: a refused write is absorbed and the text stays on screen to copy by hand (comment in place)"
+    },
+    {
+      "rule": "raw-clipboard",
+      "path": "voc-datalake/frontend/src/pages/FeedbackDetail/CopyReviewLink.tsx",
+      "reason": "uses useCopiedFlag and flips the label only when the write resolves (a refused clipboard leaves it unchanged); useCopyToClipboard marks before the write settles"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/engineering/runtime/harness/main.py",
+      "scope": "main",
+      "reason": "the engineering harness runs once per process inside an agent's MicroVM, not in a Lambda: one client per run is the module-level client, and shared.aws is not shipped in the images (stdlib + boto3 only, test_engineering_images.py)"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/engineering/runtime/harness/main.py",
+      "scope": "bedrock_client",
+      "reason": "the engineering harness's one Bedrock client, built once per process inside an agent's MicroVM (not a Lambda; shared.aws is not shipped in the images), with its request hook for the model wait (7.58.01)"
+    },
+    {
+      "rule": "raw-bedrock-call",
+      "path": "voc-datalake/lambda/engineering/runtime/harness/converse_loop.py",
+      "scope": "ConverseAdapter._converse",
+      "reason": "a multi-turn tool-use loop inside an agent's MicroVM: shared.converse is single-turn and Lambda-side (not shipped in the images, stdlib + boto3 only); the model is the agent's skill's, granted by its role, and botocore retries"
+    },
+    {
+      "rule": "raw-bedrock-call",
+      "path": "voc-datalake/lambda/shared/product_extract_model.py",
+      "scope": "_start",
+      "reason": "the product extract's one ConverseStream (7.104.00): shared.converse does not stream, and a max-effort answer can outlive one 840 s read; the request is shaped by build_blocks_request (scoped id, no temperature), the model is the product_extract surface's (model_config), throttles go through bedrock_call_with_retry and capacity through run_with_fallback, and the stream's usage is logged with log_stream_usage"
+    },
+    {
+      "rule": "raw-bedrock-call",
+      "path": "voc-datalake/lambda/engineering/coach/model.py",
+      "scope": "BedrockCoachModel.__call__",
+      "reason": "shared.converse.converse takes no client, and the coach's call needs the bounded one (bounded_client); it goes through bedrock_call_with_retry with one attempt (a second could not fit the 5-minute limit), the deployment's inference scope (scope_bedrock_client), one allowlisted model and no continuation, as converse's STRICT-JSON doctrine asks"
+    },
+    {
+      "rule": "stream-raw-bedrock-command",
+      "path": "voc-datalake/lambda/stream/src/voice/bedrock-stream.ts",
+      "reason": "the voice relay's one InvokeModelWithBidirectionalStream (7.69.00): Nova Sonic's audio stream, which the Converse client of lambda/stream/src/bedrock does not speak; a separate bundle (voice/relay.js, the AgentCore Runtime), with its own client and request shape"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/custom_resources/retention_defaults_born.py",
+      "scope": "handler",
+      "reason": "a CloudFormation custom resource, as source_policy_default.py: runs once at the stack's creation, never on a request path"
+    },
+    {
+      "rule": "utc-now-iso",
+      "path": "voc-datalake/lambda/custom_resources/retention_defaults_born.py",
+      "scope": "put_empty",
+      "reason": "an inline custom resource (Code.fromInline: one file, no shared/ to import now_iso from), as source_policy_default.py; the row's updated_at is informational"
+    },
+    {
+      "rule": "swallowed-exception",
+      "path": "voc-datalake/lambda/shared/deployment_freeze.py",
+      "scope": "move_state",
+      "reason": "a reader that only says less (route split, 7.566.00): a failed read is None, and its callers (deployment_moved, is_moved_default) fail closed and log; test_deployment_freeze.py pins that it logs and counts nothing itself"
+    }
   ]
 }

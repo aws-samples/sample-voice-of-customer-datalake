@@ -24,6 +24,7 @@ from engineering.learning.scorecard import ScorecardStore, VersionCard
 from engineering.runtime import runs, unit_runner
 from engineering.skills.store import Change, SkillStore, SkillVersion, VersionPage
 from engineering.thread_items import is_thread_item
+from shared import deployment_freeze_routes
 
 # The Understand flow's entry, run by the mapper agent in its session; the agent lands in phase 4
 # (docs/autonomous-engineering.md), its tests drive it until then.
@@ -114,3 +115,8 @@ is_thread_item.__name__
 # The code knowledge base's reader (KB-2): what changed between a KB and a session's checkout, which the
 # `kb_changed_since` tool answers from in KB-3; the reader's tests drive it until then.
 Reader.changed_since
+
+# The route split's placement tables (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every
+# governed route to; slices C to E read them in production and they leave this list then.
+deployment_freeze_routes.MOVED_HONOURING_THE_HEADER
+deployment_freeze_routes.OUTSIDE_THE_ROWS

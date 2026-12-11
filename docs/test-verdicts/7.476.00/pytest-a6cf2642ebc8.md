@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py::test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark
-digest: bed9a6fe81006b5980ad304b24310d6f4a5cba7017e093359b94db8d6d749ec2
+digest: 105ddcf6ab10dd8490aee78257f9b7f11cf62c518b2074230d972065b941b7ad
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 7d183828b86a2a0fa07884386bc1ae0c3f499742
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `'ConditionExpression':
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -961,7 +961,7 @@
+@@ -989,7 +989,7 @@
                          'ExpressionAttributeNames': {'#holder': 'holder'},
                          'ExpressionAttributeValues': {':prefix': holder_prefix}}},
              {'ConditionCheck': {'TableName': workspaces.name, 'Key': dict(MARK_KEY),
@@ -52,11 +52,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py F      [100%]
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py:39: in test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark
 E   AssertionError: assert False is True
-E    +  where False = <function delete_freeze_row at 0xf252ac66fa00>(dynamodb.Table(name='voc-workspaces'), 'migration-m3-')
-E    +    where <function delete_freeze_row at 0xf252ac66fa00> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.delete_freeze_row
+E    +  where False = <function delete_freeze_row at 0xfb6eedc0d430>(dynamodb.Table(name='voc-workspaces'), 'migration-m3-')
+E    +    where <function delete_freeze_row at 0xfb6eedc0d430> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.delete_freeze_row
 E    +    and   'migration-m3-' = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.HOLDER_PREFIX
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py::test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py .      [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py .      [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py .      [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,5 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py .      [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.476.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.476.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.476.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_mark_lift.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.476.00, on voc-lead's 23:10 ask: its record's judged `deployment_freeze.py` (read from voc-mp-work when it was accepted) matched no commit's content, so it is judged again and accepted while voc-mp-work's file is 724b6aa1f's. The Break is the earlier verdict's own, applied in a scratch tree equal to 724b6aa1f with voc-lead's landing fix copied in (the `tree` above is voc-mp-work's staged tree), every file under test checked equal to voc-mp-work's. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

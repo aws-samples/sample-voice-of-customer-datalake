@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
-digest: d8d0d37907d8e3518dd275bbdabe9ff528fcec40bd869f96349f125c2f41cd42
+digest: 80489debdadfd1f11b8373c7af822cc2b9204921db4cb49a510a021d1de38d8c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: 724b6aa1f
+tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ the freeze cache keeps its answer for twice the 30 seconds, so a freeze set insi
 diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lambda/shared/deployment_freeze.py
 --- a/voc-datalake/lambda/shared/deployment_freeze.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze.py
-@@ -177,7 +177,7 @@
+@@ -257,7 +257,7 @@
  
      def state(self) -> FreezeState:
          now = self._clock()
 -        if self._read_at is not None and self._read_at <= now < self._read_at + self._ttl:
 +        if self._read_at is not None and self._read_at <= now < self._read_at + 2 * self._ttl:  # voc-eval break
              return self._value
-         value = _NOT_FROZEN
          if self._read():
+             value = FreezeState(frozen=True, marked=self._marked(), guarded=self._guarded())
 ```
 
 ## Red
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_deployment_freeze.py F              [100%]
-voc-datalake/lambda/shared/test/test_deployment_freeze.py:95: in test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
+voc-datalake/lambda/shared/test/test_deployment_freeze.py:97: in test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
 E   assert False is True
-E    +  where False = FreezeState(frozen=False, marked=None, guarded=None).frozen
-E    +    where FreezeState(frozen=False, marked=None, guarded=None) = state()
-E    +      where state = <shared.deployment_freeze.FreezeCache object at 0xf5b934128f50>.state
+E    +  where False = FreezeState(frozen=False, marked=None, guarded=None, moved=False, failure=None).frozen
+E    +    where FreezeState(frozen=False, marked=None, guarded=None, moved=False, failure=None) = state()
+E    +      where state = <shared.deployment_freeze.FreezeCache object at 0xe85e7b35d810>.state
 FAILED voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
-========================= 1 failed, 1 warning in 0.39s =========================
+========================= 1 failed, 1 warning in 0.37s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `deployment_freeze.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.551.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.551.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports, which moved its digest. The Break is the earlier verdict's own changed lines, refitted to the file as it is now (only their context moved). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

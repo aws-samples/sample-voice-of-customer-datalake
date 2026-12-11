@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
-digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
+digest: 73c9d9ecb16e33ee454adaa38fb04308d414092dd74bbf17f145dda1ccd29303
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
 checks:
   tests_item: true
   real_path: true
@@ -40,44 +40,54 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The unmark moves default's META to migrating from any of active or migrating, not only from active. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -266,2 +266,3 @@
--        items = unmark_items(default, mark_holder, workspaces_table=workspaces_table,
--                             aggregates_table=aggregates_table, freeze_holder=freeze_holder, holder=holder, now=now())
-+        items = unmark_items(default, mark_holder, workspaces_table=workspaces_table,
-+                             aggregates_table=aggregates_table, freeze_holder=freeze_holder, holder=holder, now=now())
+@@ -265,6 +265,7 @@
+     def unmark(default: str, mark_holder: str, freeze_holder: str, holder: str) -> str | None:
+         items = unmark_items(default, mark_holder, workspaces_table=workspaces_table,
+                              aggregates_table=aggregates_table, freeze_holder=freeze_holder, holder=holder, now=now())
 +        items[3]['Update']['ConditionExpression'] = '#status IN (:active, :migrating)'
+         return mark_writer.send(transact, items, holder, UNMARK_REASONS, UNMARK_CANCELLED)
+     return unmark
+ 
 ```
 
 ## Red
 
 ```
-____________ test_the_unmark_is_refused_when_default_is_not_active _____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:288: in test_the_unmark_is_refused_when_default_is_not_active
-    assert _unmark(script, control) == 'default_not_active'
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:288: in test_the_unmark_is_refused_when_default_is_not_active
 E   AssertionError: assert None == 'default_not_active'
-E    +  where None = _unmark(<module 'migrate_rollback' from '<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py'>, (dynamodb.Table(name='voc-workspaces'), dynamodb.Table(name='voc-aggregates'), <bound method ClientCreator._create_api_method.<locals>._api_call of <botocore.client.DynamoDB object at 0xe04cf02a57f0>>))
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
-============================== 1 failed in 0.70s ===============================
+E    +  where None = _unmark(<module 'migrate_rollback' from '<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py'>, (dynamodb.Table(name='voc-workspaces'), dynamodb.Table(name='voc-aggregates'), <bound method ClientCreator._create_api_method.<locals>._api_call of <botocore.client.DynamoDB object at 0xec5f30625160>>))
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_the_unmark_is_refused_when_default_is_not_active
-============================== 1 passed in 0.67s ===============================
-```
-
-```
-============================== 1 passed in 0.85s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.91s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_rollback.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

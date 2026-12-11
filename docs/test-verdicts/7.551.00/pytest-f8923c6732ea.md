@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_write_in_the_marked_workspace_is_refused_and_its_route_never_runs[as-sent-POST]
-digest: 601769f049ca41a3d1ad87a874512d324fa0013dc8a98c7a2809def1deee3d04
+digest: a6980b384bf0d265022b77937993e316160df48ffc4b0405fc68a826d67918ed
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: 724b6aa1f
+tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ under the freeze only the guard's workspace is refused, so a write in the worksp
 diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lambda/shared/deployment_freeze.py
 --- a/voc-datalake/lambda/shared/deployment_freeze.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze.py
-@@ -137,7 +137,7 @@
+@@ -211,7 +211,7 @@
      def refuses(self, workspace: str | None) -> bool:
          """Whether a write in ``workspace`` (its id; None for the deployment's scope) is refused by this answer: under
          the freeze, the deployment's and default's (the mark's or the guard's workspace)."""
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_api_freeze.py F                     [100%]
-voc-datalake/lambda/shared/test/test_api_freeze.py:114: in test_a_write_in_the_marked_workspace_is_refused_and_its_route_never_runs
+_ test_a_write_in_the_marked_workspace_is_refused_and_its_route_never_runs[as-sent-POST] _
+<scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py:115: in test_a_write_in_the_marked_workspace_is_refused_and_its_route_never_runs
+    assert (result['statusCode'], json.loads(result['body'])) == (503, MOVING)
 E   AssertionError: assert (200, {'ok': 'i1'}) == (503, {'succe...y_after': 60})
 E     
 E     At index 0 diff: 200 != 503
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_write_in_the_marked_workspace_is_refused_and_its_route_never_runs[as-sent-POST]
-========================= 1 failed, 1 warning in 0.44s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_write_in_the_marked_workspace_is_refused_and_its_route_never_runs[as-sent-POST]
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `deployment_freeze.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_api_freeze.py .                     [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_api_freeze.py .                     [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_api_freeze.py::test_a_write_in_the_marked_workspace_is_refused_and_its_route_never_runs[as-sent-POST]
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_api_freeze.py .                     [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+============================== 1 passed in 0.44s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.45s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,5 @@ voc-datalake/lambda/shared/test/test_api_freeze.py .                     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.551.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 2ed38228 at 724b6aa1f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 51 (at 724b6aa1f) as 7.551.00, taken for voc-eval/248 (voc-eval's 21:53 note, which left 7.566.00's moved entries to voc-eval2): a later carry edited this test's file or its chain, which moved its digest.

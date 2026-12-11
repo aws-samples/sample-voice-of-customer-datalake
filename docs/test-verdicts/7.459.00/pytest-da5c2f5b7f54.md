@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_whose_fault_is_no_aws_error_still_never_masks_the_works_own
-digest: 778755cb5ce7e4845132464935a943b77039a177baba60762c1b937589715f22
+digest: 203fc0fd1389adfd66f47efe7096866781324dc5ba86355ee609ad67cabbc876
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
 checks:
   tests_item: true
   real_path: true
@@ -33,45 +33,57 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 A lift whose fault is no AWS error is reported as done. (Refitted at train 47's (A), 688a5a0a4: _lift now answers (lifted, kept); its non-AWS fault branch answers True (lifted) instead of False, as before.)
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -376,2 +376,2 @@
--        print(f'the freeze row could not be lifted ({type(error).__name__}): lift it with unfreeze', file=sys.stderr)
+@@ -383,7 +383,7 @@
+         return False, None
+     except Exception as error:  # noqa: BLE001 -- in lifted's finally: any fault here would replace the work's own
+         print(f'the freeze row could not be lifted ({type(error).__name__}): lift it with unfreeze', file=sys.stderr)
 -        return False, None
-+        print(f'the freeze row could not be lifted ({type(error).__name__}): lift it with unfreeze', file=sys.stderr)
 +        return True, None
+ 
+ 
+ @dataclass(frozen=True)
 ```
 
 ## Red
 
 ```
-___ test_a_lift_whose_fault_is_no_aws_error_still_never_masks_the_works_own ____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:393: in test_a_lift_whose_fault_is_no_aws_error_still_never_masks_the_works_own
-    assert (report.get('outcome'), report.get('freeze_lifted')) == ('delta_unchanged', False)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py F            [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:393: in test_a_lift_whose_fault_is_no_aws_error_still_never_masks_the_works_own
 E   AssertionError: assert ('delta_unchanged', True) == ('delta_unchanged', False)
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_whose_fault_is_no_aws_error_still_never_masks_the_works_own
-============================== 1 failed in 0.67s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_whose_fault_is_no_aws_error_still_never_masks_the_works_own
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_whose_fault_is_no_aws_error_still_never_masks_the_works_own
-============================== 1 passed in 0.45s ===============================
-```
-
-```
-============================== 1 passed in 0.46s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -83,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::te
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on M3-3 part 1 rebased onto origin (833b482ac plus its staged files, tree 67ef1d8f): re-recorded on the new base: its earlier record's sha is no longer an ancestor. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.459.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_run.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

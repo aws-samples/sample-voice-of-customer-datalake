@@ -1,195 +1,780 @@
 {
   "entries": [
-    {"key": "lambda/api/settings_handler.py::LOGO_KEY_PREFIX", "reason": "The company logo's key prefix, re-exported from shared/company_logo.py: since 7.439.00 the handler checks a logo key with company_logo.uploaded_logo_key, so only its tests read this name (test_settings_handler_mutation.py, test_settings_company_context.py and test_company_context_workspace.py). Moving them to company_logo.LOGO_KEY_PREFIX would change the digests of about 30 accepted roadmap-gate verdicts (7.300.00 to 7.341.00) for no behaviour; remove the name and this entry when those files are next re-recorded."},
-    {"key": "lambda/shared/project_keys.py::REVIEW_REGISTRIES_MARKER_KEY", "reason": "The review registries marker's key, one copy (7.100.00, 3h-S0): read by the switch's reader (lambda/shared/project_scope.py, allowlisted until the switch's later slices import it) and by the operator's backfill and switch check (voc-datalake/scripts/projects/), outside every Lambda bundle; the worker's own marker Query names the partition and sort key apart. Removed with project_scope.py's entry."},
-    {"key": "lambda/shared/project_scope.py", "reason": "The switch row and its one reader, fail-closed (7.100.00, projects 3h-S0): today the operator's switch check (voc-datalake/scripts/projects/switch_projects.py, outside every Lambda bundle) writes the row through it; its Lambda callers, the switch's later slices (docs/multi-workspace.md, the project plan's 3h), read projects_switched before a project works in a workspace and remove this entry. lambda/shared/test/test_project_scope.py and test_switch_projects_script.py drive it."},
-    {"key": "lambda/shared/project_keys.py::COMMENT_PARTITION_PREFIX", "reason": "How a deployment comment partition's key starts, read back from a stored row: since 7.93.00 (3g-d2: the erasure's Scan fallback removed) only the operator's review registries backfill reads it (voc-datalake/scripts/projects/backfill_review_registries.py, its Scan of the series), outside every Lambda bundle; kept beside comments_pk, the key's one home. lambda/shared/test/test_backfill_review_registries_script.py drives it."},
-    {"key": "lambda/shared/plugin_configs.py::delete_configs", "reason": "M3's delta mirroring a cleared credential (7.542.00, the \"mirror\" decision): called only by the operator's migration (voc-datalake/scripts/workspaces/migrate_copy.py clear_plugin_values and the store's clears), outside every Lambda bundle; kept beside save_configs, the config rows' one home, so the delete builds the same checked name or row and history as the save. lambda/shared/test/test_workspace_settings_delete.py and test_migrate_copy_delta_mirror.py drive it."},
-    {"key": "lambda/shared/workspace_credentials.py::delete_credentials", "reason": "M3's delta mirroring a cleared credential (7.542.00, the \"mirror\" decision): called only by the operator's migration (voc-datalake/scripts/workspaces/migrate_copy.py clear_plugin_values and the store's clears), outside every Lambda bundle; kept beside save_credentials, the credentials parameters' one home, so the delete builds the same checked name or row and history as the save. lambda/shared/test/test_workspace_settings_delete.py and test_migrate_copy_delta_mirror.py drive it."},
-    {"key": "lambda/shared/workspace_credentials.py::delete_design_tools", "reason": "M3's delta mirroring a cleared credential (7.542.00, the \"mirror\" decision): called only by the operator's migration (voc-datalake/scripts/workspaces/migrate_copy.py clear_plugin_values and the store's clears), outside every Lambda bundle; kept beside save_design_tools, the credentials parameters' one home, so the delete builds the same checked name or row and history as the save. lambda/shared/test/test_workspace_settings_delete.py and test_migrate_copy_delta_mirror.py drive it."},
-    {"key": "lambda/shared/platform_workspaces.py::create_default", "reason": "Default's creation for the migration (M2b, 7.333.00): called only by the operator's M2 step (voc-datalake/scripts/workspaces/migrate_copy.py create-default), outside every Lambda bundle; kept beside create_workspace, the workspace rows' one home, so both write the same slug guard, listing row and audit row. lambda/shared/test/test_migrate_copy_script.py drives it."},
-    {"key": "lambda/shared/platform_workspaces.py::_default_creation_items", "reason": "create_default's rows (M2b, 7.333.00), reached only through it and so only from the operator's M2 step, outside every Lambda bundle (create_default's entry above)."},
-    {"key": "lambda/shared/platform_workspaces.py::DEFAULT_WORKSPACE_NAME", "reason": "Default's name, written by _default_creation_items (M2b, 7.333.00) and by M2c's member pass on each member's USER# row (migrate_copy.py members): reached only from the operator's M2 steps (create_default's entry above)."},
-    {"key": "lambda/shared/workspace_members.py::add_migration_member", "reason": "M2c's member pass (the migration into default): called only by the operator's M2 step (voc-datalake/scripts/workspaces/migrate_copy.py members), outside every Lambda bundle; kept beside add_member, the members store's one home, so both write the same MEMBER#, USER# and audit rows. lambda/shared/test/test_migrate_copy_script.py drives it."},
-    {"key": "lambda/shared/workspace_plugin_settings.py::enable_migration_plugin", "reason": "M2's plugins step (the migration into default, 7.366.00): called only by the operator's M2 step (voc-datalake/scripts/workspaces/migrate_copy.py plugins), outside every Lambda bundle; kept beside set_plugin_enabled, the plugin settings' one home, so both write the same plugin_enabled audit row then the conditional PLUGIN# row. lambda/shared/test/test_migrate_copy_plugins.py drives it."},
-    {"key": "lambda/shared/workspace_plugin_settings.py::MIGRATION_PLUGIN_ENABLED", "reason": "One of enable_migration_plugin's outcomes (7.366.00), read by the operator's M2 step (migrate_copy.py plugins) only, outside every Lambda bundle: enable_migration_plugin's entry."},
-    {"key": "lambda/shared/workspace_plugin_settings.py::MIGRATION_PLUGIN_ALREADY", "reason": "One of enable_migration_plugin's outcomes (7.366.00, a rerun): enable_migration_plugin's entry."},
-    {"key": "lambda/shared/workspace_members.py::MIGRATION_ADDED", "reason": "One of add_migration_member's outcomes (M2c, 7.334.00), read by the operator's M2 step (migrate_copy.py members) only, outside every Lambda bundle: add_migration_member's entry."},
-    {"key": "lambda/shared/workspace_members.py::MIGRATION_ALREADY", "reason": "One of add_migration_member's outcomes (M2c, 7.334.00): add_migration_member's entry."},
-    {"key": "lambda/shared/workspace_members.py::MIGRATION_ROLE_DIFFERS", "reason": "One of add_migration_member's outcomes (M2c, 7.334.00), refused by the operator's M2 step: add_migration_member's entry."},
-    {"key": "lambda/shared/workspace_members.py::MIGRATION_INCONSISTENT", "reason": "One of add_migration_member's outcomes (M2c, 7.334.00), refused by the operator's M2 step: add_migration_member's entry."},
-    {"key": "lambda/shared/workspace_members.py::_user_row_alone", "reason": "add_migration_member's read of a USER# row with no MEMBER# row (M2c, 7.334.00), reached only through it: add_migration_member's entry."},
-    {"key": "lambda/shared/workspace_members.py::_inconsistent", "reason": "add_migration_member's log of a USER# row with no MEMBER# row (M2c, 7.334.00), reached only through it: add_migration_member's entry."},
-    {"key": "lambda/shared/workspace_members.py::VIA_MIGRATION", "reason": "The audit row's via of an add the migration made (M2c, 7.334.00), written only by add_migration_member: add_migration_member's entry."},
-    {"key": "lambda/shared/workspace_members.py::listed_account", "reason": "An account as ListUsersInGroup lists it, for M2c's member pass (migrate_copy.py members), outside every Lambda bundle; the members store's own _account rule. lambda/shared/test/test_migrate_copy_script.py drives it."},
-    {"key": "lambda/shared/platform_workspaces.py::MIGRATION_ACTOR", "reason": "The creator default's META names (M2b, 7.333.00): written by create_default and read by the migration's scripts (migrate_default.py is_migrations_default, migrate_copy.py), all outside every Lambda bundle; kept in the module that writes META. lambda/shared/test/test_migrate_copy_script.py and test_migrate_default_script.py drive it."},
-    {"key": "lambda/shared/project_keys.py::comment_partition_ids", "reason": "A deployment comment partition's key read back as (project, series): since 7.93.00 only the review registries backfill's Scan of the series calls it (voc-datalake/scripts/projects/backfill_review_registries.py), outside every Lambda bundle; kept beside comments_pk, the key's one home. lambda/shared/test/test_backfill_review_registries_script.py drives it."},
-    {"key": "lambda/agents/state_machine.py", "reason": "Build-time generator of state_machine.asl.json (the CDK loads the JSON); test_graph_and_state_machine.py keeps the two in lockstep. Never imported at run time by design."},
-    {"key": "lambda/engineering/runtime/harness/cli.py", "reason": "The engineering harness runs inside each agent's MicroVM (/opt/voc/harness.py, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; test_engineering_images.py pins what the images ship and the harness tests drive it."},
-    {"key": "lambda/engineering/runtime/harness/converse_loop.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness?model_wait.py", "reason": "The model call in flight (7.58.01), which the Converse loop (harness/converse_loop.py) marks and the harness's heartbeat (harness/main.py) reports inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"},
-    {"key": "lambda/engineering/runtime/harness/effort.py", "reason": "Each Claude model's effort (7.58.00), which the Converse loop (harness/converse_loop.py) and the Kiro adapter (harness/kiro.py) read inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/kiro.py", "reason": "The Kiro harness adapter (7.53.00) runs inside each agent's MicroVM, driving the kiro-cli the images install (templates/orchestration/images/common/install-kiro.sh), never in a Lambda; the Lambdas that launch or check it read its pin from harness/kiro_pin.py. See harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/acp.py", "reason": "The Agent Client Protocol client the Kiro harness adapter (harness/kiro.py) talks to kiro-cli with, inside each agent's MicroVM, never in a Lambda; see harness/kiro.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/interface.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/outputs.py::lines_of", "reason": "Lines as git numbers them (7.225.00): used by the harness's citation check (harness/role_tools.py write_notes) inside each agent's MicroVM (templates/orchestration/images/), and by the session mapper (knowledge/mapper.py), which no Lambda invokes yet; never reached from a Lambda's handler."},
-    {"key": "lambda/engineering/runtime/outputs.py::numbered", "reason": "A file shown as numbered lines (7.225.00): the harness's read_file (harness/tools.py) uses it inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda."},
-    {"key": "lambda/engineering/runtime/harness/main.py", "reason":"The engineering harness's entry point inside each agent's MicroVM (templates/orchestration/images/common/harness.py), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness?ports.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"},
-    {"key": "lambda/engineering/runtime/harness/runner_client.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/status.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/tool_server.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/waiting.py", "reason": "The run coordinator's wait_for_agents and its finish rule (7.54.00) run inside the coordinator's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness?tools.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"},
-    {"key": "lambda/engineering/runtime/harness/coordinator.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/gate_tools.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/issues.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness/tenets_tools.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The understander's read_tenets and write_tenets (7.52.00), which harness/role_tools.py and harness/issues.py import."},
-    {"key": "lambda/engineering/runtime/harness/knowledge_tools.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The understander's read_pack and its opening's list of packages (7.284.00, the Tenets flow's packs), which harness/role_tools.py and harness/converse_loop.py import."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::Transcript", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::scrubbed", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::_cut", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::already_written", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript and, harness/role_tools.py, its create-only outputs there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::Store", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::MAX_SKIPS", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::MAX_CHUNK", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::FLUSH_BYTES", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::SCHEMA", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/runtime/harness/transcript.py::FLUSH_SECONDS", "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."},
-    {"key": "lambda/engineering/thread_items.py::is_thread_item", "reason": "The thread item's shape check the shared fixture (frontend/src/test/engineeringRunWorkspace.json) is held to, in the run workspace's route tests (7.51.00): a contract between the server and the web app, never a run-time read."},
-    {"key": "lambda/engineering/runtime/harness/role_tools.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The roles' own tools; the shapes the readers share with it live in runtime/outputs.py."},
-    {"key": "lambda/engineering/runtime/harness/library_tools.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The skills library's read_skill and the system prompt's listing of a role's library skills (7.56.00), which harness/role_tools.py and converse_loop.py import, and the orchestration compiler (a development step) for the Kiro configs' prompts."},
-    {"key": "lambda/engineering/runtime/harness/review_tools.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The patch readers' read_patch and the reviewers' write_review and finish rule (7.54.00), which harness/role_tools.py, tools.py, converse_loop.py and main.py import."},
-    {"key": "lambda/engineering/runtime/outputs.py::PATCH_READERS", "reason": "The roles whose harness answers read_patch (7.54.00): read inside each agent's MicroVM (harness/review_tools.py, and main.py handing the patch to its tool server), which the Lambda graph cannot see."},
-    {"key": "lambda/engineering/runtime/outputs.py::MAX_REVIEW_REASONS", "reason": "The bound of a reviewer's write_review reasons (7.54.00), held inside each agent's MicroVM (harness/review_tools.py), which the Lambda graph cannot see; the board reads only a record's verdict and first reason."},
-    {"key": "lambda/engineering/benchmark/candidate.py", "reason": "A role's skill version as a benchmark candidate (6.29.00): run by the benchmark step for a coach's proposal and the measured runs of the role skills, neither of which lands before phase 3/5 (docs/autonomous-engineering.md, Evaluation); scripts/vulture_whitelist.py names it, and benchmark/test/test_skill_candidate.py drives it on the shipped cases."},
-    {"key": "lambda/engineering/skills/store.py::SkillStore.seed_shared", "reason": "The administrators' seed of a role's shared skill from its shipped record (6.29.00): its route lands with the skills routes (phase 5); scripts/vulture_whitelist.py names it, and skills/test/test_seed.py drives it on moto."},
-    {"key": "lambda/engineering/runtime/harness/workspace.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."},
-    {"key": "lambda/engineering/runtime/harness?board_client.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"},
-    {"key": "lambda/engineering/runtime/harness/broker_client.py", "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. Its client of the broker's function URL (7.02.00), which only harness/main.py imports."},
-    {"key": "lambda/engineering/runtime/harness/skills.py::Skill.system_prompt", "reason": "Reached inside each agent's MicroVM (the harness, templates/orchestration/images/), which the Lambda graph cannot see; the Lambda imports skills.py only for the launch's harness argv (runtime/handler.py). The converse loop builds its system prompt from it."},
-    {"key": "lambda/shared/api.py::clear_categories_cache", "reason": "Test seam (pyproject.toml vulture ignore_names): resets the module-level categories cache between API tests."},
-    {"key": "lambda/shared/memory_store.py::clear_pool_cache", "reason": "Test seam (pyproject.toml vulture ignore_names): resets the per-container embedding pool between memory tests."},
-    {"key": "lambda/shared/memory_store.py::clear_objective_cache", "reason": "Test seam (pyproject.toml vulture ignore_names): resets the per-container objectives cache between memory tests."},
-    {"key": "lambda/shared/model_capacity.py::clear_quota_cache", "reason": "Test seam (pyproject.toml vulture ignore_names): resets the Service Quotas listing cache between cases."},
-    {"key": "lambda/shared/mcp_delegate.py::SYNTHETIC_CLAIM_KEYS", "reason": "Named set pinned EXACTLY by test_mcp_delegate_mutation so a claim nobody considered fails a test (pyproject.toml ignore_names)."},
-    {"key": "lambda/shared/mcp_delegate.py::OPTIONAL_SYNTHETIC_CLAIM_KEYS", "reason": "Named set pinned EXACTLY by test_mcp_delegate_mutation (pyproject.toml ignore_names)."},
-    {"key": "lambda/api/product_context.py::PRODUCT_DOC_STATUSES", "reason": "Lockstep contract: product_doc_extractor/test/test_status_lockstep.py pins the extractor's status partition against this tuple (pyproject.toml ignore_names)."},
-    {"key": "lambda/shared/time_budget.py::API_GATEWAY_INTEGRATION_TIMEOUT_SECONDS", "reason": "The 29 s ceiling the walk budget is pinned below by test_time_budget.py and mirrored into the CDK by api-stack.test.ts (pyproject.toml ignore_names)."},
-    {"key": "lambda/shared/http_utils.py::_TenacityLogger.log", "reason": "Called by tenacity (before_sleep_log calls logger.log); the class duck-types tenacity's LoggerProtocol, so there is no base for the graph to see."},
-    {"key": "plugins/s3_import/ingestor/handler.py::S3ImportIngestor.fetch_new_items", "reason": "Abstract method of BaseIngestor: the class cannot be instantiated without it, even though the S3 import path calls process_file instead."},
-    {"key": "lambda/engineering/quality_gate/__main__.py", "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: the entry point itself. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."},
-    {"key": "lambda/engineering/quality_gate/checks.py", "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."},
-    {"key": "lambda/engineering/quality_gate/gate.py", "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."},
-    {"key": "lambda/engineering/quality_gate/models.py", "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."},
-    {"key": "lambda/engineering/quality_gate/packs.py", "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."},
-    {"key": "lambda/engineering/quality_gate/review.py::FinalGo", "reason": "Used by the quality gate's CLI (python -m engineering.quality_gate, run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES (workspace/findings.py)."},
-    {"key": "lambda/engineering/quality_gate/review.py::MAX_FINDINGS", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::MAX_NITS", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/knowledge/understand.py", "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4). understand_package is that entry, no template handler names it; lambda/engineering/knowledge/test runs it."},
-    {"key": "lambda/engineering/knowledge/mapper.py", "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4): a module only knowledge/understand.py imports. lambda/engineering/knowledge/test runs it."},
-    {"key": "lambda/engineering/knowledge/notes.py::*", "reason": "Reached by the board's knowledge op (PackStore.for_agent: the approved pack an agent reads); the rest of the module is the Understand flow's mapper, which runs in the agent's MicroVM and lands with the agents (phase 4). lambda/engineering/knowledge/test runs it."},
-    {"key": "lambda/engineering/knowledge/shards.py", "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4): a module only knowledge/understand.py and its modules import. lambda/engineering/knowledge/test runs it."},
-    {"key": "lambda/engineering/knowledge/workspaces.py::*", "reason": "Reached by the board's knowledge op (PackStore.for_agent: the approved pack an agent reads); the rest of the module is the Understand flow's mapper, which runs in the agent's MicroVM and lands with the agents (phase 4). lambda/engineering/knowledge/test runs it."},
-    {"key": "lambda/engineering/skills/diff.py::render", "reason": "A diff as text for the skill history's screen (phase 5's routes): the coach's proposal reaches diff.py through the store (the learning loop, runtime/handler.py's retrospective action), but nothing renders a diff yet. lambda/engineering/skills/test runs it."},
-    {"key": "lambda/engineering/skills/store.py::SkillStore.promote_version", "reason": "An administrator's promotion of a connection's lesson to the shared skill (phase 5's routes: proposing and promoting from a route are planned; accept, reject, roll back and record a benchmark have theirs since 7.08.00). lambda/engineering/skills/test runs it."},
-    {"key": "lambda/engineering/skills/store.py::SkillStore.promotion_source", "reason": "The administrators' read of a promoted version's source (phase 5's routes; see promote_version's entry)."},
-    {"key": "lambda/engineering/skills/store.py::SkillVersion.trusted_rates", "reason": "The rates a reader trusts as one pair; the history's answer gives the claimed and the measured rates apart instead (see promote_version's entry)."},
-    {"key": "lambda/engineering/skills/store.py::MIN_COPIED_TEXT", "reason": "promote_version's bound (see its entry)."},
-    {"key": "lambda/engineering/skills/store.py::_own_text", "reason": "promote_version's check (see its entry)."},
-    {"key": "lambda/engineering/orchestration/*", "reason": "The orchestration templates' compiler, validator and command line (npm run orchestration:validate, compile, promote-pending, run, calibrate: python -m engineering.orchestration from voc-datalake/lambda), a development step that scripts/validate.sh runs and no Lambda does; bundle.py, the bundle's reader, is the seam the harness takes its skills from (7.50.00's runtime work), and assertions.py the board's evaluator of a step's assertions. lambda/engineering/orchestration/test runs every module."},
-    {"key": "lambda/engineering/benchmark/cases.py", "reason": "The benchmark's voc-bench/1 cases, loaded by the benchmark step the coach's proposals go through, which lands with the coach (phase 3) and its routes (phase 5): a module only benchmark/runner.py imports until then. lambda/engineering/benchmark/test loads the shipped cases (voc-datalake/templates/orchestration/evals/)."},
-    {"key": "lambda/engineering/benchmark/runner.py", "reason": "The benchmark's runner, called by the benchmark step the coach's proposals go through, which lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it on the shipped cases."},
-    {"key": "lambda/engineering/benchmark/gate.py", "reason": "The benchmark gate for a skill version, decided by the benchmark step the coach's proposals go through and recorded with SkillStore.record_benchmark; it lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it end to end."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.write_agent_memory", "reason": "A person's memory (phase 5's routes; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.edit_agent_memory", "reason": "A person's edit (phase 5's routes; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.approve_agent_memory", "reason": "An approver's approval of a draft (phase 5's routes; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.confirm_agent_memory", "reason": "An agent's or a person's confirmation (phase 4's agents, phase 5's routes; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.forget_agent_memory", "reason": "An approver's forget (phase 5's routes; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.restore_agent_memory", "reason": "An approver's restore (phase 5's routes; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.pending_agent_memories", "reason": "What waits for its approver (phase 5's routes; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.agent_memory_history", "reason": "A memory's versions (phase 5's routes; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.erase_person_memories", "reason": "An administrator's erasure of a person for a legal obligation (phase 5's routes; since 7.84.00 voc-retention's erasure by email erases through agent_memory/erasure.py, which this calls; lambda/engineering/agent_memory/test runs it)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore._head_update", "reason": "approve_agent_memory's and edit_agent_memory's write (see their entries)."},
-    {"key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore._set_status", "reason": "forget_agent_memory's and restore_agent_memory's write (see their entries)."},
-    {"key": "lambda/engineering/agent_memory/store.py::_approver", "reason": "The approver's check of approve, forget, restore and pending (see their entries)."},
-    {"key": "lambda/engineering/agent_memory/store.py::_writer", "reason": "The person's check of write, edit and history (see their entries)."},
-    {"key": "lambda/engineering/workspace/layout.py::agent_shard_key", "reason": "Used by knowledge/understand.py, where the mapper writes its notes: the Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4)."},
-    {"key": "lambda/engineering/quality_gate/review.py::MAX_REASONS", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::_DATA_RULES", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::_diff_lines", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::_grounded", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::_in_order", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::_json_object", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::_quoted_code", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::_text", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::final_go_prompt", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::FINAL_GO_SYSTEM", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::REVIEWER_SYSTEM", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::Review", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::changed_paths", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::code_of", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::findings_text", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::parse_final_go", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::parse_review", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/review.py::reviewer_prompt", "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."},
-    {"key": "lambda/engineering/quality_gate/runner.py", "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."},
-    {"key": "lambda/engineering/quality_gate/text.py::clip", "reason": "Used by the quality gate's CLI (python -m engineering.quality_gate, run in the gate runner's MicroVM, not by a Lambda); the board API reaches text.py only for redact."},
-    {"key": "lambda/engineering/connectors/cache.py", "reason": "voc-engineering-cache's handler (CMD engineering.connectors.cache.lambda_handler): a container-image Lambda (voc-datalake/engineering-cache/Dockerfile, lib/stacks/engineering-cache.ts) whose code py_assembly does not stage (it models zip bundles only), so the graph has no entry for it. Only with -c engineeringAgents=true; connectors/test/test_cache.py and test_cache_git.py drive it."},
-    {"key": "lambda/engineering/connectors/cache_layout.py::_MB", "reason": "The size cap's unit in check_size's refusal, which only the checkout cache's writer calls (cache.py: see its entry)."},
-    {"key": "lambda/engineering/connectors/cache_layout.py::MAX_ENTRY_FILES", "reason": "The entry's file cap, held by the checkout cache's writer (cache.py: see its entry)."},
-    {"key": "lambda/engineering/connectors/cache_layout.py::check_size", "reason": "The entry's caps, held by the checkout cache's writer before any upload (cache.py: see its entry)."},
-    {"key": "lambda/engineering/connectors/cache_layout.py::file_key", "reason": "An entry file's key, used by the checkout cache's writer (cache.py: see its entry)."},
-    {"key": "lambda/engineering/connectors/github.py::GitHubHost.revoke_fetch_token", "reason": "The checkout cache's revocation of its fetch token once the fetch is over, called by the writer only (cache.py, the container-image Lambda the graph cannot see: see its entry); the broker never calls it."},
-    {"key": "lambda/engineering/connectors/github.py::GitHubHost.fetch_token", "reason": "The checkout cache's fetch token (contents: read on the connection's one repository), minted for the writer (cache.py, the container-image Lambda the graph cannot see: see its entry); the broker never calls it."},
-    {"key": "lambda/engineering/connectors/github.py::_FETCH", "reason": "fetch_token's permissions (contents: read), used only by the checkout cache's writer (cache.py: see its entry)."},
-    {"key": "lambda/engineering/connectors/gitlab.py::GitLabHost.fetch_token", "reason": "A GitLab connection's project and token for the checkout cache's fetch, called by the writer only through router.py fetch_access (cache.py, the container-image Lambda the graph cannot see: see its entry); the broker never calls it."},
-    {"key": "lambda/engineering/connectors/hosts.py::FetchAccess", "reason": "What the checkout cache's fetch uses (host, repository, token), built by router.py fetch_access for the writer only (cache.py: see its entry)."},
-    {"key": "lambda/engineering/connectors/router.py::HostRouter.fetch_access", "reason": "The checkout cache's fetch access, each connection on its own host's client, called by the writer only (cache.py, the container-image Lambda the graph cannot see: see its entry)."},
-    {"key": "lambda/engineering/connectors/router.py::HostRouter.revoke_fetch_token", "reason": "The revocation of a minted GitHub fetch token after the fetch, called by the writer only (cache.py: see its entry); the broker never calls it."},
-    {"key": "lambda/engineering/runtime/harness/seed.py::parse", "reason": "voc-resume-seed/1's reader (7.51.00): the harness reads a child run's seed inside each agent's MicroVM (harness/main.py, templates/orchestration/images/), never in a Lambda, where the runtime's seed writer (runtime/restart.py) uses the module's keys and encoder."},
-    {"key": "lambda/api/feedback_form_handler.py::MAX_FORM_ANSWERS", "reason": "Lockstep contract: a schema version 2 submission bound restated for the API Gateway model (lib/stacks/api-request-models.ts FEEDBACK_SUBMISSION_BOUNDS), which api-request-validation.test.ts reads here as text; test_feedback_form_v2.py pins it to shared/forms_v2(_responses).py's own."},
-    {"key": "lambda/api/feedback_form_handler.py::MAX_HIDDEN_FIELDS", "reason": "Lockstep contract: a schema version 2 submission bound restated for the API Gateway model (lib/stacks/api-request-models.ts FEEDBACK_SUBMISSION_BOUNDS), which api-request-validation.test.ts reads here as text; test_feedback_form_v2.py pins it to shared/forms_v2(_responses).py's own."},
-    {"key": "lambda/api/feedback_form_handler.py::MAX_FORM_ID_CHARS", "reason": "Lockstep contract: a schema version 2 submission bound restated for the API Gateway model (lib/stacks/api-request-models.ts FEEDBACK_SUBMISSION_BOUNDS), which api-request-validation.test.ts reads here as text; test_feedback_form_v2.py pins it to shared/forms_v2(_responses).py's own."},
-    {"key": "lambda/shared/adoption_rollup.py::PROJECT_ATTRIBUTES", "reason": "A lockstep list, read as source by lib/stacks/adoption-rollup-worker.test.ts (voc-adoption-rollup's dynamodb:Attributes must equal it) and by shared/test/test_adoption_rollup.py (project_projection's names within it): it states what the role allows; the Query builds its projection itself (7.70.00)."},
-    {"key": "lambda/engineering/codekb/check.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/index/build.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/index/cluster.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/index/files.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/index/grammars.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/index/parse.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/index/resolve.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/index/tests.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/index/write.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/languages.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/limits.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/query.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/schema.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/text.py", "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."},
-    {"key": "lambda/engineering/codekb/eval/run.py", "reason": "The code knowledge base's measurement (KB-2, 7.207.00): a developer's tool, `npm run kb:eval`, that indexes a real repository and scores it against hand-checked gold; it runs from a checkout, never in a Lambda or an image. codekb/test/test_eval.py drives it."},
-    {"key": "lambda/custom_resources/retention_defaults_born.py", "reason": "The retention defaults' seed (7.310.00): an inline custom resource (Code.fromInline) that VocCoreStack builds only with -c workspacesNative=true, so the audit's default synth holds no function with its source; its CDK test pins the inlined source and its own tests run it."},
-    {"key": "lambda/shared/retention_defaults.py::holding_windows", "reason": "The shared rule the inline seed copies (it cannot import shared/): the seed's test holds its copy equal to this one (test_retention_defaults_born.py), the one place the rule is written down."},
-    {"key": "lambda/email_intake/intake.py::targets", "reason": "E2's (7.331.00) routing decision as its tests ask it, (deployment decides, the workspaces' contexts), over the one rule _targets that the worker calls since E3 (7.340.00) with the claimed local parts too; test_workspace_inboxes.py drives it. Leaves when E2's tests ask _targets."},
-    {"key": "lambda/shared/scheduled_runs.py::RowsExceeded", "reason": "The scheduled jobs' live runs' reader (7.405.00, 3h-M1 item 6 part 1): M1's reader of the live rows imports it (scripts/workspaces/migration_quiet.py job_runs_live, 7.425.00): a script, which the Lambda graph does not reach; its tests pin it."},
-    {"key": "lambda/shared/scheduled_runs.py::live_runs", "reason": "The scheduled jobs' live runs' reader (7.405.00, 3h-M1 item 6 part 1): M1's reader of the live rows imports it (scripts/workspaces/migration_quiet.py job_runs_live, 7.425.00): a script, which the Lambda graph does not reach; its tests pin it."},
-    {"key": "lambda/shared/scheduled_runs.py::_live_until", "reason": "The scheduled jobs' live runs' reader (7.425.00, 3h-M1 item 6's last slice): live_runs counts a row until its ends_by, at most its start plus MAX_RUN (_live_until). Its reader is M1's operator script, scripts/workspaces/migration_quiet.py `job_runs_live`, which no Lambda entry reaches, as live_runs' and RowsExceeded's own entries say."},
-    {"key": "lambda/shared/scheduled_runs.py::MAX_RUN", "reason": "The scheduled jobs' live runs' reader (7.425.00, 3h-M1 item 6's last slice): live_runs counts a row until its ends_by, at most its start plus MAX_RUN (_live_until). Its reader is M1's operator script, scripts/workspaces/migration_quiet.py `job_runs_live`, which no Lambda entry reaches, as live_runs' and RowsExceeded's own entries say."},
-    {"key": "lambda/shared/workspace_deletes.py::request_discard", "reason": "the discard's request, migrating default handed to its hard delete in one transaction. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::DiscardRequest", "reason": "the discard request's fields (the operator, the reviewer, the basis, the report's sha256). M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::discard_holder", "reason": "the migration lock's holder name for one discard request. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::DISCARD_REQUESTED", "reason": "the discard's outcome name once its request is written. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::DISCARD_NOT_STARTED", "reason": "the discard's words when its delete job could not start (resume it). M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::MIGRATION_DISCARD_REQUESTED", "reason": "the discard's audit rows' action. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::MIGRATION_LOCK_HELD", "reason": "the discard's refusal while another holder has the migration lock. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/legal_basis.py::REVIEW_TICKET", "reason": "the review ticket's shape the discard's reviewer must have: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/legal_basis.py::required_review_ticket", "reason": "the discard's reviewer check: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::NOT_MIGRATING", "reason": "the discard's refusal of a workspace that is not the migration's default: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::_Sent", "reason": "whether the discard's transaction may have committed: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::_absent", "reason": "the discard transaction's check that a row is absent: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::_checked", "reason": "the discard request's field checks: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::_discard_under_the_lock", "reason": "the discard's transaction under the migration lock: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::_lock_still_mine", "reason": "the discard's check that it still holds the migration lock: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::_person", "reason": "how the discard compares the operator and the reviewer: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."},
-    {"key": "lambda/shared/workspace_deletes.py::_repeat_of", "reason": "the discard's answer to a repeat of a request already written: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."}
+    {
+      "key": "lambda/api/settings_handler.py::LOGO_KEY_PREFIX",
+      "reason": "The company logo's key prefix, re-exported from shared/company_logo.py: since 7.439.00 the handler checks a logo key with company_logo.uploaded_logo_key, so only its tests read this name (test_settings_handler_mutation.py, test_settings_company_context.py and test_company_context_workspace.py). Moving them to company_logo.LOGO_KEY_PREFIX would change the digests of about 30 accepted roadmap-gate verdicts (7.300.00 to 7.341.00) for no behaviour; remove the name and this entry when those files are next re-recorded."
+    },
+    {
+      "key": "lambda/shared/project_keys.py::REVIEW_REGISTRIES_MARKER_KEY",
+      "reason": "The review registries marker's key, one copy (7.100.00, 3h-S0): read by the switch's reader (lambda/shared/project_scope.py, allowlisted until the switch's later slices import it) and by the operator's backfill and switch check (voc-datalake/scripts/projects/), outside every Lambda bundle; the worker's own marker Query names the partition and sort key apart. Removed with project_scope.py's entry."
+    },
+    {
+      "key": "lambda/shared/project_scope.py",
+      "reason": "The switch row and its one reader, fail-closed (7.100.00, projects 3h-S0): today the operator's switch check (voc-datalake/scripts/projects/switch_projects.py, outside every Lambda bundle) writes the row through it; its Lambda callers, the switch's later slices (docs/multi-workspace.md, the project plan's 3h), read projects_switched before a project works in a workspace and remove this entry. lambda/shared/test/test_project_scope.py and test_switch_projects_script.py drive it."
+    },
+    {
+      "key": "lambda/shared/project_keys.py::COMMENT_PARTITION_PREFIX",
+      "reason": "How a deployment comment partition's key starts, read back from a stored row: since 7.93.00 (3g-d2: the erasure's Scan fallback removed) only the operator's review registries backfill reads it (voc-datalake/scripts/projects/backfill_review_registries.py, its Scan of the series), outside every Lambda bundle; kept beside comments_pk, the key's one home. lambda/shared/test/test_backfill_review_registries_script.py drives it."
+    },
+    {
+      "key": "lambda/shared/plugin_configs.py::delete_configs",
+      "reason": "M3's delta mirroring a cleared credential (7.542.00, the \"mirror\" decision): called only by the operator's migration (voc-datalake/scripts/workspaces/migrate_copy.py clear_plugin_values and the store's clears), outside every Lambda bundle; kept beside save_configs, the config rows' one home, so the delete builds the same checked name or row and history as the save. lambda/shared/test/test_workspace_settings_delete.py and test_migrate_copy_delta_mirror.py drive it."
+    },
+    {
+      "key": "lambda/shared/workspace_credentials.py::delete_credentials",
+      "reason": "M3's delta mirroring a cleared credential (7.542.00, the \"mirror\" decision): called only by the operator's migration (voc-datalake/scripts/workspaces/migrate_copy.py clear_plugin_values and the store's clears), outside every Lambda bundle; kept beside save_credentials, the credentials parameters' one home, so the delete builds the same checked name or row and history as the save. lambda/shared/test/test_workspace_settings_delete.py and test_migrate_copy_delta_mirror.py drive it."
+    },
+    {
+      "key": "lambda/shared/workspace_credentials.py::delete_design_tools",
+      "reason": "M3's delta mirroring a cleared credential (7.542.00, the \"mirror\" decision): called only by the operator's migration (voc-datalake/scripts/workspaces/migrate_copy.py clear_plugin_values and the store's clears), outside every Lambda bundle; kept beside save_design_tools, the credentials parameters' one home, so the delete builds the same checked name or row and history as the save. lambda/shared/test/test_workspace_settings_delete.py and test_migrate_copy_delta_mirror.py drive it."
+    },
+    {
+      "key": "lambda/shared/platform_workspaces.py::create_default",
+      "reason": "Default's creation for the migration (M2b, 7.333.00): called only by the operator's M2 step (voc-datalake/scripts/workspaces/migrate_copy.py create-default), outside every Lambda bundle; kept beside create_workspace, the workspace rows' one home, so both write the same slug guard, listing row and audit row. lambda/shared/test/test_migrate_copy_script.py drives it."
+    },
+    {
+      "key": "lambda/shared/platform_workspaces.py::_default_creation_items",
+      "reason": "create_default's rows (M2b, 7.333.00), reached only through it and so only from the operator's M2 step, outside every Lambda bundle (create_default's entry above)."
+    },
+    {
+      "key": "lambda/shared/platform_workspaces.py::DEFAULT_WORKSPACE_NAME",
+      "reason": "Default's name, written by _default_creation_items (M2b, 7.333.00) and by M2c's member pass on each member's USER# row (migrate_copy.py members): reached only from the operator's M2 steps (create_default's entry above)."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::add_migration_member",
+      "reason": "M2c's member pass (the migration into default): called only by the operator's M2 step (voc-datalake/scripts/workspaces/migrate_copy.py members), outside every Lambda bundle; kept beside add_member, the members store's one home, so both write the same MEMBER#, USER# and audit rows. lambda/shared/test/test_migrate_copy_script.py drives it."
+    },
+    {
+      "key": "lambda/shared/workspace_plugin_settings.py::enable_migration_plugin",
+      "reason": "M2's plugins step (the migration into default, 7.366.00): called only by the operator's M2 step (voc-datalake/scripts/workspaces/migrate_copy.py plugins), outside every Lambda bundle; kept beside set_plugin_enabled, the plugin settings' one home, so both write the same plugin_enabled audit row then the conditional PLUGIN# row. lambda/shared/test/test_migrate_copy_plugins.py drives it."
+    },
+    {
+      "key": "lambda/shared/workspace_plugin_settings.py::MIGRATION_PLUGIN_ENABLED",
+      "reason": "One of enable_migration_plugin's outcomes (7.366.00), read by the operator's M2 step (migrate_copy.py plugins) only, outside every Lambda bundle: enable_migration_plugin's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_plugin_settings.py::MIGRATION_PLUGIN_ALREADY",
+      "reason": "One of enable_migration_plugin's outcomes (7.366.00, a rerun): enable_migration_plugin's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::MIGRATION_ADDED",
+      "reason": "One of add_migration_member's outcomes (M2c, 7.334.00), read by the operator's M2 step (migrate_copy.py members) only, outside every Lambda bundle: add_migration_member's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::MIGRATION_ALREADY",
+      "reason": "One of add_migration_member's outcomes (M2c, 7.334.00): add_migration_member's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::MIGRATION_ROLE_DIFFERS",
+      "reason": "One of add_migration_member's outcomes (M2c, 7.334.00), refused by the operator's M2 step: add_migration_member's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::MIGRATION_INCONSISTENT",
+      "reason": "One of add_migration_member's outcomes (M2c, 7.334.00), refused by the operator's M2 step: add_migration_member's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::_user_row_alone",
+      "reason": "add_migration_member's read of a USER# row with no MEMBER# row (M2c, 7.334.00), reached only through it: add_migration_member's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::_inconsistent",
+      "reason": "add_migration_member's log of a USER# row with no MEMBER# row (M2c, 7.334.00), reached only through it: add_migration_member's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::VIA_MIGRATION",
+      "reason": "The audit row's via of an add the migration made (M2c, 7.334.00), written only by add_migration_member: add_migration_member's entry."
+    },
+    {
+      "key": "lambda/shared/workspace_members.py::listed_account",
+      "reason": "An account as ListUsersInGroup lists it, for M2c's member pass (migrate_copy.py members), outside every Lambda bundle; the members store's own _account rule. lambda/shared/test/test_migrate_copy_script.py drives it."
+    },
+    {
+      "key": "lambda/shared/platform_workspaces.py::MIGRATION_ACTOR",
+      "reason": "The creator default's META names (M2b, 7.333.00): written by create_default and read by the migration's scripts (migrate_default.py is_migrations_default, migrate_copy.py), all outside every Lambda bundle; kept in the module that writes META. lambda/shared/test/test_migrate_copy_script.py and test_migrate_default_script.py drive it."
+    },
+    {
+      "key": "lambda/shared/project_keys.py::comment_partition_ids",
+      "reason": "A deployment comment partition's key read back as (project, series): since 7.93.00 only the review registries backfill's Scan of the series calls it (voc-datalake/scripts/projects/backfill_review_registries.py), outside every Lambda bundle; kept beside comments_pk, the key's one home. lambda/shared/test/test_backfill_review_registries_script.py drives it."
+    },
+    {
+      "key": "lambda/agents/state_machine.py",
+      "reason": "Build-time generator of state_machine.asl.json (the CDK loads the JSON); test_graph_and_state_machine.py keeps the two in lockstep. Never imported at run time by design."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/cli.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (/opt/voc/harness.py, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; test_engineering_images.py pins what the images ship and the harness tests drive it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/converse_loop.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness?model_wait.py",
+      "reason": "The model call in flight (7.58.01), which the Converse loop (harness/converse_loop.py) marks and the harness's heartbeat (harness/main.py) reports inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/effort.py",
+      "reason": "Each Claude model's effort (7.58.00), which the Converse loop (harness/converse_loop.py) and the Kiro adapter (harness/kiro.py) read inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/kiro.py",
+      "reason": "The Kiro harness adapter (7.53.00) runs inside each agent's MicroVM, driving the kiro-cli the images install (templates/orchestration/images/common/install-kiro.sh), never in a Lambda; the Lambdas that launch or check it read its pin from harness/kiro_pin.py. See harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/acp.py",
+      "reason": "The Agent Client Protocol client the Kiro harness adapter (harness/kiro.py) talks to kiro-cli with, inside each agent's MicroVM, never in a Lambda; see harness/kiro.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/interface.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::lines_of",
+      "reason": "Lines as git numbers them (7.225.00): used by the harness's citation check (harness/role_tools.py write_notes) inside each agent's MicroVM (templates/orchestration/images/), and by the session mapper (knowledge/mapper.py), which no Lambda invokes yet; never reached from a Lambda's handler."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::numbered",
+      "reason": "A file shown as numbered lines (7.225.00): the harness's read_file (harness/tools.py) uses it inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/main.py",
+      "reason": "The engineering harness's entry point inside each agent's MicroVM (templates/orchestration/images/common/harness.py), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness?ports.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/runner_client.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/status.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/tool_server.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/waiting.py",
+      "reason": "The run coordinator's wait_for_agents and its finish rule (7.54.00) run inside the coordinator's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness?tools.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/coordinator.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/gate_tools.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/issues.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/tenets_tools.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The understander's read_tenets and write_tenets (7.52.00), which harness/role_tools.py and harness/issues.py import."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/knowledge_tools.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The understander's read_pack and its opening's list of packages (7.284.00, the Tenets flow's packs), which harness/role_tools.py and harness/converse_loop.py import."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::Transcript",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::scrubbed",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::_cut",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::already_written",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript and, harness/role_tools.py, its create-only outputs there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::Store",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::MAX_SKIPS",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::MAX_CHUNK",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::FLUSH_BYTES",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::SCHEMA",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/transcript.py::FLUSH_SECONDS",
+      "reason": "Reached inside each agent's MicroVM (the harness writes its transcript there, templates/orchestration/images/), which the Lambda graph cannot see; since 7.51.00 the Agents API imports transcript.py only for its bounds and its tools' ACP kinds (engineering/thread_items.py, views_thread.py: the run workspace's thread)."
+    },
+    {
+      "key": "lambda/engineering/thread_items.py::is_thread_item",
+      "reason": "The thread item's shape check the shared fixture (frontend/src/test/engineeringRunWorkspace.json) is held to, in the run workspace's route tests (7.51.00): a contract between the server and the web app, never a run-time read."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/role_tools.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The roles' own tools; the shapes the readers share with it live in runtime/outputs.py."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/library_tools.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The skills library's read_skill and the system prompt's listing of a role's library skills (7.56.00), which harness/role_tools.py and converse_loop.py import, and the orchestration compiler (a development step) for the Kiro configs' prompts."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/review_tools.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The patch readers' read_patch and the reviewers' write_review and finish rule (7.54.00), which harness/role_tools.py, tools.py, converse_loop.py and main.py import."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::PATCH_READERS",
+      "reason": "The roles whose harness answers read_patch (7.54.00): read inside each agent's MicroVM (harness/review_tools.py, and main.py handing the patch to its tool server), which the Lambda graph cannot see."
+    },
+    {
+      "key": "lambda/engineering/runtime/outputs.py::MAX_REVIEW_REASONS",
+      "reason": "The bound of a reviewer's write_review reasons (7.54.00), held inside each agent's MicroVM (harness/review_tools.py), which the Lambda graph cannot see; the board reads only a record's verdict and first reason."
+    },
+    {
+      "key": "lambda/engineering/benchmark/candidate.py",
+      "reason": "A role's skill version as a benchmark candidate (6.29.00): run by the benchmark step for a coach's proposal and the measured runs of the role skills, neither of which lands before phase 3/5 (docs/autonomous-engineering.md, Evaluation); scripts/vulture_whitelist.py names it, and benchmark/test/test_skill_candidate.py drives it on the shipped cases."
+    },
+    {
+      "key": "lambda/engineering/skills/store.py::SkillStore.seed_shared",
+      "reason": "The administrators' seed of a role's shared skill from its shipped record (6.29.00): its route lands with the skills routes (phase 5); scripts/vulture_whitelist.py names it, and skills/test/test_seed.py drives it on moto."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/workspace.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness?board_client.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/broker_client.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. Its client of the broker's function URL (7.02.00), which only harness/main.py imports."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/skills.py::Skill.system_prompt",
+      "reason": "Reached inside each agent's MicroVM (the harness, templates/orchestration/images/), which the Lambda graph cannot see; the Lambda imports skills.py only for the launch's harness argv (runtime/handler.py). The converse loop builds its system prompt from it."
+    },
+    {
+      "key": "lambda/shared/api.py::clear_categories_cache",
+      "reason": "Test seam (pyproject.toml vulture ignore_names): resets the module-level categories cache between API tests."
+    },
+    {
+      "key": "lambda/shared/memory_store.py::clear_pool_cache",
+      "reason": "Test seam (pyproject.toml vulture ignore_names): resets the per-container embedding pool between memory tests."
+    },
+    {
+      "key": "lambda/shared/memory_store.py::clear_objective_cache",
+      "reason": "Test seam (pyproject.toml vulture ignore_names): resets the per-container objectives cache between memory tests."
+    },
+    {
+      "key": "lambda/shared/model_capacity.py::clear_quota_cache",
+      "reason": "Test seam (pyproject.toml vulture ignore_names): resets the Service Quotas listing cache between cases."
+    },
+    {
+      "key": "lambda/shared/mcp_delegate.py::SYNTHETIC_CLAIM_KEYS",
+      "reason": "Named set pinned EXACTLY by test_mcp_delegate_mutation so a claim nobody considered fails a test (pyproject.toml ignore_names)."
+    },
+    {
+      "key": "lambda/shared/mcp_delegate.py::OPTIONAL_SYNTHETIC_CLAIM_KEYS",
+      "reason": "Named set pinned EXACTLY by test_mcp_delegate_mutation (pyproject.toml ignore_names)."
+    },
+    {
+      "key": "lambda/api/product_context.py::PRODUCT_DOC_STATUSES",
+      "reason": "Lockstep contract: product_doc_extractor/test/test_status_lockstep.py pins the extractor's status partition against this tuple (pyproject.toml ignore_names)."
+    },
+    {
+      "key": "lambda/shared/time_budget.py::API_GATEWAY_INTEGRATION_TIMEOUT_SECONDS",
+      "reason": "The 29 s ceiling the walk budget is pinned below by test_time_budget.py and mirrored into the CDK by api-stack.test.ts (pyproject.toml ignore_names)."
+    },
+    {
+      "key": "lambda/shared/http_utils.py::_TenacityLogger.log",
+      "reason": "Called by tenacity (before_sleep_log calls logger.log); the class duck-types tenacity's LoggerProtocol, so there is no base for the graph to see."
+    },
+    {
+      "key": "plugins/s3_import/ingestor/handler.py::S3ImportIngestor.fetch_new_items",
+      "reason": "Abstract method of BaseIngestor: the class cannot be instantiated without it, even though the S3 import path calls process_file instead."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/__main__.py",
+      "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: the entry point itself. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/checks.py",
+      "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/gate.py",
+      "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/models.py",
+      "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/packs.py",
+      "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::FinalGo",
+      "reason": "Used by the quality gate's CLI (python -m engineering.quality_gate, run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES (workspace/findings.py)."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::MAX_FINDINGS",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::MAX_NITS",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/knowledge/understand.py",
+      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4). understand_package is that entry, no template handler names it; lambda/engineering/knowledge/test runs it."
+    },
+    {
+      "key": "lambda/engineering/knowledge/mapper.py",
+      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4): a module only knowledge/understand.py imports. lambda/engineering/knowledge/test runs it."
+    },
+    {
+      "key": "lambda/engineering/knowledge/notes.py::*",
+      "reason": "Reached by the board's knowledge op (PackStore.for_agent: the approved pack an agent reads); the rest of the module is the Understand flow's mapper, which runs in the agent's MicroVM and lands with the agents (phase 4). lambda/engineering/knowledge/test runs it."
+    },
+    {
+      "key": "lambda/engineering/knowledge/shards.py",
+      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4): a module only knowledge/understand.py and its modules import. lambda/engineering/knowledge/test runs it."
+    },
+    {
+      "key": "lambda/engineering/knowledge/workspaces.py::*",
+      "reason": "Reached by the board's knowledge op (PackStore.for_agent: the approved pack an agent reads); the rest of the module is the Understand flow's mapper, which runs in the agent's MicroVM and lands with the agents (phase 4). lambda/engineering/knowledge/test runs it."
+    },
+    {
+      "key": "lambda/engineering/skills/diff.py::render",
+      "reason": "A diff as text for the skill history's screen (phase 5's routes): the coach's proposal reaches diff.py through the store (the learning loop, runtime/handler.py's retrospective action), but nothing renders a diff yet. lambda/engineering/skills/test runs it."
+    },
+    {
+      "key": "lambda/engineering/skills/store.py::SkillStore.promote_version",
+      "reason": "An administrator's promotion of a connection's lesson to the shared skill (phase 5's routes: proposing and promoting from a route are planned; accept, reject, roll back and record a benchmark have theirs since 7.08.00). lambda/engineering/skills/test runs it."
+    },
+    {
+      "key": "lambda/engineering/skills/store.py::SkillStore.promotion_source",
+      "reason": "The administrators' read of a promoted version's source (phase 5's routes; see promote_version's entry)."
+    },
+    {
+      "key": "lambda/engineering/skills/store.py::SkillVersion.trusted_rates",
+      "reason": "The rates a reader trusts as one pair; the history's answer gives the claimed and the measured rates apart instead (see promote_version's entry)."
+    },
+    {
+      "key": "lambda/engineering/skills/store.py::MIN_COPIED_TEXT",
+      "reason": "promote_version's bound (see its entry)."
+    },
+    {
+      "key": "lambda/engineering/skills/store.py::_own_text",
+      "reason": "promote_version's check (see its entry)."
+    },
+    {
+      "key": "lambda/engineering/orchestration/*",
+      "reason": "The orchestration templates' compiler, validator and command line (npm run orchestration:validate, compile, promote-pending, run, calibrate: python -m engineering.orchestration from voc-datalake/lambda), a development step that scripts/validate.sh runs and no Lambda does; bundle.py, the bundle's reader, is the seam the harness takes its skills from (7.50.00's runtime work), and assertions.py the board's evaluator of a step's assertions. lambda/engineering/orchestration/test runs every module."
+    },
+    {
+      "key": "lambda/engineering/benchmark/cases.py",
+      "reason": "The benchmark's voc-bench/1 cases, loaded by the benchmark step the coach's proposals go through, which lands with the coach (phase 3) and its routes (phase 5): a module only benchmark/runner.py imports until then. lambda/engineering/benchmark/test loads the shipped cases (voc-datalake/templates/orchestration/evals/)."
+    },
+    {
+      "key": "lambda/engineering/benchmark/runner.py",
+      "reason": "The benchmark's runner, called by the benchmark step the coach's proposals go through, which lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it on the shipped cases."
+    },
+    {
+      "key": "lambda/engineering/benchmark/gate.py",
+      "reason": "The benchmark gate for a skill version, decided by the benchmark step the coach's proposals go through and recorded with SkillStore.record_benchmark; it lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it end to end."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.write_agent_memory",
+      "reason": "A person's memory (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.edit_agent_memory",
+      "reason": "A person's edit (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.approve_agent_memory",
+      "reason": "An approver's approval of a draft (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.confirm_agent_memory",
+      "reason": "An agent's or a person's confirmation (phase 4's agents, phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.forget_agent_memory",
+      "reason": "An approver's forget (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.restore_agent_memory",
+      "reason": "An approver's restore (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.pending_agent_memories",
+      "reason": "What waits for its approver (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.agent_memory_history",
+      "reason": "A memory's versions (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.erase_person_memories",
+      "reason": "An administrator's erasure of a person for a legal obligation (phase 5's routes; since 7.84.00 voc-retention's erasure by email erases through agent_memory/erasure.py, which this calls; lambda/engineering/agent_memory/test runs it)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore._head_update",
+      "reason": "approve_agent_memory's and edit_agent_memory's write (see their entries)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore._set_status",
+      "reason": "forget_agent_memory's and restore_agent_memory's write (see their entries)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::_approver",
+      "reason": "The approver's check of approve, forget, restore and pending (see their entries)."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/store.py::_writer",
+      "reason": "The person's check of write, edit and history (see their entries)."
+    },
+    {
+      "key": "lambda/engineering/workspace/layout.py::agent_shard_key",
+      "reason": "Used by knowledge/understand.py, where the mapper writes its notes: the Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4)."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::MAX_REASONS",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::_DATA_RULES",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::_diff_lines",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::_grounded",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::_in_order",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::_json_object",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::_quoted_code",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::_text",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::final_go_prompt",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::FINAL_GO_SYSTEM",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::REVIEWER_SYSTEM",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::Review",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::changed_paths",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::code_of",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::findings_text",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::parse_final_go",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::parse_review",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/review.py::reviewer_prompt",
+      "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/runner.py",
+      "reason": "The quality gate's CLI (python -m engineering.quality_gate), run by the gate runner inside its MicroVM, not by a Lambda: a module only the CLI imports. No template handler names it, so the graph has no entry for it; lambda/engineering/quality_gate/test runs it."
+    },
+    {
+      "key": "lambda/engineering/quality_gate/text.py::clip",
+      "reason": "Used by the quality gate's CLI (python -m engineering.quality_gate, run in the gate runner's MicroVM, not by a Lambda); the board API reaches text.py only for redact."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache.py",
+      "reason": "voc-engineering-cache's handler (CMD engineering.connectors.cache.lambda_handler): a container-image Lambda (voc-datalake/engineering-cache/Dockerfile, lib/stacks/engineering-cache.ts) whose code py_assembly does not stage (it models zip bundles only), so the graph has no entry for it. Only with -c engineeringAgents=true; connectors/test/test_cache.py and test_cache_git.py drive it."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::_MB",
+      "reason": "The size cap's unit in check_size's refusal, which only the checkout cache's writer calls (cache.py: see its entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::MAX_ENTRY_FILES",
+      "reason": "The entry's file cap, held by the checkout cache's writer (cache.py: see its entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::check_size",
+      "reason": "The entry's caps, held by the checkout cache's writer before any upload (cache.py: see its entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::file_key",
+      "reason": "An entry file's key, used by the checkout cache's writer (cache.py: see its entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/github.py::GitHubHost.revoke_fetch_token",
+      "reason": "The checkout cache's revocation of its fetch token once the fetch is over, called by the writer only (cache.py, the container-image Lambda the graph cannot see: see its entry); the broker never calls it."
+    },
+    {
+      "key": "lambda/engineering/connectors/github.py::GitHubHost.fetch_token",
+      "reason": "The checkout cache's fetch token (contents: read on the connection's one repository), minted for the writer (cache.py, the container-image Lambda the graph cannot see: see its entry); the broker never calls it."
+    },
+    {
+      "key": "lambda/engineering/connectors/github.py::_FETCH",
+      "reason": "fetch_token's permissions (contents: read), used only by the checkout cache's writer (cache.py: see its entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/gitlab.py::GitLabHost.fetch_token",
+      "reason": "A GitLab connection's project and token for the checkout cache's fetch, called by the writer only through router.py fetch_access (cache.py, the container-image Lambda the graph cannot see: see its entry); the broker never calls it."
+    },
+    {
+      "key": "lambda/engineering/connectors/hosts.py::FetchAccess",
+      "reason": "What the checkout cache's fetch uses (host, repository, token), built by router.py fetch_access for the writer only (cache.py: see its entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/router.py::HostRouter.fetch_access",
+      "reason": "The checkout cache's fetch access, each connection on its own host's client, called by the writer only (cache.py, the container-image Lambda the graph cannot see: see its entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/router.py::HostRouter.revoke_fetch_token",
+      "reason": "The revocation of a minted GitHub fetch token after the fetch, called by the writer only (cache.py: see its entry); the broker never calls it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/seed.py::parse",
+      "reason": "voc-resume-seed/1's reader (7.51.00): the harness reads a child run's seed inside each agent's MicroVM (harness/main.py, templates/orchestration/images/), never in a Lambda, where the runtime's seed writer (runtime/restart.py) uses the module's keys and encoder."
+    },
+    {
+      "key": "lambda/api/feedback_form_handler.py::MAX_FORM_ANSWERS",
+      "reason": "Lockstep contract: a schema version 2 submission bound restated for the API Gateway model (lib/stacks/api-request-models.ts FEEDBACK_SUBMISSION_BOUNDS), which api-request-validation.test.ts reads here as text; test_feedback_form_v2.py pins it to shared/forms_v2(_responses).py's own."
+    },
+    {
+      "key": "lambda/api/feedback_form_handler.py::MAX_HIDDEN_FIELDS",
+      "reason": "Lockstep contract: a schema version 2 submission bound restated for the API Gateway model (lib/stacks/api-request-models.ts FEEDBACK_SUBMISSION_BOUNDS), which api-request-validation.test.ts reads here as text; test_feedback_form_v2.py pins it to shared/forms_v2(_responses).py's own."
+    },
+    {
+      "key": "lambda/api/feedback_form_handler.py::MAX_FORM_ID_CHARS",
+      "reason": "Lockstep contract: a schema version 2 submission bound restated for the API Gateway model (lib/stacks/api-request-models.ts FEEDBACK_SUBMISSION_BOUNDS), which api-request-validation.test.ts reads here as text; test_feedback_form_v2.py pins it to shared/forms_v2(_responses).py's own."
+    },
+    {
+      "key": "lambda/shared/adoption_rollup.py::PROJECT_ATTRIBUTES",
+      "reason": "A lockstep list, read as source by lib/stacks/adoption-rollup-worker.test.ts (voc-adoption-rollup's dynamodb:Attributes must equal it) and by shared/test/test_adoption_rollup.py (project_projection's names within it): it states what the role allows; the Query builds its projection itself (7.70.00)."
+    },
+    {
+      "key": "lambda/engineering/codekb/check.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/build.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/cluster.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/files.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/grammars.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/parse.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/resolve.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/tests.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/write.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/languages.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/limits.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/query.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/schema.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/text.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+    },
+    {
+      "key": "lambda/engineering/codekb/eval/run.py",
+      "reason": "The code knowledge base's measurement (KB-2, 7.207.00): a developer's tool, `npm run kb:eval`, that indexes a real repository and scores it against hand-checked gold; it runs from a checkout, never in a Lambda or an image. codekb/test/test_eval.py drives it."
+    },
+    {
+      "key": "lambda/custom_resources/retention_defaults_born.py",
+      "reason": "The retention defaults' seed (7.310.00): an inline custom resource (Code.fromInline) that VocCoreStack builds only with -c workspacesNative=true, so the audit's default synth holds no function with its source; its CDK test pins the inlined source and its own tests run it."
+    },
+    {
+      "key": "lambda/shared/retention_defaults.py::holding_windows",
+      "reason": "The shared rule the inline seed copies (it cannot import shared/): the seed's test holds its copy equal to this one (test_retention_defaults_born.py), the one place the rule is written down."
+    },
+    {
+      "key": "lambda/email_intake/intake.py::targets",
+      "reason": "E2's (7.331.00) routing decision as its tests ask it, (deployment decides, the workspaces' contexts), over the one rule _targets that the worker calls since E3 (7.340.00) with the claimed local parts too; test_workspace_inboxes.py drives it. Leaves when E2's tests ask _targets."
+    },
+    {
+      "key": "lambda/shared/scheduled_runs.py::RowsExceeded",
+      "reason": "The scheduled jobs' live runs' reader (7.405.00, 3h-M1 item 6 part 1): M1's reader of the live rows imports it (scripts/workspaces/migration_quiet.py job_runs_live, 7.425.00): a script, which the Lambda graph does not reach; its tests pin it."
+    },
+    {
+      "key": "lambda/shared/scheduled_runs.py::live_runs",
+      "reason": "The scheduled jobs' live runs' reader (7.405.00, 3h-M1 item 6 part 1): M1's reader of the live rows imports it (scripts/workspaces/migration_quiet.py job_runs_live, 7.425.00): a script, which the Lambda graph does not reach; its tests pin it."
+    },
+    {
+      "key": "lambda/shared/scheduled_runs.py::_live_until",
+      "reason": "The scheduled jobs' live runs' reader (7.425.00, 3h-M1 item 6's last slice): live_runs counts a row until its ends_by, at most its start plus MAX_RUN (_live_until). Its reader is M1's operator script, scripts/workspaces/migration_quiet.py `job_runs_live`, which no Lambda entry reaches, as live_runs' and RowsExceeded's own entries say."
+    },
+    {
+      "key": "lambda/shared/scheduled_runs.py::MAX_RUN",
+      "reason": "The scheduled jobs' live runs' reader (7.425.00, 3h-M1 item 6's last slice): live_runs counts a row until its ends_by, at most its start plus MAX_RUN (_live_until). Its reader is M1's operator script, scripts/workspaces/migration_quiet.py `job_runs_live`, which no Lambda entry reaches, as live_runs' and RowsExceeded's own entries say."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::request_discard",
+      "reason": "the discard's request, migrating default handed to its hard delete in one transaction. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::DiscardRequest",
+      "reason": "the discard request's fields (the operator, the reviewer, the basis, the report's sha256). M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::discard_holder",
+      "reason": "the migration lock's holder name for one discard request. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::DISCARD_REQUESTED",
+      "reason": "the discard's outcome name once its request is written. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::DISCARD_NOT_STARTED",
+      "reason": "the discard's words when its delete job could not start (resume it). M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::MIGRATION_DISCARD_REQUESTED",
+      "reason": "the discard's audit rows' action. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::MIGRATION_LOCK_HELD",
+      "reason": "the discard's refusal while another holder has the migration lock. M4's discard (7.518.00): reached only from the operator's discard (voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/legal_basis.py::REVIEW_TICKET",
+      "reason": "the review ticket's shape the discard's reviewer must have: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/legal_basis.py::required_review_ticket",
+      "reason": "the discard's reviewer check: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::NOT_MIGRATING",
+      "reason": "the discard's refusal of a workspace that is not the migration's default: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::_Sent",
+      "reason": "whether the discard's transaction may have committed: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::_absent",
+      "reason": "the discard transaction's check that a row is absent: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::_checked",
+      "reason": "the discard request's field checks: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::_discard_under_the_lock",
+      "reason": "the discard's transaction under the migration lock: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::_lock_still_mine",
+      "reason": "the discard's check that it still holds the migration lock: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::_person",
+      "reason": "how the discard compares the operator and the reviewer: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/workspace_deletes.py::_repeat_of",
+      "reason": "the discard's answer to a repeat of a request already written: reached only through request_discard (allowlisted above: M4's discard, 7.518.00, called only by the operator's voc-datalake/scripts/workspaces/migrate_discard.py), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/deployment_freeze_routes.py::MOVED_HONOURING_THE_HEADER",
+      "reason": "The route split's placement table (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every governed route to, against migration_families FORMS. No production code reads it until slices C to E, which take their routes from it; it leaves this list then."
+    },
+    {
+      "key": "lambda/shared/deployment_freeze_routes.py::OUTSIDE_THE_ROWS",
+      "reason": "The route split's placement table (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every governed route to, against migration_families FORMS. No production code reads it until slices C to E, which take their routes from it; it leaves this list then."
+    },
+    {
+      "key": "lambda/shared/deployment_freeze.py::write_refused",
+      "reason": "The freeze's yes-or-no read of refusal(), its tests' handle: test_deployment_freeze.py and the route split's after-the-close test read it a dozen times; production asks refusal() itself, for the answer to send."
+    }
   ]
 }

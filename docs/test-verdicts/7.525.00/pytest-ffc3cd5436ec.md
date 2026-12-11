@@ -1,12 +1,12 @@
 ---
 item: 7.525.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
-digest: 692bc59709c9679a1240cc286cdcab0661e4d5df36318a456554562fe9d1829d
+digest: f8199e45a5c98bcd3a02ccd59fa98cf93f250de37f79c75a3d200c53d9c5a1f3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 7d183828b86a2a0fa07884386bc1ae0c3f499742
 checks:
   tests_item: true
   real_path: true
@@ -37,44 +37,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The end read skipped. (voc-eval3's break, proven red at this test's own assertion by voc-eval2's run.) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -341,1 +341,1 @@
+@@ -347,7 +347,7 @@
+         # the close deletes the row under a mark, so this run's own read of it gone is the lift); round 3's F3-1: an
+         # opening's word alone over a standing row is never read as writes open
+         opening = result.get('opening') or {}
 -        lifted_now = opening.get('freeze_lifted') is True or 'freeze_state' in opening
 +        lifted_now = opening.get('freeze_lifted') is True or opening.get('freeze_state') == FREEZE_UNREAD
+         kept = None
+     return {**result, 'freeze_lifted': lifted_now, **({'freeze_kept': kept} if kept else {})}
+ 
 ```
 
 ## Red
 
 ```
-_ test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py:33: in test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
-    assert (report.get('freeze_lifted'), 'freeze_kept' in report) == (True, False)   # the run's own end read: gone
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py F      [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py:33: in test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
 E   assert (False, False) == (True, False)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
-============================== 1 failed in 0.71s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen
-============================== 1 passed in 0.49s ===============================
-```
-
-```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py .      [100%]
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py .      [100%]
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py .      [100%]
+========================= 1 passed, 1 warning in 0.38s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -85,3 +98,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.525.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_read_back.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.525.00, on voc-lead's 23:10 ask: its record's judged `deployment_freeze.py` (read from voc-mp-work when it was accepted) matched no commit's content, so it is judged again and accepted while voc-mp-work's file is 724b6aa1f's. The Break is the earlier verdict's own, applied in a scratch tree equal to 724b6aa1f with voc-lead's landing fix copied in (the `tree` above is voc-mp-work's staged tree), every file under test checked equal to voc-mp-work's. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_comparison_that_is_not_ready_undoes_nothing
-digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
+digest: 73c9d9ecb16e33ee454adaa38fb04308d414092dd74bbf17f145dda1ccd29303
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
 checks:
   tests_item: true
   real_path: true
@@ -37,74 +37,62 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A comparison that is not ready still lets step 5's routes be undone before it refuses. In the scratch tree:
+A comparison that is not ready still lets step 5's routes be undone before it refuses.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -195,1 +195,4 @@
--    compared = steps.compare(held, holder)
-+    compared = steps.compare(held, holder)
-+    if compared.get('status') != m1.READY:
+@@ -193,6 +193,9 @@
+     """Steps 2 to 4: the comparison, the undo, the unmark; None when all three are done, else the stop."""
+     default = str(checked['workspace_id'])
+     compared = steps.compare(held, holder)
++    if compared.get('status') != m1.READY:  # voc-eval break
 +        unrouting.unroute(steps.unroute_store, default, steps.key(default), apply=True,
-+                          guard=_guard(store, holder), max_pages=steps.max_pages)
++                          guard=_guard(store, holder), max_pages=steps.max_pages, now=_clock(steps))
+     if compared.get('status') != m1.READY:
+         # an AWS error in the comparison is the run's own (exit 2), anything else its refusal: the cut-over's rule
+         status = m1.ERROR if compared.get('status') == m1.ERROR else m1.REFUSED
 ```
 
 ## Red
 
 ```
-______________ test_a_comparison_that_is_not_ready_undoes_nothing ______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:179: in test_a_comparison_that_is_not_ready_undoes_nothing
-    report = _stopped(world, 'compare_refused', [f'compare:{HOLDER}'])
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:170: in _stopped
-    report = world.run()
-             ^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:85: in run
-    return self.script.rollback_step(store, _m2_store(self.script.cutover, []), apply=apply, holder=HOLDER,
-<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py:170: in rollback_step
-    return m2.under_lock(store, holder, report, lambda: _rolled_back(store, m2_store, holder, steps, report))
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:526: in under_lock
-    return _under_lock(store, holder, report, work)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:515: in _under_lock
-    result = _recorded(store, holder, report, work)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:535: in _recorded
-    result = {**work(), 'operator': operator}
-                ^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py:170: in <lambda>
-    return m2.under_lock(store, holder, report, lambda: _rolled_back(store, m2_store, holder, steps, report))
-                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py:184: in _rolled_back
-    stopped = _before_the_unmark(store, held, holder, steps, again, undone)
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_rollback.py:197: in _before_the_unmark
-    unrouting.unroute(steps.unroute_store, default, steps.key(default), apply=True,
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:58: in _unroute
-    assert now is not None
-E   assert None is not None
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_comparison_that_is_not_ready_undoes_nothing
-============================== 1 failed in 0.58s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:179: in test_a_comparison_that_is_not_ready_undoes_nothing
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:172: in _stopped
+E   AssertionError: assert ['compare:mig...nroute:apply'] == ['compare:mig...on-m3-abc123']
+E     
+E     Left contains one more item: 'unroute:apply'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_comparison_that_is_not_ready_undoes_nothing
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_a_comparison_that_is_not_ready_undoes_nothing
-============================== 1 passed in 0.48s ===============================
-```
-
-```
-============================== 1 passed in 0.50s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -115,3 +103,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_rollback.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports, which moved its digest. Its earlier Break (step 5's undo called before the comparison's refusal) now fails a product invariant before the test's assertion: the call it adds lacks the `now` the call as it is now passes. The Break is the same rule refitted to that call, `now=_clock(steps)` included. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

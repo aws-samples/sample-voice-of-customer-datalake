@@ -1,12 +1,12 @@
 ---
 item: 7.537.00
 test: voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_alarm_left_by_an_aws_error_is_said
-digest: 707c4249fe56697a8a85454ba0e3b1c211fcc1110ec461247208bbe31313bfe2
+digest: 73c9d9ecb16e33ee454adaa38fb04308d414092dd74bbf17f145dda1ccd29303
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 7d183828b86a2a0fa07884386bc1ae0c3f499742
 checks:
   tests_item: true
   real_path: true
@@ -40,43 +40,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 An alarm the delete left (False) is never said: hold_alarm_left is always false. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_rollback.py b/voc-datalake/scripts/workspaces/migrate_rollback.py
 --- a/voc-datalake/scripts/workspaces/migrate_rollback.py
 +++ b/voc-datalake/scripts/workspaces/migrate_rollback.py
-@@ -228,1 +228,1 @@
+@@ -225,7 +225,7 @@
+         return report(m1.REFUSED, reason=LOCK_LOST, **shown)
+     if not store.delete_freeze(cutover.HOLDER_PREFIX):
+         return report(m1.REFUSED, reason=FREEZE_NOT_LIFTED, **shown)
 -    alarm = {} if store.delete_hold_schedule(freeze_holder) else {'hold_alarm_left': True}
 +    alarm = {'hold_alarm_left': store.delete_hold_schedule(freeze_holder) is None}
+     return report(m1.READY, outcome=ROLLED_BACK, freeze_lifted=True, saved_links_dropped=dropped['dropped'],
+                   **shown, **alarm)
+ 
 ```
 
 ## Red
 
 ```
-__________________ test_an_alarm_left_by_an_aws_error_is_said __________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py:227: in test_an_alarm_left_by_an_aws_error_is_said
-    assert (report['outcome'], report['hold_alarm_left']) == ('rolled_back', True)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py F               [100%]
+voc-datalake/lambda/shared/test/test_migrate_rollback.py:227: in test_an_alarm_left_by_an_aws_error_is_said
 E   AssertionError: assert ('rolled_back', False) == ('rolled_back', True)
 E     
 E     At index 1 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_alarm_left_by_an_aws_error_is_said
-============================== 1 failed in 0.51s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_alarm_left_by_an_aws_error_is_said
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_rollback.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_an_alarm_left_by_an_aws_error_is_said
-============================== 1 passed in 0.76s ===============================
-```
-
-```
-============================== 1 passed in 0.68s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
-============================== 1 passed in 0.49s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_rollback.py .               [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -87,3 +101,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_rollback.py::test_
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_rollback.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.537.00, on voc-lead's 23:10 ask: its record's judged `deployment_freeze.py` (read from voc-mp-work when it was accepted) matched no commit's content, so it is judged again and accepted while voc-mp-work's file is 724b6aa1f's. The Break is the earlier verdict's own, applied in a scratch tree equal to 724b6aa1f with voc-lead's landing fix copied in (the `tree` above is voc-mp-work's staged tree), every file under test checked equal to voc-mp-work's. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

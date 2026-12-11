@@ -1,12 +1,12 @@
 ---
 item: 7.465.00
 test: voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address
-digest: 4e58984a9474530a2f84d17b6b577eeedff4aacefaeb9d8fef756348055e80e2
+digest: 2ae6982c509b8645dd1da061beecd0da011bb29962bc71c2fef97fefdc1b9211
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 7d183828b86a2a0fa07884386bc1ae0c3f499742
 checks:
   tests_item: true
   real_path: true
@@ -43,47 +43,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A marked deployment's address stays the deployment's once writes open. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/plugins/_shared/base_webhook.py b/voc-datalake/plugins/_shared/base_webhook.py
 --- a/voc-datalake/plugins/_shared/base_webhook.py
 +++ b/voc-datalake/plugins/_shared/base_webhook.py
-@@ -191,3 +191,3 @@
--    if deployment_frozen(table):
--        return False, None
+@@ -192,7 +192,7 @@
+         return (True, None) if deployment_moved(table) else (False, None)
+     if deployment_frozen(table):
+         return False, None
 -    return _routed_delivery(table, marked)
-+    if deployment_frozen(table):
-+        return False, None
 +    return False, None
+ 
+ 
+ class BaseWebhook(ABC):
 ```
 
 ## Red
 
 ```
-___ test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address ____
-<scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py:472: in test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address
-    assert _call(handler, _delivery(None, SHARED)) == BAD_SIGNATURE
+collected 1 item
+voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py F [100%]
+voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py:492: in test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address
 E   AssertionError: assert (200, {'statu...rocessed': 1}) == (401, {'error...d signature'})
 E     
 E     At index 0 diff: 200 != 401
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address
-============================== 1 failed in 0.35s ===============================
+FAILED voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `base_webhook.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address
-============================== 1 passed in 0.32s ===============================
-```
-
-```
-============================== 1 passed in 0.32s ===============================
+collected 1 item
+voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
-============================== 1 passed in 0.32s ===============================
+collected 1 item
+voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.29s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,4 +103,5 @@ PASSED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webh
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 2ed38228 at 724b6aa1f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.465.00, for its own evaluator, voc-eval2, who is not running, on voc-lead's 23:10 ask: base_webhook.py changed with train 51, which moved its digest. The Break is the earlier verdict's own, applied in a scratch tree equal to 724b6aa1f with voc-lead's landing fix copied in (the `tree` above is voc-mp-work's staged tree), every file under test checked equal to voc-mp-work's. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

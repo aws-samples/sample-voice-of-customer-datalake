@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_refusal_after_a_change_keeps_the_change_in_the_report
-digest: 778755cb5ce7e4845132464935a943b77039a177baba60762c1b937589715f22
+digest: 203fc0fd1389adfd66f47efe7096866781324dc5ba86355ee609ad67cabbc876
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 724b6aa1f
+tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
 checks:
   tests_item: true
   real_path: true
@@ -33,9 +33,10 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 A refusal after a change drops the change from the report. (Refitted at train 47's (A), 688a5a0a4: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -606,6 +606,6 @@
+@@ -615,7 +615,7 @@
          if stopped is not None:  # an AWS error in a step is the run's own error (exit 2), a refusal its refusal
              errored = stopped['delta_status'] == m1.ERROR
              status, reason = (m1.ERROR, DELTA_ERROR) if errored else (m1.REFUSED, DELTA_REFUSED)
@@ -43,38 +44,46 @@ A refusal after a change drops the change from the report. (Refitted at train 47
 +            return report(status, reason=reason, **stopped, **shown)
          if changed:
              return report(m1.REFUSED, reason=DELTA_CHANGED, changed=changed, **shown)
+         if verify is None:  # no verify yet (M3-3b's): no mark either, the run ends here as before
 ```
 
 ## Red
 
 ```
-_________ test_a_refusal_after_a_change_keeps_the_change_in_the_report _________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:342: in test_a_refusal_after_a_change_keeps_the_change_in_the_report
-    assert (report.get('reason'), report.get('delta_step'), report.get('changed')) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py F            [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:342: in test_a_refusal_after_a_change_keeps_the_change_in_the_report
 E   AssertionError: assert ('delta_refus...embers', None) == ('delta_refus...mport_runs']})
 E     
 E     At index 2 diff: None != {'runs': ['import_runs']}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_refusal_after_a_change_keeps_the_change_in_the_report
-============================== 1 failed in 0.54s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_refusal_after_a_change_keeps_the_change_in_the_report
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_refusal_after_a_change_keeps_the_change_in_the_report
-============================== 1 passed in 0.49s ===============================
-```
-
-```
-============================== 1 passed in 0.47s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -86,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::te
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on M3-3 part 1 rebased onto origin (833b482ac plus its staged files, tree 67ef1d8f): re-recorded on the new base: its earlier record's sha is no longer an ancestor. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.459.00, for its own evaluator, voc-eval2: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports (test_migrate_cutover_run.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
