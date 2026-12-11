@@ -115,6 +115,23 @@ def reviewed(repo: Path, train: str) -> None:
     assert run(repo, 'support-change', 'review', 'm3-2-freeze', '--sha', 'HEAD', '--session', 'eval-2/a') == 0
 
 
+def carried_and_checked(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The carry written: the entry carried by the record, and check accepting it."""
+    out = carry_out(repo, capsys, '--write')
+    assert f'{ITEM}: {TEST}: carried from' in out
+    assert entry(repo)[carry.CARRIED_KEY][support_change.CARRIED_SUPPORT_KEY] == 'm3-2-freeze'
+    capsys.readouterr()
+    assert run(repo, 'check') == 0
+
+
+def carry_written(repo: Path, train: str, capsys: pytest.CaptureFixture[str]) -> str:
+    """The record reviewed, the carry written and committed; the sha it was made at."""
+    reviewed(repo, train)
+    carry_out(repo, capsys, '--write')
+    commit_all(repo, 'the carried records')
+    return entry(repo)[carry.CARRIED_KEY]['to']
+
+
 def record(repo: Path) -> dict[str, Any]:
     return json.loads((repo / support_change.record_path('m3-2-freeze')).read_text(encoding='utf-8'))
 
@@ -137,11 +154,7 @@ def test_a_reviewed_record_carries_the_entry_and_check_accepts_it(trained: tuple
                                                                   capsys: pytest.CaptureFixture[str]):
     repo, train = trained
     reviewed(repo, train)
-    out = carry_out(repo, capsys, '--write')
-    assert f'{ITEM}: {TEST}: carried from' in out
-    assert entry(repo)[carry.CARRIED_KEY][support_change.CARRIED_SUPPORT_KEY] == 'm3-2-freeze'
-    capsys.readouterr()
-    assert run(repo, 'check') == 0
+    carried_and_checked(repo, capsys)
 
 
 def test_its_proposer_cannot_review_it(trained: tuple[Path, str], capsys: pytest.CaptureFixture[str]):
@@ -184,10 +197,7 @@ def test_a_conftest_changed_again_after_the_record_moves_the_entry(trained: tupl
 def test_a_revert_voids_the_record_and_moves_every_carry_back(trained: tuple[Path, str],
                                                                capsys: pytest.CaptureFixture[str]):
     repo, train = trained
-    reviewed(repo, train)
-    carry_out(repo, capsys, '--write')
-    commit_all(repo, 'the carried records')
-    carried_at = entry(repo)[carry.CARRIED_KEY]['to']
+    carried_at = carry_written(repo, train, capsys)
     capsys.readouterr()
     assert run(repo, 'carry', '--revert', carried_at) == 0
     assert record(repo)['voided_at'] == carried_at
@@ -214,10 +224,7 @@ def test_a_function_that_was_no_fixture_cannot_become_one_under_a_record():
 def test_a_revert_whose_record_is_gone_still_reverts_every_carry(trained: tuple[Path, str],
                                                                   capsys: pytest.CaptureFixture[str]):
     repo, train = trained
-    reviewed(repo, train)
-    carry_out(repo, capsys, '--write')
-    commit_all(repo, 'the carried records')
-    carried_at = entry(repo)[carry.CARRIED_KEY]['to']
+    carried_at = carry_written(repo, train, capsys)
     (repo / support_change.record_path('m3-2-freeze')).unlink()
     capsys.readouterr()
     assert run(repo, 'carry', '--revert', carried_at) == 0
@@ -228,9 +235,7 @@ def test_a_revert_whose_record_is_gone_still_reverts_every_carry(trained: tuple[
 def test_check_refuses_a_carry_once_its_record_stops_counting(trained: tuple[Path, str],
                                                                capsys: pytest.CaptureFixture[str]):
     repo, train = trained
-    reviewed(repo, train)
-    carry_out(repo, capsys, '--write')
-    commit_all(repo, 'the carried records')
+    carry_written(repo, train, capsys)
     capsys.readouterr()
     assert run(repo, 'check') == 0
     path = repo / support_change.record_path('m3-2-freeze')
@@ -271,11 +276,7 @@ def test_product_code_changed_beside_the_recorded_conftest_still_carries_on_the_
                     encoding='utf-8')
     commit_all(repo, 'the product changed too')
     reviewed(repo, train)
-    out = carry_out(repo, capsys, '--write')
-    assert f'{ITEM}: {TEST}: carried from' in out
-    assert entry(repo)[carry.CARRIED_KEY][support_change.CARRIED_SUPPORT_KEY] == 'm3-2-freeze'
-    capsys.readouterr()
-    assert run(repo, 'check') == 0
+    carried_and_checked(repo, capsys)
 
 
 def test_a_link_among_the_digests_files_refuses_the_digest_route(trained: tuple[Path, str],
