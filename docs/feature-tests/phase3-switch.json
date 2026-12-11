@@ -211146,6 +211146,40 @@
       "e2e": [],
       "exemption": null,
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.560.00",
+      "aliases": [
+        "7.560.0"
+      ],
+      "title": "The feedback boards' follow-ups after F3 (a): the cut-over freeze lets a workspace file, and nine tests rewritten.",
+      "source": {
+        "changelog": "7.560.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_freeze_workspace_scoped_routes.py::test_under_the_freeze_in_another_workspace_each_goes_on_to_its_scope[POST-feature-requests]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "336b5249070b537f1b97586cff153f3834f0e17eb09cc3b769ab878b64fde1f3",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page or user flow reaches it: the freeze row is written only by M3's cut-over script on a deployed stack (migrate_cutover.py, refused with --apply until its preconditions), so no dev mock or e2e fixture sets it. Its unit tests (test_freeze_workspace_scoped_routes.py, test_freeze_route_inventory.py) pin each route against the freeze row in moto; the live check is M3's rehearsal on a staged stack.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

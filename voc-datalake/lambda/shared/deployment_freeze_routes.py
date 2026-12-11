@@ -161,11 +161,11 @@ _ENGINEERING: Final = ('the engineering agents read no header outside settings a
                        'connections and GitHub Apps are the deployment\'s')
 _SHARED_STORES: Final = ('the participants and their asks are the deployment\'s until their own slices '
                          '(refuse_deployment_write_in_workspace lets default through)')
-#: The feedback boards act in the request's workspace since 7.455.00 (B2a), and the insights' enrichment since
-#: 7.493.00 (B2b-2; lambda/api/test/test_freeze_route_inventory.py lists those routes as honouring the header); these
-#: are still the deployment's alone.
-_DEPLOYMENTS_REQUESTS: Final = ("a new request and a +1 are refused in a workspace (B4: refuse_filing_in_workspace), and "
-                                "Promote reads the deployment's requests only (B2b-4: refuse_in_workspace, a public "
+#: The feedback boards act in the request's workspace since 7.455.00 (B2a), the insights' enrichment since 7.493.00
+#: (B2b-2), and a new request and a +1 since 7.557.00 (the owner's F3 (a));
+#: lambda/api/test/test_freeze_route_inventory.py lists those routes as honouring the header. Promote is still the
+#: deployment's alone.
+_DEPLOYMENTS_REQUESTS: Final = ("Promote reads the deployment's requests only (B2b-4: refuse_in_workspace, a public "
                                 "board page's header too): the deployment's alone")
 
 DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
@@ -232,8 +232,7 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
         'POST /participants/asks/<ask_id>/cancel', 'DELETE /participants/asks/<ask_id>',
     })),
     'feature_requests_routes.py': (_DEPLOYMENTS_REQUESTS, frozenset({
-        'POST /feature-requests', 'POST /feature-requests/<request_id>/promote',
-        'POST /feature-requests/<request_id>/supports',
+        'POST /feature-requests/<request_id>/promote',
     })),
     'users_handler.py': (
         ("the deployment's people (the member pass copies their groups, accounts and attributes): a new user, an "

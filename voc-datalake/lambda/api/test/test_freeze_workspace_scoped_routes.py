@@ -1,13 +1,13 @@
 """M3's freeze on the write routes that act in the request's workspace since M3-2's first build (M3-2, 7.551.00;
 docs/multi-workspace.md, "The cut-over mark", steps 1 and 4): the feedback boards and a request's edits (7.455.00),
-a workspace's category access (7.456.00), a workspace's own Radar Exa key (7.488.00) and the insights' enrichment
-(7.493.00, B2b-2).
+a workspace's category access (7.456.00), a workspace's own Radar Exa key (7.488.00), the insights' enrichment
+(7.493.00, B2b-2), and a new request and a +1 (7.557.00, the owner's F3 (a)).
 
 Under the freeze each is refused without a header (it then writes the deployment's rows) and in the workspace the
 cut-over's mark names, before the route runs (its scope never resolved: nothing read, nothing written); in another
 workspace it goes on to its route, which resolves that workspace. None of them removes access (a key's removal
-removes a credential, not a person's access), so none stays open in the marked workspace. A new request, a +1 and
-Promote stay the deployment's whatever the header (test_freeze_engagement.py).
+removes a credential, not a person's access), so none stays open in the marked workspace. Promote stays the
+deployment's whatever the header (test_feature_boards_workspace_routes.py).
 """
 from __future__ import annotations
 
@@ -44,6 +44,11 @@ ROUTES: tuple[tuple[str, str, str, str, tuple[str, ...]], ...] = (
      '/feature-requests/boards/ideas', ('shared.feature_boards_routes.request_workspace',)),
     ('engagement_handler', 'feature_boards_routes.py', 'DELETE /feature-requests/boards/<board_ref>',
      '/feature-requests/boards/ideas', ('shared.feature_boards_routes.request_workspace',)),
+    # A new request and a +1 act in the request's workspace since 7.557.00 (the owner's F3 (a)).
+    ('engagement_handler', 'feature_requests_routes.py', 'POST /feature-requests', '/feature-requests',
+     ('shared.feature_requests_routes.request_workspace',)),
+    ('engagement_handler', 'feature_requests_routes.py', 'POST /feature-requests/<request_id>/supports',
+     f'/feature-requests/{REQUEST}/supports', ('shared.feature_requests_routes.request_workspace',)),
     ('engagement_handler', 'feature_requests_routes.py', 'PUT /feature-requests/<request_id>',
      f'/feature-requests/{REQUEST}', ('shared.feature_requests_routes.request_workspace',)),
     ('engagement_handler', 'feature_requests_routes.py', 'DELETE /feature-requests/<request_id>',

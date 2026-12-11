@@ -122,7 +122,7 @@ def test_another_workspaces_board_or_request_is_never_reached_through_a_slug(cal
     assert call('GET', f"/feature-requests/{B_IDS['request_id']}", headers=_in('acme'))[0] == 404
     assert call('GET', f'/feature-requests/boards/{OPEN_SLUG}', headers=_in(f'{B_MARK}-bikes'))[0] == 404
     status, board = call('GET', f"/feature-requests/boards/{B_IDS['board_ref']}", headers=_in(f'{B_MARK}-bikes'))
-    assert (status, board['board']['name']) == (200, f'{B_MARK} roadmap')
+    assert (status, board.get('board', {}).get('name')) == (200, f'{B_MARK} roadmap'), board
 
 
 @pytest.mark.parametrize('headers', [_in('acme'), {**_in('acme'), 'X-Workspace-Id': WS_A}],

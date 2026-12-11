@@ -18,6 +18,35 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.560.00] - 2026-12-11
+
+The feedback boards' follow-ups after F3 (a): the cut-over freeze lets a workspace file, and nine tests rewritten.
+
+### Fixed
+
+- **Under the cut-over freeze, a new request and a +1 honour the request's workspace.** Before, another workspace's
+  filing got a 503 while M3's freeze row stood
+  (lambda/shared/deployment_freeze_routes.py).
+  - `POST /feature-requests` and `POST /feature-requests/{id}/supports` leave `DEPLOYMENT_EVEN_WITH_A_HEADER`: since
+    7.557.00 (the owner's F3 (a)) they act in the header's workspace, as the boards' other routes do.
+  - So, like those, they are refused without a header and go on to their workspace with one. In the marked workspace
+    they are refused before they run.
+  - Promote stays the deployment's alone.
+  - The freeze's inventory (test_freeze_route_inventory.py `HONOURS_THE_HEADER`) and the scoped-routes test list both.
+    The shared-stores test no longer pins a new request as refused with a header.
+
+### Tests
+
+- **Nine REJECTed tests rewritten to the fix their records name**, each now red at its own assertion on a break of its
+  rule:
+  - 7.435.00 ×3, test_migrate_copy_radar_reviews.py: the report's reason is read with `.get` and the report is printed,
+    instead of a `KeyError`.
+  - 7.514.00, test_feature_boards_public_workspace.py: B's board's name is read with `.get` and the body printed, so a
+    404 fails at the assertion instead of a `KeyError`.
+  - 7.535.00 ×5, test_migrate_copy_feature_boards.py: the delta's, or M2's rerun's, own status, outcome and reason are
+    asserted in the test, in place of the shared `copied()` that refused first.
+  - Each test keeps its id; its digest changes for its re-evaluation.
+
 ## [7.559.00] - 2026-12-11
 
 Tests only: train 47's seven REJECT rewrites. Each test failed its verdict's

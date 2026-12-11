@@ -577,7 +577,8 @@ def test_a_support_erased_between_m2_and_m3_counts_once_in_default(script, deplo
     [rekeyed] = _erased(_default_supports(deployment))
     assert rekeyed['support_id'] == _key(JOB, SAM_OLD)
 
-    delta = copied(_delta(script, deployment))
+    delta = _delta(script, deployment)
+    assert (delta['status'], delta.get('outcome'), delta.get('reason')) == ('ready', 'copied', None), delta
     counts = delta['families']['feedback_boards']
     assert (counts['copied'], counts['recopied'] >= 1) == (0, True), counts
 
@@ -617,7 +618,8 @@ def test_m2_rerun_after_the_erasure_meets_its_own_copy_at_the_shared_key(script,
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': f'MIGRATION#{TABLE}#{STEP}'})
     key = (f'WS#{deployment.ws}#FR#{REQUEST}', f'SUP#{_key(JOB, SAM_OLD)}')
     held = rows_by_key(deployment.boards)[key]
-    again = copied(_run(script, deployment.store))
+    again = _run(script, deployment.store)
+    assert (again['status'], again.get('outcome'), again.get('reason')) == ('ready', 'copied', None), again
     counts = again['families']['feedback_boards']
     assert (counts['copied'], counts['changed'] >= 1) == (0, True), counts
     assert rows_by_key(deployment.boards)[key] == held  # left as it is, for M3's delta
@@ -629,7 +631,8 @@ def test_two_jobs_erasing_two_supporters_of_one_request_each_keep_their_own_key(
     _erase(deployment, SAM, JOB)
     _erase(deployment, PAT, OTHER_JOB)
     before = _default_totals(deployment)
-    delta = copied(_delta(script, deployment))
+    delta = _delta(script, deployment)
+    assert (delta['status'], delta.get('outcome'), delta.get('reason')) == ('ready', 'copied', None), delta
     assert delta['families']['feedback_boards']['copied'] == 0
     supports = _default_supports(deployment)
     assert sorted(str(row['support_id']) for row in _erased(supports)) == sorted([_key(JOB, SAM_OLD), _key(OTHER_JOB, PAT_OLD)])
@@ -644,7 +647,8 @@ def test_a_support_given_after_m2_and_erased_is_copied_under_its_new_key(script,
     _erase(deployment, SAM, JOB)
     deployment.boards.put_item(Item=_support('sup_cc33', KIM))
     _erase(deployment, KIM, LATE_JOB)
-    delta = copied(_delta(script, deployment))
+    delta = _delta(script, deployment)
+    assert (delta['status'], delta.get('outcome'), delta.get('reason')) == ('ready', 'copied', None), delta
     assert delta['families']['feedback_boards']['copied'] == 1
     erased = {str(row['support_id']): row for row in _erased(_default_supports(deployment))}
     assert sorted(erased) == sorted([_key(JOB, SAM_OLD), _key(LATE_JOB, KIM_OLD)])
@@ -665,7 +669,8 @@ def test_with_the_shared_key_delta_gone_finds_every_copy_and_nothing_gone(script
     dep = every_table
     copied(_run(script, dep.store))
     _erase(dep, SAM, JOB)
-    copied(_delta(script, dep))
+    delta = _delta(script, dep)
+    assert (delta['status'], delta.get('outcome'), delta.get('reason')) == ('ready', 'copied', None), delta
     report = _delta_gone(script, dep)
     assert (report['status'], report.get('outcome')) == ('ready', 'checked'), report
     assert report['read'] == len([row for row in _copies(dep).values() if 'migrated_from' in row])

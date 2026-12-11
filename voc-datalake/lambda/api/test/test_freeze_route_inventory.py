@@ -160,8 +160,10 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
         'POST /feature-requests/boards', 'PUT /feature-requests/boards/<board_ref>',
         'DELETE /feature-requests/boards/<board_ref>',
     })),
-    'feature_requests_routes.py': ("request_workspace (_scope, 7.455.00): the workspace's requests and supports",
+    'feature_requests_routes.py': (("request_workspace (_scope, 7.455.00): the workspace's requests and supports, a new "
+                                    "request and a +1 too since 7.557.00 (the owner's F3 (a))"),
                                    frozenset({
+                                       'POST /feature-requests', 'POST /feature-requests/<request_id>/supports',
                                        'PUT /feature-requests/<request_id>', 'DELETE /feature-requests/<request_id>',
                                        'PUT /feature-requests/<request_id>/status',
                                        'PUT /feature-requests/<request_id>/supports/<support_id>',

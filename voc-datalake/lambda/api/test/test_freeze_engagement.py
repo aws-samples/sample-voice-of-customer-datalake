@@ -3,8 +3,8 @@
 ``POST /unsubscribe`` goes through under the freeze, an opt-out as what removes access is (the owner, 2026-12-09): a
 token of the deployment's, of any workspace's (the marked one's too) and an unknown one all answer 200, as without the
 freeze. The
-participants and a new feature request are the deployment's whatever the header says: a write is refused with one
-too (the boards and a request's edits act in the request's workspace since 7.455.00:
+participants are the deployment's whatever the header says: a write is refused with one too (the boards and a
+request's edits act in the request's workspace since 7.455.00, and a new request and a +1 since 7.557.00:
 test_freeze_workspace_scoped_routes.py).
 """
 from __future__ import annotations
@@ -70,7 +70,9 @@ def test_without_the_freeze_the_deployments_token_unsubscribes_as_before(world, 
 
 @pytest.mark.usefixtures('world', 'frozen')
 @pytest.mark.parametrize('ws', [None, WS_A], ids=['no-header', 'a-header'])
-@pytest.mark.parametrize('path', ['/participants/lists', '/feature-requests'])
+@pytest.mark.parametrize('path', ['/participants/lists'])
 def test_under_the_freeze_a_shared_stores_write_is_refused_with_a_header_too(lambda_context, ws, path):
+    """A participants' write is the deployment's either way. (A new request was too until 7.557.00, the owner's F3
+    (a): it acts in the header's workspace now, test_freeze_workspace_scoped_routes.py.)"""
     status, body, _headers = _post(lambda_context, path, claims=USER, ws=ws, body={'name': 'Pilot', 'title': 'Pilot'})
     assert (status, body) == (503, MOVING)

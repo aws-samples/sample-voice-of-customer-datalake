@@ -178,7 +178,7 @@ def test_each_partition_is_listed_in_defaults_owner_list_before_its_rows(script,
 def test_the_step_refuses_before_the_objects_walk_ends(script):
     for dep in _world(script, list(ROWS), objects_done=False):
         report = _run(script, dep.store)
-        assert (report['status'], report['reason']) == ('refused', 'objects_not_done')
+        assert (report['status'], report.get('reason')) == ('refused', 'objects_not_done'), report
         assert _copies(dep) == {}
 
 
@@ -203,7 +203,7 @@ def test_a_row_the_family_does_not_have_refuses_before_any_write(script, row, re
         before = _data(dep)
         for apply in (False, True):
             report = _run(script, dep.store, apply=apply)
-            assert (report['status'], report['reason'], report.get('family')) == ('refused', reason, FAMILY)
+            assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, FAMILY), report
         assert _data(dep) == before
 
 
@@ -258,5 +258,5 @@ def test_a_running_scan_refuses_the_step(script):
     lock = {'pk': 'RADARSCAN', 'sk': 'LOCK', 'expires_at': int(NOW.timestamp()) + 600}
     for dep in _world(script, [*ROWS, lock]):
         report = _run(script, dep.store)
-        assert (report['status'], report['reason']) == ('refused', 'radar_scan_running')
+        assert (report['status'], report.get('reason')) == ('refused', 'radar_scan_running'), report
         assert _copies(dep) == {}
