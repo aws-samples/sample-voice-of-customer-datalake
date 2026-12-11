@@ -94,6 +94,7 @@ __all__ = [
     'DeploymentMoving',
     'deployment_moved',
     'deployment_write_pending',
+    'move_state',
     'named_workspace',
     'names_a_workspace',
     'pending_deployment_write',
@@ -161,7 +162,9 @@ ROW_ROUTED_MOVED_MESSAGE: Final = ('This deployment has moved into its default w
 #: The projects seam's, with the projects' switch off (a write naming a workspace that would land in the deployment's
 #: rows): every route that takes the seam (the projects, the company and personal context, the design system, the
 #: email inbox, a room vote's open and close, the engineering settings and setup) stays read-only until the switch is
-#: turned on (the route split's slice B), so the sentence names none of them.
+#: turned on (the route split's slice B, 7.567.00: M3's resume opens writes only once every function carries it), so
+#: the sentence names none of them. With the switch on the seam's backstop answers ``workspace_required`` instead
+#: (``pending_deployment_write``'s ``switched``): a header naming a workspace is what it needs then.
 PROJECTS_MOVED_MESSAGE: Final = ("This deployment has moved into its default workspace, and this can't be changed "
                                  'yet: it opens there once projects are switched on.')
 
@@ -193,10 +196,11 @@ class WorkspaceRequired(ConflictError):
 @dataclass(frozen=True)
 class FreezeState:
     """One answer of the freeze read: whether the freeze stands, the workspace id the cut-over's mark names
-    (``marked``; None without a mark) and the one the ``default`` slug's guard names (``guarded``); both None without
-    the freeze, when neither is read. ``moved``: with no freeze, whether a mark row stands (the deployment has moved;
-    a malformed mark too), None when the mark could not be read (``failure``: its error's type, for the log); False
-    under the freeze."""
+    (``marked``; None without a mark) and the one the ``default`` slug's guard names (``guarded``); without the freeze
+    the guard is not read (None), and ``marked`` is the mark's workspace once moved (None before the move and for a
+    malformed mark: the route split, slice B, 7.567.00, tells default by it). ``moved``: with no freeze, whether a
+    mark row stands (the deployment has moved; a malformed mark too), None when the mark could not be read
+    (``failure``: its error's type, for the log); False under the freeze."""
 
     frozen: bool
     marked: str | None = None
@@ -211,7 +215,6 @@ class FreezeState:
 
 
 _NOT_FROZEN: Final = FreezeState(frozen=False)
-_MOVED: Final = FreezeState(frozen=False, moved=True)
 
 
 class MarkUnreadable(Exception):
@@ -236,7 +239,8 @@ class FreezeCache:
     raises is not kept: it raises to the caller (a failed mark read under the freeze as ``MarkUnreadable``, a failed
     or empty guard as ``GuardUnreadable``), and the next call reads them again; a failed mark read with no freeze
     answers ``moved=None``, not kept either. Once moved is seen the mark is never read again for the container's
-    life; the freeze row still is (the module docstring: the moved answer is sticky)."""
+    life, its workspace kept with it (``FreezeState.marked``); the freeze row still is (the module docstring: the
+    moved answer is sticky)."""
 
     def __init__(self, read: Callable[[], bool], *, read_mark: Callable[[], str | None],
                  read_guard: Callable[[], str | None], ttl_seconds: float = CACHE_SECONDS,
@@ -249,6 +253,7 @@ class FreezeCache:
         self._value = _NOT_FROZEN
         self._read_at: float | None = None
         self._moved_for_good = False
+        self._moved_to: str | None = None
 
     def state(self) -> FreezeState:
         now = self._clock()
@@ -257,27 +262,29 @@ class FreezeCache:
         if self._read():
             value = FreezeState(frozen=True, marked=self._marked(), guarded=self._guarded())
         elif self._moved_for_good:
-            value = _MOVED   # sticky: the mark is not read again, the freeze row still is, every 30 seconds
+            # sticky: the mark is not read again, the freeze row still is, every 30 seconds
+            value = FreezeState(frozen=False, marked=self._moved_to, moved=True)
         else:
-            moved, failure = self._moved()
+            moved, marked, failure = self._moved()
             if moved is None:
                 self._read_at = None   # not kept: the next call reads again
                 return FreezeState(frozen=False, moved=None, failure=failure)
-            self._moved_for_good = moved
-            value = _MOVED if moved else _NOT_FROZEN
+            self._moved_for_good, self._moved_to = moved, marked
+            value = FreezeState(frozen=False, marked=marked, moved=True) if moved else _NOT_FROZEN
         self._value, self._read_at = value, now
         return value
 
-    def _moved(self) -> tuple[bool | None, str | None]:
-        """Whether a mark row stands (read with no freeze): True for any row, a malformed one too
-        (shared/migration_mark.py ``MalformedMark``: only an absent row is not moved), None for a failed read, with
-        its error's type."""
+    def _moved(self) -> tuple[bool | None, str | None, str | None]:
+        """Whether a mark row stands (read with no freeze), the workspace it names and a failed read's error type:
+        True for any row, a malformed one too (shared/migration_mark.py ``MalformedMark``: only an absent row is not
+        moved; it names no workspace), None for a failed read."""
         try:
-            return self._read_mark() is not None, None
+            marked = self._read_mark()
         except Exception as error:  # noqa: BLE001 - a failed read answers unknown, never not moved
             from shared.migration_mark import MalformedMark  # at first use: shared/aws.py loads Powertools
 
-            return (True, None) if isinstance(error, MalformedMark) else (None, type(error).__name__)
+            return (True, None, None) if isinstance(error, MalformedMark) else (None, None, type(error).__name__)
+        return marked is not None, marked, None
 
     def _marked(self) -> str | None:
         try:
@@ -429,6 +436,29 @@ _MOVED_REFUSED: Final = {
 }
 
 
+#: A malformed mark seen with no freeze (moved, naming no workspace): no workspace is the moved default, so default's
+#: shared stores' writes are refused until an operator fixes the mark (the answer is sticky until the container is
+#: recycled).
+_MARK_MALFORMED: Final = ("The cut-over's mark names no workspace (malformed): default is not told, its shared stores' "
+                          'writes are refused')
+
+
+def move_state() -> FreezeState | None:
+    """This container's answer (``FREEZE.state()``) for a reader that only says less (no log, no count for a failed
+    read), or None when the freeze, or while it stands the mark or the guard, cannot be read: ``deployment_moved``
+    without a reason, and shared/project_request_scope.py ``is_moved_default``, which needs the mark's workspace too.
+    A malformed mark (moved, ``marked`` None) is logged and counted each time it is answered
+    (``DeploymentFreezeUnreadable``, error type ``MalformedMark``; slice B, 7.567.00, round 2), so the operator knows
+    default is refused."""
+    try:
+        state = FREEZE.state()
+    except Exception:  # noqa: BLE001 - unknown: the caller decides, failing closed
+        return None
+    if state.moved is True and state.marked is None:
+        _logged(_MARK_MALFORMED, metric='DeploymentFreezeUnreadable', error_type='MalformedMark')
+    return state
+
+
 def deployment_moved(*, reason: str | None = None) -> bool | None:
     """Whether the deployment has moved (a mark row and no freeze: ``FreezeState.moved``), False under the freeze
     (the freeze refuses, not the move), None when the freeze or the mark cannot be read (the caller fails closed).
@@ -437,10 +467,10 @@ def deployment_moved(*, reason: str | None = None) -> bool | None:
     the middleware's is; without it (a caller that only says less, ``GET /me/workspaces``, the shared stores' check)
     it is not."""
     if reason is None:
-        try:
-            state = FREEZE.state()
-        except Exception:  # noqa: BLE001 - unknown: the caller decides, failing closed
+        found = move_state()
+        if found is None:
             return None
+        state = found
     else:
         read = _state(reason)
         if isinstance(read, DeploymentMoving):
@@ -567,15 +597,23 @@ def deployment_write_pending() -> Generator[None]:
         _PENDING.reset(token)
 
 
-def pending_deployment_write() -> None:
-    """The projects seam's check, where a request that named a workspace resolves to the deployment's rows
-    (shared/project_request_scope.py ``project_scope`` while ``RESOLVE`` is off): ``refuse_while_frozen`` when the
+def pending_deployment_write(*, switched: bool = False) -> None:
+    """The projects seam's check, where a request resolves to the deployment's rows (shared/project_request_scope.py
+    ``project_scope``: while ``RESOLVE`` is off, a request that named a workspace; with it on, ``switched``, one that
+    resolved to no workspace): ``refuse_while_frozen`` when the
     resolver's middleware marked this request a governed write; nothing for a read, a route the freeze lets through,
     or a call outside a request. After the move such a write (its header, any non-blank one, let it past the
     middleware) would land in the deployment's old keys: it answers the 409 ``moved_into_default``
-    (``PROJECTS_MOVED_MESSAGE``) until the projects' switch is on (the route split's slice B)."""
+    (``PROJECTS_MOVED_MESSAGE``) while the projects' switch is off. ``switched`` (the seam with ``RESOLVE`` on, where
+    the request resolved to no workspace: a backstop, the middleware refused such a write already) answers the 409
+    ``workspace_required`` instead (``WORKSPACE_REQUIRED_MESSAGE``: the route split, slice B, 7.567.00): with the
+    switch on the route honours the header, so opening a workspace is what helps, and ``PROJECTS_MOVED_MESSAGE``'s
+    "once projects are switched on" would be wrong."""
     if _PENDING.get():
-        refuse_after_the_move(ROUTE_MOVED_EVEN, message=PROJECTS_MOVED_MESSAGE)
+        if switched:
+            refuse_after_the_move(ROUTE_MOVED)
+        else:
+            refuse_after_the_move(ROUTE_MOVED_EVEN, message=PROJECTS_MOVED_MESSAGE)
 
 
 def pending_workspace_write(workspace: str) -> None:

@@ -85,8 +85,8 @@ def test_enabling_a_source_while_the_move_cannot_be_told_is_the_retryable_503_an
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 
-def _resolved(slug: str):
-    return patch.object(project_request_scope, 'request_workspace', return_value=SimpleNamespace(slug=slug, ws=WS))
+def _resolved(slug: str, ws: str = WS):
+    return patch.object(project_request_scope, 'request_workspace', return_value=SimpleNamespace(slug=slug, ws=ws))
 
 
 @pytest.mark.parametrize(('mark', 'default_refused'), [(MARKED, False), (None, True), (UNREADABLE, True)],
@@ -95,7 +95,8 @@ def test_with_the_switch_on_default_goes_on_after_the_move_until_the_split(freez
     freeze(False, mark=mark)
     event = {'headers': {'X-Workspace-Id': WS}}
     with patch.object(project_request_scope, 'RESOLVE', True):
-        with _resolved('default'):
+        # default: the workspace the mark names (the route split, slice B, 7.567.00, tells default by its id too)
+        with _resolved('default', MARKED):
             if default_refused:
                 with pytest.raises(ValidationError) as raised:
                     refuse_deployment_write_in_workspace(event)
@@ -107,8 +108,12 @@ def test_with_the_switch_on_default_goes_on_after_the_move_until_the_split(freez
             refuse_deployment_write_in_workspace(event)
 
 
-def test_with_the_switch_off_default_goes_on_and_the_move_is_not_read(freeze):
-    reads = freeze(False, mark=MARKED)
-    with _resolved('default'):
-        assert refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': WS}}) is None
-    assert reads.count == 0
+@pytest.mark.parametrize('mark', [MARKED, None, UNREADABLE], ids=['moved', 'not-moved', 'unreadable'])
+def test_with_the_switch_off_default_goes_on_before_and_after_the_move(freeze, mark):
+    """Default, the workspace the mark names, goes on with the switch off; the move is read (slice B, 7.567.00: a
+    workspace that took the slug is refused once moved, test_route_split_switch.py), a move that cannot be told
+    reading as not moved."""
+    reads = freeze(False, mark=mark)
+    with _resolved('default', MARKED):
+        assert refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': MARKED}}) is None
+    assert reads.count == 1

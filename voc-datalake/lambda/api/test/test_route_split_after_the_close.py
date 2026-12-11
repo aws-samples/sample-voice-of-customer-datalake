@@ -170,13 +170,17 @@ def test_a_deployment_erasure_by_a_field_that_stays_the_deployments_is_refused_a
 
 
 def test_a_deployment_whole_source_erasure_is_refused_with_its_own_sentence(closed):
-    """From default it would reach default's own keys only (TENETS D5, 7.475.00): not open past the move yet."""
+    """It no longer runs from the deployment: it is started from default, where it reaches default's own keys only
+    (TENETS D5, 7.475.00), and the sentence says so, and that the deployment's originals stay until the cleanup
+    (slice B, 7.567.00), which an administrator runs (M4's, operator-run after the 30 days)."""
     import settings_handler
 
     before = table_snapshot()
     status, answer, invoke = _erase(closed, {'field': 'source', 'value': 'webscraper'})
     assert (status, answer['code'], answer['error']) == (409, 'moved_into_default',
                                                           settings_handler.WHOLE_SOURCE_PAST_THE_MOVE)
+    assert "original copies of that source's data stay until the move's cleanup" in answer['error']
+    assert "your administrator runs after the move's 30 days" in answer['error']
     invoke.assert_not_called()
     assert table_snapshot() == before
 

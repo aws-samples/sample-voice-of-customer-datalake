@@ -18,6 +18,146 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.567.00] - 2026-12-11
+
+The route split's slice B, its first half (docs/multi-workspace.md, the cut-over's precondition (e4); B1, question 1
+of 2026-12-10): the projects' switch (`PROJECTS_RESOLVE=true`, `-c workspacesNative=true`) is
+deployed during M3's hold, so once the close opens writes a projects write naming default lands in default's own keys.
+This half adds the check M3's resume opens writes on, and fixes the Python reader that told default's sharing by the
+switch alone. Nothing changes before a mark exists, and only M3's script, whose command line still refuses
+`run --apply`, writes one. What changes before any migration: `GET /me/workspaces/current` in a workspace slugged
+`default` reads `MIGRATION#mark` too, and a shared stores' write reads it with the projects' switch off too (in
+default, to tell a workspace that took the slug; in another workspace, for its refusal's sentence) (the freeze's one
+cached read; a deployment with no mark answers as before; a failed read keeps default's answer and the sentence
+before the move, as before).
+
+### Added
+
+- **`scripts/workspaces/migrate_switch.py`** (pure on its clients): `function_switches(lambda_client, resources)` reads
+  each Lambda function of the stacks by its configuration (one `GetFunctionConfiguration` each, M1's
+  `deployed_versions` pattern: no new IAM), skips CDK's own handlers by their logical id (`CDK_HANDLERS`, LOCKSTEP with
+  `lib/app-workspaces-native.test.ts`, read from its source by the test), and reports for each whether its
+  environment turns the switch on (`project_request_scope.resolve_switch`, the functions' own rule: exactly `true`)
+  and its `LastUpdateStatus` (only `Successful` counts: a function still updating may answer from its old
+  environment).
+  - **The `live` alias:** with `-c snapStart=true` API Gateway invokes a SnapStart function's `live` alias
+    (lib/utils/snapstart.ts `SNAPSTART_ALIAS_NAME`, LOCKSTEP, read from its source by the test), a published version
+    with its own environment. Each `AWS::Lambda::Alias` the stacks hold, told by its physical id (the alias's ARN), is
+    read too, with `Qualifier='live'` (the same action), and reported on its own as `<name>:live`: an alias on a
+    version from before the switch reads as off, so the latest and the alias must both be on and `Successful`.
+    Without SnapStart the stacks hold no alias and nothing more is read.
+  - **A failed read** (`ClientError`, `BotoCoreError`: gone, denied, throttled, no endpoint) reports that function or
+    alias off, `unreadable`, never raised: a configuration not read is never a switch on, and the others are still
+    read.
+  - **A weighted alias** (`RoutingConfig`'s `AdditionalVersionWeights`) is read for its primary version only:
+    `GetFunctionConfiguration` does not return the weights, and `lambda:GetAlias` is in none of the operator's
+    documented permissions (docs/deployment.md names `lambda:GetFunctionConfiguration` and `lambda:ListFunctions`;
+    M1 runs with the same credentials), so its refusal is owed, not built (below). The stacks' `live` alias sets no
+    weights (lib/utils/snapstart.ts).
+  - `switch_off(reports)` names each one off, still updating or unreadable as `<name>: <reason>`, sorted by name; no
+    function at all reads as off (`NO_FUNCTIONS`), never as every function on. M3's resume wires it (B's second half).
+- **`project_request_scope.is_moved_default(context, state)`**: default after the move is a mark row and no freeze,
+  and the workspace both slugged `default` and the one the mark names. **`shared_refused(context, state)`** over it,
+  the one rule both the shared stores' refusal and the banner read: every workspace not slugged `default` refused,
+  the moved default never; any other workspace slugged `default` refused with the projects' switch on, and with it
+  off once moved. So a workspace that took the slug before 7.110.00 is not the mark's: after the move its shared
+  stores' write is refused and its banner shows, the switch on or off (before the move, with the switch off, it
+  reads as default, as before). A move that cannot be told reads as not moved (refused with the switch on, going on
+  with it off, as before); a mark naming no workspace (malformed) moves no workspace, so default is refused too. The
+  freeze's cache keeps the mark's workspace once moved (`FreezeState.marked`, the sticky answer too);
+  `deployment_freeze`'s `move_state()` gives a reader that only says less the cached answer (no log or count for a
+  failed read; None when unreadable), and logs and counts a malformed mark each time it answers it
+  (`DeploymentFreezeUnreadable`, error type `MalformedMark`), so the operator knows default is refused.
+
+### Changed
+
+- **`deployment_shared`** (`lambda/api/workspaces_handler.py`, `GET /me/workspaces/current`: the web app's banner and
+  a new automation's refusal) takes the workspace, not its slug, and is `shared_refused`, the rule
+  `refuse_deployment_write_in_workspace` refuses by: with the projects' switch on, default no longer shares the
+  deployment's stores once moved (it used to compare the slug only), and after the move a workspace that took the
+  slug shows the note, the switch on or off. A move that cannot be told reads as not moved, as the refusal reads it.
+  The move is read only for a workspace slugged `default`.
+- **The shared stores' refusals** (`shared/project_request_scope.py`): once moved, a refusal in another workspace
+  points to the default workspace (`SHARED_UNTIL_SWITCHED_MOVED`, `SHARED_IN_EVERY_WORKSPACE_MOVED`), since outside a
+  workspace such a write answers the move's 409; the codes are unchanged. Where that is a dead end, a workspace
+  slugged `default` (one that took the slug, or the real default under a malformed mark) or any workspace under a
+  malformed mark, the refusal asks an administrator (`SHARED_MOVED_ASK_ADMINISTRATOR`). A move that cannot be told
+  keeps the sentence before the move. One read of the freeze's answer decides who is refused and the sentence.
+- **The projects seam's backstop with the switch on** (`project_scope`, a governed write that resolved to no
+  workspace; the middleware refused it already): after the move it answers 409 `workspace_required`
+  (`pending_deployment_write(switched=True)`), not `moved_into_default`'s "it opens there once projects are switched
+  on". With the switch off it is unchanged.
+- **The erasure's sentences past the move** (`api/settings_handler.py`, slice A's carried nits): by author, source id
+  or row, started again from default "is a new erasure with its own id, and one started here before keeps its
+  record"; a whole source no longer runs from the deployment and is started from default, "where it reaches the
+  default workspace's own data only", and the sentence says the deployment's original copies stay until the move's
+  cleanup, "which your administrator runs after the move's 30 days", so the erasure is not complete until then
+  (TENETS D5; the cleanup is M4's, operator-run and reviewed).
+- The registry: 7.551.00's `test_with_no_freeze_and_a_mark_a_write_naming_no_workspace_goes_on_and_the_mark_is_not_read`,
+  which slice A replaced in the code, is replaced in the registry by
+  `test_with_no_freeze_and_a_mark_a_write_naming_no_workspace_is_refused_by_the_split[malformed]`
+  (`feature_gate.py register --replace`).
+
+### Load
+
+New askers of the mark read with no freeze, on the freeze's one cached answer per warm container (one strongly
+consistent GetItem of `MIGRATION#mark` in 30 seconds before the move, one per container life after it):
+`GET /me/workspaces/current` in a workspace slugged `default`, the switch on or off (the workspaces API, whose role
+reads the whole table, and whose `GET /me/workspaces` already reads the same cached answer); and a shared stores'
+write with the switch off too, in default (to tell a workspace that took the slug) and in another workspace (its
+refusal's sentence; before, the mark was read there only with the switch on): the projects API's project create
+(the stack's `WorkspaceResolutionPolicy`, which holds the mark read) and the engagement API's participants, their
+asks and the boards' Promote (`grantMigrationMarkRead` in its own role). Every role on these paths already holds the
+mark read, so no grant changes. The one cached read per container in 30 seconds is shared with every other reader
+of the freeze in that container. M3's switch check is one `GetFunctionConfiguration` per function and per `live`
+alias, run by the operator once per resume. No new grant, table or route.
+
+### Owed (docs/multi-workspace.md, (e4) and (g))
+
+- B's second half: `Store.projects_switch` wired to `migrate_switch.function_switches`, a
+  `projects_switch_off` refusal in `_resume_checks` naming the functions, `run --apply` refused without `--hold`, and
+  the runbook's line (deploy `-c workspacesNative=true`, recorded in cdk.context.json, during the hold; `--hold-max`
+  sized to that deploy, four hours at most).
+- The way back (M4) after that deploy: a redeploy with the switch off once the SSM parameter
+  `/[p-]voc/projects/workspaces-native` is deleted (a synth with the switch off fails while it reads `"true"`), sized
+  into the hold too; M4's runbook is its own.
+- D: the chat stream's sharing read (`slugSharesDeployment`) and the plan step's still say default shares with the
+  switch on after the move, so the chat refuses an agent's or a flow's create in default up front, with the sentence
+  before the move (`SHARED_SENTENCE`, "outside a workspace"), and the plan step refuses it the same way: they agree,
+  and after the move the agents API would refuse those headerless creates anyway (`workspace_required`). D gives the
+  stream and the plan step the move together, with the agents calls' header. (A first cut of B gave the chat stream
+  the move alone; it is not shipped: the chat would have let such a create through to a plan the plan step then
+  refused after the plan's imports ran.)
+- E: the web app's copy of the two sentences (`workspaces.sharedUntilSwitched`, `workspaces.sharedInEveryWorkspace`)
+  still says "outside a workspace" after the move; the web app's agents calls send no header
+  (`frontend/src/api/agentsApi.ts`), so inside default after the move they answer "open a workspace first".
+- A UX risk, named: the web app's `projectsPerWorkspace` (`frontend/scripts/deploy.sh`) is not checked by the resume,
+  so a deploy that leaves it off shows the projects as before the switch while the APIs serve default's own.
+- D and E land before `run --apply` is lifted (docs/multi-workspace.md (e4) and (g)): their "outside a workspace"
+  sentences are a dead end after the move.
+- The weighted alias's refusal: `migrate_switch` reads an alias for its primary version only; refusing an alias with
+  `AdditionalVersionWeights` needs `GetAlias` (`lambda:GetAlias` added to the operator's documented reads). Not
+  built: the stacks' `live` alias sets no weights, so only a change made by hand outside the stacks makes one.
+- C, D and E as 7.566.00 lists them.
+
+### Tests
+
+`lambda/shared/test/test_migrate_switch.py` (stub Lambda client: every function but CDK's handlers read once, the
+switch's rule, only `Successful`, `switch_off` sorted with its reasons, no function reads as off; a failed read,
+botocore's `ClientError` (not found, denied, throttled) or `BotoCoreError` (no endpoint), is off as unreadable and
+the rest still read; the `live` alias read by its qualifier, off on an old version, updating or gone, the latest
+off with the alias on, no alias still passing, another alias not read, one whose id is not an ARN unreadable; only
+the switch, the status and the failure kept; `CDK_HANDLERS` and `LIVE_ALIAS` held to the TS), `lambda/api/test/test_route_split_switch.py`
+(`deployment_shared` before and after the move, with an unreadable mark and with the switch off; the banner and the
+refusal as one rule over every workspace, switch and mark; a workspace that took the slug `default` is not the moved
+default, the switch on or off; `is_moved_default` over each freeze answer; the moved sentences by behaviour, and a
+malformed mark's asking an administrator, logged and counted; the seam's backstop),
+`lambda/shared/test/test_deployment_freeze.py` (the sticky answer keeps the mark's workspace, through a later freeze
+too, a malformed mark naming none; `move_state`, and its log and count of a malformed mark),
+`lambda/api/test/test_route_split_server.py` (default resolved as the mark's workspace),
+`lambda/api/test/test_route_split_after_the_close.py` (the whole source's sentence names the cleanup and who runs
+it).
+
 ## [7.566.00] - 2026-12-11
 
 The route split's slice A (docs/multi-workspace.md, the cut-over's precondition (e4)): after M3's close, a Python API

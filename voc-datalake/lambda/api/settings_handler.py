@@ -2941,13 +2941,22 @@ def _release_erasure_lock(job: dict) -> None:
 
 #: The answer to a deployment erasure by a field that stays the deployment's, after the move (the route split,
 #: 7.566.00): the retention worker would fail it (jobs/retention/handler.py ``DeploymentMoved``), so it is refused here.
+#: Started again from default it is a new erasure, with its own id (train 47's restart lookup, 7.548.00 and 7.550.00,
+#: finds none of the deployment's there); one started here before keeps its record (slice B, 7.567.00, says so).
 ERASURE_PAST_THE_MOVE: Final = ('This deployment has moved into its default workspace: start an erasure by author, '
                                 "source id or row from the default workspace (it reaches the deployment's originals "
-                                'too); an erasure by email still runs here.')
-#: A whole source's (``SOURCE_FIELD``): from default it would reach default's own keys only (TENETS D5, 7.475.00), so
-#: it is not sent there.
-WHOLE_SOURCE_PAST_THE_MOVE: Final = ('This deployment has moved into its default workspace, and erasing a whole source '
-                                     'is not open past the move yet; an erasure by email still runs here.')
+                                'too; it is a new erasure with its own id, and one started here before keeps its '
+                                'record); an erasure by email still runs here.')
+#: A whole source's (``SOURCE_FIELD``): it no longer runs from the deployment, and is started from default, where it
+#: reaches default's own keys only (TENETS D5, 7.475.00; the deployment's originals stay until the cleanup, as the
+#: worker's ``DeploymentMoved`` says, jobs/retention/handler.py, and the sentence says so: the person knows the
+#: erasure is not complete before the cleanup, M4's, which an operator runs and reviews after the move's 30 days,
+#: never automatically: the sentence names who). Worded in slice B (7.567.00).
+WHOLE_SOURCE_PAST_THE_MOVE: Final = ('This deployment has moved into its default workspace: erase a whole source from '
+                                     "the default workspace, where it reaches the default workspace's own data only; "
+                                     "an erasure by email still runs here. The deployment's original copies of that "
+                                     "source's data stay until the move's cleanup, which your administrator runs "
+                                     "after the move's 30 days, so the erasure is not complete until then.")
 
 
 def _refuse_a_deployment_erasure_past_the_move(field: object) -> None:

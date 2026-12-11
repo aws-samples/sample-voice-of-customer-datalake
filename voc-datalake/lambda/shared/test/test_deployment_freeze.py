@@ -133,13 +133,13 @@ def test_while_frozen_the_mark_is_read_once_with_the_freeze_and_kept_the_same_30
 def test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky():
     """The route split (slice A, 7.566.00): with no freeze the mark tells whether the deployment has moved; once seen
     the mark is never read again for the container's life (nothing removes a mark after writes open), and the freeze
-    row still is, every 30 seconds."""
+    row still is, every 30 seconds. The mark's workspace is kept with it (slice B, 7.567.00: default is told by it)."""
     clock = _Clock()
     cache, reads, marks = _cache(False, clock=clock, mark=MARKED)
-    assert cache.state() == FreezeState(frozen=False, marked=None, moved=True)
+    assert cache.state() == FreezeState(frozen=False, marked=MARKED, moved=True)
     for _ in range(3):
         clock.now += 3600
-        assert cache.state().moved is True
+        assert cache.state() == FreezeState(frozen=False, marked=MARKED, moved=True)
     assert (reads.count, marks.count) == (4, 1)
 
 
@@ -154,6 +154,7 @@ def test_once_moved_a_freeze_written_later_is_seen_and_refuses(freeze):
         deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_SHARED)
     clock.now += 30
     assert deployment_freeze.deployment_moved() is True
+    assert deployment_freeze.move_state() == FreezeState(frozen=False, marked=MARKED, moved=True)
     assert reads.marks is not None
     assert (reads.count, reads.marks.count) == (3, 2)   # the second mark read was the freeze's own
 
@@ -172,7 +173,33 @@ def test_without_the_freeze_and_no_mark_the_deployment_has_not_moved_kept_30_sec
 
 def test_a_malformed_mark_with_no_freeze_counts_as_moved():
     cache, _reads, _marks = _cache(False, clock=_Clock(), mark=MalformedMark())
-    assert cache.state().moved is True
+    assert cache.state() == FreezeState(frozen=False, marked=None, moved=True)   # moved, naming no workspace
+
+
+def test_move_state_is_the_caches_answer_and_none_when_it_cannot_be_read(freeze):
+    """For a reader that only says less: no log, no count, None for a failed read (the caller fails closed)."""
+    freeze(_denied())
+    with patch.object(deployment_freeze, '_logged') as logged:
+        assert deployment_freeze.move_state() is None
+    logged.assert_not_called()
+    freeze(False, mark=None)
+    assert deployment_freeze.move_state() == FreezeState(frozen=False, moved=False)
+
+
+def test_move_state_logs_and_counts_a_malformed_mark_each_time_it_answers_it(freeze):
+    """A malformed mark (moved, naming no workspace) refuses default's shared stores' writes until it is fixed (slice
+    B, 7.567.00, round 2): each answer of it is logged and counted, so the operator knows; a well-formed mark is not."""
+    freeze(False, mark=MalformedMark())
+    with patch.object(deployment_freeze, '_logged') as logged:
+        for _ in range(2):
+            assert deployment_freeze.move_state() == FreezeState(frozen=False, marked=None, moved=True)
+    assert logged.call_count == 2
+    assert logged.call_args.kwargs == {'metric': 'DeploymentFreezeUnreadable', 'error_type': 'MalformedMark'}
+    assert 'names no workspace' in logged.call_args.args[0]
+    freeze(False, mark=MARKED)
+    with patch.object(deployment_freeze, '_logged') as logged:
+        assert deployment_freeze.move_state() == FreezeState(frozen=False, marked=MARKED, moved=True)
+    logged.assert_not_called()
 
 
 def test_a_failed_mark_read_with_no_freeze_is_unknown_and_not_kept():

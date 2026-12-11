@@ -52,8 +52,8 @@ from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.ws_repo import WorkspaceScope, scope_of
 
 __all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'SCOPE_CONTEXT_KEY', 'WORKSPACE_REQUIRED_CODE', 'ProjectScope',
-           'held_scope', 'is_workspace_member', 'project_scope', 'refuse_deployment_write_in_workspace',
-           'workspace_members', 'workspace_role']
+           'held_scope', 'is_workspace_member', 'project_scope',
+           'refuse_deployment_write_in_workspace', 'shared_refused', 'workspace_members', 'workspace_role']
 
 #: The 409's code of a route not per workspace yet, asked in a workspace (3h-S12a-1): the projects routes'
 #: (api/projects_handler.py) and the engineering agents' (shared/engineering_workspace.py).
@@ -92,6 +92,20 @@ SHARED_UNTIL_SWITCHED: Final = ('Projects, people and agents are shared across t
 #: LOCKSTEP with the stream's copy and the web app's ``workspaces.sharedInEveryWorkspace``.
 SHARED_IN_EVERY_WORKSPACE: Final = ('People and agents are shared across the deployment until workspaces are '
                                     'switched on: do this outside a workspace.')
+#: The two refusals once the deployment has moved into default (a mark row and no freeze: shared/deployment_freeze.py
+#: ``deployment_moved``; the route split, slice B, 7.567.00): outside a workspace such a write answers the move's 409
+#: then, and default takes it (its people and agents being the deployment's own), so they point to default. Their codes
+#: are the same (the web app gates on the code and gives its own copy, which slice E of the route split moves).
+SHARED_UNTIL_SWITCHED_MOVED: Final = ('Projects, people and agents are shared across the deployment until workspaces '
+                                      'are switched on: do this in the default workspace.')
+SHARED_IN_EVERY_WORKSPACE_MOVED: Final = ('People and agents are shared across the deployment until workspaces are '
+                                          'switched on: do this in the default workspace.')
+#: The refusal once moved where pointing to default would be a dead end (slice B, 7.567.00, round 2): the workspace
+#: is itself slugged ``default`` but not the mark's (one that took the slug before 7.110.00), or the mark names no
+#: workspace (malformed, so default is refused too). Only an administrator can finish the move; the code is the
+#: switch's, as above.
+SHARED_MOVED_ASK_ADMINISTRATOR: Final = ("People and agents can't be changed in this workspace until the deployment's "
+                                         'move into the default workspace is finished: ask your administrator.')
 SHARED_UNTIL_SWITCHED_CODE: Final = 'shared_until_switched_on'
 SHARED_IN_EVERY_WORKSPACE_CODE: Final = 'shared_in_every_workspace'
 #: The 409 of a project request that names no workspace with the switch on (``RESOLVE``, 3h-S12a-2a): a deployment
@@ -133,12 +147,57 @@ def project_scope(event: Mapping[str, Any], *, fresh: bool) -> ProjectScope:
     # A fault while resolving answers the resolver's fixed 500 (the AWS text stays in the log).
     context = request_workspace(dict(event), WORKSPACE_FAULT, fresh=fresh, elevate=False)
     if context is None:
-        # (the middleware refused such a write already: it named no workspace; a backstop, inside its requests only)
-        deployment_freeze.pending_deployment_write()
+        # (the middleware refused such a write already: it named no workspace; a backstop, inside its requests only:
+        # after the move, workspace_required, the switch being on; route split slice B, 7.567.00)
+        deployment_freeze.pending_deployment_write(switched=True)
         return DEPLOYMENT
     # (the middleware refused a write by a header naming default's workspace already; a backstop on the resolved one)
     deployment_freeze.pending_workspace_write(context.ws)
     return ProjectScope(workspace=scope_of(context), membership=membership_of(context), context=context)
+
+
+def is_moved_default(context: WorkspaceContext, state: deployment_freeze.FreezeState | None) -> bool:
+    """Whether ``context`` is the default workspace the deployment has moved into, by ``state`` (the freeze's answer,
+    shared/deployment_freeze.py ``move_state``; the route split, slice B, 7.567.00): a mark row and no freeze, and
+    the workspace both slugged ``default`` and the one the mark names. Then the shared stores' rows are default's own
+    until they are split: default's write to them goes on, and its banner says nothing. The one rule for
+    ``refuse_deployment_write_in_workspace`` and api/workspaces_handler.py ``deployment_shared``. A workspace that took
+    the slug ``default`` before it was reserved (7.110.00) is not the mark's, so it is not; nor is any workspace when
+    the move cannot be told (``state`` None, a failed mark read) or the mark names no workspace (malformed): fail
+    closed. (``moved`` is never True under the freeze, and a workspace's id is never None, so neither a freeze nor a
+    malformed mark's None can match.)"""
+    return (state is not None and state.moved is True and context.slug == DEFAULT_WORKSPACE_SLUG
+            and context.ws == state.marked)
+
+
+def shared_refused(context: WorkspaceContext, state: deployment_freeze.FreezeState | None) -> bool:
+    """Whether ``context``'s write to the deployment's shared stores is refused, by ``state``
+    (shared/deployment_freeze.py ``move_state``): the one rule ``refuse_deployment_write_in_workspace`` refuses by and api/workspaces_handler.py
+    ``deployment_shared`` shows the banner by (slice B, 7.567.00). Nothing once those stores are split; every
+    workspace not slugged ``default`` (``state`` is not consulted for one, so a caller need not read it); the moved
+    default (``is_moved_default``) never. Any other workspace slugged ``default`` (the real one before the move, a
+    malformed mark, or one that took the slug before 7.110.00): with the projects' switch on, refused (its projects
+    are its own); with it off, refused only once moved (a mark row and no freeze), so a squatter is refused either
+    way, and before the move default goes on as before. A move that cannot be told (``state`` None, or ``moved``
+    None) reads as not moved: with the switch on refused, with it off default goes on, as before the move."""
+    if SHARED_STORES_SPLIT:
+        return False
+    if context.slug != DEFAULT_WORKSPACE_SLUG:
+        return True
+    if is_moved_default(context, state):
+        return False
+    return RESOLVE or (state is not None and state.moved is True)
+
+
+def _refusal_sentence(context: WorkspaceContext, state: deployment_freeze.FreezeState | None) -> str:
+    """The refusal's sentence: before the move (or a move that cannot be told) the switch's own; once moved, pointing
+    to default only from a workspace not slugged ``default`` under a mark that names one, else asking an
+    administrator (``SHARED_MOVED_ASK_ADMINISTRATOR``)."""
+    if state is None or state.moved is not True:
+        return SHARED_IN_EVERY_WORKSPACE if RESOLVE else SHARED_UNTIL_SWITCHED
+    if context.slug == DEFAULT_WORKSPACE_SLUG or state.marked is None:
+        return SHARED_MOVED_ASK_ADMINISTRATOR
+    return SHARED_IN_EVERY_WORKSPACE_MOVED if RESOLVE else SHARED_UNTIL_SWITCHED_MOVED
 
 
 def refuse_deployment_write_in_workspace(event: Mapping[str, Any]) -> None:
@@ -151,21 +210,30 @@ def refuse_deployment_write_in_workspace(event: Mapping[str, Any]) -> None:
     (the pages' note says so; frontend/src/workspace/DeploymentDataNotice.tsx). Not a security boundary: the same
     person may make it outside a workspace or (the projects' switch off) in default, where it goes on as before; with
     the switch on default is refused too, its projects being its own, until the deployment has moved into default
-    (a mark row and no freeze: then default goes on again, route split slice A); once those stores are split
+    (a mark row and no freeze, and the workspace the mark names: ``is_moved_default``; then default goes on again,
+    route split slices A and B); once those stores are split
     nothing is refused
     or resolved here. The workspace is resolved as the request names it (the one 404 for one it may
-    not enter); a workspace that took the slug ``default`` before it was reserved reads as default."""
+    not enter); who is refused is ``shared_refused``'s one rule: a workspace that took the slug ``default`` before it
+    was reserved reads as default before the move (with the switch off), and after the move it is not the mark's
+    workspace, so it is refused, the switch on or off. Once moved, the refusal's sentence points to default
+    (``SHARED_UNTIL_SWITCHED_MOVED``, ``SHARED_IN_EVERY_WORKSPACE_MOVED``; slice B, 7.567.00), the code the same, unless
+    that is a dead end (a workspace slugged ``default``, or a malformed mark: ``SHARED_MOVED_ASK_ADMINISTRATOR``); a
+    move that cannot be told keeps the sentence before the move. The freeze's cached answer is read once, for every
+    workspace a request names."""
     if SHARED_STORES_SPLIT:
         return
     context = request_workspace(dict(event), WORKSPACE_FAULT, elevate=False)
+    if context is None:
+        return
     # (with the projects' switch on, default too: its projects are its own then, and these stores read the
     # deployment's; but after the move default goes on until the stores are split, the deployment's people being
-    # default's own: shared/deployment_freeze.py ``deployment_moved``, a mark that cannot be read refusing as before)
-    default_refused = RESOLVE and deployment_freeze.deployment_moved() is not True
-    if context is not None and (default_refused or context.slug != DEFAULT_WORKSPACE_SLUG):
-        if RESOLVE:
-            raise ValidationError(SHARED_IN_EVERY_WORKSPACE, code=SHARED_IN_EVERY_WORKSPACE_CODE)
-        raise ValidationError(SHARED_UNTIL_SWITCHED, code=SHARED_UNTIL_SWITCHED_CODE)
+    # default's own; a mark that cannot be read refusing as before. One read of the freeze's answer for both.)
+    state = deployment_freeze.move_state()
+    if not shared_refused(context, state):
+        return
+    raise ValidationError(_refusal_sentence(context, state),
+                          code=SHARED_IN_EVERY_WORKSPACE_CODE if RESOLVE else SHARED_UNTIL_SWITCHED_CODE)
 
 
 def held_scope(context: Mapping[str, Any]) -> ProjectScope:
