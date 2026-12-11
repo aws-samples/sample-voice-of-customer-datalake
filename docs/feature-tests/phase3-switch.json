@@ -214012,6 +214012,50 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "36dd9f74d"
       }
+    },
+    {
+      "id": "7.565.00",
+      "aliases": [
+        "7.565.0"
+      ],
+      "title": "7.564.00's two follow-ups: the one change 7.564.00 left out of its own entry, and a test that pins what a failed read of a deployment project's META says.",
+      "source": {
+        "changelog": "7.565.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_live_read_messages.py::test_the_agents_apis_prd_check_still_names_the_prd",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "17ba747c540fa081babaafb4097fe0abe8368314f173f1d4c5cd57d8be5d36dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_live_read_messages.py::test_a_link_writers_read_names_the_project",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "17ba747c540fa081babaafb4097fe0abe8368314f173f1d4c5cd57d8be5d36dd",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "7.565.00 adds a unit test pinning the messages of a failed read of a deployment project's META (its log line and its 500 for the agents API's PRD check and for the participant link writers) and a CHANGELOG line naming 7.564.00's log rename. No code changes, so no page, route or answer a person sees changes.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

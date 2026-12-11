@@ -18,6 +18,45 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.565.00] - 2026-12-11
+
+**7.564.00's two follow-ups**: the one change 7.564.00 left out of its own
+entry, and a test that pins what a failed read of a deployment project's `META` says. Tests and this entry only.
+
+### Fixed
+
+- **What 7.564.00 also changed, written here** (its section is released, so it is not rewritten): the log line of a
+  failed read in `lambda/shared/project_writes.py` `deployment_project_live` is "Project read failed" for both its
+  callers. Before 7.564.00 both logged "PRD project read failed": the agents API's PRD check and, since 7.558.00,
+  the participant link writers' read, whose 500 also said "the PRD" until 7.564.00. The agents API's answer is
+  unchanged: "Could not check the PRD. Please retry."
+
+### Tests
+
+- `lambda/api/test/test_project_live_read_messages.py` (new): a read that fails (a throttled GetItem) logs "Project
+  read failed" once and answers a 500, each case through its real caller:
+  - "Could not check the PRD. Please retry." for the agents API's PRD check (`agents_handler.py`
+    `_require_deployment_prd`);
+  - "Could not check the project. Please retry." for the participant link writers' read
+    (`engagement_identity.py` `deployment_project_stands`).
+  Each assertion is red on its own break: the link writers' read with no `what` (it says "the PRD"), the agents API
+  passing `what='the project'`, and the old log line (both cases).
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.565.00 is seeded with its two tests, and an e2e `no-user-flow` exemption
+  is proposed: tests and a CHANGELOG line, no change a person sees. The test file is new, so no accepted entry moves.
+- `lib/test-support/baseline.json`: the version's template hashes only.
+
+### Tenet check
+
+- **Tenet 6 (fail-closed):** now pinned through both callers. A failed read is a 500 naming what was checked, never
+  an answer.
+- **D4 (deletes and changes are recorded):** the release record now says what 7.564.00 changed, its log line
+  included.
+- **Tenets 1 to 5 and 7, D1 to D3, D5 to D8:** untouched (no code change).
+- **What it is not:** no change to any read, message or route.
+
 ## [7.564.00] - 2026-12-11
 
 **A link request whose project's delete began after its gate creates no person** (option (A) of 2026-12-11; 7.558.00's
