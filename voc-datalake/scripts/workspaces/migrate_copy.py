@@ -3457,8 +3457,9 @@ PROJECTS: Final = row_objects.FAMILY
 #: itself may since have been replaced or expired, so it is not read); any other gone row of a live project, or of
 #: one with no ``META``, stops M3 (``projects#not_a_route``). A project's people and list links in
 #: voc-participants (``PROJECT#{p}`` / ``LIST#…``, ``PERSON#…``) go in any state of the project: an unlink, a
-#: list's delete and a person's erasure remove them (shared/participants_lists.py, participants_erasure.py), a
-#: project's delete none. Each row's objects go first
+#: list's delete and a person's erasure remove them (shared/participants_lists.py, participants_erasure.py), and
+#: since 7.558.00 the project's delete (``delete_project_links``; the linked list's and person's ``project_ids``
+#: changed with it, which the ``participants`` family's copy puts again). Each row's objects go first
 #: (``_project_objects_first``, call 3), as M2 copied them: a prototype's page, a product document's two files,
 #: and every copy in a persona's avatar folder stamped as the project's (``project-id``), each recorded; one
 #: unstamped or another project's is kept, as the deployment keeps it. The deployment removes them after the row,

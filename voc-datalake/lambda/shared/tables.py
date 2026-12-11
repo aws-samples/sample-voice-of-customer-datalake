@@ -44,6 +44,12 @@ def get_jobs_table():
     return _get_table(JOBS_TABLE_ENV)
 
 
+def get_participants_table():
+    """Get voc-participants' table resource (None when ``PARTICIPANTS_TABLE`` is unset): the projects API's, for a
+    project's delete of its links (since 7.558.00)."""
+    return _get_table('PARTICIPANTS_TABLE')
+
+
 def get_aggregates_table():
     """Get aggregates table resource. Requires AGGREGATES_TABLE env var."""
     return _get_table('AGGREGATES_TABLE')

@@ -18,6 +18,202 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.558.00] - 2026-12-11
+
+**A project's delete removes its links to lists and people** (decided on 2026-12-10, item (3); TENETS.md
+D5). Until now a deleted project's `PROJECT#{id}` rows in voc-participants stayed, and each linked list and person kept
+the project in its `project_ids`. Now the delete removes both, in the deployment and in a workspace, and M3's delta
+deletes their copies in default. A backfill finds the deployment's projects deleted before this release.
+
+### Upgrade notes
+
+- **The backfill, before the cut-over's flip** (the owner's call; best before M3's first real run). A deployment
+  project whose delete finished before 7.558.00 kept its links, and a finished delete is never reopened. Run before
+  the flip (M3's last delta), the delta deletes default's copies of what it removed; after it, nothing would. From
+  `voc-datalake/`, with the operator's own credentials:
+  1. on a deployment with projects made before 7.48.00, `scripts/projects/backfill_review_registries.py` first
+     (else those projects are not in the registry and are not found);
+  2. `.venv/bin/python scripts/projects/backfill_deleted_project_links.py` (a dry run: the counts of finished deletes
+     with links, of their links and of those with no audit row, never an id);
+  3. if any has no audit row, `scripts/projects/backfill_project_delete_audit.py --apply --operator ID` first:
+     `--apply` is refused, removing nothing, until each has one (the links are part of that recorded delete);
+  4. the same with `--apply --operator ID` (the summary names the operator).
+  Run it once 7.558.00 is deployed to every writer (the projects API and the engagement API): a delete an older
+  function finished during the rollout, or a link an older writer put during a delete, is found only by a run after
+  that.
+  Both tables are the one core stack's (`--stack`): voc-participants its `ParticipantsTableName` output (no flag),
+  and voc-projects, however named (`--projects-table`, `PROJECTS_TABLE`), must be its `ProjectsTableName`, else
+  the run is refused. It may be rerun at any time (it acts on every finished delete with links). It needs
+  `cloudformation:DescribeStacks` on the core stack, Query and GetItem on voc-projects, and Query, UpdateItem and
+  DeleteItem on voc-participants.
+- **Deploy order:** none. The projects API gets its grant and `PARTICIPANTS_TABLE` in the same deploy as the code.
+
+### Changed
+
+- `lambda/api/projects.py` `delete_project`: after the review links and before the `deleted` tombstone, the project's
+  links in voc-participants (`_delete_project_participant_links`). A delete stopped there stays `deleting`, and its
+  retry reads the links again. Without `PARTICIPANTS_TABLE` it refuses before its fence (a `ConfigurationError`,
+  nothing deleted), unlike voc-jobs' log-and-go-on: a finished delete is never reopened, so its links would stay.
+- The link writers read the project again after their puts (`participants_lists.py` `link_while_live`,
+  `engagement_identity.py` `deployment_project_stands`: its `META`, strongly consistent): `POST
+  /participants/projects/{id}` and a feature request's promote. A delete whose fence landed after the route's gate
+  may have read the links before these were put; its links are then taken back and the route answers the
+  project's 404. A put is either read by the delete (after its fence) or sees the fence. A put or a read again
+  that fails takes back the links that call created (each put asks for its old item, `ReturnValues` `ALL_OLD`: a
+  link the delete removed and this call put again counts as created, one another request made as not), then
+  re-raises; a take-back that fails does not stop the others. Each take-back goes
+  in the delete's order (`_take_back`: `project_ids` first, then the link). A promote taken back keeps its
+  requesters' list and members, linked to no project.
+- `lambda/shared/participants_lists.py` `delete_project_links` (new): reads the project's partition strongly
+  consistent, keys only, every page, then for each link (`is_project_link`: `LIST#{id}` or `PERSON#{id}`) removes
+  the project from that list's or person's `project_ids` first, then deletes the link. A row of the partition that
+  is no link is left.
+- `lambda/shared/tables.py` `get_participants_table` (new).
+- `lib/stacks/api-projects-participant-links.ts` (new), from `api-projects-lambda.ts`: the projects API's role gets
+  three statements on voc-participants:
+  - Query of `PROJECT#*` and one workspace id's `WS#{id}#PROJECT#*`, the keys alone (`SPECIFIC_ATTRIBUTES`);
+  - DeleteItem there, the key alone, nothing returned;
+  - UpdateItem of `project_ids` alone on `LIST#*` and `PERSON#*` (and one workspace id's), nothing returned.
+  The Query and the UpdateItem are in `ProjectsParticipantLinksPolicy`, a customer-managed policy attached to the
+  projects role alone, with the audit-row guard's Deny: all three inline would take the role's policy past its 70%
+  check (7,697 characters). The DeleteItem is inline, as no table delete lives in a managed policy. The policy's
+  one resource is the one 7.556.00's beacons fold gave back (option (b) of 2026-12-10): the performance-tier synth goes
+  425 → 426, at the owner's gate of 426 again, which is unchanged.
+- `scripts/workspaces/migrate_copy.py`: the projects family's gone-rule comment. A gone link's copy already went in any
+  state of its project, so the delta needs no change: a delete in the deployment now takes default's copies with it,
+  and the `participants` family's copy puts the changed `project_ids` again.
+- Docs: `docs/participants.md` (the data model), `docs/project-workspace.md` ("Deleting"), `docs/multi-workspace.md`
+  (7.558.00's row).
+
+### Added
+
+- `scripts/projects/backfill_deleted_project_links.py`: the deployment registry's finished deletes (`status:
+  deleted`; the persona library's container and malformed ids left out), their links counted by the delete's own
+  rule, and with `--apply` removed as the delete removes them. A delete still under way is left to its own retry.
+  It writes no row of its own: the links are part of the project's delete, which its `AUDIT#delete` row records,
+  so `--apply` is refused while any such delete has none. voc-participants is the core stack's output, never a
+  flag or an environment variable that may name another deployment's table, and voc-projects must be that same
+  stack's, else the run is refused.
+
+### Tests
+
+- `lambda/shared/test/test_participants_project_links_delete.py` (new, moto):
+  - in the deployment and in a workspace, the project's links go and its list and person forget it; another project's
+    link and every other scope's rows stay;
+  - a second run finds nothing;
+  - a row of the partition that is no link stays;
+  - a delete stopped after the list forgot the project leaves the link, and a rerun finishes;
+  - every request fits the grant, in the deployment and through the workspace view: the Query keys only, strongly
+    consistent, `SPECIFIC_ATTRIBUTES`, no index or filter; the UpdateItem exactly `DELETE project_ids :p` under
+    `attribute_exists(pk)`; the DeleteItem the key alone; none asks for anything back;
+  - a link put after the delete began is taken back by `link_while_live`, its list's and person's `project_ids` too;
+    one to a standing project stays, the project read after the puts;
+  - `deployment_project_stands`: a live project stands; a fenced, a deleted or a missing one does not;
+  - a failed read again takes back only the links that call created, a link the delete removed and the call put
+    again among them; a put failing part way takes back those already put; a take-back goes `project_ids` first,
+    then the link, and one that fails does not stop the others;
+  - every request fits the grant for a person's link too (`PERSON#`).
+- `lambda/api/test/test_participant_links_race.py` (new, moto, the real routes): a link `POST` and a promote whose
+  project's delete is fenced inside their first put answer 404 and leave no link (nor the project in the list's
+  `project_ids`); with no delete, a link `POST` links as before.
+- `lambda/api/test/test_project_delete_participant_links.py` (new, moto):
+  - `delete_project` in the deployment and in a workspace removes the links and the project from `project_ids`;
+  - a workspace's delete leaves the deployment's links with the same ids;
+  - a delete stopped at its links stays `deleting`, and its retry finishes them;
+  - with no `PARTICIPANTS_TABLE` the delete refuses before its fence and the project stays as it was.
+- `lambda/api/test/participant_links_stub.py` (new): an empty voc-participants for the twelve delete suites that
+  predate it, each importing its autouse fixture in one line (not the conftest, whose change would have moved every
+  API test's registry digest).
+- `lambda/api/test/test_engagement_workspace.py`: the promote's stub links through `link_while_live`.
+- `lambda/shared/test/test_ws_raw_access.py`: the moved calls ratcheted (the two writers' links to
+  `link_while_live`, `deployment_project_stands`'s read).
+- `lambda/shared/test/test_backfill_deleted_project_links_script.py` (new, moto):
+  - the dry run counts what `--apply` removes (a stray `LIST#` with no id is no link) and writes nothing;
+  - `--apply` removes only finished deletes' links (a delete under way and a live project keep theirs), and a second
+    run finds none;
+  - `--apply` is refused, removing nothing, while a finished delete with links has no audit row;
+  - the summary names no project, list or person, only the operator;
+  - the command line needs an operator;
+  - voc-participants is the core stack's output, never a flag or the environment; a voc-projects from another
+    deployment is refused.
+- `lambda/shared/test/test_migrate_copy_delta_projects.py`: a finished delete in the deployment now removes its links,
+  and the delta deletes their copies with their tombstones (two more `projects` deletes).
+- `lib/stacks/api-projects-participant-links.test.ts` (new): the policy's two Allows and the inline DeleteItem,
+  exactly, on the table itself; the policy attached to the projects role alone, with the audit-row guard; and
+  `PARTICIPANTS_TABLE` in the function's environment.
+- `lib/stacks/api-engagement-budget.test.ts`: the release ceiling 425 → 426 (`ProjectsParticipantLinksPolicy`), at
+  the gate (api-stack-snapstart.test.ts, unchanged).
+- `lib/test-support/baseline.json`: four stacks' template hashes move (the version; VocApiStack's new policy,
+  statement and environment variable); no construct name changes.
+- `lib/customer-data-deletes.test.ts`: the projects role is allowlisted on voc-participants for `PROJECT#*` and one
+  workspace id's `WS#{id}#PROJECT#*`, a project's delete of its links.
+- `lambda/shared/test/test_project_workspace_keyword.py`: the backfill's three literal `workspace=None` calls
+  ratcheted, and the writers' moved to `link_while_live`.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.558.00 is seeded with its 31 tests (one entry per test function, its
+  digest covering every case), and an e2e `no-user-flow` exemption is proposed: no user flow changes, since a
+  deleted project already answers 404 on every route, its participants view included. The one new answer is
+  race-only: a link `POST` or a promote whose project's delete began between the gate and the puts answers that
+  project's 404, as a request a moment later would. The registry's digests are per file, so the accepted entries of the
+  touched test files move (82), and an evaluator records them again:
+  - `test_migrate_copy_delta_projects.py`: 7.543.00's 17;
+  - `test_project_workspace_keyword.py` (the ratchets' lines): 3 each of 7.219.00, 7.224.00 and 7.267.00;
+  - `lib/customer-data-deletes.test.ts` (the allowlist's new line): 7.360.00's 1;
+  - the delete suites' one-line stub import: `test_project_delete_review_links.py` 7.148.00's 13,
+    `test_project_delete_audit_row.py` 7.199.00's 9, `test_project_delete_threads.py` 7.200.00's 10,
+    `test_project_delete_finished_race.py` 7.201.00's 2 and 7.338.00's 2, `test_admin_deleted_project_404.py`
+    7.197.00's 6 and 7.199.00's 2, `test_deletes_workspace.py` 7.126.00's 7, 7.299.00's 1 and 7.324.00's 2,
+    `test_projects_mutation_1266_2671.py` 7.356.01's 1.
+- `TENETS.md`:
+  - D5's gap row: the deleted project's links to lists and people go with its delete since 7.558.00, and M3's delta
+    deletes their copies. A deployment delete finished before then keeps them until the backfill's `--apply` (the
+    owner's call, before the cut-over's flip, best before M3's first real run). Two things of a deleted project stay open, as before: an object left at its source
+    and a live persona's earlier images.
+  - The IAM gap row: the projects role's new grant on voc-participants, which IAM cannot pin to one project.
+- `docs/multi-workspace.md`: 7.558.00's row.
+
+### Tenet check
+
+- **Data first (tenet 1), D5:** a deleted project no longer leaves its links to people behind, nor its id in their
+  rows. D5's sentence closes for every delete from 7.558.00, but for a link writer killed between its puts and its
+  check (its Lambda's timeout, open: a rerun of the backfill removes what it left), and for earlier deletes once the
+  backfill's `--apply` runs.
+- **D4:** the links are part of the project's delete, recorded by its `AUDIT#delete` row (`project#{id}`, a
+  workspace's `project#{ws}#{id}`), written
+  before any sweep. No new kind. The backfill refuses `--apply` for a delete with no such row. Open: who ran the
+  backfill's `--apply`, and when, is in its printed summary only, not in a row of its own (7.200.00's sweep writes
+  one per removal); a follow-up.
+- **D1:** a list's or person's `project_ids` is changed in place with no earlier version kept, as an unlink always
+  did: no new kind of overwrite.
+- **D2:** a link is primary data, kept unless its owner deletes it; D5's second paragraph is what allows it to go
+  (deleting a workspace artifact really deletes it), and the project's delete is its owner's act.
+- **Tenet 6 (fail-closed), Trust:**
+  - a delete with no voc-participants configured refuses before its fence, deleting nothing;
+  - a link put while a delete runs is taken back by its writer, also when a put or its check fails (the links that
+    call created, each put saying so); only a writer killed mid-call takes nothing back (open, above);
+  - the new grant is held to the partitions and attributes the delete names, with nothing returned. IAM cannot pin
+    the project, the workspace or the sort key, nor require the row to exist: TENETS.md's IAM gap row says so, and
+    only the code holds it to the deleted project's own links.
+- **Tenet 7 (cost) and Scale:** one keys-only Query of one partition per delete, and two writes per link; one
+  strongly consistent GetItem of the project's `META` per link `POST` and per promote (each put asks for its old
+  item, no read of the partition). No hot key, no whole-table read. The links have no cap of their own, so a project with many hundreds of them may need more
+  than one try of its delete within the API's 29 s; each try keeps its progress. The backfill is one registry
+  Query and a GetItem per project, one paged read of the deployment's `AUDIT#delete` partition (its filter applied
+  after the read, so the whole partition is read), plus one keys-only Query per finished delete, run once or rerun. VocApiStack's resource count goes 425 → 426, the gate: the new policy
+  takes the resource 7.556.00's fold gave back.
+- **Tenets 2 to 5, D3, D6 to D8:** untouched.
+- **What it is not:**
+  - no change to M3's delta logic, a list's delete or an erasure; the links' routes change only by the read again
+    after their puts and its race-only 404;
+  - no check at the cut-over's flip that the backfill ran: a carry, written in `migrate_cutover.py`'s
+    `RUNS_AFTER_M3_2` and docs/multi-workspace.md's "What waits for the maintainers";
+  - no cap on a project's links, and no batched writes in the delete (a follow-up if a project's links ever reach
+    many hundreds);
+  - no scan of voc-participants for links of projects the registry does not list (a project made before 7.48.00
+    whose registry backfill never ran): the registry is the backfill's one reach, as the audit backfill's is.
+
 ## [7.557.00] - 2026-12-11
 
 **A workspace's feedback boards take writes**, by the owner's F3 (a) and viewers (a) (2026-12-10). Members post, +1 and

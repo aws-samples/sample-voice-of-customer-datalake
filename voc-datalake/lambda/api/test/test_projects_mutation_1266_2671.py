@@ -38,6 +38,7 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 from projects_mutation_fixtures import PERSONA_SECTIONS
 
 import projects

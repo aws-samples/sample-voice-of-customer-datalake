@@ -7,7 +7,8 @@ or remove never counts twice). The person META's ``list_ids`` set moves with it 
 so a page of up to 500 people shows their lists from the one read that fetched them
 (no Query per person). A project link is ``PROJECT#{project}`` /
 ``LIST#{list}`` or ``PERSON#{person}``; the linked list / person keeps the project in
-its ``project_ids`` set, so deleting a list or erasing a person can find its links.
+its ``project_ids`` set, so deleting a list or erasing a person can find its links, and a project's delete
+removes them all (``delete_project_links``, since 7.558.00).
 
 Its scope works as shared/participants_store.py's docstring says: a required keyword-only ``workspace``, and with
 ``workspace=None`` each request is the one sent before. In a workspace every key is the workspace's (shared/participants_keys.py: a project link in ``WS#{ws}#PROJECT#{project}``,
@@ -17,7 +18,7 @@ it stays after the list is deleted (the hard delete sweeps it).
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
@@ -56,6 +57,7 @@ from shared.participants_tables import (
     transact,
 )
 from shared.project_keys import project_pk
+from shared.scoped_query import iter_partition
 from shared.ws_repo import WorkspaceScope
 
 LIST_PREFIX: Final = 'lst'
@@ -65,6 +67,11 @@ MAX_LIST_DESCRIPTION: Final = 1000
 MAX_LISTS: Final = 1000
 MAX_MEMBERS_LISTED: Final = 2000
 MAX_PROJECT_LINKS: Final = 1000
+#: The kinds of a project's link (its sort key's start, ``project_link_key``): a list, a person.
+PROJECT_LINK_KINDS: Final = ('LIST', 'PERSON')
+#: How a project's delete reads its links: strongly consistent, the keys alone (the projects API's grant on
+#: voc-participants, lib/stacks/api-projects-participant-links.ts).
+PROJECT_LINKS_READ: Final = {'ConsistentRead': True, 'ProjectionExpression': 'pk, sk', 'Select': 'SPECIFIC_ATTRIBUTES'}
 #: How many times ``add_member`` sends its transaction when a concurrent write cancels it.
 ADD_ATTEMPTS: Final = 3
 LIST_NOT_FOUND: Final = 'List not found'
@@ -256,9 +263,82 @@ def _track(table: Any, kind: str, target_id: str, project_id: str, *, linked: bo
 def link(table: Any, project_id: str, kind: str, target_id: str, added_by: str, *,
          workspace: WorkspaceScope | None) -> None:
     """Link a list (``kind`` 'LIST') or a person ('PERSON') to a project (idempotent)."""
-    scoped_calls(table, workspace).put_item(Item={**project_link_key(project_id, kind, target_id, workspace=workspace),
-                                           'target_id': target_id, 'added_at': now_iso(), 'added_by': added_by})
+    scoped_calls(table, workspace).put_item(Item=_link_item(project_id, kind, target_id, added_by,
+                                                       workspace=workspace))
     _track(table, kind, target_id, project_id, linked=True, workspace=workspace)
+
+
+def link_while_live(table: Any, project_id: str, targets: Sequence[tuple[str, str]], added_by: str, *,
+                    stands: Callable[[], bool]) -> bool:
+    """Link each ``(kind, target)`` of ``targets`` to a deployment project, then ask again whether the project
+    still stands (``stands``: its ``META`` read strongly consistent after every put, shared/engagement_identity.py
+    ``deployment_project_stands``). A delete whose fence landed since the route's gate may have read the project's
+    links before these were put (api/projects.py ``delete_project`` reads them after its fence), so they are taken
+    back (7.558.00): a put is either read by the delete or sees its fence here. True when the links stand; False
+    when they were taken back (the caller answers the project's 404).
+
+    A put or the check that fails takes back the links this call created (each put says whether its key held a link
+    already: ``ReturnValues`` ``ALL_OLD``, so a link the delete removed and this call put again counts as created,
+    and one another request made counts as not), then re-raises: a link that stood when this call put it is never
+    removed by its failure (the caller's retry links again). Every take-back goes in the delete's order
+    (``_take_back``), and one that fails does not stop the others: the first error is raised after them all. Open: a
+    writer killed between its puts and its check (its Lambda's timeout) takes nothing back;
+    scripts/projects/backfill_deleted_project_links.py, rerun, removes what such a writer left."""
+    created: list[tuple[str, str]] = []
+    try:
+        for kind, target in targets:
+            if _put_link(table, project_id, kind, target, added_by):
+                created.append((kind, target))
+        if stands():
+            return True
+    except Exception:
+        _take_back_all(table, project_id, created)
+        raise
+    _take_back_all(table, project_id, list(targets))
+    return False
+
+
+def _link_item(project_id: str, kind: str, target_id: str, added_by: str, *,
+               workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """A project's link row (``link``'s and ``_put_link``'s one shape)."""
+    return {**project_link_key(project_id, kind, target_id, workspace=workspace), 'target_id': target_id,
+            'added_at': now_iso(), 'added_by': added_by}
+
+
+def _put_link(table: Any, project_id: str, kind: str, target_id: str, added_by: str) -> bool:
+    """``link`` for a deployment project, saying whether the put created the link (its key held none). A link this put
+    created is taken back when the list's or person's ``project_ids`` update after it fails, then the error goes up:
+    the caller learns of a put only once this returns, so it could not take that one back."""
+    calls = scoped_calls(table, None)
+    item = _link_item(project_id, kind, target_id, added_by, workspace=None)
+    old = calls.put_item(Item=item, ReturnValues='ALL_OLD').get('Attributes')
+    try:
+        _track(table, kind, target_id, project_id, linked=True, workspace=None)
+    except Exception:
+        if not old:   # the link this put created: its list or person never named the project, so the link alone goes
+            calls.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
+        raise
+    return not old
+
+
+def _take_back_all(table: Any, project_id: str, targets: Sequence[tuple[str, str]]) -> None:
+    """``_take_back`` each of a deployment project's ``targets``; one that fails does not stop the others, and the
+    first error is raised after them all."""
+    failure: Exception | None = None
+    for kind, target in targets:
+        try:
+            _take_back(table, project_id, kind, target, workspace=None)
+        except Exception as error:  # noqa: BLE001 (every take-back is tried; the first error is raised after)
+            failure = failure or error
+    if failure is not None:
+        raise failure
+
+
+def _take_back(table: Any, project_id: str, kind: str, target: str, *, workspace: WorkspaceScope | None) -> None:
+    """One link removed in the delete's order: the list's or person's ``project_ids`` first, then the link, so a stop
+    between the two leaves the link, which a rerun reads again (``unlink``, the route's, goes the other way)."""
+    _track(table, kind, target, project_id, linked=False, workspace=workspace)
+    scoped_calls(table, workspace).delete_item(Key=project_link_key(project_id, kind, target, workspace=workspace))
 
 
 def unlink(table: Any, project_id: str, kind: str, target_id: str, *, workspace: WorkspaceScope | None) -> None:
@@ -276,3 +356,29 @@ def project_links(table: Any, project_id: str, *,
         kind, _, target = str(row.get('sk', '')).partition('#')
         (lists if kind == 'LIST' else people).append(target)
     return lists, people
+
+
+def is_project_link(sort_key: object) -> bool:
+    """Whether a sort key of a project's partition here is a link (``LIST#{id}`` or ``PERSON#{id}``, an id after the
+    ``#``): the one rule the delete and the backfill's count share."""
+    if not isinstance(sort_key, str):
+        return False
+    kind, _, target = sort_key.partition('#')
+    return kind in PROJECT_LINK_KINDS and bool(target)
+
+
+def delete_project_links(table: Any, project_id: str, *, workspace: WorkspaceScope | None) -> int:
+    """Every link of a deleted project (its partition here, ``PROJECT#{project}`` or ``WS#{ws}#PROJECT#{project}``),
+    for its delete (api/projects.py ``delete_project``, since 7.558.00) and for a project deleted before that
+    (scripts/projects/backfill_deleted_project_links.py): each linked list's or person's ``project_ids`` loses the
+    project first, then the link goes, so a delete stopped in between leaves the link, which its retry reads again.
+    Every page, read as ``PROJECT_LINKS_READ`` says, before any write. A row of the partition that is no link (none
+    is written) is left. The number of links deleted."""
+    keys = [str(row['sk']) for row in iter_partition(workspace, table, 'pk', project_pk(project_id, workspace=workspace),
+                                                    **PROJECT_LINKS_READ) if is_project_link(row.get('sk'))]
+    deleted = 0
+    for sort_key in keys:
+        kind, _, target = sort_key.partition('#')
+        _take_back(table, project_id, kind, target, workspace=workspace)
+        deleted += 1
+    return deleted

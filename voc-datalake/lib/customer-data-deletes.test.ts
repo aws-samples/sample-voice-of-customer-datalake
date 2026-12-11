@@ -145,6 +145,12 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
   },
   ParticipantsTable: {
     [ENGAGEMENT_API]: { scope: WHOLE_TABLE, why: 'list / person / project-link deletes and participant erasure' },
+    // 7.558.00 (TENETS.md D5): a project's delete removes its links to lists and people (the projects API's own
+    // inline policy, lib/stacks/api-projects-participant-links.ts), the deployment's and one workspace id's.
+    'VocApiStack/ProjectsLambdaRole': {
+      scope: ['PROJECT#*', `WS#${ONE_WORKSPACE}#PROJECT#*`],
+      why: 'a project\'s delete: its links to lists and people',
+    },
     // A workspace's hard delete: its projects' list links, and (7.31.00) its index of its people and lists and each
     // list, person and address guard it names (lambda/jobs/workspace_delete/sweeps.py `participants`), (7.448.00,
     // working) its engagement settings' one partition, WS#{ws}#SETTINGS (`participant_settings`), and (7.454.00,

@@ -26,7 +26,12 @@ from shared.engagement_common import (
     optional_text,
     required_text,
 )
-from shared.engagement_identity import can_view_project, require_project_access, verified_email
+from shared.engagement_identity import (
+    can_view_project,
+    deployment_project_stands,
+    require_project_access,
+    verified_email,
+)
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.logging import logger, tracer
 from shared.participants_access import (
@@ -60,7 +65,7 @@ from shared.participants_intake import collect_people
 from shared.participants_lists import (
     LIST_PREFIX,
     get_lists,
-    link,
+    link_while_live,
     list_view,
     member_ids,
     project_links,
@@ -76,6 +81,7 @@ from shared.participants_store import (
     person_view,
 )
 from shared.project_access import LEVEL_EDIT, LEVEL_VIEW
+from shared.project_gate import PROJECT_NOT_FOUND
 from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.request_body import json_body_value, json_object_body
 from shared.tables import get_aggregates_table
@@ -137,10 +143,10 @@ def post_project_participants(project_id: str):
     admin = may_read_participants(_event())
     intake = collect_people(table, load_settings(table, engagement_config.brand_name(), workspace=None), body,
                             created_by=sub, workspace=None, reader=admin)
-    for list_id in list_ids:
-        link(table, project_id, 'LIST', list_id, sub, workspace=None)
-    for person_id in intake.person_ids:
-        link(table, project_id, 'PERSON', person_id, sub, workspace=None)
+    # Read again after the puts (7.558.00): a delete begun since the gate takes no link it did not read.
+    targets = [*(('LIST', list_id) for list_id in list_ids), *(('PERSON', person_id) for person_id in intake.person_ids)]
+    if not link_while_live(table, project_id, targets, sub, stands=lambda: deployment_project_stands(project_id)):
+        raise NotFoundError(PROJECT_NOT_FOUND)
     logger.info('Project participants linked', extra={'project_id': project_id, 'lists': len(list_ids),
                                                       'people': len(intake.person_ids)})
     # (the owner's privacy fix: the project's view names every linked person's email, a read of the deployment's

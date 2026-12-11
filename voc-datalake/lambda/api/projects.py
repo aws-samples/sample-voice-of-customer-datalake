@@ -117,6 +117,7 @@ from shared.indexes import PROJECTS_BY_TYPE_INDEX
 # Shared module imports
 from shared.logging import logger, metrics, tracer
 from shared.model_config import surface_context_window_tokens
+from shared.participants_lists import delete_project_links
 from shared.persona_context import personas_prompt_context
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, resolve_evidence_ids
 from shared.persona_knowledge import PERSONA_KNOWLEDGE_STEP, persona_knowledge_fields, with_persona_knowledge
@@ -181,6 +182,7 @@ from shared.tables import (
     get_aggregates_table,
     get_feedback_table,
     get_jobs_table,
+    get_participants_table,
     get_projects_table,
     get_workspaces_table,
 )
@@ -1486,6 +1488,16 @@ def _delete_project_job_rows(project_id: str, *, workspace: WorkspaceScope | Non
                 batch.delete_item(Key={'pk': pk, 'sk': sk})
 
 
+@tracer.capture_method
+def _delete_project_participant_links(participants: Any, project_id: str, *, workspace: WorkspaceScope | None) -> None:
+    """The project's links to lists and people in voc-participants (since 7.558.00, TENETS.md D5): each linked
+    list's or person's ``project_ids`` loses the project, then the link goes (shared/participants_lists.py
+    ``delete_project_links``), the deployment's ``PROJECT#{id}`` partition or a workspace's
+    ``WS#{ws}#PROJECT#{id}``. The lists and people stay. ``participants`` is the table ``delete_project`` required
+    before its fence."""
+    delete_project_links(participants, project_id, workspace=workspace)
+
+
 def _report_failed_deletes(refused: int, project_id: str, what: str) -> None:
     """Log the S3 entries a delete refused; never raise.
 
@@ -1682,7 +1694,9 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
 
     The project's S3 objects (prototypes, product docs, and the avatars it owns;
     every version) first, then the project partition, the version partition and
-    the job rows in their own table. The fence goes down first; every sweep then
+    the job rows in their own table. Its links to lists and people in
+    voc-participants go after its review links (``_delete_project_participant_links``,
+    since 7.558.00). The fence goes down first; every sweep then
     deletes only what it still finds, so a retry resumes after a partial failure.
     The tombstoned META is the project's own delete record; an ``AUDIT#delete``
     row (``shared.delete_audit``) also records who decided it: since 7.199.00
@@ -1710,6 +1724,9 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
+    # Required before the fence (7.558.00, fail-closed): a delete that cannot remove the project's links deletes
+    # nothing, rather than finishing ``deleted`` (never reopened) with its links left behind.
+    participants = configured_table(get_participants_table(), 'Participants')
 
     project_key = project_pk(project_id, workspace=workspace)
     meta_key = project_meta_key(project_id, workspace=workspace)
@@ -1756,6 +1773,9 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
     # the deleted series. Each link's audit row first, then its rows; then the series' comment threads (7.200.00),
     # before the documents that name a series go with the partition below.
     _delete_project_review_links(project_id, project_key, actor, workspace=workspace)
+    # Its links to lists and people in voc-participants (7.558.00): before ``deleted``, so a stopped delete's retry
+    # reads them again.
+    _delete_project_participant_links(participants, project_id, workspace=workspace)
 
     # Keep tombstoned META forever. Guarded writers either committed before the
     # fence (and are visible to these strongly consistent scans) or fail after

@@ -23,6 +23,7 @@ from unittest.mock import patch
 
 import boto3
 import pytest
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 from test_board_routes_workspace import NO_WORKSPACE, OUTSIDERS
 from test_decision_routes_workspace import WS_NONE
 from test_decision_routes_workspace import world as decision_world

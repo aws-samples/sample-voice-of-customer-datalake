@@ -144,8 +144,11 @@ def _applied(script, dep: Any, *keys: dict[str, str]) -> tuple[dict[str, int], d
 
 
 def _deleted(dep: Any, status: str = 'deleted') -> None:
-    """The project's delete in the deployment, to ``status``: its links, its rows but ``META`` and its registry."""
+    """The project's delete in the deployment, to ``status``: its links, its rows but ``META`` and its registry, and
+    (since 7.558.00) its links to people in voc-participants."""
     gone(dep, LINK, LINK_REGISTRY, *CHILDREN)
+    for key in (PEOPLE, PERSON_LINK):
+        dep.participants.delete_item(Key=key)
     _set(dep, META, status=status, deletion_started_at=CREATED)
 
 
@@ -157,21 +160,22 @@ def _records(dep: Any) -> list[dict[str, Any]]:
 
 def test_a_finished_project_delete_takes_every_copy_but_its_meta_and_registry_each_with_its_tombstone(script,
                                                                                                        deployment):
-    """Its rows' copies go, each with one tombstone, its objects' copies with them (each recorded); its ``META`` (put
-    again by the delta's copy as the tombstone) and its registry row (which no route deletes) stay, so default's hard
-    delete still reaches the project; its link to people stays, as the deployment's delete leaves it."""
+    """Its rows' copies go, each with one tombstone, its objects' copies with them (each recorded), and its links to
+    people (7.558.00: the deployment's delete removes them); its ``META`` (put again by the delta's copy as the
+    tombstone) and its registry row (which no route deletes) stay, so default's hard delete still reaches the
+    project."""
     _deleted(deployment)
 
     report = delta(script, deployment.store, HOLDER, FREEZE)
 
     assert (report['status'], report.get('outcome')) == ('ready', 'applied')
-    assert (report['deleted'], report.get('objects_deleted')) == ({'docshares': 2, 'projects': len(CHILDREN)},
+    assert (report['deleted'], report.get('objects_deleted')) == ({'docshares': 2, 'projects': len(CHILDREN) + 2},
                                                                   {'projects': len(OBJECTS)})
     assert _copies(deployment) == {_copy(deployment, META), _copy(deployment, REGISTRY)}
     assert not _objects(deployment)
-    assert len(tombstones(deployment, 'projects')) == len(CHILDREN)
+    assert len(tombstones(deployment, 'projects')) == len(CHILDREN) + 2
     assert [row['state'] for row in _records(deployment)] == ['deleted'] * len(OBJECTS)
-    assert _copy(deployment, PEOPLE) in set(copies_of(deployment, deployment.participants))
+    assert not set(copies_of(deployment, deployment.participants))
 
 
 def test_a_project_delete_under_way_stops_m3_by_name_and_deletes_nothing(script, deployment):
@@ -265,7 +269,7 @@ def test_a_revokes_gone_pointer_goes_whatever_became_of_its_link(script, deploym
                          ids=['active', 'person-deleting', 'person-deleted'])
 def test_a_projects_link_to_people_goes_whatever_the_projects_state(script, deployment, link, status):
     """An unlink, a list's delete or a person's erasure removes a project's link in voc-participants, whatever the
-    project's state (a project's delete removes none): its copy goes with its tombstone."""
+    project's state, and the project's delete too (7.558.00): its copy goes with its tombstone."""
     _set(deployment, META, status=status)
     deployment.participants.delete_item(Key=link)
 
@@ -291,10 +295,11 @@ def test_a_series_list_row_goes_after_its_threads_and_only_once_the_deployments_
     logged = logging_deletes(series_first, deleted, lambda copy: (str(copy['pk']), str(copy['sk'])))
     report = delta(script, logged, HOLDER, FREEZE)
 
-    assert (report['status'], report['deleted']) == ('ready', {'docshares': 2, 'projects': len(CHILDREN)})
-    assert set(deleted[:2]) == {_copy(deployment, THREAD), _copy(deployment, POINTER)}
-    assert deleted[2] == _copy(deployment, SERIES_ROW)
-    assert len(tombstones(deployment, 'projects')) == len(CHILDREN)
+    assert (report['status'], report['deleted']) == ('ready', {'docshares': 2, 'projects': len(CHILDREN) + 2})
+    in_projects = [key for key in deleted if key not in {_copy(deployment, PEOPLE), _copy(deployment, PERSON_LINK)}]
+    assert set(in_projects[:2]) == {_copy(deployment, THREAD), _copy(deployment, POINTER)}
+    assert in_projects[2] == _copy(deployment, SERIES_ROW)
+    assert len(tombstones(deployment, 'projects')) == len(CHILDREN) + 2
 
 
 #: The projects family's refusal of a copy that is not the migration's own.

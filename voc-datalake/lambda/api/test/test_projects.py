@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from botocore.exceptions import ClientError
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 
 from shared.project_access import Caller
 

@@ -15,6 +15,7 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 from moto_helpers import projects_module_world
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 from persona_fakes import FakePersonaModel, one_item_corpus
 
 import projects

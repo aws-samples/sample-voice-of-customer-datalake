@@ -13,12 +13,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
+from shared.engagement_identity import deployment_project_stands
 from shared.exceptions import NotFoundError
 from shared.feature_board_fields import status_keys
 from shared.feature_requests_store import supports_of, update_request
 from shared.logging import logger
-from shared.participants_lists import MAX_LIST_NAME, add_member, create_list, get_list, link, list_view
+from shared.participants_lists import MAX_LIST_NAME, add_member, create_list, get_list, link_while_live, list_view
 from shared.participants_store import REASON_INVALID_EMAIL, upsert_person
+from shared.project_gate import PROJECT_NOT_FOUND
 
 LIST_NAME_PREFIX: Final = 'Requests: '
 PLANNED: Final = 'planned'
@@ -71,7 +73,11 @@ def promote(requests_table: Any, participants: Any, request: Mapping[str, Any], 
         except NotFoundError:
             # Erased between the upsert and the add (the add checks the person's row): not added, the rest go on.
             logger.info('A supporter erased meanwhile was not added', extra={'request_id': request_id})
-    link(participants, project_id, 'LIST', list_id, created_by, workspace=None)
+    # Read again after the put (7.558.00): a delete begun since the route's gate takes no link it did not read. Taken
+    # back, the requesters' list and its members stay (people, as after any promote), linked to no project.
+    if not link_while_live(participants, project_id, [('LIST', list_id)], created_by,
+                           stands=lambda: deployment_project_stands(project_id)):
+        raise NotFoundError(PROJECT_NOT_FOUND)
     changes: dict[str, Any] = {'project_id': project_id, 'list_id': list_id}
     if _moves_to_planned(board, request.get('status')):
         changes['status'] = PLANNED

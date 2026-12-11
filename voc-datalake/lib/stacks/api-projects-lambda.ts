@@ -19,6 +19,7 @@ import {
   WORKSPACE_PROTOTYPE_OBJECTS,
 } from './core-buckets';
 import { grantVoiceSessions } from './api-voice-sessions';
+import { grantProjectParticipantLinks } from './api-projects-participant-links';
 import {
   ASSIST_WORKER_ENV, PROJECTS_ASSIST_FUNCTION_BASE_NAME, assistWorkerName, createAssistWorker, grantAssistWorkerInvoke,
 } from './api-assist-workers';
@@ -40,6 +41,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const {
     feedbackTable, aggregatesTable, projectsTable, jobsTable, kmsKey, rawDataBucket, researchStateMachine,
     cdnSigningSecretArn, cdnSigningKeyPairId, avatarsCdnUrl, prototypesCdnUrl, userPool, boardUserPool,
+    participantsTable,
   } = ctx.props;
 
   // Projects API
@@ -121,6 +123,9 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // Attached by the role (its ManagedPolicyArns Ref it), so both functions, which use the role, deploy after it: no
   // DependsOn needed, unlike the Claude policies, which attach themselves from the policy's side (attachToRole).
   grantPinFormLookup(projectsRole, ctx.props.workspacesTable);
+  // A project's delete removes its links to lists and people in voc-participants (7.558.00, TENETS.md D5): keys-only
+  // Query and DeleteItem of `PROJECT#*`, `project_ids` alone on `LIST#*` / `PERSON#*` (api-projects-participant-links.ts).
+  const participantLinksEnv = grantProjectParticipantLinks(projectsRole, participantsTable);
 
   // The tables the project workflows read or write — the Projects API and the
   // generation jobs it dispatches. The persona importer reads no feedback and
@@ -168,6 +173,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
       LOG_LEVEL: 'INFO',
       [ASSIST_WORKER_ENV]: projectsWorkerName,
       ...libraryWorkspaceEnv,
+      ...participantLinksEnv,
       ...voice.environment,
       // The release this function runs (7.48.00): the review registries' backfill reads it (with the operator's own
       // credentials) and writes its marker only once every writer of links, threads and projects runs 7.48.0 or later.

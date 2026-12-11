@@ -101,6 +101,11 @@
  * beacons: the forms Lambda refuses every body the strict model refused (test_public_body_models_parity.py keeps that model word for
  * word), as it already did for the widget's text/plain beacons. The performance-tier synth goes 426 → 425: the ceiling
  * is 425, the gate stays 426 (api-stack-snapstart.test.ts), and the next resource fits under it.
+ *
+ * 7.558.00 spends that one (option (b) of 2026-12-10): the projects role's `ProjectsParticipantLinksPolicy`, a
+ * customer-managed policy holding a project's delete's keys-only Query and `project_ids` UpdateItem on voc-participants
+ * (api-projects-participant-links.ts), which inline would take the role's policy past its 70% check. The
+ * performance-tier synth goes 425 → 426: the ceiling is 426, at the gate again, which is unchanged.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -117,9 +122,10 @@ import { SNAPSTART_CONTEXT_KEY } from '../utils/snapstart';
  * (7.55.00) and 1 for its single-form GET: 422; − 1 for the item's POST, the AI draft now on the settings proxy
  * (7.55.00's AI review): 421; + 4 for the beacons' own route and model (its round 2): 425, the gate itself; + 1 for the
  * projects API's PinFormLookupPolicy (7.360.00, the owner's decision on 7.355.00's Open, which moved the gate to 426): 426;
- * − 1 for the beacons' strict model, folded into the submission's (7.556.00): 425.
+ * − 1 for the beacons' strict model, folded into the submission's (7.556.00): 425; + 1 for the projects API's
+ * ProjectsParticipantLinksPolicy (7.558.00): 426.
  */
-const ENGAGEMENT_RELEASE_CEILING = 425;
+const ENGAGEMENT_RELEASE_CEILING = 426;
 
 function resourceCount(resources: Record<string, unknown> | undefined): number {
   return Object.keys(resources ?? {}).length;

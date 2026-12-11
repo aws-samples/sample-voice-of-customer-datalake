@@ -210758,6 +210758,377 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.558.00",
+      "aliases": [
+        "7.558.0"
+      ],
+      "title": "A project's delete removes its links to lists and people (decided on 2026-12-10, item (3); TENETS.md D5).",
+      "source": {
+        "changelog": "7.558.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_the_projects_links_go_and_its_lists_and_people_forget_it[deployment]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_second_run_finds_nothing_more",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_row_of_the_partition_that_is_no_link_stays",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_the_list_forgets_the_project_before_the_link_goes_so_a_rerun_finishes",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_participant_links.py::test_a_projects_delete_takes_its_links_and_its_lists_and_people_forget_it[deployment]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16131562ca612726d209ec31690fd554b2896b10c8f3ca76e32d3e407e1c6556",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_participant_links.py::test_a_workspaces_delete_leaves_the_deployments_links_with_the_same_ids",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16131562ca612726d209ec31690fd554b2896b10c8f3ca76e32d3e407e1c6556",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_participant_links.py::test_a_delete_stopped_at_its_links_stays_deleting_and_its_retry_finishes_them",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16131562ca612726d209ec31690fd554b2896b10c8f3ca76e32d3e407e1c6556",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_apply_removes_only_the_finished_deletes_links_and_a_second_run_finds_none",
+          "drives": [
+            "voc-datalake/scripts/projects/backfill_deleted_project_links.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75ea8cf9e6f6fe9b11efb9fc1340d5ecb7414bc2605c2869b5f1981e54025396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_the_command_line_reads_both_tables_and_apply_needs_an_operator",
+          "drives": [
+            "voc-datalake/scripts/projects/backfill_deleted_project_links.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75ea8cf9e6f6fe9b11efb9fc1340d5ecb7414bc2605c2869b5f1981e54025396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_projects.py::test_a_finished_project_delete_takes_every_copy_but_its_meta_and_registry_each_with_its_tombstone",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7114342ffcc4e87594bebeb499383526cd85f166b867dad96167a1c2ef9f591f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-projects-participant-links.test.ts",
+          "name": "ProjectsLambdaRole on voc-participants: a deleted project's links only > reads a project's link keys and removes the project from a list's or person's project_ids",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b5e6de07caf40fdfa577f151df2cd2b0f7e2ca577b45dbe2c49dfc7dbb9c5e4d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-projects-participant-links.test.ts",
+          "name": "ProjectsLambdaRole on voc-participants: a deleted project's links only > is the projects role's own policy, attached by it alone, the link's delete alone inline",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b5e6de07caf40fdfa577f151df2cd2b0f7e2ca577b45dbe2c49dfc7dbb9c5e4d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-projects-participant-links.test.ts",
+          "name": "ProjectsLambdaRole on voc-participants: a deleted project's links only > names the table itself, never an index, and the function knows its name",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b5e6de07caf40fdfa577f151df2cd2b0f7e2ca577b45dbe2c49dfc7dbb9c5e4d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_every_request_fits_the_grant[deployment]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_link_put_after_the_delete_began_is_taken_back",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_link_to_a_standing_project_stays_and_the_check_comes_after_the_puts",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_the_writers_read_again_whether_the_project_stands[fenced]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_participant_links.py::test_without_the_participants_table_the_delete_refuses_before_its_fence",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16131562ca612726d209ec31690fd554b2896b10c8f3ca76e32d3e407e1c6556",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_the_dry_run_counts_what_apply_removes_and_writes_nothing",
+          "drives": [
+            "voc-datalake/scripts/projects/backfill_deleted_project_links.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75ea8cf9e6f6fe9b11efb9fc1340d5ecb7414bc2605c2869b5f1981e54025396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_apply_is_refused_while_a_finished_delete_with_links_has_no_audit_row",
+          "drives": [
+            "voc-datalake/scripts/projects/backfill_deleted_project_links.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75ea8cf9e6f6fe9b11efb9fc1340d5ecb7414bc2605c2869b5f1981e54025396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_the_summary_names_no_project_list_or_person_only_the_operator",
+          "drives": [
+            "voc-datalake/scripts/projects/backfill_deleted_project_links.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75ea8cf9e6f6fe9b11efb9fc1340d5ecb7414bc2605c2869b5f1981e54025396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_failed_check_takes_back_only_the_links_this_call_made",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_put_that_fails_part_way_takes_back_the_links_already_put",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_take_back_goes_in_the_deletes_order",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_link_route_racing_the_delete_answers_404_and_leaves_no_link",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8e7bbd1a65f10d5acc0eccb6a1ce151e266c5a07621a250218a1cb025055aaa3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_link_route_with_no_delete_links_as_before",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8e7bbd1a65f10d5acc0eccb6a1ce151e266c5a07621a250218a1cb025055aaa3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_promote_racing_the_delete_answers_404_and_leaves_no_link",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8e7bbd1a65f10d5acc0eccb6a1ce151e266c5a07621a250218a1cb025055aaa3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_link_the_delete_removed_and_this_call_put_again_counts_as_created",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participants_project_links_delete.py::test_a_take_back_that_fails_does_not_stop_the_others",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bae57cac8607d2d71e3baee2e8ab053cb9421a78537a3be02ed399ffba54898",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_voc_participants_is_the_stacks_output_never_a_flag_or_the_environment",
+          "drives": [
+            "voc-datalake/scripts/projects/backfill_deleted_project_links.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75ea8cf9e6f6fe9b11efb9fc1340d5ecb7414bc2605c2869b5f1981e54025396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_backfill_deleted_project_links_script.py::test_voc_projects_from_another_deployment_is_refused",
+          "drives": [
+            "voc-datalake/scripts/projects/backfill_deleted_project_links.py"
+          ],
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75ea8cf9e6f6fe9b11efb9fc1340d5ecb7414bc2605c2869b5f1981e54025396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participant_links_race.py::test_a_link_whose_list_update_fails_after_its_put_is_taken_back",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a109cfbdfaf3cb631b982ab2ef28e11e5b81156aa52f6a1daeb096856ecab4f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "7.581.00 makes a project's delete also remove its links to lists and people in voc-participants (and the project from each list's and person's project_ids), plus an operator backfill script. No user flow changes: a deleted project already answers 404 on every route, its participants view included, so the links it no longer keeps were already unreachable. The one new answer is race-only: a link POST or a promote whose project's delete began between the route's gate and its puts now answers that project's 404 (as a request a moment later would) and leaves no link; route-level moto tests drive both. Below the browser, moto tests drive the delete and the backfill, and a CDK test pins the grant.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

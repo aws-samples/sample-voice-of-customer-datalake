@@ -23,6 +23,7 @@ from shared.exceptions import AuthorizationError, ConfigurationError, NotFoundEr
 from shared.project_access import LEVEL_VIEW, claim_text, claims_from_event
 from shared.project_gate import PROJECT_NOT_FOUND, caller_from_event, read_gate_meta, require_project_level
 from shared.project_keys import PROJECT_GATE_STORE, require_deployment
+from shared.project_writes import deployment_project_live
 from shared.row_ids import OPAQUE_ID_RE
 from shared.tables import get_projects_table
 from shared.ws_repo import WorkspaceScope
@@ -123,6 +124,16 @@ def require_project_access(event: Mapping[str, Any], project_id: object, level: 
     require_project_level(lambda: read_gate_meta(table, project_id, workspace=workspace), caller_from_event(event),
                           level, workspace=workspace, membership=None)
     return project_id
+
+
+def deployment_project_stands(project_id: str) -> bool:
+    """Whether the deployment's project still stands, read again after a link's puts (shared/participants_lists.py
+    ``link_while_live``, 7.558.00): its ``META`` strongly consistent, a tombstone or no row False
+    (shared/project_writes.py ``deployment_project_live``)."""
+    table = get_projects_table()
+    if table is None:
+        raise ConfigurationError('PROJECTS_TABLE not configured')
+    return deployment_project_live(table, project_id)
 
 
 def can_view_project(event: Mapping[str, Any], project_id: str, *, workspace: WorkspaceScope | None) -> bool:

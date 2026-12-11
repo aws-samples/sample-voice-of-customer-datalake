@@ -198,7 +198,7 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 | `EMAIL#{sha256(lower-case email)}` | `PERSON` | uniqueness guard, written in the same transaction as the person |
 | `PERSON#{id}` | `LIST#{list}` / `ASK#{ask}` | the person's memberships and asks |
 | `LIST#{id}` | `META` / `MEMBER#{person}` | the list (with `member_count`, `project_ids`) and its members |
-| `PROJECT#{project}` | `LIST#{list}` / `PERSON#{person}` | the project's linked lists and people |
+| `PROJECT#{project}` | `LIST#{list}` / `PERSON#{person}` | the project's linked lists and people; a project's delete removes them, each list's and person's `project_ids` first (since 7.558.00; [project-workspace.md](project-workspace.md#deleting)) |
 | `ASK#{id}` | `META` / `RCPT#{person}` | the ask (with `counts`) and each recipient's status |
 | `TOKEN#{sha256(token)}` | `RESPONSE` / `UNSUB` | what a token in an email may do |
 | `SETTINGS` | `engagement` | the settings above |

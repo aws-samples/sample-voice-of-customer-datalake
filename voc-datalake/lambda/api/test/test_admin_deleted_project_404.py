@@ -16,6 +16,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 from test_document_review_routes import OWNER, call, table
 
 import projects_handler

@@ -1073,7 +1073,9 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 # and 7.552.00's two carries: M3's precondition (and M4's rollback) reads voc-projects' TTL (``DescribeTimeToLive``:
 # enabled, on ``ttl``) and refuses by name when it is off, as the route, the rollback and the delta take a row gone
 # past its ``ttl`` for an expiry; and M3-3b's verify, the last check and the rollback's and cleanup's comparisons take
-# a recorded row gone past its ``ttl`` for an expiry, never a late write.
+# a recorded row gone past its ``ttl`` for an expiry, never a late write; and 7.558.00's: the flip's preflight
+# refuses while scripts/projects/backfill_deleted_project_links.py's dry run still counts links of deployment
+# deletes finished before 7.558.00 (after the flip nothing removes default's copies of them).
 RUNS_AFTER_M3_2: Final = 'runs_after_m3_2'
 
 

@@ -484,13 +484,15 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # `can_view_project`). S1c-a: +15, the project view's, the links', the intake's and the asks' store calls (the
     # deployment's people: the engagement API passes no workspace). -1 (7.292.00's follow-ups): an ask's recipients
     # read their lists through `own_lists` (participants_access.py, counted there).
+    # -2 (7.558.00): its two link loops move to participants_lists.py `link_while_live`.
     'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1,
-                                                     'project accessor(workspace=None)': 21}),
+                                                     'project accessor(workspace=None)': 19}),
     # 3h-S1b: +1 accessor call, the promote's project gate (`require_project_access`).
     'lambda/shared/feature_requests_routes.py': (3, {'project accessor(workspace=None)': 1}),
     # S1c-a: +6 accessor calls, the promote's requesters list, upserts, membership and link (the deployment's, as its
     # route's gate is).
-    'lambda/shared/feature_requests_promote.py': (3, {'project accessor(workspace=None)': 6}),
+    # -1 (7.558.00): its link moves to participants_lists.py `link_while_live`.
+    'lambda/shared/feature_requests_promote.py': (3, {'project accessor(workspace=None)': 5}),
     # (3h-S3c part 5: persona_copy_routes.py's promote left: it takes the request's scope.)
     # +1 batch (the ask's delete): its rows, mirrors and response tokens, the deployment's as every ask is.
     # (7.480.00: the two token mints' `remember_token` calls take the mint's scope, -2 accessor calls.)
@@ -503,7 +505,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/participants_routes.py': (3, {'project accessor(workspace=None)': 26}),
     # S1c-a: +1 accessor call, an ask's send reads its recipients' people.
     'lambda/shared/participants_send.py': (3, {'project accessor(workspace=None)': 1}),
-    'lambda/shared/participants_lists.py': (3, {'batch': 1}),
+    # +1 accessor call (7.558.00): `link_while_live` puts the deployment's links (every link route's are the
+    # deployment's).
+    'lambda/shared/participants_lists.py': (3, {'batch': 1, 'project accessor(workspace=None)': 1}),
     # The deployment's one transaction call of the participants stores (a person's create, a list membership's add
     # since 7.31.00), moved here from participants_store.py; in a workspace they go through `ws_table`.
     'lambda/shared/participants_tables.py': (3, {'meta.client': 1, 'transact': 1}),
@@ -577,7 +581,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/assist_jobs.py': (3, {'get_jobs_table': 1}),
     'lambda/shared/company_personas_routes.py': (3, {'get_projects_table': 1}),
     'lambda/shared/document_review_routes.py': (3, {'get_projects_table': 1}),
-    'lambda/shared/engagement_identity.py': (3, {'get_projects_table': 1}),
+    # +1 (7.558.00): `deployment_project_stands`, the link writers' read again of the deployment project's META.
+    'lambda/shared/engagement_identity.py': (3, {'get_projects_table': 2}),
     'lambda/shared/job_notices.py': (3, {'get_jobs_table': 1}),
     # Since 7.29.00 every job-row call on these four handles goes through `table_view` / `get_scoped_item`.
     'lambda/shared/jobs.py': (3, {'get_jobs_table': 4}),

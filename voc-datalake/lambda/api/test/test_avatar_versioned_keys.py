@@ -26,6 +26,7 @@ import boto3
 import pytest
 from moto import mock_aws
 from moto_helpers import pk_sk_table
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 
 from shared import avatar
 from shared.avatar import AVATAR_OWNER_METADATA_KEY, avatar_object_key, get_avatar_cdn_url

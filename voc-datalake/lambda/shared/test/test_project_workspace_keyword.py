@@ -347,7 +347,11 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/shared/feature_requests_routes.py': 2,
     # +6 (S1c-a): the promote's requesters list (its read, its create and the refreshed read), each supporter's upsert
     # and membership, and the project's link to the list: the deployment's, as its route's project gate is.
-    'lambda/shared/feature_requests_promote.py': 6,
+    # -1 (7.558.00): the project's link moves to participants_lists.py ``link_while_live``, the deployment's.
+    'lambda/shared/feature_requests_promote.py': 5,
+    # +3 (7.558.00): ``link_while_live``'s puts (the row and its list's or person's ``project_ids``) and take-backs
+    # of the deployment's links (every link route's are).
+    'lambda/shared/participants_lists.py': 3,
     # 3h-S9 (7.268.00): a credential's pin. The mint's and the consent's marked Nones moved here (each -1 in
     # api/mcp_tokens_handler.py and shared/mcp_oauth_consent_routes.py, now 0). By design: a credential made outside
     # any workspace pins a deployment project, and a refused pin's project that lives in the deployment is checked
@@ -365,7 +369,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # its view and recipients, its cancel and the view after it, and its delete and its recipients: the deployment's
     # asks (the engagement API passes no workspace until the switch; the send counts stay the deployment's).
     # +2 (7.454.01): the intake's and the send's participants' settings (`load_settings`), the deployment's.
-    'lambda/shared/participants_ask_routes.py': 31,
+    # -2 (7.558.00): the project's links to lists and people move to participants_lists.py ``link_while_live``.
+    'lambda/shared/participants_ask_routes.py': 29,
     # (7.480.00, working, participant_asks A1b: its last 3 gone, the two token mints take their scope and pass it to
     # `remember_token` and the response token's recipient row; the ask's delete passes its held scope on.)
     # +2 (7.454.00, working, participant_asks A1a): a form answer's attribution to its ask (the recipient row, its
@@ -411,6 +416,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1: the one-off audit backfill reads a finished deployment project's META (the deployment's registry names only
     # the deployment's projects).
     'scripts/projects/backfill_project_delete_audit.py': 1,
+    # +3 (7.558.00): the one-off removal of finished deployment deletes' participant links reads their META and their
+    # links' partition, and removes them (the deployment's registry names only the deployment's projects).
+    'scripts/projects/backfill_deleted_project_links.py': 3,
     # +2 (3h-M1b-3): the migration's dry run asks whether an account owns deployment rows (its objectives' key, its
     # personal memories' partition): the deployment's rows are what it counts, by design. +1 (7.419.00): its count
     # of a deleted project's leftover links reads the deployment project's META.

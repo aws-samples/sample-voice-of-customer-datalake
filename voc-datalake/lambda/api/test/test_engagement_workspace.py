@@ -82,7 +82,7 @@ def test_a_promote_skips_a_supporter_erased_between_its_upsert_and_its_add():
             patch.object(promote_module, 'promoted_emails', return_value=emails), \
             patch.object(promote_module, 'upsert_person', side_effect=[('per_1', False), ('per_2', False)]), \
             patch.object(promote_module, 'add_member', side_effect=[NotFoundError('Person not found'), True]), \
-            patch.object(promote_module, 'link'), \
+            patch.object(promote_module, 'link_while_live', return_value=True), \
             patch.object(promote_module, 'update_request', return_value={'request_id': 'fr_1'}), \
             patch.object(promote_module, 'get_list', return_value=None):
         answer = promote_module.promote(None, None, {'request_id': 'fr_1'}, {}, 'proj_1', {}, 'sub-ada')
