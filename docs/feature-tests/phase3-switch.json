@@ -210372,6 +210372,50 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "3c76ecd00"
       }
+    },
+    {
+      "id": "7.556.00",
+      "aliases": [
+        "7.556.0"
+      ],
+      "title": "VocApiStack gives one resource back, with no change for the widget's beacons, so that the projects API's participant-links grant fits under the 426 gate.",
+      "source": {
+        "changelog": "7.556.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_public_body_models_parity.py::test_the_events_route_refuses_every_body_the_strict_model_refused",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9f548cc06c357dca5591dd207359395eb4638cab2b5740796c81b8d9efd7ea73",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_public_body_models_parity.py::test_the_submissions_model_takes_every_beacon_the_strict_model_took",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9f548cc06c357dca5591dd207359395eb4638cab2b5740796c81b8d9efd7ea73",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No flow a person sees changes: the widget's beacons are sent and counted exactly as before (feedbackWidget.funnel.test.ts); the item moves the events route from its own request model to the submission's, and the forms Lambda refuses the same malformed bodies, which only a hand-made client sends",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

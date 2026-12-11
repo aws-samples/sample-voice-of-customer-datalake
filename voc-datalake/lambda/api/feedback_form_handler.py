@@ -3065,8 +3065,9 @@ def delete_test_responses(form_id: str):
 # ============================================
 #
 # Two signals per respondent at most, on their OWN public route, ``POST …/events`` (``record_form_event``), with its
-# own throttle (lib/stacks/api-gateway.ts) and model (lib/stacks/api-request-models.ts ``FeedbackFormEvent``), so a
-# beacon never spends the submit route's limit, which is for responses only (7.55.00's AI review, round 2). A
+# own throttle (lib/stacks/api-gateway.ts), so a beacon never spends the submit route's limit, which is for responses
+# only (7.55.00's AI review, round 2). Since 7.556.00 the gateway bounds it with the submission's lenient model: the
+# beacons' strict one is folded, and ``_validated_event`` refuses every body that one did. A
 # workspace's form is found by its lookup row, exactly as on submit (``_public_form``), and its rows are written in
 # that workspace's forms partition (``_forms(scope)``). Both are sent with ``navigator.sendBeacon`` (a text/plain
 # body: no preflight), never an answer:
@@ -3117,8 +3118,9 @@ def _validated_event(body: Mapping[str, Any]) -> dict[str, Any]:
     question_id = event.get('question_id')
     if kind == 'left' and not (isinstance(question_id, str) and fv2.QUESTION_ID.fullmatch(question_id)):
         raise ValidationError('a left event names the question_id the respondent left at', code='submission_invalid')
+    # Absent, or a whole number from 1; never null (the widget leaves it out when the form has none).
     revision = event.get('revision')
-    if revision is not None and (isinstance(revision, bool) or not isinstance(revision, int) or revision < 1):
+    if 'revision' in event and (isinstance(revision, bool) or not isinstance(revision, int) or revision < 1):
         raise ValidationError('event.revision must be a whole number from 1', code='submission_invalid')
     session = event.get('session')
     if not (isinstance(session, str) and fresp.SESSION_ID.fullmatch(session)):

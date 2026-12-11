@@ -95,6 +95,12 @@
  * 7.360.00 spends 1 without giving one back, by the owner's decision on 7.355.00's Open (option 1: the stack's last
  * resource of headroom over the inline policy's size): the projects API's PinFormLookupPolicy, a managed policy. The
  * performance-tier synth goes 425 → 426: the ceiling is 426, and the gate moves with it (headroom 75 → 74).
+ *
+ * 7.556.00 gives one back, the one named above: the beacons' strict model `FeedbackFormEvent` is folded into the
+ * submission's lenient one, which now bounds `POST /feedback-forms/{form_id}/events` too. No change for the widget's
+ * beacons: the forms Lambda refuses every body the strict model refused (test_public_body_models_parity.py keeps that model word for
+ * word), as it already did for the widget's text/plain beacons. The performance-tier synth goes 426 → 425: the ceiling
+ * is 425, the gate stays 426 (api-stack-snapstart.test.ts), and the next resource fits under it.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -110,9 +116,10 @@ import { SNAPSTART_CONTEXT_KEY } from '../utils/snapstart';
  * policy (6.18.00): 413; + 2 for a workspace's webhook endpoint (7.06.00): 415; + 6 for the forms' v2 routes
  * (7.55.00) and 1 for its single-form GET: 422; − 1 for the item's POST, the AI draft now on the settings proxy
  * (7.55.00's AI review): 421; + 4 for the beacons' own route and model (its round 2): 425, the gate itself; + 1 for the
- * projects API's PinFormLookupPolicy (7.360.00, the owner's decision on 7.355.00's Open, which moved the gate to 426): 426.
+ * projects API's PinFormLookupPolicy (7.360.00, the owner's decision on 7.355.00's Open, which moved the gate to 426): 426;
+ * − 1 for the beacons' strict model, folded into the submission's (7.556.00): 425.
  */
-const ENGAGEMENT_RELEASE_CEILING = 426;
+const ENGAGEMENT_RELEASE_CEILING = 425;
 
 function resourceCount(resources: Record<string, unknown> | undefined): number {
   return Object.keys(resources ?? {}).length;

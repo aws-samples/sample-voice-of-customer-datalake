@@ -1137,9 +1137,9 @@ submissions route shows text), never in Results.
 ### The funnel
 
 Two signals per respondent, never an answer, a hidden value, an address or a user agent, both on their own public
-route, `POST /feedback-forms/{id}/events`, which has its own rate limit ([above](#rate-limits-on-the-four-public-routes))
-and its own strict model (`FeedbackFormEvent`): a beacon never spends the submit route's limit, which is for real
-responses only, and the submit route refuses a beacon (`400 submission_invalid`). A workspace's form is found by its
+route, `POST /feedback-forms/{id}/events`, which has its own rate limit ([above](#rate-limits-on-the-four-public-routes)):
+a beacon never spends the submit route's limit, which is for real responses only, and the submit route refuses a
+beacon (`400 submission_invalid`). The handler checks every beacon strictly (below). A workspace's form is found by its
 lookup row, exactly as on submit, and its rows are written in that workspace's forms partition.
 
 - **opened**: `{event: {kind: 'opened', session, revision?}, test?}`, sent with `navigator.sendBeacon` once per page
@@ -1445,11 +1445,14 @@ Before the Lambda, API Gateway checks the body against the `FeedbackFormSubmissi
 (`lib/stacks/api-request-models.ts`, never stricter than the handler): no field is required (a version 2
 response has no `text`), `answers` keys are question ids (at most 30), `hidden` keys hidden-field ids (at most
 20) with text values, `form_revision` a whole number from 1, `language` one of the nine, `ending_id` at most 44
-and `test` at most 64 characters, and `session` the beacon's format. `POST …/events` has its own model,
-`FeedbackFormEvent`, strict: exactly `{event: {kind: 'left' | 'opened', question_id?, session, revision?}, test?}`
-and nothing else (the handler also requires `question_id` on a `left` and refuses it on an `opened`). The widget
-sends its beacons as `text/plain` (`sendBeacon`), which a model keyed by `application/json` does not judge, so the
-handler checks the same fields before any read.
+and `test` at most 64 characters, and `session` the beacon's format. `POST …/events` takes the same model (since
+7.556.00; its own strict model was folded into this one to give a resource of the API stack back). The handler
+checks a beacon strictly before any read: exactly `{event: {kind: 'left' | 'opened', question_id?, session,
+revision?}, test?}` and nothing else, with `question_id` required on a `left` and refused on an `opened`, and a
+`revision`, when present, a whole number from 1. A body that fails gets the handler's 400 (`submission_invalid`
+for the event). The
+widget sends its beacons as `text/plain` (`sendBeacon`), which a model keyed by `application/json` does not judge,
+so the handler has always been the check that counts for them.
 
 The version 1 form configuration has no text-length setting of its own, so these constants
 (`MAX_SUBMISSION_TEXT_CHARS` and the others in `feedback_form_handler.py`) are the

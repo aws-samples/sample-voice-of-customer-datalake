@@ -1,15 +1,18 @@
 /**
  * API Gateway request validation (cdk-nag AwsSolutions-APIG2) on the PUBLIC (unauthenticated) write routes.
  *
- * One `RequestValidator` (body + parameters) on the RestApi, and one JSON-schema model per route
- * (api-request-models.ts), attached to exactly:
+ * One `RequestValidator` (body + parameters) on the RestApi, and the JSON-schema models of api-request-models.ts,
+ * attached to exactly:
  *
  *   POST /feedback-forms/{form_id}/submit   the embeddable widget and the prototype pin widget
- *   POST /feedback-forms/{form_id}/events   the embeddable widget's funnel beacons (a strict model, 7.55.00)
+ *   POST /feedback-forms/{form_id}/events   the embeddable widget's funnel beacons (the submission's model, since
+ *                                           7.556.00; their strict one, 7.55.00, folded for a resource)
  *   POST /voting-sessions/{session_id}/submit  the ballot page
  *
  * A junk body is refused at the gateway, before it costs a Lambda invocation; the handler still validates
- * everything (the models are never stricter than it, and sometimes looser). Deliberately NOT validated:
+ * everything (the models are never stricter than it, and sometimes looser). A beacon the submission's model takes but
+ * the strict one refused (an unknown field, a malformed event) reaches the handler, which refuses it with its own 400
+ * before any read, as it does every text/plain beacon. Deliberately NOT validated:
  *
  *  - `POST /unsubscribe` ALWAYS answers 200, whatever the body (the answer never says whether a token was
  *    known), RFC 8058 one-click posts `List-Unsubscribe=One-Click` as a urlencoded form and the token rides

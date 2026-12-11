@@ -18,6 +18,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.556.00] - 2026-12-10
+
+**VocApiStack gives one resource back, with no change for the widget's beacons**, so that the projects API's
+participant-links grant fits under the 426 gate. Every body refused before is still refused. Two of those refusals
+change form, and one hand-made beacon is newly refused; all three are listed below. The widget's funnel beacons lose their own strict request model and
+take the submission's lenient one. The number is a working one, mapped at the carry.
+
+### Changed
+
+- **`POST /feedback-forms/{form_id}/events` is bounded by `FeedbackFormSubmission`** (lib/stacks/api-routes.ts), and
+  `FeedbackFormEvent` is gone (lib/stacks/api-request-models.ts, schemas/public-body-models.json): one
+  `AWS::ApiGateway::Model` fewer.
+  - The route keeps its own throttle (lib/stacks/api-gateway.ts), and so does submit.
+  - A beacon the strict model took, the lenient one takes too.
+  - A body the strict model refused (an unknown field, a malformed event) now reaches the forms Lambda. Its
+    `_validated_event` refuses it before any read, with the handler's 400 (`submission_invalid` for the event)
+    instead of the gateway's validation 400. The widget sends its beacons as `text/plain`, which no model judges, so
+    this is the check its beacons always had.
+  - Such a body sent to a malformed form id gets the handler's 404 for the id, which it checks first, where the
+    gateway answered 400. It is still refused before any read.
+- **A beacon's `revision`, when present, must be a whole number from 1; `null` is refused**
+  (lambda/api/feedback_form_handler.py `_validated_event`).
+  - This was the one body the strict model refused and the handler took. The widget never sends it: it leaves
+    `revision` out when the form has none (feedbackWidget.funnel.test.ts).
+  - A hand-made `text/plain` beacon with `revision: null`, counted before, is now a 400.
+- **The budget:** the performance-tier synth goes 426 → 425, and the release ceiling with it
+  (api-engagement-budget.test.ts). The owner's gate (api-stack-snapstart.test.ts) stays at 426, so the next resource
+  fits under it.
+
+### Tests
+
+- lambda/api/test/test_public_body_models_parity.py keeps 7.550.00's strict model word for word, and runs 141 probes
+  against it: the beacon table, every field given each JSON type, null and a wrong value, and bodies that are not an
+  object.
+  - The events route (the body check, then `_validated_event`) refuses every body the strict model refused. This was
+    red before the handler's fix, on the four `revision: null` probes.
+  - The submission's model refuses no body the strict one took.
+- api-request-validation.test.ts: the beacons' route takes `FeedbackFormSubmission`, and the API has two models.
+- The docs: docs/feedback-forms.md says what the handler checks.
+
+### Tenet check
+
+- **6** held, defence in depth. For a JSON beacon, one gateway layer goes; the handler refuses the same bodies before
+  any read, as it always did for the widget's text/plain beacons.
+- **7** held, no fixed cost. A junk JSON beacon now costs one pay-per-use invocation, under the route's unchanged
+  throttle.
+- **D2** and **D6** held. The funnel's rows stay bounded, nothing new is written, and the beacon's contract is
+  unchanged, now enforced in one place.
+- **Scale:** no read, key or route is added; one resource fewer.
+- **What it is not:** no change to what a valid beacon records, and no change to the submit route.
+
 ## [7.555.00] - 2026-12-11
 
 The feature gate's carry: a support-change record also carries an entry on its digest alone, which is what `check` took

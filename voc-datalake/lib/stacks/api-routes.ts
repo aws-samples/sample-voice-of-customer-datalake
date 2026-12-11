@@ -252,10 +252,12 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
       cors(feedbackFormItem.addResource('config')).addMethod('GET', feedbackFormIntegration),
       cors(feedbackFormItem.addResource('submit')).addMethod('POST', feedbackFormIntegration,
         publicBodyValidation(api, 'FeedbackFormSubmission')),
-      // The widget's funnel beacons (`opened`, `left`; 7.55.00's AI review, round 2): their own route, throttle and
-      // model, so a beacon never spends the submit route's limit, which is for responses only.
+      // The widget's funnel beacons (`opened`, `left`; 7.55.00's AI review, round 2): their own route and throttle, so
+      // a beacon never spends the submit route's limit, which is for responses only. Bounded by the submission's
+      // lenient model since 7.556.00 (their strict one folded, a resource back): the handler refuses every body that
+      // one refused, as it already did for the widget's text/plain beacons (test_public_body_models_parity.py).
       cors(feedbackFormItem.addResource('events')).addMethod('POST', feedbackFormIntegration,
-        publicBodyValidation(api, 'FeedbackFormEvent')),
+        publicBodyValidation(api, 'FeedbackFormSubmission')),
       cors(feedbackFormItem.addResource('iframe')).addMethod('GET', feedbackFormIntegration),
     ];
     for (const publicMethod of publicFeedbackFormMethods) {

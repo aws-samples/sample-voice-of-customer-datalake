@@ -11,6 +11,11 @@ Equal constants (the lockstep in api-request-validation.test.ts) do not prove eq
 bounds (exact and one over), types (a numeric string, a boolean, a list), nulls, blanks and non-ASCII text, where a
 length counts code points in both (a probe of the deployed gateway on 2026-11-03: 150 emoji, 300 UTF-16 units,
 passed `maxLength: 200`). The model may be LOOSER; those cases are listed so that a tightening shows up here.
+
+The beacons' route, `POST /feedback-forms/{form_id}/events`, takes the submission's model since 7.556.00. Its strict
+model of its own was folded into that one to give a resource of VocApiStack back. Two tests here hold the fold to no
+behaviour change, against that strict model kept word for word: the route still refuses every body the strict model
+refused, and the submission's model refuses no body it took.
 """
 from __future__ import annotations
 
@@ -25,7 +30,9 @@ from shared.test.repo_paths import repo_root
 
 MODELS = json.loads((repo_root() / 'schemas' / 'public-body-models.json').read_text())
 FORM_MODEL = Draft4Validator(MODELS['FeedbackFormSubmission'])
-EVENT_MODEL = Draft4Validator(MODELS['FeedbackFormEvent'])
+#: The events route's model: the submission's since 7.556.00 (the beacons' strict one, `STRICT_EVENT_MODEL` below, is
+#: folded into it for a resource of VocApiStack's).
+EVENT_MODEL = FORM_MODEL
 BALLOT_MODEL = Draft4Validator(MODELS['BallotSubmission'])
 
 EMOJI = '\U0001f600'
@@ -164,18 +171,77 @@ def test_event_model_accepts_every_beacon_the_handler_accepts(feedback_form_hand
     assert sum(_handler_accepts(h._validated_event, body) for body in bodies) >= 4  # vacuity
 
 
-def test_event_model_is_strict_and_looser_only_per_kind(feedback_form_handler):
-    """The beacons' model refuses an unknown field (unlike the submission's): no older widget sends anything else
-    there. One event shape in draft 4 (no `oneOf`): the handler alone requires a `left`'s question_id and refuses an
-    `opened`'s."""
-    h = feedback_form_handler
-    refused = [body for body in _event_bodies(h) if not _handler_accepts(h._validated_event, body)]
-    looser = [body for body in refused if EVENT_MODEL.is_valid(body)]
-    assert sorted(map(json.dumps, looser)) == sorted(map(json.dumps, [
-        {'event': {'kind': 'opened', 'session': '0123456789abcdef01234567', 'question_id': 'q_a'}},
-        {'event': {'kind': 'left', 'session': '0123456789abcdef01234567'}},
-    ]))
-    assert not EVENT_MODEL.is_valid({'event': {'kind': 'opened', 'session': '0123456789abcdef01234567'}, 'extra': 1})
+#: The beacons' strict request model as 7.550.00 deployed it (`FeedbackFormEvent`, lib/stacks/api-request-models.ts),
+#: kept here word for word: the events route's refusals may never be fewer than this model's.
+STRICT_EVENT_MODEL = Draft4Validator({
+    '$schema': 'http://json-schema.org/draft-04/schema#', 'title': 'FeedbackFormEvent', 'type': 'object',
+    'required': ['event'], 'additionalProperties': False,
+    'properties': {
+        'event': {
+            'type': 'object', 'required': ['kind', 'session'], 'additionalProperties': False,
+            'properties': {
+                'kind': {'type': 'string', 'enum': ['left', 'opened']},
+                'question_id': {'type': 'string', 'pattern': '^q_[a-z0-9_]{1,40}$'},
+                'session': {'type': 'string', 'pattern': '^[A-Za-z0-9_-]{8,64}$'},
+                'revision': {'type': 'integer', 'minimum': 1},
+            },
+        },
+        'test': {'type': ['string', 'null'], 'maxLength': 64},
+    },
+})
+
+_SESSION = '0123456789abcdef01234567'
+
+
+def _strict_event_probes(h: Any) -> list[Any]:
+    """The beacon table, then every field of the strict model given each JSON type, null and a wrong value, and bodies
+    that are no object."""
+    left = {'kind': 'left', 'question_id': 'q_a', 'session': _SESSION}
+    opened = {'kind': 'opened', 'session': _SESSION}
+    wrong = (None, True, 5, 1.5, 'x', [], {})
+    probes: list[Any] = list(_event_bodies(h))
+    for base in (left, opened):
+        probes += [{'event': {**base, field: value}} for field in ('kind', 'session', 'revision', 'question_id')
+                   for value in wrong]
+        probes += [{'event': {**base, 'revision': value}} for value in (1, 2.0, 0, -1, '2', None)]
+        probes += [{'event': {**base, 'question_id': value}} for value in ('Q_A', 'q_', 'q_' + 'a' * 41, 'q_a\n')]
+        probes += [{'event': {**base, 'session': value}} for value in (_SESSION + '\n', 'a' * 7, 'a b c d e f g h')]
+        probes += [{'event': base, 'test': value} for value in wrong]
+        probes += [{'event': base, 'extra': None}, {'event': {**base, 'extra': None}}]
+    probes += [{'event': value} for value in wrong]
+    return [*probes, None, [], [left], 'x', 5, True, {'test': 'tok'}]
+
+
+def _events_route_validation(h: Any) -> Any:
+    """What `POST …/events` checks before any read: the body is a JSON object (`_public_body`: a falsy body is `{}`),
+    then the beacon."""
+    def validate(body: Any) -> None:
+        body = body or {}
+        if not isinstance(body, dict):
+            raise ValidationError('Request body must be a JSON object')
+        h._validated_event(body)
+    return validate
+
+
+def test_the_events_route_refuses_every_body_the_strict_model_refused(feedback_form_handler):
+    """The beacons' strict model can go (one resource back in VocApiStack) only if the route refuses, with the same
+    400, every body it refused. The handler checks every beacon itself already: the widget sends them as text/plain,
+    which no request model judges."""
+    validate = _events_route_validation(feedback_form_handler)
+    probes = _strict_event_probes(feedback_form_handler)
+    refused_by_model = [probe for probe in probes if not STRICT_EVENT_MODEL.is_valid(probe)]
+    assert len(refused_by_model) > 60  # vacuity: the probes exercise the model's refusals
+    passed_by_the_route = [probe for probe in refused_by_model if _handler_accepts(validate, probe)]
+    assert passed_by_the_route == []
+
+
+def test_the_submissions_model_takes_every_beacon_the_strict_model_took(feedback_form_handler):
+    """The other side of the fold: the submission's lenient model, which bounds the events route after it, refuses no
+    body the strict one let through."""
+    probes = _strict_event_probes(feedback_form_handler)
+    taken = [probe for probe in probes if STRICT_EVENT_MODEL.is_valid(probe)]
+    assert len(taken) >= 6  # vacuity
+    assert [probe for probe in taken if not FORM_MODEL.is_valid(probe)] == []
 
 
 def _ballot_bodies(h: Any) -> list[dict]:

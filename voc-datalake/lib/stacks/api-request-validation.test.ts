@@ -18,6 +18,7 @@ import {
 import { pythonIntConstant } from '../test-support/cross-language-invariants';
 import { gatewayResponseOfType } from '../test-support/gateway-responses';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { byCodeUnit } from '../utils/compare';
 import {
   FEEDBACK_SUBMISSION_BOUNDS,
 } from './api-request-models';
@@ -36,7 +37,8 @@ const DRAFT4 = 'http://json-schema.org/draft-04/schema#';
 const PINNED_MODELS = join(ROOT, 'schemas', 'public-body-models.json');
 
 const VALIDATED_ROUTES: Record<string, string> = {
-  'POST /feedback-forms/{form_id}/events': 'FeedbackFormEvent',
+  // The beacons share the submission's model since 7.556.00 (their strict one folded: a resource back).
+  'POST /feedback-forms/{form_id}/events': 'FeedbackFormSubmission',
   'POST /feedback-forms/{form_id}/submit': 'FeedbackFormSubmission',
   'POST /voting-sessions/{session_id}/submit': 'BallotSubmission',
 };
@@ -136,22 +138,8 @@ describe('the models (JSON Schema draft 4, never stricter than the handler)', ()
     });
   });
 
-  it('feedback form event: strict, the beacons only (7.55.00)', () => {
-    expect(schemas().FeedbackFormEvent).toStrictEqual({
-      $schema: DRAFT4, title: 'FeedbackFormEvent', type: 'object', required: ['event'], additionalProperties: false,
-      properties: {
-        event: {
-          type: 'object', required: ['kind', 'session'], additionalProperties: false,
-          properties: {
-            kind: { type: 'string', enum: ['left', 'opened'] },
-            question_id: { type: 'string', pattern: '^q_[a-z0-9_]{1,40}$' },
-            session: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,64}$' },
-            revision: { type: 'integer', minimum: 1 },
-          },
-        },
-        test: { type: ['string', 'null'], maxLength: 64 },
-      },
-    });
+  it('the beacons have no model of their own (7.556.00): two models, one per kind of public write', () => {
+    expect(Object.keys(schemas()).sort(byCodeUnit)).toStrictEqual(['BallotSubmission', 'FeedbackFormSubmission']);
   });
 
   it('ballot submission', () => {
@@ -180,9 +168,9 @@ describe('the models (JSON Schema draft 4, never stricter than the handler)', ()
     expect(JSON.parse(readFileSync(PINNED_MODELS, 'utf8'))).toStrictEqual(schemas());
   });
 
-  it('no model refuses extra fields (widget participant_token, pin bodies), but the beacons\' own', () => {
-    // The events model is strict on purpose: it is new, and no older widget sends anything else there.
-    const lenient = Object.entries(schemas()).filter(([model]) => model !== 'FeedbackFormEvent').map(([, schema]) => schema);
+  it('no model refuses extra fields (widget participant_token, pin bodies)', () => {
+    // The beacons' strict model is gone (7.556.00): the handler refuses their unknown fields itself.
+    const lenient = Object.values(schemas());
     expect(lenient).toHaveLength(2);
     for (const schema of lenient) {
       expect(z.object({ additionalProperties: z.unknown().optional() }).parse(schema).additionalProperties).toBeUndefined();
