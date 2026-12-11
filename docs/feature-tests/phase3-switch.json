@@ -211180,6 +211180,30 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.561.00",
+      "aliases": [
+        "7.561.0"
+      ],
+      "title": "Tests only: eleven more of train 47's REJECTed tests rewritten, so each is red at its own assertion on a break of its rule.",
+      "source": {
+        "changelog": "7.561.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: eleven REJECTed tests rewritten to the fix their records name (7.331.00 x2, 7.340.00 x2, 7.497.00 x2, 7.533.00 x2, 7.466.01, 7.470.00, 7.323.00), each red at its own assertion on a break of its rule. No production file changes, so nothing a route, page, job or stored row does changes; each test is judged again under its own item, at its new digest.",
+        "proposed_by": "voc-lead-3h/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

@@ -18,6 +18,40 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.561.00] - 2026-12-11
+
+Tests only: eleven more of train 47's REJECTed tests rewritten, so each is red at its own assertion on a break of its
+rule. No behaviour changes.
+
+### Tests
+
+- **7.331.00 ×2 and 7.340.00 ×2** (`email_intake/test/test_workspace_inboxes.py`, `test_envelope_routing.py`): the
+  queued messages compared as a whole list, in place of `[message] = queued(aws)`, which died before the assertion.
+- **7.497.00 ×2 and 7.533.00 ×2** (`api/test/test_workspaces_delete_belt.py`, `shared/test/test_migrate_hold.py`,
+  `test_migrate_opening_hold.py`): the status asserted before the body or the reason is read.
+- **7.466.01** (`shared/test/test_migrate_copy_s3_prefixes.py`): the error caught and its type asserted.
+- **7.470.00** (`shared/test/test_agents_store_workspace_runs.py`): each row read with `.get`.
+- **7.323.00** (`api/test/test_design_objects_workspace.py`,
+  `test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error`): the strict read's refusal caught
+  before the comparison. On the REJECT record's own break it is now red at the assertion,
+  `assert DepsUnavailable(...) == {}`.
+- Each test keeps its id, and is judged again at its new digest.
+
+### Records
+
+- 7.561.00's kind is proposed as no-behaviour, with an `all` no-behaviour exemption.
+
+### Tenet check
+
+- **Tenet 1 and D4:** no behaviour change. Eleven rules are now shown failing at their own assertions, so each test
+  proves what it names.
+- **The other tenets:** untouched; tests only.
+- **What it is not:** not 7.109.01's REJECT rewrite, which its author sends.
+
+### Upgrade notes
+
+- None: tests only.
+
 ## [7.560.00] - 2026-12-11
 
 The feedback boards' follow-ups after F3 (a): the cut-over freeze lets a workspace file, and nine tests rewritten.
@@ -46,6 +80,19 @@ The feedback boards' follow-ups after F3 (a): the cut-over freeze lets a workspa
   - 7.535.00 ×5, test_migrate_copy_feature_boards.py: the delta's, or M2's rerun's, own status, outcome and reason are
     asserted in the test, in place of the shared `copied()` that refused first.
   - Each test keeps its id; its digest changes for its re-evaluation.
+
+### Tenet check
+
+- **Tenet 6 and D8:** under M3's freeze, a workspace's filing goes on in its own workspace and is refused in the
+  marked one and without a header, as the boards' other writes are. A visitor's public-page write stays refused
+  in any workspace, which fails closed.
+- **Tenet 1 and D4:** nine rules are now shown failing at their own assertions.
+- **What it is not:** no change to Promote, which stays the deployment's alone, nor to anything outside the freeze.
+
+### Upgrade notes
+
+- None for a running deployment: the freeze row stands only during M3's cut-over, which `run --apply` still
+  refuses until its preconditions land.
 
 ## [7.559.00] - 2026-12-11
 

@@ -151,7 +151,7 @@ def test_the_checks_are_read_again_under_the_lock(script):
 
     report = script.resume_step(replace(store, freeze_row=freeze_row), _m2_store(script, []), apply=True,
                                 holder=HOLDER, now=lambda: NOW, opening=lambda *_args: READY)
-    assert (report['status'], report['reason']) == ('refused', 'hold_past_max')
+    assert (report['status'], report.get('reason')) == ('refused', 'hold_past_max')
 
 
 def test_a_resumed_step_7_that_stops_is_named_and_keeps_the_freeze(script):

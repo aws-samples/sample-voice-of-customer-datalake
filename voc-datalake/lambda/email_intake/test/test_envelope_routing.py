@@ -47,8 +47,7 @@ def _ses_notification(key: str, recipients: list[str], *, bucket: str = BUCKET, 
 def test_a_bccd_workspace_address_is_that_workspaces(aws, routed_ctx):
     outcome = _decide(aws, routed_ctx, mail(OUTSIDE), [f'acme@{DOMAIN}'])
     assert outcome.status == 'accepted'
-    [message] = queued(aws)
-    assert (message['workspace_id'], message['source_channel']) == (WS_A, 'acme')
+    assert [(m.get('workspace_id'), m.get('source_channel')) for m in queued(aws)] == [(WS_A, 'acme')]
 
 
 def test_a_visible_workspace_address_the_envelope_does_not_name_is_never_that_workspaces(aws, routed_ctx):
@@ -94,9 +93,7 @@ def test_without_an_envelope_an_email_naming_a_workspace_inbox_is_kept_undecided
 
 def test_without_an_envelope_the_deployments_aliases_are_decided_as_before(aws, routed_ctx):
     _decide(aws, routed_ctx, mail(f'someone@{DOMAIN}, feedback@{DOMAIN}'), None)
-    [message] = queued(aws)
-    assert 'workspace_id' not in message
-    assert message['source_channel'] == 'feedback'
+    assert [('workspace_id' in m, m.get('source_channel')) for m in queued(aws)] == [(False, 'feedback')]
 
 
 def test_a_paused_workspaces_address_is_never_the_deployments_channel(aws, routed_ctx):

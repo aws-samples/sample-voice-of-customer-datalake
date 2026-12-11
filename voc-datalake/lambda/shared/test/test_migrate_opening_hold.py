@@ -98,7 +98,7 @@ def test_a_route_that_stops_ends_a_held_opening_before_the_hold_is_recorded(scri
     steps = _steps(script, monkeypatch)
     steps.answers['forms'] = {'status': 'stopped', 'reason': 'row_changed'}
     answer = _held(script, steps)
-    assert (answer['reason'], answer['stopped_at']) == ('row_changed', 'forms')
+    assert (answer.get('reason'), answer.get('stopped_at')) == ('row_changed', 'forms')
     assert 'record-hold' not in _steps_run(steps)
 
 

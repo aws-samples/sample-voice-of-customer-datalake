@@ -37,9 +37,7 @@ def _process(aws, ctx, raw: bytes) -> Any:
 def test_an_email_to_a_workspaces_address_is_queued_for_that_workspace_only(aws, routed_ctx):
     outcome = _process(aws, routed_ctx, mail(f'acme@{DOMAIN}'))
     assert outcome.status == 'accepted'
-    [message] = queued(aws)
-    assert message['workspace_id'] == WS_A
-    assert message['source_channel'] == 'acme'
+    assert [(m.get('workspace_id'), m.get('source_channel')) for m in queued(aws)] == [(WS_A, 'acme')]
 
 
 def test_an_email_to_the_deployments_alias_is_the_deployments_as_before(aws, routed_ctx):
@@ -51,8 +49,7 @@ def test_an_email_to_the_deployments_alias_is_the_deployments_as_before(aws, rou
 
 def test_an_unclaimed_local_part_is_the_deployments_as_before(aws, routed_ctx):
     _process(aws, routed_ctx, mail(f'someone@{DOMAIN}'))
-    [message] = queued(aws)
-    assert 'workspace_id' not in message
+    assert ['workspace_id' in m for m in queued(aws)] == [False]
 
 
 def test_an_email_to_a_workspace_and_the_deployment_is_decided_for_each(aws, routed_ctx):

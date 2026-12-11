@@ -77,7 +77,7 @@ def test_a_cancel_never_turns_a_listing_row_active_from_anything_but_deleting(
     with patch.object(workspace_deletes.logger, 'warning') as warned:
         status, body = _call(world, lambda_context, path=CANCEL, claims=PAT, ws=None)
     # Nothing written (the cancel's one transaction is refused), named: not "too late to cancel".
-    assert (status, body['error']) == (409, LISTING_OUT_OF_STEP)
+    assert (status, body.get('error')) == (409, LISTING_OUT_OF_STEP)
     # said where an operator looks: the delete still runs (D5)
     assert warned.call_args.kwargs['extra'] == {'workspace_id': WS, 'fence_at': str(_job(world)['fence_at'])}
     assert (_meta(world)['status'], _listing(world)['status']) == ('deleting', 'migrating')
@@ -92,7 +92,7 @@ def test_a_listing_row_in_another_status_than_migrating_is_a_change_meanwhile(
     concurrent delete would leave it) is a change meanwhile, never LISTING_NOT_ACTIVE."""
     _set_listing(world, 'deleting')
     status, body = _call(world, lambda_context)
-    assert (status, body['error']) == (409, CHANGED_MEANWHILE)
+    assert (status, body.get('error')) == (409, CHANGED_MEANWHILE)
     assert (_meta(world)['status'], _job(world)) == ('active', {})
 
 

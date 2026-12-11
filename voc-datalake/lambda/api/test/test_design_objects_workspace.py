@@ -501,8 +501,13 @@ def test_a_workspaces_upload_refresh_never_waits_on_its_tokens(monkeypatch: pyte
 def test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error():
     """The worker's strict read tells unreadable from none: a workspace that saved no tokens (no parameter at all)
     refreshes with no tokens, as before, never the "could not be read" error (a Figma reference: a kind that reads
-    them strictly, since 7.341.00)."""
-    assert settings_handler._reference_deps(WorkspaceScope(WS_A), 'figma').secrets == {}
+    them strictly, since 7.341.00). The refusal is caught before the comparison, so a worker that took none for
+    unreadable fails at this assertion, naming the refusal."""
+    try:
+        secrets: object = settings_handler._reference_deps(WorkspaceScope(WS_A), 'figma').secrets
+    except design_references.DepsUnavailable as refused:
+        secrets = refused
+    assert secrets == {}
 
 
 @pytest.mark.usefixtures('world')

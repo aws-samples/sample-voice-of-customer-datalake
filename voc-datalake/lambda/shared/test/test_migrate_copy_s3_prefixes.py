@@ -460,13 +460,20 @@ def test_m1_no_longer_holds_on_either_prefix_now_they_have_a_step(script):
 
 
 def test_any_other_error_of_the_get_goes_up_as_it_is(script):
-    """Only S3's archived refusal is ``object_archived``: a denied GET (or a throttle) is never taken for one."""
+    """Only S3's archived refusal is ``object_archived``: a denied GET, as any other error, is never taken for one; it
+    goes up as the very error S3 raised."""
     from botocore.exceptions import ClientError
+
+    denied = ClientError({'Error': {'Code': 'AccessDenied'}}, 'GetObject')
 
     class Denied:
         def get_object(self, **_request: Any) -> Any:
-            raise ClientError({'Error': {'Code': 'AccessDenied'}}, 'GetObject')
+            raise denied
 
     listed = script.objects.Listed(PROCESSED, 1, '"e"')
-    with pytest.raises(ClientError):
+    # Any exception is caught, then its type is the assertion: a denied GET taken for an archived object raises
+    # ObjectArchived, which this names as what it got (not a crash past ``pytest.raises(ClientError)``).
+    with pytest.raises(Exception) as raised:  # noqa: PT011 (the type is the assertion below)
         script.objects.read_listed(Denied(), IMPORT, 'processed', listed)
+    assert type(raised.value) is ClientError, f'the denied GET came up as {type(raised.value).__name__}'
+    assert raised.value is denied, 'the denied GET came up as another ClientError, not as it is'

@@ -46,10 +46,11 @@ class TestARunInAWorkspace:
             agent = _agent(env, SCOPE)
             run = _start(env, agent, SCOPE)
             rows = _rows(env)
-            stored = rows[f"WS#{WS}#AGENT#{agent['agent_id']}", f"RUN#{run['run_id']}"]
-            assert (stored['gsi1pk'], stored['workspace_id']) == (f'WS#{WS}#RUNS_ACTIVE', WS)
-            assert rows[f'WS#{WS}#AGENT_REGISTRY', f"RUN#{run['run_id']}"]['run_id'] == run['run_id']
-            assert rows[f"WS#{WS}#AGENT#{agent['agent_id']}", 'META']['active_run_id'] == run['run_id']
+            # Each row read with .get: a break that leaves one out is red at its assert, never a KeyError.
+            stored = rows.get((f"WS#{WS}#AGENT#{agent['agent_id']}", f"RUN#{run['run_id']}"), {})
+            assert (stored.get('gsi1pk'), stored.get('workspace_id')) == (f'WS#{WS}#RUNS_ACTIVE', WS)
+            assert rows.get((f'WS#{WS}#AGENT_REGISTRY', f"RUN#{run['run_id']}"), {}).get('run_id') == run['run_id']
+            assert rows.get((f"WS#{WS}#AGENT#{agent['agent_id']}", 'META'), {}).get('active_run_id') == run['run_id']
             assert all(pk.startswith(f'WS#{WS}#') for pk, _sk in rows)
 
     def test_its_journal_counter_and_finish_stay_in_the_workspace(self):
