@@ -1,12 +1,12 @@
 ---
 item: 7.515.00
 test: voc-datalake/frontend/src/pages/Board/Board.test.tsx::a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app
-digest: bef7bdbff8926180e33991f1889214585e617205ef7b97638b4e6f126adc641f
+digest: 0f74bc4f2972869850b0a8ee92b525f7a25ff222afcf8efdda4238062c920e7f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 7bbe541a2
+tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
 checks:
   tests_item: true
   real_path: true
@@ -52,35 +52,37 @@ index daa5da0de..000e6c8af 100644
 ## Red
 
 ```
- × src/pages/Board/Board.test.tsx > a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app 5036ms
- Test Files  1 failed (1)
-      Tests  1 failed | 37 skipped (38)
+   → expected "vi.fn()" to be called with arguments: [ Array(1) ]
+Received:
  FAIL  src/pages/Board/Board.test.tsx > a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app
 AssertionError: expected "vi.fn()" to be called with arguments: [ Array(1) ]
+Received:
 ```
 
 ## Green
 
-Three runs after restoring the file (byte-equal), one at a time.
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/pages/Board/Board.test.tsx > a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app 27ms
- Test Files  1 passed (1)
-      Tests  1 passed | 37 skipped (38)
-```
-
-```
- ✓ src/pages/Board/Board.test.tsx > a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app 26ms
- Test Files  1 passed (1)
-      Tests  1 passed | 37 skipped (38)
+✓ src/pages/Board/Board.test.tsx > a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app 30ms
+Test Files  1 passed (1)
+Tests  1 passed | 37 skipped (38)
 ```
 
 ```
- ✓ src/pages/Board/Board.test.tsx > a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app 26ms
- Test Files  1 passed (1)
-      Tests  1 passed | 37 skipped (38)
+✓ src/pages/Board/Board.test.tsx > a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app 29ms
+Test Files  1 passed (1)
+Tests  1 passed | 37 skipped (38)
+```
+
+```
+✓ src/pages/Board/Board.test.tsx > a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app 32ms
+Test Files  1 passed (1)
+Tests  1 passed | 37 skipped (38)
 ```
 
 ## Reasons
 
 An app user on a workspace board's sign-in page is sent to that board's page in the app, in that workspace. Real path: the web app's own pages, host and sign-in service (pages/Board, services/boardAuth.ts), rendered with the app's providers over the boards' fake API and a stubbed fetch or Cognito; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures. Red on this break at its own assertion; green 3/3 after the restore. Pre-judged by another evaluator on the helper's own patch; this break is mine.
+- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (7.557.00's board writes moved its digest): the Break above, applied again, and its Red and Green are that run's, in a scratch tree equal to 7bbe541a2.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.515.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.

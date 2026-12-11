@@ -1,12 +1,12 @@
 ---
 item: 7.455.00
 test: voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts::feedback boards in a workspace > a workspace's board is its own; the deployment's list does not show it
-digest: 506c8d872775c22cb6410e66403811e4227c3994b2eaaf7c4a6b744ffd336558
+digest: 36379031c9fcba6b2c7b2b28f632f7a173d1bdc00aad12d1c19ecdd718929e7c
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
-tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
+sha: 7bbe541a2
+tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
 checks:
   tests_item: true
   real_path: true
@@ -53,65 +53,44 @@ index dbb6c4235..16ae3509c 100644
 ## Red
 
 ```
-1) [admin] › voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts:76:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it 
-
-    Error: bw-03-acme-insights: <out>/pw-red/screens/admin-dark-bw-03-acme-insights.png
-
+[1/1] [admin] › tests/boards-workspace.spec.ts:77:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it
+  1) [admin] › tests/boards-workspace.spec.ts:77:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it 
+    Error: bw-03-acme-insights: <out>/screens/admin-dark-bw-03-acme-insights.png
     expect(received).toEqual(expected) // deep equality
-
     - Expected  - 1
     + Received  + 3
-
-    - Array []
-    + Array [
     +   "Error: expect(locator).toBeVisible() failed",
-    + ]
-
-       at ../lib/fixtures.ts:117
-
       115 | export async function assertStep(page: Page, role: Role, step: string, action: (recorder: StepRecorder) => Promise<void>): Promise<void> {
       116 |   const { record, problems } = await runStep({ page, role, theme: 'dark', step, action })
     > 117 |   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
-          |                                                           ^
       118 | }
       119 |
       120 | export function site(pathname: string): string {
-        at assertStep (<scratch>/voc-datalake/frontend/e2e/lib/fixtures.ts:117:59)
-        at <scratch>/voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts:97:5
-
-    Error Context: ../../../..<out>/pw-red/artifacts/boards-workspace-feedback--a260c-ent-s-list-does-not-show-it-admin/error-context.md
-
-    Error Context: ../../../..<out>/pw-red/artifacts/boards-workspace-feedback--a260c-ent-s-list-does-not-show-it-admin/error-context.md
-
-    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
-    ../../../..<out>/pw-red/artifacts/boards-workspace-feedback--a260c-ent-s-list-does-not-show-it-admin/trace.zip
-    Usage:
-
-        npx playwright show-trace ../../../..<out>/pw-red/artifacts/boards-workspace-feedback--a260c-ent-s-list-does-not-show-it-admin/trace.zip
-
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-
+    Error Context: ../../../../../../..<out>/artifacts/boards-workspace-feedback--a260c-ent-s-list-does-not-show-it-admin/error-context.md
+    Error Context: ../../../../../../..<out>/artifacts/boards-workspace-feedback--a260c-ent-s-list-does-not-show-it-admin/error-context.md
   1 failed
+    [admin] › tests/boards-workspace.spec.ts:77:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it 
 ```
+
+The spec's own assertion failed, shown above.
 
 ## Green
 
-Three runs after restoring the file (byte-equal), one at a time.
+Three runs on the tree as it is (the break restored from a byte copy, compared equal), each on a fresh mock and Vite, with no retry:
 
 ```
-[1/1] [admin] › voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts:76:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it
-  1 passed (11.1s)
-```
-
-```
-[1/1] [admin] › voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts:76:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it
-  1 passed (11.2s)
+[1/1] [admin] › tests/boards-workspace.spec.ts:77:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it
+  1 passed (10.9s)
 ```
 
 ```
-[1/1] [admin] › voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts:76:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it
-  1 passed (11.2s)
+[1/1] [admin] › tests/boards-workspace.spec.ts:77:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it
+  1 passed (10.8s)
+```
+
+```
+[1/1] [admin] › tests/boards-workspace.spec.ts:77:3 › feedback boards in a workspace › a workspace's board is its own; the deployment's list does not show it
+  1 passed (10.8s)
 ```
 
 ## Reasons
@@ -125,6 +104,7 @@ Three runs after restoring the file (byte-equal), one at a time.
 - **stable_3x**: three green runs with `--retries=0`.
 - **runs_in_gate**: a spec in the mock run's list (e2e/lib/mock-specs.ts), named by `-g`, run alone on its own fresh
   mock; its skips (not the mock, not the admin) did not fire.
-- **Judged** by voc-eval/248 on voc-lead's train 33 as 7.455.00 (at 418943abe, tree f3ee30ba; staged tree 1dfa6384), the Break, Red and Green above are this run's.
 
 Re-recorded by voc-eval3/1 at train 37's landing commit (16f6402a9), taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's): 7.515.00 changed the test on purpose (the acme card now offers acme's own share link, `/board/acme/{slug}`, and the board's `share_url` is checked); the rule this item holds and its Break are unchanged, red again on it and green 3/3.
+- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (7.557.00's board writes moved its digest): the Break above, applied again, and its Red and Green are that run's, on the dev mock of a scratch tree equal to 7bbe541a2.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.455.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.

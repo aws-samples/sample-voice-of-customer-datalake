@@ -1,12 +1,12 @@
 ---
 item: 7.321.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_admin_saves_the_workspaces_own_tokens_only
-digest: edcdcbc39569ad1eb7848bea55ee3c4d70ee59cd94fec0e4bf268ea27af1650b
+digest: 28869b57c1ae5a33f14f3885538730c71ee5c08b5f33442a3ada720190f96adf
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 7bbe541a2
+tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/a
 index 997b510db..792b06141 100644
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1609,7 +1609,7 @@ def _save_workspace_tokens(workspace: WorkspaceScope, body: dict) -> dict:
+@@ -1608,7 +1608,7 @@
              # a retry repeats, row and write (a row may name a change that a failed write did not make).
              checked_credentials(DESIGN_TOOLS_CREDENTIALS, tokens)
              _record_in_workspace(workspace, TOKENS_CHANGE_KIND,
@@ -48,69 +48,33 @@ index 997b510db..792b06141 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _________ test_a_workspace_admin_saves_the_workspaces_own_tokens_only __________
-voc-datalake/lambda/api/test/test_design_objects_workspace.py:566: in test_a_workspace_admin_saves_the_workspaces_own_tokens_only
+<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:566: in test_a_workspace_admin_saves_the_workspaces_own_tokens_only
     assert (audit['fields'], audit['actor']['sub']) == (['figma_token'], 'sub-ada')
 E   AssertionError: assert (['figma_toke...'], 'sub-ada') == (['figma_token'], 'sub-ada')
 E     
 E     At index 0 diff: ['figma_token', 'github_token'] != ['figma_token']
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"put_design_integrations_route:1585","message":"Design integrations updated","timestamp":"2026-12-11 12:00:01,104+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266877707100448'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='266877707100784'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='266877707101120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='266877707101456'>","fields":["figma_token","github_token"],"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:01,105+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266877707100448'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='266877707101120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='266877707101456'>","cpu_ms":66.1,"wall_ms":66.1,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796990401105,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266877707100448'>","service":"test-voc-api","ColdStart":[1.0]}
------------------------------- Captured log call -------------------------------
-INFO     test-voc-api:settings_handler.py:1585 Design integrations updated
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_admin_saves_the_workspaces_own_tokens_only
-============================== 1 failed in 1.21s ===============================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_admin_saves_the_workspaces_own_tokens_only
+============================== 1 failed in 1.36s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 1.18s ===============================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_admin_saves_the_workspaces_own_tokens_only
+============================== 1 passed in 1.32s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 1.51s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 1.17s ===============================
+============================== 1 passed in 2.05s ===============================
 ```
 
 ## Reasons
@@ -120,3 +84,5 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.321.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.

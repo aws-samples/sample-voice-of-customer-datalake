@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system
-digest: 89782daa958daf45f1dfba4594b12c5a6fa54a53cdfcd106e5c54c3f7a6f8b46
+digest: 50b6bc39de4073bf75e6073e4afdac099f358c9fbcf0f4b404d076c7311a5c3c
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 7bbe541a2
+tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
 checks:
   tests_item: true
   real_path: true
@@ -61,40 +61,33 @@ diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_company_context_workspace.py F         [100%]
-voc-datalake/lambda/api/test/test_company_context_workspace.py:270: in test_a_member_reads_the_workspaces_own_design_system
+_____________ test_a_member_reads_the_workspaces_own_design_system _____________
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:270: in test_a_member_reads_the_workspaces_own_design_system
+    assert body['guidelines'] == f'{A_MARK} guidelines'
 E   AssertionError: assert 'before_workspaces guidelines' == 'alderbrook guidelines'
 E     
 E     - alderbrook guidelines
 E     + before_workspaces guidelines
-FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system
-========================= 1 failed, 1 warning in 0.89s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system
+============================== 1 failed in 1.11s ===============================
 ```
 
 ## Green
 
-After `settings_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+============================== 1 passed in 1.02s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.82s ===============================
+```
 
 ## Reasons
 
@@ -105,9 +98,10 @@ voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.300.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.300.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.300.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.300.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.

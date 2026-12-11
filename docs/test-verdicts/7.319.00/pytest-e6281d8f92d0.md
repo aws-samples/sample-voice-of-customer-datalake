@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_row_that_cannot_be_written_after_the_claim_releases_it
-digest: 8a98cbd073b7d8a2baf77c3ae58d6e8a142ff2623e7b20d59da0e67b84f49ef3
+digest: cf881d8b6055d2236cba0712adbf9b261e9e6a1c0be2ff51f201efaa8ebf1c87
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 7bbe541a2
+tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ A row that cannot be written after the claim no longer releases the claim this s
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2652,7 +2652,7 @@
+@@ -2655,7 +2655,7 @@
          _configured_table().put_item(Item=item)
      except Exception:
          # (only a claim this save wrote: an address already on keeps its claim when a caps save fails)
@@ -67,175 +67,31 @@ diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/a
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ________ test_a_row_that_cannot_be_written_after_the_claim_releases_it _________
-voc-datalake/lambda/api/test/test_email_inbox_workspace.py:171: in test_a_row_that_cannot_be_written_after_the_claim_releases_it
+<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py:171: in test_a_row_that_cannot_be_written_after_the_claim_releases_it
     assert _claim('acme') is None
 E   AssertionError: assert {'pk': 'EMAIL_INBOX#acme', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'} is None
 E    +  where {'pk': 'EMAIL_INBOX#acme', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'} = _claim('acme')
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,655+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='272620409659344'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='272620409660016'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='272620409660352'>","cpu_ms":8.9,"wall_ms":8.9,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
------------------------------- Captured log call -------------------------------
-ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'settings_handler.put_email_inbox_route' method
-Traceback (most recent call last):
-    response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2631, in put_email_inbox_route
-    _save_workspace_inbox(scope, body, caps, by)
-    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2655, in _save_workspace_inbox
-    _configured_table().put_item(Item=item)
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py", line 162, in put_item
-    raise RuntimeError('throttled')
-RuntimeError: throttled
-ERROR    aws_lambda_powertools.event_handler.api_gateway:api_gateway.py:3030 throttled
-Traceback (most recent call last):
-    route(router_middlewares=self._router_middlewares, app=self, route_arguments=route_arguments),
-    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self._middleware_stack(app)
-           ~~~~~~~~~~~~~~~~~~~~~~^^^^^
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self.handler(app, next_middleware)
-           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
-    return next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 376, in _app_clients_only
-    return next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 414, in _refuse_deployment_writes_while_frozen
-    return next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 423, in _redact_response_overrides
-    response = next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self.handler(app, next_middleware)
-           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
-    response = next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return app._to_response(next_middleware(**route_args))
-                            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
-    response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2631, in put_email_inbox_route
-    _save_workspace_inbox(scope, body, caps, by)
-    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2655, in _save_workspace_inbox
-    _configured_table().put_item(Item=item)
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py", line 162, in put_item
-    raise RuntimeError('throttled')
-RuntimeError: throttled
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:360 Exception received from lambda_handler
-Traceback (most recent call last):
-    response = lambda_handler(event, context, **kwargs)
-    response = lambda_handler(event, context, *args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/shared/invocation_cost.py", line 89, in wrapper
-    return func(event, context)
-  File "<scratch>/voc-datalake/lambda/shared/model_profile.py", line 142, in wrapper
-    return func(event, context)
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 3004, in lambda_handler
-    return app.resolve(event, context)
-           ~~~~~~~~~~~^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 346, in resolve
-    response = super().resolve(event, context)
-    response = self._build_response(self._resolve())
-                                    ~~~~~~~~~~~~~^^
-    return self._call_route(route, route_keys)  # pass fn args
-           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
-    route(router_middlewares=self._router_middlewares, app=self, route_arguments=route_arguments),
-    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self._middleware_stack(app)
-           ~~~~~~~~~~~~~~~~~~~~~~^^^^^
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self.handler(app, next_middleware)
-           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
-    return next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 376, in _app_clients_only
-    return next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 414, in _refuse_deployment_writes_while_frozen
-    return next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/shared/api.py", line 423, in _redact_response_overrides
-    response = next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return self.handler(app, next_middleware)
-           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
-    response = next_middleware(app)
-    return self.current_middleware(app, self.next_middleware, **extra_kwargs)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    return app._to_response(next_middleware(**route_args))
-                            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
-    response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2631, in put_email_inbox_route
-    _save_workspace_inbox(scope, body, caps, by)
-    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2655, in _save_workspace_inbox
-    _configured_table().put_item(Item=item)
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py", line 162, in put_item
-    raise RuntimeError('throttled')
-RuntimeError: throttled
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_row_that_cannot_be_written_after_the_claim_releases_it
-============================== 1 failed in 0.76s ===============================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_row_that_cannot_be_written_after_the_claim_releases_it
+============================== 1 failed in 0.82s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-
-============================== 1 passed in 0.72s ===============================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_row_that_cannot_be_written_after_the_claim_releases_it
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ## Reasons
@@ -247,9 +103,10 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
   from moto, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.319.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.319.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.319.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.

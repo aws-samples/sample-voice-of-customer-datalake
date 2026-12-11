@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/frontend/src/pages/FeatureRequests/FeatureBoard.test.tsx::promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses
-digest: 135124c2da883d12473397d03d123386c76002ffbd097145b474cf028b8b9e5f
+digest: f93bb2ca79708ede5a71269f92913073346882ff9ea693038020a3eb6ce7ca67
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 7bbe541a2
+tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
 checks:
   tests_item: true
   real_path: true
@@ -50,36 +50,31 @@ diff --git a/voc-datalake/frontend/src/pages/FeatureRequests/PromotePanel.tsx b/
 ## Red
 
 ```
-       × says why up front and keeps Promote off, so no project is made for a Promote the server refuses 264ms
- Test Files  1 failed (1)
-      Tests  1 failed | 26 skipped (27)
- FAIL  src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses
-Error: expect(element).toBeDisabled()
 Received element is not disabled:
- ❯ expectPromoteOffUpFront src/pages/FeatureRequests/FeatureBoard.test.tsx:62:58
- ❯ src/pages/FeatureRequests/FeatureBoard.test.tsx:335:7
+ FAIL  src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses
+Received element is not disabled:
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 229ms
- Test Files  1 passed (1)
-      Tests  1 passed | 26 skipped (27)
-```
-
-```
-✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 242ms
- Test Files  1 passed (1)
-      Tests  1 passed | 26 skipped (27)
+✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 273ms
+Test Files  1 passed (1)
+Tests  1 passed | 26 skipped (27)
 ```
 
 ```
 ✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 260ms
- Test Files  1 passed (1)
-      Tests  1 passed | 26 skipped (27)
+Test Files  1 passed (1)
+Tests  1 passed | 26 skipped (27)
+```
+
+```
+✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 273ms
+Test Files  1 passed (1)
+Tests  1 passed | 26 skipped (27)
 ```
 
 ## Reasons
@@ -92,3 +87,5 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e, run on its staged tree b3d007bc): its shared helper (`expectPromoteOffUpFront`) now types a new project's name before it checks the button, so only the refusal can hold Promote off (voc-lead's fifth landing fix, after this test passed its own break with the name left empty), which moved its digest. The Break is the earlier one's line on the code as it is now (B2a added a line beside it). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which hold again.
+- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (7.557.00's board writes moved its digest): the Break above, applied again, and its Red and Green are that run's, in a scratch tree equal to 7bbe541a2.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.294.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.

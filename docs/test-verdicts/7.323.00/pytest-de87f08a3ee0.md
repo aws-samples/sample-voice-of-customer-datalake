@@ -1,12 +1,12 @@
 ---
 item: 7.323.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
-digest: edcdcbc39569ad1eb7848bea55ee3c4d70ee59cd94fec0e4bf268ea27af1650b
+digest: 28869b57c1ae5a33f14f3885538730c71ee5c08b5f33442a3ada720190f96adf
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 7bbe541a2
+tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ diff --git a/voc-datalake/lambda/shared/design_references.py b/voc-datalake/lamb
 index e6c94f9b6..e84978b80 100644
 --- a/voc-datalake/lambda/shared/design_references.py
 +++ b/voc-datalake/lambda/shared/design_references.py
-@@ -724,7 +724,7 @@ def process_reference_event(table: Any, event: Mapping[str, Any],
+@@ -724,7 +724,7 @@
      except DepsUnavailable as exc:
          # Recorded as an error to try again, never read as a collaborator that is not there (no tokens).
          now = now_iso()
@@ -59,68 +59,33 @@ index e6c94f9b6..e84978b80 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 __ test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry __
-voc-datalake/lambda/api/test/test_design_objects_workspace.py:481: in test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
+<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:481: in test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
     assert (row['status'], row['error']) == ('error', 'The design-tool tokens could not be read; try Fetch again')
 E   AssertionError: assert ('error', '') == ('error', 'Th... Fetch again')
 E     
 E     At index 1 diff: '' != 'The design-tool tokens could not be read; try Fetch again'
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"WARNING","location":"_workspace_tokens:1539","message":"A workspace's design-tool tokens are unreadable: ClientError","timestamp":"2026-12-11 12:00:01,129+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"WARNING","location":"process_reference_event:728","message":"Design reference refresh not started: a collaborator is unavailable","timestamp":"2026-12-11 12:00:01,133+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
------------------------------- Captured log call -------------------------------
-WARNING  test-voc-api:settings_handler.py:1539 A workspace's design-tool tokens are unreadable: ClientError
-WARNING  test-voc-api:design_references.py:728 Design reference refresh not started: a collaborator is unavailable
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
-============================== 1 failed in 1.29s ===============================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
+============================== 1 failed in 1.57s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 1.28s ===============================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
+============================== 1 passed in 1.50s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 1.20s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 1.16s ===============================
+============================== 1 passed in 1.30s ===============================
 ```
 
 ## Reasons
@@ -138,3 +103,5 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.323.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.

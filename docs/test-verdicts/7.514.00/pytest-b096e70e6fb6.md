@@ -1,12 +1,12 @@
 ---
 item: 7.514.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
-digest: 7ab31e793c93a140c2ef1cf9bea213471f31497b54b434de6162ddc32b6de5d1
+digest: 63622309b5533f09752f00738a32bedebbbc9b2f2a4d2f40104196dafe96387b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 7bbe541a2
+tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
 checks:
   tests_item: true
   real_path: true
@@ -28,60 +28,50 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/shared/feature_boards_access.py`, `if names_a_workspace(event) or names_a_board_page(event):` became `if names_a_workspace(event):  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte.
+In `voc-datalake/lambda/shared/feature_boards_access.py`, `if names_a_workspace(event) or names_a_board_page(event):` became `if names_a_workspace(event):  # voc-eval3 break`. In my scratch tree at train 37's landing commit (16f6402a9, voc-mp-work's HEAD: the frozen a4ac625fb with voc-lead's landing fix); restored and checked byte for byte. (Refitted at train 47's last records, 7bbe541a2: the same changed lines, the context lines around them that later carries reworded left out.)
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/feature_boards_access.py b/voc-datalake/lambda/shared/feature_boards_access.py
 --- a/voc-datalake/lambda/shared/feature_boards_access.py
 +++ b/voc-datalake/lambda/shared/feature_boards_access.py
-@@ -243,7 +243,7 @@
+@@ -248,5 +248,5 @@
      not, reads the same 400, which says nothing of the workspace, and the route stays pending in the cross-workspace
      suite (it resolves none) until B2b-4 moves it. A public board page's ``X-Board-Workspace`` names one too
      (7.514.00), so it gets the same 400, never the deployment's Promote."""
 -    if names_a_workspace(event) or names_a_board_page(event):
 +    if names_a_workspace(event):  # voc-eval3 break
          raise ValidationError(NOT_IN_WORKSPACE_YET, code=NOT_PER_WORKSPACE_YET_CODE)
- 
- 
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py F   [100%]
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:209: in test_promote_refuses_the_public_header_as_it_refuses_the_member_one
+_____ test_promote_refuses_the_public_header_as_it_refuses_the_member_one ______
+<scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py:301: in test_promote_refuses_the_public_header_as_it_refuses_the_member_one
+    assert (status, body['error']) == (400, NOT_IN_WORKSPACE_YET)
 E   assert (500, 'Could ...lease retry.') == (400, "Promot...articipants.")
 E     
 E     At index 0 diff: 500 != 400
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
-========================= 1 failed, 1 warning in 0.99s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
+============================== 1 failed in 0.83s ===============================
 ```
 
 ## Green
 
-After `feature_boards_access.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_promote_refuses_the_public_header_as_it_refuses_the_member_one
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py .   [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+============================== 1 passed in 1.06s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.78s ===============================
+```
 
 ## Reasons
 
@@ -90,3 +80,5 @@ Promote still acts only on the deployment's requests: the public header is its 4
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.514.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.514.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
