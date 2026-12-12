@@ -18,6 +18,59 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.571.00] - 2026-12-12
+
+A fix to an e2e spec: `boards-public-workspace.spec.ts`'s API test on the dev mock (red since the dev-mock run of
+2026-12-12 00:00). The spec is the side that changed: `e2e/lib/trafficTag.ts` last changed on 11-10 (3449ccc32),
+and 7.557.00 (7bbe541a2) rewrote this test for a workspace board's visitor writes. It had two faults. No product
+behaviour changes (beyond the version and its template hashes).
+
+### Fixed
+
+- **The 201 as an expected refusal.** The test passed its 201 to `e2eFetch` as an expected status. That list names the
+  4xx refusals the log sweep counts as expected (`e2e/lib/trafficTag.ts` `expectedStatusToken`), so the helper threw
+  ("an expected status must be a 4xx, got 201") before the request was sent. The helper is right. The test now declares
+  nothing for that request and checks the 201 on the response, as it already did.
+- **The board's required fields.** With the request sent, the dev mock answered 400 "area is required". The
+  workspace's public board uses the beta template, whose `area` and `outcome` are required
+  (`lambda/shared/feature_board_fields.py`, the server's TEMPLATES `beta`; `frontend/mock-boards.js` TEMPLATES `beta`
+  mirrors it). The visitor's request now sends both.
+
+### Tests
+
+- `e2e/unit/trafficTag.spec.ts`: a guard beside the bare-fetch one. Every `expect: [...]` a request in `lib/` or
+  `tests/` declares holds only 4xx status literals, with a test of the guard itself. Flagged: a 201, a 500, and a
+  201 after a URL's `//`. Not flagged: a 400, a 4xx ternary, a `toBe(201)`, and a list inside a comment.
+  - It reads one line at a time and sees literals only. A list spread over lines, or a status in a constant, is left
+    to the helper's own throw.
+  - It was red on the spec before the fix, naming `tests/boards-public-workspace.spec.ts:139`, at its own assertion.
+    It is green after (the file's 11, with `expectedStatus.spec.ts`'s 6: 17 pass).
+- `boards-public-workspace.spec.ts` on the dev mock (`scripts/mock-e2e.sh`, both passes, this spec): 2 passed. Before,
+  its API test was red at the throw.
+
+### Records
+
+- 7.571.00 is kind `no-behaviour`: no production file changes. Its decision (`kind feature -> no-behaviour`,
+  `docs/test-verdicts/7.571.00/decision.md`) and its `all` `no-behaviour` exemption (the registry's entry; its record follows the review) are
+  proposed for review.
+- The spec's two tests are 7.515.00's and 7.557.00's entries. They moved with the file and are judged again there: the
+  API test red on the dev mock before, green after.
+- The unit guard is not in the registry. The gate takes a Playwright test only from the mock run's specs
+  (`e2e/lib/mock-specs.ts` `MOCK_SPEC_NAMES`), and the e2e suite's own checks are not among them. It runs in
+  validate's "e2e suite's own checks" step.
+
+### Tenet check
+
+- **Trust (T5):** the board's write path is tested again as it is: a visitor's request on a workspace's public board
+  is taken (201), a write the public board does not offer refused (400 `not_on_public_board`), an unknown
+  workspace the one 404. Not covered yet: a visitor's post to a board that is not public (a backlog item).
+- **Scale (S1-S7), One suite (O1-O4):** untouched; tests.
+- **What it is not:** no change to the helper, the mock or the routes.
+
+### Upgrade notes
+
+- None: tests only.
+
 ## [7.570.00] - 2026-12-12
 
 The route split's Sources item (docs/multi-workspace.md (e4), owed before `run --apply` is lifted), right after slice

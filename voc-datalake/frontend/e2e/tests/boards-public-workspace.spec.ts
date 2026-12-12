@@ -135,8 +135,9 @@ test.describe("a workspace's public board (/board/<workspace>/<board>)", () => {
     test.skip(roleOf(testInfo) !== 'admin', 'API checks: one role is enough')
     const headers = { 'Content-Type': 'application/json', 'x-mock-board-viewer': 'board', 'X-Board-Workspace': WORKSPACE }
     const filed = await e2eFetch(`${apiUrl()}/feature-requests`, {
-      method: 'POST', headers, body: JSON.stringify({ board: BOARD.slug, title: `E2E ${RUN_ID} filed`, description: '', name: 'Sam', fields: {} }),
-    }, { expect: [201] })
+      // The board's template (beta) requires area and outcome, as the server's own template does.
+      method: 'POST', headers, body: JSON.stringify({ board: BOARD.slug, title: `E2E ${RUN_ID} filed`, description: '', name: 'Sam', fields: { area: 'Reports', outcome: 'works' } }),
+    })
     expect(filed.status).toBe(201)
     const write = await e2eFetch(`${apiUrl()}/feature-requests/boards/${BOARD.slug}`, {
       method: 'PUT', headers, body: JSON.stringify({ name: 'Renamed' }),

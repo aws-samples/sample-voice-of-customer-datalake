@@ -222045,6 +222045,29 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.571.00",
+      "aliases": [
+        "7.571.0"
+      ],
+      "title": "A fix to an e2e spec: boards-public-workspace.spec.ts's API test on the dev mock (red since the dev-mock run of 2026-12-12 00:00).",
+      "source": {
+        "changelog": "7.571.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and records only: boards-public-workspace.spec.ts's API test fixed (no 201 declared as an expected refusal; the board template's required fields sent) and a unit guard of the e2e suite; no production file changes.",
+        "proposed_by": "voc-mp-c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
