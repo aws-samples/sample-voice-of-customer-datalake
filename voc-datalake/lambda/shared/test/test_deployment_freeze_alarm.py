@@ -41,6 +41,23 @@ def test_one_alarm_sums_the_unreadable_freeze_over_each_service_above_zero() -> 
     assert 'WORKSPACES_TABLE' in alarm['AlarmDescription']
 
 
+def test_the_alarms_description_names_a_malformed_mark_too() -> None:
+    """The metric also counts a mark that was read but names no workspace (shared/deployment_freeze.py ``FreezeCache``,
+    once per container): the description says so, that the alarm may clear while default stays refused, how the logs
+    tell it from a failed read, and its fix, within CloudWatch's 1024."""
+    from shared import deployment_freeze
+
+    description = _alarms({**BASE, 'OPS_ALERTS_FREEZE_SERVICES': 'voc-a'})['deployment-freeze-unreadable'][
+        'AlarmDescription']
+    assert all(part in description for part in (
+        'once per container', 'return to OK', 'error_type MalformedMark', "migrated_to to default's workspace id",
+        'recycle every function'))
+    # The phrase the description tells the operator to search the logs for is the cache's own log line's.
+    assert '"names no workspace"' in description
+    assert 'names no workspace' in deployment_freeze._MARK_MALFORMED
+    assert len(description) <= 1024
+
+
 def test_more_than_ten_services_split_into_further_alarms() -> None:
     services = ','.join(f'voc-s{index}' for index in range(12))
     alarms = _alarms({**BASE, 'OPS_ALERTS_FREEZE_SERVICES': services})

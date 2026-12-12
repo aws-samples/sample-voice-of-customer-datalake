@@ -106,7 +106,9 @@ MIGRATION_HOLD_PAST_MAX_METRIC: Final = 'MigrationHoldPastMax'
 WORKSPACE_DELETE_METRICS_NAMESPACE: Final = 'VoC'
 WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC: Final = 'WorkspaceDeleteNeedsOperator'
 
-# M3's freeze that cannot be read (shared/deployment_freeze.py, M3-2): any count is a fault outside a migration.
+# M3's freeze that cannot be read (shared/deployment_freeze.py, M3-2): any count is a fault outside a migration. It
+# also counts a cut-over mark that was read but is malformed (names no workspace: error type MalformedMark), once per
+# container, when the container first records it (the route split's slice B).
 FREEZE_METRICS_NAMESPACE: Final = 'VoC'
 FREEZE_UNREADABLE_METRIC: Final = 'DeploymentFreezeUnreadable'
 
@@ -342,7 +344,10 @@ _FREEZE_DESCRIPTION: Final = (
     "deployment_moving (the deployment's, and every workspace's while the freeze, the mark or the guard could not be "
     'read). Outside a migration this is a fault: check the function has WORKSPACES_TABLE and its GetItems of '
     'MIGRATION#freeze, MIGRATION#mark and SLUG#default in voc-workspaces (logs: "could not be read"; the chat stream '
-    'counts under its service voc-chat-stream).')
+    'counts under its service voc-chat-stream). It also counts a cut-over mark that was read but names no workspace, '
+    'once per container, so the alarm can return to OK while default\'s shared stores\' writes stay refused. The '
+    'metric does not tell the two apart; the logs do (error_type MalformedMark, "names no workspace"). Fix: set the '
+    'mark\'s migrated_to to default\'s workspace id, then recycle every function, since a container keeps what it saw.')
 
 
 def _freeze_unreadable_alarm(targets: AlertTargets, slug: str, services: list[str]) -> dict[str, Any]:

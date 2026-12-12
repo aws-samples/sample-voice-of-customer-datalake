@@ -302,8 +302,9 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       ...(workspaceHardDeleteEnabled(stack)
         ? { OPS_ALERTS_WORKSPACE_DELETE_SERVICE: WORKSPACE_DELETE_FUNCTION_BASE_NAME } : {}),
       // M3-2 (7.551.00): the functions that refuse a deployment write under M3's freeze, and so print
-      // DeploymentFreezeUnreadable when the row cannot be read (shared/ops_alerts.py `_freeze_unreadable_alarm`; held to
-      // the template's functions by api-stack-freeze-read.test.ts).
+      // DeploymentFreezeUnreadable when the row cannot be read, and once per container for a cut-over mark read but
+      // malformed (names no workspace; shared/ops_alerts.py `_freeze_unreadable_alarm`, whose description says both;
+      // held to the template's functions by api-stack-freeze-read.test.ts).
       OPS_ALERTS_FREEZE_SERVICES: deploymentFreezeServices(inputs.enabledPlugins).join(','),
       // Only with the engineering agents: one alarm on their workspace readers' denied reads (shared/ops_alerts.py).
       ...(engineeringAgentsEnabled(stack)

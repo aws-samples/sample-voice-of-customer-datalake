@@ -1,6 +1,7 @@
 """M3's freeze and the GETs that write as a side effect (M3-2, 7.551.00; shared/deployment_freeze.py
-``read_may_write``): each answers its read as before and skips only its write while ``write_refused`` holds, as the
-memory recall's ``touch`` does (a 503 would break the page's read). One case per route, each the write it makes:
+``read_may_write``): each answers its read as before and skips only its write while the freeze refuses it
+(``refusal``), as the memory recall's ``touch`` does (a 503 would break the page's read). One case per route, each
+the write it makes:
 
 * GET /settings/design-system: a landed pending logo is shown and not promoted (settings_handler ``_current_logo_key``);
 * GET /settings/my-briefing: the email status SNS reports is shown and not saved (briefing_subscription

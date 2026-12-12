@@ -172,7 +172,7 @@ def test_a_deployment_erasure_by_a_field_that_stays_the_deployments_is_refused_a
 def test_a_deployment_whole_source_erasure_is_refused_with_its_own_sentence(closed):
     """It no longer runs from the deployment: it is started from default, where it reaches default's own keys only
     (TENETS D5, 7.475.00), and the sentence says so, and that the deployment's originals stay until the cleanup
-    (slice B, 7.567.00), which an administrator runs (M4's, operator-run after the 30 days)."""
+    (slice B, 7.567.00), which the deployment's operator runs (M4's, operator-run after the 30 days)."""
     import settings_handler
 
     before = table_snapshot()
@@ -180,7 +180,8 @@ def test_a_deployment_whole_source_erasure_is_refused_with_its_own_sentence(clos
     assert (status, answer['code'], answer['error']) == (409, 'moved_into_default',
                                                           settings_handler.WHOLE_SOURCE_PAST_THE_MOVE)
     assert "original copies of that source's data stay until the move's cleanup" in answer['error']
-    assert "your administrator runs after the move's 30 days" in answer['error']
+    assert "which your deployment's operator runs after the move's 30 days" in answer['error']
+    assert 'administrator' not in answer['error']   # only the deployment's admins reach this route
     invoke.assert_not_called()
     assert table_snapshot() == before
 
@@ -230,6 +231,20 @@ def test_a_malformed_mark_counts_as_moved(closed):
     assert closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'}) == (409, REQUIRED)
 
 
+def test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_503_and_writes_nothing(closed):
+    """The malformed mark's log (the cache's, after its record) raising every time, the metrics broken for good: the
+    write fails closed with the retryable 503, never a raw 500, each time (nothing cached, so the freeze row is read
+    again; the mark is read once, its record kept), and nothing is written anywhere."""
+    closed.workspaces.put_item(Item={**MARK_KEY, MIGRATED_TO: 'not-a-workspace'})
+    before = table_snapshot()
+    with patch.object(deployment_freeze, '_logged', side_effect=RuntimeError('the metrics are broken')):
+        for _ in range(2):
+            status, answer = closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'})
+            assert (status, answer['code']) == (503, 'deployment_moving')
+    assert table_snapshot() == before
+    assert closed.marks.count == 1
+
+
 def test_a_mark_that_cannot_be_read_refuses_a_moved_write_503_and_a_shared_one_goes_on(closed, monkeypatch):
     _the_mark_cannot_be_read(closed, monkeypatch)
     status, answer = closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'})
@@ -241,7 +256,7 @@ def test_a_mark_that_cannot_be_read_refuses_a_moved_write_503_and_a_shared_one_g
 @pytest.mark.usefixtures('closed')
 def test_refuse_while_frozen_stays_the_freezes_after_the_move():
     assert deployment_freeze.refuse_while_frozen() is None
-    assert deployment_freeze.write_refused(None) is False
+    assert deployment_freeze.refusal(None) is None
     assert deployment_freeze.deployment_moved() is True
 
 
@@ -259,3 +274,34 @@ def test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_
     assert (status, answer['session']['open'], answer['session']['reason']) == (200, False, 'not_found')
     status, answer = world('POST', f'/voting-sessions/{workspace_session}/submit', None, body={'reach': 4})
     assert status == 200, answer
+
+
+def test_a_ballot_while_the_mark_cannot_be_read_is_the_503_logged_and_counted_once_as_a_write(world, freeze):
+    """The room vote's routing read only says less (``deployment_moved`` without a reason): the ballot's own check
+    (``refuse_row_routed``) refuses it with the retryable 503 and is the one log line and count, a write's, never the
+    "read's own write is skipped" of a read that writes nothing; nothing is written."""
+    session_id = votes._open(world, DAN, votes.ROW_DEP, None)
+    freeze(False, mark=RuntimeError('throttled'))
+    before = votes._items(world)
+    with patch('shared.logging.logger') as logger, patch('shared.logging.metrics') as metrics:
+        status, answer = world('POST', f'/voting-sessions/{session_id}/submit', None, body={'impact': 5})
+    assert (status, answer['code']) == (503, 'deployment_moving')
+    assert [c.args[0] for c in logger.warning.call_args_list] == [
+        "The cut-over's mark could not be read with no freeze: the write naming no workspace is refused"]
+    assert [c.kwargs['name'] for c in metrics.add_metric.call_args_list].count('DeploymentFreezeUnreadable') == 1
+    assert votes._items(world) == before
+
+
+def test_a_sessions_config_read_while_the_mark_cannot_be_read_logs_and_counts_nothing(world, freeze):
+    """The config's read writes nothing, so a mark it cannot read is neither logged nor counted: it answers as the
+    deployment's session, as before the move."""
+    session_id = votes._open(world, DAN, votes.ROW_DEP, None)
+    reads = freeze(False, mark=RuntimeError('throttled'))
+    with patch('shared.logging.logger') as logger, patch('shared.logging.metrics') as metrics:
+        status, answer = world('GET', f'/voting-sessions/{session_id}/config', None)
+    assert status == 200, answer
+    assert answer['session']['open'] is True   # answered as the deployment's session
+    assert reads.marks is not None
+    assert reads.marks.count == 1              # the route did read the mark, and failed to
+    logger.warning.assert_not_called()
+    metrics.add_metric.assert_not_called()

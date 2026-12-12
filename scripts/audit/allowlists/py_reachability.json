@@ -771,10 +771,6 @@
     {
       "key": "lambda/shared/deployment_freeze_routes.py::OUTSIDE_THE_ROWS",
       "reason": "The route split's placement table (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every governed route to, against migration_families FORMS. No production code reads it until slices C to E, which take their routes from it; it leaves this list then."
-    },
-    {
-      "key": "lambda/shared/deployment_freeze.py::write_refused",
-      "reason": "The freeze's yes-or-no read of refusal(), its tests' handle: test_deployment_freeze.py and the route split's after-the-close test read it a dozen times; production asks refusal() itself, for the answer to send."
     }
   ]
 }

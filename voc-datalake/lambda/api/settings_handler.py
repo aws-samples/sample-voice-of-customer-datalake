@@ -2955,8 +2955,8 @@ ERASURE_PAST_THE_MOVE: Final = ('This deployment has moved into its default work
 WHOLE_SOURCE_PAST_THE_MOVE: Final = ('This deployment has moved into its default workspace: erase a whole source from '
                                      "the default workspace, where it reaches the default workspace's own data only; "
                                      "an erasure by email still runs here. The deployment's original copies of that "
-                                     "source's data stay until the move's cleanup, which your administrator runs "
-                                     "after the move's 30 days, so the erasure is not complete until then.")
+                                     "source's data stay until the move's cleanup, which your deployment's operator "
+                                     "runs after the move's 30 days, so the erasure is not complete until then.")
 
 
 def _refuse_a_deployment_erasure_past_the_move(field: object) -> None:

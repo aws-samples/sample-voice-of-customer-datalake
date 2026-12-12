@@ -1118,7 +1118,10 @@ def _routed_workspace(session_id: str) -> 'tuple[bool, WorkspaceScope | None]':
     or being deleted), which the routes answer as an unknown session. A header naming a workspace is never read here:
     a phone in the room is nobody's member. After the move (shared/deployment_freeze.py ``deployment_moved``) a
     session with no routing row is the deployment's, whose board moved into default: it answers as unknown too, so
-    nothing is written to the old keys (a room vote lives at most a day, its ttl)."""
+    nothing is written to the old keys (a room vote lives at most a day, its ttl). A mark that cannot be read is not
+    logged or counted here (``deployment_moved`` without a reason: the session reads as the deployment's): the
+    ballot's own check (``refuse_row_routed``) reads it again, refuses with the 503 and logs and counts it once, as a
+    write; the config's read writes nothing."""
     try:
         routed = route_vote_id(_table(), session_id, _workspaces_table)
     except Unroutable:
@@ -1128,7 +1131,7 @@ def _routed_workspace(session_id: str) -> 'tuple[bool, WorkspaceScope | None]':
     except Exception as e:
         logger.exception(f'Failed to read the route of voting session {_session_ref(session_id)}: {e}')
         raise ServiceError('Failed to read the voting session') from e
-    if routed is None and deployment_freeze.deployment_moved(reason='read'):
+    if routed is None and deployment_freeze.deployment_moved():
         return False, None
     return True, routed.scope if routed is not None else None
 

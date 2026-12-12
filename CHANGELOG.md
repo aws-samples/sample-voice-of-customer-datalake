@@ -18,6 +18,115 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.575.00] - 2026-12-12
+
+The route split's slices A (7.566.00) and B (7.567.00), their review follow-ups (docs/multi-workspace.md, the
+cut-over's precondition (e4)): a malformed cut-over mark is logged and counted once per container, a room vote's
+routing no longer logs and counts an unreadable mark a second time, each 409 of the move has its own exception type,
+an unused helper goes, and the wording the reviews named is fixed. Nothing changes before a mark exists, and only
+M3's script, whose command line still refuses `run --apply`, writes one; the wire codes and sentences are unchanged,
+except the whole source's erasure sentence, which names who runs the cleanup.
+
+### Changed
+
+- **A malformed mark is logged and counted once per container** (`shared/deployment_freeze.py` `FreezeCache`): the
+  cache logs it ("The cut-over's mark names no workspace (malformed) ...", `DeploymentFreezeUnreadable`, error type
+  `MalformedMark`) right after it first records it, whoever asked. 7.567.00's `move_state` logged it on each answer,
+  so on every `GET /me/workspaces` and every shared stores' write for the container's life. Since the answer is kept
+  for good, the log is the container's one line. The mark is recorded before it is logged: a log that raises leaves
+  the container moved (that call fails closed, a write's 503) and the next call counts it. `move_state` and
+  `deployment_moved` now log nothing for it, and their docstrings say so (`deployment_moved`'s said a call with no
+  reason does not log, which a malformed mark broke).
+- **A room vote's routing reads the move without a reason** (`api/ballots_handler.py` `_routed_workspace`, slice A):
+  with an unreadable mark it logged "the read's own write is skipped", which no ballot does, and the ballot's own
+  check (`refuse_row_routed`) logged and counted the same failure again, so one ballot counted twice in
+  `DeploymentFreezeUnreadable`. Now the ballot's check is the one line and count, a write's, with its 503; the
+  config's read, which writes nothing, logs nothing. The answers are unchanged.
+- **One exception type per code of the move's 409** (`shared/deployment_freeze.py`): `WorkspaceRequired` is
+  `workspace_required` only, and the new `MovedIntoDefault` is `moved_into_default` (a route that ignores the header,
+  a row-routed path on a deployment's route, the projects seam with its switch off). Both are `ConflictError`s over
+  one private base with the same `headers` and `body`, each naming its `CODE` and `MESSAGE`; the codes, sentences
+  and status are unchanged. No production code caught either by name; the tests that did catch the one their code
+  raises.
+- **A refusal stands whatever its log does** (`shared/deployment_freeze.py` `_logged_closed`): every log and count
+  on a refusal's own path (the freeze's, the move's, a mark that cannot be read) falls back to the standard
+  library's logger when Powertools' log or metric raises, so a write is still the 503 (or the 409), never a raw 500,
+  and a read that writes still answers.
+- **The whole source's erasure sentence past the move** (`api/settings_handler.py` `WHOLE_SOURCE_PAST_THE_MOVE`): the
+  cleanup is one "which your deployment's operator runs", not "your administrator": only the deployment's admins
+  reach `POST /settings/erasure`, and M4's cleanup is operator-run and reviewed.
+- **The alarm's description** (`shared/ops_alerts.py` `_freeze_unreadable_alarm`, created at runtime): it also names a
+  mark read but malformed, counted once per container (so the alarm may return to OK while default stays refused;
+  the logs, not the metric, tell it from a failed read, by error_type `MalformedMark`), and its fix (set
+  `migrated_to` to default's workspace id, then recycle every function). The metric's comment there and
+  `lib/stacks/dlq-alarms.ts`'s say the same; nothing CDK synthesizes changes.
+- **Wording**: the sticky answer is described as it is: once moved, with no freeze, the mark is not read again for
+  the container's life; a freeze written later reads it with the freeze while it stands (7.566.00 said "never reads
+  the mark again"; the code, its tests and docs/multi-workspace.md). Released sections are not rewritten.
+
+### Removed
+
+- `deployment_freeze.write_refused`: no production code called it (the memory recall stopped in 7.566.00); the
+  freeze suites ask `refusal(...)` instead, and its allowlist entries go (vulture's in `voc-datalake/pyproject.toml`,
+  and the reachability audit's in `scripts/audit/allowlists/py_reachability.json`, train 51's landing fix).
+
+### Docs
+
+- docs/multi-workspace.md, the rollback's hard step: a container that saw a malformed mark keeps it until its
+  functions are recycled, as question 11's sticky state does, failing safe; correcting `migrated_to` is not enough,
+  recycle every function after the fix, and the metric counts once per container, so a quiet alarm does not mean the
+  warm containers saw the fix. The step names the check to run: `GET /me/workspaces/current` in default, whose
+  `deployment_shared` is the shared stores' one rule and which writes nothing (false, the banner gone, once the
+  container that answered sees the fixed mark; one call proves one warm container); and the logs since the
+  recycle, where a new "names no workspace" line means the mark is still malformed (fix `migrated_to` again and
+  recycle again). (e4)'s slice B: M3's switch check reads the stacks in M1's `STACKS`; VocWebSearchStack
+  (us-east-1) is not one, so none of its functions is read, and it is out of the switch's scope: its Lambdas are
+  CDK's own, with no projects path. With the app in us-east-1 there is one, CDK's `AwsCustomResource` handler (its
+  logical id starts with `AWS679f53fac002430cb0da5b7982bd2287`), shared by the web search connector's pin
+  (`pinWebSearchConnector`, on with web search, `bedrock-agentcore:UpdateGatewayTarget` on the gateway) and the
+  opt-in Bedrock use-case form (`AnthropicUseCaseSubmission`, `bedrock:PutUseCaseForModelAccess`); in another
+  region CDK adds its cross-region export writer (`CustomCrossRegionExportWriter...`). (j): the alarm counts a
+  malformed mark too.
+
+### Load
+
+One log line and one metric count per container for a malformed mark, where 7.567.00 had one per answer; one fewer
+count per ballot while the mark cannot be read. No read, grant, table or route changes.
+
+### Tests
+
+`lambda/shared/test/test_deployment_freeze.py`: a malformed mark logged and counted when the cache first records it
+(7.567.00's test, renamed: it no longer logs each answer), and not again on a second `move_state` or
+`deployment_moved`, an hour on (red on 7.567.00's `move_state`); a log that raises still refuses, keeps the container
+moved and counts on the next call; the move's refusals caught by their own type;
+`test_write_refused_by_the_freeze_and_the_mark` renamed `test_refusal_by_the_freeze_and_the_mark` (it asks
+`refusal`; it was not registered). `lambda/api/test/test_route_split_after_the_close.py`: a ballot while the mark
+cannot be read is the 503, logged once as a write and counted once (red with the routing read's `reason='read'`),
+and a session's config read then reads the mark, answers the session open and logs and counts nothing; with a
+malformed mark and a log that always fails, a write is the 503 each time and writes nothing (red without
+`_logged_closed`: a raw `RuntimeError`); the whole source's sentence names the operator.
+`lambda/api/test/test_route_split_switch.py`: the seam's refusal by its type, and 7.568.00's backstop test catches
+`MovedIntoDefault` too, so a backstop that refuses before the move is red at the test's own check either way.
+`lambda/shared/test/test_deployment_freeze_alarm.py`: the alarm's description names the malformed mark, within 1024.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.575.00 is seeded with its new tests, the renamed one among them.
+  7.567.00's entry for its old name is accepted, which `register --replace` never takes out, so its retire is
+  proposed by its author (`docs/test-verdicts/7.567.00/retire-f0bacb50a747.md`) and owed an evaluator's review.
+  An e2e `live-only` exemption is proposed: what a person could see
+  (the erasure's sentence, the ballot's 503) answers only after a real cut-over writes the mark.
+
+### Tenet check
+
+- **Tenet 6 (fail-closed):** unchanged: a malformed mark still refuses default's shared stores' writes, kept until
+  the functions are recycled, and the runbook now says so; an unreadable mark still refuses a ballot with the 503.
+  The alarm says what it counts, and one fault is one log line and one count, not one per request.
+- **Tenet 7 and Scale:** fewer log lines and metric datapoints; no read, key, grant or route changes.
+- **D5:** the whole source's sentence names who completes the erasure (the operator's cleanup), unchanged otherwise.
+- **Tenets 1 to 5, D1 to D4, D6 to D8:** untouched.
+- **What it is not:** no change to any 409's code or sentence but the whole source's, nor to who is refused.
+
 ## [7.574.00] - 2026-12-12
 
 3h-M3, the route split's slice D (docs/multi-workspace.md, the cut-over's precondition (e4)): the chat stream, the

@@ -30,6 +30,7 @@ from shared.deployment_freeze import (
     PROJECTS_MOVED_MESSAGE,
     WORKSPACE_REQUIRED_CODE,
     WORKSPACE_REQUIRED_MESSAGE,
+    MovedIntoDefault,
     WorkspaceRequired,
 )
 from shared.exceptions import ValidationError
@@ -229,13 +230,13 @@ def _seam_scope(resolve: bool) -> object:
         return project_scope({'headers': {'X-Workspace-Id': WS}}, fresh=True)
 
 
-@pytest.mark.parametrize(('resolve', 'code', 'message'), [
-    (True, WORKSPACE_REQUIRED_CODE, WORKSPACE_REQUIRED_MESSAGE),
-    (False, MOVED_INTO_DEFAULT_CODE, PROJECTS_MOVED_MESSAGE),
+@pytest.mark.parametrize(('resolve', 'refusal', 'code', 'message'), [
+    (True, WorkspaceRequired, WORKSPACE_REQUIRED_CODE, WORKSPACE_REQUIRED_MESSAGE),
+    (False, MovedIntoDefault, MOVED_INTO_DEFAULT_CODE, PROJECTS_MOVED_MESSAGE),
 ], ids=['switch-on', 'switch-off'])
-def test_after_the_move_the_seams_refusal_says_what_helps(freeze, resolve, code, message):
+def test_after_the_move_the_seams_refusal_says_what_helps(freeze, resolve, refusal, code, message):
     freeze(False, mark=MARKED)
-    with pytest.raises(WorkspaceRequired) as raised:
+    with pytest.raises(refusal) as raised:
         _seam_scope(resolve)
     assert (raised.value.code, raised.value.message) == (code, message)
 
@@ -247,7 +248,7 @@ def test_before_the_move_the_seams_backstop_lets_the_write_through(freeze, resol
     freeze(False, mark=None)
     try:
         scope = _seam_scope(resolve)
-    except WorkspaceRequired as refused:
+    except (WorkspaceRequired, MovedIntoDefault) as refused:
         pytest.fail(f'the seam refused a write before the move: {refused.code}')
     else:
         assert scope == DEPLOYMENT

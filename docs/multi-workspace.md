@@ -228,6 +228,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.566.00 | 3h-M3, **the route split's slice A** (precondition (e4), [the cut-over mark](#the-cut-over-mark)'s preconditions; no 409 is answered until a mark exists, and only M3's script, its `run --apply` still refused, writes one; before any migration a failed mark read answers the retryable 503 for a moved write naming no workspace): **after the close (a mark row and no freeze) a Python API write that would land in the deployment's old keys answers a non-retryable 409** (`shared/deployment_freeze.py` `WorkspaceRequired`, a `ConflictError`, no `Retry-After`, each code with a sentence that says what to do): code `workspace_required` ("open a workspace first") for a moved route that named no workspace (everything the tables do not name: the fail-safe default), `moved_into_default`, with its group's sentence, for a route that ignores the header (`shared/deployment_freeze_routes.py` `MOVED_EVEN_WITH_A_HEADER`: Promote until B2b-4 (a new request and a +1 act in the header's workspace since F3 (a)), a new user and a group change, the engineering agents until 3g3-c), for a row-routed path on a deployment's route (a disabled form, since M3 routes every live form into default; a review link M3's `route_review_links` did not stamp, it stamping each link of default's registry whose row names none; a room vote on the deployment's board answers as an unknown session), for a write the projects seam would land in the old keys (any header, the projects' switch off: slice B) and for a deployment erasure by a field other than email (a whole source with its own sentence, not open past the move); a new plan is moved with its header honoured (`MOVED_HONOURING_THE_HEADER`: created with a header, but its first agents step fails until slice D, the plan-step Lambda calling the agents API without the header); the routes the deployment keeps go on (`SHARED_AFTER_THE_MOVE`: the model and the category generation, a person's brief (question 12) and onboarding, the retention windows and an erasure by email, the URL analysis, a plan's cancel, delete, approve and decline, a run's cancel and stop (removals), the engineering roles' models, the OAuth register and token exchange (a refresh writes nothing; a code's chain lands on a stamped grant), the participants and their asks until their split, a source's enable and disable (after the move the deployment's breaker is left and the answer says so), a user's edit, enable, flags and way of working). The webhooks refuse nothing new: after the close the old address delivers into default (7.465.00). Each placement names the family its write lands in, held to `migration_families.py` `FORMS` by `lambda/api/test/test_route_split_inventory.py`. A mark that cannot be read with no freeze refuses a moved write with the retryable 503 and is not kept; the moved answer is kept for a container's life, the freeze row still read every 30 seconds. `GET /me/workspaces` says `workspaces_required` and `deployment_moved` once moved. With the projects' switch on, default goes on again for the shared stores after the move. The memory recall marks none of the deployment's moved memories used. Load: before any migration one more strongly consistent GetItem of `MIGRATION#mark` per warm container in 30 seconds, shared by every reader (a governed write, `GET /me/workspaces`, a room vote's routing, a source's enable, the shared stores' default check, the erasure route, the reads that write and the recall); after the move one per container life. Owed: slices B to E ((e4)). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.566.00. |
 | 7.567.00 | 3h-M3, **the route split's slice B** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **the projects' switch, checked on every function** (`scripts/workspaces/migrate_switch.py`: each function's configuration read, CDK's own handlers skipped by their logical id, and each SnapStart function's `live` alias read too, by its qualifier, since API Gateway invokes it with `-c snapStart=true`; the switch told by `project_request_scope.resolve_switch`, `LastUpdateStatus` `Successful` required of the latest and of the alias; a read that fails reports that function off as unreadable, never raised; `switch_off` names each one off, still updating or unreadable, no function at all reading as off; M3's resume wires it, B's second half; an alias weighted between two versions is read for its primary version only, a refusal owed, not built). **The banner reads the move**: `GET /me/workspaces/current`'s `deployment_shared` says default no longer shares once moved with the switch on, by the one rule the shared stores' refusal refuses by (`project_request_scope.shared_refused`, over `is_moved_default`: default is the workspace slugged `default` that the mark names, so after the move one that took the slug before 7.110.00 is refused and shown the note, the switch on or off; the freeze's cache keeps the mark's workspace once moved; a malformed mark is logged and counted). The chat stream and the plan-step Lambda keep default sharing until D (the agents API refuses their headerless creates after the move). Once moved the shared stores' refusals point to the default workspace, not outside one (the codes unchanged), or ask an administrator where that is a dead end (a workspace slugged `default`, a malformed mark), and the projects seam's backstop with the switch on answers `workspace_required`. The erasure's two sentences past the move say a restart from default is a new erasure, and a whole source is started from default, where it reaches default's own data, the deployment's originals staying until the cleanup, which an administrator runs. Load: the mark read with no freeze is now asked by `GET /me/workspaces/current` in a workspace slugged `default`, and by a shared stores' write in any workspace with the switch off too (in default, to tell a squatter; elsewhere, its sentence), from the same cache (one GetItem per warm container in 30 seconds, one per container life once moved); every role on that path already holds the mark read; no new grant, table or route. B's second half: M3's resume reads M1's release check and every function's switch again before step 7 (`release_not_deployed`, `projects_switch_off`, each named), and `run --apply` is refused without `--hold` (the deploy during the hold from the clean checkout, every recorded flag passed as `-c`, the cdk.context.json record only after `resume`). Owed: slices C to E ((e4)), and D and E before `run --apply` is lifted. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.567.00. |
 | 7.574.00 | 3h-M3, **the route split's slice D** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): the chat stream reads the move as the Python APIs do (a run naming no workspace after it answers the 409 `workspace_required`), its sharing rule and sentences are the server's (the moved default shares no longer; the notice, the plan rules and the plan step's refusal say the moved sentences), once moved the agents calls send the run's or the plan's own workspace (the engineering family stays headerless), the plan step reads the freeze row, the mark and the guard, and a global MCP token made outside any workspace is refused after the move, saying to make one in default (the endpoint reads the mark only). Load: one GetItem of the mark per warm container per 30 s before the move, none or one per container life after it. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.574.00. |
+| 7.575.00 | 3h-M3, **the route split's slices A and B, their review follow-ups** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): a malformed mark is logged and counted (`DeploymentFreezeUnreadable`, `MalformedMark`) once per container, when the freeze's cache first records it, not on every answer; a room vote's routing reads the move without logging, so a ballot while the mark cannot be read is one 503, one log line and one count, a write's; the move's 409 has one exception type per code (`WorkspaceRequired` for `workspace_required`, `MovedIntoDefault` for `moved_into_default`), the codes and sentences unchanged; the whole source's erasure sentence says the cleanup is run by the deployment's operator; `write_refused`, unused, is removed; a refusal stands whatever its log does (a write is still the 503 when Powertools' log or metric fails); the freeze alarm's description names the malformed mark, counted once per container, so the alarm can return to OK while default stays refused. The rollback's hard step says a container keeps a malformed mark until its functions are recycled, a corrected `migrated_to` included, and names the check to run after the fix (`GET /me/workspaces/current` in default, its `deployment_shared` false, one call per warm container; no new "names no workspace" line in the logs since the recycle); (e4) says VocWebSearchStack is outside the switch check's scope (its Lambdas CDK's own). Load: fewer log lines and counts; no read, grant or route. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.575.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3883,8 +3884,9 @@ comparison lands).
   app's sentences still send a person "outside a workspace", where the move's 409 answers, a dead end until they do:
   - **A, built (7.566.00): the moved state and the Python APIs.** Moved means a mark row and no freeze
     (`shared/migration_mark.py` `deployment_moved`'s definition; a malformed mark counts), read through the freeze's
-    cache with no new grant; once seen the mark is never read again for the container's life, the freeze row still
-    every 30 seconds (the rollback's hard step below). `shared/api.py`'s middleware asks
+    cache with no new grant; once seen, "moved" is kept for the container's life: with no freeze the mark is not
+    read again, the freeze row still is every 30 seconds, and a freeze written later reads the mark with it while it
+    stands (the rollback's hard step below). `shared/api.py`'s middleware asks
     `deployment_freeze.refuse_after_the_move` with the route's class (`shared/deployment_freeze_routes.py`
     `class_of`), the freeze's check and the move's on one read, for a write naming no workspace and for every route
     the deployment owns whatever the header says: `SHARED_AFTER_THE_MOVE` goes on; `MOVED_EVEN_WITH_A_HEADER`
@@ -3919,8 +3921,20 @@ comparison lands).
     new IAM), skips CDK's own handlers by their logical id (LOCKSTEP with lib/app-workspaces-native.test.ts), and
     reads each `live` alias the stacks hold by its qualifier (with `-c snapStart=true` API Gateway invokes it,
     lib/utils/snapstart.ts, and a published version keeps its own environment: an alias on a version from before the
-    switch reads as off); it tells the switch by the functions' own rule (`project_request_scope.resolve_switch`) and
-    requires `LastUpdateStatus` `Successful` of each; a read that fails (`ClientError`, `BotoCoreError`) reports
+    switch reads as off). It reads the stacks in M1's `STACKS` (scripts/workspaces/migrate_default.py), and
+    VocWebSearchStack (us-east-1) is not one of them, so none of its functions is read, which is in order: its
+    Lambdas are CDK's own, with no projects path. With the app in us-east-1 there is one, CDK's `AwsCustomResource`
+    handler (its logical id starts with `AWS679f53fac002430cb0da5b7982bd2287`, the construct id), shared by the
+    stack's two custom resources: the web search connector's pin (lib/stacks/web-search-connector-pin.ts
+    `pinWebSearchConnector`, on whenever web search is, `bedrock-agentcore:UpdateGatewayTarget` on the gateway) and
+    the opt-in Bedrock use-case form (lib/stacks/bedrock-access-stack.ts `AnthropicUseCaseSubmission`,
+    `bedrock:PutUseCaseForModelAccess`): Bedrock and gateway grants only, no code of this repo's. With the app in
+    another region CDK adds its cross-region export writer for the gateway's URL and ARN
+    (lib/stacks/web-search-stack.ts, the cross-region references; its logical id starts with
+    `CustomCrossRegionExportWriter`), CDK's too. So the stack is outside the switch's scope. (The `AwsCustomResource`
+    handler is not one of `CDK_HANDLERS`, which names the four stacks' own; it goes unread because its stack is not in
+    `STACKS`.) It tells the switch by the functions' own rule (`project_request_scope.resolve_switch`) and requires
+    `LastUpdateStatus` `Successful` of each; a read that fails (`ClientError`, `BotoCoreError`) reports
     that one off as unreadable, never raised; `switch_off` names each one off, still updating or unreadable, with
     the reason, and no function at all reads as off. An alias weighted between two versions (`RoutingConfig`'s
     `AdditionalVersionWeights`; the stacks' `live` alias sets none) is read for its primary version only:
@@ -3932,7 +3946,9 @@ comparison lands).
     the move a workspace that took the slug before 7.110.00 is refused and shown the note, the switch on or off (with
     the switch off, before the move, it reads as default as before); a move that cannot be told reads as not moved
     (with the switch on refused, off going on as before), and a mark naming no workspace (malformed) moves no
-    workspace, so default is refused too, logged and counted (`DeploymentFreezeUnreadable`, `MalformedMark`). The
+    workspace, so default is refused too, logged and counted once per container, when its cache first records it
+    (`DeploymentFreezeUnreadable`, `MalformedMark`), and kept until the container is recycled (the rollback's hard
+    step below). The
     chat stream and the plan-step Lambda read the move by the same rule since D (below).
     The shared stores' refusals point to default once moved, not outside a workspace
     (`SHARED_UNTIL_SWITCHED_MOVED`, `SHARED_IN_EVERY_WORKSPACE_MOVED`, the codes unchanged), or ask an administrator
@@ -4064,7 +4080,8 @@ comparison lands).
   during the freeze is also one of the removals step 7's last check must expect and carry, (b).)
 - **(j) A freeze left standing (before `run --apply` is lifted).** A run killed before its lift, or after its mark
   and before step 7 outside a hold, leaves the freeze row standing, so every write in the deployment's scope and in
-  default's workspace stays refused, and nothing alarms: `deployment-freeze-unreadable` counts failed reads only,
+  default's workspace stays refused, and nothing alarms: `deployment-freeze-unreadable` counts failed reads (and,
+  once per container, a mark read but malformed) only,
   and the hold's alarm (7.534.00) is put only by `run --hold`, for a held run's end. An alarm on the freeze row's age
   (the follow-up step 5 and the follow-ups below name) is owed before `run --apply` is lifted.
 
@@ -4102,13 +4119,31 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   rows the backstop), waits as M3 does and lifts the deployment's freeze; default goes back to `migrating`, its copy
   kept for a later M3.
   **A hard step, the route split's moved answer (question 11, decided 2026-12-10 22:03):** a warm container that has
-  seen the move (a mark row and no freeze) keeps "moved" for its life and never reads the mark again
-  (`shared/deployment_freeze.py` `FreezeCache`, 7.566.00); it still reads the freeze row every 30 seconds, so a
-  freeze written after the move is seen (its 503) and needs no recycle. What such a container never sees is the
-  mark's removal. So a mark removed once writes were open must be followed by recycling every refusing function (a
-  deploy, or each function's configuration updated so that every warm container is replaced) before the deployment's
-  scope is relied on again; until then those containers refuse headerless writes as moved. The rollback runs before writes
-  open, while the freeze stands, so no container has seen the move and none needs recycling (the global MCP endpoint
+  seen the move (a mark row and no freeze) keeps "moved", and the workspace the mark named, for its life
+  (`shared/deployment_freeze.py` `FreezeCache`, 7.566.00): with no freeze it does not read the mark again; it still
+  reads the freeze row every 30 seconds, so a freeze written after the move is seen (its 503, the mark read with it
+  while the freeze stands) and needs no recycle. What such a container never sees is the mark's removal. So a mark
+  removed once writes were open must be followed by recycling every refusing function (a deploy, or each function's
+  configuration updated so that every warm container is replaced) before the deployment's scope is relied on again;
+  until then those containers refuse headerless writes as moved. **A malformed mark is kept the same way** (slice B,
+  7.567.00): a container that saw a mark naming no workspace keeps it as moved with no workspace, so default's
+  shared stores' writes stay refused and its banner shown, until its functions are recycled, as question 11's sticky
+  state does, failing safe. Correcting the mark's `migrated_to` is not enough: after the fix, recycle every function
+  the same way. The sign is `DeploymentFreezeUnreadable` with error type `MalformedMark` ("names no workspace"),
+  counted once per container when it first records the mark, so a quiet alarm after the fix does not mean the warm
+  containers have seen it. **After the fix, check it**, once `migrated_to` holds default's workspace id and every
+  function has been recycled: (1) in default (its workspace header), call `GET /me/workspaces/current`: its
+  `deployment_shared` is `shared_refused`, the one rule the shared stores' writes are refused by
+  (shared/project_request_scope.py, `SHARED_STORES_SPLIT` off), read from the same cached mark, and the call writes
+  nothing, so no write (no participant, no project) is needed to test the rule. It answers `deployment_shared`
+  false, and default's banner is gone, once the container that answered sees the fixed mark. One call reaches one
+  warm container, so it proves that container only; repeat it a few times, from more than one page, to reach
+  others. (2) Search every function's logs since the recycle for "names no workspace". A container logs it once,
+  when it first records the mark, so a new line after the recycle means the mark it read is still malformed (not
+  that a container was missed): read the mark again, set `migrated_to` to default's workspace id once more, and
+  recycle every function again. (3) A `deployment_shared` still true in default with no new line in the logs means
+  that container was not recycled: recycle it. The rollback runs before writes open, while the freeze stands, so no
+  container has seen the move and none needs recycling (the global MCP endpoint
   too: since 7.574.00 it reads the move as the Python APIs do, the freeze row first).
   **Built (7.537.00), and where it departs from the above:** `scripts/workspaces/migrate_rollback.py` (`rollback`,
   its own command) and `scripts/workspaces/migration_unroute.py` (the routes undone).
