@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_server.py::test_with_the_switch_on_default_goes_on_after_the_move_until_the_split[moved]
-digest: 849482b76f1780c5bd57c6fc4678f4dd3a5a28b840d653a9f783650876a7a249
+digest: 003bc8ee64453204c33b2dbdbd158bf11ce18227eb6f8c9dd8bdaf5c705f5e66
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 1538fac19
+tree: 018f9f964e279801064c592107dfb7b913108014
 checks:
   tests_item: true
   real_path: true
@@ -36,43 +36,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 After the move the shared stores' refusal lets every workspace through, not only default. (Refitted to 9b39c653f, slice A carried as 7.566.00 with its landing fix and slice B's first half on it: the same break of the same rule.) In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -185,2 +185,2 @@
--    if context.slug != DEFAULT_WORKSPACE_SLUG:
+@@ -185,7 +185,7 @@
+     if SHARED_STORES_SPLIT:
+         return False
+     if context.slug != DEFAULT_WORKSPACE_SLUG:
 -        return True
-+    if context.slug != DEFAULT_WORKSPACE_SLUG:
 +        return not (state is not None and state.moved is True)
+     if is_moved_default(context, state):
+         return False
+     return RESOLVE or (state is not None and state.moved is True)
 ```
 
 ## Red
 
 ```
-_ test_with_the_switch_on_default_goes_on_after_the_move_until_the_split[moved] _
-<scratch>/voc-datalake/lambda/api/test/test_route_split_server.py:107: in test_with_the_switch_on_default_goes_on_after_the_move_until_the_split
-    with _resolved('acme'), pytest.raises(ValidationError):
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_server.py F                [100%]
+voc-datalake/lambda/api/test/test_route_split_server.py:107: in test_with_the_switch_on_default_goes_on_after_the_move_until_the_split
 E   Failed: DID NOT RAISE ValidationError
-FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_server.py::test_with_the_switch_on_default_goes_on_after_the_move_until_the_split[moved]
-============================== 1 failed in 0.70s ===============================
+FAILED voc-datalake/lambda/api/test/test_route_split_server.py::test_with_the_switch_on_default_goes_on_after_the_move_until_the_split[moved]
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `project_request_scope.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_server.py::test_with_the_switch_on_default_goes_on_after_the_move_until_the_split[moved]
-============================== 1 passed in 0.67s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_server.py .                [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_server.py .                [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_server.py .                [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -82,3 +96,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_server.py::test_w
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19), for its own evaluator, voc-eval2: 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

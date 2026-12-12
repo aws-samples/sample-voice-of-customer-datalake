@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts::createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time
-digest: 6e180f0a6d596311c61ff184111d5e62ff68b0b672dfc0ccdd799a20736db864
+digest: 55936ed13a88c5a1ff82fd571baf80c469e437a3f722c1cda8664d2a6acbe6bc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 1538fac19
+tree: 018f9f964e279801064c592107dfb7b913108014
 checks:
   tests_item: true
   real_path: true
@@ -30,17 +30,17 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-A failed freeze read is kept as frozen, so the next run is refused without reading again. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the catch moved to line 252, now returns `quiet ? undefined : failed(...)`, and FreezeState gained marked/guarded, so the kept entry lists them instead of using the old cast.)
+A failed freeze read is kept as frozen, so the next run is refused without reading again. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the catch moved to line 252, now returns `quiet ? undefined : failed(...)`, and FreezeState gained marked/guarded, so the kept entry lists them instead of using the old cast.) (Refitted at train 55, 7.576.00, to the code as 7.575.00's fix left it: the same break of the same rule; the try/catch in state() became readState().then(found => found, error => ({ unread: error })) followed by this one-line 'unread' branch, so the kept entry is set inside that branch.)
 
 ```diff
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts
 @@ -1,1 +1,1 @@
--    } catch (error) {
--      return quiet ? undefined : failed(failureLine(error), asked);
-+    } catch (error) {
+-    if ('unread' in read) return quiet ? undefined : failed(failureLine(read.unread), asked);
++    if ('unread' in read) {
 +      kept.set('freeze', { frozen: true, marked: undefined, guarded: undefined, at: asked });  // voc-eval break
-+      return quiet ? undefined : failed(failureLine(error), asked);
++      return quiet ? undefined : failed(failureLine(read.unread), asked);
++    }
 ```
 
 ## Red
@@ -61,19 +61,19 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
 ✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 3ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ```
-✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 5ms
+✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 3ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ```
-✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 4ms
+✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 3ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ## Reasons
@@ -87,3 +87,4 @@ Tests  1 passed | 46 skipped (47)
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.551.00, taken for voc-eval/248 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

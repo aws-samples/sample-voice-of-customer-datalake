@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-on]
-digest: da458da57185132a00023c102460cffc3e480dc9602962663edcd1affce2ac52
+digest: 61d1e6acdc00ccba3584da0ad8666a2712eae628d4110093d6db036c0f66e4fe
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 59f896d7e
-tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
+sha: 1538fac19
+tree: 018f9f964e279801064c592107dfb7b913108014
 checks:
   tests_item: true
   real_path: true
@@ -30,61 +30,49 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The shared stores' refusal lets every write through when the move cannot be told, while the banner and the rule still say refused.
+The shared stores' refusal lets every write through when the move cannot be told, while the banner and the rule still say refused. (Refitted at train 55, 7.576.00, to the code as 7.575.00's fix left it: the same break of the same rule; the state line is unchanged (now line 235); the early return goes right after it, before shared_refused, as in the original.)
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -230,6 +230,8 @@
-     # deployment's; but after the move default goes on until the stores are split, the deployment's people being
-     # default's own; a mark that cannot be read refusing as before. One read of the freeze's answer for both.)
-     state = deployment_freeze.move_state()
+@@ -235,1 +235,3 @@
+-    state = deployment_freeze.move_state()
++    state = deployment_freeze.move_state()
 +    if state is None or state.moved is None:  # voc-eval break
 +        return  # voc-eval break
-     if not shared_refused(context, state):
-         return
-     raise ValidationError(_refusal_sentence(context, state),
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py F                [100%]
-voc-datalake/lambda/api/test/test_route_split_switch.py:154: in test_the_banner_and_the_refusal_are_one_rule
+______ test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-on] ______
+<scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py:159: in test_the_banner_and_the_refusal_are_one_rule
+    assert (refused, shown, rule) == (written, expected, expected), (slug, ws)
 E   AssertionError: ('acme', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
 E   assert (False, True, True) == (True, True, True)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-on]
-========================= 1 failed, 1 warning in 0.48s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-on]
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
 
-After `project_request_scope.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-on]
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+============================== 1 passed in 0.49s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.49s ===============================
+```
 
 ## Reasons
 
@@ -96,4 +84,6 @@ voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 52 (at 6d596ab4b) as 7.567.00: 7.568.00 rewrote a test in this file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e): 7.575.00 (slices A and B's review follow-ups) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, its changed lines refitted to the file as it is now (only their context moved); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 1538fac19 as 7.567.00, taken for voc-eval/248 (voc-lead's 18:29, which gave the evaluators 7.576.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.

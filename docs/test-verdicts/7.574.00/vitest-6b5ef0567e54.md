@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts::the move told to a reader that only says less (lambda/shared/deployment_freeze.py move_state) > logs and counts nothing for a read that fails, and answers it unknown
-digest: 6e180f0a6d596311c61ff184111d5e62ff68b0b672dfc0ccdd799a20736db864
+digest: 55936ed13a88c5a1ff82fd571baf80c469e437a3f722c1cda8664d2a6acbe6bc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 1538fac19
+tree: 018f9f964e279801064c592107dfb7b913108014
 checks:
   tests_item: true
   real_path: true
@@ -31,14 +31,14 @@ staged), the gate's own pinned command. The author's tree was not edited.
 
 ## Break
 
-A failed read asked through moveState (quiet) is now logged and counted, though it should be silent. In the scratch tree:
+A failed read asked through moveState (quiet) is now logged and counted, though it should be silent. In the scratch tree: (Refitted at train 55, 7.576.00, to the code as 7.575.00's fix left it: the same break of the same rule; the quiet return for a failed read moved out of the old catch into the one-line 'unread' branch after readState(); the quiet early return when there is no table is left alone.)
 
 ```diff
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts
 @@ -1,1 +1,1 @@
--      return quiet ? undefined : failed(failureLine(error), asked);
-+      return failed(failureLine(error), asked); // voc-eval2 break
+-    if ('unread' in read) return quiet ? undefined : failed(failureLine(read.unread), asked);
++    if ('unread' in read) return failed(failureLine(read.unread), asked); // voc-eval2 break
 ```
 
 ## Red
@@ -58,19 +58,19 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
 ✓ src/assistant/runtime/deployment-freeze.test.ts > the move told to a reader that only says less (lambda/shared/deployment_freeze.py move_state) > logs and counts nothing for a read that fails, and answers it unknown 2ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ```
 ✓ src/assistant/runtime/deployment-freeze.test.ts > the move told to a reader that only says less (lambda/shared/deployment_freeze.py move_state) > logs and counts nothing for a read that fails, and answers it unknown 2ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ```
 ✓ src/assistant/runtime/deployment-freeze.test.ts > the move told to a reader that only says less (lambda/shared/deployment_freeze.py move_state) > logs and counts nothing for a read that fails, and answers it unknown 2ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ Tests  1 passed | 46 skipped (47)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

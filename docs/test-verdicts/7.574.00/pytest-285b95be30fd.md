@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_moved_sentences_are_the_servers
-digest: 9baafed908f7a74f1399334c4780f5e2902ce8cc5fb74660ca59ef55d703d482
+digest: c220b3cf9a0d0bf776a97056bdce81602060777a8e5cf17249466251f389e3b8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 1538fac19
+tree: 018f9f964e279801064c592107dfb7b913108014
 checks:
   tests_item: true
   real_path: true
@@ -34,43 +34,60 @@ staged), the gate's own pinned command. The author's tree was not edited.
 The stream's copy of SHARED_UNTIL_SWITCHED_MOVED no longer matches the server's sentence word for word. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
 --- a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
-@@ -49,1 +49,1 @@
+@@ -46,7 +46,7 @@
+ /** The two refusals once the deployment has moved into default: they point to default (LOCKSTEP with
+  *  lambda/shared/project_request_scope.py `SHARED_UNTIL_SWITCHED_MOVED`, `SHARED_IN_EVERY_WORKSPACE_MOVED`). */
+ export const SHARED_UNTIL_SWITCHED_MOVED = 'Projects, people and agents are shared across the deployment until '
 -  + 'workspaces are switched on: do this in the default workspace.';
 +  + 'workspaces are switched on: do this in a workspace.'; // voc-eval2 break
+ export const SHARED_IN_EVERY_WORKSPACE_MOVED = 'People and agents are shared across the deployment until workspaces '
+   + 'are switched on: do this in the default workspace.';
+ /** Once moved, where pointing to default is a dead end: a workspace itself slugged `default` but not the mark's, or a
 ```
 
 ## Red
 
 ```
-___________________ test_its_moved_sentences_are_the_servers ___________________
-<scratch>/voc-datalake/lambda/api/test/test_plan_step_shared_rule.py:86: in test_its_moved_sentences_are_the_servers
-    assert [_text(rule, name) for name in ('SHARED_UNTIL_SWITCHED_MOVED', 'SHARED_IN_EVERY_WORKSPACE_MOVED',
+collected 1 item
+voc-datalake/lambda/api/test/test_plan_step_shared_rule.py F             [100%]
+voc-datalake/lambda/api/test/test_plan_step_shared_rule.py:88: in test_its_moved_sentences_are_the_servers
 E   AssertionError: assert ['Projects, p...ministrator.'] == ['Projects, p...ministrator.']
 E     
 E     At index 0 diff: 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this in a workspace.' != 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_moved_sentences_are_the_servers
-============================== 1 failed in 0.50s ===============================
+FAILED voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_moved_sentences_are_the_servers
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `workspace-sharing.ts` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_moved_sentences_are_the_servers
-============================== 1 passed in 0.47s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -82,3 +99,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::tes
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19), for its own evaluator, voc-eval2: 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

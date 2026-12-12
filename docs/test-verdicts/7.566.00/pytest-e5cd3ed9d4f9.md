@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_with_an_unreadable_mark_the_rows_are_read_once_per_check
-digest: 80489debdadfd1f11b8373c7af822cc2b9204921db4cb49a510a021d1de38d8c
+digest: 373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 1538fac19
+tree: 018f9f964e279801064c592107dfb7b913108014
 checks:
   tests_item: true
   real_path: true
@@ -36,43 +36,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 refuse_after_the_move reads the rows a second time for the move's check instead of sharing the freeze check's read. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lambda/shared/deployment_freeze.py
 --- a/voc-datalake/lambda/shared/deployment_freeze.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze.py
-@@ -519,1 +519,1 @@
+@@ -584,7 +584,7 @@
+                        metric='DeploymentWriteRefused')
+         raise state if isinstance(state, DeploymentMoving) else DeploymentMoving()
+     if workspace is None:
 -        moved = _move_refusal(state, route_class, message, 'write')
 +        moved = _move_refusal(_state('write'), route_class, message, 'write')
+         if moved is not None:
+             raise moved
+ 
 ```
 
 ## Red
 
 ```
-________ test_with_an_unreadable_mark_the_rows_are_read_once_per_check _________
-<scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py:312: in test_with_an_unreadable_mark_the_rows_are_read_once_per_check
-    assert (reads.count, reads.marks.count) == (2, 2)
+collected 1 item
+voc-datalake/lambda/shared/test/test_deployment_freeze.py F              [100%]
+voc-datalake/lambda/shared/test/test_deployment_freeze.py:365: in test_with_an_unreadable_mark_the_rows_are_read_once_per_check
 E   assert (3, 3) == (2, 2)
 E     
 E     At index 0 diff: 3 != 2
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_with_an_unreadable_mark_the_rows_are_read_once_per_check
-============================== 1 failed in 0.44s ===============================
+FAILED voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_with_an_unreadable_mark_the_rows_are_read_once_per_check
+========================= 1 failed, 1 warning in 0.41s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `deployment_freeze.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_with_an_unreadable_mark_the_rows_are_read_once_per_check
-============================== 1 passed in 0.59s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
-============================== 1 passed in 0.59s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -82,3 +99,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19), for its own evaluator, voc-eval2: 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

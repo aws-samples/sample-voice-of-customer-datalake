@@ -209,7 +209,7 @@ const MARK_MALFORMED_LINE = "The cut-over's mark names no workspace (malformed):
 export const warnLine = (line: string): void => { console.warn(line); };
 export const emitLine = (line: string): void => { console.log(line); };
 /** Where a malformed mark's line goes when `warn` or `emit` threw (the Python copy's standard-library fallback). */
-export const fallbackLine = (line: string): void => { console.error(line); };
+const fallbackLine = (line: string): void => { console.error(line); };
 
 export function createDeploymentFreeze(
   client: FreezeDocClient, tableName: string, nowMs: () => number = () => Date.now(),

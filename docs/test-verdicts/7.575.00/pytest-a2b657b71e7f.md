@@ -1,12 +1,12 @@
 ---
 item: 7.575.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_ballot_while_the_mark_cannot_be_read_is_the_503_logged_and_counted_once_as_a_write
-digest: 59fdc55e6b19baf7ae61e30ab4b67bd258d60f01b07e25fbb896715dd1ce487a
+digest: eae67028a5f70632d6b041c4b494cdd52004e6a4a8520f576b6bd7c4763e0bf5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 59f896d7e
-tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
+sha: 1538fac19
+tree: 018f9f964e279801064c592107dfb7b913108014
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/ap
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py:289: in test_a_ballot_while_the_mark_cannot_be_read_is_the_503_logged_and_counted_once_as_a_write
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py:296: in test_a_ballot_while_the_mark_cannot_be_read_is_the_503_logged_and_counted_once_as_a_write
 E   assert ["The cut-ove...e is refused"] == ["The cut-ove...e is refused"]
 E     
 E     At index 0 diff: "The cut-over's mark could not be read with no freeze: the read's own write is skipped" != "The cut-over's mark could not be read with no freeze: the write naming no workspace is refused"
@@ -69,18 +69,21 @@ After `ballots_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
 ========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
@@ -95,3 +98,5 @@ voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 55 as 7.575.00 (at 59f896d7e, tree d8940c41), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-d's 5dddf6e52 (as 7.591.00, a working number), on this same break; the Red here is this run's.
+- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

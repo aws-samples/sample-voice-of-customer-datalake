@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_mark_that_cannot_be_read_refuses_a_moved_write_503_and_a_shared_one_goes_on
-digest: 59fdc55e6b19baf7ae61e30ab4b67bd258d60f01b07e25fbb896715dd1ce487a
+digest: eae67028a5f70632d6b041c4b494cdd52004e6a4a8520f576b6bd7c4763e0bf5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 59f896d7e
-tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
+sha: 1538fac19
+tree: 018f9f964e279801064c592107dfb7b913108014
 checks:
   tests_item: true
   real_path: true
@@ -55,13 +55,13 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
-voc-datalake/lambda/api/test/test_route_split_after_the_close.py:251: in test_a_mark_that_cannot_be_read_refuses_a_moved_write_503_and_a_shared_one_goes_on
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py:250: in test_a_mark_that_cannot_be_read_refuses_a_moved_write_503_and_a_shared_one_goes_on
 E   AssertionError: assert (409, 'workspace_required') == (503, 'deployment_moving')
 E     
 E     At index 0 diff: 409 != 503
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_mark_that_cannot_be_read_refuses_a_moved_write_503_and_a_shared_one_goes_on
-========================= 1 failed, 1 warning in 0.89s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
@@ -71,19 +71,22 @@ After `deployment_freeze.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,4 +99,5 @@ voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e), for its own evaluator, voc-eval2: 7.575.00 (slices A and B's review follow-ups) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
