@@ -67,7 +67,10 @@ function usePromoteNote(inWorkspace: boolean): string | null {
   const sharedText = useSharedRefusalText()
   const moved = useDeploymentMoved()
   if (shared && !moved) return sharedText
-  return inWorkspace ? t('promote.notInWorkspace') : null
+  if (!inWorkspace) return null
+  // Once moved, the server's REQUESTS_MOVED_MESSAGE: Promote isn't open in a workspace yet (the deployment's requests
+  // are default's then, so "it reads only the deployment's board requests" would point nowhere).
+  return t(moved ? 'promote.notOpenAfterMove' : 'promote.notInWorkspace')
 }
 
 export default function PromotePanel({ request }: Readonly<{ request: FeatureRequest }>) {

@@ -3986,7 +3986,8 @@ comparison lands).
       7.570.00: once moved, Administration's Source policies keeps the windows with a Save of their own and the
       erasure panels, and says the profiles are default's, linking to its settings;
     - Administration → Users: a new user and a group change moved even with a header, and the category access of
-      the deployment's row.
+      the deployment's row. Done in 7.573.00: once moved, Users sends people to the workspace's Members (no Invite,
+      the role shown and not changed, no Change access), the rest of a person's editor kept.
   - **The engineering agents** stay moved even with a header until 3g3-c opens them in a workspace.
 - **(e5) The rows' attributes (M3-4, the opening, M4).** The agents API reads the freeze row, the mark and the
   `default` slug's guard through its one membership statement, which allows the resolver's attribute names (`role`,

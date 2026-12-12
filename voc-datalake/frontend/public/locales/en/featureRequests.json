@@ -135,6 +135,7 @@
   },
   "promote": {
     "notInWorkspace": "Promote to project isn't available in a workspace yet: it reads only the deployment's board requests.",
+    "notOpenAfterMove": "Since this deployment moved into its default workspace, Promote to project isn't open in a workspace yet: it comes back in a later release.",
     "title": "Promote to project",
     "hint": "Every supporter and customer contact joins a participant list linked to the project, so you can email them for feedback.",
     "project": "Project",

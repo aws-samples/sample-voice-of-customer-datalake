@@ -65,21 +65,27 @@ export function useAdminLocation(viewer: AdminViewer) {
   return { place, selectTab, selectSection }
 }
 
+/** Opens an item (null: none), a history entry of its own unless `replace` (an item closed in place: Back then skips
+ *  it, as Users' invite link once the deployment has moved). */
+export type OpenItem = (item: string | null, options?: { readonly replace?: boolean }) => void
+
 /** The item open on `section` of `tab` (`/admin/<tab>/<section>/<item>`) and the move that opens one (null: none). */
-function useItemInPath(tab: AdminTabId, section: AdminSectionId): readonly [string | null, (item: string | null) => void] {
+function useItemInPath(tab: AdminTabId, section: AdminSectionId): readonly [string | null, OpenItem] {
   const address = useLocation()
   const move = usePlaceNavigate()
-  const open = (item: string | null) => { move({ pathname: adminPath({ tab, section, item }), search: address.search }) }
+  const open: OpenItem = (item, options) => {
+    move({ pathname: adminPath({ tab, section, item }), search: address.search }, options)
+  }
   return [adminItemOf(address.pathname, tab, section), open]
 }
 
 /** Boards' open editor (`/admin/access/boards/<boardId>`) and the move that opens one (null: the list). */
-export function useBoardInPath(): readonly [string | null, (boardId: string | null) => void] {
+export function useBoardInPath(): readonly [string | null, OpenItem] {
   return useItemInPath('access', 'boards')
 }
 
 /** Users' open editor (`/admin/access/users/<username>`) or invite dialog (`/admin/access/users/invite`). */
-export function usePersonInPath(): readonly [string | null, (item: string | null) => void] {
+export function usePersonInPath(): readonly [string | null, OpenItem] {
   return useItemInPath('access', 'users')
 }
 

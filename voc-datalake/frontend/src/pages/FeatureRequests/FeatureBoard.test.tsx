@@ -342,7 +342,9 @@ describe('promoting a request to a project', () => {
       try {
         const { user, board, panel } = await openPromotePanel()
         await expectPromoteOffUpFront({ user, board, panel },
-          /^Promote to project isn't available in a workspace yet: it reads only the deployment's board requests\.$/)
+          // The server's REQUESTS_MOVED_MESSAGE: not open there yet, back in a later release (not the deployment's
+          // requests, which are default's after the move).
+          /^Since this deployment moved into its default workspace, Promote to project isn't open in a workspace yet: it comes back in a later release\.$/)
       } finally {
         setDeploymentMoved(false)
       }

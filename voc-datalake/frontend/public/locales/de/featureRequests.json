@@ -135,6 +135,7 @@
   },
   "promote": {
     "notInWorkspace": "„Zum Projekt machen“ ist in einem Arbeitsbereich noch nicht verfügbar: Es liest nur die Board-Anfragen der Bereitstellung.",
+    "notOpenAfterMove": "Seit diese Bereitstellung in ihren Standardarbeitsbereich umgezogen ist, ist „Zum Projekt machen“ in einem Arbeitsbereich noch nicht verfügbar: Es kommt in einer späteren Version zurück.",
     "title": "Zum Projekt machen",
     "hint": "Alle Unterstützer und Kundenkontakte kommen auf eine mit dem Projekt verknüpfte Teilnehmerliste, damit Sie sie per E-Mail um Feedback bitten können.",
     "project": "Projekt",

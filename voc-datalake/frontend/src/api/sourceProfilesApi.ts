@@ -477,7 +477,9 @@ export const sourceProfilesApi = {
       : { ...request, source }))),
 
   /** Always the deployment's (no `X-Workspace-Id`): a workspace refuses a whole-source erasure (400), since the
-   *  sources it may name, its lock and its sweep of `raw/<source>/` are the deployment's. */
+   *  sources it may name, its lock and its sweep of `raw/<source>/` are the deployment's. Once the deployment has
+   *  moved into default the server refuses this one too (409 `moved_into_default`, "erase a whole source from the
+   *  default workspace"): a named gap until the route split's (e4) sends it naming default (CHANGELOG 7.570.00). */
   startSourceErasure: async ({ source, confirm, legalBasis }: SourceErasureRequest): Promise<ErasureJob | null> =>
     normalizeErasureJob(await fetchApi<unknown>('/settings/erasure', post({
       field: SOURCE_ERASURE_FIELD, value: source, confirm, legal_basis: legalBasis,

@@ -64,6 +64,18 @@ describe('the address names the place', () => {
   })
 })
 
+// 7.573.00's review: Users closes an invite link once the deployment has moved; a close that pushed would trap Back on
+// the link (each Back lands on it and closes it again), so it replaces the address in place.
+describe('an item closed in place', () => {
+  it('replaces the address, so Back skips the closed item', async () => {
+    const { result } = mount('/admin/access/users/invite')
+    act(() => { result.current.openPerson(null, { replace: true }) })
+    expect(result.current.at).toBe('/admin/access/users')
+    await act(async () => { await result.current.navigate(-1) })
+    expect(result.current.at).toBe('/dashboard')
+  })
+})
+
 describe("7.54.00's addresses (bookmarks, in-app and backend links) lead to their new place", () => {
   it.each([
     ['/admin', '/admin/general'],

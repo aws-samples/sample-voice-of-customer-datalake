@@ -21,6 +21,7 @@ import type { UserFlag, UserFlags } from '../../api/userFlagsApi'
 import type { CognitoUser } from '../../api/types'
 import { useIsPlatformAdmin } from '../../store/authStore'
 import RefusalAlert from '../../workspace/RefusalAlert'
+import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 import { PLATFORM_ADMIN_REFUSALS } from '../../workspace/workspaceRefusals'
 import SheetSection from './SheetSection'
 import { isAdminUser } from './userFacts'
@@ -36,13 +37,19 @@ async function saveGroup(username: string, group: UserGroup): Promise<void> {
 export function RoleSection({ user }: Readonly<{ user: CognitoUser }>) {
   const { t } = useTranslation('components')
   const selectId = useId()
+  const reasonId = useId()
   const save = useSheetSave((group: UserGroup) => saveGroup(user.username, group))
   const current: UserGroup = isAdminUser(user) ? 'admins' : 'users'
+  // Once the deployment has moved into default a group change is refused even with a workspace (the server's
+  // MEMBERS_MOVED_MESSAGE): the role is shown, and where it is changed now said beside it.
+  const moved = useDeploymentMoved()
   return (
     <SheetSection title={t('userAdmin.editor.sections.role')} hint={t('userAdmin.editor.roleHint')}
       error={save.isError ? t('userAdmin.editor.roleFailed') : null}>
       <label htmlFor={selectId} className="sr-only">{t('userAdmin.roleLabel')}</label>
-      <select id={selectId} value={current} disabled={save.isPending} className="select w-auto"
+      {moved ? <p id={reasonId} className="text-xs text-muted">{t('userAdmin.changeInMembers')}</p> : null}
+      <select id={selectId} value={current} disabled={save.isPending || moved} className="select w-auto"
+        aria-describedby={moved ? reasonId : undefined}
         onChange={(event) => {
           const next = event.target.value
           if ((next === 'admins' || next === 'users') && next !== current) save.mutate(next)

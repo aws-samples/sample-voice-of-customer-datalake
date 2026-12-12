@@ -21,9 +21,19 @@ import { useDeploymentMoved } from './workspacesRequired'
 export default function MovedToDefaultNotice({ path }: Readonly<{ path: string }>) {
   const { t } = useTranslation('common')
   return (
-    <div className="space-y-2" data-testid="moved-to-default">
-      <Notice variant="banner" tone="warn" role="note" icon={Info} text={t('workspaces.movedSettings')} />
+    <MovedNotice text={t('workspaces.movedSettings')} testId="moved-to-default">
       <a className="btn btn-secondary btn-sm" href={workspaceUrl(DEFAULT_WORKSPACE_SLUG, path)}>{t('workspaces.openInDefault')}</a>
+    </MovedNotice>
+  )
+}
+
+/** The move's line and the one action that goes where the moved settings are (this notice's link, or Users' link to
+ *  the workspace's Members, components/UserAdmin/UserAdmin.tsx): one shape for every place the move sends elsewhere. */
+export function MovedNotice({ text, testId, children }: Readonly<{ text: string; testId?: string; children: ReactNode }>) {
+  return (
+    <div className="space-y-2" data-testid={testId}>
+      <Notice variant="banner" tone="warn" role="note" icon={Info} text={text} />
+      {children}
     </div>
   )
 }

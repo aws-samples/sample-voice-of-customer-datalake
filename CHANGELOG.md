@@ -18,6 +18,83 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.573.00] - 2026-12-12
+
+The route split's Users item (docs/multi-workspace.md (e4), owed before `run --apply` is lifted), after the Sources
+item, with Promote's help text after the move. The number is a working one, mapped at the carry.
+
+### Changed
+
+- **Administration → Privacy & access → Users once moved** (components/UserAdmin/UserAdmin.tsx, UserRoleFlags.tsx,
+  UserAccessSection.tsx). After the move the server refuses a new user and a group change even with a workspace (409
+  `moved_into_default`, "add people and change their roles in the workspace's Members settings"), and a category
+  access save of the deployment's row, sent without a workspace, is the move's 409 `workspace_required`. So:
+  - the page says "Since this deployment moved into its default workspace, a workspace's admins add people, change
+    their roles and set their category access in its Members settings.", with **Open Members**, the current
+    workspace's Administration → Workspaces → Members, where each of the three is done (its invite, its role, its
+    category access dialog; read-only for its editors and viewers, as that page says);
+  - **Invite person** is gone, and an invite link (`/admin/access/users/invite`) opens no dialog and is closed in place
+    (the address replaced, not a history entry: pages/Settings/useAdminLocation.ts `OpenItem`'s `replace`), so the
+    address says nothing is open and Back skips it;
+  - a person's **role** is shown but not changed, "A workspace's admins change it in its Members settings." beside it
+    (its description);
+  - **Change access…** is gone, the same line in its place; the stored rule is still shown.
+  - The name, the way of working, the flags, platform admin and the account actions (enable, disable, reset the
+    password, delete) stay: shared after the move or exempt.
+  - Before the move nothing changes.
+- **Promote's note once moved** (pages/FeatureRequests/PromotePanel.tsx): "Since this deployment moved into its default
+  workspace, Promote to project isn't open in a workspace yet: it comes back in a later release.", as the server's
+  `REQUESTS_MOVED_MESSAGE`. E's "it reads only the deployment's board requests" pointed nowhere once those requests are
+  default's.
+- Four new keys in all nine locales: `userAdmin.movedToMembers`, `openMembers`, `changeInMembers`, and
+  `promote.notOpenAfterMove`.
+- **`startSourceErasure`'s doc comment** (api/sourceProfilesApi.ts) says the server refuses it after the move too
+  (the Sources item's review nit).
+- **One shape for the move's notices** (workspace/MovedToDefaultNotice.tsx `MovedNotice`): the line and its one action,
+  used by E's notice and Users' alike.
+- 7.570.00's own follow-ups, built with this item, landed with 7.570.00 itself, so they aren't in this release:
+  - TENETS.md's D5 row names the web app's erasure gap after the move;
+  - the windows editor is listed among the window readers (`test_window_readers_pinned.py`'s `SWITCHED`, and
+    docs/multi-workspace.md);
+  - one helper for two of its tests' steps (`addReturnsWithDays`).
+
+### Tests
+
+- vitest, red on 7.570.00 first:
+  - UserAdmin.moved.test.tsx (new): the line and its link, no Invite and no invite dialog, an invite link closed, the
+    role shown and not changed with its reason as its description, no Change access; a pin (green on the base too):
+    the sheet keeps its other sections, its flags and account actions usable.
+  - FeatureBoard.test.tsx: Promote's note once moved.
+  - useAdminLocation.test.tsx: an item closed in place replaces the address, so Back skips it.
+- The workspaces e2e's moved deployment: Users links to the workspace's Members, with no Invite, and the link opens
+  acme's Members.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`:
+  - 7.573.00 is seeded with its new and changed tests.
+  - 7.569.00's ten `it.each` tests are registered again, one case each. They were taken out at 7.569.00's landing,
+    because the gate could then name a template's cases neither way; 7.572.00's gate finds a case by its filled
+    title.
+- `lib/test-support/baseline.json`: the version's template hashes only.
+
+### Not in it
+
+- **Quick's people tools** (assistant/approvals/userExecutors.ts: a new user, a role change) still send
+  `POST /users` and `PUT /users/<username>/group` after the move. The server refuses them with its Members sentence,
+  which the approval card shows, so nothing fails silently, but Quick still offers what will be refused. Gating them
+  once moved is a follow-up under (e4), with slice D's plan steps.
+- **The deployment's category access as read without a workspace** still shows each person's stored rule from before
+  the move (one of E's stale reads).
+
+### Tenet check
+
+- **Tenet 1 and D8:** after the move every people change the page offers reaches the server's own place for it: the
+  workspace's Members for a new person, a role and category access; nothing offered is refused. Nothing loosened: the
+  routes, who may use them and the Members page are as before.
+- **Tenets 2 to 7, D1 to D7:** untouched. No route, key, read or IAM change.
+- **What it is not:** no change to the server, to who may manage people, or to the page before the move.
+
 ## [7.572.00] - 2026-12-12
 
 Tooling only: the roadmap gate takes a vitest `.each` case by its filled title, as it takes a parametrized pytest

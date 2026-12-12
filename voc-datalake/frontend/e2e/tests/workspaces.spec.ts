@@ -11,7 +11,8 @@
  * 4. An unknown slug shows "Workspace not found" with the caller's own workspaces, and the app does not render.
  * 5. A deployment moved into default (the mock's `moved: true`): from `/agents` the picker, never the app; inside acme
  *    every agents call names acme; Data sources offers no Deployment scope; Source policies keeps the retention
- *    windows, with their own Save, and the erasure panels, its profiles default's.
+ *    windows, with their own Save, and the erasure panels, its profiles default's; Users sends people to the
+ *    workspace's Members, with no Invite.
  *
  * MOCK ONLY: it needs the mock's two fictional workspaces (a deployment's are made by its platform admins in the
  * platform console, workspace-admin.spec.ts). The spec turns the mock's workspaces on through its dev
@@ -198,6 +199,20 @@ test.describe('workspaces', () => {
         await expect(page.getByRole('group', { name: 'Sources without a profile' })).toHaveCount(0)
         // The erasure panels stay (a whole source's erasure is a named gap after the move: CHANGELOG 7.570.00).
         await expect(page.getByRole('region', { name: 'Delete all data from a source' })).toBeVisible()
+      })
+    })
+
+    test("Users sends people to the workspace's Members, with no Invite", async ({ page }, testInfo) => {
+      test.skip(roleOf(testInfo) !== 'admin', "Administration's Users are an administrator's")
+      await assertStep(page, roleOf(testInfo), 'workspaces-08-moved-users', async () => {
+        await page.goto(site('/workspace/acme/admin/access/users'), { waitUntil: 'domcontentloaded' })
+        await expect(page.getByRole('link', { name: 'Open Members' })).toHaveAttribute('href', '/workspace/acme/admin/workspaces/members')
+        await expect(page.getByRole('button', { name: /Invite/ })).toHaveCount(0)
+        // The link leads to the page that does what moved (acme's Members, its admin here), not a dead end.
+        await page.getByRole('link', { name: 'Open Members' }).click()
+        await page.waitForURL(/\/workspace\/acme\/admin\/workspaces\/members$/)
+        await expect(page.getByRole('heading', { name: 'Members' })).toBeVisible()
+        await expect(page.getByText('People in this workspace')).toBeVisible()
       })
     })
   })

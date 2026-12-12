@@ -137,6 +137,7 @@
   },
   "promote": {
     "notInWorkspace": "„Przenieś do projektu” nie jest jeszcze dostępne w obszarze roboczym: odczytuje tylko zgłoszenia z tablic wdrożenia.",
+    "notOpenAfterMove": "Odkąd to wdrożenie przeniesiono do domyślnego obszaru roboczego, „Przenieś do projektu” nie jest jeszcze dostępne w obszarze roboczym: wróci w późniejszej wersji.",
     "title": "Przenieś do projektu",
     "hint": "Każdy popierający i kontakt u klienta trafi na listę uczestników powiązaną z projektem, aby można było poprosić ich e-mailem o opinię.",
     "project": "Projekt",
