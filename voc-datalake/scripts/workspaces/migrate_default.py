@@ -1110,15 +1110,18 @@ def bucket_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
 
 
 def object_counts(s3: Any, buckets: Mapping[str, str], max_pages: int) -> dict[str, quiet.PrefixCount]:
-    """The raw data bucket's prefixes and the import bucket's, by name (the import bucket's prefixed ``import:``), and
-    each deployed blocker bucket's objects together, by the bucket's name."""
+    """The raw data bucket's prefixes and the import bucket's, by name (the import bucket's prefixed ``import:``),
+    the inbound mail bucket's objects together, a blocker's, by the bucket's name, and the engineering workspace
+    bucket's by key (``quiet.engineering_bucket_counts``)."""
     raw = quiet.bucket_counts(s3, buckets['raw'], quiet.RAW_PREFIXES, quiet.UNPLACED, max_pages)
     if quiet.ENGINEERING_CACHE_PREFIX in raw and quiet.cache_expires(s3, buckets['raw']):
         raw = quiet.cache_left_to_expiry(raw)  # else the cache stays the engineering agents' blocker
     imported = quiet.bucket_counts(s3, buckets['import'], quiet.IMPORT_PREFIXES, quiet.KEPT, max_pages)
-    blocked = {f'{name}:': quiet.blocker_bucket_count(s3, buckets[name], max_pages)
-               for name in quiet.BLOCKER_BUCKETS if name in buckets}
-    return {**raw, **{f'import:{name}': entry for name, entry in imported.items()}, **blocked}
+    mail = quiet.INBOUND_EMAIL_BUCKET
+    blocked = {mail + ':': quiet.blocker_bucket_count(s3, buckets[mail], max_pages)} if mail in buckets else {}
+    engineering = (quiet.engineering_bucket_counts(s3, buckets[quiet.ENGINEERING_BUCKET], max_pages)
+                   if quiet.ENGINEERING_BUCKET in buckets else {})
+    return {**raw, **{f'import:{name}': entry for name, entry in imported.items()}, **blocked, **engineering}
 
 
 def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, str], prefix: str,

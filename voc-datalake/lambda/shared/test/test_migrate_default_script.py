@@ -367,6 +367,29 @@ def test_the_blocker_buckets_deployed_are_counted_and_refuse(script):
     assert script.prefixes_check(lambda _pages: counts, 5)[0].passed is False
 
 
+def test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes(script):
+    """3g3-c Option A: the engineering workspace bucket's ``ws/default/`` objects move (E2's step copies them) and a
+    workspace's own copies are shown, kept, so the bucket passes ``s3_prefixes``; an object anywhere else in it still
+    refuses, as unplaced. It is never counted whole, a blocker's, as the inbound mail's bucket is."""
+    def listing(stray: bool):
+        def answer(**call):
+            if call.get('Bucket') == 'e':
+                keys = ['ws/default/runs/r1/manifest.json', 'ws/ws_01HZY5W2X3C4V5B6N7M8K9J0H1/runs/r1/manifest.json',
+                        *(['elsewhere/x'] if stray else [])]
+                return {'IsTruncated': False, 'Versions': [{'Key': key, 'IsLatest': True} for key in keys]}
+            return {'CommonPrefixes': [], 'IsTruncated': False} if call.get('Delimiter') else {'IsTruncated': False}
+        return answer
+
+    for stray, passed in ((False, True), (True, False)):
+        s3 = MagicMock()
+        s3.list_object_versions.side_effect = listing(stray)
+        counts = script.object_counts(s3, {'raw': 'r', 'import': 'i', 'engineering workspace': 'e'}, 5)
+        assert counts['engineering workspace:ws/default/'].current == 1
+        assert counts['engineering workspace:ws/<workspace ids>/'].kind == 'kept'
+        assert script.quiet.ENGINEERING_BUCKET + ':' not in counts  # never the blocker's whole count
+        assert script.prefixes_check(lambda _pages, found=counts: found, 5)[0].passed is passed
+
+
 def test_the_blocker_buckets_are_the_stacks_own(script):
     stacks = repo_root() / 'lib' / 'stacks'
     sources = (stacks / 'email-intake.ts').read_text('utf-8') + (stacks / 'core-buckets.ts').read_text('utf-8')
@@ -1801,7 +1824,7 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-watermarks', 'email_intake#thread#x', 'email_intake', 'moves'),  # M2's email-intake-dedupe copies it
     ('voc-aggregates', 'SETTINGS#email_intake', 'email_intake', 'moves'),  # its exact form; M2's email-intake
     ('voc-aggregates', 'EMAIL_INTAKE#stats', 'email_intake', 'moves'),
-    ('voc-engineering', 'WS#default#RUN#r1', 'engineering', 'blocker'),  # never a workspace's row
+    ('voc-engineering', 'WS#default#RUN#r1', 'engineering', 'moves'),  # 3g3-c Option A: E1's step copies it
     ('voc-engineering', 'AUDIT#tombstone#agent_memory_person', 'audit', 'kept'),  # the memory erasure's own record
     ('voc-engineering', 'AUDIT#delete', 'audit', 'kept'),
     ('voc-idempotency', 'any-claim', 'idempotency_claims', 'ttl'),
@@ -1884,12 +1907,12 @@ def test_the_counts_are_per_family_with_their_personal_rows_and_tables(script):
 
 
 def test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2(script):
-    counts = script.families.count(_rows(script, ('voc-engineering', 'WS#default#AMEM#PERSON#p1'),
+    counts = script.families.count(_rows(script, ('voc-aggregates', 'SETTINGS#design_system'),
                                          ('voc-feedback', 'SOURCE#a')))
     placed, forms = script.family_checks(counts, '')
     assert placed.passed
     assert forms == script.Check(2, 'families_have_workspace_forms', False,
-                                 "rows of families with no workspace form or no M2 step yet: engineering (1 rows, "
+                                 "rows of families with no workspace form or no M2 step yet: design_system (1 rows, "
                                  "1 may hold a person's data)")
 
 
@@ -1993,16 +2016,21 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
     forms move, or named with why it has no deployment row here; and every family that moves is one it registers, but
     the tokens (a token's own row gains its workspace at M3: no WS# form; the MCP tokens and, since 7.482.00, the
     participants', whose index rows are the participants' WS#{ws}#PARTICIPANTS and whose rows the delete's own
-    participant_tokens entry releases)."""
+    participant_tokens entry releases), and the engineering agents' (3g3-c Option A: default's delete sweeps them by a
+    Scan of voc-engineering and voc-agents by scope, 7.424.00 and 7.509.00, no registered family)."""
     from jobs.workspace_delete.test import families as registry
 
+    sweeps_source = (repo_root() / 'lambda' / 'jobs' / 'workspace_delete' / 'sweeps.py').read_text(encoding='utf-8')
     registered = {value for value in registry.FAMILIES.values()
                   if not str(value).startswith(('KEPT', 'TTL', 'RESERVED', 'GAP'))}
     moved = {SWEPT_AS.get(form.family, form.family) for form in script.families.FORMS
              if form.kind == 'moves'} | {'watermarks'}
     # not moved (the feedback boards move since their M2 step, B5)
     assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs'}
-    assert moved - registered == {'mcp_tokens', 'participant_tokens'}
+    assert moved - registered == {'mcp_tokens', 'participant_tokens', 'engineering'}
+    # engineering's sweeps, which M1's placing it as moving rests on (3g3-c parts 3 and 4)
+    assert "Sweep('engineering'" in sweeps_source
+    assert "Sweep('engineering_agents'" in sweeps_source
 
 
 def test_each_table_is_read_by_key_only_in_pages_with_its_cap(script):
@@ -2064,18 +2092,18 @@ def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, ba
     ('voc-agents', 'AGENT#a1', 'META', 'agents', 'moves'),
     ('voc-agents', 'AGENT#a1', 'RUN#r1', 'agent_runs', 'moves'),  # a run's own row, in its agent's partition
     ('voc-agents', 'RUN#r1', 'EVT#00000001', 'agent_runs', 'moves'),  # its journal
-    ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1', 'engineering', 'blocker'),  # the engineering agents' claims
-    ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1#triage', 'engineering', 'blocker'),
-    ('voc-agents', 'ISSUE_TRIAGE#default', 'owner/name#1', 'engineering', 'blocker'),
-    ('voc-agents', 'ISSUE_RUN#other', 'owner/name#1', 'engineering', 'blocker'),  # any other scope: an engineering
-    ('voc-agents', 'ISSUE_TRIAGE#other', 'owner/name#1', 'engineering', 'blocker'),  # claim's, never a run's
+    ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1', 'engineering', 'moves'),  # the engineering agents' claims
+    ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1#triage', 'engineering', 'moves'),  # (E3's step copies them)
+    ('voc-agents', 'ISSUE_TRIAGE#default', 'owner/name#1', 'engineering', 'moves'),
+    ('voc-agents', 'ISSUE_RUN#other', 'owner/name#1', 'engineering_other', 'blocker'),  # any other scope: never
+    ('voc-agents', 'ISSUE_TRIAGE#other', 'owner/name#1', 'engineering_other', 'blocker'),  # written, never a run's
     ('voc-aggregates', 'ADOPTION#ROLLUP', 'latest', 'adoption_rollup', 'rebuilt'),
     ('voc-participants', 'PERSON#p1', 'ASK#a1', 'participant_asks', 'moves'),  # an ask's mirror (M2's step, 7.482.00)
     ('voc-participants', 'PERSON#p1', 'META', 'participants', 'moves'),
-    ('voc-agents', 'CONNECTIONS#default', 'CONNECTION#c1', 'engineering', 'blocker'),
-    ('voc-agents', 'CONNECTIONS#default', 'GITHUB_APP#1', 'engineering', 'blocker'),
-    ('voc-agents', 'CONNECTIONS#default', 'LOG#2026-12-06T09:00:00+00:00#ab', 'engineering', 'blocker'),
-    ('voc-agents', 'CONNECTIONS#default#CI#c1', 'V#1', 'engineering', 'blocker'),
+    ('voc-agents', 'CONNECTIONS#default', 'CONNECTION#c1', 'engineering', 'moves'),
+    ('voc-agents', 'CONNECTIONS#default', 'GITHUB_APP#1', 'engineering', 'moves'),
+    ('voc-agents', 'CONNECTIONS#default', 'LOG#2026-12-06T09:00:00+00:00#ab', 'engineering', 'moves'),
+    ('voc-agents', 'CONNECTIONS#default#CI#c1', 'V#1', 'engineering', 'moves'),
     ('voc-agents', 'CONNECTIONS#default#SETUP', 'STATE#x', 'engineering_setup_states', 'ttl'),
     ('voc-agents', 'SETTINGS#engineering', 'HARD_CAP', 'deployment_settings', 'kept'),
     ('voc-agents', 'SETTINGS#engineering', 'ROLE_MODELS', 'deployment_settings', 'kept'),
@@ -2286,15 +2314,14 @@ def test_a_family_whose_step_is_taken_out_refuses_precondition_2_named(script, m
 
 def test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves(script):
     """The two lists name only families the forms place: a typo would pass a family silently. A stepped family is
-    placed ``moves``, or a ``blocker`` M1 still refuses although its step exists (3g3-c's ``engineering``, until default's
-    delete and the erasure reach it); a family moved in place is placed ``moves``."""
+    placed ``moves`` (3g3-c's ``engineering`` too, since default's delete and the erasure reach it: no stepped family
+    is a blocker any more); a family moved in place is placed ``moves``."""
     placed = {form.kind: set() for form in script.families.FORMS}
     for form in (*script.families.FORMS, *script.families.FALLBACK.values()):
         placed.setdefault(form.kind, set()).add((form.table, form.family))
     moves = placed['moves']
-    assert moves | placed['blocker'] >= script.families.STEPPED
-    assert script.families.STEPPED & placed['blocker'] == {('voc-engineering', 'engineering'),
-                                                           ('voc-agents', 'engineering')}
+    assert moves >= script.families.STEPPED
+    assert script.families.STEPPED & placed['blocker'] == set()
     assert {family for _table, family in moves} >= script.families.MOVED_IN_PLACE
     assert not {family for _table, family in script.families.STEPPED} & script.families.MOVED_IN_PLACE
 

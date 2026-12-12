@@ -314,6 +314,31 @@ def test_two_hidden_prefixes_and_a_blockers_folders_add_up_in_the_report(quiet):
     assert (total.current, total.noncurrent, total.markers) == (2, 2, 2)
 
 
+def test_the_engineering_buckets_objects_are_counted_by_key(quiet):
+    """3g3-c Option A: the agents' objects under their literal scope move (E2's step copies them, a stepped prefix, so
+    they never refuse); a workspace's own (``ws/<id>/``: default's copies) are counted and shown, kept, never refused;
+    anything else is unplaced, together, never by its name. Across pages, markers included."""
+    bucket = _Bucket([('ws/default/runs/r1/manifest.json', True), ('ws/default/runs/r1/manifest.json', False),
+                      ('ws/default/t/c1.jsonl', True), (f'ws/{WS}/runs/r1/manifest.json', True),
+                      ('ws/not-an-id/x', True), ('elsewhere/y', True)],
+                     markers=('ws/default/gone.json', f'ws/{WS}/gone.json'))
+    counts = quiet.engineering_bucket_counts(bucket, 'eng', 10)
+    shown = {name: (entry.kind, entry.current, entry.noncurrent, entry.markers) for name, entry in counts.items()}
+    assert shown == {'engineering workspace:ws/default/': ('moves', 2, 1, 1),
+                     'engineering workspace:ws/<workspace ids>/': ('kept', 1, 0, 1),
+                     'engineering workspace:other': ('unplaced', 2, 0, 0)}
+    moving = {name: entry for name, entry in counts.items() if entry.kind != quiet.UNPLACED}
+    copied = '2 current objects to copy; noncurrent versions counted, never copied'
+    assert quiet.prefixes_verdict(moving) == (True, copied)
+    assert quiet.prefixes_verdict(counts)[0] is False
+
+
+def test_the_engineering_buckets_count_has_its_page_cap(quiet):
+    bucket = _Bucket([('ws/default/a', True), ('ws/default/b', True), ('ws/default/c', True)])
+    with pytest.raises(quiet.CapReached):
+        quiet.engineering_bucket_counts(bucket, 'eng', 1)
+
+
 def test_a_time_with_another_offset_is_read_as_its_own(quiet):
     five_minutes_ago_elsewhere = (NOW - timedelta(minutes=5)).astimezone(timezone(timedelta(hours=-5))).isoformat()
     assert quiet.erasure_row_live({'sk': 'SRCLOCK#s', 'locked_at': five_minutes_ago_elsewhere}, NOW) is True
@@ -778,7 +803,8 @@ def test_a_prefix_that_moves_with_no_m2_step_yet_refuses_named(quiet, prefix, pa
 
 def test_every_stepped_prefix_is_one_m1_places_moves(quiet):
     placed = ({p for p, kind in quiet.RAW_PREFIXES.items() if kind == quiet.MOVES}
-              | {f'import:{p}' for p, kind in quiet.IMPORT_PREFIXES.items() if kind == quiet.MOVES})
+              | {f'import:{p}' for p, kind in quiet.IMPORT_PREFIXES.items() if kind == quiet.MOVES}
+              | {f'{quiet.ENGINEERING_BUCKET}:{quiet.ENGINEERING_SOURCE_PREFIX}'})  # engineering_bucket_counts' MOVES
     assert placed >= quiet.STEPPED_PREFIXES
 
 

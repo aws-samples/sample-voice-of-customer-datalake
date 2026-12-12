@@ -276,16 +276,16 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-agents', MOVES, 'agent_runs', 'RUN#', personal=True),
     *_forms('voc-agents', MOVES, 'agent_runs', 'AGENT#', sk='RUN#', personal=True),
     # the engineering agents' issue run and triage claims under any scope but the two the module writes (``default``,
-    # below; default's id, a workspace's row): none is ever written, so none is a general run's; counted as the
-    # engineering family's, a blocker
-    *_forms('voc-agents', BLOCKER, 'engineering', 'ISSUE_RUN#', 'ISSUE_TRIAGE#', personal=True),
+    # below; default's id, a workspace's row): none is ever written, so none is a general run's, nor the engineering
+    # family's that moves (3g3-c Option A); a blocker of its own, by design
+    *_forms('voc-agents', BLOCKER, 'engineering_other', 'ISSUE_RUN#', 'ISSUE_TRIAGE#', personal=True),
     # the engineering agents' rows in voc-agents under their literal scope (3g3-c Option A; engineering/connectors/,
     # shared/agents_store.py): the connections, the deployment's Apps, the issue switches and their audit rows
     # (``CONNECTIONS#default``), the CI attestations (``CONNECTIONS#default#CI#{connection}``), and the issue run and
     # triage claims (``ISSUE_RUN#default``, ``ISSUE_TRIAGE#default``: create-only and kept, or an issue would run
-    # again). M2's ``engineering-agents`` step copies them into default's id; a blocker, as voc-engineering's, until
-    # default's delete sweeps them and the erasure reaches the copies (E4)
-    *_forms('voc-agents', BLOCKER, 'engineering', 'CONNECTIONS#default', 'CONNECTIONS#default#CI#',
+    # again). M2's ``engineering-agents`` step copies them into default's id; they move since default's delete sweeps
+    # them and its SSM credentials and the erasure reaches the copies (3g3-c part 3, 7.424.00; part 4, 7.509.00)
+    *_forms('voc-agents', MOVES, 'engineering', 'CONNECTIONS#default', 'CONNECTIONS#default#CI#',
             'ISSUE_RUN#default', 'ISSUE_TRIAGE#default', personal=True),
     # the connect flow's single-use setup states: claimable 30 minutes, expired by their ttl a day after (github_apps.py
     # ``STATE_SECONDS``, ``STATE_TTL_SECONDS``); never copied
@@ -325,9 +325,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # address and a count, two days' ttl): short-lived, never copied, left to expire, as the forms' sessions are
     *_forms('voc-feature-requests', TTL, 'feedback_board_rates', 'RATE#', personal=True),
     # the engineering agents' rows under their literal scope (3g3-c Option A): M2's ``engineering`` step copies them
-    # into default's id (migrate_copy.py); a blocker until default's delete sweeps voc-engineering and an erasure by
-    # email reaches the copies (the agents' memory erasure walks default's id too: 3g3-c's E4, D5)
-    *_forms('voc-engineering', BLOCKER, 'engineering', 'WS#default#', personal=True),
+    # into default's id (migrate_copy.py); they move since default's delete sweeps voc-engineering and an erasure by
+    # email reaches the copies (the agents' memory erasure walks default's id too: 3g3-c part 3, 7.424.00, D5)
+    *_forms('voc-engineering', MOVES, 'engineering', 'WS#default#', personal=True),
     # the agents' memory erasure's tombstones and its delete records (engineering/agent_memory/erasure.py): the
     # deployment's audit, kept, as every table's
     *_forms('voc-engineering', KEPT, 'audit', 'AUDIT#', personal=True),
@@ -350,8 +350,7 @@ STEPPED: Final = frozenset({
     # the asks (each ask's partition and each mirror's person partition listed in default's index first)
     ('voc-participants', 'participant_asks'),
     ('voc-feedback', 'feedback'),
-    # 3g3-c E1's and E3's steps: their family stays a blocker (M1 refuses it) until default's delete and the erasure
-    # reach it
+    # 3g3-c E1's and E3's steps (the family moves since parts 3 and 4: default's delete and the erasure reach it)
     ('voc-engineering', 'engineering'), ('voc-agents', 'engineering'),
     # the projects' wave, P1: a project's rows in voc-projects and its links in voc-participants (each registered in
     # default before its page, so default's hard delete reaches them)

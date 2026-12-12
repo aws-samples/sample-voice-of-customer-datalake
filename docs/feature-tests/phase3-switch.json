@@ -225976,6 +225976,60 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "1538fac19"
       }
+    },
+    {
+      "id": "7.577.00",
+      "aliases": [
+        "7.577.0"
+      ],
+      "title": "3g3-c Option A's rest, slice 1 (the engineering agents' data becomes default's at the cut-over): M1 places the engineering agents' rows and objects as moving, so their M2 steps (E1 to E3) clear it. Read-only tooling: M1 and M2 are operator scripts, and nothing a person uses changes.",
+      "source": {
+        "changelog": "7.577.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_the_engineering_buckets_objects_are_counted_by_key",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4161d3ce0734932ead957811787c5fa4428fa06023b1cc1a618bdc8a6d5ca804",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_the_engineering_buckets_count_has_its_page_cap",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4161d3ce0734932ead957811787c5fa4428fa06023b1cc1a618bdc8a6d5ca804",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b955906f22d67167c405c993e6f05e7f20e2244524f431efd06d11382a18836f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No user flow: M1 and M2 are operator scripts run from a clean checkout with the operator's own credentials, never a route, a schedule or a page, and this release changes only how M1 places the engineering agents' rows and objects. Its path end to end is the unit layer over the scripts' fakes (the families, the bucket counted by key, M1's s3_prefixes check, M2's stepped prefixes).",
+        "proposed_by": "voc-mp-e/3g3c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

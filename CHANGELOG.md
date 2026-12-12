@@ -18,6 +18,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.577.00] - 2026-12-12
+
+3g3-c Option A's rest, slice 1 (the engineering agents' data becomes default's at the cut-over): M1 places the
+engineering agents' rows and objects as moving, so their M2 steps (E1 to E3) clear it. Read-only tooling: M1 and M2
+are operator scripts, and nothing a person uses changes.
+
+### Fixed
+
+- **M1 refused on forms 3g3-c parts 3 and 4 had already built.** `families_have_workspace_forms` still called the
+  engineering agents' rows a blocker "until default's delete sweeps them and the erasure reaches the copies (E4)"
+  (`scripts/workspaces/migration_families.py`). Default's delete sweeps voc-engineering and voc-agents' engineering
+  families with their SSM credentials, and the erasure walks both scopes, since 7.424.00 and 7.509.00, so on b-
+  (4,204 rows) the refusal was out of date. voc-engineering's `WS#default#…` and voc-agents' `CONNECTIONS#default…`,
+  `ISSUE_RUN#default` and `ISSUE_TRIAGE#default` now move, by their steps (`engineering`, `engineering-agents`). An
+  issue claim under any other scope is never written and stays a blocker, as its own family (`engineering_other`).
+- **The engineering workspace bucket is counted by key** (`scripts/workspaces/migration_quiet.py`
+  `engineering_bucket_counts`, `migrate_default.py` `object_counts`). It was a blocker's bucket, every version
+  counted together, so `s3_prefixes` refused it (764 versions on b-) and would have refused default's copies too.
+  Now `ws/default/…` moves (E2's `engineering-objects` step, a stepped prefix: `engineering workspace:ws/default/`),
+  every workspace's own `ws/<workspace id>/…` (default's copies, and nothing else before the cut-over) is counted and
+  shown, kept where it is, never refused, and any other key is unplaced (counted together, never by its name). The
+  inbound mail's bucket stays a blocker's. Load: one listing of the bucket's versions (it was a top-level listing,
+  then one per prefix); `--max-pages` now caps the whole bucket, the workspaces' copies included.
+
+### Not in it
+
+- M1's `family_forms` still refuses every deployment for the engineering agents: it leaves DECLARED only with slice 2
+  (the board API's and the broker's writes refused under M3's freeze, and a live engineering run counted by M1's
+  quiescence). **Owed before it does (TENETS.md D5):** until `ENGINEERING_WORKSPACE` names default's id (M3's step 7),
+  an erasure by email walks only the originals, so a copy M2's engineering steps made before step 7 would keep a
+  person's data the erasure removed from the original; and default's delete reaches voc-engineering only once the
+  scope is its id. Slice 2 closes that window, or keeps M2's engineering steps refused until it is closed. Until then
+  `family_forms` refuses every deployment, and M2 runs only once M1 is ready.
+- The engineering routes after the move (slice 3).
+- The raw bucket's `engineering/` prefix (but for its checkout cache) stays a blocker: no code copies it.
+
+### Docs
+
+- docs/multi-workspace.md: the engineering agents' rows and objects, and 3g3-c's E1/E3 notes, say they move; the
+  marked-default refusal is named as built (7.519.00).
+
+### Tests
+
+- `lambda/shared/test/test_migration_quiet_script.py`: the engineering bucket counted by key (moves, a workspace's
+  own, unplaced, markers, across pages) and its page cap.
+- `lambda/shared/test/test_migrate_default_script.py`: M1's `s3_prefixes` passes on the bucket's `ws/default/` and a
+  workspace's copies (shown, kept), and refuses on a stray key; the engineering forms placed as moving; no stepped
+  family a blocker; the delete's engineering and engineering_agents sweeps, which that rests on, still in its list.
+- `lambda/shared/test/test_migrate_copy_script.py`: M1's stepped prefixes hold E2's.
+- Each change is red when cut (eight cuts), the baseline green; the migration suites (2,812) green.
+
 ## [7.576.00] - 2026-12-12
 
 The fix of 7.575.00 (the route split's slices A and B, their review follow-ups; docs/multi-workspace.md, the

@@ -22,6 +22,7 @@ from shared.import_runs import IMPORT_COMPLETED
 from shared.import_runs import LIST_PK as IMPORT_RUN_PK  # the deployment's import-history summaries
 from shared.scheduled_runs import RowsExceeded, live_runs  # the scheduled jobs' own run rows
 from shared.source_erasure import last_moved  # the erasure's own reading of when a row last moved
+from shared.workspace_ids import is_workspace_id
 
 #: A page of a Query, a Scan or a listing, and the error past a cap (the caller's check refuses, never a part count).
 PAGE: Final = 1000
@@ -512,7 +513,10 @@ STEPPED_PREFIXES: Final = frozenset({'raw/', 'silver/', 'avatars/', 'projects/',
                                      # (migration_objects.py ``MEMORY_IMPORTS_PREFIXES``, ``PROCESSED_PREFIXES``), the
                                      # import bucket's by the name M1 reports it under (migrate_default.py
                                      # ``object_counts``: ``import:``)
-                                     'memory-imports/', 'import:processed/'})
+                                     'memory-imports/', 'import:processed/',
+                                     # 3g3-c Option A: E2's ``engineering-objects`` step, the engineering workspace
+                                     # bucket's ``ws/default/`` by M1's name for it (``engineering_bucket_counts``)
+                                     'engineering workspace:ws/default/'})
 
 
 def awaiting_step(name: str, kind: str) -> bool:
@@ -670,10 +674,19 @@ def cache_left_to_expiry(counts: Mapping[str, PrefixCount]) -> dict[str, PrefixC
 SPLITS: Final[Mapping[str, Callable[[str], str]]] = {'projects/': projects_split, 'engineering/': engineering_split}
 
 
-#: The buckets that hold only a blocker family's objects, when their feature is on (lib/stacks/email-intake.ts,
-#: core-buckets.ts): the inbound mail of email intake and the engineering agents' workspace. Any object refuses.
+#: The buckets that hold only one feature's objects, when that feature is on (lib/stacks/email-intake.ts,
+#: core-buckets.ts): the inbound mail of email intake, a blocker's (any object refuses), and the engineering agents'
+#: workspace, counted by key since 3g3-c Option A (``ENGINEERING_BUCKET``, ``engineering_bucket_counts``).
 BLOCKER_BUCKETS: Final[Mapping[str, str]] = {'inbound email': 'InboundEmailBucket',
                                              'engineering workspace': 'EngineeringWorkspaceBucket'}
+#: The engineering workspace bucket's name in M1's counts (and M2's, migrate_copy.py ``ENGINEERING_BUCKET``), and the
+#: inbound mail's.
+ENGINEERING_BUCKET: Final = 'engineering workspace'
+INBOUND_EMAIL_BUCKET: Final = 'inbound email'
+#: Its objects under the engineering agents' literal scope (lambda/engineering/connectors/identity.py ``WORKSPACE``),
+#: which E2's ``engineering-objects`` step copies into ``ws/{d}/`` (migration_engineering_objects.py
+#: ``SOURCE_PREFIX``).
+ENGINEERING_SOURCE_PREFIX: Final = 'ws/default/'
 
 
 def blocker_bucket_count(s3: Any, bucket: str, max_pages: int) -> PrefixCount:
@@ -685,6 +698,34 @@ def blocker_bucket_count(s3: Any, bucket: str, max_pages: int) -> PrefixCount:
             total.current, total.noncurrent = total.current + entry.current, total.noncurrent + entry.noncurrent
             total.markers += entry.markers
     return total
+
+
+#: The engineering bucket's entries in M1's counts: its literal scope's objects (moving), every workspace's own
+#: (``ws/<workspace id>/``: default's copies, and nothing else before the cut-over; counted and shown, kept where
+#: they are, never refused), and anything else (unplaced, together, never by its name: ``_entry``'s ``:other``).
+ENGINEERING_MOVES: Final = ENGINEERING_BUCKET + ':' + ENGINEERING_SOURCE_PREFIX
+ENGINEERING_WORKSPACES: Final = ENGINEERING_BUCKET + ':ws/<workspace ids>/'
+ENGINEERING_OTHER: Final = ENGINEERING_BUCKET + ':other'
+
+
+def engineering_bucket_split(key: str) -> str:
+    """Where one of the engineering workspace bucket's keys counts (3g3-c Option A: the agents' objects become
+    default's, E2's ``engineering-objects`` step copying ``ws/default/…`` into ``ws/{d}/…``)."""
+    if key.startswith(ENGINEERING_SOURCE_PREFIX):
+        return ENGINEERING_MOVES
+    parts = key.split('/')
+    if len(parts) > 2 and parts[0] == 'ws' and is_workspace_id(parts[1]):
+        return ENGINEERING_WORKSPACES
+    return ENGINEERING_OTHER
+
+
+def engineering_bucket_counts(s3: Any, bucket: str, max_pages: int) -> dict[str, PrefixCount]:
+    """The engineering workspace bucket's versions and markers by key (``engineering_bucket_split``), from one walk
+    of its versions (``count_versions`` over the whole bucket: its page cap covers the whole bucket, the
+    workspaces' copies included)."""
+    counts = count_versions(s3, bucket, '', MOVES, max_pages, engineering_bucket_split)
+    return {name: replace(entry, kind=KEPT) if name == ENGINEERING_WORKSPACES else entry
+            for name, entry in counts.items()}
 
 
 def bucket_counts(s3: Any, bucket: str, kinds: Mapping[str, str], other: str, max_pages: int) -> dict[str, PrefixCount]:

@@ -102,12 +102,15 @@ def test_m1s_stepped_families_are_exactly_the_copy_steps_families(script):
 
 
 def test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes(script):
-    """M1's list holds the ``objects`` step's prefixes, the row-object steps' (P2: the objects a row names), and
-    7.436.00's ``memory-imports`` and ``import-processed`` steps' (the import bucket's by M1's ``import:`` name)."""
+    """M1's list holds the ``objects`` step's prefixes, the row-object steps' (P2: the objects a row names),
+    7.436.00's ``memory-imports`` and ``import-processed`` steps' (the import bucket's by M1's ``import:`` name), and
+    E2's ``engineering-objects`` step's (the engineering workspace bucket's by M1's name for it)."""
     stepped = (set(script.objects.COPY_PREFIXES.values()) | set(script.objects.ROW_PREFIXES)
                | set(script.objects.MEMORY_IMPORTS_PREFIXES.values())
-               | {f'import:{prefix}' for prefix in script.objects.PROCESSED_PREFIXES.values()})
+               | {f'import:{prefix}' for prefix in script.objects.PROCESSED_PREFIXES.values()}
+               | {f'{script.ENGINEERING_BUCKET}:{prefix}' for prefix in script.ENGINEERING_PLAN.prefixes.values()})
     assert stepped == script.m1.quiet.STEPPED_PREFIXES
+    assert script.ENGINEERING_BUCKET == script.m1.quiet.ENGINEERING_BUCKET
     assert {plan.step for plan in (script.MEMORY_IMPORTS_PLAN, script.PROCESSED_PLAN)} <= set(script.PAGED_STEPS)
 
 

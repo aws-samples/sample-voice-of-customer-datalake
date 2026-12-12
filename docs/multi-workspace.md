@@ -230,6 +230,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.574.00 | 3h-M3, **the route split's slice D** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): the chat stream reads the move as the Python APIs do (a run naming no workspace after it answers the 409 `workspace_required`), its sharing rule and sentences are the server's (the moved default shares no longer; the notice, the plan rules and the plan step's refusal say the moved sentences), once moved the agents calls send the run's or the plan's own workspace (the engineering family stays headerless), the plan step reads the freeze row, the mark and the guard, and a global MCP token made outside any workspace is refused after the move, saying to make one in default (the endpoint reads the mark only). Load: one GetItem of the mark per warm container per 30 s before the move, none or one per container life after it. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.574.00. |
 | 7.575.00 | 3h-M3, **the route split's slices A and B, their review follow-ups** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): a malformed mark is logged and counted (`DeploymentFreezeUnreadable`, `MalformedMark`) once per container, when the freeze's cache first records it, not on every answer; a room vote's routing reads the move without logging, so a ballot while the mark cannot be read is one 503, one log line and one count, a write's; the move's 409 has one exception type per code (`WorkspaceRequired` for `workspace_required`, `MovedIntoDefault` for `moved_into_default`), the codes and sentences unchanged; the whole source's erasure sentence says the cleanup is run by the deployment's operator; `write_refused`, unused, is removed; a refusal stands whatever its log does (a write is still the 503 when Powertools' log or metric fails); the freeze alarm's description names the malformed mark, counted once per container, so the alarm can return to OK while default stays refused. The rollback's hard step says a container keeps a malformed mark until its functions are recycled, a corrected `migrated_to` included, and names the check to run after the fix (`GET /me/workspaces/current` in default, its `deployment_shared` false, one call per warm container; no new "names no workspace" line in the logs since the recycle); (e4) says VocWebSearchStack is outside the switch check's scope (its Lambdas CDK's own). Load: fewer log lines and counts; no read, grant or route. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.575.00. |
 | 7.576.00 | 3h-M3, **the fix of 7.575.00** (precondition (e4); nothing changes before a mark exists but a shared stores' write in a workspace slugged `default` while the freeze or the mark cannot be read, and only M3's script, its `run --apply` still refused, writes one): a malformed mark's log that raises never changes the freeze's answer (the cache keeps the move first, then logs; a failed log is logged by the standard library and the count tried again at the next fresh read), so no reader gets an unknown answer from it and a moved write is the 409 at once; the shared stores' refusal answers the retryable 503 where its rule would let a workspace slugged `default` through while the move cannot be told (with the switch off; the squatter after the move, or default under a malformed mark, is never let through on an unknown answer); the chat stream logs and counts a malformed mark once per container as the Python APIs do, not on every `moveState` answer, and a test holds its log line to the server's. Load: a malformed mark is one log line and one count per container, in the stream too (one per answer before); while its log keeps failing no count is made, only one fallback line per container per 30 s; each shared stores' write refused while the move cannot be told is one warning line (`_MOVE_UNKNOWN_SHARED`) and one `DeploymentFreezeUnreadable` count; no read, grant, table or route. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.576.00. |
+| 7.577.00 | 3g3-c Option A's rest, slice 1 (operator tooling; nothing a person uses changes): **M1 places the engineering agents' rows and objects as moving.** voc-engineering's `WS#default#…` and voc-agents' `CONNECTIONS#default…`, `ISSUE_RUN#default` and `ISSUE_TRIAGE#default` move, by E1's and E3's steps (the refusal was out of date: parts 3 and 4 built default's delete and the erasure of them); an issue claim under any other scope stays a blocker of its own. The engineering workspace bucket is counted by key: `ws/default/…` moves (E2's step), a workspace's `ws/<id>/…` is its own, anything else is unplaced. `family_forms` still refuses until slice 2. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.577.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1515,9 +1516,8 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   default's `{ws}#{id}`, never another workspace's, and default's own erasure walks the engineering phases (its
   lineage pass marks the `default` originals too, so default's own whole-source job, 7.475.00, reaches beyond its own
   keys once the scope is its id). From M3-4's mark on, default's hard delete must be refused until M4's cleanup ends
-  (the cleanup verifies each old key against default's copy): the marked-default refusal (M4's, not landed yet) builds that refusal; until it
-  lands nothing refuses it, but no mark is written yet (7.476.00's writer writes one only after M3-3b's verify and
-  with M3-5's opening, neither built), and no cut-over may run on a deployment without it. Decided and left: the
+  (the cleanup verifies each old key against default's copy): the marked-default refusal builds that refusal (built,
+  7.519.00). Decided and left: the
   delete writes no engineering tombstones (no engineering row is feedback), and the scope's voc-agents
   rows are not in the export. Part 4's own choice, for the owner to confirm: the `default` originals M2 leaves are
   not deleted by default's delete (the deployment's for M4's cleanup, which deletes each once verified against
@@ -1629,7 +1629,8 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   names default's id in the copy: a value beginning with `WS#default#` or `ws/default/`, the memory's `REF#` sort
   keys, and a bus message's `ws` and object keys. Text that doesn't begin with the scope is never rewritten. The copies
   name default's id in the form the engineering bus accepts once the scope switch (7.395.00) is in. The family
-  `engineering` stays an M1 blocker until default's delete covers voc-engineering and the erasure reaches the copies. The memory erasure's
+  `engineering` moves since default's delete covers voc-engineering and the erasure reaches the copies (parts 3 and 4,
+  7.424.00 and 7.509.00; M1 places it so since 3g3-c's rest, slice 1). The memory erasure's
   `AUDIT#` rows are kept. **The bucket's objects (E2, 7.415.00):** `migrate_copy.py engineering-objects` copies the
   engineering workspace bucket's `ws/default/…` objects to `ws/{d}/…` in the same bucket, by the raw data bucket's
   object walk (the `objects` step's, given the bucket, the prefix, each copy's key and a rewrite): each object read at
@@ -1644,9 +1645,9 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   engineering-agents` copies voc-agents' engineering rows with default's id in the scope's place after their head
   (`CONNECTIONS#{d}…`, `ISSUE_RUN#{d}`, `ISSUE_TRIAGE#{d}`): the connections, the Apps, the issue switches and their
   audit rows, the CI attestations, and the issue claims. The setup states are left to their ttl and the hard cap stays
-  the deployment's; M1 reads the copies as default's. The general agents' runs are another step's. Next: the erasure
-  walking both scopes with the flag (E4). D5 was decided as recommended: M2 deletes nothing, and the old keys
-  go with M3's cleanup. Nobody passes `-c engineeringWorkspace` before E4.
+  the deployment's; M1 reads the copies as default's. The general agents' runs are another step's. The erasure walks
+  both scopes (part 3, 7.424.00). D5 was decided as recommended: M2 deletes nothing, and the old keys go with M4's
+  cleanup. Nobody passes `-c engineeringWorkspace` before M3's step 7 (docs/deployment.md).
 - **3h, the switch** (no longer blocked by 3g-pin, done in 7.98.00 (an erasure by email reaches a prototype pin's reply
   written before 7.48.00 that names a member by address); 3g-pin2 is not a blocker: a pin a workspace holds is written
   after the switch, so its replies never name a member by address, and the gap is the deployment's older pins (this
@@ -2490,13 +2491,17 @@ in default's `WS#{d}#RADAR_OWNED` first, a marker naming default's review and a 
 scripts/workspaces/migration_radar_reviews.py); and, with
 `-c engineeringAgents=true`, the engineering agents' data, which is 3g3-c's.
 
-**The engineering agents' rows, a named blocker (3g3-c).** voc-engineering keeps the deployment's engineering data
+**The engineering agents' rows (3g3-c Option A: they move into default).** voc-engineering keeps the deployment's engineering data
 under the literal `WS#default#…` (runs, run requests, repositories, learning, the agents' memory of people,
 `WS#default#AMEM#PERSON#…`), named before this design for the deployment: `default` there is not a workspace id and
 not default's keys. A filter on `WS#` alone would hide those rows as a workspace's, so every Scan below keeps out
 only the well-formed workspace ids (`WS#ws_` and 26 characters), and reads `WS#default#…` as this family. M1 counts
-its rows and its personal data (the `AMEM#PERSON#` partitions) and names it; M2 refuses while it holds rows, until
-3g3-c gives it a workspace form.
+its rows and its personal data (the `AMEM#PERSON#` partitions) and names it; it moves, by M2's `engineering` step
+(E1), since default's delete and the erasure reach the copies (3g3-c parts 3 and 4). So do voc-agents' `CONNECTIONS#default…`,
+`ISSUE_RUN#default` and `ISSUE_TRIAGE#default` (E3); a claim under any other scope is never written, a blocker of its
+own (`engineering_other`). The engineering workspace bucket is counted by key: `ws/default/…` moves (E2's
+`engineering-objects` step), a workspace's `ws/<id>/…` is its own, anything else is unplaced. M1's `family_forms`
+still refuses every deployment for the engineering agents until 3g3-c's freeze and quiescence tie (slice 2).
 
 **How M1 places a row (built, M1b-1, 7.293.00).** `scripts/workspaces/migration_families.py` holds every
 deployment-scope key form of each table the code writes, each with its family, its kind (moves, rebuilt, not copied
