@@ -1,12 +1,12 @@
 ---
 item: 7.570.00
 test: voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx::RetentionWindowsEditor > ends a window when its source is set to keep reviews forever
-digest: b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08
+digest: 62e079c1695044328a484e8b85849c663bba9b64ffc75af786f37001cc4c905f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 25bdf7c73
-tree: 028bb3d35e3f3f2d2a8644151d8770bffa8e46ae
+sha: 473714cb2
+tree: e77b9b89aadbe35d6c4bed501cc3f7fbc885ffcc
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/frontend/src/components/SourcesManager/RetentionWindow
 ## Red
 
 ```
-     × ends a window when its source is set to keep reviews forever 5160ms
+     × ends a window when its source is set to keep reviews forever 5166ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
  FAIL  src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > ends a window when its source is set to keep reviews forever
@@ -62,32 +62,30 @@ AssertionError: expected [ { windows: [ { …(3) }, { …(3) } ] } ] to strictly
 +         "retention_days": 90,
 +         "retention_legal_basis": "Workspace terms",
 +       },
- ❯ src/components/SourcesManager/RetentionWindowsEditor.test.tsx:85:69
+ ❯ src/components/SourcesManager/RetentionWindowsEditor.test.tsx:96:69
  ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
  ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
  ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `RetentionWindowsEditor.tsx` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > ends a window when its source is set to keep reviews forever 157ms
+✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > ends a window when its source is set to keep reviews forever 160ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > ends a window when its source is set to keep reviews forever 155ms
+✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > ends a window when its source is set to keep reviews forever 158ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > ends a window when its source is set to keep reviews forever 152ms
+✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > ends a window when its source is set to keep reviews forever 161ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -101,3 +99,4 @@ After `RetentionWindowsEditor.tsx` was copied back and compared byte-identical t
 - **Fails on the break.** With the break (a stored window whose source is now set to keep reviews forever is sent again as it was, so the window never ends), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 54 landing fix (at 473714cb2): the fix gave this test file one shared helper (assertions unchanged), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

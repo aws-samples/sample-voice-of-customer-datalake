@@ -1,12 +1,12 @@
 ---
 item: 7.570.00
 test: voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx::RetentionWindowsEditor > shows each source's window from the platform row
-digest: b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08
+digest: 62e079c1695044328a484e8b85849c663bba9b64ffc75af786f37001cc4c905f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 25bdf7c73
-tree: 028bb3d35e3f3f2d2a8644151d8770bffa8e46ae
+sha: 473714cb2
+tree: e77b9b89aadbe35d6c4bed501cc3f7fbc885ffcc
 checks:
   tests_item: true
   real_path: true
@@ -50,36 +50,34 @@ diff --git a/voc-datalake/frontend/src/components/SourcesManager/RetentionWindow
 ## Red
 
 ```
-     × shows each source's window from the platform row 132ms
+     × shows each source's window from the platform row 124ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
  FAIL  src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > shows each source's window from the platform row
 Error: expect(element).toHaveValue(90)
 Expected the element to have value:
 Received:
- ❯ src/components/SourcesManager/RetentionWindowsEditor.test.tsx:63:79
+ ❯ src/components/SourcesManager/RetentionWindowsEditor.test.tsx:74:79
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `RetentionWindowsEditor.tsx` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > shows each source's window from the platform row 125ms
+✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > shows each source's window from the platform row 121ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > shows each source's window from the platform row 123ms
+✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > shows each source's window from the platform row 123ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > shows each source's window from the platform row 122ms
+✓ src/components/SourcesManager/RetentionWindowsEditor.test.tsx > RetentionWindowsEditor > shows each source's window from the platform row 118ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -93,3 +91,4 @@ After `RetentionWindowsEditor.tsx` was copied back and compared byte-identical t
 - **Fails on the break.** With the break (a window of a source with no profile is shown one day longer than the platform row holds (91 instead of 90)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 54 landing fix (at 473714cb2): the fix gave this test file one shared helper (assertions unchanged), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
