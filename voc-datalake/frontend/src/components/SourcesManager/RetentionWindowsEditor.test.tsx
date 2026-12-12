@@ -49,6 +49,17 @@ async function salesRegion(): Promise<{ user: User; region: HTMLElement }> {
   return { user, region: await screen.findByRole('region', { name: 'Sales CSV' }) }
 }
 
+/** Adds returns_csv by its id and sets its days (keep forever off): its row, its basis still to type. */
+async function addReturnsWithDays(): Promise<{ user: User; region: HTMLElement }> {
+  const user = userEvent.setup()
+  renderWithQueryClient(<RetentionWindowsEditor />)
+  await user.type(await screen.findByLabelText('Add a retention window for a source'), 'returns_csv')
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  const region = screen.getByRole('region', { name: /^returns csv$/i })
+  await user.click(within(region).getByRole('checkbox', { name: 'Keep reviews forever' }))
+  return { user, region }
+}
+
 describe('RetentionWindowsEditor', () => {
   it('shows a source of each deployment profile and of each stored window, a window with no profile by its id\'s name', async () => {
     renderWithQueryClient(<RetentionWindowsEditor />)
@@ -94,12 +105,7 @@ describe('RetentionWindowsEditor', () => {
   })
 
   it('adds a window for a source with neither a profile nor a window', async () => {
-    const user = userEvent.setup()
-    renderWithQueryClient(<RetentionWindowsEditor />)
-    await user.type(await screen.findByLabelText('Add a retention window for a source'), 'returns_csv')
-    await user.click(screen.getByRole('button', { name: 'Add' }))
-    const region = screen.getByRole('region', { name: /^returns csv$/i })
-    await user.click(within(region).getByRole('checkbox', { name: 'Keep reviews forever' }))
+    const { user, region } = await addReturnsWithDays()
     await user.type(within(region).getByLabelText('Legal basis'), 'Returns policy')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(puts('/settings/retention-windows')).toHaveLength(1))
@@ -135,12 +141,7 @@ describe('RetentionWindowsEditor', () => {
   })
 
   it("names an added source's problem as its heading does", async () => {
-    const user = userEvent.setup()
-    renderWithQueryClient(<RetentionWindowsEditor />)
-    await user.type(await screen.findByLabelText('Add a retention window for a source'), 'returns_csv')
-    await user.click(screen.getByRole('button', { name: 'Add' }))
-    const region = screen.getByRole('region', { name: /^returns csv$/i })
-    await user.click(within(region).getByRole('checkbox', { name: 'Keep reviews forever' }))
+    const { user, region } = await addReturnsWithDays()
     await user.click(screen.getByRole('button', { name: 'Save' }))
     const heading = within(region).getByRole('heading').textContent
     expect(screen.getByText(`${heading}: give the legal basis of the retention period.`).tagName).toBe('P')

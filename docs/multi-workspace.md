@@ -2357,8 +2357,10 @@ new deployment nowhere to keep one: personal data kept past its stated period an
     `SOURCES_SETTINGS_KEY`), which read and write the windows in the platform row and refuse them in a profile;
   - the web app: the Sources editor (`frontend/src/components/SourcesManager/sourceDraft.ts`,
     `SourceProfileEditor.tsx`), the Sources page (`SourcesManager.tsx`: `keepForever`, `retentionText`,
-    `saveProfiles`), the default window (`piiPolicy.ts` `DEFAULT_RETENTION_DAYS`) and the API client
-    (`frontend/src/api/sourceProfilesApi.ts`), which edit and show a window through the platform row's route.
+    `saveProfiles`), the windows' own editor once the deployment has moved into default
+    (`RetentionWindowsEditor.tsx`, 7.570.00: `keepForever`, `retentionText`, saving only the windows), the default
+    window (`piiPolicy.ts` `DEFAULT_RETENTION_DAYS`) and the API client (`frontend/src/api/sourceProfilesApi.ts`),
+    which edit and show a window through the platform row's route.
 
   **Callers that read no window, named** (a source's ids, names, PII policy, restriction or Radar brand):
   - of `load_source_profiles`: the users API's source access (`api/users_handler.py`); the Radar API and scan and

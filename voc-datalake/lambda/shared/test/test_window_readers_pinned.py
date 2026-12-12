@@ -43,6 +43,7 @@ SWITCHED = frozenset({
     'frontend/src/api/sourceProfilesApi.ts',
     'frontend/src/components/SourcesManager/SourcesManager.tsx',
     'frontend/src/components/SourcesManager/SourceProfileEditor.tsx',
+    'frontend/src/components/SourcesManager/RetentionWindowsEditor.tsx',  # once moved: the windows' own Save (7.570.00)
     'frontend/src/components/SourcesManager/sourceDraft.ts',
     'frontend/src/components/SourcesManager/piiPolicy.ts',
 })
