@@ -1,12 +1,12 @@
 ---
 item: 7.333.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_slug_is_read_again_under_the_lock
-digest: 7310f3f6028ef437ddb38905172c548781a4515acad798256cf210a5e5af7a3a
+digest: 4f4adea259f6e0829e5c4ecb74bcb90e1eae06c1356bc7d428e435b3a8c43b29
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py:213: in test_the_slug_is_read_again_under_the_lock
+__________________ test_the_slug_is_read_again_under_the_lock __________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py:216: in test_the_slug_is_read_again_under_the_lock
+    assert (report['outcome'], report['workspace_id']) == ('reused', OURS)
 E   AssertionError: assert ('created', '...X2Y4A5B6C7D8') == ('reused', 'w...X2Y4A5B6C7D8')
 E     
 E     At index 0 diff: 'created' != 'reused'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_slug_is_read_again_under_the_lock
-========================= 1 failed, 1 warning in 0.52s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_slug_is_read_again_under_the_lock
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_slug_is_read_again_under_the_lock
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+============================== 1 passed in 0.49s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.49s ===============================
+```
 
 ## Reasons
 
@@ -102,3 +95,5 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.333.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.333.00, taken for voc-eval/248 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.

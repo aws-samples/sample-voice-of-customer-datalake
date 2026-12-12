@@ -1,12 +1,12 @@
 ---
 item: 7.558.00
 test: voc-datalake/lib/stacks/api-projects-participant-links.test.ts::ProjectsLambdaRole on voc-participants: a deleted project's links only > names the table itself, never an index, and the function knows its name
-digest: 9a7b979b201c23b627f831de2097e2cc18c787c429297197516e067d0534a330
+digest: 52095b9ea22de76f8db7b287ef419364ce0ed58d0187f9e8286a17154211adc2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -57,19 +57,19 @@ AssertionError: expected false to be true // Object.is equality
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/api-projects-participant-links.test.ts > ProjectsLambdaRole on voc-participants: a deleted project's links only > names the table itself, never an index, and the function knows its name 1211ms
+✓ lib/stacks/api-projects-participant-links.test.ts > ProjectsLambdaRole on voc-participants: a deleted project's links only > names the table itself, never an index, and the function knows its name 1244ms
 Test Files  1 passed (1)
 Tests  1 passed | 2 skipped (3)
 ```
 
 ```
-✓ lib/stacks/api-projects-participant-links.test.ts > ProjectsLambdaRole on voc-participants: a deleted project's links only > names the table itself, never an index, and the function knows its name 1205ms
+✓ lib/stacks/api-projects-participant-links.test.ts > ProjectsLambdaRole on voc-participants: a deleted project's links only > names the table itself, never an index, and the function knows its name 1352ms
 Test Files  1 passed (1)
 Tests  1 passed | 2 skipped (3)
 ```
 
 ```
-✓ lib/stacks/api-projects-participant-links.test.ts > ProjectsLambdaRole on voc-participants: a deleted project's links only > names the table itself, never an index, and the function knows its name 1221ms
+✓ lib/stacks/api-projects-participant-links.test.ts > ProjectsLambdaRole on voc-participants: a deleted project's links only > names the table itself, never an index, and the function knows its name 1232ms
 Test Files  1 passed (1)
 Tests  1 passed | 2 skipped (3)
 ```
@@ -84,3 +84,4 @@ Tests  1 passed | 2 skipped (3)
   module's exported constants read from the template, not values computed by the code under test for itself.
 - **stable_3x**: three green runs, each alone. The synth is deterministic.
 - **runs_in_gate**: a `.test.ts` under lib/ in the vitest config's include, with no skip.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

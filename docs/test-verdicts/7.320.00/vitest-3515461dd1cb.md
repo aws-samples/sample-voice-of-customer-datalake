@@ -1,12 +1,12 @@
 ---
 item: 7.320.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)
-digest: ce0e4aca2bd7e09019c7bfa20726b9c1592f1e7fc750efa31ded67d54988d1c6
+digest: 628119f368c319fb7682c4b299f163b7c10a6b127e82caa77f0c16b35804c963
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -60,36 +60,35 @@ index 30fc75ba6..4ec2cba78 100644
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 9ms
- Test Files  1 failed (1)
-      Tests  1 failed | 56 skipped (57)
+   → expected '[{"Fn::ImportValue":"TestDeps:Exports…' to contain '"/ws/ws_??????????????????????????/co…'
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)
 AssertionError: expected '[{"Fn::ImportValue":"TestDeps:Exports…' to contain '"/ws/ws_??????????????????????????/co…'
+Expected: ""/ws/ws_??????????????????????????/company-context/design/logo_preview_*""
+Received: "[{"Fn::ImportValue":"TestDeps:ExportsOutputFnGetAttRawData202C7BD0Arn8CA41795"},{"Fn::Join":["",[{"Fn::ImportValue":"TestDeps:ExportsOutputFnGetAttRawData202C7BD0Arn8CA41795"},"/company-context/design/icons_*"]]},{"Fn::Join":["",[{"Fn::ImportValue":"TestDeps:ExportsOutputFnGetAttRawData202C7BD0Arn8CA41795"},"/company-context/design/logo_preview_*"]]},{"Fn::Join":["",[{"Fn::ImportValue":"TestDeps:ExportsOutputFnGetAttRawData202C7BD0Arn8CA41795"},"/ws/ws_??????????????????????????/company-context/design/*"]]}]"
 ```
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
-```
-
-```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
+✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
+✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
+```
+
+```
+✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
 ```
 
 ## Reasons
@@ -109,3 +108,5 @@ Three runs after restoring (byte-equal), one at a time.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.320.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.

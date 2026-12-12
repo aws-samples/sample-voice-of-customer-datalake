@@ -1,12 +1,12 @@
 ---
 item: 7.233.00
 test: voc-datalake/lib/stacks/plan-runtime.test.ts::voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)
-digest: 65abe8e9cda75e30a9bc89e7bb00eda5d413480bea4ab98fe731c6ebb510cdbd
+digest: 22d231c8f3f4dcc5142f0bdc95e7e05d5311f2f5316a379498d52f3086121b16
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The plan step's role reads the whole workspaces table (no key or attribute condi
 diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalake/lib/utils/workspace-resolution-grants.ts
 --- a/voc-datalake/lib/utils/workspace-resolution-grants.ts
 +++ b/voc-datalake/lib/utils/workspace-resolution-grants.ts
-@@ -138,7 +138,8 @@
+@@ -177,7 +177,8 @@
   *  `WORKSPACES_TABLE`. */
  export function grantWorkspaceSharingReads(workspacesTable: dynamodb.ITable, role: iam.IRole): Record<string, string> {
    grantWorkspaceAttributeRead(role, workspacesTable, WORKSPACE_SLUG_ATTRIBUTES);
@@ -51,35 +51,67 @@ diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalak
 ## Red
 
 ```
-   → expected [ { Action: [ …(6) ], …(1) }, …(1) ] to strictly equal [ Array(1) ]
+     × checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 skipped (13)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)
 AssertionError: expected [ { Action: [ …(6) ], …(1) }, …(1) ] to strictly equal [ Array(1) ]
 - Expected
 + Received
-    123|     expect(raw).toStrictEqual([heldTo(['pk', 'sk', 'role', 'status'])]…
+-     "Action": "dynamodb:GetItem",
+-     "Condition": {
+-       "ForAllValues:StringEquals": {
+-         "dynamodb:Attributes": [
+-           "pk",
+-           "sk",
+-           "role",
+-           "status",
+-         ],
+-       },
+-       "ForAllValues:StringLike": {
+-         "dynamodb:LeadingKeys": [
+-           "WS#*",
++     "Action": [
++       "dynamodb:BatchGetItem",
++       "dynamodb:Query",
++       "dynamodb:GetItem",
++       "dynamodb:Scan",
++       "dynamodb:ConditionCheckItem",
++       "dynamodb:DescribeTable",
++     "Resource": [
++       {
++         "Fn::ImportValue": "TestDeps:ExportsOutputFnGetAttWorkspaces72022D37Arn7DCD80D2",
+-       "Null": {
+-         "dynamodb:Attributes": "false",
++       {
++         "Fn::Join": [
++           "",
++           [
++             {
++               "Fn::ImportValue": "TestDeps:ExportsOutputFnGetAttWorkspaces72022D37Arn7DCD80D2",
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After the file was copied back and compared byte-identical:
 
 ```
 ✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 12 skipped (13)
+ Test Files  1 passed (1)
+      Tests  1 passed | 12 skipped (13)
 ```
 
 ```
 ✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 12 skipped (13)
+ Test Files  1 passed (1)
+      Tests  1 passed | 12 skipped (13)
 ```
 
 ```
-✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
-Test Files  1 passed (1)
-Tests  1 passed | 12 skipped (13)
+✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 12 skipped (13)
 ```
 
 ## Reasons
@@ -98,3 +130,4 @@ Tests  1 passed | 12 skipped (13)
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.233.00, taken for voc-eval3/1 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 56 (at 0cee5f603): 7.577.00 to 7.579.00 (3g3-c slices 1 and 2a, and the gate fix) edited a CDK file this test reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

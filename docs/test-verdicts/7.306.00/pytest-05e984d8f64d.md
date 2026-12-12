@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_every_page_of_the_top_level_and_of_the_registry_counts
-digest: 6be4ce39bee59c662dd4ce9dc79360623debc9ea40a0bd228883c48a954ca0a3
+digest: cce3ec6e7c2220fe2feb4cab305349f356dc3fd7639c7b78f6867dc5688a3816
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_quiet.py` line 426, one condition changed: `if not response.get('I
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -555,7 +555,7 @@
+@@ -577,7 +577,7 @@
              else:
                  root.noncurrent += 1
          root.markers += len(response.get('DeleteMarkers', []))
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_quiet_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migration_quiet_script.py:331: in test_every_page_of_the_top_level_and_of_the_registry_counts
+_________ test_every_page_of_the_top_level_and_of_the_registry_counts __________
+<scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py:370: in test_every_page_of_the_top_level_and_of_the_registry_counts
+    assert quiet.top_prefixes(s3, 'raw', 5)[0] == ['company-context/', 'raw/']
 E   AssertionError: assert ['company-context/'] == ['company-context/', 'raw/']
 E     
 E     Right contains one more item: 'raw/'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_every_page_of_the_top_level_and_of_the_registry_counts
-========================= 1 failed, 1 warning in 0.41s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_every_page_of_the_top_level_and_of_the_registry_counts
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
-After `migration_quiet.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_every_page_of_the_top_level_and_of_the_registry_counts
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+============================== 1 passed in 0.62s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.64s ===============================
+```
 
 ## Reasons
 
@@ -99,3 +92,5 @@ voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.306.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.306.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.306.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.306.00, taken for voc-eval/248 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.

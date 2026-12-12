@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lib/stacks/plan-runtime.test.ts::voc-plan-step (VocProcessingStack) > reads the move into default (slice D): the freeze row, the mark and the guard, each one GetItem of its own row
-digest: 65abe8e9cda75e30a9bc89e7bb00eda5d413480bea4ab98fe731c6ebb510cdbd
+digest: 22d231c8f3f4dcc5142f0bdc95e7e05d5311f2f5316a379498d52f3086121b16
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -85,3 +85,4 @@ Tests  1 passed | 12 skipped (13)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

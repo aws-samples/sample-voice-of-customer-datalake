@@ -1,12 +1,12 @@
 ---
 item: 7.394.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
-digest: 7310f3f6028ef437ddb38905172c548781a4515acad798256cf210a5e5af7a3a
+digest: 4f4adea259f6e0829e5c4ecb74bcb90e1eae06c1356bc7d428e435b3a8c43b29
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -30,61 +30,47 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-M1 lists as stepped a prefix no M2 step copies and it does not place moves (scratch/, left to its ttl).
+M1 lists as stepped a prefix no M2 step copies and it does not place moves (scratch/, left to its ttl). (Refitted at train 56, to the code as 3g3-c slice 1 left it: the same break of the same rule; sTEPPED_PREFIXES gained a 3g3-c Option A entry ('engineering workspace:ws/default/') after the import prefixes, so their line now ends with a comma instead of closing the frozenset; 'scratch/' is added on that same line.)
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -512,7 +512,7 @@
-                                      # (migration_objects.py ``MEMORY_IMPORTS_PREFIXES``, ``PROCESSED_PREFIXES``), the
-                                      # import bucket's by the name M1 reports it under (migrate_default.py
-                                      # ``object_counts``: ``import:``)
--                                     'memory-imports/', 'import:processed/'})
-+                                     'memory-imports/', 'import:processed/', 'scratch/'})
- 
- 
- def awaiting_step(name: str, kind: str) -> bool:
+@@ -534,1 +534,1 @@
+-                                     'memory-imports/', 'import:processed/',
++                                     'memory-imports/', 'import:processed/', 'scratch/',
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py:110: in test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
-E   AssertionError: assert {'avatars/', ...otypes/', ...} == frozenset({'a...types/', ...})
+_______ test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes _______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py:112: in test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
+    assert stepped == script.m1.quiet.STEPPED_PREFIXES
+E   AssertionError: assert {'avatars/', ...ojects/', ...} == frozenset({'a...jects/', ...})
 E     
 E     Extra items in the right set:
 E     'scratch/'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
-========================= 1 failed, 1 warning in 0.51s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
 
-After `migration_quiet.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+============================== 1 passed in 0.47s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.47s ===============================
+```
 
 ## Reasons
 
@@ -99,3 +85,5 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.394.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.394.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.394.00, taken for voc-eval/248 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.

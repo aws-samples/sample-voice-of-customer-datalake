@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts::the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys
-digest: 29b8e6d83d676348100edb50307c3d689cde249c1a8e42dc91da0cf1060cb99f
+digest: 7ecc4ab904ddf6a68a0dc4f801d39a7547108f478c575e121a6317789bc34195
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -49,12 +49,9 @@ diff --git a/voc-datalake/lib/stacks/api-data-lambdas.ts b/voc-datalake/lib/stac
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 7ms
- Test Files  1 failed (1)
-      Tests  1 failed | 2 skipped (3)
+   → expected { Sid: 'ScrapersLastImports', …(3) } to match object { …(2) }
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys
 AssertionError: expected { Sid: 'ScrapersLastImports', …(3) } to match object { …(2) }
 - Expected
@@ -63,24 +60,24 @@ AssertionError: expected { Sid: 'ScrapersLastImports', …(3) } to match object 
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
-```
-
-```
- ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 3ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
 ```
 
 ```
- ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 3ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
+```
+
+```
+✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
 ```
 
 ## Reasons
@@ -97,3 +94,5 @@ Three runs after restoring (byte-equal), one at a time.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.253.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.

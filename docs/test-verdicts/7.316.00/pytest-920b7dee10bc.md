@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-digest: 5bd08622de4b0215e9c2c3c6adfc1f21ebd00c983a2c81b3734b72a6325b14f6
+digest: f343915022e99592efccd2bf3dda62defc4e72deae34e3e562f4357afdb2c1fa
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -49,62 +49,33 @@ diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ____________ test_precondition_7_reads_the_lock_from_voc_aggregates ____________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1045: in test_precondition_7_reads_the_lock_from_voc_aggregates
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1068: in test_precondition_7_reads_the_lock_from_voc_aggregates
     assert _wired_readers(script, deployment).lock_holder() == 'erasure-r1'
 E   AssertionError: assert None == 'erasure-r1'
-E    +  where None = <function readers_for.<locals>.<lambda> at 0xfb27afdbbb60>()
-E    +    where <function readers_for.<locals>.<lambda> at 0xfb27afdbbb60> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xfb27afde3530>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xfb27afdbb7f0>, lock_holder=<function readers_for.<locals>.<lambda> at 0xfb27afdbbb60>).lock_holder
-E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xfb27afde3530>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xfb27afdbb7f0>, lock_holder=<function readers_for.<locals>.<lambda> at 0xfb27afdbbb60>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shared.test.test_migrate_default_script._Session object at 0xfb27b18a9a90>)
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-============================== 1 failed in 0.68s ===============================
+E    +  where None = <function readers_for.<locals>.<lambda> at 0xe5f13d5ca770>()
+E    +    where <function readers_for.<locals>.<lambda> at 0xe5f13d5ca770> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xe5f13d475430>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xe5f13d5ca820>, lock_holder=<function readers_for.<locals>.<lambda> at 0xe5f13d5ca770>).lock_holder
+E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xe5f13d475430>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xe5f13d5ca820>, lock_holder=<function readers_for.<locals>.<lambda> at 0xe5f13d5ca770>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shared.test.test_migrate_default_script._Session object at 0xe5f13f06a120>)
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.60s ===============================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
+============================== 1 passed in 0.94s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
@@ -132,7 +103,8 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.316.00, taken for voc-eval (voc-eval's part 1b, its 16:4x ask): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 25b4f4f7 at 698db5706 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged), taken for voc-eval2: the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.316.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.

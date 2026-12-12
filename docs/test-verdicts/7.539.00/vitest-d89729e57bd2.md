@@ -1,12 +1,12 @@
 ---
 item: 7.539.00
 test: voc-datalake/lib/stacks/processing-stack-retention-saved-links.test.ts::the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy
-digest: 0b2be20525ad0f33198e4c4a3c80eb5cf15b6dff2c9aafd16a3339d83b1e2fd8
+digest: feff683695528b10792d8c19ae5554c980072319a032a87a76f7caed390d9bf6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -64,19 +64,19 @@ AssertionError: expected [ [ 'dynamodb:GetItem', …(1) ], …(1) ] to strictly 
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 10ms
+✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 5ms
 Test Files  1 passed (1)
 Tests  1 passed (1)
 ```
 
 ```
-✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 7ms
+✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 5ms
 Test Files  1 passed (1)
 Tests  1 passed (1)
 ```
 
 ```
-✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 9ms
+✓ lib/stacks/processing-stack-retention-saved-links.test.ts > the retention worker and default's saved review links > reads and de-identifies a workspace partition's keys and link only, in its migration policy 5ms
 Test Files  1 passed (1)
 Tests  1 passed (1)
 ```
@@ -92,3 +92,4 @@ Tests  1 passed (1)
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (train 47's (A): M3-2's conftest moved its digest, and the carry that took it was reverted): the Break above, applied again, and its Red and Green are that run's, in a scratch tree equal to 688a5a0a4.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.539.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

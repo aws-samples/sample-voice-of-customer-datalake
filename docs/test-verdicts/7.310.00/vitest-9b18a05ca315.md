@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lib/stacks/retention-defaults-seed.test.ts::a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it
-digest: 112ac21f29320e442b24bc132c6e89a844c35276364cf9f9ad556f52eff09d29
+digest: 1408a41d1b90bc33469bf7af4d8bdbdd684eef6b0249a406df9f6b40aaa6301c
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -49,38 +49,36 @@ diff --git a/voc-datalake/lib/stacks/core-stack.ts b/voc-datalake/lib/stacks/cor
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it 7ms
- Test Files  1 failed (1)
-      Tests  1 failed | 8 skipped (9)
+   → expected { RetentionDefaultsSeed: { …(4) } } to strictly equal {}
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it
 AssertionError: expected { RetentionDefaultsSeed: { …(4) } } to strictly equal {}
 - Expected
 + Received
+     81|     expect(unswitched.findResources(SEED_TYPE)).toStrictEqual({});
 ```
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it 7ms
- Test Files  1 passed (1)
-      Tests  1 passed | 8 skipped (9)
-```
-
-```
- ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 8 skipped (9)
+✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 8 skipped (9)
 ```
 
 ```
- ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it 9ms
- Test Files  1 passed (1)
-      Tests  1 passed | 8 skipped (9)
+✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it 3ms
+Test Files  1 passed (1)
+Tests  1 passed | 8 skipped (9)
+```
+
+```
+✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > follows VocCoreStack's workspacesNative prop, not the context: no resource, function or role without it 3ms
+Test Files  1 passed (1)
+Tests  1 passed | 8 skipped (9)
 ```
 
 ## Reasons
@@ -97,3 +95,5 @@ Three runs after restoring (byte-equal), one at a time.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.310.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.416.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
-digest: 5bd08622de4b0215e9c2c3c6adfc1f21ebd00c983a2c81b3734b72a6325b14f6
+digest: f343915022e99592efccd2bf3dda62defc4e72deae34e3e562f4357afdb2c1fa
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -30,61 +30,47 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-M1 reads the bucket's lifecycle even with no cache to judge.
+M1 reads the bucket's lifecycle even with no cache to judge. (Refitted at train 56, to the code as 3g3-c slice 1 left it: the same break of the same rule; the line itself did not change; only the object_counts docstring above it was reworded (and the line moved from 1116 to 1117), which is why the old hunk context no longer matched.)
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -1113,7 +1113,7 @@
-     """The raw data bucket's prefixes and the import bucket's, by name (the import bucket's prefixed ``import:``), and
-     each deployed blocker bucket's objects together, by the bucket's name."""
-     raw = quiet.bucket_counts(s3, buckets['raw'], quiet.RAW_PREFIXES, quiet.UNPLACED, max_pages)
+@@ -1117,1 +1117,1 @@
 -    if quiet.ENGINEERING_CACHE_PREFIX in raw and quiet.cache_expires(s3, buckets['raw']):
 +    if quiet.cache_expires(s3, buckets['raw']) and quiet.ENGINEERING_CACHE_PREFIX in raw:
-         raw = quiet.cache_left_to_expiry(raw)  # else the cache stays the engineering agents' blocker
-     imported = quiet.bucket_counts(s3, buckets['import'], quiet.IMPORT_PREFIXES, quiet.KEPT, max_pages)
-     blocked = {f'{name}:': quiet.blocker_bucket_count(s3, buckets[name], max_pages)
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:346: in test_no_cache_reads_no_lifecycle
+_______________________ test_no_cache_reads_no_lifecycle _______________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:346: in test_no_cache_reads_no_lifecycle
+    s3.get_bucket_lifecycle_configuration.assert_not_called()
 E   AssertionError: Expected 'get_bucket_lifecycle_configuration' to not have been called. Called 1 times.
 E   Calls: [call(Bucket='raw'),
 E    call().get('Rules'),
 E    call().get().__bool__(),
 E    call().get().__iter__()].
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
-========================= 1 failed, 1 warning in 0.64s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-After `migrate_default.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_cache_reads_no_lifecycle
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+============================== 1 passed in 0.47s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.46s ===============================
+```
 
 ## Reasons
 
@@ -101,10 +87,11 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.416.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.416.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.416.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 1ea02c5e at e1b8b3850 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.416.00: a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.416.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.416.00, taken for voc-eval/248 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.

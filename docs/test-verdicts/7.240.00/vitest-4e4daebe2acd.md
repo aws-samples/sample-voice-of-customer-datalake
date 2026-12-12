@@ -1,12 +1,12 @@
 ---
 item: 7.240.00
 test: voc-datalake/lib/stacks/api-stack-engagement.test.ts::voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
-digest: ff056e9bb2f46a8e38ddf3050f193d5285f3fd95b5311d2b1f454e25aa814ef6
+digest: de569957eba2523da7c775c6fb111a74c1886c5336f2b6131014c3c462b1e9ef
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ Each run below is this command with `--reporter=verbose` appended (it prints eac
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/api-participants-lambda.ts b/voc-datalake/lib/stacks/api-participants-lambda.ts
-index 682140c5c..e5e3a2f97 100644
 --- a/voc-datalake/lib/stacks/api-participants-lambda.ts
 +++ b/voc-datalake/lib/stacks/api-participants-lambda.ts
-@@ -64,7 +64,7 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function
+@@ -64,7 +64,7 @@
    // the deployment's writes here are refused, and default's (the boards' and the enrichment's in a workspace since
    // 7.455.00 and 7.493.00); one-click unsubscribe never is (an opt-out, lambda/shared/deployment_freeze_routes.py
    // REMOVES_ACCESS).
@@ -50,36 +49,43 @@ index 682140c5c..e5e3a2f97 100644
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 6ms
+     × only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 23 skipped (24)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
 AssertionError: expected [ 'dynamodb:BatchGetItem', …(7) ] to strictly equal [ 'dynamodb:GetItem' ]
 - Expected
 + Received
++   "dynamodb:BatchGetItem",
++   "dynamodb:ConditionCheckItem",
++   "dynamodb:DescribeTable",
++   "dynamodb:GetRecords",
++   "dynamodb:GetShardIterator",
++   "dynamodb:Query",
++   "dynamodb:Scan",
+ ❯ lib/stacks/api-stack-engagement.test.ts:121:64
 ```
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
+✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 23 skipped (24)
 ```
 
 ```
- ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 5ms
+✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 23 skipped (24)
 ```
 
 ```
- ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 6ms
+✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 23 skipped (24)
 ```
@@ -97,3 +103,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator, whose session was unreachable: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test unchanged, its Break refitted (the same changed lines; their context moved); taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4): not carried by m3-2-freeze, and its Break's context had moved; the test unchanged, its Break refitted by hand to the same changed line. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 56 (at 0cee5f603): 7.577.00 to 7.579.00 (3g3-c slices 1 and 2a, and the gate fix) edited a CDK file this test reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

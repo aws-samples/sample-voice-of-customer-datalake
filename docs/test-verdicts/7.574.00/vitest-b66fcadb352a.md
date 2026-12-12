@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts::the metric of a failed read (the ops alarm on an unreadable freeze) > counts a failed read under the plan step's own service when it is given (voc-plan-step)
-digest: 6e180f0a6d596311c61ff184111d5e62ff68b0b672dfc0ccdd799a20736db864
+digest: 55936ed13a88c5a1ff82fd571baf80c469e437a3f722c1cda8664d2a6acbe6bc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -58,19 +58,19 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
 ✓ src/assistant/runtime/deployment-freeze.test.ts > the metric of a failed read (the ops alarm on an unreadable freeze) > counts a failed read under the plan step's own service when it is given (voc-plan-step) 2ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ```
 ✓ src/assistant/runtime/deployment-freeze.test.ts > the metric of a failed read (the ops alarm on an unreadable freeze) > counts a failed read under the plan step's own service when it is given (voc-plan-step) 2ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ```
-✓ src/assistant/runtime/deployment-freeze.test.ts > the metric of a failed read (the ops alarm on an unreadable freeze) > counts a failed read under the plan step's own service when it is given (voc-plan-step) 2ms
+✓ src/assistant/runtime/deployment-freeze.test.ts > the metric of a failed read (the ops alarm on an unreadable freeze) > counts a failed read under the plan step's own service when it is given (voc-plan-step) 3ms
 Test Files  1 passed (1)
-Tests  1 passed | 46 skipped (47)
+Tests  1 passed | 48 skipped (49)
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ Tests  1 passed | 46 skipped (47)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603: its file moved in 7.576.00, and the gate's own fix (7.579.00) now reads its passing line outside the describe's words ("a failed read" had read as a failure). The Break above, applied again, and its Red and Green are that run's; the Item, Command and Reasons still hold.

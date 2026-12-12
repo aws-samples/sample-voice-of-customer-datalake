@@ -1,12 +1,12 @@
 ---
 item: 7.397.00
 test: voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts::ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00)
-digest: 37ad98c53969a51312427ed215d8fdc86738f2b6c39e54a8063924b8e24c4571
+digest: 0b346ef1ca2dc9fe7efa6ae5b6d3ab5b31798106e7dd92aa34740452faaf36ef
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -50,36 +50,35 @@ index c93a540fb..0b6e30950 100644
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 6ms
- Test Files  1 failed (1)
-      Tests  1 failed | 107 skipped (108)
+   → expected '{"Type":"AWS::IAM::Role","Properties"…' to contain '{"Ref":"PinFormLookupPolicy09F47AE3"}'
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00)
 AssertionError: expected '{"Type":"AWS::IAM::Role","Properties"…' to contain '{"Ref":"PinFormLookupPolicy09F47AE3"}'
+Expected: "{"Ref":"PinFormLookupPolicy09F47AE3"}"
+Received: "{"Type":"AWS::IAM::Role","Properties":{"AssumeRolePolicyDocument":{"Statement":[{"Action":"sts:AssumeRole","Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"}}],"Version":"2012-10-17"},"ManagedPolicyArns":[{"Fn::ImportValue":"TestDeps:ExportsOutputRefCompanyLogoReadPolicy8D21378AC5F75BA2"},{"Fn::ImportValue":"TestDeps:ExportsOutputRefRealtimeJobsPublishPolicy296107A5DE4E16F6"}]}}"
 ```
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 107 skipped (108)
-```
-
-```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 107 skipped (108)
+✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 107 skipped (108)
 ```
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 107 skipped (108)
+✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 107 skipped (108)
+```
+
+```
+✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 107 skipped (108)
 ```
 
 ## Reasons
@@ -88,3 +87,5 @@ A workspace build claims its pin form's lookup row from the document generator (
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.397.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.

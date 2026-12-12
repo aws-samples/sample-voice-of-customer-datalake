@@ -1,12 +1,12 @@
 ---
 item: 7.203.00
 test: voc-datalake/lib/stacks/api-generator-source-read.test.ts::the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement
-digest: 9dddff760e9265c83385c6cfd6e319c992d08e23d490caa65e6d33a1440f8380
+digest: 337da66c6913b60695b5f5a679ec9592993a1dc668445033e974cc7509b3b0b2
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0cee5f603
+tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The workspace's text read dropped from the generator's statement (the deployment
 diff --git a/voc-datalake/lib/stacks/api-job-lambdas.ts b/voc-datalake/lib/stacks/api-job-lambdas.ts
 --- a/voc-datalake/lib/stacks/api-job-lambdas.ts
 +++ b/voc-datalake/lib/stacks/api-job-lambdas.ts
-@@ -226,7 +226,7 @@
+@@ -230,7 +230,7 @@
    // (WORKSPACE_PRODUCT_SOURCE_TEXT_READ: the extract runs in its job's workspace; no image there yet).
    documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
      actions: ['s3:GetObject'],
@@ -49,36 +49,37 @@ diff --git a/voc-datalake/lib/stacks/api-job-lambdas.ts b/voc-datalake/lib/stack
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 10ms
+     × names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 2 skipped (3)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement
 AssertionError: expected [ …(2) ] to strictly equal [ …(3) ]
 - Expected
 + Received
+-   "ws/ws_??????????????????????????/projects/*/product_docs/extracted/*",
+ ❯ lib/stacks/api-generator-source-read.test.ts:36:46
 ```
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 6ms
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
 
 ```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 6ms
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
 
 ```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 6ms
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
@@ -97,3 +98,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 56 (at 0cee5f603): 7.577.00 to 7.579.00 (3g3-c slices 1 and 2a, and the gate fix) edited a CDK file this test reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
