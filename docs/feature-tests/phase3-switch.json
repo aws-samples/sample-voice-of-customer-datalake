@@ -226263,6 +226263,29 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.579.00",
+      "aliases": [
+        "7.579.0"
+      ],
+      "title": "Tooling only: the roadmap gate judges a vitest verdict's passing line outside the test's whole path, its describe blocks as well as its title (voc-eval2's 12:58, 7.574.00's deployment-freeze.test.ts).",
+      "source": {
+        "changelog": "7.579.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A change to the feature gate's own program (scripts/feature_gate/verdict.py _passing_line: a vitest verdict's passing line judged outside the test's whole describe > title path), outside the pytest rootdir (voc-datalake/), so its tests cannot be registered as product tests; no product behaviour changes. Its tests, scripts/feature_gate/test/test_verdict.py's a_vitest_describe_that_holds_a_failure_word (passing: red before the fix; failing: still refused), beside the file's title tests, all green.",
+        "proposed_by": "voc-mp-e/gate",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -122,6 +122,36 @@ def test_a_vitest_title_that_holds_a_failure_word_passes_on_its_passing_line(tit
     assert vitest_titled(title, PASSING_RUN.format(title=title)) == []
 
 
+#: A describe block whose title holds a failure word (7.574.00's deployment-freeze.test.ts, voc-eval2's 12:58).
+FAILED_DESCRIBE = 'the metric of a failed read (the ops alarm on an unreadable freeze)'
+DESCRIBED_RUN = (' \N{CHECK MARK} src/freeze.test.ts > ' + FAILED_DESCRIBE + ' > counts it once 3ms\n'
+                 ' Tests  1 passed | 46 skipped (47)')
+
+
+def test_a_vitest_describe_that_holds_a_failure_word_passes_on_its_passing_line():
+    """The whole ``describe > name`` path is the test's own, not a failure: judged outside it, as the title is."""
+    good = '\n'.join(f'```\n{DESCRIBED_RUN}\n```' for _ in range(3))
+    red = f'```\n \N{BALLOT X} src/freeze.test.ts > {FAILED_DESCRIBE} > counts it once\n Tests  1 failed\n```'
+    parsed = verdict.parse(text(test=planted.VITEST_ID, sections={'Green': good, 'Red': red}))
+    assert verdict.evidence_problems(parsed, COMMAND, 'counts it once', 'vitest') == []
+
+
+def test_a_vitest_describe_that_repeats_a_title_holding_a_failure_word_passes():
+    """A describe whose words are the title's own: the path is blanked to the title's last occurrence."""
+    run = (f' \N{CHECK MARK} src/freeze.test.ts > {FAILED_TITLE} > {FAILED_TITLE} 3ms\n'
+           ' Tests  1 passed | 37 skipped (38)')
+    assert vitest_titled(FAILED_TITLE, run) == []
+
+
+def test_a_vitest_describe_that_holds_a_failure_word_still_fails_on_a_failing_line():
+    failing = DESCRIBED_RUN.replace('\N{CHECK MARK}', '\N{BALLOT X}')
+    good = '\n'.join(f'```\n{run}\n```' for run in (failing, DESCRIBED_RUN, DESCRIBED_RUN))
+    red = f'```\n \N{BALLOT X} src/freeze.test.ts > {FAILED_DESCRIBE} > counts it once\n Tests  1 failed\n```'
+    parsed = verdict.parse(text(test=planted.VITEST_ID, sections={'Green': good, 'Red': red}))
+    assert verdict.evidence_problems(parsed, COMMAND, 'counts it once', 'vitest') == [
+        "Green: run 1 does not show exactly 1 passed, 0 failed and 'counts it once' on a passing line"]
+
+
 @pytest.mark.parametrize('title', [FAILED_TITLE, ERROR_TITLE, FAIL_TITLE], ids=['failed', 'error', 'fail'])
 @pytest.mark.parametrize('line', [
     ' \N{BALLOT X} src/freeze.test.ts > createDeploymentFreeze > {title} 3ms',

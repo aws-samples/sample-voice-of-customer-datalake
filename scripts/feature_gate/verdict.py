@@ -289,10 +289,17 @@ def _red_problems(body: str, name: str) -> list[str]:
 
 def _passing_line(run: str, name: str) -> bool:
     """A line of ``run`` naming the test, with a pass mark and no failure mark or word, both judged outside the test's
-    own title (a title may hold "failed", as "answers 503 on a failed read", or "passed")."""
+    own path: its describe blocks and its title, from the file's first ``' > '`` to the title's end (vitest prints
+    ``✓ <file> > <describe> > … > <title> 3ms``; a title or a describe may hold "failed", as "the metric of a failed
+    read", or "passed")."""
     for line in run.split('\n'):
-        rest = line.replace(name, ' ')
-        if name in line and PASS_MARK_RE.search(rest) and not FAILURE_RE.search(rest):
+        at = line.rfind(name)   # the title is the path's last segment, a describe may repeat its words
+        if at < 0:
+            continue
+        start = line.find(' > ')
+        start = at if start < 0 or start > at else start
+        rest = f'{line[:start]} {line[at + len(name):]}'
+        if PASS_MARK_RE.search(rest) and not FAILURE_RE.search(rest):
             return True
     return False
 

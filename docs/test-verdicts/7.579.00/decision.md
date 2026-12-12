@@ -1,0 +1,12 @@
+---
+item: 7.579.00
+change: kind feature -> no-behaviour
+proposed_by: voc-mp-e/gate
+reviewer: 
+sha: 
+tree: 
+---
+
+## Reasons
+
+Tooling only: the roadmap gate's own program (scripts/feature_gate/verdict.py _passing_line), outside the product; no page, route, job or data a person uses changes. Its tests are the gate's own, outside the pytest rootdir, named in the item's all-layer no-behaviour exemption, as 7.553.00 to 7.555.00 and 7.596.00 are.

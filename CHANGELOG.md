@@ -18,6 +18,28 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.579.00] - 2026-12-12
+
+Tooling only: the roadmap gate judges a vitest verdict's passing line outside the test's whole path, its describe
+blocks as well as its title (voc-eval2's 12:58, 7.574.00's `deployment-freeze.test.ts`). No product behaviour changes.
+
+### Fixed
+
+- **A vitest green whose describe title holds a failure word was refused** (`scripts/feature_gate/verdict.py`
+  `_passing_line`). The line is judged for a pass mark and no failure mark or word outside the test's own name, and
+  only its title was blanked, so a describe such as "the metric of a failed read (…)" left "failed" on the line and
+  the record "1 passed | 46 skipped" was refused. Now the whole path is blanked, from the file's first `' > '` to the
+  title's last occurrence (vitest prints `✓ <file> > <describe> > … > <title> 3ms`); a failure mark before the path
+  or a word after the title still refuses.
+
+### Tests
+
+- `scripts/feature_gate/test/test_verdict.py`: a describe holding a failure word passes on its passing line (red
+  before the fix), and still fails on a failing line; a describe repeating a title that holds one passes (the path is
+  blanked to the title's last occurrence). Each half of the fix is red when cut. The gate's tests, ruff and pyright on
+  the changed files pass. Its tests are the gate's own (scripts/feature_gate/test/, outside the pytest rootdir), named
+  in its all-layer no-behaviour exemption, as 7.553.00 to 7.555.00's and 7.596.00's are.
+
 ## [7.578.00] - 2026-12-12
 
 3g3-c Option A's rest, slice 2a: the engineering agents' writes are refused under M3's freeze, and M1 counts a live
