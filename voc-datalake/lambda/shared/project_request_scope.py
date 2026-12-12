@@ -179,7 +179,9 @@ def shared_refused(context: WorkspaceContext, state: deployment_freeze.FreezeSta
     malformed mark, or one that took the slug before 7.110.00): with the projects' switch on, refused (its projects
     are its own); with it off, refused only once moved (a mark row and no freeze), so a squatter is refused either
     way, and before the move default goes on as before. A move that cannot be told (``state`` None, or ``moved``
-    None) reads as not moved: with the switch on refused, with it off default goes on, as before the move."""
+    None) reads as not moved here: with the switch on refused; with it off the rule lets a workspace slugged
+    ``default`` through (its banner says nothing), and the write itself is the retryable 503
+    (``refuse_deployment_write_in_workspace``, 7.576.00: it may be the squatter after the move)."""
     if SHARED_STORES_SPLIT:
         return False
     if context.slug != DEFAULT_WORKSPACE_SLUG:
@@ -219,8 +221,9 @@ def refuse_deployment_write_in_workspace(event: Mapping[str, Any]) -> None:
     workspace, so it is refused, the switch on or off. Once moved, the refusal's sentence points to default
     (``SHARED_UNTIL_SWITCHED_MOVED``, ``SHARED_IN_EVERY_WORKSPACE_MOVED``; slice B, 7.567.00), the code the same, unless
     that is a dead end (a workspace slugged ``default``, or a malformed mark: ``SHARED_MOVED_ASK_ADMINISTRATOR``); a
-    move that cannot be told keeps the sentence before the move. The freeze's cached answer is read once, for every
-    workspace a request names."""
+    move that cannot be told keeps the sentence before the move, and where the rule would let the write through it
+    answers the retryable 503 (``deployment_freeze.refuse_while_the_move_is_unknown``, 7.576.00). The freeze's cached
+    answer is read once, for every workspace a request names."""
     if SHARED_STORES_SPLIT:
         return
     context = request_workspace(dict(event), WORKSPACE_FAULT, elevate=False)
@@ -231,6 +234,9 @@ def refuse_deployment_write_in_workspace(event: Mapping[str, Any]) -> None:
     # default's own; a mark that cannot be read refusing as before. One read of the freeze's answer for both.)
     state = deployment_freeze.move_state()
     if not shared_refused(context, state):
+        # the rule let it through: a workspace slugged ``default``, which may be the squatter after the move or
+        # default under a malformed mark when the move cannot be told: the retryable 503 then (fail closed)
+        deployment_freeze.refuse_while_the_move_is_unknown(state)
         return
     raise ValidationError(_refusal_sentence(context, state),
                           code=SHARED_IN_EVERY_WORKSPACE_CODE if RESOLVE else SHARED_UNTIL_SWITCHED_CODE)

@@ -85,7 +85,8 @@ export interface DeploymentFreeze {
   refusalOf(workspace: string | undefined): Promise<RunRefusal>;
   /** What this container knows of the move, for a reader that only says less (`move_state`): undefined when the
    *  freeze, or while it stands the mark or the guard, cannot be read, with no log and no count (the caller fails
-   *  closed); a malformed mark is logged and counted each time it is answered. Never rejects. */
+   *  closed). A malformed mark is logged and counted once per container, when the answer first records it, whoever
+   *  asked (a run or this), never on each answer. Never rejects. */
   moveState(): Promise<MoveState | undefined>;
 }
 
@@ -199,20 +200,29 @@ function failureLine(error: unknown): string {
   return `The migration's freeze could not be read (${errorName(error)}): the run is refused`;
 }
 
+/** A malformed mark's log line, said once per container (LOCKSTEP with lambda/shared/deployment_freeze.py
+ *  `_MARK_MALFORMED`, held by api/test/test_plan_step_shared_rule.py). */
+const MARK_MALFORMED_LINE = "The cut-over's mark names no workspace (malformed): default is not told, its shared "
+  + "stores' writes are refused";
+
 /** The reader's log line of a failed read, and its metric line (both to the function's log). */
 export const warnLine = (line: string): void => { console.warn(line); };
 export const emitLine = (line: string): void => { console.log(line); };
+/** Where a malformed mark's line goes when `warn` or `emit` threw (the Python copy's standard-library fallback). */
+export const fallbackLine = (line: string): void => { console.error(line); };
 
 export function createDeploymentFreeze(
   client: FreezeDocClient, tableName: string, nowMs: () => number = () => Date.now(),
   warn: (line: string) => void = warnLine, emit: (line: string) => void = emitLine,
-  service: string = FREEZE_METRIC_SERVICE,
+  service: string = FREEZE_METRIC_SERVICE, fallback: (line: string) => void = fallbackLine,
 ): DeploymentFreeze {
   // The one answer this container keeps (a failed read is never kept), and the move once seen (sticky: the mark is
   // not read again for the container's life, the freeze row still is).
   const kept = new Map<'freeze', FreezeState & { at: number }>();
   // `failure`: a failed mark read with no freeze, its error's name, for the refusal's log line.
   const move: { to?: { marked: string | undefined }; failure: string } = { failure: 'unknown' };
+  // Whether a malformed mark was logged and counted (once per container, when the answer first records it).
+  const malformed = { counted: false };
 
   function failed(line: string, asked: number): undefined {
     warn(line);
@@ -244,13 +254,28 @@ export function createDeploymentFreeze(
       return quiet ? undefined : failed(
         "The migration's freeze cannot be read (WORKSPACES_TABLE is not configured): the run is refused", asked);
     }
+    const read = await readState().then((found) => found, (error: unknown) => ({ unread: error }));
+    if ('unread' in read) return quiet ? undefined : failed(failureLine(read.unread), asked);
+    // a known answer is kept 30 s (the sticky move too); an unknown move is not, so the next run reads again
+    if (read.frozen || read.moved !== undefined) kept.set('freeze', { ...read, at: asked });
+    countMalformed(read, asked);
+    return read;
+  }
+
+  /** A malformed mark (moved to no workspace), kept first by `state`, then logged and counted once per container
+   *  (LOCKSTEP with FreezeCache.state); a log that throws never changes the answer, and the next fresh read tries
+   *  again. */
+  function countMalformed(read: FreezeState, asked: number): void {
+    if (read.frozen || read.moved !== true || read.marked !== undefined || malformed.counted) return;
     try {
-      const read = await readState();
-      // a known answer is kept 30 s (the sticky move too); an unknown move is not, so the next run reads again
-      if (read.frozen || read.moved !== undefined) kept.set('freeze', { ...read, at: asked });
-      return read;
+      failed(MARK_MALFORMED_LINE, asked);
+      malformed.counted = true;
     } catch (error) {
-      return quiet ? undefined : failed(failureLine(error), asked);
+      try {
+        fallback(`${MARK_MALFORMED_LINE} (its log or count failed: ${errorName(error)})`);
+      } catch {
+        // the fallback failing too: the answer stands (never rejects), and the next fresh read tries again
+      }
     }
   }
 
@@ -275,10 +300,6 @@ export function createDeploymentFreeze(
     async moveState() {
       const asked = nowMs();
       const read = await state(asked, true);
-      if (read?.moved === true && read.marked === undefined) {
-        failed("The cut-over's mark names no workspace (malformed): default is not told, its shared stores' writes "
-          + 'are refused', asked);
-      }
       return read && { moved: read.frozen ? false : read.moved, marked: read.marked };
     },
   };

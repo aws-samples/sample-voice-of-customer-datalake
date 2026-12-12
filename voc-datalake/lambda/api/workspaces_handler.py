@@ -355,7 +355,8 @@ def deployment_shared(context: WorkspaceContext) -> bool:
     the deployment has moved into default (project_request_scope's ``is_moved_default``: a mark row and no freeze, and
     the workspace the mark names; the route split, slice B, 7.567.00). It is project_request_scope's
     ``shared_refused``, the one rule ``refuse_deployment_write_in_workspace`` refuses by, so the banner says what the
-    writes do: a move that cannot be told reads as not moved, as that refusal reads it. The move is read only for a
+    writes do: a move that cannot be told reads as not moved, as that rule reads it (no note; where the rule lets the
+    write through, the write itself is then the retryable 503, 7.576.00). The move is read only for a
     workspace slugged ``default`` (the rule does not consult it for any other). The web app's banner
     (frontend/src/workspace/DeploymentDataNotice.tsx) and a new automation's refusal read it. A workspace that took the
     slug ``default`` before it was reserved (7.110.00, shared/workspace_ids.py) reads as default before the move with

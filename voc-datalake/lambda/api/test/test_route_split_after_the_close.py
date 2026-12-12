@@ -231,16 +231,15 @@ def test_a_malformed_mark_counts_as_moved(closed):
     assert closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'}) == (409, REQUIRED)
 
 
-def test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_503_and_writes_nothing(closed):
-    """The malformed mark's log (the cache's, after its record) raising every time, the metrics broken for good: the
-    write fails closed with the retryable 503, never a raw 500, each time (nothing cached, so the freeze row is read
-    again; the mark is read once, its record kept), and nothing is written anywhere."""
+def test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing(closed):
+    """The malformed mark's log (the cache's, after its answer is kept) raising every time, the metrics broken for
+    good: the log never changes the answer, so a moved write is the move's 409 each time, never a raw 500 nor an
+    unknown answer, the mark read once, and nothing is written anywhere."""
     closed.workspaces.put_item(Item={**MARK_KEY, MIGRATED_TO: 'not-a-workspace'})
     before = table_snapshot()
     with patch.object(deployment_freeze, '_logged', side_effect=RuntimeError('the metrics are broken')):
         for _ in range(2):
-            status, answer = closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'})
-            assert (status, answer['code']) == (503, 'deployment_moving')
+            assert closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'}) == (409, REQUIRED)
     assert table_snapshot() == before
     assert closed.marks.count == 1
 
@@ -255,7 +254,15 @@ def test_a_mark_that_cannot_be_read_refuses_a_moved_write_503_and_a_shared_one_g
 
 @pytest.mark.usefixtures('closed')
 def test_refuse_while_frozen_stays_the_freezes_after_the_move():
-    assert deployment_freeze.refuse_while_frozen() is None
+    """After the close (the moved deployment, no freeze) the freeze's own check refuses nothing in the deployment's
+    scope: the move's refusal is ``refuse_after_the_move``'s. ``refuse_while_frozen`` answers by raising, so a break
+    of that rule (the freeze's 503 or either 409 of the move) is caught and failed here, at the test's own line,
+    before the other two checks."""
+    try:
+        deployment_freeze.refuse_while_frozen()
+    except (deployment_freeze.DeploymentMoving, deployment_freeze.WorkspaceRequired,
+            deployment_freeze.MovedIntoDefault) as refused:
+        pytest.fail(f"refuse_while_frozen refused the deployment's scope after the move: {refused.code}")
     assert deployment_freeze.refusal(None) is None
     assert deployment_freeze.deployment_moved() is True
 

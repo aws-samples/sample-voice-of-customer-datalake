@@ -106,6 +106,7 @@ __all__ = [
     'refuse_after_the_move',
     'refuse_row_routed',
     'refuse_while_frozen',
+    'refuse_while_the_move_is_unknown',
 ]
 
 #: How long a warm container keeps what it read of the freeze row (the design's 30 seconds; M3 waits the longest
@@ -269,10 +270,10 @@ class FreezeCache:
     with it (``FreezeState.marked``): with no freeze the mark is not read again, the freeze row still is, and a
     freeze written later reads the mark with it while it stands (the module docstring: the moved answer is sticky).
     A malformed mark seen with no freeze is kept the same way (moved, naming no workspace), logged and counted
-    (``DeploymentFreezeUnreadable``, error type ``MalformedMark``) once, right after it is first recorded: a
-    corrected mark is seen only by a recycled container. A log that raises keeps the record and caches nothing, so
-    the 30 seconds are skipped until a log succeeds (one more freeze-row read per call, never the mark's), each call
-    trying the count again; the call it raised in fails closed (``_state``'s 503, ``move_state``'s None)."""
+    (``DeploymentFreezeUnreadable``, error type ``MalformedMark``) once, right after it is first recorded and kept: a
+    corrected mark is seen only by a recycled container. A log that raises never changes the answer and never
+    raises (``_logged_closed``: the standard library logs its failure), so every reader gets the moved answer, never
+    an unknown one; the count is tried again at the next fresh read (each 30 seconds) until it succeeds."""
 
     def __init__(self, read: Callable[[], bool], *, read_mark: Callable[[], str | None],
                  read_guard: Callable[[], str | None], ttl_seconds: float = CACHE_SECONDS,
@@ -304,13 +305,12 @@ class FreezeCache:
                 return FreezeState(frozen=False, moved=None, failure=failure)
             self._moved_for_good, self._moved_to = moved, marked
             value = FreezeState(frozen=False, marked=marked, moved=True) if moved else _NOT_FROZEN
-        if value.moved and value.marked is None and not self._malformed_counted:
-            # A malformed mark, recorded first (kept as moved, failing closed), then logged and counted once. A log
-            # that raises leaves the record and nothing cached, so the next call counts it again; this one raises to
-            # its caller, which fails closed (a write's 503, a reader's None).
-            _logged(_MARK_MALFORMED, metric='DeploymentFreezeUnreadable', error_type='MalformedMark')
-            self._malformed_counted = True
         self._value, self._read_at = value, now
+        if value.moved and value.marked is None and not self._malformed_counted:
+            # A malformed mark: the answer kept first, then logged and counted once; a log that fails is logged
+            # itself and never changes the answer (no raise), and the next fresh read tries the count again.
+            self._malformed_counted = _logged_closed(_MARK_MALFORMED, metric='DeploymentFreezeUnreadable',
+                                                     error_type='MalformedMark')
         return value
 
     def _moved(self) -> tuple[bool | None, str | None, str | None]:
@@ -392,16 +392,19 @@ def _logged(message: str, *, metric: str, error: BaseException | None = None, er
     metrics.add_metric(name=metric, unit='Count', value=1)
 
 
-def _logged_closed(message: str, **fields: Any) -> None:
-    """``_logged`` on a refusal's own path (the freeze's, the move's and a read that cannot be told): a log or count
-    that fails is never the answer, so the refusal stands as it is (a 503 stays a 503, never a raw 500); the line
-    falls back to the standard library's logger, which needs no Powertools."""
+def _logged_closed(message: str, **fields: Any) -> bool:
+    """``_logged`` on a refusal's own path (the freeze's, the move's and a read that cannot be told) and the cache's
+    malformed mark: a log or count that fails is never the answer, so the refusal stands as it is (a 503 stays a
+    503, never a raw 500); the line falls back to the standard library's logger, which needs no Powertools. True
+    when ``_logged`` succeeded (the count was made)."""
     try:
         _logged(message, **fields)
     except Exception:  # logged below: the refusal must stand whatever the log does
         import logging
 
         logging.getLogger(__name__).exception('%s (its log or count failed)', message)
+        return False
+    return True
 
 
 #: Who asks, and what a freeze that cannot be read means for it (the log line and its ``reason``): a write is
@@ -494,11 +497,32 @@ def move_state() -> FreezeState | None:
     read), or None when the freeze, or while it stands the mark or the guard, cannot be read: ``deployment_moved``
     without a reason, and shared/project_request_scope.py ``is_moved_default``, which needs the mark's workspace too.
     A malformed mark (moved, ``marked`` None) is logged and counted by the cache, once per container, whoever asked
-    first (``FreezeCache``; ``DeploymentFreezeUnreadable``, error type ``MalformedMark``), not here on each answer."""
+    first (``FreezeCache``; ``DeploymentFreezeUnreadable``, error type ``MalformedMark``), not here on each answer; its
+    log never makes this answer None. A write deciding by this answer refuses an unknown one
+    (``refuse_while_the_move_is_unknown``)."""
     try:
         return FREEZE.state()
     except Exception:  # noqa: BLE001 - unknown: the caller decides, failing closed
         return None
+
+
+#: A write in a workspace whose rule turns on the move, while the move cannot be told (``move_state`` None, or a mark
+#: that cannot be read with no freeze).
+_MOVE_UNKNOWN_SHARED: Final = ("The migration's freeze or the cut-over's mark could not be read: the write to the "
+                               "deployment's shared stores in a workspace slugged default is refused")
+
+
+def refuse_while_the_move_is_unknown(state: FreezeState | None) -> None:
+    """``DeploymentMoving`` (the retryable 503; logged and counted as a write's ``DeploymentFreezeUnreadable``) when
+    ``state`` (``move_state``'s answer) cannot tell the move: None, or with no freeze ``moved`` None; nothing
+    otherwise. For a write whose rule turns on the move after its rule let it through
+    (shared/project_request_scope.py ``refuse_deployment_write_in_workspace``): an unknown answer never lets it
+    through."""
+    if state is not None and (state.frozen or state.moved is not None):
+        return
+    _logged_closed(_MOVE_UNKNOWN_SHARED, metric='DeploymentFreezeUnreadable',
+                   error_type=(state.failure if state is not None else None) or 'unknown', reason='write')
+    raise DeploymentMoving
 
 
 def deployment_moved(*, reason: str | None = None) -> bool | None:

@@ -18,6 +18,135 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.576.00] - 2026-12-12
+
+The fix of 7.575.00 (the route split's slices A and B, their review follow-ups; docs/multi-workspace.md, the
+cut-over's precondition (e4)), from its review: a malformed mark's log that raised could turn the freeze's answer
+into an unknown one, which the shared stores' refusal let through, and the chat stream's copy still logged a
+malformed mark on every answer; and two tests the evaluators could not judge again are rewritten. Nothing changes
+before a mark exists but one case: a shared stores' write in a workspace slugged `default`, with the projects'
+switch off, while the freeze row or the mark cannot be read, is now the retryable 503. Only M3's script, whose
+command line still refuses `run --apply`, writes a mark.
+
+### Fixed
+
+- **A malformed mark's log never changes the answer** (`lambda/shared/deployment_freeze.py` `FreezeCache.state`):
+  7.575.00 recorded the move, then logged, and a log that raised (Powertools' import or `add_metric`) raised out of
+  `state()`. A write's own check (`_state`) turned that into the 503, but `move_state`, for a reader that only says
+  less, turned it into None, an unknown answer. The cache now keeps the answer first and logs after it through
+  `_logged_closed`, which now says whether the count was made: a log that fails is logged by the standard library's
+  `logger.exception` and never raises, every reader gets "moved, naming no workspace", and the count is tried again
+  at the next fresh read (each 30 seconds) until it succeeds, then never again. A moved write is the 409 at once,
+  where 7.575.00 answered the 503 on the call the log raised in.
+- **The shared stores' refusal refuses an unknown move** (`lambda/shared/project_request_scope.py`
+  `refuse_deployment_write_in_workspace`, over the new `deployment_freeze.refuse_while_the_move_is_unknown`): its
+  rule (`shared_refused`) reads a move it cannot tell as not moved, so with the projects' switch off it let a
+  workspace slugged `default` through; that may be the workspace that took the slug before 7.110.00 after the move
+  (refused once moved) or default under a malformed mark (refused). Where the rule lets the write through and the
+  answer cannot tell the move (`move_state` None, or a mark that cannot be read with no freeze), the write is now the
+  retryable 503, logged and counted as a write's `DeploymentFreezeUnreadable`. With the switch on it was already
+  refused (the 400), and stays so; under the freeze answer and with a known move nothing changes. The banner
+  (`GET /me/workspaces/current`'s `deployment_shared`) still reads the rule and says nothing then. With 7.575.00's
+  raising log this was the fail-open: default's write under a malformed mark let through with the switch off.
+- **The chat stream logs a malformed mark once per container** (`lambda/stream/src/assistant/runtime/
+  deployment-freeze.ts`, slice D's copy, 7.574.00): it logged and counted on every `moveState` answer, and not when
+  a run was the first to read it. It now does as the Python cache does: right after a fresh read first records the
+  move to no workspace, whoever asked (a run or `moveState`), once per container; a log that throws never changes
+  the answer and is tried again at the next fresh read, its failure written through an injectable fallback
+  (`fallbackLine`, the standard error stream by default; a fallback that throws is swallowed, so `moveState` and
+  `refusalOf` never reject). The line is one constant, `MARK_MALFORMED_LINE`.
+
+### Readers checked
+
+Every reader of `move_state` and `deployment_freeze.deployment_moved` that decides a write: the shared stores'
+refusal (above, the one that let a write through); the global MCP endpoint's `_deployment_moved` (None or an unknown
+move raises `DelegationUnavailable`, refused); `PUT /sources/<source>/enable` and the erasure route's
+`_refuse_a_deployment_erasure_past_the_move` (`reason='write'`: None is the 503); a room vote's routing
+(`api/ballots_handler.py` `_routed_workspace`: an unknown move reads as the deployment's session, and the ballot's
+own `refuse_row_routed` reads again and refuses with the 503). `GET /me/workspaces` and the banner decide no write.
+`shared/migration_mark.py`'s own `deployment_moved` (retention, the webhooks, `expire_processed.py`) raises on a
+failed read and logs nothing.
+
+### Load
+
+A malformed mark: one log line and one count per container, as before; while its log keeps failing no count is made,
+only one standard-library fallback line per container per 30 seconds (each fresh read tries again). In the stream,
+one line and one count per container where it had one per answer. New: each shared stores' write refused while the
+move cannot be told is one warning line ("... the write to the deployment's shared stores in a workspace slugged
+default is refused", `_MOVE_UNKNOWN_SHARED`) and one `DeploymentFreezeUnreadable` count, a write's. No read, grant,
+table or route.
+
+### Tests
+
+`lambda/shared/test/test_deployment_freeze.py`: a malformed mark's log that raises never changes the answer
+(`move_state` moved, a write the 409 at once), is logged by the standard library, and counts at the next fresh
+read, once (it replaces 7.575.00's "still refuses, keeps moved and counts on the next call"; red on 7.575.00:
+`move_state` was None). `lambda/api/test/test_route_split_switch.py`: with the switch off, a move that cannot be told
+(the mark or the freeze row unreadable) refuses a default-slugged workspace's shared write with the 503, logged once
+as a write, the banner unchanged (red: let through); with a malformed mark and a log that raises, default is still
+refused, the switch on or off (red: let through with it off, the pre-move sentence with it on); the one-rule test
+takes the 503 for that case. `lambda/api/test/test_route_split_after_the_close.py`: with a malformed mark and a log
+that always fails, a moved write is the 409 each time and writes nothing (replaces 7.575.00's 503 test).
+`lambda/api/test/test_route_split_server.py`: the switch-off test keeps its moved and not-moved cases (the
+unreadable one is the new 503 test). `lambda/stream/src/assistant/runtime/deployment-freeze.test.ts`: a malformed
+mark logged and counted once per container when first recorded, whoever asks, 30 seconds on too (red: none on a
+run, one per `moveState`), and a log that throws never changes the answer and counts at the next read (red:
+`moveState` rejected). `lambda/api/test/test_plan_step_shared_rule.py`: the stream's malformed line is the server's,
+and each side says its line only in its cache's read, the stream's `state` and Python's `FreezeCache.state` (red:
+no such constant). The stream's test also holds that a fallback that throws never rejects.
+
+Two from the evaluators' 13:41 records (voc-lead 13:44). `lambda/api/test/test_freeze_reads_that_write.py`: the
+landed logo's and the board seed's tests each write their own `@pytest.mark.parametrize(...)` again, the ids
+literal (`deployment-frozen`, `default-frozen`, `other-frozen`, `not-frozen`) and the cases one plain module-level
+list (`WHERE_WRITES_GO_ON`; two literal copies are a jscpd clone), where 7.551.00 shared one module-level mark
+under that name; the feature gate reads a test's own mark only, so 7.551.00's two
+accepted `[default-frozen]` entries could not be read again. No case changes.
+`lambda/api/test/test_route_split_after_the_close.py` `test_refuse_while_frozen_stays_the_freezes_after_the_move`
+(7.566.00's, REJECTed once: its first line asserted on `refuse_while_frozen()`, which answers by raising, so a
+break of its rule raised inside that assert): the refusal (the freeze's 503 or either 409 of the move) is caught
+and failed by `pytest.fail` at the test's own line, then the other two checks; its id is unchanged. Red on a
+break of its rule (`refuse_while_frozen` refusing the deployment's scope after the move): at its own
+`pytest.fail`, "refuse_while_frozen refused the deployment's scope after the move: deployment_moving"; green
+without it.
+
+The lockstep between the copies (`test_plan_step_shared_rule.py`, slice D's) held only the 409's code and sentence:
+constants read from the source, no behaviour and no log line. The stream's malformed line was inline in
+`moveState`, so no test read it, and 7.575.00's Python change had no stream test to turn red. The new pin holds the
+line and the one place each side says it; each side's own test holds the once-per-container behaviour.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.576.00 is seeded with its new tests and 7.566.00's rewritten one; in
+  7.575.00's item (not yet accepted) its two tests of a log that raises are replaced by this release's. The
+  REJECT was the first for that test, so no `rewrite` record is owed (the gate asks one after two). 7.551.00's two
+  `[default-frozen]` entries stay in their item, to be judged again there on the inline marks.
+
+### Tenet check
+
+- **Tenet 6 ("build it as if it is already a service": tenant isolation) and D8 ("a workspace's data stays in
+  that workspace"):** held, and corrected. Whether a workspace slugged `default` writes the deployment's shared
+  stores is D8's boundary: an unknown move no longer lets such a write through. 7.575.00's tenet 6 line said
+  "unchanged"; that held only while its
+  log did not raise: a raising log made `move_state` unknown, and the shared stores' refusal let default's write
+  through under a malformed mark with the switch off. Now a log never changes the answer, and that refusal answers
+  an unknown move with the 503. 7.575.00's released section is left as it shipped; this section says what held.
+  7.566.00's rewritten test now fails at its own line on a break of the rule it pins.
+- **Tenet 7 and Scale:** a 503 instead of a write only while the freeze or the mark cannot be read; no read, key,
+  grant or route.
+- **Tenets 1 to 5, D1 to D7:** untouched. **D8:** held (above).
+- **What it is not:** no change to any 409's or 400's code or sentence. New: a shared stores' write in a workspace
+  slugged `default` while the move cannot be told answers the existing retryable 503 (`deployment_moving`), with
+  one new log line, `_MOVE_UNKNOWN_SHARED`.
+
+### Owed
+
+- The stream's own sharing rule (`assistant/session/workspace-sharing.ts` `sharedRefused`) still reads an unknown
+  move as not moved; its headerless creates reach the agents API, whose own check refuses. Bring it to the server's
+  503 on an unknown move.
+- The stream's metric line for a malformed mark (`freezeUnreadableMetricLine`) carries no `error_type`
+  `MalformedMark`, which Python's log has and 7.575.00's alarm text names; it predates this release. Add it, pinned
+  by the lockstep test.
+
 ## [7.575.00] - 2026-12-12
 
 The route split's slices A (7.566.00) and B (7.567.00), their review follow-ups (docs/multi-workspace.md, the

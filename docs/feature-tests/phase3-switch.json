@@ -210889,7 +210889,7 @@
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "d4c4d27b7745b6a2e69739fc522d04ac9bd579b70460f6a9121cf4519c0caedf",
+          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
           "verdict": null,
           "rejections": [],
           "replaced_by": "voc-mp-d/author",
@@ -224903,7 +224903,7 @@
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "d4c4d27b7745b6a2e69739fc522d04ac9bd579b70460f6a9121cf4519c0caedf",
+          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
           "verdict": null,
           "rejections": []
         },
@@ -225089,7 +225089,7 @@
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "d4c4d27b7745b6a2e69739fc522d04ac9bd579b70460f6a9121cf4519c0caedf",
+          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
           "verdict": null,
           "rejections": []
         },
@@ -225290,7 +225290,7 @@
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "d4c4d27b7745b6a2e69739fc522d04ac9bd579b70460f6a9121cf4519c0caedf",
+          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
           "verdict": null,
           "rejections": []
         },
@@ -225571,6 +225571,30 @@
               "docs/test-verdicts/7.575.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_malformed_marks_log_that_raises_never_changes_the_answer_and_counts_at_the_next_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_malformed_marks_log_that_raises_still_refuses_keeps_moved_and_counts_on_the_next_call"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eae67028a5f70632d6b041c4b494cdd52004e6a4a8520f576b6bd7c4763e0bf5",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_503_and_writes_nothing"
         }
       ],
       "e2e": [],
@@ -225578,6 +225602,124 @@
         "layer": "e2e",
         "kind": "live-only",
         "reason": "The cut-over's mark is written only by M3's cut-over script on a deployed stack (migrate_cutover.py, a staged rehearsal first; its run --apply still refused), and no dev mock or e2e fixture writes one. What this release changes answers only after the move: the whole source's erasure sentence past the move, a ballot's 503 while the mark cannot be read, and the operator's log, count and alarm text for a malformed mark. So nothing a browser can reach changes before a real cut-over. The sentence and the ballot are checked live in M3's rehearsal on a staged stack after its close, with the slices A and B checks: a deployment whole-source erasure answers 409 moved_into_default naming the operator, and the alarm's description in CloudWatch names the malformed mark.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.576.00",
+      "aliases": [
+        "7.576.0"
+      ],
+      "title": "The fix of 7.575.00 (the route split's slices A and B, their review follow-ups; docs/multi-workspace.md, the cut-over's precondition (e4)), from its review: a malformed mark's log that raised could t…",
+      "source": {
+        "changelog": "7.576.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_malformed_marks_log_that_raises_never_changes_the_answer_and_counts_at_the_next_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_with_a_malformed_mark_and_a_log_that_always_fails_a_write_is_the_409_and_writes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eae67028a5f70632d6b041c4b494cdd52004e6a4a8520f576b6bd7c4763e0bf5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_split_switch.py::test_with_the_switch_off_a_move_that_cannot_be_told_refuses_a_default_shared_write_503[default-mark]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61d1e6acdc00ccba3584da0ad8666a2712eae628d4110093d6db036c0f66e4fe",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_split_switch.py::test_with_a_malformed_mark_and_a_log_that_raises_default_is_still_refused[switch-off]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61d1e6acdc00ccba3584da0ad8666a2712eae628d4110093d6db036c0f66e4fe",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_the_streams_malformed_mark_line_is_the_servers_and_said_once_per_container",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "832c33f94325896824173262050763da82d027b5ae4a123d847e0cff56bfcd3e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > a malformed mark with no freeze is the move to no workspace: logged and counted once per container, when first recorded",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55936ed13a88c5a1ff82fd571baf80c469e437a3f722c1cda8664d2a6acbe6bc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > a malformed mark's log that throws never changes the answer, and is tried again at the next read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55936ed13a88c5a1ff82fd571baf80c469e437a3f722c1cda8664d2a6acbe6bc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-off]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61d1e6acdc00ccba3584da0ad8666a2712eae628d4110093d6db036c0f66e4fe",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_refuse_while_frozen_stays_the_freezes_after_the_move",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eae67028a5f70632d6b041c4b494cdd52004e6a4a8520f576b6bd7c4763e0bf5",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The cut-over's mark is written only by M3's cut-over script on a deployed stack (migrate_cutover.py, a staged rehearsal first; its run --apply still refused), and no dev mock or e2e fixture writes one or makes the freeze's reads fail. What this release changes answers only after a malformed mark whose log raises, or while the freeze row or the mark cannot be read: the shared stores' write in a workspace slugged default answering the retryable 503, and the chat stream's one log line per container. So nothing a browser can reach on a dev stack changes. It is checked live in M3's rehearsal on a staged stack after its close, with the slices A and B checks: a malformed mark logs one \"names no workspace\" line per container in each of the APIs and the stream.",
         "proposed_by": "voc-mp-d/author",
         "reviewed_by": null,
         "reviewed_at": null

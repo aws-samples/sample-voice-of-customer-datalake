@@ -146,12 +146,50 @@ def test_the_banner_and_the_refusal_are_one_rule(freeze, resolve, mark):
         with patch.object(project_request_scope, 'RESOLVE', resolve), _resolved(slug, ws):
             try:
                 refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': ws}})
-                refused = False
+                refused: bool | str = False
             except ValidationError:
                 refused = True
+            except deployment_freeze.DeploymentMoving:
+                refused = 'retry'
             shown = workspaces_handler.deployment_shared(context)
             rule = shared_refused(context, deployment_freeze.move_state())
-        assert (refused, shown, rule) == (expected, expected, expected), (slug, ws)
+        # where the rule lets a write through but cannot tell the move, the write is the retryable 503 instead
+        # (fail closed), the banner still the rule's
+        written = 'retry' if mark is UNREADABLE and not expected else expected
+        assert (refused, shown, rule) == (written, expected, expected), (slug, ws)
+
+
+@pytest.mark.parametrize('cannot_tell', ['mark', 'freeze'])
+@pytest.mark.parametrize(('slug', 'ws'), WORKSPACES[1:], ids=['default', 'took-the-slug'])
+def test_with_the_switch_off_a_move_that_cannot_be_told_refuses_a_default_shared_write_503(freeze, slug, ws,
+                                                                                           cannot_tell):
+    """With the switch off a workspace slugged ``default`` goes on unless moved (the squatter) or under a malformed
+    mark: a move that cannot be told (the mark, or the freeze row, unreadable) may be either, so its write to the
+    shared stores is the retryable 503, logged and counted as a write, never let through; its banner says nothing."""
+    if cannot_tell == 'mark':
+        freeze(False, mark=UNREADABLE)
+    else:
+        freeze(UNREADABLE)
+    with patch.object(project_request_scope, 'RESOLVE', False), _resolved(slug, ws), \
+            patch.object(deployment_freeze, '_logged') as logged, pytest.raises(deployment_freeze.DeploymentMoving):
+        refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': ws}})
+    logged.assert_called_once()
+    assert (logged.call_args.kwargs['metric'], logged.call_args.kwargs['reason']) == (
+        'DeploymentFreezeUnreadable', 'write')
+    assert workspaces_handler.deployment_shared(_context(slug, ws)) is False
+
+
+@pytest.mark.parametrize('resolve', [True, False], ids=['switch-on', 'switch-off'])
+def test_with_a_malformed_mark_and_a_log_that_raises_default_is_still_refused(freeze, resolve):
+    """The malformed mark's log (the cache's) raising: the answer stands (moved to no workspace), so default's write
+    to the shared stores is refused as under any malformed mark, the switch on or off, never let through on an
+    unknown answer."""
+    freeze(False, mark=MALFORMED)
+    with patch.object(project_request_scope, 'RESOLVE', resolve), _resolved('default', DEFAULT_WS), \
+            patch.object(deployment_freeze, '_logged', side_effect=RuntimeError('the metrics are broken')), \
+            pytest.raises(ValidationError) as raised:
+        refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': DEFAULT_WS}})
+    assert str(raised.value) == SHARED_MOVED_ASK_ADMINISTRATOR
 
 
 @pytest.mark.parametrize('resolve', [True, False], ids=['switch-on', 'switch-off'])

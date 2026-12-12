@@ -223,10 +223,14 @@ def test_a_malformed_mark_is_not_logged_again_once_recorded(freeze):
     assert (reads.count, reads.marks.count) == (2, 1)
 
 
-def test_a_malformed_marks_log_that_raises_still_refuses_keeps_moved_and_counts_on_the_next_call(freeze):
-    """The mark is recorded before its log: a log that raises (the metrics' import or ``add_metric``) fails the
-    write closed (the 503) and leaves the container moved, and the next call counts it, the mark not read again."""
-    reads = freeze(False, mark=MalformedMark())
+def test_a_malformed_marks_log_that_raises_never_changes_the_answer_and_counts_at_the_next_read(freeze):
+    """The answer is kept before the mark is logged: a log that raises (the metrics' import or ``add_metric``) is
+    itself logged (the standard library's ``exception``) and never raises, so ``move_state`` still answers moved to no
+    workspace (never the unknown None a reader that only says less would let a write through on) and a write is the
+    move's 409 at once. The count is tried again at the next fresh read (30 seconds on), once it succeeds never again,
+    and the mark is read once."""
+    clock = _Clock()
+    reads = freeze(False, mark=MalformedMark(), clock=clock)
     calls: list[str] = []
 
     def logged(message: str, **_kwargs: object) -> None:
@@ -234,16 +238,19 @@ def test_a_malformed_marks_log_that_raises_still_refuses_keeps_moved_and_counts_
         if len(calls) == 1:
             raise RuntimeError('the metrics could not be loaded')
 
-    with patch.object(deployment_freeze, '_logged', side_effect=logged):
-        with pytest.raises(DeploymentMoving):
-            deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED)
-        assert deployment_freeze.FREEZE._moved_for_good is True
+    with patch.object(deployment_freeze, '_logged', side_effect=logged), \
+            patch('logging.Logger.exception') as failed:
+        assert deployment_freeze.move_state() == FreezeState(frozen=False, marked=None, moved=True)
         with pytest.raises(WorkspaceRequired):
             deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED)
-        with pytest.raises(WorkspaceRequired):
-            deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED)
+        assert deployment_freeze.deployment_moved() is True
+        for _ in range(2):
+            clock.now += deployment_freeze.CACHE_SECONDS
+            with pytest.raises(WorkspaceRequired):
+                deployment_freeze.refuse_after_the_move(deployment_freeze.ROUTE_MOVED)
     malformed = deployment_freeze._MARK_MALFORMED
     assert calls.count(malformed) == 2   # the one that raised, then the one that counted; never a third
+    failed.assert_called_once()
     assert reads.marks is not None
     assert reads.marks.count == 1
 

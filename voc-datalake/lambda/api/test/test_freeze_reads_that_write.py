@@ -40,18 +40,21 @@ NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
 
 
 #: The scopes a GET that writes is read in, and whether its write goes on: the deployment's and default's (the guard's
-#: workspace) under the freeze skip it, another workspace's goes on, and without the freeze all go on as before.
-WHERE_WRITES_GO_ON = pytest.mark.parametrize(('frozen', 'workspace', 'writes'), [
+#: workspace) under the freeze skip it, another workspace's goes on, and without the freeze all go on as before. Each
+#: test writes its own parametrize mark over these cases, its ids literal (the feature gate reads a test's own mark;
+#: the cases are one list, as two literal copies are a jscpd clone).
+WHERE_WRITES_GO_ON = [
     (True, None, False),
     (True, GUARDED, False),
     (True, OTHER, True),
     (False, None, True),
-], ids=['deployment-frozen', 'default-frozen', 'other-frozen', 'not-frozen'])
+]
 
 
 # ── GET /settings/design-system ──────────────────────────────────────────────────────────────────────────────────
 
-@WHERE_WRITES_GO_ON
+@pytest.mark.parametrize(('frozen', 'workspace', 'writes'), WHERE_WRITES_GO_ON,
+                         ids=['deployment-frozen', 'default-frozen', 'other-frozen', 'not-frozen'])
 def test_the_design_systems_landed_logo_is_shown_and_promoted_only_where_writes_go_on(freeze, frozen, workspace,
                                                                                       writes):
     promoted = writes
@@ -132,7 +135,8 @@ def test_the_engineering_agents_are_seeded_only_without_the_freeze(freeze, froze
 
 # ── GET /feature-requests/boards and the other board reads that seed ───────────────────────────────────────────────
 
-@WHERE_WRITES_GO_ON
+@pytest.mark.parametrize(('frozen', 'workspace', 'writes'), WHERE_WRITES_GO_ON,
+                         ids=['deployment-frozen', 'default-frozen', 'other-frozen', 'not-frozen'])
 def test_a_scope_with_no_board_is_seeded_only_where_writes_go_on_and_the_read_answers(freeze, frozen, workspace,
                                                                                      writes):
     seeded = writes

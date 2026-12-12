@@ -351,15 +351,50 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
     expect([await freeze.refusalOf(OTHER), await freeze.refusalOf(MARKED)]).toStrictEqual([undefined, 'moving']);
   });
 
-  it('a malformed mark with no freeze is the move to no workspace: logged and counted when the move is asked', async () => {
-    const warn = vi.fn();
+  it('a malformed mark with no freeze is the move to no workspace: logged and counted once per container, when first recorded',
+    async () => {
+      // LOCKSTEP with lambda/shared/deployment_freeze.py FreezeCache: whoever asks first (here a run), never again on
+      // later answers (a run or moveState), 30 seconds on too
+      const clock = { now: 0 };
+      const warn = vi.fn();
+      const emit = vi.fn();
+      const freeze = createDeploymentFreeze(clientAnsweringMoved(MALFORMED), 'voc-workspaces', () => clock.now, warn, emit);
+      expect(await freeze.refusalOf(undefined)).toBe('workspace_required');
+      expect([warn.mock.calls, emit.mock.calls.length]).toStrictEqual([[["The cut-over's mark names no workspace "
+        + "(malformed): default is not told, its shared stores' writes are refused"]], 1]);
+      const later = [await freeze.refusalOf(MARKED), await freeze.moveState(), await freeze.moveState()];
+      clock.now = FREEZE_CACHE_MS;
+      later.push(await freeze.moveState());
+      const moved = { moved: true, marked: undefined };
+      expect(later).toStrictEqual([undefined, moved, moved, moved]);
+      expect([warn.mock.calls.length, emit.mock.calls.length]).toStrictEqual([1, 1]);
+    });
+
+  it("a malformed mark's log that throws never changes the answer, and is tried again at the next read", async () => {
+    const clock = { now: 0 };
+    const warn = vi.fn().mockImplementationOnce(() => { throw new Error('the log is broken'); });
     const emit = vi.fn();
-    const freeze = createDeploymentFreeze(clientAnsweringMoved(MALFORMED), 'voc-workspaces', () => 0, warn, emit);
-    expect([await freeze.refusalOf(undefined), await freeze.refusalOf(MARKED)]).toStrictEqual(['workspace_required', undefined]);
-    expect(await freeze.moveState()).toStrictEqual({ moved: true, marked: undefined });
-    expect(warn).toHaveBeenCalledExactlyOnceWith("The cut-over's mark names no workspace (malformed): default is not "
-      + "told, its shared stores' writes are refused");
-    expect(emit).toHaveBeenCalledExactlyOnceWith(expect.any(String));
+    const fallback = vi.fn();
+    const freeze = createDeploymentFreeze(clientAnsweringMoved(MALFORMED), 'voc-workspaces', () => clock.now, warn, emit,
+      'voc-chat-stream', fallback);
+    expect([await freeze.moveState(), await freeze.refusalOf(undefined)])
+      .toStrictEqual([{ moved: true, marked: undefined }, 'workspace_required']);
+    expect([warn.mock.calls.length, emit.mock.calls.length, fallback.mock.calls]).toStrictEqual([1, 0, [[
+      "The cut-over's mark names no workspace (malformed): default is not told, its shared stores' writes are refused "
+      + '(its log or count failed: Error)']]]);
+    clock.now = FREEZE_CACHE_MS;
+    const later = [await freeze.refusalOf(undefined)];
+    clock.now = 2 * FREEZE_CACHE_MS;
+    expect([...later, await freeze.moveState()]).toStrictEqual(['workspace_required', { moved: true, marked: undefined }]);
+    expect([warn.mock.calls.length, emit.mock.calls.length, fallback.mock.calls.length]).toStrictEqual([2, 1, 1]);
+  });
+
+  it("a malformed mark's fallback line that throws too still never rejects", async () => {
+    const broken = (): void => { throw new Error('the log is broken'); };
+    const freeze = createDeploymentFreeze(clientAnsweringMoved(MALFORMED), 'voc-workspaces', () => 0, broken, broken,
+      'voc-chat-stream', broken);
+    expect([await freeze.moveState(), await freeze.refusalOf(undefined)])
+      .toStrictEqual([{ moved: true, marked: undefined }, 'workspace_required']);
   });
 
   it('a mark that cannot be read with no freeze: a run naming no workspace gets the 503, logged and counted, never kept',

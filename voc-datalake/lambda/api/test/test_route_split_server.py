@@ -108,11 +108,11 @@ def test_with_the_switch_on_default_goes_on_after_the_move_until_the_split(freez
             refuse_deployment_write_in_workspace(event)
 
 
-@pytest.mark.parametrize('mark', [MARKED, None, UNREADABLE], ids=['moved', 'not-moved', 'unreadable'])
+@pytest.mark.parametrize('mark', [MARKED, None], ids=['moved', 'not-moved'])
 def test_with_the_switch_off_default_goes_on_before_and_after_the_move(freeze, mark):
     """Default, the workspace the mark names, goes on with the switch off; the move is read (slice B, 7.567.00: a
-    workspace that took the slug is refused once moved, test_route_split_switch.py), a move that cannot be told
-    reading as not moved."""
+    workspace that took the slug is refused once moved, test_route_split_switch.py; a move that cannot be told is
+    the retryable 503 there, 7.576.00)."""
     reads = freeze(False, mark=mark)
     with _resolved('default', MARKED):
         assert refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': MARKED}}) is None

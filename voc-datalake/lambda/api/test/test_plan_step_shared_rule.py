@@ -26,6 +26,8 @@ PLAN_STEP_RULE = Path(__file__).resolve().parents[2] / 'stream/src/assistant/ses
 GRANTS = Path(__file__).resolve().parents[3] / 'lib/utils/workspace-resolution-grants.ts'
 # The stream's reader of the freeze and the move (slice D: its 409 after the move).
 STREAM_FREEZE = Path(__file__).resolve().parents[2] / 'stream/src/assistant/runtime/deployment-freeze.ts'
+# The server's reader of the freeze and the move, whose malformed mark's line the stream's copy says.
+PYTHON_FREEZE = Path(__file__).resolve().parents[2] / 'shared/deployment_freeze.py'
 
 
 def _ts_constant(source: str, name: str) -> str:
@@ -94,4 +96,26 @@ def test_the_streams_answer_after_the_move_is_the_servers():
     source = STREAM_FREEZE.read_text('utf-8')
     assert (_text(source, 'WORKSPACE_REQUIRED_CODE'), _text(source, 'WORKSPACE_REQUIRED_MESSAGE')) == (
         deployment_freeze.WORKSPACE_REQUIRED_CODE, deployment_freeze.WORKSPACE_REQUIRED_MESSAGE)
+
+
+def test_the_streams_malformed_mark_line_is_the_servers_and_said_once_per_container():
+    """A malformed mark's log line (7.576.00): the stream says the server's sentence word for word, and both say it
+    in one place only, the cache's first record of the move (``FreezeCache.state``; the stream's ``state``), never in
+    a reader's answer (``move_state``; ``moveState``), so each container logs and counts it once. The behaviour is
+    pinned on each side by its own test (test_deployment_freeze.py
+    ``test_a_malformed_mark_is_not_logged_again_once_recorded``; deployment-freeze.test.ts "logged and counted once per
+    container"); this holds the two copies to one sentence and one place."""
+    source = STREAM_FREEZE.read_text('utf-8')
+    assert _text(source, 'MARK_MALFORMED_LINE') == deployment_freeze._MARK_MALFORMED
+    # each side says its line only in its cache's read: the stream's ``state`` (its ``countMalformed``, declared
+    # before ``refusalOf``), Python's ``FreezeCache.state``
+    for text, name, start, end in [
+        (source, 'MARK_MALFORMED_LINE', 'async function state(', 'async function refusalOf('),
+        (PYTHON_FREEZE.read_text('utf-8'), '_MARK_MALFORMED', '    def state(self)', '    def _moved(self)'),
+    ]:
+        uses = [found.start() for found in re.finditer(rf'\b{name}\b', text)]
+        declared = text.index(f'{name}: Final') if name.startswith('_') else uses[0]
+        said = [use for use in uses if use != declared]
+        assert said, name
+        assert all(text.index(start) < use < text.index(end) for use in said), name
 
