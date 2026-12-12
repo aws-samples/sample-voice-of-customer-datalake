@@ -14,7 +14,9 @@ import {
   processingSynths,
 } from '../test-support/engineering-template';
 import { byCodeUnit } from '../utils/compare';
-import { isAuditRowGuardStatement } from '../test-support/iam-statements';
+import {
+  FREEZE_REFUSAL_READS, freezeRefusalReadsOf, isAuditRowGuardStatement,
+} from '../test-support/iam-statements';
 
 const template = processingSynths({ off: {}, on: { engineeringAgents: true }, onString: { engineeringAgents: 'true' } });
 
@@ -84,8 +86,10 @@ describe('the engineering broker', () => {
     // (7.57.00's GitHub App user authorizations, a read and a put of the people's tokens, are gone with the app's own
     // open of the upstream pull request: 7.58.00)
     // (7.60.00: one more GetParameter and Decrypt, the fine-grained connections' write tokens: EngineeringWriteTokens)
+    // (3g3-c, slice 2: three more GetItems, the freeze row, the mark and the guard: FREEZE_REFUSAL_READS)
     expect(actions).toStrictEqual([
-      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
+      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem',
+      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
       'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem',
       'kms:Decrypt', 'kms:Decrypt', 'kms:Decrypt', 'kms:GenerateDataKey', 'logs:CreateLogStream', 'logs:PutLogEvents',
       's3:GetObject', 's3:GetObject', 'ssm:GetParameter', 'ssm:GetParameter',
@@ -295,6 +299,15 @@ describe('the engineering broker', () => {
   it('puts a deployment prefix on the voc segment of the parameters\' path', () => {
     expect(engineeringParameterPrefix(undefined)).toBe('/voc/engineering/');
     expect(engineeringParameterPrefix('qa')).toBe('/qa-voc/engineering/');
+  });
+});
+
+describe("the engineering broker under M3's freeze (3g3-c Option A's rest, slice 2)", () => {
+  it('reads the freeze row, the mark and the guard, each its own GetItem, and names the table', () => {
+    const on = template('on');
+    expect(freezeRefusalReadsOf(brokerStatements(on))).toStrictEqual(FREEZE_REFUSAL_READS);
+    expect(on.findResources('AWS::Lambda::Function')[brokerId(on)]?.Properties?.Environment?.Variables)
+      .toHaveProperty('WORKSPACES_TABLE');
   });
 });
 

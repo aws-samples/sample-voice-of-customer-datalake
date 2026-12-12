@@ -18,6 +18,77 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.578.00] - 2026-12-12
+
+3g3-c Option A's rest, slice 2a: the engineering agents' writes are refused under M3's freeze, and M1 counts a live
+engineering run as busy (docs/multi-workspace.md, the cut-over mark's preconditions). Nothing changes before a freeze
+row or a mark exists, and only M3's script, its `run --apply` still refused, writes one.
+
+### Changed
+
+- **The board API and the broker refuse their writes under the freeze** (`lambda/engineering/freeze.py`
+  `write_refusal`; `engineering/board/api.py`, `engineering/connectors/handler.py`). Both are IAM-auth function URLs
+  with handlers of their own, so the resolver's freeze middleware never ran there.
+  - **What is refused:** every board op but the ones that write nothing (`READ_OPS`: `tasks`, `inbox`, `knowledge`,
+    `knowledge_packages`, `skill`, `memory`, `direction`), so the task ops (`post`, `claim`, `renew`, `progress`,
+    `move`), a launch, the run's direction (`set_direction`), the coordinator's `flow` and `step` (the flow guard
+    records the steps and their verdicts) and `steer` (the router records the relayed message), any op added later,
+    and a body whose `op` is not a name (still the board's 400 without the freeze); the
+    broker's code-host writes and their claim rows (`post_comment`, `label_issue`, `push_bundle`,
+    `open_or_update_draft_pr`, `open_upstream_pr`, `push_approved_docs`), its three reads going on.
+  - **How:** the shared reader's one rule (`shared/deployment_freeze.py` `refuse_after_the_move`). While the scope is
+    the literal `default` (before M3's step 7 deploy), the writes are the deployment's: the retryable 503
+    `deployment_moving` with `Retry-After` under the freeze, and the 409 `moved_into_default` after the move (a mark
+    and no freeze), so no write lands in the old `WS#default` keys after M2 copied them. Once the scope is default's
+    id, they are default's: refused under the freeze, going on after the move. A freeze, mark or guard that cannot be
+    read refuses (fail closed, logged and counted).
+  - **IAM:** each role gets `grantFreezeRefusalReads` (the freeze row, the mark and the guard, each its own GetItem)
+    and `WORKSPACES_TABLE` (`lib/stacks/engineering-bus.ts`, `engineering-broker.ts`, `processing-engineering.ts`).
+  - **Alarm:** with the engineering agents on, the freeze alarm (`deployment-freeze-unreadable`) sums their two
+    services' `DeploymentFreezeUnreadable` too (`lib/stacks/dlq-alarms.ts` `ENGINEERING_FREEZE_SERVICES`).
+- **M1's quiescence counts the engineering runs the supervisor still watches** (`scripts/workspaces/migration_quiet.py`
+  `WORK`'s `engineering_runs`, `engineering_runs_live`: a strongly consistent, counting Query of `WS#default#RUNS` /
+  `RUN#…`, read only when voc-engineering is deployed). A run is listed there in its start's transaction and removed
+  only once none of its agents is live, so a run started any way counts (an engineering agent's, which `agent_runs`
+  already counted, and one started by `POST /agents/engineering/runs`, a fork or a restart, which nothing counted). A
+  run waiting on a person (`needs_human`) counts busy too: the operator ends or stops it before the cut-over.
+  - **The supervisor's schedule** needs no rule of its own: it is switched on only while a run is listed there
+    (`engineering/runtime/runs.py`), so a quiet M1 means it is off.
+
+### Load
+
+Before any migration: one GetItem of the freeze row per warm container of the board and the broker per 30 seconds, on
+a write only (the mark and the guard read only while the freeze stands, and the mark with no freeze until the move is
+seen), as every refusing function's. M1: one more counting Query per sample.
+
+### Not in it
+
+- M1's `family_forms` still refuses every deployment: it leaves DECLARED with slice 2b, which first closes the D5
+  window 7.577.00 names (an erasure by email and default's delete reaching the copies M2 makes before M3's step 7).
+- The engineering routes after the move (slice 3).
+
+### Docs
+
+- docs/multi-workspace.md, the cut-over mark's preconditions: the engineering function URLs and quiescence are built;
+  what is left before `family_forms` is lifted.
+
+### Tests
+
+- `lambda/engineering/test/test_freeze.py` (new): the rule (before the move, under the freeze, default's scope, after
+  the move, an unreadable freeze); each board write and each broker write refused under the freeze before anything
+  is read or written, an op the board does not know too; a board post writes no task; the board's and the broker's
+  reads go on, the board reading the freeze only for a write; the board's reads and the broker's writes pinned by
+  name, each set split from the other.
+- `lib/stacks/dlq-alarms.test.ts`: the freeze alarm sums the two engineering services only with the agents on.
+- `lambda/shared/test/test_migration_quiet_script.py`: a watched engineering run is live work (consistent, counted),
+  none without the table. `test_migrate_default_script.py`: each kind of work read from its own table, the
+  engineering run included.
+- `lib/stacks/engineering-bus.test.ts`, `engineering-broker.test.ts`: each role's freeze reads
+  (`freezeRefusalReadsOf`, `lib/test-support/iam-statements.ts`) and `WORKSPACES_TABLE`; the broker's exact actions.
+- `lib/test-support/baseline.json` regenerated for the version (the stacks' hashes; no name changed).
+- Each change is red when cut (ten cuts), the baseline green; the engineering and migration suites (3,126), the CDK
+  suites it touches and the baseline (117) green.
+
 ## [7.577.00] - 2026-12-12
 
 3g3-c Option A's rest, slice 1 (the engineering agents' data becomes default's at the cut-over): M1 places the

@@ -29,6 +29,8 @@ export interface ProcessingEngineeringProps {
   /** voc-engineering and voc-eng-workspace (VocCoreStack, made only with the flag). */
   engineeringTable?: dynamodb.ITable;
   engineeringWorkspaceBucket?: s3.IBucket;
+  /** voc-workspaces (VocCoreStack): the board's and the broker's freeze reads (engineering/freeze.py). */
+  workspacesTable: dynamodb.ITable;
   /** The deployment's plugins (pluginStatus): the GitHub Issues settings function exists only with github_issues. */
   enabledSources: readonly string[];
   /** The shared API-credentials secret (VocIngestionStack), for the GitHub Issues settings function. */
@@ -50,7 +52,7 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
     const broker = new EngineeringBroker(scope, 'EngineeringBroker', {
       uniqueName, layer, roleNamePattern, kmsKey, deploymentPrefix: props.deploymentPrefix,
       engineeringTable: props.engineeringTable, workspaceBucket: props.engineeringWorkspaceBucket,
-      aggregatesTable: props.aggregatesTable, agentsTable: props.agentsTable,
+      aggregatesTable: props.aggregatesTable, agentsTable: props.agentsTable, workspacesTable: props.workspacesTable,
     });
     createEngineeringAppTokens(scope, {
       uniqueName, layer, signingLayer: broker.signingLayer, kmsKey, deploymentPrefix: props.deploymentPrefix,
@@ -62,7 +64,7 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
     }
     const bus = new EngineeringBus(scope, 'EngineeringBus', {
       uniqueName, layer, roleNamePattern, kmsKey, engineeringTable: props.engineeringTable,
-      workspaceBucket: props.engineeringWorkspaceBucket,
+      workspaceBucket: props.engineeringWorkspaceBucket, workspacesTable: props.workspacesTable,
     });
     peers = {
       deadLetterQueue: bus.dlq, bus: bus.bus, board: bus.board, boardUrl: bus.boardUrl, broker: broker.function,

@@ -77,9 +77,16 @@ MEMORY_IMPORT_LIVE: Final = ('queued', 'processing')
 #: ``META`` in voc-agents. A plan's key names no workspace, so any counts, as an execution does.
 PLAN_PK: Final = 'PLAN#'
 PLAN_LIVE: Final = ('approved', 'running')
+#: The engineering runs the supervisor still watches (lambda/engineering/runtime/runs.py ``WS#<ws>#RUNS`` /
+#: ``RUN#<run>``, 3g3-c Option A's rest, slice 2): written in a run's start transaction, removed only once none of its
+#: agents is live, so a run started any way (an engineering agent's run, ``POST /agents/engineering/runs``, a fork, a
+#: restart) counts until it is quiet, a run waiting on a person (``needs_human``) included: the operator ends or stops
+#: it before the cut-over. Its listing is also what switches the supervisor's schedule on. Before M3's step 7 the
+#: scope is the literal ``default``.
+ENGINEERING_RUNS_PK: Final = 'WS#default#RUNS'
 #: The kinds of work, in the report's order.
 WORK: Final = ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', 'erasures',
-               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'job_runs')
+               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'job_runs', 'engineering_runs')
 
 
 def work_verdict(counts: Mapping[str, int | None]) -> tuple[bool, str]:
@@ -140,6 +147,17 @@ def agent_runs_active(agents: Any, max_pages: int) -> int:
     return _count_pages(agents.query, {'IndexName': AGENTS_INDEX, 'Select': 'COUNT',
                                        'KeyConditionExpression': '#p = :p', 'ExpressionAttributeNames': {'#p': 'gsi1pk'},
                                        'ExpressionAttributeValues': {':p': RUNS_ACTIVE}}, max_pages, 'agent runs')
+
+
+def engineering_runs_live(engineering: Any | None, max_pages: int) -> int:
+    """The engineering runs the supervisor still watches (``ENGINEERING_RUNS_PK``): a strongly consistent, counting
+    Query of their listing; none on a deployment without the engineering agents (no voc-engineering)."""
+    if engineering is None:
+        return 0
+    return _count_pages(engineering.query, {
+        'Select': 'COUNT', 'ConsistentRead': True, 'KeyConditionExpression': '#p = :p AND begins_with(#s, :run)',
+        'ExpressionAttributeNames': {'#p': 'pk', '#s': 'sk'},
+        'ExpressionAttributeValues': {':p': ENGINEERING_RUNS_PK, ':run': 'RUN#'}}, max_pages, 'the engineering runs')
 
 
 def plans_live(agents: Any, max_pages: int) -> int:

@@ -20,6 +20,7 @@ import {
   policiesWithStatement, processingSynths,
 } from '../test-support/engineering-template';
 import { byCodeUnit } from '../utils/compare';
+import { FREEZE_REFUSAL_READS, freezeRefusalReadsOf } from '../test-support/iam-statements';
 
 const template = processingSynths({ off: {}, on: { engineeringAgents: true } });
 /** The Agents API's role (VocApiStack's), by the fixed name the bus's policy admits it by (7.51.02). */
@@ -424,6 +425,14 @@ describe('the engineering bus', () => {
     expect(text).toContain('dynamodb:PutItem');
     expect(text).not.toMatch(/DIRECTION|ASSERT#/);
     expect(text).not.toMatch(/s3:PutObject|bedrock-agentcore/);
+  });
+
+  it("reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2)", () => {
+    const on = template('on');
+    const board = functionId(on, 'voc-engineering-board');
+    expect(freezeRefusalReadsOf(statementsOf(on, board))).toStrictEqual(FREEZE_REFUSAL_READS);
+    expect(on.findResources('AWS::Lambda::Function')[board]?.Properties?.Environment?.Variables)
+      .toHaveProperty('WORKSPACES_TABLE');
   });
 
   it('names the runtime, the workspace bucket and the image languages to the board', () => {

@@ -314,6 +314,20 @@ def test_two_hidden_prefixes_and_a_blockers_folders_add_up_in_the_report(quiet):
     assert (total.current, total.noncurrent, total.markers) == (2, 2, 2)
 
 
+def test_a_watched_engineering_run_is_live_work_and_none_without_the_table(quiet):
+    """3g3-c Option A's rest, slice 2: a run the supervisor still watches counts busy (``WS#default#RUNS`` /
+    ``RUN#…``, read strongly consistent, counted), whatever started it and while it waits on a person; a deployment
+    without the engineering agents has none."""
+    table = MagicMock()
+    table.query.return_value = {'Count': 2}
+    assert quiet.engineering_runs_live(table, 5) == 2
+    asked = table.query.call_args.kwargs
+    assert (asked['ConsistentRead'], asked['Select'], asked['ExpressionAttributeValues']) == (
+        True, 'COUNT', {':p': 'WS#default#RUNS', ':run': 'RUN#'})
+    assert quiet.engineering_runs_live(None, 5) == 0
+    assert 'engineering_runs' in quiet.WORK
+
+
 def test_the_engineering_buckets_objects_are_counted_by_key(quiet):
     """3g3-c Option A: the agents' objects under their literal scope move (E2's step copies them, a stepped prefix, so
     they never refuse); a workspace's own (``ws/<id>/``: default's copies) are counted and shown, kept, never refused;

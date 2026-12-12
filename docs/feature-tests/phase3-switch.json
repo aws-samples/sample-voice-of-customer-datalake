@@ -226030,6 +226030,239 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.578.00",
+      "aliases": [
+        "7.578.0",
+        "2a"
+      ],
+      "title": "3g3-c Option A's rest, slice 2a: the engineering agents' writes are refused under M3's freeze, and M1 counts a live engineering run as busy (docs/multi-workspace.md, the cut-over mark's preconditions). Nothing changes before a freeze row or a mark exists, and only M3's script, its `run --apply` still refused, writes one.",
+      "source": {
+        "changelog": "7.578.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_before_the_move_nothing_is_refused",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_under_the_freeze_the_deployments_scope_answers_the_retryable_503",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_under_the_freeze_defaults_scope_is_refused_too",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_after_the_move_the_deployments_scope_is_moved_and_defaults_goes_on",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_a_freeze_that_cannot_be_read_refuses",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_each_board_write_is_refused_under_the_freeze_before_it_is_read[post]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_a_board_post_under_the_freeze_writes_no_task",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_the_boards_reads_go_on_under_the_freeze",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_the_boards_reads_are_exactly_the_ops_that_write_nothing",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0dfcf6cff0c0a17b4c995c64e730379782182306429b14bca48dd25238b27796",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/engineering/test/test_freeze.py::test_the_boards_writes_are_exactly_its_task_launch_and_direction_ops"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_each_broker_write_is_refused_under_the_freeze_and_nothing_reaches_the_host[push_bundle]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_a_broker_write_after_the_move_is_moved",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_the_brokers_reads_are_never_refused_by_the_freeze[read]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_the_brokers_writes_are_exactly_its_code_host_writes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_the_board_reads_the_freeze_only_for_a_write",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20dfefc0a5f7e255fae4c10e2fe449fb532c77c44b03a503e5fbab0306ab3347",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_watched_engineering_run_is_live_work_and_none_without_the_table",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cce3ec6e7c2220fe2feb4cab305349f356dc3fd7639c7b78f6867dc5688a3816",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/engineering-bus.test.ts",
+          "name": "the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2)",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "507f816f672e8d24b5b3245f0a12ce8c07a8a316bea03afed01b8ebdaa51cd2b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/engineering-broker.test.ts",
+          "name": "the engineering broker under M3's freeze (3g3-c Option A's rest, slice 2) > reads the freeze row, the mark and the guard, each its own GetItem, and names the table",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ae57ea400e3ef6a5e184df312570fc3ed987f81cf6449ece6ee4fddbf728bf23",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/dlq-alarms.test.ts",
+          "name": "the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6b1e44f89283fb070ca3c6bd619e5cad47330bc44a11aa9eace0a3a8af72eba0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_an_op_that_is_not_a_name_answers_400_and_is_refused_under_the_freeze[a list]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2dd8ce8bfb634cd69c84feb3f5529720cd452c2f6ab0e5a8984b24a12c9b170b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_freeze.py::test_a_board_write_after_the_move_is_moved_and_writes_no_task",
+          "written_by": "voc-lead-3h/b4wland",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "65a141f8dbbc2cdc15ae743c00331ef7e24fc74e808488d9096e82aad5869e47",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The refusals answer only while M3's freeze row stands or after a real cut-over's mark, and the engineering agents run only with -c engineeringAgents=true: no dev mock or e2e fixture writes a freeze row or a mark, or runs the board API and the broker (AgentCore sessions calling IAM-auth function URLs), as for the route split's slices (7.566.00, 7.567.00). The unit layer pins each rule over the real handlers and the shared reader's fixtures; the live verdict is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/3g3c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

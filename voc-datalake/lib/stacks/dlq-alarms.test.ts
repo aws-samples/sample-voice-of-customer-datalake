@@ -341,6 +341,21 @@ describe('the email inbox DLQ is watched only when the inbox exists', () => {
   });
 });
 
+describe("the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true)", () => {
+  const servicesWith = (context: Record<string, unknown>): string[] => {
+    const stack = new cdk.Stack(new cdk.App({ context }), 'Probe');
+    const wiring = opsAlertsWiring({ stack, uniqueName: (base) => base, enabledPlugins: [] });
+    return (wiring.environment.OPS_ALERTS_FREEZE_SERVICES ?? '').split(',');
+  };
+
+  it("sums the board's and the broker's failed freeze reads only when the engineering agents are on", () => {
+    // the two functions' Powertools services, as engineering-bus.ts and engineering-broker.ts name them
+    expect(servicesWith({ engineeringAgents: true }).filter((service) => service.startsWith('voc-engineering')))
+      .toStrictEqual(['voc-engineering-board', 'voc-engineering-broker']);
+    expect(servicesWith({}).filter((service) => service.startsWith('voc-engineering'))).toStrictEqual([]);
+  });
+});
+
 describe('the engineering bus DLQ (only with -c engineeringAgents=true)', () => {
   const on = { engineeringAgents: true };
   const queuesWith = (context: Record<string, unknown>): string => {

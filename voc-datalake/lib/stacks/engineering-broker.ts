@@ -68,6 +68,7 @@ import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantParameters } from '../utils/parameter-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
+import { grantFreezeRefusalReads } from '../utils/workspace-resolution-grants';
 
 /** The CDK context key that deploys the engineering agents (default off). */
 const ENGINEERING_AGENTS_CONTEXT_KEY = 'engineeringAgents';
@@ -188,6 +189,9 @@ export interface EngineeringBrokerProps {
   aggregatesTable: dynamodb.ITable;
   /** voc-agents (VocCoreStack): the connections' CI attestations, read only (7.04.00). */
   agentsTable: dynamodb.ITable;
+  /** voc-workspaces (VocCoreStack): M3's freeze row, the cut-over's mark and the default slug's guard, read only,
+   *  so its writes are refused under the freeze and after the move (engineering/freeze.py). */
+  workspacesTable: dynamodb.ITable;
 }
 
 export class EngineeringBroker extends Construct {
@@ -227,6 +231,7 @@ export class EngineeringBroker extends Construct {
         ENGINEERING_WORKSPACE_BUCKET: props.workspaceBucket.bucketName,
         AGGREGATES_TABLE: props.aggregatesTable.tableName,
         ENGINEERING_CONNECTIONS_TABLE: props.agentsTable.tableName,
+        WORKSPACES_TABLE: props.workspacesTable.tableName,
       },
       serviceName: 'voc-engineering-broker',
     });
@@ -242,6 +247,8 @@ export class EngineeringBroker extends Construct {
     grantConnectionCredentials(role, props.kmsKey, this.connectionParameters.arns);
     grantWriteTokenReads(role, props.kmsKey, engineeringTokenParameterArns(stack, props.deploymentPrefix));
     grantRunRecordReads(role, props);
+    // M3's freeze and the move (3g3-c Option A's rest, slice 2): the three rows, each its own GetItem, read only
+    grantFreezeRefusalReads(role, props.workspacesTable);
     this.url = broker.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.AWS_IAM }).url;
     this.function = broker;
     this.brokerFunction = broker;

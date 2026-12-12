@@ -81,6 +81,7 @@ from engineering.connectors.identity import (
 from engineering.flow.conductor import FlowError
 from engineering.flow.ledger import ReadRecord, read_gate_record
 from engineering.flow.settings import memory_settings
+from engineering.freeze import write_refusal
 from engineering.knowledge.store import Actor, PackError
 from engineering.knowledge.workspaces import ROOT
 from engineering.quality_gate.text import redact
@@ -117,6 +118,13 @@ STATUS = {'invalid': 400, 'forbidden': 403, 'not_found': 404, 'conflict': 409, '
 #: agents' and do not come through this API.
 POSTERS: Mapping[str, frozenset[str]] = {'coordinator': ROLES, 'hunter': frozenset({'fixer'}),
                                          'builder': frozenset({'builder'})}
+
+
+#: The ops that write nothing: every other op, a new one too, is refused under M3's freeze and after the move while
+#: the scope is the deployment's (engineering/freeze.py ``write_refusal``): the tasks' post, claim, renew, progress and
+#: move, a launch, the run's direction, the coordinator's ``flow`` and ``step`` (the flow guard records the steps and
+#: their verdicts, flow_guard.py) and its ``steer`` (the router records the relayed message in the conversation).
+READ_OPS: Final = frozenset({'tasks', 'inbox', 'knowledge', 'knowledge_packages', 'skill', 'memory', 'direction'})
 
 
 def _answer(status: int, body: Mapping[str, Any]) -> dict[str, Any]:
@@ -804,6 +812,9 @@ class BoardApi:
             if caller.role == COORDINATOR:
                 self._current_coordinator(caller)
             body = _object(raw_body)
+            op = body.get('op')
+            if not (isinstance(op, str) and op in READ_OPS) and (refused := write_refusal()) is not None:
+                return refused   # M3's freeze, or the move before the scope is default's (engineering/freeze.py)
             direct = self._direct(caller, body)
             if direct is not None:
                 return _answer(200, direct)

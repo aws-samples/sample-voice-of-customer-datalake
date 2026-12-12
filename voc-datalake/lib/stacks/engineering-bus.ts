@@ -64,6 +64,7 @@ import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { ENGINEERING_GATE_RECORD_KEYS, engineeringDenyKeysOf, engineeringKeysOf } from './core-buckets';
 import { ENGINEERING_DLQ_BASE_NAME } from './dlq-alarms';
 import { runtimeLanguages } from './engineering-agentcore';
+import { grantFreezeRefusalReads } from '../utils/workspace-resolution-grants';
 
 /** The report builder's base name: its future callers (the broker, the supervisor) address it by this name. */
 export const ENGINEERING_REPORTS_FUNCTION_BASE_NAME = 'voc-engineering-reports';
@@ -118,6 +119,9 @@ export interface EngineeringBusProps {
   engineeringTable: dynamodb.ITable;
   /** voc-eng-workspace (VocCoreStack): the runs' findings and gate records, and the reports. */
   workspaceBucket: s3.IBucket;
+  /** voc-workspaces (VocCoreStack): M3's freeze row, the cut-over's mark and the default slug's guard, read only,
+   *  so its writes are refused under the freeze and after the move (engineering/freeze.py). */
+  workspacesTable: dynamodb.ITable;
 }
 
 export class EngineeringBus extends Construct {
@@ -374,6 +378,8 @@ export class EngineeringBus extends Construct {
     grantKeyThrough(role, props.kmsKey, ['dynamodb']);
     grantKeyThrough(role, props.kmsKey, ['s3'], ['kms:Decrypt']);
     this.bus.grantPutEventsTo(role);
+    // M3's freeze and the move (3g3-c Option A's rest, slice 2): the three rows, each its own GetItem, read only
+    grantFreezeRefusalReads(role, props.workspacesTable);
     const board = createWorkerFunction(this, 'Board', {
       tree: 'engineering',
       functionName: props.uniqueName(ENGINEERING_BOARD_FUNCTION_BASE_NAME),
@@ -392,6 +398,7 @@ export class EngineeringBus extends Construct {
         // The languages this deployment has an agent runtime for (-c engineeringImages, with a network): the board
         // refuses a launch in another before it numbers an agent.
         ENGINEERING_IMAGE_LANGUAGES: runtimeLanguages(this).join(','),
+        WORKSPACES_TABLE: props.workspacesTable.tableName,
       },
       serviceName: 'voc-engineering-board',
     });

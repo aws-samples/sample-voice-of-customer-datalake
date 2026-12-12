@@ -99,6 +99,7 @@ from engineering.connectors.records import ApprovedDocsRecords, DocsClaims, RunR
 from engineering.connectors.router import HostRouter
 from engineering.connectors.upstream_records import UpstreamRecords
 from engineering.connectors.write_policy import WriteRefused
+from engineering.freeze import write_refusal
 from engineering.runtime.interface import MAX_ATTEMPT
 from engineering.workspace.store import WorkspaceStore
 from shared.engineering_agents import ENGINEERING_TABLE_ENV
@@ -361,10 +362,19 @@ def _refusal(exc: WriteRefused | HostError) -> dict[str, Any]:
                      retry_after=exc.retry_after if isinstance(exc, HostBusy) else None)
 
 
+#: The operations that write to the code host and record a claim row in voc-engineering: each refused under M3's
+#: freeze and after the move while the scope is the deployment's (engineering/freeze.py ``write_refusal``); the reads
+#: (``read``, ``reactions``, ``head``) go on.
+WRITING_OPERATIONS: Final = frozenset({POST_COMMENT, LABEL_ISSUE, PUSH_BUNDLE, OPEN_OR_UPDATE_DRAFT_PR,
+                                       OPEN_UPSTREAM_PR, PUSH_APPROVED_DOCS})
+
+
 def _answer(event: Mapping[str, object], caller: Caller, broker: Broker) -> tuple[str | None, dict[str, Any]]:
     operation: str | None = None
     try:
         operation, args = _request(event)
+        if operation in WRITING_OPERATIONS and (refused := write_refusal()) is not None:
+            return operation, refused   # M3's freeze, or the move before the scope is default's
         return operation, _response(200, {'result': _OPERATIONS[operation](broker, caller, args)})
     except BadRequest as exc:
         return operation, _response(400, {'error': str(exc)})

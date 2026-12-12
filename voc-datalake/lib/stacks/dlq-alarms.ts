@@ -261,10 +261,16 @@ const DEPLOYMENT_FREEZE_API_SERVICES = [
   'voc-scrapers-api', 'voc-settings-api', 'voc-users-api', 'voc-workspaces-api',
 ] as const;
 
-/** The refusing APIs' services and each enabled webhook's (`voc-webhook-<plugin>`, api-stack.ts). */
-function deploymentFreezeServices(enabledPlugins: PluginManifest[]): string[] {
+/** The engineering agents' function URLs that refuse their writes under M3's freeze (3g3-c Option A's rest, slice
+ *  2a: lambda/engineering/freeze.py), each counting a failed read as `DeploymentFreezeUnreadable` under its Powertools
+ *  service (engineering-bus.ts's board, engineering-broker.ts's broker), only with `-c engineeringAgents=true`. */
+const ENGINEERING_FREEZE_SERVICES = ['voc-engineering-board', 'voc-engineering-broker'] as const;
+
+/** The refusing APIs' services, each enabled webhook's (`voc-webhook-<plugin>`, api-stack.ts) and, with the
+ *  engineering agents, their two function URLs'. */
+function deploymentFreezeServices(enabledPlugins: PluginManifest[], engineering: boolean): string[] {
   const webhooks = enabledPlugins.filter((p) => p.infrastructure.webhook?.enabled).map((p) => `voc-webhook-${p.id}`);
-  return [...DEPLOYMENT_FREEZE_API_SERVICES, ...webhooks];
+  return [...DEPLOYMENT_FREEZE_API_SERVICES, ...webhooks, ...(engineering ? ENGINEERING_FREEZE_SERVICES : [])];
 }
 
 /**
@@ -305,7 +311,8 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       // DeploymentFreezeUnreadable when the row cannot be read, and once per container for a cut-over mark read but
       // malformed (names no workspace; shared/ops_alerts.py `_freeze_unreadable_alarm`, whose description says both;
       // held to the template's functions by api-stack-freeze-read.test.ts).
-      OPS_ALERTS_FREEZE_SERVICES: deploymentFreezeServices(inputs.enabledPlugins).join(','),
+      OPS_ALERTS_FREEZE_SERVICES: deploymentFreezeServices(inputs.enabledPlugins, engineeringAgentsEnabled(stack))
+        .join(','),
       // Only with the engineering agents: one alarm on their workspace readers' denied reads (shared/ops_alerts.py).
       ...(engineeringAgentsEnabled(stack)
         ? { OPS_ALERTS_ENGINEERING_SERVICES: ENGINEERING_WORKSPACE_READER_SERVICES.join(',') } : {}),

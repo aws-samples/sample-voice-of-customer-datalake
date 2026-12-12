@@ -48,6 +48,14 @@ export const DEFAULT_GUARD_READ_CONDITION = {
 export const FREEZE_REFUSAL_READS = [MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION,
   DEFAULT_GUARD_READ_CONDITION].map((condition) => ({ actions: ['dynamodb:GetItem'], condition }));
 
+/** The statements of a role that read M3's freeze row, the cut-over's mark or the default slug's guard, as a pin's
+ *  `{ actions, condition }` entries in their order (compare with `FREEZE_REFUSAL_READS`). */
+export function freezeRefusalReadsOf(statements: readonly { Action: unknown; Condition?: unknown }[]): unknown[] {
+  return statements
+    .filter((statement) => /MIGRATION#freeze|MIGRATION#mark|SLUG#default/.test(JSON.stringify(statement.Condition ?? {})))
+    .map((statement) => ({ actions: [statement.Action].flat(), condition: statement.Condition }));
+}
+
 /** The condition of a workspace status read (lib/utils/workspace-resolution-grants.ts `grantWorkspaceStatusRead`):
  *  GetItem of `WS#*` rows held to `pk`, `sk` and `status`, a projection required. */
 export const WORKSPACE_STATUS_READ_CONDITION = {
