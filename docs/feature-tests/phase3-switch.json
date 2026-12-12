@@ -220914,6 +220914,251 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.570.00",
+      "aliases": [
+        "7.570.0"
+      ],
+      "title": "The route split's Sources item (docs/multi-workspace.md (e4), owed before run --apply is lifted), right after slice E.",
+      "source": {
+        "changelog": "7.570.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > shows a source of each deployment profile and of each stored window, a window with no profile by its id's name",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > shows each source's window from the platform row",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > saves every window, and only the windows",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > ends a window when its source is set to keep reviews forever",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > sends nothing while a window has no legal basis, and says which",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > adds a window for a source with neither a profile nor a window",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > saves a window beside 50 profiles kept forever, as only windows count towards the cap",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > refuses more windows than the platform takes, and says so",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > names an added source's problem as its heading does",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > words the add field for a window, not a profile",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > says the windows could not be loaded, with nothing to save, when their route fails",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/RetentionWindowsEditor.test.tsx",
+          "name": "RetentionWindowsEditor > shows the windows of sources with no profile when the profiles cannot be read",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b28b7ae29ee1e031c34be1da0377e9cb1e608a2b3e7203cdef9a1a54763cdc08",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/SourcesManager.moved.test.tsx",
+          "name": "MovedSourcePolicies > shows the retention windows under their own heading, and no profiles editor",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b2bcc95f5ba05c1f1fdbec2f0bb017129486e4f39b8bb8882a353eb3ca34a06",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/SourcesManager.moved.test.tsx",
+          "name": "MovedSourcePolicies > keeps both erasure panels, in the target a link focuses",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b2bcc95f5ba05c1f1fdbec2f0bb017129486e4f39b8bb8882a353eb3ca34a06",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/SourcesManager.moved.test.tsx",
+          "name": "MovedSourcePolicies > saves a window without touching the profiles, which are default's",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b2bcc95f5ba05c1f1fdbec2f0bb017129486e4f39b8bb8882a353eb3ca34a06",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/DataGovernanceSections.test.tsx",
+          "name": "Source policies once the deployment has moved into default > says the profiles are default's, linking to default's settings",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0c403735c7988df776850f96b3efcc29497c5ec05b85884b866e87db31f680b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/DataGovernanceSections.test.tsx",
+          "name": "Source policies once the deployment has moved into default > keeps the windows and the erasure panels, anchored, and not the profiles editor",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0c403735c7988df776850f96b3efcc29497c5ec05b85884b866e87db31f680b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/DataSourcesPage.test.tsx",
+          "name": "this workspace's sources (the page's default) > keeps the source a deep link opened, linking to that source's card in default",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "525a744c6772576dc44d83a8e0ddfb5f373170a64a059f7c05738b90c7408975",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspaces.spec.ts",
+          "title": "workspaces > a deployment moved into default > Source policies keeps the retention windows with their own Save, the profiles default's",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61f6f389e645af922905e8a1736d3ed75323f4000fb05ee1fb03bfc2170f1b11",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

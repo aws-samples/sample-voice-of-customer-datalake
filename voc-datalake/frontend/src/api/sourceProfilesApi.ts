@@ -9,8 +9,9 @@
  *   (`shared/source_profiles.py`). No profile holds a retention window since 7.133.00.
  * - `GET`/`PUT /settings/retention-windows` (the deployment's admins) — every source's retention window and its
  *   legal basis, the platform's retention defaults (`shared/retention_defaults.py`), which every workspace's items
- *   take too. The Sources editor shows them on the deployment's profiles (`withWindows`) and saves them first
- *   (`windowsOf`), then the profiles.
+ *   take too. Before the move into default, the Sources editor shows them on the deployment's profiles
+ *   (`withWindows`) and saves them first (`windowsOf`), then the profiles; once moved, Administration's
+ *   RetentionWindowsEditor saves only the windows.
  * - `POST /settings/erasure` (admin) → 202 `{job}`; `GET` → `{jobs, sources}`,
  *   jobs newest first. Every erasure states its `legal_basis` (required since
  *   6.00.00, ≤ 300 characters); so does a retention window
@@ -33,6 +34,8 @@ import type { PiiPolicy } from './types'
 
 export const PII_POLICIES = ['allow', 'redact', 'summary_only'] as const satisfies readonly PiiPolicy[]
 export const MAX_SOURCE_PROFILES = 50
+/** The platform's cap on retention windows (lambda/shared/retention_defaults.py `MAX_WINDOWS`). */
+export const MAX_RETENTION_WINDOWS = 50
 export const MIN_RETENTION_DAYS = 30
 export const MAX_RETENTION_DAYS = 3650
 export const SOURCE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/

@@ -204,6 +204,20 @@ describe("this workspace's sources (the page's default)", () => {
     }
   })
 
+  // 7.569.00's commit review: a deep link to one source's card in the Deployment scope (the readiness fix, the setup
+  // guide: deploymentSourcePath) must not lose the source it opened once moved.
+  // (A source with no card here, so nothing scrolls into view: only the address is read.)
+  it("keeps the source a deep link opened, linking to that source's card in default", () => {
+    act(() => setDeploymentMoved(true))
+    try {
+      renderDeployment('/admin/sources/plugins/sales_csv')
+      expect(screen.getByRole('link', { name: 'Open them in the default workspace' }))
+        .toHaveAttribute('href', '/workspace/default/admin/sources/plugins/sales_csv')
+    } finally {
+      act(() => setDeploymentMoved(false))
+    }
+  })
+
   it('says nothing of the move to a platform administrator who did not ask for the Deployment scope', () => {
     act(() => setDeploymentMoved(true))
     try {

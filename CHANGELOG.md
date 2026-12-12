@@ -18,6 +18,92 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.570.00] - 2026-12-12
+
+The route split's Sources item (docs/multi-workspace.md (e4), owed before `run --apply` is lifted), right after slice
+E. Once the deployment has moved into default, Administration's Source policies no longer has one Save that writes
+the platform's retention windows and then is refused on the profiles.
+
+### Fixed
+
+- **Two lines of 7.569.00's entry, corrected here** (its section is released, so it is not rewritten):
+  - The Source policies Save after the move is not silent about the half it saved. Its error says the windows were
+    saved, but Save again can never save the rest there. This item ends that Save.
+  - Its erasure panels: an erasure of one person names the current workspace, as before. A whole source's goes
+    without one and gets the server's `moved_into_default` (named under "Not in it" below). 7.569.00 said "by email,
+    shared and deployment-wide; by any other field, the server's `moved_into_default`".
+
+### Changed
+
+- **Source policies once moved** (pages/Settings/DataGovernanceSections.tsx, components/SourcesManager/SourcesManager.tsx
+  `MovedSourcePolicies`):
+  - The source profiles are default's after the move (`PUT /settings/sources` without a workspace is the move's 409).
+    The section says so with E's line, "Since this deployment moved into its default workspace, these settings are the
+    default workspace's.", linking to default's Workspace settings, where its own profiles are edited.
+  - The platform's retention windows stay in Administration, with a Save of their own
+    (components/SourcesManager/RetentionWindowsEditor.tsx). It writes only `PUT /settings/retention-windows`, shared
+    after the move and sent without a workspace, as before. One row per source: each deployment profile it can read,
+    then each stored window of a source with none, and a source with neither added by its id. A source set to keep its
+    reviews forever ends its window; every other window it read is sent again, as the PUT replaces the whole row. A
+    window needs its legal basis before Save, as on a profile. The platform's cap counts windows, not rows: at most 50
+    (`MAX_WINDOWS`), the rows kept forever sending none. While the windows can't be loaded, nothing can be saved.
+  - The erasure panels stay, in the same `#erasure` target, unchanged. An erasure of one person names the current
+    workspace, as before, so once moved (always inside one) it erases in that workspace; the server's deployment-wide
+    erasure by email, sent without a workspace, is not one the page sends there. A whole source's goes without a
+    workspace and gets the server's own `moved_into_default` (named below).
+  - Before the move nothing changes: the profiles editor shows each source's window on its profile, as since 7.133.00.
+- **A deep link to one source in the Deployment scope keeps that source once moved** (pages/Settings/DataSourcesPage.tsx,
+  7.569.00's review nit): `/admin/sources/plugins/<source>?scope=deployment` (the readiness fix and the setup guide's
+  links, `deploymentSourcePath`) shows E's line linking to that source's card in default
+  (`/workspace/default/admin/sources/plugins/<source>`), not to the bare list.
+- Seven new keys in all nine locales: `sourcesManager.windowsTitle`, `windowsIntro`, `windowsEmpty`, `addWindowLabel`,
+  `addWindowHint`, `windowDuplicate` and `sourcesManager.problems.tooManyWindows`. AddSourceProfile takes the windows'
+  own words (`copy`: its label, its hint, its duplicate); the profile card's retention field and its legal basis are
+  exported for the windows' editor, unchanged.
+
+### Tests
+
+- All vitest, red on 7.569.00 first:
+  - RetentionWindowsEditor.test.tsx (new): the rows, each window from the platform row, a Save of every window and
+    nothing else, keep forever ends a window, no Save without a legal basis, a new source's window, a window beside
+    50 profiles kept forever, no Save past 50 windows, the add field's own words, an added source's problem named as
+    its heading, the windows that can't be loaded,
+    and the windows of sources with no profile when the profiles can't be read.
+  - SourcesManager.moved.test.tsx (new): the windows under their own heading with no profiles editor, both erasure
+    panels in the focus target, a window's Save sending no `PUT /settings/sources`.
+  - DataGovernanceSections.test.tsx: once moved, the line's link to default's settings, the windows and erasure in the
+    deployment's scope, and not the profiles editor.
+  - DataSourcesPage.test.tsx: a deep link to one source keeps it in the line's link.
+- The workspaces e2e's moved deployment (frontend/e2e/tests/workspaces.spec.ts): Administration → Privacy & access →
+  Source policies shows the windows, the link to default's settings, no profiles editor and the erasure panels.
+
+### Not in it
+
+- **A whole source's erasure after the move has no place that works**: from Administration it goes without a workspace
+  and the server answers "erase a whole source from the default workspace", and default's own settings page shows no
+  erasure panels. It was so since slice E's server half. Sending it with default's `X-Workspace-Id` once moved (the
+  server's `whole_source_in` takes the move's own default) is a follow-up under (e4), with the Users item.
+- **The deployment-wide erasure by email** (sent without a workspace, which the server keeps shared after the move) is
+  one the web app no longer sends: once moved it is always inside a workspace, and one person's erasure names it. An
+  erasure of a person in every workspace at once is a follow-up under (e4), with the whole source's.
+- **The rows name the deployment's profiles as read without a workspace**, the rows of the move (one of E's stale
+  reads). A profile default adds after the move gets a window here by its id.
+- **Two administrators' window saves**: the last one wins, as on the server before (no read version on the route).
+- **Administration → Users after the move** is the next (e4) precondition, its own item.
+
+### Tenet check
+
+- **Tenet 1 and D8:** after the move no Save in Source policies writes half of its form: the windows, the platform's,
+  save on their own; the profiles, default's, are edited in default. So a stopped save never leaves the windows
+  written without saying so. Nothing loosened: the windows route, its administrators and its legal basis rule are as
+  before.
+- **D5:** the Save that writes the retention limits still asks each one's legal basis first, as the server does;
+  nothing loosened. A gap, named under "Not in it": once moved the web app starts neither the deployment-wide
+  erasure by email (every workspace) nor a whole source's; the API still takes both (the first without a workspace,
+  the second naming default). TENETS.md's D5 row now names that gap until (e4)'s follow-up closes it.
+- **Tenets 2 to 7, D1 to D4, D6, D7:** untouched. No route, key, read or IAM change.
+- **What it is not:** no change to the server, to who may set a window, or to the profiles editor before the move.
+
 ## [7.569.00] - 2026-12-11
 
 The route split's slice E, **the web app** (docs/multi-workspace.md (e4), "E, owed"). Once the deployment has moved

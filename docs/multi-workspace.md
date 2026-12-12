@@ -3980,7 +3980,9 @@ comparison lands).
       them at default is a follow-up.
 
     **Owed before `run --apply` is lifted**, each its own item after E:
-    - Sources' profile editor: its one Save writes the shared retention windows and then the moved profiles;
+    - Sources' profile editor: its one Save writes the shared retention windows and then the moved profiles. Done in
+      7.570.00: once moved, Administration's Source policies keeps the windows with a Save of their own and the
+      erasure panels, and says the profiles are default's, linking to its settings;
     - Administration → Users: a new user and a group change moved even with a header, and the category access of
       the deployment's row.
   - **The engineering agents** stay moved even with a header until 3g3-c opens them in a workspace.

@@ -10,7 +10,8 @@
  *    whose calls carry juniper's id and never acme's.
  * 4. An unknown slug shows "Workspace not found" with the caller's own workspaces, and the app does not render.
  * 5. A deployment moved into default (the mock's `moved: true`): from `/agents` the picker, never the app; inside acme
- *    every agents call names acme; Data sources offers no Deployment scope.
+ *    every agents call names acme; Data sources offers no Deployment scope; Source policies keeps the retention
+ *    windows, with their own Save, and the erasure panels, its profiles default's.
  *
  * MOCK ONLY: it needs the mock's two fictional workspaces (a deployment's are made by its platform admins in the
  * platform console, workspace-admin.spec.ts). The spec turns the mock's workspaces on through its dev
@@ -181,6 +182,22 @@ test.describe('workspaces', () => {
         await expect(page.getByRole('link', { name: 'Open them in the default workspace' }))
           .toHaveAttribute('href', '/workspace/default/admin/sources/plugins')
         await expect(page.getByRole('radio', { name: 'Deployment' })).toHaveCount(0)
+      })
+    })
+
+    test("Source policies keeps the retention windows with their own Save, the profiles default's", async ({ page }, testInfo) => {
+      test.skip(roleOf(testInfo) !== 'admin', "Administration's Source policies are a platform administrator's")
+      await assertStep(page, roleOf(testInfo), 'workspaces-07-moved-source-policies', async () => {
+        await page.goto(site('/workspace/acme/admin/access/policies'), { waitUntil: 'domcontentloaded' })
+        await expect(page.getByRole('heading', { name: 'Retention windows' })).toBeVisible()
+        // Loaded (the windows' own add field sits behind their load gate) before what is absent is checked.
+        await expect(page.getByLabel('Add a retention window for a source')).toBeVisible()
+        // The profiles are default's: the line and its link to default's settings, and no profiles editor.
+        await expect(page.getByRole('link', { name: 'Open them in the default workspace' }))
+          .toHaveAttribute('href', '/workspace/default/workspace-settings')
+        await expect(page.getByRole('group', { name: 'Sources without a profile' })).toHaveCount(0)
+        // The erasure panels stay (a whole source's erasure is a named gap after the move: CHANGELOG 7.570.00).
+        await expect(page.getByRole('region', { name: 'Delete all data from a source' })).toBeVisible()
       })
     })
   })

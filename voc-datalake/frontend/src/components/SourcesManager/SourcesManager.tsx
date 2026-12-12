@@ -17,7 +17,8 @@
  * Whose profiles (workspace/configScope.ts): Administration edits the deployment's (`'deployment'`, no
  * `X-Workspace-Id` from any address), beside the erasure panels (an erasure of a person in the current workspace
  * inside one, the deployment's outside; a whole-source erasure always the deployment's); a workspace's settings
- * page edits the workspace's own (`'workspace'`), without them.
+ * page edits the workspace's own (`'workspace'`), without them. Once the deployment has moved into default, Administration
+ * shows {@link MovedSourcePolicies} instead: the windows with their own Save, and the erasure panels.
  *
  * @module components/SourcesManager
  */
@@ -39,6 +40,7 @@ import AddSourceProfile from './AddSourceProfile'
 import DefaultPiiField from './DefaultPiiField'
 import type { LegacyDefault } from './DefaultPiiField'
 import ErasurePanel from './ErasurePanel'
+import RetentionWindowsEditor from './RetentionWindowsEditor'
 import SourceErasurePanel from './SourceErasurePanel'
 import SourceProfileEditor from './SourceProfileEditor'
 import { draftProblem, knownSourceIds, newProfile, toDraft, toWire } from './sourceDraft'
@@ -226,13 +228,35 @@ function ProfilesEditor({ stored, windows, windowsUnavailable, withErasure, eras
       <AddSourceProfile knownIds={knownIds} draft={profiles} disabled={profiles.length >= MAX_SOURCE_PROFILES}
         onAdd={(id) => editProfiles([...profiles, newProfile(id, newPii)])} />
       <DraftSaveBar {...barProps} />
-      {withErasure && (
-        // The erasure panels as one target a page can focus (Administration → Privacy & access → Source policies → Erasure, `erasureId`).
-        <div id={erasureId} tabIndex={erasureId === undefined ? undefined : -1} className="space-y-4 scroll-mt-4 rounded-lg focus:outline-none">
-          <ErasurePanel profiles={stored.sources} />
-          <SourceErasurePanel profiles={stored.sources} />
-        </div>
-      )}
+      {withErasure && <ErasurePanels profiles={stored.sources} erasureId={erasureId} />}
+    </div>
+  )
+}
+
+/** The erasure panels as one target a page can focus (Administration → Privacy & access → Source policies → Erasure,
+ *  `erasureId`). */
+function ErasurePanels({ profiles, erasureId }: Readonly<{ profiles: readonly SourceProfile[]; erasureId: string | undefined }>) {
+  return (
+    <div id={erasureId} tabIndex={erasureId === undefined ? undefined : -1} className="space-y-4 scroll-mt-4 rounded-lg focus:outline-none">
+      <ErasurePanel profiles={profiles} />
+      <SourceErasurePanel profiles={profiles} />
+    </div>
+  )
+}
+
+/**
+ * Administration's Source policies once the deployment has moved into default (the route split's Sources item, (e4)):
+ * the profiles are default's then (its own settings page edits them; the section says so), so this shows the
+ * platform's retention windows with a Save of their own (RetentionWindowsEditor.tsx) and the erasure panels, unchanged
+ * (one person's erasure names the current workspace; a whole source's goes without one and answers the move's own
+ * sentence). The panels name the sources from the deployment's profiles as read without a workspace.
+ */
+export function MovedSourcePolicies({ erasureId }: Readonly<{ erasureId?: string }>) {
+  const { data } = useSourceSettings('deployment')
+  return (
+    <div className="space-y-6">
+      <RetentionWindowsEditor />
+      <ErasurePanels profiles={data?.sources ?? []} erasureId={erasureId} />
     </div>
   )
 }

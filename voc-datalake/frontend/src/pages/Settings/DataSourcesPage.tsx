@@ -31,6 +31,7 @@ import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 import MovedToDefaultNotice from '../../workspace/MovedToDefaultNotice'
 import { DataSourcesSection } from './SettingsSections'
+import { adminPath } from './adminPaths'
 import type { SourceScope } from './adminPaths'
 import { useSourceInPath, useSourceScope } from './useAdminLocation'
 
@@ -103,7 +104,10 @@ export default function DataSourcesPage({ apiEndpoint, isAdmin, isPlatformAdmin 
   const deploymentShown = scope === 'deployment' || workspace === null
   return (
     <>
-      {askedAfterTheMove ? <MovedToDefaultNotice path="/admin/sources/plugins" /> : null}
+      {/* A deep link to one source's card (deploymentSourcePath) keeps that card in default. */}
+      {askedAfterTheMove
+        ? <MovedToDefaultNotice path={adminPath({ tab: 'sources', section: 'plugins', item: openSource })} />
+        : null}
       {mayUseDeployment && workspace !== null ? <ScopeSwitch scope={scope} onChange={setScope} /> : null}
       {deploymentShown ? (
         <Notice variant="banner" tone="warn" role="note" icon={Info} text={t('deploymentSources.notice')} />

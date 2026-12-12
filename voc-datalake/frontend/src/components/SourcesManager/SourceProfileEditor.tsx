@@ -41,7 +41,8 @@ interface SourceProfileEditorProps {
   windowsUnavailable?: boolean
 }
 
-function RetentionBasis({ profile, onChange }: Readonly<{
+/** A retention period's legal basis (also the windows' own editor's, RetentionWindowsEditor.tsx). */
+export function RetentionBasis({ profile, onChange }: Readonly<{
   profile: SourceProfile; onChange: (profile: SourceProfile) => void
 }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourcesManager' })
@@ -61,7 +62,8 @@ function RetentionBasis({ profile, onChange }: Readonly<{
   )
 }
 
-function RetentionField({ keepForever, retentionText, onChange, children }: Readonly<{
+/** Keep forever, or the days (also the windows' own editor's, RetentionWindowsEditor.tsx). */
+export function RetentionField({ keepForever, retentionText, onChange, children }: Readonly<{
   keepForever: boolean; retentionText: string; onChange: SourceProfileEditorProps['onRetentionChange']
   /** The period's legal basis field, shown with the days. */
   children: ReactNode

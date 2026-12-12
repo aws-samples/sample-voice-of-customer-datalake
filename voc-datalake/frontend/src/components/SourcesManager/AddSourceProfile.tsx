@@ -19,9 +19,21 @@ interface AddSourceProfileProps {
   draft: readonly DraftProfile[]
   disabled: boolean
   onAdd: (id: string) => void
+  /** The field's words when it adds something other than a profile (the windows' own editor, RetentionWindowsEditor.tsx):
+   *  its label, its hint (no scraper line then) and what it says of a source already listed. */
+  copy?: { label: string; hint: string; duplicate: string }
 }
 
-export default function AddSourceProfile({ knownIds, draft, disabled, onAdd }: Readonly<AddSourceProfileProps>) {
+/** The duplicate's message key (sourceDraft.ts `newIdProblem`), which `copy.duplicate` words instead. */
+const DUPLICATE_KEY = 'components:sourcesManager.problems.idDuplicate'
+
+/** The problem's words, `copy`'s own for a duplicate; null with no problem. */
+function problemText(problem: string | null, copy: AddSourceProfileProps['copy'], tAll: (key: string) => string): string | null {
+  if (problem === null) return null
+  return problem === DUPLICATE_KEY && copy !== undefined ? copy.duplicate : tAll(problem)
+}
+
+export default function AddSourceProfile({ knownIds, draft, disabled, onAdd, copy }: Readonly<AddSourceProfileProps>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourcesManager' })
   const { t: tAll } = useTranslation()
   const inputId = useId()
@@ -39,7 +51,7 @@ export default function AddSourceProfile({ knownIds, draft, disabled, onAdd }: R
 
   return (
     <div>
-      <label htmlFor={inputId} className="block text-xs font-medium text-text mb-1">{t('addLabel')}</label>
+      <label htmlFor={inputId} className="block text-xs font-medium text-text mb-1">{copy?.label ?? t('addLabel')}</label>
       <div className="flex flex-col sm:flex-row gap-2">
         <input
           id={inputId}
@@ -60,9 +72,9 @@ export default function AddSourceProfile({ knownIds, draft, disabled, onAdd }: R
         </button>
       </div>
       <p className={problem === null ? 'text-xs text-muted mt-1' : 'text-xs text-danger mt-1'}>
-        {problem === null ? t('addHint') : tAll(problem)}
+        {problemText(problem, copy, tAll) ?? copy?.hint ?? t('addHint')}
       </p>
-      <p className="text-xs text-muted mt-1">{t('scraperHint')}</p>
+      {copy === undefined && <p className="text-xs text-muted mt-1">{t('scraperHint')}</p>}
     </div>
   )
 }
