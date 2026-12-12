@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_m3s_hold_a_deployment_tokens_call_answers_the_retryable_freeze
-digest: b5a8ba5bd341f7b665e3c49183e565598f9e9b426c044166149a56ed519e9d64
+digest: bb709b9975d3e9978d443ed9f903d02061c24986e8dd3517261fe6f3039e1dfc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: 59f896d7e
+tree: 6e0b06796a3fa915c03b5a155a208bd78c62885e
 checks:
   tests_item: true
   real_path: true
@@ -52,24 +52,24 @@ E
 E     At index 0 diff: 'The deployment is moving' != 'This deployment is moving into its workspace; please try again shortly.'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_m3s_hold_a_deployment_tokens_call_answers_the_retryable_freeze
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_under_m3s_hold_a_deployment_tokens_call_answers_the_retryable_freeze
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_m
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 6e0b0679 at 59f896d7e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

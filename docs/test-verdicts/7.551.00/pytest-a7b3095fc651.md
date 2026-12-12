@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py::test_the_chat_streams_metric_is_the_alarms
-digest: 5574f86d31bd73c000673707866c0f39e4aadc231275f02a26cf2a8360ddebfd
+digest: 12d868db0935693e2f78ceb9ca088a1e0db4e2ee24d6e84e7cf0dbae123a8feb
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: 59f896d7e
+tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
 checks:
   tests_item: true
   real_path: true
@@ -30,15 +30,15 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-the alarm watches a metric name the chat stream does not emit
+the alarm watches a metric name the chat stream does not emit (refitted to the code as it is now)
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/ops_alerts.py b/voc-datalake/lambda/shared/ops_alerts.py
 --- a/voc-datalake/lambda/shared/ops_alerts.py
 +++ b/voc-datalake/lambda/shared/ops_alerts.py
-@@ -107,7 +107,7 @@
- 
- # M3's freeze that cannot be read (shared/deployment_freeze.py, M3-2): any count is a fault outside a migration.
+@@ -110,7 +110,7 @@
+ # also counts a cut-over mark that was read but is malformed (names no workspace: error type MalformedMark), once per
+ # container, when the container first records it (the route split's slice B).
  FREEZE_METRICS_NAMESPACE: Final = 'VoC'
 -FREEZE_UNREADABLE_METRIC: Final = 'DeploymentFreezeUnreadable'
 +FREEZE_UNREADABLE_METRIC: Final = 'DeploymentFreezeReadFailed'  # voc-eval break
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/shared/ops_alerts.py b/voc-datalake/lambda/shar
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py F        [100%]
-voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py:68: in test_the_chat_streams_metric_is_the_alarms
+voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py:85: in test_the_chat_streams_metric_is_the_alarms
 E   AssertionError: assert 'DeploymentFreezeUnreadable' == 'DeploymentFreezeReadFailed'
 E     
 E     - DeploymentFreezeReadFailed
@@ -60,7 +60,7 @@ E     ?                 ^   - ^  -
 E     + DeploymentFreezeUnreadable
 E     ?                 ^^^    ^
 FAILED voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py::test_the_chat_streams_metric_is_the_alarms
-========================= 1 failed, 1 warning in 0.34s =========================
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
@@ -70,7 +70,7 @@ After `ops_alerts.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py .        [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
@@ -82,7 +82,7 @@ voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py .        [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py .        [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_deployment_freeze_alarm.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.551.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e): 7.575.00 edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own changed lines, refitted to the files as they are now (7.575.00 moved the lines around them). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

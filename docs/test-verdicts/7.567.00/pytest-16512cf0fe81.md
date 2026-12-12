@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/api/test/test_route_split_switch.py::test_a_workspace_that_took_the_slug_default_is_not_the_moved_default[moved-switch-on]
-digest: e86c2f39e96459117dd6ddbba921f953d79baecabab578f2e7684eab50ac57fa
+digest: da458da57185132a00023c102460cffc3e480dc9602962663edcd1affce2ac52
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 6d596ab4b
-tree: 81aefddc2f359e2caed25bfa2e0b6791d7440b7c
+sha: 59f896d7e
+tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_switch.py F                [100%]
-voc-datalake/lambda/api/test/test_route_split_switch.py:119: in test_a_workspace_that_took_the_slug_default_is_not_the_moved_default
+voc-datalake/lambda/api/test/test_route_split_switch.py:120: in test_a_workspace_that_took_the_slug_default_is_not_the_moved_default
 E   assert ('People and ...ry_workspace') == ('People and ...ry_workspace')
 E     
 E     At index 0 diff: 'People and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.' != "People and agents can't be changed in this workspace until the deployment's move into the default workspace is finished: ask your administrator."
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_route_split_switch.py::test_a_workspace_that_took_the_slug_default_is_not_the_moved_default[moved-switch-on]
-========================= 1 failed, 1 warning in 0.48s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -68,7 +68,7 @@ After `project_request_scope.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 52 (at 6d596ab4b) as 7.567.00: 7.568.00 rewrote a test in this file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e): 7.575.00 (slices A and B's review follow-ups) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

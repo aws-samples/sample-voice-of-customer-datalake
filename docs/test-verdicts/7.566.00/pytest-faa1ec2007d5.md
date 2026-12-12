@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_shared_route_goes_on_without_a_header
-digest: d6eedf0693442a1d6c73f8babdec9c725c72013ea080fcd40234b5ff514255f8
+digest: 59fdc55e6b19baf7ae61e30ab4b67bd258d60f01b07e25fbb896715dd1ce487a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 59f896d7e
+tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
 checks:
   tests_item: true
   real_path: true
@@ -36,41 +36,55 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The move's refusal no longer lets a shared route through: after the move every class naming no workspace is refused. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lambda/shared/deployment_freeze.py
 --- a/voc-datalake/lambda/shared/deployment_freeze.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze.py
-@@ -494,1 +494,1 @@
+@@ -534,7 +534,7 @@
+     once moved ``MovedIntoDefault`` for ``ROUTE_MOVED_EVEN``, else ``WorkspaceRequired`` (with ``message`` when
+     given; any class but these three reads as moved, the safe side); the retryable 503 when the mark could not be
+     read (logged by its error's type, counted as ``DeploymentFreezeUnreadable``)."""
 -    if route_class == ROUTE_SHARED or state.frozen:
 +    if state.frozen:
+         return None
+     if state.moved is None:
+         _logged_closed(_MOVE_UNREADABLE[reason], metric='DeploymentFreezeUnreadable',
 ```
 
 ## Red
 
 ```
-_________________ test_a_shared_route_goes_on_without_a_header _________________
-<scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py:143: in test_a_shared_route_goes_on_without_a_header
-    assert status == 200, answer
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py:143: in test_a_shared_route_goes_on_without_a_header
 E   AssertionError: {'success': False, 'error': 'This deployment has moved into its default workspace: open a workspace first.', 'code': 'workspace_required'}
 E   assert 409 == 200
-FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_shared_route_goes_on_without_a_header
-============================== 1 failed in 1.39s ===============================
+FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_shared_route_goes_on_without_a_header
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `deployment_freeze.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_shared_route_goes_on_without_a_header
-============================== 1 passed in 1.33s ===============================
-```
-
-```
-============================== 1 passed in 1.07s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -80,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e), for its own evaluator, voc-eval2: 7.575.00 (slices A and B's review follow-ups) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

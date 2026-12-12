@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-digest: d6eedf0693442a1d6c73f8babdec9c725c72013ea080fcd40234b5ff514255f8
+digest: 59fdc55e6b19baf7ae61e30ab4b67bd258d60f01b07e25fbb896715dd1ce487a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 59f896d7e
+tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
 checks:
   tests_item: true
   real_path: true
@@ -36,43 +36,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The resolver's middleware asks only the freeze for a write naming no workspace: after the close (no freeze) nothing refuses it. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
 --- a/voc-datalake/lambda/shared/api.py
 +++ b/voc-datalake/lambda/shared/api.py
-@@ -419,1 +419,1 @@
+@@ -416,7 +416,7 @@
+         route_class = deployment_freeze_routes.class_of(route)
+         if workspace is not None and route_class != deployment_freeze.ROUTE_MOVED_EVEN:
+             route_class = deployment_freeze.ROUTE_SHARED
 -        deployment_freeze.refuse_after_the_move(route_class, message=deployment_freeze_routes.moved_message(route))
 +        deployment_freeze.refuse_while_frozen()
+         return next_middleware(app)
+     deployment_freeze.refuse_while_frozen(workspace)
+     with deployment_freeze.deployment_write_pending():
 ```
 
 ## Red
 
 ```
-___ test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing ___
-<scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py:125: in test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-    assert closed.call('PUT', '/settings/brand', ws=None, body={'brand_name': 'After'}) == (409, REQUIRED)
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py:125: in test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
 E   AssertionError: assert (200, {'succe..._track': []}}) == (409, {'succe...pace first.'})
 E     
 E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-============================== 1 failed in 1.82s ===============================
+FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
+========================= 1 failed, 1 warning in 1.38s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `api.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-============================== 1 passed in 1.46s ===============================
-```
-
-```
-============================== 1 passed in 1.47s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 1.35s =========================
 ```
 
 ```
-============================== 1 passed in 1.36s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 1.34s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 1.34s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -82,3 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e), for its own evaluator, voc-eval2: 7.575.00 (slices A and B's review follow-ups) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

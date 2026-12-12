@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_deployment_erasure_by_email_goes_on_after_the_move
-digest: d6eedf0693442a1d6c73f8babdec9c725c72013ea080fcd40234b5ff514255f8
+digest: 59fdc55e6b19baf7ae61e30ab4b67bd258d60f01b07e25fbb896715dd1ce487a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 59f896d7e
+tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
 checks:
   tests_item: true
   real_path: true
@@ -36,41 +36,55 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 An erasure by email is refused past the move like any other field. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2966,1 +2966,1 @@
+@@ -2963,7 +2963,7 @@
+     """Refuse (409 ``moved_into_default``) a deployment erasure by a field other than ``email`` once the deployment has
+     moved, and answer the retryable 503 while that cannot be told: only an erasure by email reaches every workspace
+     (shared/retention.py ``reaches_workspaces``); any other would fail in the worker. Nothing read for email."""
 -    if not isinstance(field, str) or reaches_workspaces(field):
 +    if not isinstance(field, str):
+         return
+     moved = deployment_freeze.deployment_moved(reason='write')
+     if moved is None:
 ```
 
 ## Red
 
 ```
-__________ test_a_deployment_erasure_by_email_goes_on_after_the_move ___________
-<scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py:191: in test_a_deployment_erasure_by_email_goes_on_after_the_move
-    assert status == 202, answer
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py:192: in test_a_deployment_erasure_by_email_goes_on_after_the_move
 E   AssertionError: {'success': False, 'error': 'This deployment has moved into its default workspace: start an erasure by author, source ...id, and one started here before keeps its record); an erasure by email still runs here.', 'code': 'moved_into_default'}
 E   assert 409 == 202
-FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_deployment_erasure_by_email_goes_on_after_the_move
-============================== 1 failed in 1.06s ===============================
+FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_deployment_erasure_by_email_goes_on_after_the_move
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_deployment_erasure_by_email_goes_on_after_the_move
-============================== 1 passed in 1.04s ===============================
-```
-
-```
-============================== 1 passed in 1.01s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
-============================== 1 passed in 1.19s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -80,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e), for its own evaluator, voc-eval2: 7.575.00 (slices A and B's review follow-ups) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

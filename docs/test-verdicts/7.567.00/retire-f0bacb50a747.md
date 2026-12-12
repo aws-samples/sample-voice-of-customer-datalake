@@ -2,9 +2,9 @@
 item: 7.567.00
 change: retire voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_move_state_logs_and_counts_a_malformed_mark_each_time_it_answers_it
 proposed_by: voc-mp-d/author
-reviewer: 
-sha: 
-tree: 
+reviewer: voc-eval/248
+sha: 59f896d7e
+tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
 ---
 
 ## Reasons

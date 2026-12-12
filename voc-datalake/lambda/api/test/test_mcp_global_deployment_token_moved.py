@@ -82,9 +82,15 @@ def test_under_m3s_hold_a_catalogue_read_answers_503_with_retry_after(freeze):
 
 def test_under_the_freeze_before_the_mark_a_deployment_tokens_call_goes_on(freeze):
     """The freeze with no mark yet: the token still reads the deployment's current keys (a write meets its domain
-    route's own freeze refusal)."""
-    freeze(True, mark=None)
-    _check()
+    route's own freeze refusal), its call let through, the freeze row, the mark and the guard each read once."""
+    reads = freeze(True, mark=None)
+    try:
+        _check()
+    except (h.DeploymentMovingRoute, h.ToolDenied) as refused:
+        pytest.fail(f'refused under the freeze with no mark: {refused}')
+    assert reads.marks is not None
+    assert reads.guards is not None
+    assert (reads.count, reads.marks.count, reads.guards.count) == (1, 1, 1)
 
 
 def test_a_catalogue_read_of_a_deployment_token_is_refused_after_the_move(freeze):

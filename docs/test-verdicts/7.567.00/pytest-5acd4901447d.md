@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/api/test/test_route_split_switch.py::test_with_the_switch_off_default_shares_nothing_before_or_after_the_move[moved]
-digest: e86c2f39e96459117dd6ddbba921f953d79baecabab578f2e7684eab50ac57fa
+digest: da458da57185132a00023c102460cffc3e480dc9602962663edcd1affce2ac52
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 6d596ab4b
-tree: 81aefddc2f359e2caed25bfa2e0b6791d7440b7c
+sha: 59f896d7e
+tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
 checks:
   tests_item: true
   real_path: true
@@ -52,22 +52,16 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_switch.py F                [100%]
-voc-datalake/lambda/api/test/test_route_split_switch.py:91: in test_with_the_switch_off_default_shares_nothing_before_or_after_the_move
+voc-datalake/lambda/api/test/test_route_split_switch.py:92: in test_with_the_switch_off_default_shares_nothing_before_or_after_the_move
 E   AssertionError: assert True is False
-E    +  where True = _current(dynamodb.Table(name='workspaces'), <MagicMock id='256321783841520'>, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA', resolve=False)
+E    +  where True = _current(dynamodb.Table(name='workspaces'), <MagicMock id='267761023779232'>, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA', resolve=False)
 FAILED voc-datalake/lambda/api/test/test_route_split_switch.py::test_with_the_switch_off_default_shares_nothing_before_or_after_the_move[moved]
-========================= 1 failed, 1 warning in 0.72s =========================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
 
 After `project_request_scope.py` was copied back and compared byte-identical:
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
-```
 
 ```
 collected 1 item
@@ -78,7 +72,13 @@ voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 52 (at 6d596ab4b) as 7.567.00: 7.568.00 rewrote a test in this file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e): 7.575.00 (slices A and B's review follow-ups) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

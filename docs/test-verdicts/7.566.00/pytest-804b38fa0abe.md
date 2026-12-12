@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
-digest: d6eedf0693442a1d6c73f8babdec9c725c72013ea080fcd40234b5ff514255f8
+digest: 59fdc55e6b19baf7ae61e30ab4b67bd258d60f01b07e25fbb896715dd1ce487a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 59f896d7e
+tree: d8940c411a27d74b0f53f3a93f6e09debbda295d
 checks:
   tests_item: true
   real_path: true
@@ -33,44 +33,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-After the move every room vote answers as an unknown session, a workspace's (default's own) too, not only the deployment's. In the scratch tree:
+After the move every room vote answers as an unknown session, a workspace's (default's own) too, not only the deployment's.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/api/ballots_handler.py
 --- a/voc-datalake/lambda/api/ballots_handler.py
 +++ b/voc-datalake/lambda/api/ballots_handler.py
-@@ -1131,1 +1131,1 @@
--    if routed is None and deployment_freeze.deployment_moved(reason='read'):
-+    if deployment_freeze.deployment_moved(reason='read'):
+@@ -1131,7 +1131,7 @@
+     except Exception as e:
+         logger.exception(f'Failed to read the route of voting session {_session_ref(session_id)}: {e}')
+         raise ServiceError('Failed to read the voting session') from e
+-    if routed is None and deployment_freeze.deployment_moved():
++    if deployment_freeze.deployment_moved():  # voc-eval break
+         return False, None
+     return True, routed.scope if routed is not None else None
+ 
 ```
 
 ## Red
 
 ```
-_ test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session _
-<scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py:261: in test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
-    assert status == 200, answer
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py F       [100%]
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py:276: in test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
 E   AssertionError: {'success': False, 'reason': 'invalid', 'error': 'this ballot names a metric that is archived or does not exist; reload the page'}
 E   assert 400 == 200
-FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
-============================== 1 failed in 0.85s ===============================
+FAILED voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `ballots_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_after_the_move_a_ballot_on_the_deployments_board_answers_as_an_unknown_session
-============================== 1 passed in 0.81s ===============================
-```
-
-```
-============================== 1 passed in 0.81s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_route_split_after_the_close.py .       [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -80,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 59f896d7e), for its own evaluator, voc-eval2: 7.575.00 rewrote the line its earlier Break changed (`deployment_moved` now takes no reason), which also moved its digest. The Break is the same rule on the line as it is now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
