@@ -1,12 +1,12 @@
 ---
 item: 7.569.00
 test: voc-datalake/frontend/src/pages/Settings/DataSourcesPage.test.tsx::this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope
-digest: 707b3a8d2d3d5237d72bf128735eb8f7691b982689b1a7534500c951888c4ffe
+digest: 525a744c6772576dc44d83a8e0ddfb5f373170a64a059f7c05738b90c7408975
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 76fb3cb56
-tree: b9d891bcfc2265b575212a062d3686630a6b1c9c
+sha: 25bdf7c73
+tree: 028bb3d35e3f3f2d2a8644151d8770bffa8e46ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every platform administrator gets the moved notice once the deployment has moved
 diff --git a/voc-datalake/frontend/src/pages/Settings/DataSourcesPage.tsx b/voc-datalake/frontend/src/pages/Settings/DataSourcesPage.tsx
 --- a/voc-datalake/frontend/src/pages/Settings/DataSourcesPage.tsx
 +++ b/voc-datalake/frontend/src/pages/Settings/DataSourcesPage.tsx
-@@ -90,7 +90,7 @@
+@@ -91,7 +91,7 @@
    const moved = useDeploymentMoved()
    const mayUseDeployment = platformAdministrator && !moved
    const scope: SourceScope = requested === 'deployment' && mayUseDeployment ? 'deployment' : 'workspace'
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/frontend/src/pages/Settings/DataSourcesPage.tsx b/voc-
 ## Red
 
 ```
-     × says nothing of the move to a platform administrator who did not ask for the Deployment scope 72ms
+     × says nothing of the move to a platform administrator who did not ask for the Deployment scope 66ms
  Test Files  1 failed (1)
-      Tests  1 failed | 12 skipped (13)
+      Tests  1 failed | 13 skipped (14)
  FAIL  src/pages/Settings/DataSourcesPage.test.tsx > this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope
 AssertionError: expected [ null, …(1) ] to strictly equal [ null, null ]
 - Expected
@@ -91,28 +91,26 @@ AssertionError: expected [ null, …(1) ] to strictly equal [ null, null ]
 +             d="M12 16v-4"
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `DataSourcesPage.tsx` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/Settings/DataSourcesPage.test.tsx > this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope 61ms
+✓ src/pages/Settings/DataSourcesPage.test.tsx > this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope 58ms
  Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
-```
-
-```
- ✓ src/pages/Settings/DataSourcesPage.test.tsx > this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope 62ms
- Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
+      Tests  1 passed | 13 skipped (14)
 ```
 
 ```
- ✓ src/pages/Settings/DataSourcesPage.test.tsx > this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope 62ms
+✓ src/pages/Settings/DataSourcesPage.test.tsx > this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope 60ms
  Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
+      Tests  1 passed | 13 skipped (14)
+```
+
+```
+✓ src/pages/Settings/DataSourcesPage.test.tsx > this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope 59ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 13 skipped (14)
 ```
 
 ## Reasons
@@ -124,3 +122,4 @@ After `DataSourcesPage.tsx` was copied back and compared byte-identical to the s
 - **Fails on the break.** With the break (every platform administrator gets the moved notice once the deployment has moved, whether or not they asked for the Deployment scope), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 54 (at 25bdf7c73): 7.570.00 (the Sources item) edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
