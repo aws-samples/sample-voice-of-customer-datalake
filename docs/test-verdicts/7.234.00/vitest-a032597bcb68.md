@@ -1,12 +1,12 @@
 ---
 item: 7.234.00
 test: voc-datalake/frontend/src/api/client.test.ts::the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too
-digest: 068a02f925001a9f53dac4aa35e089d541600c2fa570d5d9e91580fb2eb874da
+digest: 82e350954cd92458ca8095468681c1ee39552aa3b5c83180b2838d9e2424cbc1
 verdict: ACCEPT
-evaluator: voc-eval/142
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: f89cd5cd8
-tree: ce7e095de0540dfb821efb61fcc33708c5f9bea8
+sha: 76fb3cb56
+tree: b9d891bcfc2265b575212a062d3686630a6b1c9c
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ getSourceRunStatus ignores the scope it is given.
 diff --git a/voc-datalake/frontend/src/api/client.ts b/voc-datalake/frontend/src/api/client.ts
 --- a/voc-datalake/frontend/src/api/client.ts
 +++ b/voc-datalake/frontend/src/api/client.ts
-@@ -340,7 +340,7 @@
+@@ -344,7 +344,7 @@
        completed_at?: string;
        items_found?: number;
        errors?: string[]
@@ -50,38 +50,36 @@ diff --git a/voc-datalake/frontend/src/api/client.ts b/voc-datalake/frontend/src
 ## Red
 
 ```
-     × reads a source's run in the deployment's scope when asked, inside a workspace too 6ms
+     × reads a source's run in the deployment's scope when asked, inside a workspace too 5ms
  Test Files  1 failed (1)
-      Tests  1 failed | 128 skipped (129)
+      Tests  1 failed | 154 skipped (155)
  FAIL  src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too
 AssertionError: expected 'ws_01JCACME0000000000000000A1' to be undefined
 - Expected:
 + Received:
- ❯ src/api/client.test.ts:411:39
+ ❯ src/api/client.test.ts:412:39
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `client.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
+✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 128 skipped (129)
-```
-
-```
- ✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
- Test Files  1 passed (1)
-      Tests  1 passed | 128 skipped (129)
+      Tests  1 passed | 154 skipped (155)
 ```
 
 ```
- ✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
+✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 128 skipped (129)
+      Tests  1 passed | 154 skipped (155)
+```
+
+```
+✓ src/api/client.test.ts > the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 154 skipped (155)
 ```
 
 ## Reasons
@@ -93,3 +91,4 @@ After `client.ts` was copied back and compared byte-identical to the staged file
 - **Fails on the break.** With the break (getSourceRunStatus ignores the scope it is given), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 53 (at 76fb3cb56): 7.569.00 (slice E) edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

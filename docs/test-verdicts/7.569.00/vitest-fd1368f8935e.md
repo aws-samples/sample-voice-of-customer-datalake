@@ -1,0 +1,97 @@
+---
+item: 7.569.00
+test: voc-datalake/frontend/src/workspace/sharedUntilSwitched.test.ts::a refusal's sentence > is none for any other error, the same sentence under another code included
+digest: aefaae9605f7542c41197a846aa403a5372437a69c77242658752d3fa5c72d82
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-g/author
+sha: 76fb3cb56
+tree: b9d891bcfc2265b575212a062d3686630a6b1c9c
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The route split's slice E, the web app (docs/multi-workspace.md (e4), "E, owed").
+
+## Command
+
+```bash
+bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-datalake/frontend src/workspace/sharedUntilSwitched.test.ts -t '^a refusal'"'"'s sentence > is none for any other error, the same sentence under another code included$'
+```
+
+Every run below is this command (the three green runs with `--reporter=verbose` added), from `voc-datalake/frontend` of a scratch tree whose `voc-datalake` was made equal to 76fb3cb56 (the `tree` above), nothing overlaid, recorded at 76fb3cb56.
+
+## Break
+
+A 409 workspace_required is also read as the shared stores' refusal.
+
+```diff
+diff --git a/voc-datalake/frontend/src/workspace/sharedUntilSwitched.ts b/voc-datalake/frontend/src/workspace/sharedUntilSwitched.ts
+--- a/voc-datalake/frontend/src/workspace/sharedUntilSwitched.ts
++++ b/voc-datalake/frontend/src/workspace/sharedUntilSwitched.ts
+@@ -153,7 +153,7 @@
+  *  web app's state says ({@link sharedUntilSwitchedText}); null for any other error. */
+ export function sharedUntilSwitchedMessage(error: unknown): string | null {
+   const code = apiErrorCode(error)
+-  if (code !== SHARED_IN_EVERY_WORKSPACE_CODE && code !== SHARED_UNTIL_SWITCHED_CODE) return null
++  if (code !== SHARED_IN_EVERY_WORKSPACE_CODE && code !== SHARED_UNTIL_SWITCHED_CODE && code !== 'workspace_required') return null // voc-eval break
+   const named = SERVER_REFUSAL_SENTENCES[serverReason(error) ?? '']
+   if (named !== undefined) return i18n.t(named, { ns: 'common' })
+   return sharedUntilSwitchedText(code === SHARED_IN_EVERY_WORKSPACE_CODE)
+```
+
+## Red
+
+```
+     × is none for any other error, the same sentence under another code included 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 skipped (16)
+ FAIL  src/workspace/sharedUntilSwitched.test.ts > a refusal's sentence > is none for any other error, the same sentence under another code included
+AssertionError: expected [ …(2) ] to strictly equal [ null, null ]
+- Expected
++ Received
+-   null,
++   "Projects, people and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.",
+ ❯ src/workspace/sharedUntilSwitched.test.ts:68:8
+```
+
+The failure is the test's own expectation, shown above.
+
+## Green
+
+After `sharedUntilSwitched.ts` was copied back and compared byte-identical to the staged file:
+
+```
+ ✓ src/workspace/sharedUntilSwitched.test.ts > a refusal's sentence > is none for any other error, the same sentence under another code included 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
+```
+
+```
+ ✓ src/workspace/sharedUntilSwitched.test.ts > a refusal's sentence > is none for any other error, the same sentence under another code included 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
+```
+
+```
+ ✓ src/workspace/sharedUntilSwitched.test.ts > a refusal's sentence > is none for any other error, the same sentence under another code included 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
+```
+
+## Reasons
+
+- **Tests the item.** Is none for any other error, the same sentence under another code included.
+- **Real path.** The real sharedUntilSwitchedMessage, ApiError and the English catalog; nothing is stubbed.
+- **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
+  answer, not values the code under test computed.
+- **Fails on the break.** With the break (a 409 workspace_required is also read as the shared stores' refusal), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
+- **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
