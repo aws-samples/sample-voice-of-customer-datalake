@@ -201,6 +201,11 @@
     "deploymentShared": "Les projets, les personnes, les agents, les paramètres de l’entreprise et le brief de l’accueil sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : ce que vous voyez et créez ici n’appartient pas qu’à {{name}}.",
     "sharedUntilSwitched": "Les projets, les personnes et les agents sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : faites-le hors d’un espace de travail ou dans l’espace de travail par défaut.",
     "sharedInEveryWorkspace": "Les personnes et les agents sont partagés dans tout le déploiement jusqu'à l'activation des espaces de travail : faites-le en dehors d'un espace de travail.",
+    "sharedUntilSwitchedMoved": "Les projets, les personnes et les agents sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : faites-le dans l’espace de travail par défaut.",
+    "sharedInEveryWorkspaceMoved": "Les personnes et les agents sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : faites-le dans l’espace de travail par défaut.",
+    "sharedMovedAskAdministrator": "Les personnes et les agents ne peuvent pas être modifiés dans cet espace de travail tant que le déplacement du déploiement vers l’espace de travail par défaut n’est pas terminé : demandez à votre administrateur.",
+    "movedSettings": "Depuis le déplacement de ce déploiement dans son espace de travail par défaut, ces paramètres sont ceux de l’espace de travail par défaut.",
+    "openInDefault": "Les ouvrir dans l’espace de travail par défaut",
     "moreFailed": "La page suivante n’a pas pu être chargée. Choisissez Afficher plus pour réessayer.",
     "refreshFailed": "La liste n’a pas pu être actualisée : elle n’est peut-être plus à jour.",
     "members": {

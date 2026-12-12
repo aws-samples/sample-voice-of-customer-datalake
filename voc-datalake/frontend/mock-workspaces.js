@@ -86,7 +86,18 @@ const DAY_MS = 86_400_000;
 // `resolve`: the projects API's flip (3h-S12, shared/project_request_scope.py RESOLVE), off as on a deployment today;
 // `PUT /__mock/workspaces {"enabled": true, "resolve": true}` models it (a workspace's own projects, its pin rule).
 // `required`: a deployment born on workspaces (false, true or 'refusal'; see the header and `control`).
-const state = { enabled: false, workspaces: [], created: 0, platformAdmin: true, resolve: false, required: false };
+const state = {
+  enabled: false, workspaces: [], created: 0, platformAdmin: true, resolve: false, required: false, moved: false,
+};
+
+/**
+ * Whether the mock deployment has moved into its default workspace (`moved: true` on the switch; the route split's
+ * slice A): `GET /me/workspaces` then says `deployment_moved` with `workspaces_required`, an enable closes no breaker
+ * (mock-sources.js), and an agents write naming no workspace is the 409 `workspace_required` (mock-server.js).
+ */
+export function isDeploymentMoved() {
+  return state.moved;
+}
 
 /** Whether the mock models the projects API's flip (see `state`). */
 export const resolving = () => state.resolve;
@@ -438,8 +449,8 @@ function bornRefusal(body) {
 }
 
 /**
- * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?}: the dev switch (no other method is
- * served); each call starts afresh.
+ * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?, moved?}: the dev switch (no other method
+ * is served); each call starts afresh. `moved: true` is a deployment moved into default ({@link isDeploymentMoved}).
  */
 function control(req, res, send, shared) {
   shared.collectJson(req, res, (body) => {
@@ -469,9 +480,12 @@ function control(req, res, send, shared) {
     // `member` (or a born deployment's `platformAdmin: false`) also makes the caller no platform admin to these routes;
     // off again restores the default.
     state.platformAdmin = !(body.enabled && member !== undefined) && body.platformAdmin !== false;
-    state.required = body.required ?? false;
+    // A moved deployment requires a workspace, as the server's `my_workspaces` says (`required = RESOLVE or moved`).
+    state.moved = body.enabled && body.moved === true;
+    state.required = state.moved ? true : body.required ?? false;
     // A deployment born on workspaces has the projects' flip on: a workspace's own projects answer inside it.
-    state.resolve = body.enabled && (body.resolve === true || state.required !== false);
+    // (from the switch's own `required`: a move requires a workspace but does not turn the projects' flip on)
+    state.resolve = body.enabled && (body.resolve === true || (body.required ?? false) !== false);
     send(200, { enabled: state.enabled });
   });
 }
@@ -514,7 +528,10 @@ export function handleWorkspaceRoutes(req, res, url, send, shared) {
   if (handleProjectsList(req, url, send, shared)) return true;
   if (req.method !== 'GET') return false;
   if (url.pathname === '/me/workspaces') {
-    send(200, { workspaces: myWorkspaces(shared), ...(state.required === true ? { workspaces_required: true } : {}) });
+    send(200, {
+      workspaces: myWorkspaces(shared), ...(state.required === true ? { workspaces_required: true } : {}),
+      ...(state.moved ? { deployment_moved: true } : {}),
+    });
     return true;
   }
   if (url.pathname === '/me/workspaces/current') {

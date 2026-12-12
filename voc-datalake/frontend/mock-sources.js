@@ -23,7 +23,7 @@ import { csvUploadCounts, recordImportRun } from './mock-import-history.js';
 import { detectColumns, wizardCsvBody } from './mock-import-wizard.js';
 import { effectiveBrands, radarBrandRefusal, workspaceOf } from './mock-radar-brands.js';
 import { SYSTEM_LOG_ROUTES } from './mock-system-logs.js';
-import { resolve as resolveWorkspace } from './mock-workspaces.js';
+import { isDeploymentMoved, resolve as resolveWorkspace } from './mock-workspaces.js';
 
 const DAY_MS = 86_400_000;
 /** How long a mock scraper / source run stays 'running' before it completes. */
@@ -503,7 +503,8 @@ const CLOSED_CIRCUIT = Object.freeze({ tripped: false, tripped_at: null, failure
 const UNSCHEDULED_SOURCES = new Set(['s3_import', 'synthetic_reviews']);
 const NO_SCHEDULE = 'This plugin has no schedule: it runs when started (Run now, or an upload for the S3 import).';
 
-// Enable also closes the breaker (the real route deletes the TRIPPED row first).
+// Enable also closes the breaker (the real route deletes the TRIPPED row first), before the move into default; after
+// it the breaker is default's and an enable leaves it (`circuit_reset: false`, no circuit: integrations_handler.py).
 function toggleSource({ shared }, source, action) {
   const error = sourceError(source);
   if (error) return fail(400, error);
@@ -512,6 +513,7 @@ function toggleSource({ shared }, source, action) {
   const entry = sourceEntry(shared, source);
   entry.enabled = enabled;
   if (!enabled) return [200, { success: true, source, enabled }];
+  if (isDeploymentMoved()) return [200, { success: true, source, enabled, circuit_reset: false }];
   entry.circuit = { ...CLOSED_CIRCUIT };
   return [200, { success: true, source, enabled, circuit: { ...CLOSED_CIRCUIT } }];
 }

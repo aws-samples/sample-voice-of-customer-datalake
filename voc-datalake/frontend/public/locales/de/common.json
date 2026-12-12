@@ -198,6 +198,11 @@
     "deploymentShared": "Projekte, Personen, Agenten, Unternehmenseinstellungen und das Briefing auf der Startseite werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Was Sie hier sehen und anlegen, gehört nicht nur {{name}}.",
     "sharedUntilSwitched": "Projekte, Personen und Agenten werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Tun Sie dies außerhalb eines Arbeitsbereichs oder im Standardarbeitsbereich.",
     "sharedInEveryWorkspace": "Personen und Agenten werden bis zur Aktivierung der Arbeitsbereiche im gesamten Deployment geteilt: Führen Sie dies außerhalb eines Arbeitsbereichs aus.",
+    "sharedUntilSwitchedMoved": "Projekte, Personen und Agenten werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Tun Sie dies im Standardarbeitsbereich.",
+    "sharedInEveryWorkspaceMoved": "Personen und Agenten werden bis zur Aktivierung der Arbeitsbereiche im gesamten Deployment geteilt: Führen Sie dies im Standardarbeitsbereich aus.",
+    "sharedMovedAskAdministrator": "Personen und Agenten können in diesem Arbeitsbereich erst geändert werden, wenn der Umzug des Deployments in den Standardarbeitsbereich abgeschlossen ist: Wenden Sie sich an Ihren Administrator.",
+    "movedSettings": "Seit diese Bereitstellung in ihren Standardarbeitsbereich umgezogen ist, gehören diese Einstellungen zum Standardarbeitsbereich.",
+    "openInDefault": "Im Standardarbeitsbereich öffnen",
     "moreFailed": "Die nächste Seite konnte nicht geladen werden. Wählen Sie „Mehr anzeigen“, um es erneut zu versuchen.",
     "refreshFailed": "Die Liste konnte nicht aktualisiert werden und ist möglicherweise nicht mehr aktuell.",
     "members": {

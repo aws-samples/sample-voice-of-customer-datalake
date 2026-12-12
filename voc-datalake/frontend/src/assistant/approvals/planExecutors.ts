@@ -89,7 +89,8 @@ export async function runSource(args: RunSourceArgs, ctx: WriteToolExecutionCont
   }
 }
 
-/** `PUT /sources/{source}/enable|disable`; enabling also closes a tripped circuit breaker (server side). */
+/** `PUT /sources/{source}/enable|disable`; before the move into default, enabling also closes the deployment's
+ *  tripped circuit breaker (server side); after it, it leaves it (`circuit_reset: false`). The status is read again. */
 export async function setSourceEnabled(args: SetSourceEnabledArgs, ctx: WriteToolExecutionContext): Promise<ExecutionResult> {
   await (args.enabled ? api.enableSource(args.source) : api.disableSource(args.source))
   refreshAfterWrite(ctx, keysFor.sources())

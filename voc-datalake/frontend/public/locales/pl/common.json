@@ -191,6 +191,11 @@
     "deploymentShared": "Projekty, osoby, agenci, ustawienia firmy i podsumowanie na stronie głównej są wspólne dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: to, co tu widzisz i tworzysz, nie należy tylko do {{name}}.",
     "sharedUntilSwitched": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym lub w domyślnym obszarze roboczym.",
     "sharedInEveryWorkspace": "Osoby i agenci są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym.",
+    "sharedUntilSwitchedMoved": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to w domyślnym obszarze roboczym.",
+    "sharedInEveryWorkspaceMoved": "Osoby i agenci są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: zrób to w domyślnym obszarze roboczym.",
+    "sharedMovedAskAdministrator": "Osób i agentów nie można zmieniać w tym obszarze roboczym, dopóki przeniesienie wdrożenia do domyślnego obszaru roboczego nie zostanie zakończone: skontaktuj się z administratorem.",
+    "movedSettings": "Odkąd to wdrożenie przeniesiono do domyślnego obszaru roboczego, te ustawienia należą do domyślnego obszaru roboczego.",
+    "openInDefault": "Otwórz je w domyślnym obszarze roboczym",
     "moreFailed": "Nie udało się wczytać następnej strony. Wybierz Pokaż więcej, aby spróbować ponownie.",
     "refreshFailed": "Nie udało się odświeżyć listy, więc może być nieaktualna.",
     "members": {

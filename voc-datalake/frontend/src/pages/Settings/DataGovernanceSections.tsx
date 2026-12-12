@@ -9,6 +9,7 @@ import DimensionsManager from '../../components/DimensionsManager/DimensionsMana
 import SourcesManager from '../../components/SourcesManager/SourcesManager'
 import { SectionHeader } from '../Company/ContextParts'
 import WorkspaceConfigNotice from '../../workspace/WorkspaceConfigNotice'
+import { DeploymentScoped } from '../../workspace/MovedToDefaultNotice'
 import { ConfigScopeContext } from '../../workspace/configScope'
 import { cardAnchorId } from './adminTabLabels'
 import type { LucideIcon } from 'lucide-react'
@@ -29,9 +30,12 @@ export function DimensionsSection() {
   const { t } = useTranslation('settings')
   return (
     <Section icon={Layers} title={t('dimensions.title')} description={t('dimensions.description')}>
-      {/* The deployment's dimensions from any address (inside a workspace the notice says so). */}
-      <WorkspaceConfigNotice />
-      <ConfigScopeContext.Provider value="deployment"><DimensionsManager /></ConfigScopeContext.Provider>
+      {/* The deployment's dimensions from any address (inside a workspace the notice says so); once the deployment
+          has moved into default, default's (the route split): the notice says where. */}
+      <DeploymentScoped to="/workspace-settings">
+        <WorkspaceConfigNotice />
+        <ConfigScopeContext.Provider value="deployment"><DimensionsManager /></ConfigScopeContext.Provider>
+      </DeploymentScoped>
     </Section>
   )
 }

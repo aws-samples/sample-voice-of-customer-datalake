@@ -198,6 +198,11 @@
     "deploymentShared": "在启用工作区之前，项目、人员、智能体、公司设置和首页简报在整个部署中共享：您在此处看到和创建的内容不只属于 {{name}}。",
     "sharedUntilSwitched": "在启用工作区之前，项目、人员和智能体在整个部署中共享：请在工作区之外或在默认工作区中进行。",
     "sharedInEveryWorkspace": "在启用工作区之前，人员和代理在整个部署中共享：请在工作区之外执行此操作。",
+    "sharedUntilSwitchedMoved": "在启用工作区之前，项目、人员和智能体在整个部署中共享：请在默认工作区中进行。",
+    "sharedInEveryWorkspaceMoved": "在启用工作区之前，人员和代理在整个部署中共享：请在默认工作区中执行此操作。",
+    "sharedMovedAskAdministrator": "在部署迁移到默认工作区完成之前，无法在此工作区中更改人员和代理：请联系您的管理员。",
+    "movedSettings": "自此部署迁移到其默认工作区后，这些设置属于默认工作区。",
+    "openInDefault": "在默认工作区中打开",
     "moreFailed": "无法加载下一页。请再次选择“显示更多”重试。",
     "refreshFailed": "无法刷新列表，因此它可能不是最新的。",
     "members": {

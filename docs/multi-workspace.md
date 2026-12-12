@@ -3953,10 +3953,36 @@ comparison lands).
     (`deploymentScoped` false once moved, so a plan's agents steps send default's header: until D a plan with agents
     steps breaks at its first one after the move; the stream's `deployment-freeze.ts` learns the move); and MCP's own
     token exchange and token rows (question 13, accepted by the owner, 2026-12-10 23:23).
-  - **E, owed: the SPA.** A already turns on its existing workspace gate (`workspaces_required` after the move), under
-    which a source's enable and disable answer a 400 inside a workspace, so E must reach them outside one; and
-    `useSourceSchedule.ts` shows the breaker closed after any enable outside a workspace, which after the move must
-    read `circuit_reset: false`; needs a frontend owner.
+  - **E, the SPA (7.569.00).** A already turns on its existing workspace gate (`workspaces_required` after the move).
+    E reads `GET /me/workspaces` `deployment_moved` (frontend/src/workspace/workspacesRequired.ts):
+    - a source's enable and disable go without `X-Workspace-Id` as before (shared after the move);
+    - an enable answering `circuit_reset: false` shows no closed breaker (`useSourceSchedule.ts`);
+    - Data sources offers no Deployment scope once moved (its Reset and credential save would be the 409), and says
+      where it went when one is asked for;
+    - Administration's Categories, Dimensions and the deployment brand say where their settings went and link to
+      default's own editors;
+    - the shared stores' refusals point to default (the server's sentence first);
+    - the agents' and workflows' calls name the workspace once moved;
+    - the gate's moved paths are pinned.
+
+    Named, not in E:
+    - M3's resume does not check the web app's `projectsPerWorkspace`.
+    - The S3 import's Run now stays without a workspace: after the move the move's 409, inside a workspace the
+      integrations API's 400 (a server gap).
+    - A platform administrator who entered default without being its member reads its agents with the one 404 once
+      the agents' calls name it (the agents API enters by membership only).
+    - The moved notice's link names the slug `default`; when that slug is a workspace's that isn't the mark's (taken
+      before 7.110.00), it leads there.
+    - After the move a workspace other than default lists its own agents and workflows under the shared-data banner,
+      and its new automation is still refused up front: a follow-up.
+    - Reads sent without a workspace keep the deployment's rows from before the move: the request wizard's board
+      evidence, the deployment's source profiles in the agents' sections, the assistant's sessions list. Pointing
+      them at default is a follow-up.
+
+    **Owed before `run --apply` is lifted**, each its own item after E:
+    - Sources' profile editor: its one Save writes the shared retention windows and then the moved profiles;
+    - Administration → Users: a new user and a group change moved even with a header, and the category access of
+      the deployment's row.
   - **The engineering agents** stay moved even with a header until 3g3-c opens them in a workspace.
 - **(e5) The rows' attributes (M3-4, the opening, M4).** The agents API reads the freeze row, the mark and the
   `default` slug's guard through its one membership statement, which allows the resolver's attribute names (`role`,

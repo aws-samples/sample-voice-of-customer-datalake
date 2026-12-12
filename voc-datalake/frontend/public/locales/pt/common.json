@@ -201,6 +201,11 @@
     "deploymentShared": "Projetos, pessoas, agentes, configurações da empresa e o resumo da página inicial são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: o que você vê e cria aqui não é só de {{name}}.",
     "sharedUntilSwitched": "Projetos, pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isto fora de um espaço de trabalho ou no espaço de trabalho padrão.",
     "sharedInEveryWorkspace": "Pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isso fora de um espaço de trabalho.",
+    "sharedUntilSwitchedMoved": "Projetos, pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isto no espaço de trabalho padrão.",
+    "sharedInEveryWorkspaceMoved": "Pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isto no espaço de trabalho padrão.",
+    "sharedMovedAskAdministrator": "Pessoas e agentes não podem ser alterados neste espaço de trabalho até que a mudança da implantação para o espaço de trabalho padrão termine: fale com o seu administrador.",
+    "movedSettings": "Desde que esta implantação foi movida para o seu espaço de trabalho padrão, estas configurações são as do espaço de trabalho padrão.",
+    "openInDefault": "Abri-las no espaço de trabalho padrão",
     "moreFailed": "Não foi possível carregar a próxima página. Escolha Mostrar mais para tentar novamente.",
     "refreshFailed": "Não foi possível atualizar a lista, então ela pode estar desatualizada.",
     "members": {

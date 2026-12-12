@@ -33,8 +33,10 @@ interface ScheduleState {
  * shared query key lets TanStack Query dedupe them; each card reads its own
  * entry, and a toggle or reset writes its answer back into that shared entry.
  *
- * Enabling also closes the breaker server-side (`PUT /sources/{source}/enable`),
- * so a successful enable writes a closed circuit back too.
+ * Before the move into default, enabling also closes the deployment's breaker
+ * server-side (`PUT /sources/{source}/enable` answers it), so a successful enable
+ * writes that circuit back; after the move it closes none (`circuit_reset: false`),
+ * and the status is read again.
  */
 export function useSourceSchedule(sourceId: string, apiEndpoint: string): {
   serverStatus: ScheduleState
@@ -70,12 +72,14 @@ export function useSourceSchedule(sourceId: string, apiEndpoint: string): {
     setLoading(true)
     try {
       const response = next ? await api.enableSource(sourceId) : await api.disableSource(sourceId)
-      // Enabling closes the DEPLOYMENT's breaker (the schedule is the deployment's, sent without X-Workspace-Id).
-      // Outside a workspace that is the breaker the card shows; inside one the card shows the workspace's own,
-      // which enabling leaves as it is, so the status is read again rather than shown closed.
-      const closesShownBreaker = next && !inWorkspace
-      patchOwn(closesShownBreaker ? { enabled: response.enabled, circuit: CLOSED } : { enabled: response.enabled })
-      if (next && !closesShownBreaker) void queryClient.invalidateQueries({ queryKey: statusKey })
+      // Before the move into default, enabling closes the DEPLOYMENT's breaker (the schedule is the deployment's, sent
+      // without X-Workspace-Id) and answers it. Outside a workspace that is the breaker the card shows; inside one
+      // the card shows the workspace's own, which enabling leaves as it is. After the move an enable closes none
+      // (`circuit_reset: false`, no `circuit`). Either way a breaker the answer did not close is read again rather
+      // than shown closed.
+      const shownCircuit = next && !inWorkspace ? response.circuit : undefined
+      patchOwn(shownCircuit === undefined ? { enabled: response.enabled } : { enabled: response.enabled, circuit: shownCircuit })
+      if (next && shownCircuit === undefined) void queryClient.invalidateQueries({ queryKey: statusKey })
     } catch {
       // The toggle stays where it was; the card shows the server's last answer.
     } finally {

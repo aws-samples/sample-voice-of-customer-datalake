@@ -219609,6 +219609,382 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "6d596ab4b"
       }
+    },
+    {
+      "id": "7.569.00",
+      "aliases": [
+        "7.569.0"
+      ],
+      "title": "The route split's slice E, the web app (docs/multi-workspace.md (e4), \"E, owed\").",
+      "source": {
+        "changelog": "7.569.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/client.test.ts",
+          "name": "the agents and workflows calls name no workspace, inside one too (7.80.00) > once the deployment has moved into default (the route split, slice E): the current workspace > %s",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "82e350954cd92458ca8095468681c1ee39552aa3b5c83180b2838d9e2424cbc1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/sourcesStatusSchema.test.ts",
+          "name": "normalizeToggleSource (a source enabled or disabled, and the breaker an enable closed) > carries the closed circuit an enable answers before the move",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f9dd3fa5d3411b4f5f6877b5b44579f7e1a90c2f40e388fcd74ee91a31c3a6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/sourcesStatusSchema.test.ts",
+          "name": "normalizeToggleSource (a source enabled or disabled, and the breaker an enable closed) > names no circuit %s",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f9dd3fa5d3411b4f5f6877b5b44579f7e1a90c2f40e388fcd74ee91a31c3a6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/sourcesStatusSchema.test.ts",
+          "name": "normalizeToggleSource (a source enabled or disabled, and the breaker an enable closed) > reads a non-object answer as a failed toggle that closed nothing",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f9dd3fa5d3411b4f5f6877b5b44579f7e1a90c2f40e388fcd74ee91a31c3a6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/FeatureRequests/FeatureBoard.test.tsx",
+          "name": "promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > once the deployment has moved into default, says Promote isn't open in a workspace, never to go to default",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "afd311b9c43180891d8432246cf4eef870c017cff580903a2a7e3659921d942d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/DataSourcesPage.test.tsx",
+          "name": "this workspace's sources (the page's default) > once the deployment has moved into default, offers no Deployment scope and shows the workspace's, ?scope=deployment too",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "707b3a8d2d3d5237d72bf128735eb8f7691b982689b1a7534500c951888c4ffe",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/DataSourcesPage.test.tsx",
+          "name": "this workspace's sources (the page's default) > says nothing of the move to a platform administrator who did not ask for the Deployment scope",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "707b3a8d2d3d5237d72bf128735eb8f7691b982689b1a7534500c951888c4ffe",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/SourceCard.circuit.test.tsx",
+          "name": "SourceCard circuit breaker notice > enabling the source also clears the notice (before the move: the answer carries the closed circuit)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dbd117671ce4af5b4be956acd78e4b98fad8660118bb57f357732fc37a4ec567",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/SourceCard.circuit.test.tsx",
+          "name": "SourceCard circuit breaker notice > %s keeps the notice and reads the status again",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dbd117671ce4af5b4be956acd78e4b98fad8660118bb57f357732fc37a4ec567",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/movedDeploymentEditors.test.tsx",
+          "name": "once the deployment has moved into default, Administration's moved editors say where they went > %s",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47aad18f71462ae2a9e8f141b8de860bf7bee0e66ece28696e3b72a61f167fbc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/WorkspaceSettings/WorkspaceSettings.test.tsx",
+          "name": "WorkspaceSettings: the workspace's categories, dimensions and source policies > keeps the workspace's own editors once the deployment has moved: the page Administration's notice links to",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b87f6a0ab795e19cba7fbaf1880170e5c50e9fd5bb08b530b0195a0b8e1ad3dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/MovedToDefaultNotice.test.tsx",
+          "name": "a Deployment-scope editor > is itself before the move",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a1f7e132190b88557ed2dccb77f3d3f87f0af985d4c54e95ff4a54669f3c8ed2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/MovedToDefaultNotice.test.tsx",
+          "name": "a Deployment-scope editor > is the notice once moved, linking to default's own editor, never back to the page it is on",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a1f7e132190b88557ed2dccb77f3d3f87f0af985d4c54e95ff4a54669f3c8ed2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.test.tsx",
+          "name": "WorkspaceGate once the deployment has moved into default (the route split, slice E) > moves a caller with one workspace (default, after the move) into it with a full page load, keeping the path",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "adbf667960d20ce5932eab14394921f010dd80b4942360a5167a33f0ab35f8c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.test.tsx",
+          "name": "WorkspaceGate once the deployment has moved into default (the route split, slice E) > offers the picker for two, never the app outside a workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "adbf667960d20ce5932eab14394921f010dd80b4942360a5167a33f0ab35f8c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.test.tsx",
+          "name": "WorkspaceGate once the deployment has moved into default (the route split, slice E) > tells a caller in no workspace so, with sign-out, never the app outside one",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "adbf667960d20ce5932eab14394921f010dd80b4942360a5167a33f0ab35f8c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/sharedUntilSwitched.test.ts",
+          "name": "the up-front sentence (no refusal yet) > %s",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aefaae9605f7542c41197a846aa403a5372437a69c77242658752d3fa5c72d82",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/sharedUntilSwitched.test.ts",
+          "name": "the up-front sentence in a workspace itself slugged default but refused (not the mark's) > asks an administrator once moved, every workspace refused: %s",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aefaae9605f7542c41197a846aa403a5372437a69c77242658752d3fa5c72d82",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/sharedUntilSwitched.test.ts",
+          "name": "the up-front sentence in a workspace itself slugged default but refused (not the mark's) > is the plain one there before the move",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aefaae9605f7542c41197a846aa403a5372437a69c77242658752d3fa5c72d82",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/sharedUntilSwitched.test.ts",
+          "name": "a refusal's sentence > %s, moved: %s, the server saying no known sentence: as the state says",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aefaae9605f7542c41197a846aa403a5372437a69c77242658752d3fa5c72d82",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/sharedUntilSwitched.test.ts",
+          "name": "a refusal's sentence > is the server's own when it is one of the five: %s",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aefaae9605f7542c41197a846aa403a5372437a69c77242658752d3fa5c72d82",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/sharedUntilSwitched.test.ts",
+          "name": "a refusal's sentence > is none for any other error, the same sentence under another code included",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aefaae9605f7542c41197a846aa403a5372437a69c77242658752d3fa5c72d82",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/workspaceRefusals.lockstep.test.ts",
+          "name": "the shared stores' refusal sentences (sharedUntilSwitched.ts) mirror project_request_scope.py > names exactly the five sentences the API holds",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75796bef188ba2eaba5bda4a0d079ad52dec11aaadb608acad3f580bd9a957e5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/workspaceRefusals.lockstep.test.ts",
+          "name": "the shared stores' refusal sentences (sharedUntilSwitched.ts) mirror project_request_scope.py > %s is its key's English copy",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75796bef188ba2eaba5bda4a0d079ad52dec11aaadb608acad3f580bd9a957e5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/workspacesRequired.test.ts",
+          "name": "the deployment moved into default, as GET /me/workspaces says (the route split, slice E) > is moved when the list says deployment_moved: true (with workspaces_required, as the server sends it)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3316b4e01ebd62dde807517c2ed6f439b8bed814f7eb3b9d789f088d4a600d80",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/workspacesRequired.test.ts",
+          "name": "the deployment moved into default, as GET /me/workspaces says (the route split, slice E) > is not moved when the list %s",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3316b4e01ebd62dde807517c2ed6f439b8bed814f7eb3b9d789f088d4a600d80",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/workspacesRequired.test.ts",
+          "name": "the deployment moved into default, as GET /me/workspaces says (the route split, slice E) > stays moved for the page load when a later list says nothing of it (a mark that could not be read then)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3316b4e01ebd62dde807517c2ed6f439b8bed814f7eb3b9d789f088d4a600d80",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/workspacesRequired.test.ts",
+          "name": "the deployment moved into default, as GET /me/workspaces says (the route split, slice E) > is not moved by a 409 workspace_required, which says only that a workspace is required",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3316b4e01ebd62dde807517c2ed6f439b8bed814f7eb3b9d789f088d4a600d80",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspaces.spec.ts",
+          "title": "workspaces > a deployment moved into default > from /agents the picker shows, never the app; inside acme every agents call names acme",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7d88572a4a25363f272fc4bf5acef2bec6756fccaff5f16cec3e1697172a21dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspaces.spec.ts",
+          "title": "workspaces > a deployment moved into default > Data sources offers no Deployment scope, ?scope=deployment showing acme's own",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7d88572a4a25363f272fc4bf5acef2bec6756fccaff5f16cec3e1697172a21dd",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

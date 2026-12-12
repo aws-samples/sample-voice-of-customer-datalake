@@ -45,6 +45,7 @@ const plugins = { list: [issuesManifest] }
 vi.mock('../../plugins', () => ({ getEnabledPlugins: () => plugins.list }))
 
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { setDeploymentMoved } from '../../workspace/workspacesRequired'
 import DataSourcesPage from './DataSourcesPage'
 
 const TRIPPED = { tripped: true, tripped_at: '2026-11-16T09:00:00Z', failure_count: 5, last_error: 'HTTPError: 429' }
@@ -186,6 +187,31 @@ describe("this workspace's sources (the page's default)", () => {
     const deployment = screen.getByRole('radio', { name: 'Deployment' })
     expect([deployment.getAttribute('aria-checked'), document.activeElement === deployment]).toStrictEqual(['true', true])
     expect(await screen.findByRole('note')).toHaveTextContent('deployment-wide feedback')
+  })
+
+  it("once the deployment has moved into default, offers no Deployment scope and shows the workspace's, ?scope=deployment too", () => {
+    // The route split: a Reset or a credential save naming no workspace is the 409 workspace_required after the move.
+    act(() => setDeploymentMoved(true))
+    try {
+      renderDeployment()
+      expect(screen.queryByRole('radiogroup')).toBeNull()
+      // It says where the deployment's sources went, linking there with a full page load.
+      expect(screen.getByRole('note')).toHaveTextContent("these settings are the default workspace's")
+      expect(screen.getByRole('link', { name: 'Open them in the default workspace' }))
+        .toHaveAttribute('href', '/workspace/default/admin/sources/plugins')
+    } finally {
+      act(() => setDeploymentMoved(false))
+    }
+  })
+
+  it('says nothing of the move to a platform administrator who did not ask for the Deployment scope', () => {
+    act(() => setDeploymentMoved(true))
+    try {
+      renderPage('/admin/sources/plugins')
+      expect([screen.queryByRole('radiogroup'), screen.queryByTestId('moved-to-default')]).toStrictEqual([null, null])
+    } finally {
+      act(() => setDeploymentMoved(false))
+    }
   })
 
   it('offers no switch to a plain administrator', () => {

@@ -10,7 +10,9 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import i18n from 'i18next'
 import { describe, expect, it } from 'vitest'
+import { SERVER_REFUSAL_SENTENCES } from './sharedUntilSwitched'
 import {
   BRAND_REFUSALS, DELETE_REFUSALS, DEPLOYMENT_BRAND_REFUSALS, EXPORT_REFUSALS, MEMBER_REFUSALS, PLATFORM_ADMIN_REFUSALS,
   PLATFORM_REFUSALS, PLUGIN_REFUSALS, PLUGIN_NOT_ENABLED, RENAME_REFUSALS, TRIAL_REFUSALS,
@@ -121,5 +123,25 @@ describe('the refusal tables mirror the API', () => {
   it('name exactly the reasons the API assigns or raises, no more and no fewer', () => {
     const byText = (a: string, b: string) => a.localeCompare(b)
     expect([...tableReasons].sort(byText)).toStrictEqual(SERVER_REASONS.map(([, value]) => value ?? '').sort(byText))
+  })
+})
+
+describe("the shared stores' refusal sentences (sharedUntilSwitched.ts) mirror project_request_scope.py", () => {
+  // Before the move and after it (the route split: slice B's `_MOVED` sentences and the ask-your-administrator one,
+  // slice E's copy): each server sentence, word for word, names its key, and the English copy of that key is it.
+  const SHARED = 'shared/project_request_scope.py'
+  const NAMES = ['SHARED_UNTIL_SWITCHED', 'SHARED_IN_EVERY_WORKSPACE', 'SHARED_UNTIL_SWITCHED_MOVED',
+    'SHARED_IN_EVERY_WORKSPACE_MOVED', 'SHARED_MOVED_ASK_ADMINISTRATOR'] as const
+
+  it('names exactly the five sentences the API holds', () => {
+    const byText = (a: string, b: string) => a.localeCompare(b)
+    expect(Object.keys(SERVER_REFUSAL_SENTENCES).sort(byText))
+      .toStrictEqual(NAMES.map((name) => constant(SHARED, name) ?? `${name} missing`).sort(byText))
+  })
+
+  it.each(NAMES)("%s is its key's English copy", (name) => {
+    const sentence = constant(SHARED, name) ?? ''
+    const key = SERVER_REFUSAL_SENTENCES[sentence] ?? `${name}: no key`
+    expect(i18n.t(key, { ns: 'common' })).toBe(sentence)
   })
 })

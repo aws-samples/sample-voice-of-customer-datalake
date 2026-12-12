@@ -13,9 +13,11 @@ import i18n from 'i18next'
 import type { QueryClient } from '@tanstack/react-query'
 import { currentWorkspaceKey, workspacesApi } from '../api/workspacesApi'
 import type { ServerWorkspace } from '../api/workspacesApi'
-import { apiErrorCode } from '../lib/errors'
+import { apiErrorCode, serverReason } from '../lib/errors'
 import { currentWorkspace, useCurrentWorkspace } from './currentWorkspace'
 import { useServerWorkspace } from './useMyWorkspaces'
+import { isDeploymentMoved, useDeploymentMoved } from './workspacesRequired'
+import { DEFAULT_WORKSPACE_SLUG } from './workspacePath'
 
 /** The server's code for the refusal (project_request_scope.py `SHARED_UNTIL_SWITCHED_CODE`). */
 const SHARED_UNTIL_SWITCHED_CODE = 'shared_until_switched_on'
@@ -69,7 +71,8 @@ export function useWorkspaceCheckFailed(): boolean {
   return workspace !== null && server.isError
 }
 
-/** A new automation's refusal: the deployment write's (the web app's: its agents calls carry no workspace). */
+/** A new automation's refusal: the deployment write's (the web app's agents calls carry no workspace before the move
+ *  into default, and name the current one after it: workspacesRequired.ts `deploymentCallScope`). */
 export function useAutomationRefused(): boolean {
   return useSharedStoreWriteRefused()
 }
@@ -97,18 +100,61 @@ function sharedInEveryWorkspace(answer: ServerWorkspace | undefined): boolean {
 export function useSharedRefusalText(): string {
   const workspace = useCurrentWorkspace()
   const server = useServerWorkspace(workspace?.id ?? null)
-  return sharedUntilSwitchedText(server.data?.id === workspace?.id && sharedInEveryWorkspace(server.data))
+  const moved = useDeploymentMoved()
+  return sharedUntilSwitchedText(server.data?.id === workspace?.id && sharedInEveryWorkspace(server.data), moved,
+    workspace?.slug)
 }
 
-/** The refusal in the reader's language (common.json `workspaces.sharedUntilSwitched`; with the projects' switch on,
- *  `workspaces.sharedInEveryWorkspace`). */
-export function sharedUntilSwitchedText(everyWorkspace = false): string {
-  return i18n.t(everyWorkspace ? 'workspaces.sharedInEveryWorkspace' : 'workspaces.sharedUntilSwitched', { ns: 'common' })
+/** common.json's key of each refusal, before the move ("do this outside a workspace…") and after it ("…in the default
+ *  workspace": the route split, the server's `_MOVED` sentences), and the one that asks an administrator. */
+const REFUSAL_KEYS = {
+  sharedUntilSwitched: 'workspaces.sharedUntilSwitched',
+  sharedInEveryWorkspace: 'workspaces.sharedInEveryWorkspace',
+  sharedUntilSwitchedMoved: 'workspaces.sharedUntilSwitchedMoved',
+  sharedInEveryWorkspaceMoved: 'workspaces.sharedInEveryWorkspaceMoved',
+  sharedMovedAskAdministrator: 'workspaces.sharedMovedAskAdministrator',
+} as const
+
+/**
+ * The server's own English sentences (lambda/shared/project_request_scope.py, held to it by
+ * workspaceRefusals.lockstep.test.ts), each to its key: a refusal is told by its sentence first, so the one the web
+ * app cannot tell from its own state reads right too (asking an administrator, when the workspace is slugged default
+ * but is not the mark's, or the mark is malformed).
+ */
+export const SERVER_REFUSAL_SENTENCES: Readonly<Record<string, string>> = Object.fromEntries([
+  ['Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a '
+    + 'workspace or in the default workspace.', REFUSAL_KEYS.sharedUntilSwitched],
+  ['People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace.',
+    REFUSAL_KEYS.sharedInEveryWorkspace],
+  ['Projects, people and agents are shared across the deployment until workspaces are switched on: do this in the '
+    + 'default workspace.', REFUSAL_KEYS.sharedUntilSwitchedMoved],
+  ['People and agents are shared across the deployment until workspaces are switched on: do this in the default '
+    + 'workspace.', REFUSAL_KEYS.sharedInEveryWorkspaceMoved],
+  ["People and agents can't be changed in this workspace until the deployment's move into the default workspace is "
+    + 'finished: ask your administrator.', REFUSAL_KEYS.sharedMovedAskAdministrator],
+])
+
+/**
+ * The refusal in the reader's language (common.json `workspaces.sharedUntilSwitched`; with the projects' switch on,
+ * `workspaces.sharedInEveryWorkspace`). Once the deployment has moved into default (`GET /me/workspaces`
+ * `deployment_moved`) each points to default instead, as the server's do since slice B (`…Moved`); in a workspace that
+ * is itself slugged `default` yet refused (so not the mark's, the server's `_refusal_sentence`), pointing there would be
+ * a dead end, so it asks an administrator.
+ */
+export function sharedUntilSwitchedText(everyWorkspace = false, moved = isDeploymentMoved(),
+  slug: string | undefined = currentWorkspace()?.slug): string {
+  if (moved && slug === DEFAULT_WORKSPACE_SLUG) return i18n.t(REFUSAL_KEYS.sharedMovedAskAdministrator, { ns: 'common' })
+  const before = everyWorkspace ? REFUSAL_KEYS.sharedInEveryWorkspace : REFUSAL_KEYS.sharedUntilSwitched
+  const after = everyWorkspace ? REFUSAL_KEYS.sharedInEveryWorkspaceMoved : REFUSAL_KEYS.sharedUntilSwitchedMoved
+  return i18n.t(moved ? after : before, { ns: 'common' })
 }
 
-/** The refusal's sentence when `error` is it (the server's code), else null. */
+/** The refusal's sentence when `error` is it (the server's code): the one its own sentence names, else as the
+ *  web app's state says ({@link sharedUntilSwitchedText}); null for any other error. */
 export function sharedUntilSwitchedMessage(error: unknown): string | null {
   const code = apiErrorCode(error)
-  if (code === SHARED_IN_EVERY_WORKSPACE_CODE) return sharedUntilSwitchedText(true)
-  return code === SHARED_UNTIL_SWITCHED_CODE ? sharedUntilSwitchedText() : null
+  if (code !== SHARED_IN_EVERY_WORKSPACE_CODE && code !== SHARED_UNTIL_SWITCHED_CODE) return null
+  const named = SERVER_REFUSAL_SENTENCES[serverReason(error) ?? '']
+  if (named !== undefined) return i18n.t(named, { ns: 'common' })
+  return sharedUntilSwitchedText(code === SHARED_IN_EVERY_WORKSPACE_CODE)
 }

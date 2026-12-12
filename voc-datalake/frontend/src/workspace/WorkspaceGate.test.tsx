@@ -33,6 +33,7 @@ vi.mock('./workspacePath', async (importOriginal) => {
 
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { setCurrentWorkspace, useCurrentWorkspace, workspaceHeader } from './currentWorkspace'
+import { setDeploymentMoved, setWorkspacesRequired } from './workspacesRequired'
 import WorkspaceGate from './WorkspaceGate'
 import { platformEntryFor, rememberPlatformEntry } from './platformEntry'
 import { rememberReturnWorkspace } from './returnWorkspace'
@@ -81,6 +82,9 @@ async function expectNotFoundUnasked(routes: Record<string, () => unknown> = {})
 
 beforeEach(() => {
   resetFetchApi()
+  // (the list sets both, and a move once seen is kept for the page load: each test starts before any)
+  setDeploymentMoved(false)
+  setWorkspacesRequired(false)
   rendered.length = 0
   page.workspace = { kind: 'none' }
   // setup.ts stubs localStorage: nothing stored unless a test says so.
@@ -140,6 +144,36 @@ describe('WorkspaceGate without a slug', () => {
     serve([ACME, JUNIPER])
     renderGate('/dashboard?tab=x')
     expect(await screen.findByRole('link', { name: /Acme Outfitters/ })).toHaveAttribute('href', '/workspace/acme/dashboard?tab=x')
+  })
+})
+
+describe('WorkspaceGate once the deployment has moved into default (the route split, slice E)', () => {
+  // GET /me/workspaces sends `deployment_moved` with `workspaces_required` (workspaces_handler.py my_workspaces):
+  // no page opens outside a workspace, and none is a dead end.
+  const serveMoved = (workspaces: readonly object[]) =>
+    routeFetchApi({ 'GET /me/workspaces': () => ({ workspaces, workspaces_required: true, deployment_moved: true }) })
+
+  it('moves a caller with one workspace (default, after the move) into it with a full page load, keeping the path', async () => {
+    const assign = stubLocationAssign('/agents')
+    serveMoved([ACME])
+    renderGate('/agents?tab=runs')
+    await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/workspace/acme/agents?tab=runs'))
+    expect(screen.queryByText(/App page/)).not.toBeInTheDocument()
+  })
+
+  it('offers the picker for two, never the app outside a workspace', async () => {
+    serveMoved([ACME, JUNIPER])
+    renderGate('/dashboard')
+    expect(await screen.findByRole('heading', { name: 'Choose a workspace' })).toBeInTheDocument()
+    expect(screen.queryByText(/App page/)).not.toBeInTheDocument()
+  })
+
+  it('tells a caller in no workspace so, with sign-out, never the app outside one', async () => {
+    serveMoved([])
+    renderGate('/')
+    expect(await screen.findByRole('heading', { name: "You don't belong to a workspace yet" })).toBeInTheDocument()
+    expect([screen.queryByText(/App page/), screen.getByRole('button', { name: 'Sign out' })])
+      .toStrictEqual([null, expect.anything()])
   })
 })
 

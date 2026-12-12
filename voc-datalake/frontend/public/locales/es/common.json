@@ -201,6 +201,11 @@
     "deploymentShared": "Los proyectos, las personas, los agentes, los ajustes de la empresa y el resumen de inicio se comparten en toda la implementación hasta que se activen los espacios de trabajo: lo que ves y creas aquí no es solo de {{name}}.",
     "sharedUntilSwitched": "Los proyectos, las personas y los agentes se comparten en toda la implementación hasta que se activen los espacios de trabajo: hazlo fuera de un espacio de trabajo o en el espacio de trabajo predeterminado.",
     "sharedInEveryWorkspace": "Las personas y los agentes se comparten en todo el despliegue hasta que se activen los espacios de trabajo: hazlo fuera de un espacio de trabajo.",
+    "sharedUntilSwitchedMoved": "Los proyectos, las personas y los agentes se comparten en toda la implementación hasta que se activen los espacios de trabajo: hazlo en el espacio de trabajo predeterminado.",
+    "sharedInEveryWorkspaceMoved": "Las personas y los agentes se comparten en toda la implementación hasta que se activen los espacios de trabajo: hazlo en el espacio de trabajo predeterminado.",
+    "sharedMovedAskAdministrator": "Las personas y los agentes no se pueden cambiar en este espacio de trabajo hasta que termine el traslado de la implementación al espacio de trabajo predeterminado: pide ayuda a tu administrador.",
+    "movedSettings": "Desde que esta implementación se trasladó a su espacio de trabajo predeterminado, esta configuración es la del espacio de trabajo predeterminado.",
+    "openInDefault": "Abrirla en el espacio de trabajo predeterminado",
     "moreFailed": "No se pudo cargar la página siguiente. Elige Mostrar más para volver a intentarlo.",
     "refreshFailed": "No se pudo actualizar la lista, así que puede no estar al día.",
     "members": {

@@ -28,6 +28,8 @@ import Notice from '../../components/Notice/Notice'
 import { RADIO_KEYS, rovingIndex } from '../../utils/rovingIndex'
 import { ConfigScopeContext } from '../../workspace/configScope'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useDeploymentMoved } from '../../workspace/workspacesRequired'
+import MovedToDefaultNotice from '../../workspace/MovedToDefaultNotice'
 import { DataSourcesSection } from './SettingsSections'
 import type { SourceScope } from './adminPaths'
 import { useSourceInPath, useSourceScope } from './useAdminLocation'
@@ -76,17 +78,32 @@ function ScopedCards({ scope, children }: Readonly<{ scope: SourceScope; childre
   return <ConfigScopeContext.Provider key={scope} value={scope}>{children}</ConfigScopeContext.Provider>
 }
 
+/**
+ * The scope the page shows, whether it may offer the Deployment scope, and whether a platform administrator asked
+ * for one the move took away. Once the deployment has moved into default (the route split) its sources are
+ * default's: a Reset or a credential save naming no workspace is the 409 workspace_required, so there is no
+ * Deployment scope to offer, and one asked for (`?scope=deployment`) says where it went. (The schedule's switch still
+ * goes without X-Workspace-Id: the schedule stays the deployment's, shared after the move.)
+ */
+function usePageScope(platformAdministrator: boolean) {
+  const [requested, setScope] = useSourceScope()
+  const moved = useDeploymentMoved()
+  const mayUseDeployment = platformAdministrator && !moved
+  const scope: SourceScope = requested === 'deployment' && mayUseDeployment ? 'deployment' : 'workspace'
+  const askedAfterTheMove = moved && platformAdministrator && requested === 'deployment'
+  return { scope, setScope, mayUseDeployment, askedAfterTheMove }
+}
+
 export default function DataSourcesPage({ apiEndpoint, isAdmin, isPlatformAdmin }: DataSourcesPageProps) {
   const { t } = useTranslation('settings')
   const workspace = useCurrentWorkspace()
-  const [requested, setScope] = useSourceScope()
   const openSource = useSourceInPath()
-  const mayUseDeployment = isAdmin && isPlatformAdmin
-  const scope: SourceScope = requested === 'deployment' && mayUseDeployment ? 'deployment' : 'workspace'
+  const { scope, setScope, mayUseDeployment, askedAfterTheMove } = usePageScope(isAdmin && isPlatformAdmin)
   // Outside a workspace the page is the deployment's whatever the scope says.
   const deploymentShown = scope === 'deployment' || workspace === null
   return (
     <>
+      {askedAfterTheMove ? <MovedToDefaultNotice path="/admin/sources/plugins" /> : null}
       {mayUseDeployment && workspace !== null ? <ScopeSwitch scope={scope} onChange={setScope} /> : null}
       {deploymentShown ? (
         <Notice variant="banner" tone="warn" role="note" icon={Info} text={t('deploymentSources.notice')} />

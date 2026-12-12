@@ -10,6 +10,7 @@ import { ADMIN, APP_USER, BOARD_USER, fakeBoard, fixtureRequest, fixtureSupport,
 import { workspacesApi } from '../../api/workspacesApi'
 import type { ServerWorkspace } from '../../api/workspacesApi'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { setDeploymentMoved } from '../../workspace/workspacesRequired'
 import { ACME } from '../../test/workspaceFixtures'
 
 vi.mock('../../api/projectsApi', () => ({
@@ -333,6 +334,18 @@ describe('promoting a request to a project', () => {
       // (the switch on: every workspace is refused, default too, so the note sends no one there)
       await expectPromoteOffUpFront({ user, board, panel },
         /^People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace\.$/)
+    })
+
+    it("once the deployment has moved into default, says Promote isn't open in a workspace, never to go to default", async () => {
+      // The route split: Promote is the 409 moved_into_default in every workspace, default too.
+      setDeploymentMoved(true)
+      try {
+        const { user, board, panel } = await openPromotePanel()
+        await expectPromoteOffUpFront({ user, board, panel },
+          /^Promote to project isn't available in a workspace yet: it reads only the deployment's board requests\.$/)
+      } finally {
+        setDeploymentMoved(false)
+      }
     })
   })
 

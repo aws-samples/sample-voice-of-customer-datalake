@@ -36,6 +36,7 @@ import { ApiError } from '../../lib/errors'
 import { useAuthStore } from '../../store/authStore'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
+import { setDeploymentMoved } from '../../workspace/workspacesRequired'
 import WorkspaceSettings, { WorkspaceSettingsCards } from './WorkspaceSettings'
 
 const PLUGINS = '/me/workspaces/current/plugins'
@@ -126,6 +127,20 @@ describe("WorkspaceSettings: the workspace's categories, dimensions and source p
     expect(await screen.findByRole('region', { name: 'Categories' })).toHaveTextContent(/A new workspace has none/)
     expect((await screen.findAllByText('Trail gear')).length).toBeGreaterThan(0)
     expect(screen.getByRole('region', { name: 'Dimensions' })).toBeInTheDocument()
+  })
+
+  it("keeps the workspace's own editors once the deployment has moved: the page Administration's notice links to", async () => {
+    // The route split: Administration's Deployment-scope Categories and Dimensions link here in default
+    // (workspace/MovedToDefaultNotice.tsx); this page must be the editors, never that notice again.
+    setDeploymentMoved(true)
+    try {
+      renderPage({ ...ACME, slug: 'default' })
+      expect(await screen.findByRole('region', { name: 'Categories' })).toBeInTheDocument()
+      expect([screen.getByRole('region', { name: 'Dimensions' }), screen.queryByTestId('moved-to-default')])
+        .toStrictEqual([expect.anything(), null])
+    } finally {
+      setDeploymentMoved(false)
+    }
   })
 
   it("edits the workspace's profiles with no retention field: the deployment's window applies", async () => {

@@ -198,6 +198,11 @@
     "deploymentShared": "Projects, people, agents, company settings and the home brief are shared across the deployment until workspaces are switched on: what you see and create here does not belong to {{name}} alone.",
     "sharedUntilSwitched": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace.",
     "sharedInEveryWorkspace": "People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace.",
+    "sharedUntilSwitchedMoved": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.",
+    "sharedInEveryWorkspaceMoved": "People and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.",
+    "sharedMovedAskAdministrator": "People and agents can't be changed in this workspace until the deployment's move into the default workspace is finished: ask your administrator.",
+    "movedSettings": "Since this deployment moved into its default workspace, these settings are the default workspace's.",
+    "openInDefault": "Open them in the default workspace",
     "moreFailed": "The next page could not be loaded. Choose Show more to try again.",
     "refreshFailed": "The list could not be refreshed, so it may be out of date.",
     "members": {

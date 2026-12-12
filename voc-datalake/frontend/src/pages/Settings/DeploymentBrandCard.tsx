@@ -18,8 +18,15 @@ import { deploymentBrandApi, deploymentBrandKey } from '../../api/brandApi'
 import { DEPLOYMENT_BRAND_REFUSALS } from '../../workspace/workspaceRefusals'
 import BrandEditorCard from './BrandEditorCard'
 import { EMPTY_BRAND_FIELDS, useBrandDraft } from './useSettingsSync'
+import { DeploymentScoped } from '../../workspace/MovedToDefaultNotice'
 
+/** The deployment's brand; once the deployment has moved into default (the route split) it is default's, so the
+ *  card says where it went instead of an editor whose save would be the move's 409. */
 export default function DeploymentBrandCard() {
+  return <DeploymentScoped to="/admin/general#brand"><DeploymentBrandEditor /></DeploymentScoped>
+}
+
+function DeploymentBrandEditor() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const isAdmin = useIsAdmin()

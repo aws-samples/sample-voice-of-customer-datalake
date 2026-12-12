@@ -17,6 +17,7 @@ import { LabeledField } from '../../components/LabeledField/LabeledField'
 import WriteError from './WriteError'
 import { useDeploymentShared, useSharedRefusalText, useSharedStoreWriteRefused } from '../../workspace/sharedUntilSwitched'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 import { useBoardWrite } from './useBoardQueries'
 import type { FeatureRequest, PromoteResult } from '../../api/featureRequestsApi'
 import { SKIP_REASON_LABELS } from './boardLabels'
@@ -54,6 +55,21 @@ function PromoteOutcome({ result }: Readonly<{ result: PromoteResult }>) {
   )
 }
 
+/**
+ * Why Promote is off here, or null outside a workspace. Said only once the server answered that it shares: while the
+ * answer is coming, Promote is simply off. Once the deployment has moved into default (the route split) Promote is
+ * off in every workspace, default too (the server's 409 moved_into_default, "not open there yet"), so the shared
+ * stores' "do this in the default workspace" would point there for nothing: the workspace's note says it.
+ */
+function usePromoteNote(inWorkspace: boolean): string | null {
+  const { t } = useTranslation('featureRequests')
+  const shared = useDeploymentShared()
+  const sharedText = useSharedRefusalText()
+  const moved = useDeploymentMoved()
+  if (shared && !moved) return sharedText
+  return inWorkspace ? t('promote.notInWorkspace') : null
+}
+
 export default function PromotePanel({ request }: Readonly<{ request: FeatureRequest }>) {
   const { t } = useTranslation('featureRequests')
   const projects = useQuery({ queryKey: projectsKey(), queryFn: () => projectsApi.getProjects() })
@@ -71,11 +87,7 @@ export default function PromotePanel({ request }: Readonly<{ request: FeatureReq
   // (the server's 400, feature_boards_access.py refuse_in_workspace), so it is off there, before any project is made.
   const inWorkspace = useCurrentWorkspace() !== null
   const refused = useSharedStoreWriteRefused() || inWorkspace
-  // (said only once the server answered that it shares: while the answer is coming, Promote is simply off)
-  const shared = useDeploymentShared()
-  const sharedText = useSharedRefusalText()
-  const workspaceNote = inWorkspace ? t('promote.notInWorkspace') : null
-  const note = shared ? sharedText : workspaceNote
+  const note = usePromoteNote(inWorkspace)
   const ready = !refused && choice !== '' && (choice !== NEW_PROJECT || newName.trim() !== '')
   return (
     <section className="card p-3 space-y-3" aria-label={t('promote.title')}>

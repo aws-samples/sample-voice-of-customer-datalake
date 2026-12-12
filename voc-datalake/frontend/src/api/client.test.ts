@@ -86,6 +86,7 @@ import * as runtimeConfig from '../runtimeConfig'
 import { useConfigStore } from '../store/configStore'
 import { SESSION_EXPIRED_PATH, resetSessionExpiryForTests } from '../services/sessionExpiry'
 import { setCurrentWorkspace } from '../workspace/currentWorkspace'
+import { setDeploymentMoved } from '../workspace/workspacesRequired'
 import { ACME } from '../test/workspaceFixtures'
 
 const EMPTY_PAGE = { count: 0, items: [] }
@@ -477,6 +478,21 @@ describe("the agents and workflows calls name no workspace, inside one too (7.80
     await call().catch(answerShapeIgnored)
     expect(fetchMock()).toHaveBeenCalledTimes(1)
     expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
+  })
+
+  describe('once the deployment has moved into default (the route split, slice E): the current workspace', () => {
+    // After the move the deployment's agents and workflows are default's: a call naming no workspace is the 409
+    // workspace_required ("open a workspace first"), so each names the one the app is in.
+    afterEach(() => setDeploymentMoved(false))
+
+    it.each(calls)('%s', async (_name, call) => {
+      setCurrentWorkspace(ACME)
+      setDeploymentMoved(true)
+      mockJsonOnce({})
+      await call().catch(answerShapeIgnored)
+      expect(fetchMock()).toHaveBeenCalledTimes(1)
+      expect(requestHeaders(0)['X-Workspace-Id']).toBe(ACME.id)
+    })
   })
 })
 

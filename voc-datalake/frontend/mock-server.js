@@ -41,7 +41,9 @@ import { handleDecisionRoutes } from './mock-decisions.js';
 import { handleRadarRoutes } from './mock-radar.js';
 import { handleParticipantsRoutes } from './mock-participants.js';
 import { handleFeatureRequestRoutes } from './mock-feature-requests.js';
-import { NOT_WORKSPACE_ADMIN, handleWorkspaceRoutes, named, resolve as resolveWorkspace } from './mock-workspaces.js';
+import {
+  NOT_WORKSPACE_ADMIN, handleWorkspaceRoutes, isDeploymentMoved, named, resolve as resolveWorkspace,
+} from './mock-workspaces.js';
 import { handleWorkspaceSettingsRoutes } from './mock-workspace-settings.js';
 import { handleWorkspaceExportRoutes } from './mock-workspace-export.js';
 import { handleWorkspaceDeleteRoutes } from './mock-workspace-delete.js';
@@ -4331,9 +4333,22 @@ function routeWorkflows(req, url, body) {
 
 const AGENTS_WORKFLOWS_ROUTE = /^\/(agents|workflows)(\/.*)?$/;
 
+/** The move's 409 for a call naming no workspace (lambda/shared/deployment_freeze.py `workspace_required`). */
+const MOVED_WORKSPACE_REQUIRED = 'This deployment has moved into its default workspace: open a workspace first.';
+
+/** Once the mock deployment has moved into default (mock-workspaces.js), an agents or workflows write naming no
+ *  workspace is refused, as slice A's middleware refuses it; a cancel stays shared there (`SHARED_AFTER_THE_MOVE`). */
+function refusedAfterTheMove(req, url) {
+  return isDeploymentMoved() && req.method !== 'GET' && !named(req) && !url.pathname.endsWith('/cancel');
+}
+
 function handleAgentsWorkflowsRoutes(req, res, url, send) {
   const match = url.pathname.match(AGENTS_WORKFLOWS_ROUTE);
   if (!match) return false;
+  if (refusedAfterTheMove(req, url)) {
+    send(409, { success: false, error: MOVED_WORKSPACE_REQUIRED, code: 'workspace_required' });
+    return true;
+  }
   collectJson(req, res, (body) => {
     const result = match[1] === 'agents' ? routeAgents(req, url, body) : routeWorkflows(req, url, body);
     send(result[0], result[1]);

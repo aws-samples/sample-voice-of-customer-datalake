@@ -18,6 +18,154 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.569.00] - 2026-12-11
+
+The route split's slice E, **the web app** (docs/multi-workspace.md (e4), "E, owed"). Once the deployment has moved
+into its default workspace, the web app follows the server's slices A and B. The number is a working one, mapped at
+the carry.
+
+### Changed
+
+- **The web app learns of the move**: `GET /me/workspaces` `deployment_moved: true` is read
+  (workspace/workspacesRequired.ts `isDeploymentMoved`, `useDeploymentMoved`). It is absent before the move, under the
+  freeze and when the mark can't be read. Once seen it is kept for the page load, so an answer without it (a mark that
+  could not be read) never undoes it mid-load.
+- **Administration's Deployment-scope editors whose writes moved say where they went**
+  (workspace/MovedToDefaultNotice.tsx `DeploymentScoped`).
+  - These are Categories (with its reprocess), Dimensions and the platform console's deployment brand. Without a
+    workspace, their saves answer the move's 409 after it.
+  - Once moved, each shows "Since this deployment moved into its default workspace, these settings are the default
+    workspace's." It links to default's own editor of them by a full page load: its Workspace settings for Categories
+    and Dimensions, its Administration → General brand card for the deployment brand. There are two new keys in all
+    nine locales: `workspaces.movedSettings`, `workspaces.openInDefault`.
+- **A source's enable shows a closed breaker only when it closed one** (pages/Settings/useSourceSchedule.ts,
+  api/sourcesStatusSchema.ts `normalizeToggleSource`).
+  - Before the move, an enable answers the deployment's closed circuit, as before.
+  - After it, the answer is `circuit_reset: false` with no circuit, so the card reads the status again instead of
+    showing the breaker closed.
+  - Enable and disable still go without `X-Workspace-Id`: the schedule stays the deployment's, shared after the move.
+- **Data sources offers no Deployment scope once moved** (pages/Settings/DataSourcesPage.tsx). The Deployment scope's
+  Reset and credential save, sent without a workspace, answer 409 `workspace_required` after the move. The page shows
+  the workspace's own sources. A platform administrator who asks for the Deployment scope (`?scope=deployment`) gets
+  the line above and the link to default's Data sources.
+- **Promote's note after the move** (pages/FeatureRequests/PromotePanel.tsx) says Promote isn't available in a
+  workspace. Before, it told people to go to the default workspace, where Promote is closed too (the server's 409
+  `moved_into_default`).
+- **The shared stores' refusal points to the default workspace once moved** (workspace/sharedUntilSwitched.ts).
+  - There are three new keys in all nine locales: `workspaces.sharedUntilSwitchedMoved`,
+    `workspaces.sharedInEveryWorkspaceMoved` and `workspaces.sharedMovedAskAdministrator`, the server's sentences
+    since slice B.
+  - A refusal is told by the server's own English sentence when it is one of the five, so its "ask your administrator"
+    (a workspace slugged default that isn't the mark's, or a malformed mark) reads right. Otherwise it is told by its
+    code and the move. The codes are unchanged.
+  - The up-front notice in a workspace itself slugged `default` but refused asks the administrator once moved, as the
+    server does. Pointing to default there would be a dead end.
+- **The agents' and workflows' calls name the current workspace once moved** (api/agentsApi.ts, api/workflowsApi.ts,
+  through `deploymentCallScope`).
+  - After the move the deployment's agents are default's, and a call naming no workspace answers 409
+    `workspace_required` ("open a workspace first").
+  - Before the move they go without the header, as since 7.80.00: naming a workspace would act on that workspace's
+    own agents (3g3-a), not the deployment's the page shows.
+- **The workspace gate**, unchanged: under `deployment_moved` the server also sends `workspaces_required`, so no page
+  opens outside a workspace.
+  - A person with one workspace is moved into it, and two or more get the picker.
+  - A person in none gets "You don't belong to a workspace yet", asking them to ask an administrator, with Sign out.
+    That is today's first run: a stop, by design, until an administrator adds them.
+  - A platform administrator in none gets the platform's workspaces with Enter, or Create a workspace.
+  - An expired session's sign-in keeps the base path (services/sessionExpiry.ts, unchanged).
+  - `workspaces_required` stays set once the move is seen, as the moved flag does.
+- **The dev mock** gains the moved deployment: `PUT /__mock/workspaces {"enabled": true, "moved": true}`.
+  - `GET /me/workspaces` then says both flags.
+  - An enable answers `circuit_reset: false`.
+  - An agents or workflows write naming no workspace answers the move's 409, a cancel excepted.
+
+### Tests
+
+- All vitest, each red on the base first unless noted:
+  - workspacesRequired.test.ts: the moved flag, as the list says it.
+  - client.test.ts: the agents' and workflows' 26 calls each name the workspace once moved, and none before.
+  - SourceCard.circuit.test.tsx: after the move, an enable that closed no breaker keeps the notice and reads the
+    status again.
+  - sourcesStatusSchema.test.ts: `normalizeToggleSource`.
+  - DataSourcesPage.test.tsx: no Deployment scope once moved, and the line with its link when one is asked for.
+  - MovedToDefaultNotice.test.tsx (new): an editor before the move, the line and its link after.
+  - movedDeploymentEditors.test.tsx (new): the real Categories, Dimensions and deployment brand sections show the
+    line and their own link once moved.
+  - FeatureBoard.test.tsx: Promote's note once moved.
+  - sharedUntilSwitched.test.ts (new): each sentence before and after the move, the server's own first.
+  - workspaceRefusals.lockstep.test.ts: the five sentences against project_request_scope.py, and their English copy.
+- Pins, green on the base too, since what they cover needed no change:
+  - WorkspaceGate.test.tsx: a moved answer's redirect, picker and no-workspace screen.
+  - WorkspaceSettings.test.tsx: default's Workspace settings, the notice's link target, keeps its editors once moved.
+- The workspaces e2e (frontend/e2e/tests/workspaces.spec.ts, on the dev mock) gets a moved deployment:
+  - from `/agents` the picker, never the app;
+  - inside acme every agents call names acme;
+  - Data sources offers no Deployment scope.
+
+### Not in it
+
+- **Sources' profile editor after the move: a precondition of lifting `run --apply`**, its own item right after E,
+  under (e4).
+  - Its one Save writes the platform's retention windows (shared after the move) and then the source profiles
+    (moved). After the move that's a half-saved form: the windows save, then the profiles answer the move's 409,
+    "open a workspace first", and the error doesn't say which half was saved.
+  - It is acceptable only while no mark exists. The item gives the windows a Save of their own in Administration,
+    with the profiles' line.
+  - The erasure panels stay right: by email, shared and deployment-wide; by any other field, the server's
+    `moved_into_default`.
+- **Administration → Users after the move: a precondition of lifting `run --apply`**, its own item after the Sources
+  one. Per route, after the move:
+  - a new user and a group change are refused even with a header, sending people to the workspace's Members
+    settings (`MEMBERS_MOVED_MESSAGE`);
+  - the category access of the deployment's row, sent without a workspace, is the move's 409 `workspace_required`;
+  - an edit, an enable and the flags stay shared, and a disable, a delete and a password reset are exempt.
+
+  The page should send people to the workspace's Members settings for what moved.
+- **The notice's link names the slug `default`.** When that slug belongs to a workspace that isn't the mark's (one that
+  took it before 7.110.00), the link leads there. The web app doesn't know the mark's workspace; the server's "ask your
+  administrator" covers that case for the refusals.
+- **The S3 import's Run now** stays without a workspace. After the move it answers the move's 409, and inside a
+  workspace the integrations API refuses it (a 400): a server gap, named.
+- **The engineering agents' writes** are refused after the move even with a header (`MOVED_EVEN_WITH_A_HEADER`), until
+  3g3-c opens them in a workspace. The issues source's read
+  (`GET /agents/engineering/issues-source`) and its read mark (`PUT …/connections/<id>/issues`, refused as above) go
+  without one; the moved e2e leaves the read out of the agents calls it checks.
+- **The Agents page in a workspace other than default, after the move,** lists that workspace's own agents and
+  workflows, as the agents API answers a call naming it (3g3-a). The deployment's are default's then.
+  - The page still shows the shared-data banner, which says its agents are the deployment's.
+  - A new automation there is still refused up front with the shared stores' sentence, though the agents API would
+    take it.
+  - Both are a follow-up under (e4).
+- **In default after the move**, while `GET /me/workspaces/current` is pending or failed, the new automation's dialog
+  briefly asks for an administrator, which is not true there. It should show that sentence only once the answer
+  says the workspace is shared: a follow-up under (e4).
+- **The assistant's plan steps** are slice D's.
+- **Reads sent without a workspace keep the deployment's rows from before the move**, as the middleware refuses only
+  writes:
+  - the request wizard's board evidence (api/featureRequestsApi.ts `deploymentFeatureRequestsApi`,
+    FeatureRequestsMatched.tsx);
+  - the deployment's source profiles in the agents' sections;
+  - the assistant's sessions list.
+
+  They read stale rows rather than fail. Pointing them at default is a follow-up under (e4).
+- **A platform administrator who entered default without being its member** reads its agents with the one 404 once
+  the calls name it (the agents API enters a workspace by membership only, `elevate=False`). Before E those calls went
+  without the header.
+- **M3's resume does not check that the web app was deployed with `projectsPerWorkspace`**
+  (frontend/scripts/deploy.sh). E's tests don't make that cheap: it is the deployed config.json, not the web app's
+  code. The server decides every project link, so it is UX only.
+
+### Tenet check
+
+- **Tenet 1 and D8:** after the move, the web app's calls in default reach the workspace that now holds the
+  deployment's data, and in any other workspace that workspace's own.
+  The writes without a workspace that the server now refuses, as far as this review found, either send their header,
+  say where their settings went, or are named under "Not in it". A write the server refuses in a workspace other than
+  default (a shared store's) gets its sentence pointing to default.
+- **D6:** the codes and the routes are unchanged; only the web app's copy and the header it sends follow the move.
+- **The other tenets:** untouched. No route, key, read or IAM changes.
+- **What it is not:** no change to the server, to the move itself, or to what a person may do.
+
 ## [7.568.00] - 2026-12-11
 
 **7.567.00's rejected seam backstop test now fails at its own check.** Tests and this entry only.

@@ -9,6 +9,8 @@
  * 3. The header's workspace menu switches to Juniper Trail Co.: a full page load to `/workspace/juniper/dashboard`,
  *    whose calls carry juniper's id and never acme's.
  * 4. An unknown slug shows "Workspace not found" with the caller's own workspaces, and the app does not render.
+ * 5. A deployment moved into default (the mock's `moved: true`): from `/agents` the picker, never the app; inside acme
+ *    every agents call names acme; Data sources offers no Deployment scope.
  *
  * MOCK ONLY: it needs the mock's two fictional workspaces (a deployment's are made by its platform admins in the
  * platform console, workspace-admin.spec.ts). The spec turns the mock's workspaces on through its dev
@@ -32,6 +34,9 @@ const TEXT = {
   acme: 'Acme Outfitters',
   juniper: 'Juniper Trail Co.',
 } as const
+
+/** The issues source's path (api/issuesSourceApi.ts ISSUES_SOURCE_PATH), the one agents call sent without a workspace. */
+const ISSUES_SOURCE_PATH = '/agents/engineering/issues-source'
 
 interface MockWorkspace { id: string; slug: string; name: string }
 
@@ -129,6 +134,54 @@ test.describe('workspaces', () => {
       await expect(page.getByRole('heading', { name: TEXT.notFound })).toBeVisible()
       await expect(page.getByRole('link', { name: new RegExp(TEXT.acme) })).toHaveAttribute('href', '/workspace/acme/')
       await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+    })
+  })
+
+  // 5. Once the deployment has moved into default (the route split, slice E; the mock's `moved: true`:
+  // `GET /me/workspaces` says `deployment_moved` with `workspaces_required`): no page opens outside a workspace, the
+  // agents' calls name the workspace (a headerless agents write is the move's 409 there), and Data sources offers no
+  // Deployment scope.
+  test.describe('a deployment moved into default', () => {
+    test.beforeAll(async () => {
+      expect((await apiCall('admin', 'PUT', '/__mock/workspaces', { enabled: true, moved: true })).status).toBe(200)
+      const { body } = await apiCall('admin', 'GET', '/me/workspaces')
+      expect(isRecord(body) ? [body['workspaces_required'], body['deployment_moved']] : []).toStrictEqual([true, true])
+    })
+
+    test.afterAll(async () => {
+      await apiCall('admin', 'PUT', '/__mock/workspaces', { enabled: true })
+    })
+
+    test('from /agents the picker shows, never the app; inside acme every agents call names acme', async ({ page }, testInfo) => {
+      await assertStep(page, roleOf(testInfo), 'workspaces-05-moved-agents', async () => {
+        await page.goto(site('/agents'), { waitUntil: 'domcontentloaded' })
+        await expect(page.getByRole('heading', { name: TEXT.picker })).toBeVisible()
+        await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+        const requests = apiRequests(page, '/workspace/acme/')
+        await page.getByRole('link', { name: new RegExp(TEXT.acme) }).click()
+        await page.waitForURL(/\/workspace\/acme\/agents$/)
+        await settle(page, 500)
+        // The issues source goes without a workspace still (issuesSourceApi.ts; named in CHANGELOG 7.569.00 "Not in
+        // it"), so it is left out; every other agents call names acme.
+        const agents = requests.filter((request) => {
+          const path = new URL(request.url()).pathname
+          return path.startsWith('/agents') && path !== ISSUES_SOURCE_PATH
+        })
+        expect(agents.length).toBeGreaterThan(0)
+        expect(workspaceIds(agents)).toStrictEqual([workspaces['acme']?.id])
+      })
+    })
+
+    test("Data sources offers no Deployment scope, ?scope=deployment showing acme's own", async ({ page }, testInfo) => {
+      test.skip(roleOf(testInfo) !== 'admin', "the Deployment scope is a platform administrator's")
+      await assertStep(page, roleOf(testInfo), 'workspaces-06-moved-sources', async () => {
+        await page.goto(site('/workspace/acme/admin/sources/plugins?scope=deployment'), { waitUntil: 'domcontentloaded' })
+        // It says where the deployment's sources went, linking to default's page.
+        await expect(page.getByTestId('moved-to-default')).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Open them in the default workspace' }))
+          .toHaveAttribute('href', '/workspace/default/admin/sources/plugins')
+        await expect(page.getByRole('radio', { name: 'Deployment' })).toHaveCount(0)
+      })
     })
   })
 })

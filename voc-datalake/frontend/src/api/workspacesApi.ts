@@ -16,7 +16,7 @@ import { fetchApi } from './client'
 import { put } from './requestKit'
 import { isWorkspaceSlug } from '../workspace/workspacePath'
 import type { CurrentWorkspace } from '../workspace/currentWorkspace'
-import { setWorkspacesRequired } from '../workspace/workspacesRequired'
+import { isDeploymentMoved, setDeploymentMoved, setWorkspacesRequired } from '../workspace/workspacesRequired'
 import { PLAYBOOK_ROLES } from './onboardingApi'
 import type { PlaybookRole } from './onboardingApi'
 
@@ -72,6 +72,8 @@ const ListSchema = z.object({ workspaces: z.array(z.unknown()) })
 const CurrentSchema = z.object({ workspace: ServerWorkspaceSchema })
 /** `GET /me/workspaces` with the projects' switch on (3h-S12a-2b); anything else, an older server's answer too: no. */
 const RequiredSchema = z.object({ workspaces_required: z.literal(true) })
+/** `GET /me/workspaces` once the deployment has moved into default (the route split's slice A); else: not moved. */
+const MovedSchema = z.object({ deployment_moved: z.literal(true) })
 
 /** The rows of a `GET /me/workspaces` answer this build can read, in the server's order (by name). */
 export function readMyWorkspaces(raw: unknown): CurrentWorkspace[] {
@@ -92,7 +94,11 @@ export const currentWorkspaceKey = (id: string) => ['my-workspaces', 'current', 
 export const workspacesApi = {
   list: async (): Promise<CurrentWorkspace[]> => {
     const raw = await fetchApi<unknown>('/me/workspaces')
-    setWorkspacesRequired(RequiredSchema.safeParse(raw).success)
+    // Kept once said, for the page load: the server leaves the flag out both before the move and when it cannot read
+    // the mark, so an answer without it never undoes a move this page already saw (a move is not undone mid-load).
+    if (MovedSchema.safeParse(raw).success) setDeploymentMoved(true)
+    // A moved deployment requires a workspace whatever a later answer leaves out (the server sends both together).
+    setWorkspacesRequired(RequiredSchema.safeParse(raw).success || isDeploymentMoved())
     return readMyWorkspaces(raw)
   },
   /** Sent with the current workspace's `X-Workspace-Id` (api/baseUrl.ts); rejects with the API's 404 for a non-member. */

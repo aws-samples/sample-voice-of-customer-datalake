@@ -158,8 +158,8 @@ describe('SourceCard circuit breaker notice', () => {
     expect(mockResetSource).not.toHaveBeenCalled()
   })
 
-  it('enabling the source also clears the notice', async () => {
-    mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true })
+  it('enabling the source also clears the notice (before the move: the answer carries the closed circuit)', async () => {
+    mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, circuit: CLOSED })
     await renderAndEnable()
 
     expect(mockEnableSource).toHaveBeenCalledWith('app_reviews_android')
@@ -167,12 +167,17 @@ describe('SourceCard circuit breaker notice', () => {
     expect(mockResetSource).not.toHaveBeenCalled()
   })
 
-  it("inside a workspace, enabling keeps the workspace's tripped breaker and reads the status again", async () => {
-    // The schedule is the deployment's (enable goes without X-Workspace-Id and closes the deployment's breaker);
-    // the card shows the workspace's own breaker, which enabling does not close.
-    setCurrentWorkspace(ACME)
+  it.each([
+    // The route split: the deployment's breaker is default's, and an enable answers `circuit_reset: false` with no
+    // circuit (api/sourcesStatusSchema.ts normalizeToggleSource leaves it out).
+    ['after the move, an enable that closed no breaker', null, {}],
+    // The schedule is the deployment's (enable goes without X-Workspace-Id and, before the move, closes the
+    // deployment's breaker and answers it); the card shows the workspace's own breaker, which enabling does not close.
+    ["inside a workspace, enabling (which closed only the deployment's)", ACME, { circuit: CLOSED }],
+  ])('%s keeps the notice and reads the status again', async (_case, workspace, answer) => {
+    setCurrentWorkspace(workspace)
     try {
-      mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true })
+      mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, ...answer })
       await renderAndEnable()
 
       await waitFor(() => expect(mockGetSourcesStatus).toHaveBeenCalledTimes(2))

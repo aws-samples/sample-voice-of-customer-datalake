@@ -28,7 +28,7 @@ const PLATFORM_SLUGS: ReadonlySet<string> = new Set(['admin', 'api', 'app', 'pla
  * deployment's data moves into, so no create takes it, but a workspace may hold it (one made before 7.110.00 keeps
  * its address).
  */
-const DEFAULT_WORKSPACE_SLUG = 'default'
+export const DEFAULT_WORKSPACE_SLUG = 'default'
 
 /** `RESERVED_WORKSPACE_SLUGS` in lambda/shared/workspace_ids.py: no create takes one (workspacePath.lockstep.test.ts). */
 export const RESERVED_WORKSPACE_SLUGS: ReadonlySet<string> = new Set([...PLATFORM_SLUGS, DEFAULT_WORKSPACE_SLUG])

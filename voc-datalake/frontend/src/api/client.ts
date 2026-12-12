@@ -75,7 +75,7 @@ import { normalizeFormStatsMap, parseFormStatsResponse } from './feedbackFormSta
 import { normalizeModelCapacity, normalizeModelTestResult, type ModelTestProbe } from './modelTestSchema'
 import { normalizeImageModelCapacity, normalizeImageModelInfo } from './imageModelSchema'
 import { normalizeCustomModels, normalizeWebSearchModels, readSurfaceAllowlist } from './modelSettingsSchema'
-import { normalizeResetSource, normalizeSourcesStatus } from './sourcesStatusSchema'
+import { normalizeResetSource, normalizeSourcesStatus, normalizeToggleSource } from './sourcesStatusSchema'
 
 // API response parser using Zod for runtime validation
 // This satisfies the no-type-assertions rule
@@ -307,11 +307,15 @@ export const api = {
     return normalizeSourcesStatus(await fetchApi<unknown>(`/sources/status${params}`, { method: 'GET' }, scope))
   },
   
-  /** Also closes the source's circuit breaker (the response carries `circuit`). The schedule is the deployment's
-   *  (every workspace's tick fans out from it), so enable and disable go without `X-Workspace-Id`. */
-  enableSource: (source: string) => fetchApi<{ success: boolean; source: string; enabled: boolean; message?: string }>(`/sources/${source}/enable`, put(), 'deployment'),
-  
-  disableSource: (source: string) => fetchApi<{ success: boolean; source: string; enabled: boolean; message?: string }>(`/sources/${source}/disable`, put(), 'deployment'),
+  /** Before the move into default, also closes the deployment's circuit breaker (the answer's `circuit`); after it,
+   *  leaves it (`circuit_reset: false`, no `circuit`): sourcesStatusSchema.ts `normalizeToggleSource`. The schedule is
+   *  the deployment's (every workspace's tick fans out from it), so enable and disable go without `X-Workspace-Id`
+   *  (shared after the move too: lambda/shared/deployment_freeze_routes.py `SHARED_AFTER_THE_MOVE`). */
+  enableSource: async (source: string) =>
+    normalizeToggleSource(await fetchApi<unknown>(`/sources/${source}/enable`, put(), 'deployment')),
+
+  disableSource: async (source: string) =>
+    normalizeToggleSource(await fetchApi<unknown>(`/sources/${source}/disable`, put(), 'deployment')),
 
   /** Admin: close a tripped circuit breaker without turning the schedule back on. */
   resetSource: async (source: string, scope: RequestScope = 'workspace') =>
