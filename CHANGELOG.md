@@ -18,6 +18,58 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.572.00] - 2026-12-12
+
+Tooling only: the roadmap gate takes a vitest `.each` case by its filled title, as it takes a parametrized pytest
+case by its id. Until now an `.each` test could be registered neither by its template, which vitest never reports,
+nor by a case, which the gate's static scan did not know (7.569.00's ten). No product behaviour changes.
+
+### Changed
+
+- **A filled case resolves** (`scripts/feature_gate/resolve.py`, `jsscan.py`): a vitest name is found by its title
+  as written, else as a case an `.each` / `.for` template fills (`Block.case_pattern`; two templates that fill it
+  name it twice). A title as written is taken first: the repository writes a plain title beside a template on
+  purpose (lib/app-exact-grants.test.ts), whether the template's table holds that value too is not seen statically,
+  and the evaluator's run (exactly one test passed) shows a real collision.
+  The placeholders are vitest's own (its `formatTitle`):
+  `%s %d %i %f %j %o %O %c`, the index `%#` / `%$` as digits, `%%` as a percent sign, `$0` / `$1.x` for an array
+  row and `$name` / `$a.b` for an object row; a value may be empty and fills its own title only, never across
+  `' > '`, so an outer `… > %s` never takes an inner template's case (a value holding `' > '` reads as not found,
+  never wrongly found). A case is taken as written; the run per build proves it exists. Its pinned command's `-t`
+  selects it alone.
+- **One entry per test:** a case's key is its template's (`resolve.test_key`, given the tree), so `register` and
+  `check` refuse a second case of one `.each` test in an item ("names the same test as"), as for a pytest test;
+  `check` reads each entry's file once for its key.
+- **`register` refuses a bare template** that vitest always fills ("is an .each template, filled per case: register
+  one case by its filled title"), with the pinned command that lists the cases' names (`vitest list
+  --no-static-parse --json=<the repository's .cache/feature-gate/vitest-cases.json>`, which fills the titles and runs
+  no test: its default static parse reports a template as written). A `$name`-only title is not refused: with array
+  rows vitest leaves it as written. **`accept` refuses what `register` and a carry refuse** (an entry that is not one
+  case), before it judges the verdict, so a template entry registered before this change cannot be accepted.
+- The vitest command is built in one place for a run and for the list (`_vitest`). docs/feature-tests/README.md's
+  `register` row says what an `.each` case shares with a pytest case.
+
+### Tests
+
+- `scripts/feature_gate/test/test_each_cases.py` (new, 16 tests): filled cases of `it.each`, a nested `it.each`,
+  `describe.each` with a plain `it` (its `%s` literal) and with an `it.each`, `$0` / `$1`, `%#`, `%%`, an empty value,
+  and an outer whole-title `%s` beside an inner describe; `register` and `check` each refuse a second case, `register`
+  refuses an always-filled template with its list command and takes a `$name`-only title as written; `accept` refuses
+  a template entry; two templates of one level name a case twice, and a plain title beside a template is taken first;
+  the placeholder regex; the list command per suite. The baseline green, red with each of 16 cuts. The registry's
+  check is unchanged by it (4080 accepted).
+- Red first on 7.569.00's ten, on the real tree at 76fb3cb56, their cases listed by the gate's own command: the
+  gate before this change refuses all 57 real cases ("no test …") and takes the 10 templates; with it the 57 resolve
+  and the 10 are refused at `register`. The gate's tests, ruff and pyright pass.
+
+### Tenet check
+
+- **Product tenets:** 6: the gate names a case its tests really run, holds it to one entry, and tells an author how
+  to list the cases. 1-5 and 7 untouched. Its tests are the gate's own (scripts/feature_gate/test/, outside the
+  pytest rootdir), named in its all-layer no-behaviour exemption, as 7.553.00 to 7.555.00's are.
+- **Data lake tenets:** untouched (no product code).
+- **What it is not:** the ten entries' return to 7.569.00, each by one case; the run per build (still a stub).
+
 ## [7.571.00] - 2026-12-12
 
 A fix to an e2e spec: `boards-public-workspace.spec.ts`'s API test on the dev mock (red since the dev-mock run of

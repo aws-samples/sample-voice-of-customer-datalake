@@ -207,7 +207,7 @@ def test_register_accepts_a_case_id_that_holds_double_colons(repo: Path):
     planted.write(repo, PARAM_FILE, PARAM_SOURCE)
     node = f'{PARAM_FILE}::test_every_route[GET a::b]'
     assert register(repo, node) == 0
-    assert resolve.test_key(units(repo)[0]) == (PARAM_FILE, 'test_every_route')
+    assert resolve.test_key(units(repo)[0], None) == (PARAM_FILE, 'test_every_route')
 
 
 def test_register_refuses_a_case_id_on_a_test_that_is_not_parametrized(repo: Path, capsys: pytest.CaptureFixture[str]):

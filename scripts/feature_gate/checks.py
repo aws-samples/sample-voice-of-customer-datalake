@@ -599,12 +599,14 @@ def _item_problems(ctx: Ctx, ev: Evaluation, item: dict[str, Any], released: set
     for layer in ('unit', 'e2e'):
         for entry in item[layer]:
             tid = tid_of(entry) or repr(entry.get('runner'))
+            # one read of the test's file per new entry (a template's cases are one test, so they share its key)
+            key = resolve.test_key(entry, ctx.root) if tid_of(entry) and tid not in seen else None
             if tid in seen:
                 out.append(f'{tid}: registered twice')
-            elif tid_of(entry) and (key := resolve.test_key(entry)) in keys:
+            elif key is not None and key in keys:
                 out.append(f'{tid}: names the same test as {keys[key]}')
-            elif tid_of(entry):
-                keys[resolve.test_key(entry)] = tid
+            elif key is not None:
+                keys[key] = tid
             seen.add(tid)
             out += _entry_problems(ctx, ev, item, layer, entry)
     return out

@@ -132,9 +132,9 @@ def test_an_import_reached_through_a_link_is_refused(repo: Path, tmp_path_factor
 
 
 def test_the_same_test_named_two_ways_has_one_key():
-    assert resolve.test_key(entry_for(f'{WIDGET_PY}::test_module_level[a-1]')) == (
-        resolve.test_key(entry_for(f'{WIDGET_PY}::test_module_level')))
-    assert resolve.test_key(entry_for(planted.VITEST_ID)) != resolve.test_key(entry_for(planted.PYTEST_ID))
+    assert resolve.test_key(entry_for(f'{WIDGET_PY}::test_module_level[a-1]'), None) == (
+        resolve.test_key(entry_for(f'{WIDGET_PY}::test_module_level'), None))
+    assert resolve.test_key(entry_for(planted.VITEST_ID), None) != resolve.test_key(entry_for(planted.PYTEST_ID), None)
 
 
 def test_the_pytest_digest_covers_its_test_side_imports_not_product_code(repo: Path):

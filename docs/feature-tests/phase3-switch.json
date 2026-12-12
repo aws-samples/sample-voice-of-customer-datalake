@@ -222068,6 +222068,29 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.572.00",
+      "aliases": [
+        "7.572.0"
+      ],
+      "title": "Tooling only: the roadmap gate takes a vitest `.each` case by its filled title, as it takes a parametrized pytest case by its id. Until now an `.each` test could be registered neither by its template, which vitest never reports, nor by a case, which the gate's static scan did not know (7.569.00's ten). No product behaviour changes.",
+      "source": {
+        "changelog": "7.572.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A change to the feature gate's own program (scripts/feature_gate/resolve.py, jsscan.py, cli.py and checks.py, with its tests in scripts/feature_gate/test/ (test_each_cases.py new; test_resolve.py and test_replace.py pass test_key its root): a vitest .each case taken by its filled title, one entry per template at register and check, a bare template refused at register and at accept), outside the pytest rootdir (voc-datalake/), so its tests cannot be registered as product tests; no product behaviour changes. Its tests, scripts/feature_gate/test/test_each_cases.py (16, one parametrized over 10 cases), each red on a cut of the change (16 cuts, the baseline green); and on the real tree at 76fb3cb56, 7.569.00's 57 real .each cases refused by the gate before and resolved after, its 10 templates refused at register.",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

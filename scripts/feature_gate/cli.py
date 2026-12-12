@@ -233,11 +233,12 @@ def _replaceable(reg: registry.Registry, item_id: str, test: str, session: str) 
     return entry
 
 
-def _same_test(item: dict[str, Any], fields: dict[str, Any], old: dict[str, Any] | None) -> None:
-    """``check``'s rule, up front: one entry per test function in an item (a pytest node's cases are one test)."""
-    key = resolve.test_key(fields)
+def _same_test(root: Path, item: dict[str, Any], fields: dict[str, Any], old: dict[str, Any] | None) -> None:
+    """``check``'s rule, up front: one entry per test function in an item (a pytest node's cases are one test, and
+    so are a vitest ``.each`` template's)."""
+    key = resolve.test_key(fields, root)
     other = next((checks.tid_of(e) for layer in ('unit', 'e2e') for e in item.get(layer, [])
-                  if e is not old and checks.tid_of(e) and resolve.test_key(e) == key), None)
+                  if e is not old and checks.tid_of(e) and resolve.test_key(e, root) == key), None)
     if other is not None:
         raise Refused(f'{resolve.test_id(fields)}: names the same test as {other} (one entry per test function in an '
                       f'item: swap the case with --replace {other})')
@@ -273,7 +274,7 @@ def cmd_register(ctx: Ctx, args: argparse.Namespace) -> int:
             raise Refused(str(err)) from err
         if args.drives:
             fields[resolve.DRIVES_KEY] = list(dict.fromkeys(args.drives))
-        _same_test(item, fields, old)
+        _same_test(ctx.root, item, fields, old)
         found = resolve.resolve(ctx.root, fields)
         problems = found.problems or resolve.case_problems(ctx.root, fields)
         if problems:
@@ -324,6 +325,9 @@ def _decide(ctx: Ctx, args: argparse.Namespace, outcome: str) -> tuple[registry.
 
 def cmd_accept(ctx: Ctx, args: argparse.Namespace) -> int:
     with registry_lock(ctx.root):
+        # what register and a carry refuse (7.572.00): an entry that is not one case has nothing to judge
+        if cases := resolve.case_problems(ctx.root, _registered(registry.load(ctx.root), args.item, args.test)[1]):
+            raise Refused(f'{args.test} is not one case: ' + '; '.join(cases))
         reg, entry, v = _decide(ctx, args, 'ACCEPT')
         digest = resolve.resolve(ctx.root, entry).digest
         if len(entry['rejections']) >= 2 and (why := checks.rewrite_problems(ctx, args.item, entry)):

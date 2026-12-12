@@ -2,7 +2,8 @@
 
 No test module is imported or run: every check here is static. A pytest node is found with ``ast`` under the rules of
 voc-datalake/pytest.ini (pytest_static.py); a vitest ``describe > it`` or a Playwright ``describe > test`` title is
-found from string literals by jsscan.py's token pass. A test is refused when it, a class or describe around it, or its
+found from string literals by jsscan.py's token pass, an ``.each`` case by its filled title (the one template it
+fills, 7.572.00). A test is refused when it, a class or describe around it, or its
 module is skipped (``skip``, ``skipif``, ``xfail``; ``.skip``, ``.skipIf``, ``.runIf``, ``.todo``, ``.fixme``,
 ``.fail``), when its file holds a ``.only`` anywhere, when its body skips itself unconditionally (``test.skip()``,
 ``test.skip(true)``), or, for Playwright, when its spec is not one the mock run takes (``MOCK_SPEC_NAMES``). A
@@ -115,12 +116,35 @@ def red_name(entry: dict[str, Any]) -> str:
     return test_id(entry).partition('::')[2].split(SEP)[-1]
 
 
-def test_key(entry: dict[str, Any]) -> tuple[str, str]:
-    """(file, test) whatever spelling names it: a pytest node's parameters do not make another test."""
+def test_key(entry: dict[str, Any], root: Path | None) -> tuple[str, str]:
+    """(file, test) whatever spelling names it: a pytest node's parameters do not make another test, nor (read from
+    the tree at ``root``; None reads no tree) a vitest ``.each`` case's filled title: its key is its template's."""
     path, _, name = test_id(entry).partition('::')
     if entry.get('runner') == 'pytest':
         name = '::'.join(pytest_static.node_parts(name))
+    elif entry.get('runner') == 'vitest' and root is not None:
+        name = _template_path(root, path, name) or name
     return path, name
+
+
+def _template_path(root: Path, path: str, name: str) -> str | None:
+    """The template title of the one ``.each`` test whose case ``name`` is, or None."""
+    try:
+        blocks = jsscan.scan((root / path).read_text(encoding='utf-8')).blocks
+    except (OSError, UnicodeDecodeError):
+        return None
+    found = _named(blocks, name)
+    return found[0].path if len(found) == 1 else None
+
+
+def _named(blocks: list[jsscan.Block], name: str) -> list[jsscan.Block]:
+    """The test blocks ``name`` names: its title as written (a template's too, which register then refuses by
+    name), else the cases ``.each`` templates fill to it. A title as written is taken first: the repository writes a
+    plain title beside a template on purpose (its own case, registrable), and whether the template's table holds that
+    value too is not seen statically; the evaluator's run (exactly one test passed) shows a real collision."""
+    tests = [b for b in blocks if b.kind == 'test']
+    exact = [b for b in tests if b.path == name]
+    return exact or [b for b in tests if (p := b.case_pattern()) is not None and p.fullmatch(name) is not None]
 
 
 def _canonical(path: str) -> bool:
@@ -342,7 +366,8 @@ def _resolve_js(source: str, name: str, runner: str, out: Resolved) -> None:
         out.problems.append(f'{path} skips every test at file level: the gate does not run it')
     elif scan.file_skip == 'conditional':
         out.notes.append(f'{path} has a file-level conditional skip')
-    matches = [b for b in scan.blocks if b.kind == 'test' and b.path == name]
+    # an .each case by its filled title: the one template that fills to it (the run per build proves the case)
+    matches = _named(scan.blocks, name)
     if not matches:
         out.problems.append(f'no test {name!r} in {path} (titles are matched from string literals, joined by "{SEP}")')
         return
@@ -428,14 +453,67 @@ def collect_command(node: str) -> str:
             f'-p no:cacheprovider --no-cov --collect-only -q {shlex.quote(node)}')
 
 
+#: Where each_cases_command's JSON list is written: the repository's own ignored cache (.gitignore's .cache/).
+CASES_REPORT = '.cache/feature-gate/vitest-cases.json'
+
+
+def each_cases_command(entry: dict[str, Any]) -> str:
+    """The pinned command whose JSON list (``CASES_REPORT``) names a vitest file's tests with their titles filled,
+    each ``name`` its titles joined by ``' > '``: ``vitest list --no-static-parse`` collects by running the describe
+    bodies, which fills an ``.each`` title, and runs no test (its default static parse reports the template as
+    written). ``--json=`` names the file in one word: given a word after it, vitest writes its list there."""
+    package = _vitest_package(str(entry['file']))
+    report = '../' * (package.count('/') + 1) + CASES_REPORT   # vitest resolves it from its root, the package
+    return _vitest(str(entry['file']), 'list', f'--no-static-parse --json={report}')
+
+
+def _vitest_package(path: str) -> str:
+    suite = _vitest_suite(path)
+    return suite[1] if suite else 'voc-datalake'
+
+
+def _vitest(path: str, verb: str, tail: str) -> str:
+    """The pinned vitest command for one file (``run`` or ``list``) from the repository root; the CDK suite's moves
+    into voc-datalake first, where its assets resolve, with its 30 s timeouts for a run."""
+    suite = _vitest_suite(path)
+    package = _vitest_package(path)
+    rel = shlex.quote(path.removeprefix(package + '/'))
+    if suite and suite[0] == 'cdk':
+        timeouts = f'--testTimeout {CDK_TIMEOUT_MS} --hookTimeout {CDK_TIMEOUT_MS} ' if verb == 'run' else ''
+        return f'cd {package} && bash ../scripts/pinned.sh npx vitest {verb} {timeouts}{rel} {tail}'
+    return f'bash scripts/pinned.sh npx --prefix {package} vitest {verb} --root {package} {rel} {tail}'
+
+
+def _template_problems(root: Path, entry: dict[str, Any]) -> list[str]:
+    """``register`` refuses a vitest ``.each`` test named by its template (vitest never reports that name: an
+    evaluator judges one case), with the command whose report lists its cases' filled titles."""
+    path, _, name = test_id(entry).partition('::')
+    if not (root / path).is_file():
+        return []
+    try:
+        blocks = jsscan.scan((root / path).read_text(encoding='utf-8')).blocks
+    except UnicodeDecodeError:
+        return []
+    if not any(b.kind == 'test' and b.path == name and b.never_reported for b in blocks):
+        return []
+    return [(f'{path}::{name} is an .each template, filled per case: register one case by its filled title '
+             f'(list them with `{each_cases_command(entry)}`, each case its `name`)')]
+
+
 def case_problems(root: Path, entry: dict[str, Any]) -> list[str]:
     """``register`` refuses a bare name for a parametrized pytest test (an evaluator judges one case), and a case id
     on a test that is not parametrized (pytest collects no such node): both read statically
     (pytest_static.parametrized), never by collecting; a case id is refused only when nothing it does not see could
     give the test cases (pytest_static.takes_params, generates_cases, inherits). The ids are pytest's: the refusal gives
-    the command that lists them, and a named case of a parametrized test is taken as written (the run per build proves it exists)."""
-    if entry.get('runner') != 'pytest':
-        return []
+    the command that lists them, and a named case of a parametrized test is taken as written (the run per build
+    proves it exists). A vitest ``.each`` test is read alike (``_template_problems``)."""
+    if entry.get('runner') == 'vitest':
+        return _template_problems(root, entry)
+    return _pytest_case_problems(root, entry) if entry.get('runner') == 'pytest' else []
+
+
+def _pytest_case_problems(root: Path, entry: dict[str, Any]) -> list[str]:
+    """``case_problems`` for a pytest node."""
     node = str(entry['node'])
     path, _, rest = node.partition('::')   # a path holds no '::': the rest is the name and its case, whole
     if not (root / path).is_file():
@@ -482,25 +560,17 @@ def command(entry: dict[str, Any]) -> str:
 
     vitest's -t matches the describe titles and the test's joined by ``' > '`` (vitest 5), anchored at both ends;
     Playwright's -g matches them joined by spaces, anchored at the end (its full title starts with the project and
-    the file). An ``it.each`` title with ``%s`` placeholders matches no expanded name: run its file and read that
-    test's lines.
+    the file). An ``.each`` case is registered by its filled title (7.572.00), which both match as written.
     """
     runner = entry['runner']
     if runner == 'pytest':
         return ('bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake '
                 f'-p no:cacheprovider --no-cov -q {shlex.quote(str(entry["node"]))}')
     if runner == 'vitest':
-        suite = _vitest_suite(str(entry['file']))
-        package = suite[1] if suite else 'voc-datalake'
-        rel = str(entry['file']).removeprefix(package + '/')
-        title = '-t ' + shlex.quote('^' + _js_regex(str(entry['name'])) + '$')
-        if suite and suite[0] == 'cdk':
-            # The CDK app resolves its relative asset paths (lambda/layers/...) from the working folder: from the root
-            # its suite throws CannotFindAsset before any assertion. validate.sh runs it from voc-datalake (after the
-            # frontend's vite build, which the suite also needs) with its 30 s timeouts: a synth under load passes 5 s.
-            return (f'cd {package} && bash ../scripts/pinned.sh npx vitest run --testTimeout {CDK_TIMEOUT_MS} '
-                    f'--hookTimeout {CDK_TIMEOUT_MS} {shlex.quote(rel)} {title}')
-        return f'bash scripts/pinned.sh npx --prefix {package} vitest run --root {package} {shlex.quote(rel)} {title}'
+        # The CDK app resolves its relative asset paths (lambda/layers/...) from the working folder: from the root its
+        # suite throws CannotFindAsset before any assertion. validate.sh runs it from voc-datalake (after the
+        # frontend's vite build, which the suite also needs) with its 30 s timeouts: a synth under load passes 5 s.
+        return _vitest(str(entry['file']), 'run', '-t ' + shlex.quote('^' + _js_regex(str(entry['name'])) + '$'))
     full = ' '.join(str(entry['title']).split(SEP))
     return ('bash scripts/pinned.sh env E2E_MOCK=1 npx --prefix voc-datalake/frontend/e2e playwright test '
             f'-c voc-datalake/frontend/e2e/playwright.config.ts {shlex.quote(str(entry["spec"]))} '

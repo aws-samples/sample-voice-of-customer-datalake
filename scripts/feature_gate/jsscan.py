@@ -4,7 +4,9 @@ A token pass that knows strings, template literals, comments and regex literals,
 never counts; then every call ``describe|it|test|suite[.<modifier>…](<string literal>, …)`` is a block, nested by
 its parentheses. ``it.each(table)('title', fn)`` and ``describe.skipIf(cond)('title', fn)`` take their title from
 the second call. A title written as a template literal with ``${…}`` cannot be named and is no block anyone can
-register. ``test.skip()`` / ``test.fixme()`` with no title inside a block skips it, and so does one whose condition
+register. An ``.each`` / ``.for`` title is a template its runner fills per case (``%s``, ``%d``, ``%#``, ``$name``…):
+``Block.case_pattern`` matches the titles it is filled to, so a case is named by its filled title (7.572.00).
+``test.skip()`` / ``test.fixme()`` with no title inside a block skips it, and so does one whose condition
 is a literal that always holds (``true``, ``!0``, ``!false``); any other condition is a conditional skip. JSX text with a lone quote or ``/`` may hide a title on its line: such a test is reported as not
 found, never wrongly found.
 """
@@ -25,6 +27,35 @@ IDENT_RE = re.compile(r'[A-Za-z_$][\w$]*')
 NUMBER_RE = re.compile(r'\d[\w.]*')
 ESCAPES = {'n': '\n', 't': '\t', 'r': '\r', '0': '\0'}
 SEP = ' > '
+EACH = ('each', 'for')   # the modifiers whose title is a template filled per case
+FILLED = '(?:(?! > ).)*?'   # what a placeholder is filled to: anything but SEP, maybe nothing (template_regex)
+# vitest's placeholders in an each title (its formatTitle): printf's (%s %d %i %f %j %o %O %c), the case's index
+# (%# from 0, %$ from 1), %% (a percent sign), $0 / $1.x for an array row's element and $name / $a.b for an object
+# row's field.
+PLACEHOLDER_RE = re.compile(r'%%|%[#$]|%[sdifjoOc]|\$(?:\d+|[A-Za-z_][\w$]*)(?:\.[A-Za-z_][\w$]*)*')
+# The ones vitest fills whatever the rows: not $name, which it leaves as written for array rows.
+ALWAYS_FILLED_RE = re.compile(r'%%|%[#$]|%[sdifjoOc]|\$\d+')
+
+
+def template_regex(title: str) -> str:
+    """A regex source that matches the titles an each ``title`` is filled to (fullmatch): its text literal, ``%%``
+    a percent sign, an index digits, every other placeholder one or more characters but never ``SEP``: a value fills
+    its own title, so an outer template never takes an inner one's case (a value holding ``' > '`` reads as not
+    found, never wrongly found)."""
+    out, last = [], 0
+    for m in PLACEHOLDER_RE.finditer(title):
+        out.append(re.escape(title[last:m.start()]))
+        mark = m.group(0)
+        out.append('%' if mark == '%%' else r'\d+' if mark in ('%#', '%$') else FILLED)
+        last = m.end()
+    out.append(re.escape(title[last:]))
+    return ''.join(out)
+
+
+def always_filled(title: str) -> bool:
+    """Whether vitest fills an each ``title`` whatever its rows, so that the title as written is never a name it
+    reports (a ``$name``-only title, with array rows, is)."""
+    return ALWAYS_FILLED_RE.search(title) is not None
 
 
 @dataclass(frozen=True)
@@ -58,6 +89,21 @@ class Block:
     def path(self) -> str | None:
         titles = [b.title for b in self.chain()]
         return None if any(t is None for t in titles) else SEP.join(t for t in titles if t is not None)
+
+    @property
+    def never_reported(self) -> bool:
+        """Whether vitest never reports its full title as written: an each title in its chain is always filled."""
+        return any(any(m in EACH for m in b.mods) and b.title is not None and always_filled(b.title)
+                   for b in self.chain())
+
+    def case_pattern(self) -> re.Pattern[str] | None:
+        """The full titles it runs under: each ``.each`` / ``.for`` title of its chain a template its cases fill, the
+        others literal (no each title: its one title as written); None when a title cannot be named."""
+        if self.path is None:
+            return None
+        parts = [template_regex(str(b.title)) if any(m in EACH for m in b.mods) else re.escape(str(b.title))
+                 for b in self.chain()]
+        return re.compile(re.escape(SEP).join(parts))
 
     @property
     def skipped_by(self) -> list[str]:
