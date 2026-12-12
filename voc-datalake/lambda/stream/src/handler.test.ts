@@ -319,8 +319,8 @@ describe('the move the assistant reads (slice D)', () => {
     await import('./handler.js');
     const reader = mockSetMove.reader;
     expect(reader).toBeTypeOf('function');
-    mockMoveState.mockResolvedValueOnce({ frozen: false, moved: true, marked: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
-    mockMoveState.mockResolvedValueOnce({ frozen: false, moved: undefined, marked: undefined });
+    mockMoveState.mockResolvedValueOnce({ moved: true, marked: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    mockMoveState.mockResolvedValueOnce({ moved: undefined, marked: undefined });
     mockMoveState.mockResolvedValueOnce(undefined);
     expect([await reader?.(), await reader?.(), await reader?.()]).toStrictEqual([true, false, false]);
   });

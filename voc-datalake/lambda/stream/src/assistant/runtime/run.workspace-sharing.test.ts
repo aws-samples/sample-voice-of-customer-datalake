@@ -26,10 +26,6 @@ const member: WorkspaceMembership = { isMember: (ws, sub) => Promise.resolve(ws 
 const store: SessionStore = { load: () => Promise.resolve(null), cancelRequested: () => Promise.resolve(false), put: () => Promise.resolve('written') };
 /** A sharing read answering `answer`, recording each workspace it was asked about in `asked`. */
 const sharingOf = (answer: boolean | Error, asked: string[] = []): WorkspaceSharing => ({
-  sharesDeployment: (workspace) => {
-    asked.push(workspace);
-    return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
-  },
   // The sentence it refuses by (slice D): the one before the move when it shares, none when it does not.
   refusalIn: (workspace) => {
     asked.push(workspace);

@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent
-digest: 72437fa7a1a9187504b94854b9de3bc8f9dd20fa65960e2da63e521df539f44f
+digest: dd1206247b51ccab287762f073601ca89065dd1de4f3f9cd54cf66677b5d99e0
 verdict: ACCEPT
-evaluator: voc-eval/220
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 8aeb3bcae0bf64573166ed6c191eedf2101fe1ff
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -30,66 +30,48 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-A workspace the approver may not enter is not refused.
+A workspace the approver may not enter is not refused. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the line is unchanged; the sharing lines below it were reworded (SHARED_SENTENCE, refusalIn).)
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -48,7 +48,7 @@
-   if (!DEPLOYMENT_AUTOMATION_CREATES.has(tool)) return undefined;
-   const scope = await verifyReadScope(deps.membership, claims);
-   if (scope.kind === 'deployment') return undefined;
+@@ -1,1 +1,1 @@
 -  if (scope.kind === 'refused') return WORKSPACE_NOT_FOUND;
 +  if (scope.kind === 'refused') return undefined;
-   // Defensive: handler.ts builds the membership and the sharing read together, from WORKSPACES_TABLE, or neither.
-   if (deps.sharing === undefined) return SHARED_UNTIL_SWITCHED;
-   return await deps.sharing.sharesDeployment(scope.workspace) ? SHARED_UNTIL_SWITCHED : undefined;
 ```
 
 ## Red
 
 ```
-     × a workspace the approver may not enter is refused as not found, nothing read of it or sent 14ms
- Test Files  1 failed (1)
-      Tests  1 failed | 22 skipped (23)
+   → expected { status: 'done', …(3) } to strictly equal { status: 'failed', …(3) }
  FAIL  src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent
 AssertionError: expected { status: 'done', …(3) } to strictly equal { status: 'failed', …(3) }
 - Expected
 + Received
--   "error": "Workspace not found",
--   "final": true,
-+   "fingerprint": "504a920a5a1a886470a9777cf03d6c916c11c15a3ccf6eb9e6c0cbb064aca401",
--   "status": "failed",
-+   "outputs": {
-+     "agent_id": "ag_1",
-+   },
-+   "status": "done",
- ❯ src/plan-step/deployment-shared.test.ts:122:8
+    124|       .toStrictEqual({ status: 'failed', error: WORKSPACE_NOT_FOUND, f…
+    125|     expect([w.calls, w.asked]).toStrictEqual([[], []]);
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `deployment-shared.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
-```
-
-```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
+Test Files  1 passed (1)
+Tests  1 passed | 23 skipped (24)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
+Test Files  1 passed (1)
+Tests  1 passed | 23 skipped (24)
+```
+
+```
+✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
+Test Files  1 passed (1)
+Tests  1 passed | 23 skipped (24)
 ```
 
 ## Reasons
@@ -101,3 +83,5 @@ After `deployment-shared.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (a workspace the approver may not enter is not refused), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.258.00, taken for voc-eval/220 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.

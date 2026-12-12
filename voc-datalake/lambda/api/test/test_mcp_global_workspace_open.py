@@ -79,9 +79,7 @@ def test_a_workspace_credentials_call_goes_on_while_its_workspace_is_active(work
 
 
 @pytest.mark.parametrize('row', [token_row(project_id=PIN), token_row()], ids=['deployment-token-with-a-pin', 'deployment-token'])
-def test_a_deployment_credential_reads_nothing_for_it(workspaces, row, monkeypatch):
-    # the move answered not moved: its one read since slice D, the mark, is test_mcp_global_deployment_token_moved.py's
-    monkeypatch.setattr(h, '_deployment_moved', lambda _now=None: False)
+def test_a_deployment_credential_reads_nothing_for_it(workspaces, row):
     h._check_allowed(h.ToolCall(TOOL, {}, None), row)
     assert workspaces.reads == []
 

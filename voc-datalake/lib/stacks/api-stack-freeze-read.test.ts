@@ -49,8 +49,11 @@ const FunctionSchema = z.object({
   }),
 });
 
-/** The functions that need no freeze, mark or guard grant of their own. The MCP server has no write route of its own
- *  (its tools reach the domain APIs). The workspaces API does read the freeze, the mark and the guard (its middleware,
+/** The functions outside the refusing functions' grant pins and alarm services. The MCP server has no write route of
+ *  its own (its tools reach the domain APIs); since 7.574.00 it reads the freeze, the mark and the guard for a token
+ *  made outside any workspace (global-mcp.ts `grantFreezeRefusalReads`, pinned by api-stack-mcp-global.test.ts), and
+ *  a failed read there is a failed tool call (its own `mcp-tool-failed` alarm).
+ *  The workspaces API does read the freeze, the mark and the guard (its middleware,
  *  for a control-plane write naming a workspace; its member add before it creates an account; its handler, for the
  *  routes that name the marked workspace by their path), but its role reads the whole table anyway, so it needs no
  *  grant here (it is a refusing function all the same: `everyRefusingFunction`). Held on the Python side by
@@ -231,13 +234,14 @@ describe("M3's freeze read on every refusing API function", () => {
   });
 
   it('alarms on an unreadable freeze over every refusing service, the workspaces API and the stream included', () => {
-    // The stream (Node) has no Powertools service: its EMF line names its own (deployment-freeze.ts), held here.
-    const stream = readFileSync(join(__dirname, '..', '..', 'lambda', 'stream', 'src', 'assistant', 'runtime',
-      'deployment-freeze.ts'), 'utf-8');
-    const streamService = /^(?:export )?const FREEZE_METRIC_SERVICE = '([^']+)';$/m.exec(stream)?.[1];
-    expect(streamService).toBe('voc-chat-stream');
+    // The stream and the plan step (Node) have no Powertools service: their EMF lines name their own
+    // (deployment-freeze.ts, plan-step/handler.ts), held here; the plan step lives in VocProcessingStack.
+    const nodeService = (...file: string[]) => /^const FREEZE_METRIC_SERVICE = '([^']+)';$/m
+      .exec(readFileSync(join(__dirname, '..', '..', 'lambda', 'stream', 'src', ...file), 'utf-8'))?.[1];
+    const streamService = nodeService('assistant', 'runtime', 'deployment-freeze.ts');
+    expect([streamService, nodeService('plan-step', 'handler.ts')]).toStrictEqual(['voc-chat-stream', 'voc-plan-step']);
     const services = new Set([...everyRefusingFunction().filter((fn) => !CHAT_STREAM.test(fn.id))
-      .map((fn) => String(fn.env.POWERTOOLS_SERVICE_NAME)), String(streamService)]);
+      .map((fn) => String(fn.env.POWERTOOLS_SERVICE_NAME)), String(streamService), 'voc-plan-step']);
     const logs = functions.find((fn) => fn.env.POWERTOOLS_SERVICE_NAME === 'voc-logs-api');
     const alarmed = String(logs?.env.OPS_ALERTS_FREEZE_SERVICES ?? '').split(',');
     expect([...new Set(alarmed)].sort(byCodeUnit)).toStrictEqual([...services].sort(byCodeUnit));

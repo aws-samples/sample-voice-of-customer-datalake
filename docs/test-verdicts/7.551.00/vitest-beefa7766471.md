@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts::createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time
-digest: b592cb964a8dded92906d1777db27a72bc1ec7baf253f72ae10ed34ab3a06d35
+digest: 6e180f0a6d596311c61ff184111d5e62ff68b0b672dfc0ccdd799a20736db864
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -30,59 +30,50 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-A failed freeze read is kept as frozen, so the next run is refused without reading again.
+A failed freeze read is kept as frozen, so the next run is refused without reading again. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the catch moved to line 252, now returns `quiet ? undefined : failed(...)`, and FreezeState gained marked/guarded, so the kept entry lists them instead of using the old cast.)
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts b/voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.ts
-@@ -189,6 +189,7 @@
-       kept.set('freeze', { ...read, at: asked });
-       return read;
-     } catch (error) {
-+      kept.set('freeze', { frozen: true, at: asked } as FreezeState & { at: number });  // voc-eval break
-       return failed(failureLine(error), asked);
-     }
-   }
+@@ -1,1 +1,1 @@
+-    } catch (error) {
+-      return quiet ? undefined : failed(failureLine(error), asked);
++    } catch (error) {
++      kept.set('freeze', { frozen: true, marked: undefined, guarded: undefined, at: asked });  // voc-eval break
++      return quiet ? undefined : failed(failureLine(error), asked);
 ```
 
 ## Red
 
 ```
-     × fails closed on a failed read, logs its name only, and reads again next time 6ms
- Test Files  1 failed (1)
-      Tests  1 failed | 37 skipped (38)
+   → expected [ true, true ] to strictly equal [ true, false ]
  FAIL  src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time
 AssertionError: expected [ true, true ] to strictly equal [ true, false ]
 - Expected
 + Received
--   false,
-+   true,
- ❯ src/assistant/runtime/deployment-freeze.test.ts:101:21
+    118|     expect(answers).toStrictEqual([true, false]);
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `deployment-freeze.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 3ms
- Test Files  1 passed (1)
-      Tests  1 passed | 37 skipped (38)
-```
-
-```
- ✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 3ms
- Test Files  1 passed (1)
-      Tests  1 passed | 37 skipped (38)
+✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 3ms
+Test Files  1 passed (1)
+Tests  1 passed | 46 skipped (47)
 ```
 
 ```
- ✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 3ms
- Test Files  1 passed (1)
-      Tests  1 passed | 37 skipped (38)
+✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 46 skipped (47)
+```
+
+```
+✓ src/assistant/runtime/deployment-freeze.test.ts > createDeploymentFreeze > fails closed on a failed read, logs its name only, and reads again next time 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 46 skipped (47)
 ```
 
 ## Reasons
@@ -94,3 +85,5 @@ After `deployment-freeze.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (a failed freeze read is kept as frozen, so the next run is refused without reading again), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.551.00, taken for voc-eval/248 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.

@@ -150,10 +150,12 @@ keys, no longer current. The refusal says to open the default workspace, then **
 and make a new token there (`REFUSED_AFTER_THE_MOVE`). A token made in default acts on default's data, its
 `agents_list` included, and is not offered `agents_run` (the accepted loss of question 13), so no token can start an
 agent run then, until agent runs open in a workspace; a token made outside any workspace still lists every tool, and
-each call is refused. The endpoint tells the move from the cut-over's mark alone (`MIGRATION#mark`, its keys and
-`migrated_to`), one GetItem per warm container per 30 s before the move and one per container life after it; from
-the mark on, M3's hold included, a token made outside any workspace is refused. A failed read answers an internal
-error, never the call.
+each call is refused. Under M3's hold (the freeze with the cut-over's mark), such a token's every call and catalogue
+read answers the freeze's retryable 503 `deployment_moving` with `Retry-After`: default cannot mint its replacement
+yet. The endpoint reads the move as the Python APIs do (`shared/deployment_freeze.py` `FREEZE`): the freeze row per
+warm container per 30 s, the mark and the `default` slug's guard while it stands, and the mark with no freeze until
+the move is seen, then never again for the container's life. A failed read answers an internal error, never the
+call.
 
 `agents_run` (agent runs are admin-only) is offered only to a **write** token minted by
 an **admin** outside any workspace, and on every call the handler re-checks with `AdminListGroupsForUser`

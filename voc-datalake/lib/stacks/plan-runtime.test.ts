@@ -144,9 +144,11 @@ describe('voc-plan-step (VocProcessingStack)', () => {
         }) }) }).parse(resource).Properties.PolicyDocument.Statement);
       const moveReads = MOVE_PARTITIONS.map((partition) => policies.filter((statement) =>
         JSON.stringify(statement.Condition ?? {}).includes(partition)));
-      expect(moveReads.map((found) => found.map((statement) => [statement.Action,
-        (statement.Condition as { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': unknown } })
-          ['ForAllValues:StringEquals']['dynamodb:Attributes']]))).toStrictEqual([
+      const attributes = (condition: unknown) => z.object({
+        'ForAllValues:StringEquals': z.object({ 'dynamodb:Attributes': z.unknown() }),
+      }).parse(condition)['ForAllValues:StringEquals']['dynamodb:Attributes'];
+      expect(moveReads.map((found) => found.map((statement) => [statement.Action, attributes(statement.Condition)])))
+        .toStrictEqual([
         [['dynamodb:GetItem', ['pk', 'sk']]],
         [['dynamodb:GetItem', ['pk', 'sk', 'migrated_to']]],
         [['dynamodb:GetItem', ['pk', 'sk', 'workspace_id']]],

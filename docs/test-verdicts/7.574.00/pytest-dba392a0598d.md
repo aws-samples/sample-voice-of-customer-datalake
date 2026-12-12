@@ -1,0 +1,86 @@
+---
+item: 7.574.00
+test: voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_token_made_inside_a_workspace_is_told_what_holds_for_agent_runs
+digest: b5a8ba5bd341f7b665e3c49183e565598f9e9b426c044166149a56ed519e9d64
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-e/m3
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The route split's slice D (7.574.00, voc-mp-e; docs/multi-workspace.md (e4)): once the deployment has moved into its default workspace (the cut-over's mark), the chat stream answers a run naming no workspace the 409 `workspace_required` and its moved sentences point to default, the stream's and the plan step's agents calls name the workspace, and a deployment token's global MCP call is refused, saying how to make one in default; under M3's hold each answers the retryable freeze, and an unreadable mark never lets a call through.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_token_made_inside_a_workspace_is_told_what_holds_for_agent_runs
+```
+
+Every run below is this command, run from the root of a scratch tree whose files were made equal to voc-lead's train 55 tree (045d780aa: b9d92a780 with slice D's fix
+staged), the gate's own pinned command. The author's tree was not edited.
+
+## Break
+
+The sentence telling a workspace token about agent runs drops its last word. In the scratch tree:
+
+```diff
+--- a/voc-datalake/lambda/api/mcp_global_handler.py
++++ b/voc-datalake/lambda/api/mcp_global_handler.py
+@@ -447,1 +447,1 @@
+-                                    'open in a workspace yet, so no token can start one there')
++                                    'open in a workspace yet, so no token can start one')  # voc-eval2 break
+```
+
+## Red
+
+```
+____ test_a_token_made_inside_a_workspace_is_told_what_holds_for_agent_runs ____
+<scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py:129: in test_a_token_made_inside_a_workspace_is_told_what_holds_for_agent_runs
+    assert h.REFUSED_INSIDE_A_WORKSPACE.format(tool='agents_run') == (
+E   AssertionError: assert 'agents_run i...can start one' == 'agents_run i...art one there'
+E     
+E     Skipping 122 identical leading characters in diff, use -v to show
+E     - n start one there
+E     ?            ------
+E     + n start one
+FAILED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_token_made_inside_a_workspace_is_told_what_holds_for_agent_runs
+============================== 1 failed in 0.54s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_token_made_inside_a_workspace_is_told_what_holds_for_agent_runs
+============================== 1 passed in 0.50s ===============================
+```
+
+```
+============================== 1 passed in 0.70s ===============================
+```
+
+```
+============================== 1 passed in 0.50s ===============================
+```
+
+## Reasons
+
+- **tests_item**: the test pins one of slice D's rules, the one the break above breaks (the sentence telling a workspace token about agent runs drops its last word.).
+- **real_path**: it drives the product's own code (mcp_global_handler.py) with only its store, clock or transport
+  faked by the test's own fakes; what it asserts is that code's answer.
+- **fails_on_break**: with the break above it fails at its own assertion: `assert h.REFUSED_INSIDE_A_WORKSPACE.format(tool='agents_run') == ('... so no token can start one there')`: ' there' is missing.
+- **not_tautology**: the expected values are the test's literals or the server's own constants, not values the code
+  under test computes for itself; the break changes only the product line above.
+- **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
+- **runs_in_gate**: a pytest test the gate's own command runs, named by itself.

@@ -1,12 +1,12 @@
 ---
 item: 7.557.00
 test: voc-datalake/frontend/e2e/tests/boards-public-workspace.spec.ts::a workspace's public board (/board/<workspace>/<board>) > a board-session visitor reads the workspace board, with New request and +1; an unknown workspace is not found
-digest: d9c24cb36e9d4fb428b8a00b101f3630059429914a5bee6c8a3982c5da8533bb
+digest: 279370d40e396794a1988832b497360edf1b022ab035bfe16cd7ef73a7f0f8f0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 7bbe541a2
-tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
+sha: b9d92a780
+tree: ed61c83016b772862198cd7fb51afa997b4d374f
 checks:
   tests_item: true
   real_path: true
@@ -72,12 +72,14 @@ again, as before the owner's F3. In the scratch tree:
       118 | }
       119 |
       120 | export function site(pathname: string): string {
-    Error Context: ../../../../../../..<out>/artifacts/boards-public-workspace-a--f3d4a-nown-workspace-is-not-found-admin/error-context.md
+    Error Context: <out>/artifacts/boards-public-workspace-a--f3d4a-nown-workspace-is-not-found-admin/error-context.md
   1 failed
     [admin] › tests/boards-public-workspace.spec.ts:96:3 › a workspace's public board (/board/<workspace>/<board>) › a board-session visitor reads the workspace board, with New request and +1; an unknown workspace is not found 
 ```
 
 The spec's own assertion failed, shown above.
+
+The spec's step runs through its helper `assertStep`, which gathers the step's failures and expects none. The one gathered is a `toBeVisible` of the first step, line 106's `expect(getByRole('button', { name: 'New request' })).toBeVisible()`: the board's toolbar hid New request. The red run's own screenshot shows the page drawn: the workspace's board, its heading and its request, and no New request, so the failure is the break's and not a page that never drew.
 
 ## Green
 
@@ -85,17 +87,17 @@ Three runs on the tree as it is (the break restored from a byte copy, compared e
 
 ```
 [1/1] [admin] › tests/boards-public-workspace.spec.ts:96:3 › a workspace's public board (/board/<workspace>/<board>) › a board-session visitor reads the workspace board, with New request and +1; an unknown workspace is not found
-  1 passed (6.0s)
+  1 passed (6.5s)
 ```
 
 ```
 [1/1] [admin] › tests/boards-public-workspace.spec.ts:96:3 › a workspace's public board (/board/<workspace>/<board>) › a board-session visitor reads the workspace board, with New request and +1; an unknown workspace is not found
-  1 passed (6.0s)
+  1 passed (7.7s)
 ```
 
 ```
 [1/1] [admin] › tests/boards-public-workspace.spec.ts:96:3 › a workspace's public board (/board/<workspace>/<board>) › a board-session visitor reads the workspace board, with New request and +1; an unknown workspace is not found
-  1 passed (6.0s)
+  1 passed (6.3s)
 ```
 
 ## Reasons
@@ -110,3 +112,4 @@ Three runs on the tree as it is (the break restored from a byte copy, compared e
 - **stable_3x**: three green runs with `--retries=0`. An earlier attempt at this sha had the second of its three greens fail at a step's screenshot assertion, on the same machine under other jobs' load; this attempt's red and three greens are the ones above, all on fresh mocks. A flake to watch, said here, not hidden.
 - **runs_in_gate**: a spec in the mock run's list, named by `-g`, run alone on its own fresh mock; its skip (one role
   is enough: not the admin) did not fire for the admin role run.
+- **Judged again** by voc-eval2/1 on tree ed61c830 at b9d92a780 (train 55's carry changed this spec, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

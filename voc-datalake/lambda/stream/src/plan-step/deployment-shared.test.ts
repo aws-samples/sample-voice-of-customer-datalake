@@ -8,7 +8,7 @@ import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import { validArgs } from '../assistant/tools/client/new-tools-fixtures.js';
 import type { PlanStepDeps } from './deps.js';
 import {
-  SHARED_UNTIL_SWITCHED, SHARED_UNTIL_SWITCHED_MOVED, SLUG_READ_ATTRIBUTES, createWorkspaceSharing, slugSharesDeployment,
+  SHARED_UNTIL_SWITCHED, SHARED_UNTIL_SWITCHED_MOVED, SLUG_READ_ATTRIBUTES, createWorkspaceSharing, sharedRefused,
 } from '../assistant/session/workspace-sharing.js';
 import { runPlanStep } from './run-step.js';
 
@@ -142,7 +142,6 @@ describe("a plan's automation create from a workspace that still shares the depl
   it('a failed sharing read is a failure the retry may pass, nothing sent', async () => {
     const w = world();
     const deps: PlanStepDeps = { ...w.deps, sharing: {
-      sharesDeployment: () => Promise.reject(new Error('throttled')),
       refusalIn: () => Promise.reject(new Error('throttled')),
     } };
     const result = await runPlanStep(inWorkspace('create_agent'), deps);
@@ -153,7 +152,7 @@ describe("a plan's automation create from a workspace that still shares the depl
 
   it("after the move into default, refused with the server's moved sentence, pointing to default", async () => {
     const w = world();
-    const moved = () => Promise.resolve({ frozen: false, moved: true, marked: 'ws_default' });
+    const moved = () => Promise.resolve({ moved: true, marked: 'ws_default' });
     const deps: PlanStepDeps = { ...w.deps, sharing: createWorkspaceSharing(workspacesTable('acme', []), 'voc-workspaces', false, moved) };
     expect(await runPlanStep(inWorkspace('create_agent'), deps))
       .toStrictEqual({ status: 'failed', error: SHARED_UNTIL_SWITCHED_MOVED, final: true, model_calls: 0 });
@@ -173,20 +172,20 @@ describe("a plan's automation create from a workspace that still shares the depl
 describe('the sharing read', () => {
   it.each([['acme', true], ['default', false], [undefined, true], ['', true]] as const)(
     "a workspace whose slug is %j shares the deployment's data: %s (before the flip)", (slug, shares) => {
-      expect(slugSharesDeployment(slug)).toBe(shares);
+      expect(sharedRefused(slug, undefined, undefined, false, false)).toBe(shares);
     });
 
   it.each(['acme', 'default', undefined])('after the flip no workspace shares (slug %j)', (slug) => {
-    expect(slugSharesDeployment(slug, true)).toBe(false);
+    expect(sharedRefused(slug, undefined, undefined, true, false)).toBe(false);
     // (3h-S12a-1: the projects' switch on, default shares the other stores too; their split still ends it)
-    expect(slugSharesDeployment(slug, false, true)).toBe(true);
-    expect(slugSharesDeployment(slug, true, true)).toBe(false);
+    expect(sharedRefused(slug, undefined, undefined, false, true)).toBe(true);
+    expect(sharedRefused(slug, undefined, undefined, true, true)).toBe(false);
   });
 
   it("reads the META's slug alone, strongly consistent", async () => {
     const sent: unknown[] = [];
     const client = { send: (command: { input: unknown }) => { sent.push(command.input); return Promise.resolve({ Item: { pk: `WS#${WS}`, sk: 'META', slug: 'default' } }); } };
-    expect(await createWorkspaceSharing(client, 'voc-workspaces').sharesDeployment(WS)).toBe(false);
+    expect(await createWorkspaceSharing(client, 'voc-workspaces').refusalIn(WS)).toBeUndefined();
     expect(sent).toStrictEqual([{
       TableName: 'voc-workspaces', Key: { pk: `WS#${WS}`, sk: 'META' }, ConsistentRead: true,
       ProjectionExpression: '#a0, #a1, #a2', ExpressionAttributeNames: { '#a0': 'pk', '#a1': 'sk', '#a2': 'slug' },
@@ -196,6 +195,6 @@ describe('the sharing read', () => {
 
   it('a missing META shares (refused: fail closed)', async () => {
     const client = { send: () => Promise.resolve({}) };
-    expect(await createWorkspaceSharing(client, 'voc-workspaces').sharesDeployment(WS)).toBe(true);
+    expect(await createWorkspaceSharing(client, 'voc-workspaces').refusalIn(WS)).toBe(SHARED_UNTIL_SWITCHED);
   });
 });

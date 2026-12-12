@@ -60,23 +60,26 @@ made outside any workspace (the same).
 - **MCP, question 13** (`api/mcp_global_handler.py`): a token made outside any workspace is refused once the
   deployment has moved, on every tool call and catalogue read (`REFUSED_AFTER_THE_MOVE`, logged by the token), since
   what it would read are the deployment's old keys, no longer current; the refusal says to open the default workspace,
-  then Connect, MCP & skills (`/connect`), and make a new token there. The endpoint reads the mark alone (its one new
-  grant, `grantMigrationMarkRead`: `pk`, `sk`, `migrated_to`, through `shared.aws.consistent_item`), kept 30 s while
-  not moved and for the container's life once moved, so from the mark on, M3's hold included, such a token is refused;
-  a failed read answers an internal error, never the call. A token made inside a workspace is told that agent runs are
+  then Connect, MCP & skills (`/connect`), and make a new token there. Under M3's hold (the freeze with a mark) such a
+  token's every call and catalogue read answers the freeze's retryable 503 `deployment_moving` with `Retry-After`,
+  since default cannot mint its replacement yet. The endpoint reads the move as the Python APIs do
+  (`shared/deployment_freeze.py` `FREEZE`: the freeze row every 30 s, the mark and the `default` slug's guard while it
+  stands, the mark with no freeze until the move is seen; its new grant `grantFreezeRefusalReads`, the tokens role's),
+  so a container sees the move only with no freeze, and M4's rollback (under the freeze) leaves none holding it; a
+  failed read answers an internal error, never the call. A token made inside a workspace is told that agent runs are
   not open in a workspace yet (`REFUSED_INSIDE_A_WORKSPACE`). Such a token's `tools/list` still lists every tool, and
   each call is refused; docs/mcp.md says what holds before and after the move.
-- docs/multi-workspace.md (e4): D built, and its "until D" notes said as built. M4's rollback: recycle the global MCP
-  endpoint's function after it.
+- docs/multi-workspace.md (e4): D built, and its "until D" notes said as built. An unreadable freeze in the plan step
+  is counted under its own service, `voc-plan-step`, which the freeze alarm names (lib/stacks/dlq-alarms.ts).
 
 ### Load
 
 New reads, each a strongly consistent GetItem of one row, on a warm container's cache: the chat stream's and the plan
 step's mark read with no freeze (one per 30 s before the move, none once it is seen: the freeze row's own read every
-30 s continues, as before); the plan step's freeze row and mark reads (new for it); the MCP endpoint's mark read, for a
-token made outside any workspace only (one per 30 s before the move, one per container life after it). No table,
-route, index or write; three statements for the plan step's role and one for the MCP endpoint's, each an existing
-helper's shape.
+30 s continues, as before); the plan step's freeze row and mark reads (new for it); the MCP endpoint's freeze row
+read, for a token made outside any workspace only (one per warm container per 30 s), with the mark beside it until the
+move is seen and the guard only under the freeze. No table, route, index or write; three statements for the plan
+step's role and three for the MCP endpoint's, each an existing helper's shape.
 
 ### Not in it
 
@@ -107,15 +110,14 @@ helper's shape.
   user's category access do not, an unknown move goes as before, the transport and the invoker read the move.
 - `lib/stacks/plan-runtime.test.ts`: the plan step's three move reads, each its one row.
 - `lambda/api/test/test_plan_step_shared_rule.py`: the stream's moved sentences and its 409's code and sentence are
-  the server's. `lambda/api/test/test_mcp_global_deployment_token_moved.py` (new): before the move a deployment
-  token's call goes on (one mark read in 30 s), after it every call and catalogue read is refused with the sentence (a
-  malformed mark too), the move kept for the container, a workspace token never reads the mark, a failed read never
-  let through nor kept, a clock gone back reads it again, the workspace token's agents sentence.
-  `test_mcp_global_workspace_open.py`: a deployment credential reads no workspace status (the move answered).
-  `api/test/mcp_before_the_move.py`
-  (new): the MCP suites that import it run before the move (an autouse fixture answering `_deployment_moved` not
-  moved, so `api/test/conftest.py` and every other suite's digest stay as they are).
-  `api/test/mcp_counted_workspaces.py` (new): the two workspace suites' counted voc-workspaces and token row, one copy.
+  the server's. `lambda/api/test/test_mcp_global_deployment_token_moved.py` (new, on shared/test/freeze_fixtures.py's
+  `freeze`; `scripts/mcp_gate.py` floors it at 14): before the move a deployment token's call goes on; after it every
+  call and catalogue read is refused with the sentence (a malformed mark too); under M3's hold every call and catalogue
+  read answers the retryable 503; the freeze with no mark yet goes on; a rollback under the freeze leaves no container
+  holding the move; a workspace token reads none of it; a failed read of the freeze or the mark is never let through
+  nor kept; the workspace token's agents sentence. The other MCP suites run before the move through
+  `lambda/conftest.py`'s "not frozen" cache, as every suite does. `api/test/mcp_counted_workspaces.py` (new): the two
+  workspace suites' counted voc-workspaces and token row, one copy.
 
 ## [7.573.00] - 2026-12-12
 

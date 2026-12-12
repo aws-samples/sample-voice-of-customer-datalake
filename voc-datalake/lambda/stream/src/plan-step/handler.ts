@@ -30,7 +30,7 @@ import { getDefaultCatalogue } from '../assistant/tools/catalogue.js';
 import { createWorkspaceMembership } from '../assistant/session/workspace-member.js';
 import { functionNamesFromEnv, invokeDomainRoute } from '../assistant/tools/internal-api.js';
 import { PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
-import { createDeploymentFreeze } from '../assistant/runtime/deployment-freeze.js';
+import { createDeploymentFreeze, emitLine, warnLine } from '../assistant/runtime/deployment-freeze.js';
 import { createWorkspaceSharing } from '../assistant/session/workspace-sharing.js';
 import { lookupStoreApp } from '../tools/store-app-lookup.js';
 import type { PlanStepAnswer } from './event.js';
@@ -53,7 +53,11 @@ const logIdsSchema = z.object({ plan_id: z.string().max(32), step: z.object({ id
 // chat stream reads them (one answer kept 30 s, the move sticky once seen; lib/stacks/plan-step-lambda.ts holds the
 // reads). Once moved, a plan's agents steps send the plan's own workspace (its approval's, default's) as the header,
 // and the shared rule and its sentence read the move.
-const deploymentFreeze = createDeploymentFreeze(docClient, WORKSPACES_TABLE);
+/** The service an unreadable freeze is counted under here (lib/stacks/plan-step-lambda.ts, the function's base name;
+ *  lib/stacks/dlq-alarms.ts names it among the freeze alarm's services). */
+const FREEZE_METRIC_SERVICE = 'voc-plan-step';
+const deploymentFreeze = createDeploymentFreeze(docClient, WORKSPACES_TABLE, () => Date.now(), warnLine, emitLine,
+  FREEZE_METRIC_SERVICE);
 const moved = async (): Promise<boolean> => (await deploymentFreeze.moveState())?.moved === true;
 
 /** The step's dependencies, exported for the wiring tests (handler.move.test.ts). */

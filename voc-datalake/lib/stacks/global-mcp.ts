@@ -20,7 +20,9 @@
  *    on exactly the ten domain functions it delegates to (metrics, settings, memory,
  *    projects, agents, engagement for the feedback boards, radar, feedback edit,
  *    integrations for the read-only source status, and the feedback forms for a form's
- *    Results, 7.63.00). No feedback,
+ *    Results, 7.63.00); on voc-workspaces a workspace META's status (a workspace credential)
+ *    and the move into default's rows, M3's freeze row, the cut-over's mark and the default
+ *    slug's guard (a token made outside any workspace, the route split's slice D). No feedback,
  *    aggregates, memory or agents table grant — data comes through the
  *    domain functions, which apply their own rules.
  *  - tokens role: Query/GetItem/BatchGetItem/PutItem/UpdateItem on MCPGTOKEN, GetItem on
@@ -49,7 +51,7 @@ import { GLOBAL_MCP_SERVICE_NAME } from '../utils/function-names';
 import { snapStartFunctionProps, snapStartInvokeTarget } from '../utils/snapstart';
 import { workerRole } from '../utils/worker-lambda';
 import {
-  grantFreezeRefusalReads, grantMigrationMarkRead, grantWorkspaceAttributeRead, grantWorkspaceMembershipReads,
+  grantFreezeRefusalReads, grantWorkspaceAttributeRead, grantWorkspaceMembershipReads,
   grantWorkspaceStatusRead,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
@@ -184,10 +186,11 @@ export class GlobalMcp extends Construct {
     role.addToPolicy(leadingKeys(projectsTable, ['GetItem', 'UpdateItem'], 'StringEquals', GLOBAL_TOKEN_PARTITION));
     // A workspace credential acts only while its workspace is active (3h-S9): the status of its `META`, nothing else.
     grantWorkspaceStatusRead(role, workspacesTable);
-    // A token made outside any workspace is refused once the deployment has moved into default (the route split,
-    // slice D): the cut-over's mark, its pk, sk and migrated_to only (one GetItem per warm container per 30 s before
-    // the move, one per container life after it).
-    grantMigrationMarkRead(role, workspacesTable);
+    // A token made outside any workspace is held back by the move into default (the route split, slice D), read as
+    // the Python APIs read it (shared/deployment_freeze.py FREEZE): the freeze row, and the cut-over's mark and the
+    // default slug's guard, each one row's GetItem (the freeze row per warm container per 30 s; the mark with it
+    // until the move is seen; the guard only under the freeze).
+    grantFreezeRefusalReads(role, workspacesTable);
     role.addToPolicy(leadingKeys(jobsTable, ['PutItem'], 'StringLike', `${AUDIT_PARTITION_PREFIX}*`));
     // Per-request minter check (enabled, same sub) and the per-agents_run admin re-check.
     role.addToPolicy(new iam.PolicyStatement({

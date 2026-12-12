@@ -69,8 +69,6 @@ export const SHARED_SENTENCES: readonly string[] = [SHARED_UNTIL_SWITCHED, SHARE
 export const SLUG_READ_ATTRIBUTES = ['pk', 'sk', 'slug'] as const;
 
 export interface WorkspaceSharing {
-  /** Whether `workspace` still shares the deployment's data (read fresh; a failed read rejects as it is). */
-  sharesDeployment(workspace: string): Promise<boolean>;
   /** The refusal's sentence for a shared write in `workspace`, or undefined when it goes on (read fresh, the move
    *  from the freeze's cache; a failed slug read rejects as it is). */
   refusalIn(workspace: string): Promise<string | undefined>;
@@ -105,27 +103,17 @@ export function refusalSentence(slug: unknown, state: MoveState | undefined,
   return projects ? SHARED_IN_EVERY_WORKSPACE_MOVED : SHARED_UNTIL_SWITCHED_MOVED;
 }
 
-/** The server's rule over a workspace's slug before the move (`resolved`: the flip, {@link DEPLOYMENT_RESOLVED}): a
- *  missing slug is not default, so it is refused (fail closed). */
-export function slugSharesDeployment(slug: unknown, resolved: boolean = DEPLOYMENT_RESOLVED,
-  projects: boolean = PROJECTS_RESOLVED): boolean {
-  return sharedRefused(slug, undefined, undefined, resolved, projects);
-}
-
 /** The sharing read over voc-workspaces (`resolved`: the flip, for the tests; the deployment's constant otherwise),
  *  the move told by `moveState` (the freeze reader's; none: not moved, as before slice D). */
 export function createWorkspaceSharing(client: StatusDocClient, tableName: string,
   resolved: boolean = DEPLOYMENT_RESOLVED,
   moveState: () => Promise<MoveState | undefined> = () => Promise.resolve(undefined)): WorkspaceSharing {
-  async function refusalIn(workspace: string): Promise<string | undefined> {
-    const meta = await readWorkspaceRow(client, tableName, { pk: `WS#${workspace}`, sk: 'META' }, SLUG_READ_ATTRIBUTES);
-    const state = await moveState();
-    return sharedRefused(meta.slug, workspace, state, resolved) ? refusalSentence(meta.slug, state) : undefined;
-  }
   return {
-    refusalIn,
-    async sharesDeployment(workspace) {
-      return await refusalIn(workspace) !== undefined;
+    async refusalIn(workspace) {
+      const meta = await readWorkspaceRow(client, tableName, { pk: `WS#${workspace}`, sk: 'META' },
+        SLUG_READ_ATTRIBUTES);
+      const state = await moveState();
+      return sharedRefused(meta.slug, workspace, state, resolved) ? refusalSentence(meta.slug, state) : undefined;
     },
   };
 }

@@ -69,7 +69,7 @@ function agentSentence(ctx: WorkspaceContext): string {
 
 /** The run's refusal, its workspace's sentence as the server gives it (after the move too). */
 function refusalOf(ctx: WorkspaceContext): string {
-  return sharedRefusal(ctx.workspaceSharedSentence ?? SHARED_SENTENCE);
+  return ctx.workspaceSharedSentence === undefined ? SHARED_REFUSAL : sharedRefusal(ctx.workspaceSharedSentence);
 }
 
 /** Every step of `plan` its workspace refuses, in step order: an agent step by the agent rule (in a sharing workspace

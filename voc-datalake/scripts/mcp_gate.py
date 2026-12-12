@@ -185,6 +185,8 @@ MODULE_FLOORS: dict[str, int] = {
     'test_mcp_global_handler_mutation': 197,
     # 7.551.00 (M3-2): a domain route's 503 deployment_moving passed through as retryable, with Retry-After.
     'test_mcp_global_deployment_moving': 12,
+    # 7.574.00 (the route split, slice D): a token made outside any workspace under M3's hold and after the move.
+    'test_mcp_global_deployment_token_moved': 14,
     # 17 -> 23 (5.63.00): Mcp-Name on prompts/get and resources/read.
     'test_mcp_protocol': 23,
     'test_mcp_delegate_mutation': 68,

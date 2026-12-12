@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_deployment_credential_reads_nothing_for_it[deployment-token-with-a-pin]
-digest: fb8ca7a25c6fe9154227ebcd9d0b293686f9464cfc23b4d1d1e9667b3a27996a
+digest: 6245529753bbcf970c0db0b37783d4669688495b3a6c91434360b44c1f786151
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A deployment credential's call reads a workspace's status (the default one's).
 diff --git a/voc-datalake/lambda/api/mcp_global_handler.py b/voc-datalake/lambda/api/mcp_global_handler.py
 --- a/voc-datalake/lambda/api/mcp_global_handler.py
 +++ b/voc-datalake/lambda/api/mcp_global_handler.py
-@@ -459,6 +459,7 @@
+@@ -497,6 +497,7 @@
      except ValueError:
          return False
      if scope is None:
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/lambda/api/mcp_global_handler.py b/voc-datalake/lambda
 
 ```
 _ test_a_deployment_credential_reads_nothing_for_it[deployment-token-with-a-pin] _
-<scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py:101: in test_a_deployment_credential_reads_nothing_for_it
+<scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py:84: in test_a_deployment_credential_reads_nothing_for_it
     assert workspaces.reads == []
 E   AssertionError: assert [{'pk': 'WS#d...'sk': 'META'}] == []
 E     
 E     Left contains one more item: {'pk': 'WS#default', 'sk': 'META'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_deployment_credential_reads_nothing_for_it[deployment-token-with-a-pin]
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_deployment_credential_reads_nothing_for_it[deployment-token-with-a-pin]
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
@@ -86,5 +86,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py:
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-sharing.test.ts::whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member
-digest: 5c9669f7897fbc5aa638a3ded4514968d194f640ed7a6fc1b208f17b270851f6
+digest: bca8612f548d4548ee2c4ac7696af919570c6fcc06ab2bfa9fa04d0eeb9dd647
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,47 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-An entered platform admin's run reads no workspace (refused as shared, whatever it is).
+An entered platform admin's run reads no workspace (refused as shared, whatever it is). (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the line is unchanged; the comment and the fail-closed line after it were reworded (the `closed` constant).)
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
-@@ -274,7 +274,7 @@
- async function sharingFor(sharing: WorkspaceSharing | undefined, scope: ReadScope,
-   claims: CallerClaims): Promise<{ workspaceSharesDeployment?: boolean }> {
-   if (scope.kind === 'deployment') return {};
+@@ -1,1 +1,1 @@
 -  const workspace = scope.kind === 'workspace' ? scope.workspace : claims['voc:workspace']?.trim();
 +  const workspace = scope.kind === 'workspace' ? scope.workspace : undefined;
-   // A malformed id is never read: it is refused as shared (fail closed), as no workspace answers it.
-   if (sharing === undefined || workspace === undefined || !WORKSPACE_ID.test(workspace)) return { workspaceSharesDeployment: true };
-   try {
 ```
 
 ## Red
 
 ```
-     × is the named workspace's own answer for an entered platform admin who is not a member 14ms
- Test Files  1 failed (1)
-      Tests  1 failed | 6 skipped (7)
+   → expected [ true ] to strictly equal [ false ]
  FAIL  src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member
 AssertionError: expected [ true ] to strictly equal [ false ]
 - Expected
 + Received
--   false,
-+   true,
- ❯ src/assistant/runtime/run.workspace-sharing.test.ts:74:73
+     77|     expect(asked).toStrictEqual([WS]);
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `run.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 11ms
- Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
-```
-
-```
- ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 10ms
- Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 11ms
+Test Files  1 passed (1)
+Tests  1 passed | 6 skipped (7)
 ```
 
 ```
- ✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 10ms
- Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 11ms
+Test Files  1 passed (1)
+Tests  1 passed | 6 skipped (7)
+```
+
+```
+✓ src/assistant/runtime/run.workspace-sharing.test.ts > whether a chat run's workspace shares the deployment's data > is the named workspace's own answer for an entered platform admin who is not a member 11ms
+Test Files  1 passed (1)
+Tests  1 passed | 6 skipped (7)
 ```
 
 ## Reasons
@@ -95,3 +82,5 @@ After `run.ts` was copied back and compared byte-identical to the staged file:
 - **Fails on the break.** With the break (an entered platform admin's run reads no workspace (refused as shared, whatever it is)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/187 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.

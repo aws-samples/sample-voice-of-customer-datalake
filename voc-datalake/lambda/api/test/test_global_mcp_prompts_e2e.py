@@ -15,7 +15,6 @@ import pytest
 from global_mcp_world import McpReply, global_mcp_world
 
 import mcp_global_handler as handler
-from mcp_before_the_move import before_the_move  # noqa: F401  (autouse: before the move into default)
 
 MODERN = '2026-07-28'
 CATEGORIES = {'categories': [{'name': 'Baggage', 'description': 'Lost and late bags'}]}

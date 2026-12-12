@@ -4108,11 +4108,8 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   mark's removal. So a mark removed once writes were open must be followed by recycling every refusing function (a
   deploy, or each function's configuration updated so that every warm container is replaced) before the deployment's
   scope is relied on again; until then those containers refuse headerless writes as moved. The rollback runs before writes
-  open, while the freeze stands, so no container has seen the move and none needs recycling, **but for the global MCP
-  endpoint** (7.574.00), which reads the mark without the freeze row, M3's hold included: after a rollback, recycle
-  its function (`voc-mcp-global-api`, behind the deployment's prefix) as above. It is done when a `tools/call` with a
-  token made outside any workspace no longer answers the "make a new token there" refusal (until then it points to a
-  default that is `migrating` again, not open), and its log shows no new `deployment_token_moved` lines.
+  open, while the freeze stands, so no container has seen the move and none needs recycling (the global MCP endpoint
+  too: since 7.574.00 it reads the move as the Python APIs do, the freeze row first).
   **Built (7.537.00), and where it departs from the above:** `scripts/workspaces/migrate_rollback.py` (`rollback`,
   its own command) and `scripts/workspaces/migration_unroute.py` (the routes undone).
   - It takes any mark M3 wrote whose step 7 has not begun: a held run's, past its hold's end too, and a run that

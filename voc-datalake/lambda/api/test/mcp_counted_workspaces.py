@@ -1,10 +1,10 @@
 """voc-workspaces for the global MCP endpoint's workspace suites (test_mcp_global_workspace_open.py, the 3h-S9 status
 check; test_mcp_global_deployment_token_moved.py, the route split's slice D): a moto table whose GetItems' keys are
-counted, the handler pointed at it with its warm caches fresh (the workspace status, and the move into default), and
-a global token's row."""
+counted, the handler pointed at it with its warm workspace status check fresh, and a global token's row (the move into
+default is read through shared/deployment_freeze.py ``FREEZE``, which lambda/conftest.py answers "not frozen")."""
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -23,7 +23,7 @@ def token_row(**extra: Any) -> dict:
 
 
 @contextmanager
-def counted_workspaces(monkeypatch: pytest.MonkeyPatch, name: str) -> Iterator[tuple[Any, list[dict]]]:
+def counted_workspaces(monkeypatch: pytest.MonkeyPatch, name: str) -> Generator[tuple[Any, list[dict]]]:
     """The table and the keys of every GetItem made of it, in order, while the handler reads it afresh."""
     with mock_aws():
         table = create_pk_sk_table(name)
@@ -37,5 +37,4 @@ def counted_workspaces(monkeypatch: pytest.MonkeyPatch, name: str) -> Iterator[t
         monkeypatch.setattr(table, 'get_item', counted)
         monkeypatch.setattr(h, 'get_workspaces_table', lambda: table)
         monkeypatch.setattr(h, '_workspace_status', None)
-        monkeypatch.setattr(h, '_moved', {'value': False, 'at': None})
         yield table, reads

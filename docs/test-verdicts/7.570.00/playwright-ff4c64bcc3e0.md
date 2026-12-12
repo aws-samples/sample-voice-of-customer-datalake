@@ -1,12 +1,12 @@
 ---
 item: 7.570.00
 test: voc-datalake/frontend/e2e/tests/workspaces.spec.ts::workspaces > a deployment moved into default > Source policies keeps the retention windows with their own Save, the profiles default's
-digest: 61f6f389e645af922905e8a1736d3ed75323f4000fb05ee1fb03bfc2170f1b11
+digest: 608725e310a3826673fe597178f0db51881117c18489d79e71e439ee29684284
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 25bdf7c73
-tree: 028bb3d35e3f3f2d2a8644151d8770bffa8e46ae
+sha: b9d92a780
+tree: ed61c83016b772862198cd7fb51afa997b4d374f
 checks:
   tests_item: true
   real_path: true
@@ -45,8 +45,8 @@ Once moved, Source policies shows the deployment's profiles editor again (`Sourc
 ## Red
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:188:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
-  1) [admin] › tests/workspaces.spec.ts:188:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's 
+[1/1] [admin] › tests/workspaces.spec.ts:189:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
+  1) [admin] › tests/workspaces.spec.ts:189:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's 
     Error: workspaces-07-moved-source-policies: <out>/screens/admin-dark-workspaces-07-moved-source-policies.png
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
@@ -62,30 +62,30 @@ Once moved, Source policies shows the deployment's profiles editor again (`Sourc
     Error Context: <out>/artifacts/workspaces-workspaces-a-de-c98e2-Save-the-profiles-default-s-admin/error-context.md
     Error Context: <out>/artifacts/workspaces-workspaces-a-de-c98e2-Save-the-profiles-default-s-admin/error-context.md
   1 failed
-    [admin] › tests/workspaces.spec.ts:188:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's 
+    [admin] › tests/workspaces.spec.ts:189:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's 
 ```
 
 The spec's own assertion failed, shown above.
 
-The spec's step runs through its helper `assertStep`, which gathers the step's failures and expects none. The one gathered is a `toBeVisible`, and it is the step's first assertion, line 192's `expect(getByRole('heading', { name: 'Retention windows' })).toBeVisible()`: that heading (and the windows' own add field after it) is rendered only by the moved view's `RetentionWindowsEditor`, which the break replaced with the profiles editor. The red run's own screenshot shows the page drawn: the moved notice and its link, then the profiles editor (Sources without a profile) and no retention windows, so the failure is the break's and not a page that never drew.
+The spec's step runs through its helper `assertStep`, which gathers the step's failures and expects none. The one gathered is a `toBeVisible`, the step's first assertion, line 193's `expect(getByRole('heading', { name: 'Retention windows' })).toBeVisible()`: only the moved view's `RetentionWindowsEditor` draws it, which the break replaced with the profiles editor. The red run's own screenshot shows the page drawn: the moved notice and its link, then the profiles editor and no retention windows, so the failure is the break's and not a page that never drew.
 
 ## Green
 
 Three runs on the tree as it is (the break restored from a byte copy, compared equal), each on a fresh mock and Vite, with no retry:
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:188:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
-  1 passed (5.0s)
+[1/1] [admin] › tests/workspaces.spec.ts:189:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
+  1 passed (3.3s)
 ```
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:188:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
+[1/1] [admin] › tests/workspaces.spec.ts:189:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
   1 passed (3.4s)
 ```
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:188:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
-  1 passed (3.4s)
+[1/1] [admin] › tests/workspaces.spec.ts:189:5 › workspaces › a deployment moved into default › Source policies keeps the retention windows with their own Save, the profiles default's
+  1 passed (3.5s)
 ```
 
 ## Reasons
@@ -99,3 +99,4 @@ Three runs on the tree as it is (the break restored from a byte copy, compared e
   the product line above.
 - **stable_3x**: three green runs with `--retries=0`.
 - **runs_in_gate**: a spec in the mock run's list, named by `-g`, run alone on its own fresh mock; the mock run's one project is admin, so its skip (Source policies are a platform administrator's: every role but admin) does not fire.
+- **Judged again** by voc-eval2/1 on tree ed61c830 at b9d92a780 (train 55's carry changed this spec, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_workspace_credentials_call_goes_on_while_its_workspace_is_active
-digest: fb8ca7a25c6fe9154227ebcd9d0b293686f9464cfc23b4d1d1e9667b3a27996a
+digest: 6245529753bbcf970c0db0b37783d4669688495b3a6c91434360b44c1f786151
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -30,36 +30,32 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A tool call is not refused while the credential's workspace is not active.
+A tool call is not refused while the credential's workspace is not active. (Refitted at train 55 to `mcp_global_handler.py` as slice D left it: the same break of the same rule; only its context moved, the move's own refusal now sitting beside it.)
 
 ```diff
 diff --git a/voc-datalake/lambda/api/mcp_global_handler.py b/voc-datalake/lambda/api/mcp_global_handler.py
 --- a/voc-datalake/lambda/api/mcp_global_handler.py
 +++ b/voc-datalake/lambda/api/mcp_global_handler.py
-@@ -511,9 +511,6 @@
- 
- def _check_allowed(call: ToolCall, row: Mapping[str, Any]) -> None:
-     tool = call.tool
+@@ -571,5 +571,2 @@
+         raise ToolDenied(REFUSED_AFTER_THE_MOVE)
 -    if not _workspace_open(row):
 -        _log_workspace_not_open(row, tool.name)
 -        raise ToolDenied(WORKSPACE_NOT_OPEN)
      if tool.needs_write_token and not gt.scope_allows_write(row.get('scope')):
-         raise ToolDenied(f'{tool.name} needs a read-write token; this token is read-only')
-     if tool.workspace_wide and gt.pinned_project(row) is not None:
 ```
 
 ## Red
 
 ```
 ___ test_a_workspace_credentials_call_goes_on_while_its_workspace_is_active ____
-<scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py:95: in test_a_workspace_credentials_call_goes_on_while_its_workspace_is_active
+<scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py:78: in test_a_workspace_credentials_call_goes_on_while_its_workspace_is_active
     assert workspaces.reads == [{'pk': ws_key(WS), 'sk': 'META'}]
 E   AssertionError: assert [] == [{'pk': 'WS#w...'sk': 'META'}]
 E     
 E     Right contains one more item: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sk': 'META'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_workspace_credentials_call_goes_on_while_its_workspace_is_active
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
@@ -68,15 +64,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_workspace_credentials_call_goes_on_while_its_workspace_is_active
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ## Reasons
@@ -88,5 +84,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py:
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.268.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

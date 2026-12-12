@@ -26,8 +26,7 @@ stop ending it there with the freeze kept (rerun the rollback):
 5. the review links' saved rows dropped (migration_routes.py ``drop_saved_links``: they hold the links' secrets and
    reviewers' addresses);
 6. the wait: the longest timeout of the stacks' functions plus twice a reader's cache (the freeze's own wait), the
-   lock renewed after each part, so no reader still acts on the mark when writes open (but for the global MCP
-   endpoint, which reads the mark without the freeze row and keeps a seen move: recycle it, below);
+   lock renewed after each part, so no reader still acts on the mark when writes open;
 7. the freeze lifted (``delete_freeze``: M3's own row, no mark left), then the hold's alarm deleted (7.534.00; one an
    AWS error left fires, finds the hold lifted and prints nothing: ``hold_alarm_left``).
 
@@ -37,8 +36,7 @@ default ``migrating``): the tail then drops nothing and lifts the freeze, as ``u
 lift's delete refuses under any mark, and a mark landing after it fails its own freeze check). Its report says
 ``tail``, never which of the two it was: the run records name that. What it leaves: default ``migrating`` with its copy, the deleted projects' marks in its registry
 (true, the copy's), its plugin rows (M2's), and the routes' serving records (a later cut-over's routes write them again;
-no cleanup runs without a mark). It does not recycle the global MCP endpoint's function: do it after the rollback
-(docs/multi-workspace.md, the rollback's hard step; 7.574.00).
+no cleanup runs without a mark).
 
 **Not yet for a real deployment:** ``--apply`` is refused from the command line (``compare_not_built``) until M3-3b's
 comparison lands; the dry run runs now.

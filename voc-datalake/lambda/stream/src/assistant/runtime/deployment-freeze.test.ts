@@ -294,6 +294,15 @@ describe('the metric of a failed read (the ops alarm on an unreadable freeze)', 
     expect(emit).toHaveBeenCalledExactlyOnceWith(freezeUnreadableMetricLine(5));
   });
 
+  it("counts a failed read under the plan step's own service when it is given (voc-plan-step)", async () => {
+    const emit = vi.fn();
+    const freeze = createDeploymentFreeze(clientAnswering(new Error('throttled')), 'voc-workspaces', () => 5, vi.fn(),
+      emit, 'voc-plan-step');
+    await refuses(freeze, undefined);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(freezeUnreadableMetricLine(5, 'voc-plan-step'));
+    expect(JSON.parse(freezeUnreadableMetricLine(5, 'voc-plan-step'))).toMatchObject({ service: 'voc-plan-step' });
+  });
+
   it('emits none on a read that succeeds, frozen or not', async () => {
     const emit = vi.fn();
     const freeze = createDeploymentFreeze(clientAnswering({}, NO_MARK), 'voc-workspaces', () => 0, vi.fn(), emit);
@@ -347,7 +356,7 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
     const emit = vi.fn();
     const freeze = createDeploymentFreeze(clientAnsweringMoved(MALFORMED), 'voc-workspaces', () => 0, warn, emit);
     expect([await freeze.refusalOf(undefined), await freeze.refusalOf(MARKED)]).toStrictEqual(['workspace_required', undefined]);
-    expect(await freeze.moveState()).toStrictEqual({ frozen: false, moved: true, marked: undefined });
+    expect(await freeze.moveState()).toStrictEqual({ moved: true, marked: undefined });
     expect(warn).toHaveBeenCalledExactlyOnceWith("The cut-over's mark names no workspace (malformed): default is not "
       + "told, its shared stores' writes are refused");
     expect(emit).toHaveBeenCalledExactlyOnceWith(expect.any(String));
@@ -366,16 +375,16 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
       expect(emit).toHaveBeenCalledExactlyOnceWith(expect.any(String));
       // not kept: each run read the freeze row and the mark again (4 reads), and the move is still unknown
       expect([client.send.mock.calls.length, await freeze.moveState()])
-        .toStrictEqual([4, { frozen: false, moved: undefined, marked: undefined }]);
+        .toStrictEqual([4, { moved: undefined, marked: undefined }]);
     });
 
   it('tells the move to a reader that only says less: not moved, moved to the mark, frozen, or unknown', async () => {
     const at = (moveMark: Record<string, unknown> | Error, ...answers: (Record<string, unknown> | Error)[]) =>
       createDeploymentFreeze(clientAnsweringMoved(moveMark, ...answers), 'voc-workspaces', () => 0, vi.fn(), vi.fn())
         .moveState();
-    expect(await at({})).toStrictEqual({ frozen: false, moved: false, marked: undefined });
-    expect(await at(MOVED_MARK)).toStrictEqual({ frozen: false, moved: true, marked: MARKED });
-    expect(await at({}, FROZEN, MARK, GUARD)).toStrictEqual({ frozen: true, moved: false, marked: MARKED });
+    expect(await at({})).toStrictEqual({ moved: false, marked: undefined });
+    expect(await at(MOVED_MARK)).toStrictEqual({ moved: true, marked: MARKED });
+    expect(await at({}, FROZEN, MARK, GUARD)).toStrictEqual({ moved: false, marked: MARKED });
     expect(await at({}, new Error('throttled'))).toBeUndefined();
   });
 

@@ -17,7 +17,6 @@ import mcp_global_handler
 from shared import mcp_global_tokens as gt
 from shared import mcp_oauth_grants as grants
 from shared.test.mcp_oauth_fixtures import CLIENTS, CURSOR_WEB_CALLBACK
-from mcp_before_the_move import before_the_move  # noqa: F401  (autouse: before the move into default)
 
 
 @pytest.fixture

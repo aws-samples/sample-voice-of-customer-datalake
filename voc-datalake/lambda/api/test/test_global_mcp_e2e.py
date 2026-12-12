@@ -47,7 +47,6 @@ from global_mcp_world import (
 )
 
 from shared import mcp_global_tokens as gt
-from mcp_before_the_move import before_the_move  # noqa: F401  (autouse: before the move into default)
 
 READ_TOOLS = {'feedback_search', 'feedback_get', 'feedback_get_metrics', 'feedback_list_categories',
               'feedback_list_dimensions', 'feedback_get_catalogue', 'memory_search', 'company_get_context',

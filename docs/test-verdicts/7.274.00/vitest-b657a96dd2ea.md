@@ -1,12 +1,12 @@
 ---
 item: 7.274.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-notice.test.ts::a plan refused for a workspace that shares the deployment's data > says it once in a run whose model proposes the refused plan twice before a card
-digest: 83a338e2fbe68ed497e5e1c4d399052fecd03a8ab65a083a48ca3b99564295ed
+digest: cca7373e0dddeb5c2de36d98e04bbd6b990e39e3ea49b61ae49b8b6f7f4bd250
 verdict: ACCEPT
-evaluator: voc-eval/192
+evaluator: voc-eval2/1
 author: voc-mp-e/carried-by-voc-lead
-sha: ba24d12c5
-tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -30,59 +30,46 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-The stream says the notice on every refusal of the run, not once.
+The stream says the notice on every refusal of the run, not once. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; the SHARED_UNTIL_SWITCHED test left this guard for a SHARED_SENTENCES lookup on the next lines, so only the `|| NOTICED.has(c.ctx)` once-per-run check is removed.)
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts b/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
-@@ -121,7 +121,7 @@
-  * the server's sentence as it stands (`SHARED_UNTIL_SWITCHED`, LOCKSTEP with the server's).
-  */
- function noticeWorkspaceRefusal(c: CallContext, refusal: string): void {
--  if (c.ctx.workspaceSharesDeployment !== true || !refusal.includes(SHARED_UNTIL_SWITCHED) || NOTICED.has(c.ctx)) return;
-+  if (c.ctx.workspaceSharesDeployment !== true || !refusal.includes(SHARED_UNTIL_SWITCHED)) return;
-   NOTICED.add(c.ctx);
-   const id = randomUUID();
-   c.emitter.emit(events.textStart(id));
+@@ -1,1 +1,1 @@
+-  if (c.ctx.workspaceSharesDeployment !== true || NOTICED.has(c.ctx)) return;
++  if (c.ctx.workspaceSharesDeployment !== true) return;
 ```
 
 ## Red
 
 ```
-     × says it once in a run whose model proposes the refused plan twice before a card 34ms
- Test Files  1 failed (1)
-      Tests  1 failed | 3 skipped (4)
+   → expected [ …(2) ] to strictly equal [ Array(1) ]
  FAIL  src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says it once in a run whose model proposes the refused plan twice before a card
 AssertionError: expected [ …(2) ] to strictly equal [ Array(1) ]
 - Expected
 + Received
-+   "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace.",
- ❯ src/assistant/runtime/run.workspace-notice.test.ts:68:82
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `tool-calls.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says it once in a run whose model proposes the refused plan twice before a card 28ms
- Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
-```
-
-```
- ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says it once in a run whose model proposes the refused plan twice before a card 28ms
- Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
+✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says it once in a run whose model proposes the refused plan twice before a card 26ms
+Test Files  1 passed (1)
+Tests  1 passed | 5 skipped (6)
 ```
 
 ```
- ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says it once in a run whose model proposes the refused plan twice before a card 29ms
- Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
+✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says it once in a run whose model proposes the refused plan twice before a card 26ms
+Test Files  1 passed (1)
+Tests  1 passed | 5 skipped (6)
+```
+
+```
+✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says it once in a run whose model proposes the refused plan twice before a card 26ms
+Test Files  1 passed (1)
+Tests  1 passed | 5 skipped (6)
 ```
 
 ## Reasons
@@ -94,3 +81,5 @@ After `tool-calls.ts` was copied back and compared byte-identical to the staged 
 - **Fails on the break.** With the break (the stream says the notice on every refusal of the run, not once), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.274.00, taken for voc-eval/192 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.

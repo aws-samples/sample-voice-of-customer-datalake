@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read
-digest: 72437fa7a1a9187504b94854b9de3bc8f9dd20fa65960e2da63e521df539f44f
+digest: dd1206247b51ccab287762f073601ca89065dd1de4f3f9cd54cf66677b5d99e0
 verdict: ACCEPT
-evaluator: voc-eval/220
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 8aeb3bcae0bf64573166ed6c191eedf2101fe1ff
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -30,65 +30,46 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-A create outside any workspace is refused.
+A create outside any workspace is refused. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; only the context below moved; the file no longer imports SHARED_UNTIL_SWITCHED, so the refusal uses its replacement SHARED_SENTENCE, which already is imported and is that same sentence while the projects' switch is off.)
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -47,7 +47,7 @@
- export async function sharedAutomationRefusal(deps: SharedRefusalDeps, claims: CallerClaims, tool: string): Promise<string | undefined> {
-   if (!DEPLOYMENT_AUTOMATION_CREATES.has(tool)) return undefined;
-   const scope = await verifyReadScope(deps.membership, claims);
+@@ -1,1 +1,1 @@
 -  if (scope.kind === 'deployment') return undefined;
-+  if (scope.kind === 'deployment') return SHARED_UNTIL_SWITCHED;
-   if (scope.kind === 'refused') return WORKSPACE_NOT_FOUND;
-   // Defensive: handler.ts builds the membership and the sharing read together, from WORKSPACES_TABLE, or neither.
-   if (deps.sharing === undefined) return SHARED_UNTIL_SWITCHED;
++  if (scope.kind === 'deployment') return SHARED_SENTENCE;
 ```
 
 ## Red
 
 ```
-     × create_agent outside any workspace goes on, with no workspace read 14ms
- Test Files  1 failed (1)
-      Tests  1 failed | 22 skipped (23)
+   → expected { …(3) } to match object { …(3) }
  FAIL  src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read
 AssertionError: expected { …(3) } to match object { …(3) }
 - Expected
 + Received
--     "fingerprint": "504a920a5a1a886470a9777cf03d6c916c11c15a3ccf6eb9e6c0cbb064aca401",
--     "status": "done",
-+     "status": "failed",
--   "routes": [
--     "POST /agents",
--   ],
-+   "routes": [],
- ❯ src/plan-step/deployment-shared.test.ts:96:8
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `deployment-shared.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 11ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
-```
-
-```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 10ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 10ms
+Test Files  1 passed (1)
+Tests  1 passed | 23 skipped (24)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 11ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 9ms
+Test Files  1 passed (1)
+Tests  1 passed | 23 skipped (24)
+```
+
+```
+✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 10ms
+Test Files  1 passed (1)
+Tests  1 passed | 23 skipped (24)
 ```
 
 ## Reasons
@@ -100,3 +81,5 @@ After `deployment-shared.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (a create outside any workspace is refused), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.258.00, taken for voc-eval/220 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.

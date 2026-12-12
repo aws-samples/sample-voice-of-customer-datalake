@@ -35,7 +35,6 @@ from shared.mcp_global_tools import TOOLS, TOOLS_BY_NAME, InvalidToolArgument
 from shared.mcp_global_tools_engineering import ENGINEERING_TOOLS, MODEL_TEXT_LABEL, REQUEST_NEXT
 from shared.mcp_tokens import mint_token
 from shared.project_access import MCP_DELEGATED_OPS
-from mcp_before_the_move import before_the_move  # noqa: F401  (autouse: before the move into default)
 
 T0 = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
 POOL = 'us-east-1_pool'

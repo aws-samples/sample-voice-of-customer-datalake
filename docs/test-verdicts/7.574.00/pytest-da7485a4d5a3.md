@@ -1,0 +1,86 @@
+---
+item: 7.574.00
+test: voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_workspace_token_never_reads_the_freeze_or_the_mark
+digest: b5a8ba5bd341f7b665e3c49183e565598f9e9b426c044166149a56ed519e9d64
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-e/m3
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The route split's slice D (7.574.00, voc-mp-e; docs/multi-workspace.md (e4)): once the deployment has moved into its default workspace (the cut-over's mark), the chat stream answers a run naming no workspace the 409 `workspace_required` and its moved sentences point to default, the stream's and the plan step's agents calls name the workspace, and a deployment token's global MCP call is refused, saying how to make one in default; under M3's hold each answers the retryable freeze, and an unreadable mark never lets a call through.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_workspace_token_never_reads_the_freeze_or_the_mark
+```
+
+Every run below is this command, run from the root of a scratch tree whose files were made equal to voc-lead's train 55 tree (045d780aa: b9d92a780 with slice D's fix
+staged), the gate's own pinned command. The author's tree was not edited.
+
+## Break
+
+A workspace token now reads the freeze and the mark (move_state, which does not raise) but is still let through. In the scratch tree:
+
+```diff
+--- a/voc-datalake/lambda/api/mcp_global_handler.py
++++ b/voc-datalake/lambda/api/mcp_global_handler.py
+@@ -560,2 +560,2 @@
+-        if gt.token_scope(row) is not None:
+-            return False
++        if gt.token_scope(row) is not None:
++            return deployment_freeze.move_state() is None  # voc-eval2 break
+```
+
+## Red
+
+```
+__________ test_a_workspace_token_never_reads_the_freeze_or_the_mark ___________
+<scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py:114: in test_a_workspace_token_never_reads_the_freeze_or_the_mark
+    assert (reads.count, reads.marks.count) == (0, 0)
+E   assert (1, 1) == (0, 0)
+E     
+E     At index 0 diff: 1 != 0
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_workspace_token_never_reads_the_freeze_or_the_mark
+============================== 1 failed in 0.54s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_workspace_token_never_reads_the_freeze_or_the_mark
+============================== 1 passed in 0.51s ===============================
+```
+
+```
+============================== 1 passed in 0.50s ===============================
+```
+
+```
+============================== 1 passed in 0.51s ===============================
+```
+
+## Reasons
+
+- **tests_item**: the test pins one of slice D's rules, the one the break above breaks (a workspace token now reads the freeze and the mark (move_state, which does not raise) but is still let through.).
+- **real_path**: it drives the product's own code (mcp_global_handler.py) with only its store, clock or transport
+  faked by the test's own fakes; what it asserts is that code's answer.
+- **fails_on_break**: with the break above it fails at its own assertion: `assert (reads.count, reads.marks.count) == (0, 0)`: it is (1, 1), and move_state returns a state, so the result is False and _check goes on.
+- **not_tautology**: the expected values are the test's literals or the server's own constants, not values the code
+  under test computes for itself; the break changes only the product line above.
+- **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
+- **runs_in_gate**: a pytest test the gate's own command runs, named by itself.

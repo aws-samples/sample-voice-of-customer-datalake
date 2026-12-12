@@ -40,7 +40,7 @@ export interface SharedRefusalDeps {
 
 /**
  * The refusal's sentence for `tool` run with `claims`, or undefined to go on: only for an automation create, only
- * from a named workspace, only before the flip ({@link slugSharesDeployment}). A workspace the approver may not enter
+ * from a named workspace, only before the flip ({@link sharedRefused}). A workspace the approver may not enter
  * answers the one not-found sentence; one that shares, or a deployment with no table to tell, the shared sentence.
  * The sentence alone: a step's failure carries text, not a code (event.ts `finalFailure`).
  */

@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-notice.test.ts::a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card
-digest: 83a338e2fbe68ed497e5e1c4d399052fecd03a8ab65a083a48ca3b99564295ed
+digest: cca7373e0dddeb5c2de36d98e04bbd6b990e39e3ea49b61ae49b8b6f7f4bd250
 verdict: ACCEPT
-evaluator: voc-eval/192
+evaluator: voc-eval2/1
 author: voc-lead-3h/b4wland
-sha: ba24d12c5
-tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,46 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-Every card carries the notice, in a workspace with its own data too.
+Every card carries the notice, in a workspace with its own data too. (Refitted at train 55 to the code as slice D and its fix left it: the same break of the same rule; cardSummary now takes the sentence from NOTICED and SHARED_UNTIL_SWITCHED is not imported, so a run with no notice falls back to SHARED_SENTENCES[0], which is SHARED_UNTIL_SWITCHED and already imported.)
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts b/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
-@@ -131,7 +131,7 @@
- 
- /** A later card in a run that met the refusal carries its notice ahead of its own summary. */
- function cardSummary(c: CallContext, tool: ClientToolDefinition, args: Record<string, unknown>, summary: string | undefined): string | undefined {
--  return NOTICED.has(c.ctx) ? `${SHARED_UNTIL_SWITCHED} ${summary ?? tool.summarize(args)}` : summary;
-+  return `${SHARED_UNTIL_SWITCHED} ${summary ?? tool.summarize(args)}`;
- }
- 
- /** A call that is answered without running anything (all error paths). */
+@@ -1,1 +1,1 @@
+-  return sentence === undefined ? summary : `${sentence} ${summary ?? tool.summarize(args)}`;
++  return `${sentence ?? SHARED_SENTENCES[0]} ${summary ?? tool.summarize(args)}`;
 ```
 
 ## Red
 
 ```
-     × says nothing of the kind in a workspace with its own data, where the full plan is its card 25ms
- Test Files  1 failed (1)
-      Tests  1 failed | 3 skipped (4)
+   → expected true to be false // Object.is equality
  FAIL  src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card
 AssertionError: expected true to be false // Object.is equality
 - Expected
 + Received
-- false
-+ true
- ❯ src/assistant/runtime/run.workspace-notice.test.ts:85:78
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `tool-calls.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 22ms
- Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
-```
-
-```
- ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 23ms
- Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
+✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 22ms
+Test Files  1 passed (1)
+Tests  1 passed | 5 skipped (6)
 ```
 
 ```
- ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 24ms
- Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
+✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 21ms
+Test Files  1 passed (1)
+Tests  1 passed | 5 skipped (6)
+```
+
+```
+✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 21ms
+Test Files  1 passed (1)
+Tests  1 passed | 5 skipped (6)
 ```
 
 ## Reasons
@@ -95,3 +81,5 @@ After `tool-calls.ts` was copied back and compared byte-identical to the staged 
 - **Fails on the break.** With the break (every card carries the notice, in a workspace with its own data too), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.272.00, taken for voc-eval/192 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.

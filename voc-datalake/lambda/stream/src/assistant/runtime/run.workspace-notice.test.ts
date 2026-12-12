@@ -49,7 +49,6 @@ async function propose(shares: boolean, plans: RawPlan[] = FULL_THEN_IMPORTS,
   const event = lambdaEvent(runBody({ messages: [{ id: 'u1', role: 'user', content: 'Import the reviews and make a project' }] }), ADMIN);
   event.headers = { ...(event.headers as Record<string, string>), 'X-Workspace-Id': WS };
   const sharing: WorkspaceSharing = {
-    sharesDeployment: () => Promise.resolve(shares),
     refusalIn: () => Promise.resolve(shares ? sentence : undefined),
   };
   const deps: RuntimeDeps = { ...h.deps, sessions: { store, nowMs: () => 0, membership: member }, workspaceSharing: sharing };

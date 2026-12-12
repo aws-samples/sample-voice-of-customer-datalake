@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts::createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job
-digest: 7da614d7236f17364b5b752294fb13473a948dbb449724a09970c7eb6a06bf74
+digest: 4e51b08c6f74c13888501bc52b358a862f576389cb6a0b296f0413c779b16f7d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: b9d92a780
+tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,32 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts b/vo
 ## Red
 
 ```
-     × lets the manual import API be read only for its import history, never a parse job 9ms
- Test Files  1 failed (1)
-      Tests  1 failed | 76 skipped (77)
  FAIL  src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job
 AssertionError: promise resolved "{ runs: [] }" instead of rejecting
 - Expected
 + Received
-- Error {
--   "message": "rejected promise",
-+ {
-+   "runs": [],
- ❯ src/assistant/tools/internal-api.test.ts:207:49
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 76 skipped (77)
+✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 91 skipped (92)
 ```
 
 ```
 ✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 76 skipped (77)
+Test Files  1 passed (1)
+Tests  1 passed | 91 skipped (92)
 ```
 
 ```
-✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 6ms
- Test Files  1 passed (1)
-      Tests  1 passed | 76 skipped (77)
+✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 91 skipped (92)
 ```
 
 ## Reasons
@@ -96,3 +88,5 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e, run on its staged tree b3d007bc): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.247.00, taken for voc-eval/248 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.

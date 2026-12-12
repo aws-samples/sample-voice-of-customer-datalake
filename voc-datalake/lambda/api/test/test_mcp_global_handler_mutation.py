@@ -51,7 +51,6 @@ from shared.test.instrumentation_fixtures import (
     assert_tracer_wrapped,
     handler_layers,
 )
-from mcp_before_the_move import before_the_move  # noqa: F401  (autouse: before the move into default)
 
 T0 = datetime(2026, 3, 1, 12, 0, 0, tzinfo=UTC)
 POOL = 'us-east-1_pool'

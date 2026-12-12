@@ -15,11 +15,11 @@ import {
 const DEFAULT = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
 const SQUATTER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9';
 const OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA';
-const MOVED: MoveState = { frozen: false, moved: true, marked: DEFAULT };
-const MALFORMED: MoveState = { frozen: false, moved: true, marked: undefined };
-const BEFORE: MoveState = { frozen: false, moved: false, marked: undefined };
-const UNKNOWN: MoveState = { frozen: false, moved: undefined, marked: undefined };
-const FROZEN: MoveState = { frozen: true, moved: false, marked: DEFAULT };
+const MOVED: MoveState = { moved: true, marked: DEFAULT };
+const MALFORMED: MoveState = { moved: true, marked: undefined };
+const BEFORE: MoveState = { moved: false, marked: undefined };
+const UNKNOWN: MoveState = { moved: undefined, marked: undefined };
+const FROZEN: MoveState = { moved: false, marked: DEFAULT };
 
 describe('isMovedDefault', () => {
   it.each([
@@ -96,7 +96,6 @@ describe('createWorkspaceSharing, told the move', () => {
     const sharing = createWorkspaceSharing(client(slugs), 'voc-workspaces', false, () => Promise.resolve(MOVED));
     expect([await sharing.refusalIn(DEFAULT), await sharing.refusalIn(SQUATTER), await sharing.refusalIn(OTHER)])
       .toStrictEqual([undefined, SHARED_MOVED_ASK_ADMINISTRATOR, SHARED_UNTIL_SWITCHED_MOVED]);
-    expect([await sharing.sharesDeployment(DEFAULT), await sharing.sharesDeployment(OTHER)]).toStrictEqual([false, true]);
   });
 
   it('answers as before the move when it is not told one', async () => {

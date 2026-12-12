@@ -4,9 +4,12 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-const { mockInvoke, mockMoveState } = vi.hoisted(() => ({
+// The freeze reader's arguments in a plain holder: the handler builds it once, on import, and the tests' mock
+// resets clear a mock's calls.
+const { mockInvoke, mockMoveState, freezeArgs } = vi.hoisted(() => ({
   mockInvoke: vi.fn(() => Promise.resolve({ success: true })),
   mockMoveState: vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined)),
+  freezeArgs: [] as unknown[][],
 }));
 
 vi.mock('../assistant/tools/internal-api.js', async (importOriginal) => ({
@@ -16,7 +19,10 @@ vi.mock('../assistant/tools/internal-api.js', async (importOriginal) => ({
 
 vi.mock('../assistant/runtime/deployment-freeze.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../assistant/runtime/deployment-freeze.js')>()),
-  createDeploymentFreeze: () => ({ moveState: mockMoveState, refusalOf: () => Promise.resolve(undefined) }),
+  createDeploymentFreeze: (...args: unknown[]) => {
+    freezeArgs.push(args);
+    return { moveState: mockMoveState, refusalOf: () => Promise.resolve(undefined) };
+  },
 }));
 
 describe("the plan step's agents calls after the move", () => {
@@ -24,10 +30,15 @@ describe("the plan step's agents calls after the move", () => {
     const { deps } = await import('./handler.js');
     const call = { fn: 'agents', method: 'POST', path: '/agents', resource: '/agents' } as const;
     const claims = { sub: 'approver-sub', 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' };
-    mockMoveState.mockResolvedValueOnce({ frozen: false, moved: true, marked: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    mockMoveState.mockResolvedValueOnce({ moved: true, marked: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
     await deps.invoke(call, claims);
-    mockMoveState.mockResolvedValueOnce({ frozen: false, moved: undefined, marked: undefined });
+    mockMoveState.mockResolvedValueOnce({ moved: undefined, marked: undefined });
     await deps.invoke(call, claims);
     expect(mockInvoke.mock.calls.map((args: unknown[]) => args[4])).toStrictEqual([true, false]);
+  });
+
+  it("counts an unreadable freeze under the plan step's own service (voc-plan-step)", async () => {
+    await import('./handler.js');
+    expect(freezeArgs.map((args) => args[5])).toStrictEqual(['voc-plan-step']);
   });
 });

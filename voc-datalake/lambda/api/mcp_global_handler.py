@@ -42,15 +42,17 @@ complete".
 
 Own role: GetItem/UpdateItem on the projects table's ``MCPGTOKEN`` partition,
 PutItem on the jobs table's ``MCPAUDIT#…`` partitions, AdminGetUser +
-AdminListGroupsForUser on the user pool, InvokeFunction on exactly the six
-domain functions in ``shared.mcp_global_tools.DOMAIN_FUNCTION_ENV``.
+AdminListGroupsForUser on the user pool, InvokeFunction on exactly the
+domain functions in ``shared.mcp_global_tools.DOMAIN_FUNCTION_ENV``, and on
+voc-workspaces a workspace ``META``'s status (a workspace credential) and the
+move into default's rows: M3's freeze row, the cut-over's mark and the
+``default`` slug's guard (a token made outside any workspace; ``_deployment_moved``).
 """
 
 from __future__ import annotations
 
 import json
 import os
-import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -60,11 +62,16 @@ from typing import Any, Final
 from aws_lambda_powertools import Logger, Metrics, Tracer
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import deployment_freeze
 from shared import mcp_global_prompts as mpp
 from shared import mcp_global_tokens as gt
 from shared import mcp_protocol as mp
 from shared.aws import get_cognito_idp_client as _cognito_client
-from shared.deployment_freeze import DEPLOYMENT_MOVING_CODE, DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS
+from shared.deployment_freeze import (
+    DEPLOYMENT_MOVING_CODE,
+    DEPLOYMENT_MOVING_MESSAGE,
+    DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS,
+)
 from shared.e2e_tag import with_test_run_tag
 from shared.invocation_cost import measure_invocation_cost
 from shared.mcp_credentials import CredentialBackendUnavailable, authenticate_oauth, looks_like_jwt
@@ -445,10 +452,6 @@ REFUSED_AFTER_THE_MOVE: Final = ('This token was made outside any workspace, and
                                  'default workspace, so what the token would read is no longer current. Open the '
                                  'default workspace, then Connect, MCP & skills (/connect), and make a new token '
                                  'there.')
-#: How long a warm container keeps "not moved" (the freeze reader's 30 s, shared/deployment_freeze.py
-#: ``CACHE_SECONDS``); "moved" is kept for its life. It reads no freeze row, so it sees the mark under M3's hold too:
-#: after M4's rollback this function is recycled (docs/multi-workspace.md, the rollback's hard step).
-MOVE_CACHE_SECONDS: Final = 30.0
 #: A workspace credential whose workspace is not active (being moved, or deleted): it reads nothing there, its pin
 #: included (3h-S9, the migration's precondition 2, docs/multi-workspace.md). The refusal is logged with the token's
 #: id; the workspace's id is neither logged nor answered.
@@ -458,29 +461,29 @@ WORKSPACE_NOT_OPEN: Final = ("This token's workspace is not open (it is being mo
 #: This warm container's voc-workspaces status check (shared/ws_repo.py ``workspace_is_active``, 300 s for active, 30 s
 #: for not), bound on first use.
 _workspace_status: WorkspaceStatusCheck | None = None
-#: This warm container's answer to "has the deployment moved into default" and when it was read (None: never).
-_moved: dict[str, Any] = {'value': False, 'at': None}
 
 
-def _deployment_moved(now: float | None = None) -> bool:
-    """Whether the deployment has moved into default, by the cut-over's mark alone (shared/migration_mark.py
-    ``MARK_KEY``: any mark row, a malformed one too; the role's grant is the mark read only,
-    lib/stacks/global-mcp.ts ``grantMigrationMarkRead``): kept ``MOVE_CACHE_SECONDS`` while not moved, for the
-    container's life once moved. A failed read raises DelegationUnavailable (nothing kept): the call is audited as
-    failed and answered as an internal error, never let through. (With no freeze read, a mark under M3's hold reads as
-    moved too: a deployment token is refused from the mark on, the safe side.)"""
-    from shared.aws import consistent_item
-    from shared.migration_mark import MARK_KEY, MARK_READ_ATTRIBUTES
-
-    clock = time.time() if now is None else now
-    if _moved['value'] or (_moved['at'] is not None and _moved['at'] <= clock < _moved['at'] + MOVE_CACHE_SECONDS):
-        return bool(_moved['value'])
-    try:
-        item = consistent_item(configured_table(get_workspaces_table(), 'Workspaces'), MARK_KEY, MARK_READ_ATTRIBUTES)
-    except (ClientError, BotoCoreError) as exc:
-        raise DelegationUnavailable("the cut-over's mark could not be read") from exc
-    _moved.update(value=item is not None, at=clock)
-    return item is not None
+def _deployment_moved() -> bool:
+    """Whether the deployment has moved into default, read as the Python APIs read it (shared/deployment_freeze.py
+    ``move_state``, over ``FREEZE``: the freeze row every 30 s, the cut-over's mark and the ``default`` slug's guard
+    while it stands, the mark with no freeze until the move is seen, then never again for the container's life; a
+    malformed mark counted as every reader counts it; the role's grant is lib/stacks/global-mcp.ts
+    ``grantFreezeRefusalReads``, those three rows): True once moved (a mark and no freeze; a malformed one too).
+    Under M3's hold (the freeze with a mark) it raises the freeze's own retryable refusal (DeploymentMovingRoute),
+    since default cannot mint the token's replacement yet; the freeze with no mark yet goes on (a domain route's own
+    freeze refuses the writes). The move is seen only with no freeze, so M4's rollback (under the freeze) leaves no
+    container holding it. A failed read raises DelegationUnavailable, logged: the call is audited as failed (the
+    ``mcp-tool-failed`` alarm) and answered as an internal error, never let through."""
+    state = deployment_freeze.move_state()
+    if state is None or (not state.frozen and state.moved is None):
+        logger.warning("MCP: the migration's freeze or the cut-over's mark could not be read; refused",
+                       extra={'reason': 'deployment_freeze_unreadable'})
+        raise DelegationUnavailable("the migration's freeze or the cut-over's mark could not be read")
+    if state.frozen:
+        if state.marked is not None:
+            raise DeploymentMovingRoute(DEPLOYMENT_MOVING_MESSAGE, DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS)
+        return False
+    return bool(state.moved)
 
 
 def _workspace_open(row: Mapping[str, Any]) -> bool:
@@ -551,8 +554,8 @@ def _resolved_project(tool: GlobalTool, arguments: Mapping[str, Any], pin: str |
 
 
 def _deployment_token_moved(row: Mapping[str, Any]) -> bool:
-    """Whether ``row`` is a token made outside any workspace and the deployment has moved into default (a failed
-    read raises DelegationUnavailable). A workspace token's row names its workspace: the move is not read for it."""
+    """``_deployment_moved`` for a token made outside any workspace (its raises too), False for a workspace token: its
+    row names its workspace, and the move is not read for it."""
     try:
         if gt.token_scope(row) is not None:
             return False
@@ -729,18 +732,23 @@ def _tools_call(req_id: Any, params: Mapping[str, Any], row: Mapping[str, Any]) 
         _audit(row, tool=tool.name, project_id=project_id, outcome=gt.OUTCOME_FAILED)
         return _response(200, _error(req_id, JSONRPC_INTERNAL_ERROR, f'Internal error: {tool.name} could not complete'))
     except DeploymentMovingRoute as moving:
-        # Passed through as retryable, the way a rate limit is: HTTP 503 with Retry-After, never "could not complete".
         _audit(row, tool=tool.name, project_id=project_id, outcome=gt.OUTCOME_FAILED)
-        metrics.add_metric(name='DeploymentMoving', unit='Count', value=1)
-        return _response(503, _error(req_id, MCP_DEPLOYMENT_MOVING, moving.message,
-                                     data={'code': DEPLOYMENT_MOVING_CODE, 'retry_after': moving.retry_after}),
-                         retry_after=moving.retry_after)
+        return _moving_answer(req_id, moving)
     _audit(row, tool=tool.name, project_id=project_id, outcome=outcome)
     return _response(200, _result(req_id, content))
 
 
 def _tools_list(req_id: Any, _params: Mapping[str, Any], row: Mapping[str, Any]) -> dict:
     return _response(200, _result(req_id, {'tools': [t.declaration() for t in TOOLS if _may_offer(t, row)]}))
+
+
+def _moving_answer(req_id: Any, moving: DeploymentMovingRoute) -> dict:
+    """The freeze's refusal passed through as retryable, the way a rate limit is: HTTP 503 with Retry-After, never
+    "could not complete"."""
+    metrics.add_metric(name='DeploymentMoving', unit='Count', value=1)
+    return _response(503, _error(req_id, MCP_DEPLOYMENT_MOVING, moving.message,
+                                 data={'code': DEPLOYMENT_MOVING_CODE, 'retry_after': moving.retry_after}),
+                     retry_after=moving.retry_after)
 
 
 def _catalogue(req_id: Any, params: Mapping[str, Any], row: Mapping[str, Any], *, method: str) -> dict:
@@ -754,6 +762,8 @@ def _catalogue(req_id: Any, params: Mapping[str, Any], row: Mapping[str, Any], *
         logger.exception(f'MCP catalogue read failed: {unavailable}',
                          extra={'token_id': row.get('token_id'), 'tool': method})
         return _response(200, _error(req_id, JSONRPC_INTERNAL_ERROR, f'Internal error: {method} could not complete'))
+    except DeploymentMovingRoute as moving:
+        return _moving_answer(req_id, moving)
     if moved:
         _log_deployment_token_moved(row, method)
         return _response(200, _error(req_id, JSONRPC_INVALID_REQUEST, REFUSED_AFTER_THE_MOVE))

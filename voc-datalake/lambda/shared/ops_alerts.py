@@ -54,7 +54,8 @@ What is alarmed, and from where, comes from CDK as environment variables:
   and, while the freeze stands, the cut-over's mark's or the ``default`` slug's guard's (every workspace's write
   answered 503); outside a migration any count is a fault (a missing grant or ``WORKSPACES_TABLE``). The chat stream
   (Node) counts its failed reads too, in an EMF line of the same metric and namespace under the service
-  ``voc-chat-stream`` (lambda/stream/src/assistant/runtime/deployment-freeze.ts), which is among the services.
+  ``voc-chat-stream`` (lambda/stream/src/assistant/runtime/deployment-freeze.ts), and the plan-step Lambda (built
+  from the same code) under ``voc-plan-step``; both are among the services.
 """
 from __future__ import annotations
 

@@ -1,12 +1,12 @@
 ---
 item: 7.569.00
 test: voc-datalake/frontend/e2e/tests/workspaces.spec.ts::workspaces > a deployment moved into default > from /agents the picker shows, never the app; inside acme every agents call names acme
-digest: 61f6f389e645af922905e8a1736d3ed75323f4000fb05ee1fb03bfc2170f1b11
+digest: 608725e310a3826673fe597178f0db51881117c18489d79e71e439ee29684284
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 25bdf7c73
-tree: 028bb3d35e3f3f2d2a8644151d8770bffa8e46ae
+sha: b9d92a780
+tree: ed61c83016b772862198cd7fb51afa997b4d374f
 checks:
   tests_item: true
   real_path: true
@@ -45,8 +45,8 @@ Every agents call goes in the deployment's scope even after the move (`deploymen
 ## Red
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:156:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme
-  1) [admin] › tests/workspaces.spec.ts:156:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme 
+[1/1] [admin] › tests/workspaces.spec.ts:157:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme
+  1) [admin] › tests/workspaces.spec.ts:157:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme 
     Error: workspaces-05-moved-agents: <out>/screens/admin-dark-workspaces-05-moved-agents.png
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
@@ -62,31 +62,30 @@ Every agents call goes in the deployment's scope even after the move (`deploymen
     Error Context: <out>/artifacts/workspaces-workspaces-a-de-3305a-very-agents-call-names-acme-admin/error-context.md
     Error Context: <out>/artifacts/workspaces-workspaces-a-de-3305a-very-agents-call-names-acme-admin/error-context.md
   1 failed
-    [admin] › tests/workspaces.spec.ts:156:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme 
+    [admin] › tests/workspaces.spec.ts:157:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme 
 ```
 
 The spec's own assertion failed, shown above.
 
-The spec's step runs through its helper `assertStep`, which gathers the step's failures and expects none. The one gathered is a `toStrictEqual`, and this step's only one is line 172's `expect(workspaceIds(agents)).toStrictEqual([acme's id])`: the agents calls named no workspace. Line 171's `toBeGreaterThan(0)` passed.
-
+The spec's step runs through its helper `assertStep`, which gathers the step's failures and expects none. The one gathered is a `toStrictEqual`, and this step's only one is line 173's `expect(workspaceIds(agents)).toStrictEqual([acme's id])`: the agents calls named no workspace. Line 172's `toBeGreaterThan(0)` passed.
 
 ## Green
 
 Three runs on the tree as it is (the break restored from a byte copy, compared equal), each on a fresh mock and Vite, with no retry:
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:156:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme
-  1 passed (5.8s)
+[1/1] [admin] › tests/workspaces.spec.ts:157:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme
+  1 passed (5.0s)
 ```
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:156:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme
-  1 passed (5.2s)
+[1/1] [admin] › tests/workspaces.spec.ts:157:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme
+  1 passed (5.3s)
 ```
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:156:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme
-  1 passed (5.1s)
+[1/1] [admin] › tests/workspaces.spec.ts:157:5 › workspaces › a deployment moved into default › from /agents the picker shows, never the app; inside acme every agents call names acme
+  1 passed (5.9s)
 ```
 
 ## Reasons
@@ -101,3 +100,4 @@ Three runs on the tree as it is (the break restored from a byte copy, compared e
 - **stable_3x**: three green runs with `--retries=0`.
 - **runs_in_gate**: a spec in the mock run's list, named by `-g`, run alone on its own fresh mock; it has no skip, and runs in the mock run's one project, admin.
 - **Judged again** by voc-eval2/1 on tree 028bb3d3 at 25bdf7c73 (train 54's carry added a case to this spec, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree ed61c830 at b9d92a780 (train 55's carry changed this spec, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

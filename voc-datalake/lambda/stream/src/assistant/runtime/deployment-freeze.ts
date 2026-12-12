@@ -47,8 +47,9 @@ export const FREEZE_CACHE_MS = 30_000;
 const DEPLOYMENT_MOVING_CODE = 'deployment_moving';
 export const DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS = 60;
 const DEPLOYMENT_MOVING_MESSAGE = 'This deployment is moving into its workspace; please try again shortly.';
-/** The metric of a failed read and the service it is counted under (lambda/shared/ops_alerts.py
- *  `FREEZE_UNREADABLE_METRIC`; lib/stacks/dlq-alarms.ts names this service among the alarm's). */
+/** The metric of a failed read and the service it is counted under by default, the chat stream's (lambda/shared/
+ *  ops_alerts.py `FREEZE_UNREADABLE_METRIC`; lib/stacks/dlq-alarms.ts names it among the alarm's services, with the
+ *  plan step's, plan-step/handler.ts `FREEZE_METRIC_SERVICE`). */
 const FREEZE_UNREADABLE_METRIC = 'DeploymentFreezeUnreadable';
 const FREEZE_METRIC_SERVICE = 'voc-chat-stream';
 /** The freeze row and what is read of it (lambda/shared/migration_freeze.py `FREEZE_KEY`, `FREEZE_READ_ATTRIBUTES`). */
@@ -68,12 +69,12 @@ export interface FreezeDocClient {
 }
 
 /** A run's refusal: the retryable 503 (`moving`), the move's 409 (`workspace_required`), or none (undefined). */
-export type RunRefusal = 'moving' | 'workspace_required' | undefined;
+type RunRefusal = 'moving' | 'workspace_required' | undefined;
 
 /** What this container knows of the move (lambda/shared/deployment_freeze.py `FreezeState`): whether the freeze
  *  stands; with no freeze, whether the deployment has moved (undefined: the mark could not be read) and the workspace
  *  the mark names (undefined for a malformed mark). */
-export interface MoveState { frozen: boolean; moved: boolean | undefined; marked: string | undefined }
+export interface MoveState { moved: boolean | undefined; marked: string | undefined }
 
 export interface DeploymentFreeze {
   /** A run's refusal now, in `workspace` (its id), or with undefined in the deployment's scope: `moving` while the
@@ -173,7 +174,7 @@ async function readMove(client: FreezeDocClient, tableName: string): Promise<[bo
 
 /** The EMF line of one failed read (lambda/shared/deployment_freeze.py's metric, the ops alarm's: shared/ops_alerts.py
  *  `FREEZE_UNREADABLE_METRIC`, summed over lib/stacks/dlq-alarms.ts `DEPLOYMENT_FREEZE_API_SERVICES`). */
-export function freezeUnreadableMetricLine(nowMs: number): string {
+export function freezeUnreadableMetricLine(nowMs: number, service: string = FREEZE_METRIC_SERVICE): string {
   return JSON.stringify({
     _aws: {
       Timestamp: nowMs,
@@ -182,7 +183,7 @@ export function freezeUnreadableMetricLine(nowMs: number): string {
         Metrics: [{ Name: FREEZE_UNREADABLE_METRIC, Unit: 'Count' }],
       }],
     },
-    service: FREEZE_METRIC_SERVICE,
+    service,
     [FREEZE_UNREADABLE_METRIC]: 1,
   });
 }
@@ -198,10 +199,14 @@ function failureLine(error: unknown): string {
   return `The migration's freeze could not be read (${errorName(error)}): the run is refused`;
 }
 
+/** The reader's log line of a failed read, and its metric line (both to the function's log). */
+export const warnLine = (line: string): void => { console.warn(line); };
+export const emitLine = (line: string): void => { console.log(line); };
+
 export function createDeploymentFreeze(
   client: FreezeDocClient, tableName: string, nowMs: () => number = () => Date.now(),
-  warn: (line: string) => void = (line) => { console.warn(line); },
-  emit: (line: string) => void = (line) => { console.log(line); },
+  warn: (line: string) => void = warnLine, emit: (line: string) => void = emitLine,
+  service: string = FREEZE_METRIC_SERVICE,
 ): DeploymentFreeze {
   // The one answer this container keeps (a failed read is never kept), and the move once seen (sticky: the mark is
   // not read again for the container's life, the freeze row still is).
@@ -211,7 +216,7 @@ export function createDeploymentFreeze(
 
   function failed(line: string, asked: number): undefined {
     warn(line);
-    emit(freezeUnreadableMetricLine(asked));
+    emit(freezeUnreadableMetricLine(asked, service));
   }
 
   async function readState(): Promise<FreezeState> {
@@ -274,7 +279,7 @@ export function createDeploymentFreeze(
         failed("The cut-over's mark names no workspace (malformed): default is not told, its shared stores' writes "
           + 'are refused', asked);
       }
-      return read && { frozen: read.frozen, moved: read.frozen ? false : read.moved, marked: read.marked };
+      return read && { moved: read.frozen ? false : read.moved, marked: read.marked };
     },
   };
 }

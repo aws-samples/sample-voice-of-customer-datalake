@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/frontend/src/pages/FeatureRequests/FeatureBoard.test.tsx::promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses
-digest: afd311b9c43180891d8432246cf4eef870c017cff580903a2a7e3659921d942d
+digest: 6d51ce1f0393ee93e514871949ce62c7521fbe38e2a85735649cddab9c936b08
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 76fb3cb56
-tree: b9d891bcfc2265b575212a062d3686630a6b1c9c
+sha: b9d92a780
+tree: ed61c83016b772862198cd7fb51afa997b4d374f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Promote stays on in a workspace that still shares the deployment's people. (the 
 diff --git a/voc-datalake/frontend/src/pages/FeatureRequests/PromotePanel.tsx b/voc-datalake/frontend/src/pages/FeatureRequests/PromotePanel.tsx
 --- a/voc-datalake/frontend/src/pages/FeatureRequests/PromotePanel.tsx
 +++ b/voc-datalake/frontend/src/pages/FeatureRequests/PromotePanel.tsx
-@@ -88,7 +88,7 @@
+@@ -91,7 +91,7 @@
    const inWorkspace = useCurrentWorkspace() !== null
    const refused = useSharedStoreWriteRefused() || inWorkspace
    const note = usePromoteNote(inWorkspace)
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/frontend/src/pages/FeatureRequests/PromotePanel.tsx b/
 ## Red
 
 ```
-       × says why up front and keeps Promote off, so no project is made for a Promote the server refuses 1129ms
+       × says why up front and keeps Promote off, so no project is made for a Promote the server refuses 225ms
  Test Files  1 failed (1)
       Tests  1 failed | 27 skipped (28)
  FAIL  src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses
@@ -60,26 +60,24 @@ Received element is not disabled:
  ❯ src/pages/FeatureRequests/FeatureBoard.test.tsx:335:7
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `PromotePanel.tsx` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 877ms
+✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 227ms
  Test Files  1 passed (1)
       Tests  1 passed | 27 skipped (28)
 ```
 
 ```
- ✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 681ms
+✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 223ms
  Test Files  1 passed (1)
       Tests  1 passed | 27 skipped (28)
 ```
 
 ```
- ✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 530ms
+✓ src/pages/FeatureRequests/FeatureBoard.test.tsx > promoting a request to a project > in a workspace that still shares the deployment's people (3h-S12a-1: even with its projects split) > says why up front and keeps Promote off, so no project is made for a Promote the server refuses 227ms
  Test Files  1 passed (1)
       Tests  1 passed | 27 skipped (28)
 ```
@@ -93,3 +91,4 @@ After `PromotePanel.tsx` was copied back and compared byte-identical to the stag
 - **Fails on the break.** With the break (promote stays on in a workspace that still shares the deployment's people. (the earlier verdict's own changed lines, refitted: only their context moved)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 55 (at b9d92a780): 7.573.00 (the Users item) edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

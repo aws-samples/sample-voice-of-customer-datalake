@@ -251,13 +251,14 @@ function watchedQueues(inputs: OpsAlertsInputs): string {
 /** The Powertools service of every Python API function that refuses a deployment write under M3's freeze
  *  (lambda/shared/deployment_freeze.py), the assist twins sharing their API's, the workspaces API's (its middleware
  *  and handler refuse in the marked workspace and before a new account; its role reads the whole table, so it has no
- *  freeze grant of its own, but it counts a failed read all the same), and the chat stream's (Node: its EMF line names
- *  `voc-chat-stream`, lambda/stream/src/assistant/runtime/deployment-freeze.ts `FREEZE_METRIC_SERVICE`). */
+ *  freeze grant of its own, but it counts a failed read all the same), and the chat stream's and the plan step's
+ *  (Node: their EMF lines name `voc-chat-stream` and `voc-plan-step`, each file's `FREEZE_METRIC_SERVICE`:
+ *  lambda/stream/src/assistant/runtime/deployment-freeze.ts, lambda/stream/src/plan-step/handler.ts). */
 const DEPLOYMENT_FREEZE_API_SERVICES = [
   'voc-agents-api', 'voc-ballots-api', 'voc-chat-api', 'voc-chat-stream', 'voc-data-explorer-api', 'voc-engagement-api',
   'voc-feedback-edit-api', 'voc-feedback-form-api', 'voc-integrations-api', 'voc-logs-api', 'voc-manual-import-api',
-  'voc-mcp-tokens-api', 'voc-memory-api', 'voc-projects-api', 'voc-radar-api', 'voc-s3-import-api', 'voc-scrapers-api',
-  'voc-settings-api', 'voc-users-api', 'voc-workspaces-api',
+  'voc-mcp-tokens-api', 'voc-memory-api', 'voc-plan-step', 'voc-projects-api', 'voc-radar-api', 'voc-s3-import-api',
+  'voc-scrapers-api', 'voc-settings-api', 'voc-users-api', 'voc-workspaces-api',
 ] as const;
 
 /** The refusing APIs' services and each enabled webhook's (`voc-webhook-<plugin>`, api-stack.ts). */
