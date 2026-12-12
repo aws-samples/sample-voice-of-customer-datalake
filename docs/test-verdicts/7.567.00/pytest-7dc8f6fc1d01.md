@@ -1,12 +1,12 @@
 ---
 item: 7.567.00
 test: voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-on]
-digest: d2ad7af656e83d5fdffcba449340326fe8a71b90d1feb9e04c3d3a92b0776d6f
+digest: e86c2f39e96459117dd6ddbba921f953d79baecabab578f2e7684eab50ac57fa
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 6d596ab4b
+tree: 81aefddc2f359e2caed25bfa2e0b6791d7440b7c
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-on]
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `project_request_scope.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 51 as 7.567.00 (at 724b6aa1f, tree 2ed38228), the first record of this test. The Break, Red and Green above are this run's. The first half's breaks were pre-judged by voc-eval/248 on 9b39c653f (voc-lead.md 21:19); the Red here is this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 52 (at 6d596ab4b) as 7.567.00: 7.568.00 rewrote a test in this file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
