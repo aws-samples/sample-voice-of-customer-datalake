@@ -18,6 +18,105 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.574.00] - 2026-12-12
+
+3h-M3, the route split's slice D (docs/multi-workspace.md, the cut-over's precondition (e4)): the chat stream, the
+assistant, the plan-step Lambda and the global MCP endpoint learn the move into default, by the Python APIs' rule
+(slice A). Nothing changes before a mark exists, and only M3's script, whose command line still refuses `run --apply`,
+writes one. What changes before any migration: the chat stream and the plan step read the cut-over's mark with no
+freeze too (one strongly consistent GetItem per warm container per 30 s), and the MCP endpoint reads it for a token
+made outside any workspace (the same).
+
+### Changed
+
+- **A chat run after the move** (`lambda/stream/src/assistant/runtime/deployment-freeze.ts`, `handler.ts`): with no
+  freeze the stream reads the mark to tell the move, by `shared/deployment_freeze.py`'s rule: any mark row is the
+  move, a malformed one moved to no workspace; once moved it is never read again for the container's life (the freeze
+  row still is); a failed read is never kept. A run naming no workspace answers A's 409 `workspace_required` (the
+  server's body and sentence, no `Retry-After`); a run in a workspace goes on; a mark that cannot be read with no
+  freeze answers a headerless run the retryable 503, logged and counted (`DeploymentFreezeUnreadable`). `moveState`,
+  for the readers that only say less (the sharing rule, the agents calls' header), answers a failed read unknown with
+  no log and no count, as `move_state`; `refusesRunIn` is gone (`refusalOf` says which refusal). The freeze is
+  unchanged; under it a malformed mark is now logged by its own name (`MalformedMark`).
+- **The stream's sharing rule and sentences are the server's** (`assistant/session/workspace-sharing.ts`:
+  `isMovedDefault`, `sharedRefused` and `refusalSentence`, LOCKSTEP with `project_request_scope.py`
+  `is_moved_default`, `shared_refused` and `_refusal_sentence`): once moved the default shares no longer, a workspace
+  that only took the slug `default` does, and a refusal points to default or asks an administrator. The chat run
+  carries its workspace's sentence (`workspaceSharedSentence`); the plan rules, the chat's notice (it matches any of
+  the server's five sentences, so it no longer goes silent once the server sends a moved one) and the plan step's
+  automation refusal say it. Once moved, the plan rules' reason for an agent step says that agent runs are not open
+  yet (`AGENT_IN_SHARED_WORKSPACE_MOVED`), never "outside workspaces", where a run answers the move's 409.
+- **`deploymentScoped`** (`assistant/tools/internal-api.ts`): once moved, the agents calls send the run's or the
+  plan's own workspace as `X-Workspace-Id` (outside a workspace they would answer the move's 409); the engineering
+  family (`/agents/engineering/*`, the workflow templates, a workflow's expanded view: the same full match as
+  `shared/engineering_workspace.py`'s `_FAMILY`) stays headerless, moved or not, until 3g3-c, and a user's category
+  access stays the deployment's row. A move that cannot be told goes as before: headerless, and the agents API's own
+  middleware answers its 503. The move reaches the transport as an argument (`invokeDomainRoute`, `buildProxyEvent`;
+  the chat's invoker reads it from its freeze reader).
+- **The plan step** (`plan-step/handler.ts`): its agents steps send the plan's own workspace (the approval's,
+  default's) once moved, and its shared rule reads the move. Its role reads the freeze row, the mark and, under the
+  freeze, the guard (`lib/stacks/plan-step-lambda.ts` `grantFreezeRefusalReads`, the stream's three statements).
+  `shared/deployment_freeze_routes.py`'s `MOVED_HONOURING_THE_HEADER` reason says the plan runs in default.
+- **MCP, question 13** (`api/mcp_global_handler.py`): a token made outside any workspace is refused once the
+  deployment has moved, on every tool call and catalogue read (`REFUSED_AFTER_THE_MOVE`, logged by the token), since
+  what it would read are the deployment's old keys, no longer current; the refusal says to open the default workspace,
+  then Connect, MCP & skills (`/connect`), and make a new token there. The endpoint reads the mark alone (its one new
+  grant, `grantMigrationMarkRead`: `pk`, `sk`, `migrated_to`, through `shared.aws.consistent_item`), kept 30 s while
+  not moved and for the container's life once moved, so from the mark on, M3's hold included, such a token is refused;
+  a failed read answers an internal error, never the call. A token made inside a workspace is told that agent runs are
+  not open in a workspace yet (`REFUSED_INSIDE_A_WORKSPACE`). Such a token's `tools/list` still lists every tool, and
+  each call is refused; docs/mcp.md says what holds before and after the move.
+- docs/multi-workspace.md (e4): D built, and its "until D" notes said as built. M4's rollback: recycle the global MCP
+  endpoint's function after it.
+
+### Load
+
+New reads, each a strongly consistent GetItem of one row, on a warm container's cache: the chat stream's and the plan
+step's mark read with no freeze (one per 30 s before the move, none once it is seen: the freeze row's own read every
+30 s continues, as before); the plan step's freeze row and mark reads (new for it); the MCP endpoint's mark read, for a
+token made outside any workspace only (one per 30 s before the move, one per container life after it). No table,
+route, index or write; three statements for the plan step's role and one for the MCP endpoint's, each an existing
+helper's shape.
+
+### Not in it
+
+- A plan approved before the move with no workspace and retried after it: its agents steps answer the 409. Quiescence
+  ((c)) covers it, by the runbook: no plan runs across the cut-over; one found is cancelled and approved again in
+  default.
+- Slice C (the scheduled jobs and the writers no request reaches); a user's category access per workspace; the
+  engineering family's move (3g3-c); `run --apply` (still refused).
+
+### Tests
+
+- `lambda/stream/src/assistant/runtime/deployment-freeze.test.ts`: the move with no freeze (the 409 for a run naming
+  no workspace, a run in a workspace going on), sticky for the container, a freeze set again after it, a malformed
+  mark (moved, logged and counted when asked), an unreadable mark (the 503, logged, never kept), `moveState`, the
+  409's body, `moveState` quiet on a failed read; its fake answers the mark read with no freeze apart, so the freeze
+  cases keep their sequences (their read counts one higher by the new read); "never reads the mark without the freeze"
+  becomes "reads the mark without the freeze only to tell the move".
+- `handler.test.ts`: a run naming no workspace after the move answers the 409 and runs nothing; the chat's invoker is
+  given the freeze reader's move. `plan-step/handler.move.test.ts` (new): the plan step's agents calls are told the
+  move. `assistant/plan/workspace-plan-rules.move.test.ts` (new): the moved sentences, the agent step's with no way
+  outside.
+  `plan-step/deployment-shared.test.ts`: after the move a plan's automation create is refused with the moved sentence.
+- `assistant/session/workspace-sharing.move.test.ts` (new): `isMovedDefault`, `sharedRefused` (the switch off and on),
+  `refusalSentence`, the moved sentences word for word, and the sharing read told the move.
+- `run.workspace-notice.test.ts`: after the move the notice and the card say the moved sentence (pointing to default,
+  asking an administrator); the sharing fakes answer `refusalIn`.
+- `assistant/tools/internal-api.test.ts`: once moved the agents calls carry the header, the engineering family and a
+  user's category access do not, an unknown move goes as before, the transport and the invoker read the move.
+- `lib/stacks/plan-runtime.test.ts`: the plan step's three move reads, each its one row.
+- `lambda/api/test/test_plan_step_shared_rule.py`: the stream's moved sentences and its 409's code and sentence are
+  the server's. `lambda/api/test/test_mcp_global_deployment_token_moved.py` (new): before the move a deployment
+  token's call goes on (one mark read in 30 s), after it every call and catalogue read is refused with the sentence (a
+  malformed mark too), the move kept for the container, a workspace token never reads the mark, a failed read never
+  let through nor kept, a clock gone back reads it again, the workspace token's agents sentence.
+  `test_mcp_global_workspace_open.py`: a deployment credential reads no workspace status (the move answered).
+  `api/test/mcp_before_the_move.py`
+  (new): the MCP suites that import it run before the move (an autouse fixture answering `_deployment_moved` not
+  moved, so `api/test/conftest.py` and every other suite's digest stay as they are).
+  `api/test/mcp_counted_workspaces.py` (new): the two workspace suites' counted voc-workspaces and token row, one copy.
+
 ## [7.573.00] - 2026-12-12
 
 The route split's Users item (docs/multi-workspace.md (e4), owed before `run --apply` is lifted), after the Sources

@@ -7,7 +7,9 @@ import type { ApiCall } from '../assistant/tools/internal-api.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import { validArgs } from '../assistant/tools/client/new-tools-fixtures.js';
 import type { PlanStepDeps } from './deps.js';
-import { SHARED_UNTIL_SWITCHED, SLUG_READ_ATTRIBUTES, createWorkspaceSharing, slugSharesDeployment } from '../assistant/session/workspace-sharing.js';
+import {
+  SHARED_UNTIL_SWITCHED, SHARED_UNTIL_SWITCHED_MOVED, SLUG_READ_ATTRIBUTES, createWorkspaceSharing, slugSharesDeployment,
+} from '../assistant/session/workspace-sharing.js';
 import { runPlanStep } from './run-step.js';
 
 const PLAN = 'pl_0123456789ab';
@@ -139,10 +141,22 @@ describe("a plan's automation create from a workspace that still shares the depl
 
   it('a failed sharing read is a failure the retry may pass, nothing sent', async () => {
     const w = world();
-    const deps: PlanStepDeps = { ...w.deps, sharing: { sharesDeployment: () => Promise.reject(new Error('throttled')) } };
+    const deps: PlanStepDeps = { ...w.deps, sharing: {
+      sharesDeployment: () => Promise.reject(new Error('throttled')),
+      refusalIn: () => Promise.reject(new Error('throttled')),
+    } };
     const result = await runPlanStep(inWorkspace('create_agent'), deps);
     expect(result.status).toBe('failed');
     expect(result).not.toHaveProperty('final');
+    expect(w.calls).toStrictEqual([]);
+  });
+
+  it("after the move into default, refused with the server's moved sentence, pointing to default", async () => {
+    const w = world();
+    const moved = () => Promise.resolve({ frozen: false, moved: true, marked: 'ws_default' });
+    const deps: PlanStepDeps = { ...w.deps, sharing: createWorkspaceSharing(workspacesTable('acme', []), 'voc-workspaces', false, moved) };
+    expect(await runPlanStep(inWorkspace('create_agent'), deps))
+      .toStrictEqual({ status: 'failed', error: SHARED_UNTIL_SWITCHED_MOVED, final: true, model_calls: 0 });
     expect(w.calls).toStrictEqual([]);
   });
 

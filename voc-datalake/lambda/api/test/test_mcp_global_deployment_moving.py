@@ -15,6 +15,7 @@ import mcp_global_handler as h
 from shared import mcp_global_tokens as gt
 from shared.deployment_freeze import DeploymentMoving
 from shared.mcp_delegate import DelegationUnavailable, DomainResult
+from mcp_before_the_move import before_the_move  # noqa: F401  (autouse: before the move into default)
 
 rig = suite.rig
 

@@ -40,7 +40,7 @@ import type { ToolUseBlock } from '../../bedrock/stream-processor.js';
 import { isApiError } from '../../lib/errors.js';
 import { aiWritingRefusal } from '../tools/ai-writing-guard.js';
 import { workspaceWriteRefusal } from '../plan/workspace-plan-rules.js';
-import { SHARED_SENTENCE } from '../session/workspace-sharing.js';
+import { SHARED_SENTENCES } from '../session/workspace-sharing.js';
 import { describeToolError, isAssistantToolError } from '../tools/errors.js';
 import { emitToolCall, events, type Emitter } from './emitter.js';
 
@@ -112,26 +112,31 @@ function respond(call: ToolUseBlock, c: CallContext, text: string, isError: bool
 }
 
 /** Runs whose user the server has told why a workspace refused a write (once per run, whatever the model writes). */
-const NOTICED = new WeakSet<AssistantRunContext>();
+/** The runs that met the refusal, and the sentence their notice said. */
+const NOTICED = new WeakMap<AssistantRunContext, string>();
 
 /**
  * When this workspace refused a write for sharing the deployment's data (a direct write's refusal, or propose_plan's
  * errors naming the server's sentence), the stream says so to the user itself, as an assistant message of its own:
  * the model may not (live, 7.272.00: it proposed a reduced card and streamed no text). Once per run. The notice is
- * the server's sentence as it stands (`SHARED_SENTENCE`, LOCKSTEP with the server's).
+ * the server's sentence as it stands, whichever of its sentences the refusal names (`SHARED_SENTENCES`, LOCKSTEP
+ * with the server's: after the move into default it points to default or asks an administrator).
  */
 function noticeWorkspaceRefusal(c: CallContext, refusal: string): void {
-  if (c.ctx.workspaceSharesDeployment !== true || !refusal.includes(SHARED_SENTENCE) || NOTICED.has(c.ctx)) return;
-  NOTICED.add(c.ctx);
+  if (c.ctx.workspaceSharesDeployment !== true || NOTICED.has(c.ctx)) return;
+  const sentence = SHARED_SENTENCES.find((one) => refusal.includes(one));
+  if (sentence === undefined) return;
+  NOTICED.set(c.ctx, sentence);
   const id = randomUUID();
   c.emitter.emit(events.textStart(id));
-  c.emitter.emit(events.textContent(id, SHARED_SENTENCE));
+  c.emitter.emit(events.textContent(id, sentence));
   c.emitter.emit(events.textEnd(id));
 }
 
 /** A later card in a run that met the refusal carries its notice ahead of its own summary. */
 function cardSummary(c: CallContext, tool: ClientToolDefinition, args: Record<string, unknown>, summary: string | undefined): string | undefined {
-  return NOTICED.has(c.ctx) ? `${SHARED_SENTENCE} ${summary ?? tool.summarize(args)}` : summary;
+  const sentence = NOTICED.get(c.ctx);
+  return sentence === undefined ? summary : `${sentence} ${summary ?? tool.summarize(args)}`;
 }
 
 /** A call that is answered without running anything (all error paths). */

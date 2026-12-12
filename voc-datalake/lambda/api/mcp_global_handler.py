@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -435,8 +436,19 @@ def _minter_still_admin(row: Mapping[str, Any]) -> bool:
 #: the projects seam is off; with it on they answer 409 not_per_workspace_yet inside a workspace, shared/
 #: engineering_workspace.py, so the flip adds them here or moves them first: docs/multi-workspace.md, 3g3-c).
 NOT_OFFERED_TO_A_WORKSPACE_TOKEN: Final = frozenset({'agents_run'})
-REFUSED_INSIDE_A_WORKSPACE: Final = ('{tool} is not available to a token made inside a workspace: agents there do not '
-                                    'run yet')
+REFUSED_INSIDE_A_WORKSPACE: Final = ('{tool} is not available to a token made inside a workspace: agent runs are not '
+                                    'open in a workspace yet, so no token can start one there')
+#: A token made outside any workspace once the deployment has moved into default (the route split, slice D; the
+#: owner's question 13, 2026-12-10 23:23): what it would read are the deployment's old keys, no longer current, so
+#: every call is refused, with what to do instead. Its tools/list still answers (nothing of the data is read).
+REFUSED_AFTER_THE_MOVE: Final = ('This token was made outside any workspace, and this deployment has moved into its '
+                                 'default workspace, so what the token would read is no longer current. Open the '
+                                 'default workspace, then Connect, MCP & skills (/connect), and make a new token '
+                                 'there.')
+#: How long a warm container keeps "not moved" (the freeze reader's 30 s, shared/deployment_freeze.py
+#: ``CACHE_SECONDS``); "moved" is kept for its life. It reads no freeze row, so it sees the mark under M3's hold too:
+#: after M4's rollback this function is recycled (docs/multi-workspace.md, the rollback's hard step).
+MOVE_CACHE_SECONDS: Final = 30.0
 #: A workspace credential whose workspace is not active (being moved, or deleted): it reads nothing there, its pin
 #: included (3h-S9, the migration's precondition 2, docs/multi-workspace.md). The refusal is logged with the token's
 #: id; the workspace's id is neither logged nor answered.
@@ -446,6 +458,29 @@ WORKSPACE_NOT_OPEN: Final = ("This token's workspace is not open (it is being mo
 #: This warm container's voc-workspaces status check (shared/ws_repo.py ``workspace_is_active``, 300 s for active, 30 s
 #: for not), bound on first use.
 _workspace_status: WorkspaceStatusCheck | None = None
+#: This warm container's answer to "has the deployment moved into default" and when it was read (None: never).
+_moved: dict[str, Any] = {'value': False, 'at': None}
+
+
+def _deployment_moved(now: float | None = None) -> bool:
+    """Whether the deployment has moved into default, by the cut-over's mark alone (shared/migration_mark.py
+    ``MARK_KEY``: any mark row, a malformed one too; the role's grant is the mark read only,
+    lib/stacks/global-mcp.ts ``grantMigrationMarkRead``): kept ``MOVE_CACHE_SECONDS`` while not moved, for the
+    container's life once moved. A failed read raises DelegationUnavailable (nothing kept): the call is audited as
+    failed and answered as an internal error, never let through. (With no freeze read, a mark under M3's hold reads as
+    moved too: a deployment token is refused from the mark on, the safe side.)"""
+    from shared.aws import consistent_item
+    from shared.migration_mark import MARK_KEY, MARK_READ_ATTRIBUTES
+
+    clock = time.time() if now is None else now
+    if _moved['value'] or (_moved['at'] is not None and _moved['at'] <= clock < _moved['at'] + MOVE_CACHE_SECONDS):
+        return bool(_moved['value'])
+    try:
+        item = consistent_item(configured_table(get_workspaces_table(), 'Workspaces'), MARK_KEY, MARK_READ_ATTRIBUTES)
+    except (ClientError, BotoCoreError) as exc:
+        raise DelegationUnavailable("the cut-over's mark could not be read") from exc
+    _moved.update(value=item is not None, at=clock)
+    return item is not None
 
 
 def _workspace_open(row: Mapping[str, Any]) -> bool:
@@ -466,6 +501,12 @@ def _workspace_open(row: Mapping[str, Any]) -> bool:
         return _workspace_status(scope)
     except (ClientError, BotoCoreError) as exc:
         raise DelegationUnavailable('the workspace status could not be read') from exc
+
+
+def _log_deployment_token_moved(row: Mapping[str, Any], what: str) -> None:
+    """A deployment token's call refused after the move, with the token and what it called."""
+    logger.warning('MCP call refused: a token made outside any workspace, after the move into default',
+                   extra={'token_id': row.get('token_id'), 'tool': what, 'reason': 'deployment_token_moved'})
 
 
 def _log_workspace_not_open(row: Mapping[str, Any], what: str) -> None:
@@ -509,8 +550,22 @@ def _resolved_project(tool: GlobalTool, arguments: Mapping[str, Any], pin: str |
     return str(given)
 
 
+def _deployment_token_moved(row: Mapping[str, Any]) -> bool:
+    """Whether ``row`` is a token made outside any workspace and the deployment has moved into default (a failed
+    read raises DelegationUnavailable). A workspace token's row names its workspace: the move is not read for it."""
+    try:
+        if gt.token_scope(row) is not None:
+            return False
+    except ValueError:
+        return False
+    return _deployment_moved()
+
+
 def _check_allowed(call: ToolCall, row: Mapping[str, Any]) -> None:
     tool = call.tool
+    if _deployment_token_moved(row):
+        _log_deployment_token_moved(row, tool.name)
+        raise ToolDenied(REFUSED_AFTER_THE_MOVE)
     if not _workspace_open(row):
         _log_workspace_not_open(row, tool.name)
         raise ToolDenied(WORKSPACE_NOT_OPEN)
@@ -692,11 +747,16 @@ def _catalogue(req_id: Any, params: Mapping[str, Any], row: Mapping[str, Any], *
     """``prompts/*`` and ``resources/*`` (shared/mcp_global_prompts.py), read as the token like a tool: refused before
     any route, as a tool call is, while a workspace credential's workspace is not active."""
     try:
-        is_open = _workspace_open(row)
-    except DelegationUnavailable:
-        logger.exception('MCP catalogue read failed: the workspace status could not be read',
+        moved = _deployment_token_moved(row)
+        is_open = moved or _workspace_open(row)
+    except DelegationUnavailable as unavailable:
+        # the token's workspace status or (a token made outside any workspace) the cut-over's mark: said by the error
+        logger.exception(f'MCP catalogue read failed: {unavailable}',
                          extra={'token_id': row.get('token_id'), 'tool': method})
         return _response(200, _error(req_id, JSONRPC_INTERNAL_ERROR, f'Internal error: {method} could not complete'))
+    if moved:
+        _log_deployment_token_moved(row, method)
+        return _response(200, _error(req_id, JSONRPC_INVALID_REQUEST, REFUSED_AFTER_THE_MOVE))
     if not is_open:
         _log_workspace_not_open(row, method)
         return _response(200, _error(req_id, JSONRPC_INVALID_REQUEST, WORKSPACE_NOT_OPEN))

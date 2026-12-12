@@ -11,15 +11,31 @@ import { GetCommand } from '@aws-sdk/lib-dynamodb';
 
 import {
   createDeploymentFreeze, deploymentMovingBody, FREEZE_CACHE_MS, FREEZE_KEY, FREEZE_READ_ATTRIBUTES, GUARD_KEY,
-  GUARD_READ_ATTRIBUTES, MARK_KEY, MARK_READ_ATTRIBUTES, freezeUnreadableMetricLine,
+  GUARD_READ_ATTRIBUTES, MARK_KEY, MARK_READ_ATTRIBUTES, freezeUnreadableMetricLine, workspaceRequiredBody,
+  WORKSPACE_REQUIRED_CODE, WORKSPACE_REQUIRED_MESSAGE, type DeploymentFreeze,
 } from './deployment-freeze.js';
 
-function clientAnswering(...answers: (Record<string, unknown> | Error)[]) {
-  const send = vi.fn((_command: GetCommand) => {
-    const next = answers.shift() ?? {};
+/** A client answering the freeze row's reads and, under the freeze, the mark's and the guard's in turn from
+ *  `answers` (none left: no row); with no freeze the mark is read to tell the move (slice D), and that read answers
+ *  `moveMark` (no mark unless given), never one of `answers`. */
+function clientAnsweringMoved(moveMark: Record<string, unknown> | Error, ...answers: (Record<string, unknown> | Error)[]) {
+  let frozen = false;
+  const send = vi.fn((command: GetCommand) => {
+    const key = command.input.Key as { pk?: string } | undefined;
+    const next = !frozen && key?.pk === 'MIGRATION#mark' ? moveMark : answers.shift() ?? {};
+    if (key?.pk === 'MIGRATION#freeze') frozen = !(next instanceof Error) && 'Item' in next;
     return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
   });
   return { send };
+}
+
+function clientAnswering(...answers: (Record<string, unknown> | Error)[]) {
+  return clientAnsweringMoved({}, ...answers);
+}
+
+/** Whether `freeze` refuses a run in `workspace` now (any refusal: the 503 or the move's 409). */
+async function refuses(freeze: DeploymentFreeze, workspace: string | undefined): Promise<boolean> {
+  return await freeze.refusalOf(workspace) !== undefined;
 }
 
 const FROZEN = { Item: { pk: 'MIGRATION#freeze', sk: 'freeze' } };
@@ -30,7 +46,7 @@ const NO_MARK = {};
 /** A mark read that fails (an error, or a row naming no workspace) and the error name its log line says. */
 const MARK_FAILURES: [string, Record<string, unknown> | Error, string][] = [
   ['a failed read', Object.assign(new Error('secret detail'), { name: 'AccessDeniedException' }), 'AccessDeniedException'],
-  ['a mark naming no workspace', { Item: { pk: 'MIGRATION#mark', sk: 'mark' } }, 'UnreadableAnswer'],
+  ['a mark naming no workspace', { Item: { pk: 'MIGRATION#mark', sk: 'mark' } }, 'MalformedMark'],
 ];
 /** The workspace the `default` slug's guard names, and its row. */
 const GUARDED = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA';
@@ -41,7 +57,7 @@ describe('createDeploymentFreeze', () => {
     const client = clientAnswering(FROZEN, NO_MARK, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, vi.fn());
 
-    expect(await freeze.refusesRunIn(undefined)).toBe(true);
+    expect(await refuses(freeze, undefined)).toBe(true);
     const [command] = client.send.mock.calls[0] ?? [];
     expect(command).toBeInstanceOf(GetCommand);
     expect(command?.input).toStrictEqual({
@@ -53,7 +69,7 @@ describe('createDeploymentFreeze', () => {
 
   it('reads no row as not frozen', async () => {
     const freeze = createDeploymentFreeze(clientAnswering({}), 'voc-workspaces', () => 0, vi.fn());
-    expect(await freeze.refusesRunIn(undefined)).toBe(false);
+    expect(await refuses(freeze, undefined)).toBe(false);
   });
 
   it('reads at most once in 30 seconds, and sees a freeze set inside the window once it ends', async () => {
@@ -62,23 +78,24 @@ describe('createDeploymentFreeze', () => {
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => clock.now, vi.fn());
     const answers: boolean[] = [];
 
-    answers.push(await freeze.refusesRunIn(undefined));
+    answers.push(await refuses(freeze, undefined));
     clock.now += FREEZE_CACHE_MS - 1;
-    answers.push(await freeze.refusesRunIn(undefined));
+    answers.push(await refuses(freeze, undefined));
     const readsInTheWindow = client.send.mock.calls.length;
     clock.now += 1;
-    answers.push(await freeze.refusesRunIn(undefined));
+    answers.push(await refuses(freeze, undefined));
 
     expect(answers).toStrictEqual([false, false, true]);
-    expect([readsInTheWindow, client.send.mock.calls.length, FREEZE_CACHE_MS]).toStrictEqual([1, 4, 30_000]);
+    // with no freeze the mark is read too, to tell the move (slice D): two reads, then three under the freeze
+    expect([readsInTheWindow, client.send.mock.calls.length, FREEZE_CACHE_MS]).toStrictEqual([2, 5, 30_000]);
   });
 
   it('reads once for two calls at the same instant (the window includes its own start)', async () => {
     const client = clientAnswering({}, FROZEN);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 1_000, vi.fn());
 
-    const answers = [await freeze.refusesRunIn(undefined), await freeze.refusesRunIn(undefined)];
-    expect([answers, client.send.mock.calls.length]).toStrictEqual([[false, false], 1]);
+    const answers = [await refuses(freeze, undefined), await refuses(freeze, undefined)];
+    expect([answers, client.send.mock.calls.length]).toStrictEqual([[false, false], 2]);
   });
 
   it('reads the row again when the wall clock goes back (as lambda/shared/deployment_freeze.py does)', async () => {
@@ -86,9 +103,9 @@ describe('createDeploymentFreeze', () => {
     const client = clientAnswering({}, FROZEN, NO_MARK, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => clock.now, vi.fn());
 
-    const first = await freeze.refusesRunIn(undefined);
+    const first = await refuses(freeze, undefined);
     clock.now -= 1;
-    expect([first, await freeze.refusesRunIn(undefined), client.send.mock.calls.length]).toStrictEqual([false, true, 4]);
+    expect([first, await refuses(freeze, undefined), client.send.mock.calls.length]).toStrictEqual([false, true, 5]);
   });
 
   it('fails closed on a failed read, logs its name only, and reads again next time', async () => {
@@ -97,17 +114,17 @@ describe('createDeploymentFreeze', () => {
       Object.assign(new Error('secret detail'), { name: 'ProvisionedThroughputExceeded' }), {});
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, warn, vi.fn());
 
-    const answers = [await freeze.refusesRunIn(undefined), await freeze.refusesRunIn(undefined)];
+    const answers = [await refuses(freeze, undefined), await refuses(freeze, undefined)];
     expect(answers).toStrictEqual([true, false]);
     expect(warn).toHaveBeenCalledExactlyOnceWith(
       "The migration's freeze could not be read (ProvisionedThroughputExceeded): the run is refused");
-    expect(client.send).toHaveBeenCalledTimes(2);
+    expect(client.send).toHaveBeenCalledTimes(3);
   });
 
   it('fails closed on a failed freeze read for a run in a workspace too (it cannot tell the mark)', async () => {
     const client = clientAnswering(new Error('throttled'));
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, vi.fn());
-    expect([await freeze.refusesRunIn(MARKED), client.send.mock.calls.length]).toStrictEqual([true, 1]);
+    expect([await refuses(freeze, MARKED), client.send.mock.calls.length]).toStrictEqual([true, 1]);
   });
 
   it.each([
@@ -118,7 +135,7 @@ describe('createDeploymentFreeze', () => {
     const send = vi.fn((_command: GetCommand) => Promise.resolve(answer));
     const freeze = createDeploymentFreeze({ send }, 'voc-workspaces', () => 0, warn);
 
-    expect([await freeze.refusesRunIn(undefined), await freeze.refusesRunIn(undefined), send.mock.calls.length])
+    expect([await refuses(freeze, undefined), await refuses(freeze, undefined), send.mock.calls.length])
       .toStrictEqual([true, true, 2]);
     expect(warn).toHaveBeenCalledWith(
       "The migration's freeze could not be read (UnreadableAnswer): the run is refused");
@@ -129,7 +146,7 @@ describe('createDeploymentFreeze', () => {
     const client = clientAnswering();
     const freeze = createDeploymentFreeze(client, '', () => 0, warn);
 
-    expect([await freeze.refusesRunIn(undefined), await freeze.refusesRunIn(MARKED)]).toStrictEqual([true, true]);
+    expect([await refuses(freeze, undefined), await refuses(freeze, MARKED)]).toStrictEqual([true, true]);
     expect(client.send).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(
       "The migration's freeze cannot be read (WORKSPACES_TABLE is not configured): the run is refused");
@@ -141,7 +158,7 @@ describe("the cut-over's mark (docs/multi-workspace.md, \"The cut-over mark\", s
     const client = clientAnswering(FROZEN, MARK, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, vi.fn());
 
-    expect(await freeze.refusesRunIn(MARKED)).toBe(true);
+    expect(await refuses(freeze, MARKED)).toBe(true);
     const [command] = client.send.mock.calls[1] ?? [];
     expect(command?.input).toStrictEqual({
       TableName: 'voc-workspaces', Key: { pk: 'MIGRATION#mark', sk: 'mark' }, ConsistentRead: true,
@@ -154,22 +171,23 @@ describe("the cut-over's mark (docs/multi-workspace.md, \"The cut-over mark\", s
     const client = clientAnswering(FROZEN, MARK, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, vi.fn());
 
-    const answers = [await freeze.refusesRunIn(MARKED), await freeze.refusesRunIn(OTHER),
-      await freeze.refusesRunIn(undefined)];
+    const answers = [await refuses(freeze, MARKED), await refuses(freeze, OTHER),
+      await refuses(freeze, undefined)];
     expect([answers, client.send.mock.calls.length]).toStrictEqual([[true, false, true], 3]);
   });
 
   it("lets every workspace but the guard's go on while frozen with no mark", async () => {
     const freeze = createDeploymentFreeze(clientAnswering(FROZEN, NO_MARK, GUARD), 'voc-workspaces', () => 0, vi.fn());
-    expect([await freeze.refusesRunIn(MARKED), await freeze.refusesRunIn(GUARDED)]).toStrictEqual([false, true]);
+    expect([await refuses(freeze, MARKED), await refuses(freeze, GUARDED)]).toStrictEqual([false, true]);
   });
 
-  it('never reads the mark without the freeze, and refuses nothing (the freeze half only, 2026-12-10)', async () => {
+  it('reads the mark without the freeze only to tell the move: before it, nothing is refused', async () => {
     const client = clientAnswering({}, MARK);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, vi.fn());
 
-    expect([await freeze.refusesRunIn(MARKED), await freeze.refusesRunIn(undefined), client.send.mock.calls.length])
-      .toStrictEqual([false, false, 1]);
+    expect([await refuses(freeze, MARKED), await refuses(freeze, undefined), client.send.mock.calls.length])
+      .toStrictEqual([false, false, 2]);
+    expect(client.send.mock.calls.map(([command]) => command.input.Key)).toStrictEqual([FREEZE_KEY, MARK_KEY]);
   });
 
   it('keeps the freeze and the mark together for 30 seconds, then reads both again', async () => {
@@ -177,30 +195,30 @@ describe("the cut-over's mark (docs/multi-workspace.md, \"The cut-over mark\", s
     const client = clientAnswering(FROZEN, MARK, GUARD, FROZEN, NO_MARK, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => clock.now, vi.fn());
 
-    const inWindow = [await freeze.refusesRunIn(MARKED)];
+    const inWindow = [await refuses(freeze, MARKED)];
     clock.now += FREEZE_CACHE_MS - 1;
-    inWindow.push(await freeze.refusesRunIn(MARKED));
+    inWindow.push(await refuses(freeze, MARKED));
     const reads = client.send.mock.calls.length;
     clock.now += 1;
-    expect([inWindow, reads, await freeze.refusesRunIn(MARKED), client.send.mock.calls.length])
+    expect([inWindow, reads, await refuses(freeze, MARKED), client.send.mock.calls.length])
       .toStrictEqual([[true, true], 3, false, 6]);
   });
 
   it.each([
     ...MARK_FAILURES,
-    ['a blank workspace', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: ' ' } }, 'UnreadableAnswer'],
+    ['a blank workspace', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: ' ' } }, 'MalformedMark'],
     // Not a well-formed workspace id (lib/workspace-id.ts WORKSPACE_ID): it would never equal a header, so fail open.
-    ['the slug', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: 'default' } }, 'UnreadableAnswer'],
-    ['a lowercased id', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: MARKED.toLowerCase() } }, 'UnreadableAnswer'],
-    ['a typo', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: MARKED.slice(0, -1) } }, 'UnreadableAnswer'],
-    ['a padded id', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: ` ${MARKED} ` } }, 'UnreadableAnswer'],
+    ['the slug', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: 'default' } }, 'MalformedMark'],
+    ['a lowercased id', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: MARKED.toLowerCase() } }, 'MalformedMark'],
+    ['a typo', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: MARKED.slice(0, -1) } }, 'MalformedMark'],
+    ['a padded id', { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: ` ${MARKED} ` } }, 'MalformedMark'],
     ['an answer it cannot read', { Item: 'marked' }, 'UnreadableAnswer'],
   ])('fails closed on %s while frozen: a run in any workspace is refused, and nothing is kept', async (_label, answer, name) => {
     const warn = vi.fn();
     const client = clientAnswering(FROZEN, answer, FROZEN, NO_MARK, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, warn);
 
-    expect([await freeze.refusesRunIn(OTHER), await freeze.refusesRunIn(OTHER), client.send.mock.calls.length])
+    expect([await refuses(freeze, OTHER), await refuses(freeze, OTHER), client.send.mock.calls.length])
       .toStrictEqual([true, false, 5]);
     expect(warn).toHaveBeenCalledExactlyOnceWith(`The cut-over's mark could not be read (${name}): the run is refused`);
   });
@@ -211,7 +229,7 @@ describe("the default slug's guard, read with the freeze (the 30 seconds after t
     const client = clientAnswering(FROZEN, NO_MARK, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, vi.fn());
 
-    expect(await freeze.refusesRunIn(GUARDED)).toBe(true);
+    expect(await refuses(freeze, GUARDED)).toBe(true);
     const [command] = client.send.mock.calls[2] ?? [];
     expect(command?.input).toStrictEqual({
       TableName: 'voc-workspaces', Key: { pk: 'SLUG#default', sk: 'META' }, ConsistentRead: true,
@@ -226,13 +244,14 @@ describe("the default slug's guard, read with the freeze (the 30 seconds after t
     ['a mark naming another workspace', MARK],
   ])("refuses a run in the guard's workspace under the freeze with %s, and lets another go on", async (_label, mark) => {
     const freeze = createDeploymentFreeze(clientAnswering(FROZEN, mark, GUARD), 'voc-workspaces', () => 0, vi.fn());
-    expect([await freeze.refusesRunIn(GUARDED), await freeze.refusesRunIn(OTHER)]).toStrictEqual([true, false]);
+    expect([await refuses(freeze, GUARDED), await refuses(freeze, OTHER)]).toStrictEqual([true, false]);
   });
 
   it('never reads the guard without the freeze', async () => {
     const client = clientAnswering({}, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, vi.fn());
-    expect([await freeze.refusesRunIn(GUARDED), client.send.mock.calls.length]).toStrictEqual([false, 1]);
+    expect([await refuses(freeze, GUARDED), client.send.mock.calls.length]).toStrictEqual([false, 2]);
+    expect(client.send.mock.calls.map(([command]) => command.input.Key)).toStrictEqual([FREEZE_KEY, MARK_KEY]);
   });
 
   it.each([
@@ -245,7 +264,7 @@ describe("the default slug's guard, read with the freeze (the 30 seconds after t
     const client = clientAnswering(FROZEN, NO_MARK, guard, FROZEN, NO_MARK, GUARD);
     const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, warn);
 
-    expect([await freeze.refusesRunIn(OTHER), await freeze.refusesRunIn(OTHER), client.send.mock.calls.length])
+    expect([await refuses(freeze, OTHER), await refuses(freeze, OTHER), client.send.mock.calls.length])
       .toStrictEqual([true, false, 6]);
     expect(warn).toHaveBeenCalledExactlyOnceWith(
       `The default slug's guard could not be read or names no workspace (${name}): the run is refused`);
@@ -271,16 +290,16 @@ describe('the metric of a failed read (the ops alarm on an unreadable freeze)', 
   ])('emits one metric line on a failed read of %s', async (_label, answers) => {
     const emit = vi.fn();
     const freeze = createDeploymentFreeze(clientAnswering(...answers), 'voc-workspaces', () => 5, vi.fn(), emit);
-    await freeze.refusesRunIn(OTHER);
+    await refuses(freeze, OTHER);
     expect(emit).toHaveBeenCalledExactlyOnceWith(freezeUnreadableMetricLine(5));
   });
 
   it('emits none on a read that succeeds, frozen or not', async () => {
     const emit = vi.fn();
     const freeze = createDeploymentFreeze(clientAnswering({}, NO_MARK), 'voc-workspaces', () => 0, vi.fn(), emit);
-    await freeze.refusesRunIn(undefined);
+    await refuses(freeze, undefined);
     const frozen = createDeploymentFreeze(clientAnswering(FROZEN, MARK, GUARD), 'voc-workspaces', () => 0, vi.fn(), emit);
-    await frozen.refusesRunIn(OTHER);
+    await refuses(frozen, OTHER);
     expect(emit).not.toHaveBeenCalled();
   });
 });
@@ -291,5 +310,90 @@ describe('deploymentMovingBody', () => {
       success: false, error: 'This deployment is moving into its workspace; please try again shortly.',
       code: 'deployment_moving', retry_after: 60,
     });
+  });
+});
+
+describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved)', () => {
+  const MOVED_MARK = MARK;
+  const MALFORMED = { Item: { pk: 'MIGRATION#mark', sk: 'mark', migrated_to: 'default' } };
+
+  it("once moved, a run naming no workspace answers the 409 and a run in any workspace goes on", async () => {
+    const freeze = createDeploymentFreeze(clientAnsweringMoved(MOVED_MARK), 'voc-workspaces', () => 0, vi.fn(), vi.fn());
+    expect([await freeze.refusalOf(undefined), await freeze.refusalOf(MARKED), await freeze.refusalOf(OTHER)])
+      .toStrictEqual(['workspace_required', undefined, undefined]);
+  });
+
+  it('keeps the move for the container: past 30 seconds only the freeze row is read again', async () => {
+    const clock = { now: 0 };
+    const client = clientAnsweringMoved(MOVED_MARK);
+    const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => clock.now, vi.fn(), vi.fn());
+    await freeze.refusalOf(undefined);
+    clock.now = FREEZE_CACHE_MS;
+    expect(await freeze.refusalOf(undefined)).toBe('workspace_required');
+    expect(client.send.mock.calls.map(([command]) => command.input.Key)).toStrictEqual([FREEZE_KEY, MARK_KEY, FREEZE_KEY]);
+  });
+
+  it('a freeze set again after the move refuses as the freeze does (M4 keeps the freeze row first)', async () => {
+    const clock = { now: 0 };
+    const client = clientAnsweringMoved(MOVED_MARK, {}, FROZEN, MARK, GUARD);
+    const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => clock.now, vi.fn(), vi.fn());
+    expect(await freeze.refusalOf(OTHER)).toBeUndefined();
+    clock.now = FREEZE_CACHE_MS;
+    expect([await freeze.refusalOf(OTHER), await freeze.refusalOf(MARKED)]).toStrictEqual([undefined, 'moving']);
+  });
+
+  it('a malformed mark with no freeze is the move to no workspace: logged and counted when the move is asked', async () => {
+    const warn = vi.fn();
+    const emit = vi.fn();
+    const freeze = createDeploymentFreeze(clientAnsweringMoved(MALFORMED), 'voc-workspaces', () => 0, warn, emit);
+    expect([await freeze.refusalOf(undefined), await freeze.refusalOf(MARKED)]).toStrictEqual(['workspace_required', undefined]);
+    expect(await freeze.moveState()).toStrictEqual({ frozen: false, moved: true, marked: undefined });
+    expect(warn).toHaveBeenCalledExactlyOnceWith("The cut-over's mark names no workspace (malformed): default is not "
+      + "told, its shared stores' writes are refused");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(expect.any(String));
+  });
+
+  it('a mark that cannot be read with no freeze: a run naming no workspace gets the 503, logged and counted, never kept',
+    async () => {
+      const warn = vi.fn();
+      const emit = vi.fn();
+      const denied = Object.assign(new Error('secret detail'), { name: 'AccessDeniedException' });
+      const client = clientAnsweringMoved(denied);
+      const freeze = createDeploymentFreeze(client, 'voc-workspaces', () => 0, warn, emit);
+      expect([await freeze.refusalOf(MARKED), await freeze.refusalOf(undefined)]).toStrictEqual([undefined, 'moving']);
+      expect(warn).toHaveBeenCalledExactlyOnceWith("The cut-over's mark could not be read with no freeze "
+        + '(AccessDeniedException): the run naming no workspace is refused');
+      expect(emit).toHaveBeenCalledExactlyOnceWith(expect.any(String));
+      // not kept: each run read the freeze row and the mark again (4 reads), and the move is still unknown
+      expect([client.send.mock.calls.length, await freeze.moveState()])
+        .toStrictEqual([4, { frozen: false, moved: undefined, marked: undefined }]);
+    });
+
+  it('tells the move to a reader that only says less: not moved, moved to the mark, frozen, or unknown', async () => {
+    const at = (moveMark: Record<string, unknown> | Error, ...answers: (Record<string, unknown> | Error)[]) =>
+      createDeploymentFreeze(clientAnsweringMoved(moveMark, ...answers), 'voc-workspaces', () => 0, vi.fn(), vi.fn())
+        .moveState();
+    expect(await at({})).toStrictEqual({ frozen: false, moved: false, marked: undefined });
+    expect(await at(MOVED_MARK)).toStrictEqual({ frozen: false, moved: true, marked: MARKED });
+    expect(await at({}, FROZEN, MARK, GUARD)).toStrictEqual({ frozen: true, moved: false, marked: MARKED });
+    expect(await at({}, new Error('throttled'))).toBeUndefined();
+  });
+
+  it("answers the Python APIs' 409 body, which is not retryable", () => {
+    expect(JSON.parse(workspaceRequiredBody())).toStrictEqual({
+      success: false, error: WORKSPACE_REQUIRED_MESSAGE, code: WORKSPACE_REQUIRED_CODE,
+    });
+    expect([WORKSPACE_REQUIRED_CODE, WORKSPACE_REQUIRED_MESSAGE]).toStrictEqual([
+      'workspace_required', 'This deployment has moved into its default workspace: open a workspace first.']);
+  });
+});
+
+describe('the move told to a reader that only says less (lambda/shared/deployment_freeze.py move_state)', () => {
+  it('logs and counts nothing for a read that fails, and answers it unknown', async () => {
+    const warn = vi.fn();
+    const emit = vi.fn();
+    const freeze = createDeploymentFreeze(clientAnswering(new Error('throttled')), 'voc-workspaces', () => 0, warn, emit);
+    expect(await freeze.moveState()).toBeUndefined();
+    expect([warn.mock.calls.length, emit.mock.calls.length]).toStrictEqual([0, 0]);
   });
 });

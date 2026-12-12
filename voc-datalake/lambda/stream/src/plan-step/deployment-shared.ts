@@ -51,5 +51,6 @@ export async function sharedAutomationRefusal(deps: SharedRefusalDeps, claims: C
   if (scope.kind === 'refused') return WORKSPACE_NOT_FOUND;
   // Defensive: handler.ts builds the membership and the sharing read together, from WORKSPACES_TABLE, or neither.
   if (deps.sharing === undefined) return SHARED_SENTENCE;
-  return await deps.sharing.sharesDeployment(scope.workspace) ? SHARED_SENTENCE : undefined;
+  // The server's sentence as it stands: after the move into default it points to default or asks an administrator.
+  return await deps.sharing.refusalIn(scope.workspace);
 }

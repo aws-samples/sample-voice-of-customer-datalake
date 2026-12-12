@@ -53,7 +53,7 @@ import {
   supportsDocumentBlocks, withLibraryDocuments, type LibraryMentions, type LibraryMentionsInput,
 } from './library-mentions.js';
 import { resolveSessionOwner, type SessionOwner } from '../session/workspace-member.js';
-import type { WorkspaceSharing } from '../session/workspace-sharing.js';
+import { SHARED_SENTENCE, type WorkspaceSharing } from '../session/workspace-sharing.js';
 import { WORKSPACE_ID } from '../../lib/workspace-id.js';
 
 export interface RuntimeDeps {
@@ -271,16 +271,22 @@ function readScopeFor(session: RunSession | undefined, claims: CallerClaims): Re
  * when it cannot be told: no reader, a failed read, or no workspace named.
  */
 async function sharingFor(sharing: WorkspaceSharing | undefined, scope: ReadScope,
-  claims: CallerClaims): Promise<{ workspaceSharesDeployment?: boolean }> {
+  claims: CallerClaims): Promise<{ workspaceSharesDeployment?: boolean; workspaceSharedSentence?: string }> {
   if (scope.kind === 'deployment') return {};
   const workspace = scope.kind === 'workspace' ? scope.workspace : claims['voc:workspace']?.trim();
+  // When it cannot be told the run fails closed, with the sentence before the move (the server's for a move it
+  // cannot tell).
+  const closed = { workspaceSharesDeployment: true, workspaceSharedSentence: SHARED_SENTENCE };
   // A malformed id is never read: it is refused as shared (fail closed), as no workspace answers it.
-  if (sharing === undefined || workspace === undefined || !WORKSPACE_ID.test(workspace)) return { workspaceSharesDeployment: true };
+  if (sharing === undefined || workspace === undefined || !WORKSPACE_ID.test(workspace)) return closed;
   try {
-    return { workspaceSharesDeployment: await sharing.sharesDeployment(workspace) };
+    const sentence = await sharing.refusalIn(workspace);
+    return sentence === undefined
+      ? { workspaceSharesDeployment: false }
+      : { workspaceSharesDeployment: true, workspaceSharedSentence: sentence };
   } catch (error) {
     console.warn('Workspace sharing read failed; its deployment writes are refused this run', { error: String(error) });
-    return { workspaceSharesDeployment: true };
+    return closed;
   }
 }
 

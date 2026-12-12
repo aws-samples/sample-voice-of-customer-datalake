@@ -139,9 +139,21 @@ before anything is stored (a `csv_row_id` is kept as sent under every policy); u
 
 A token minted inside a workspace sends that workspace's `X-Workspace-Id` to the agents API as to every domain
 (7.80.00): its `agents_list` and `agents_get_run` are that workspace's agents (usually none yet), and it is never
-offered `agents_run` and is refused if it calls it, since agents there do not run yet (`mcp_global_handler.py`
-`NOT_OFFERED_TO_A_WORKSPACE_TOKEN`; its `can_run_agents` is false). To list or run the deployment's agents, mint the
-token outside any workspace. The engineering tools are unchanged: their routes are the deployment's.
+offered `agents_run` and is refused if it calls it, since agent runs are not open in a workspace yet
+(`mcp_global_handler.py` `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`; its `can_run_agents` is false). Before the deployment has
+moved into its default workspace, a token minted outside any workspace lists and runs the deployment's agents. The
+engineering tools are unchanged: their routes are the deployment's.
+
+**After the move into default** (the route split, slice D; the owner's question 13, 2026-12-10): a token minted
+outside any workspace is refused on every call and catalogue read, since what it would read are the deployment's old
+keys, no longer current. The refusal says to open the default workspace, then **Connect → MCP & skills** (`/connect`),
+and make a new token there (`REFUSED_AFTER_THE_MOVE`). A token made in default acts on default's data, its
+`agents_list` included, and is not offered `agents_run` (the accepted loss of question 13), so no token can start an
+agent run then, until agent runs open in a workspace; a token made outside any workspace still lists every tool, and
+each call is refused. The endpoint tells the move from the cut-over's mark alone (`MIGRATION#mark`, its keys and
+`migrated_to`), one GetItem per warm container per 30 s before the move and one per container life after it; from
+the mark on, M3's hold included, a token made outside any workspace is refused. A failed read answers an internal
+error, never the call.
 
 `agents_run` (agent runs are admin-only) is offered only to a **write** token minted by
 an **admin** outside any workspace, and on every call the handler re-checks with `AdminListGroupsForUser`

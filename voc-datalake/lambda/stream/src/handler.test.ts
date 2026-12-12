@@ -8,11 +8,12 @@ import { PutCommand } from '@aws-sdk/lib-dynamodb';
 
 const {
   mockConverseStream, mockResolveModelOverride, mockIsWebSearchConfigured, mockStartHeartbeat, mockStopHeartbeat, mockDocFrom,
-  docSend, fakeDocClient, mockFrozen, mockCreateFreeze, mockWriteJson,
+  docSend, fakeDocClient, mockFrozen, mockCreateFreeze, mockWriteJson, mockMoveState, mockSetMove,
 } = vi.hoisted(() => {
   // The handler's one document client, so its options and the session writes are visible.
   const send = vi.fn();
   const frozen = vi.fn();
+  const moveState = vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined));
   return {
     mockConverseStream: vi.fn(),
     mockResolveModelOverride: vi.fn(),
@@ -22,12 +23,29 @@ const {
     mockDocFrom: vi.fn(),
     docSend: send,
     fakeDocClient: { send },
-    // M3's freeze (deployment-freeze.ts, tested on its own): not frozen unless a test says so.
+    // M3's freeze (deployment-freeze.ts, tested on its own): not frozen unless a test says so. `mockFrozen` answers
+    // true (the 503), false or undefined (none), or a refusal of its own (slice D's `workspace_required`).
     mockFrozen: frozen,
-    mockCreateFreeze: vi.fn(() => ({ refusesRunIn: frozen })),
+    mockMoveState: moveState,
+    // The move the assistant's invoker reads (slice D), captured as the handler sets it at start (a plain holder:
+    // the tests' mock resets clear a mock's calls, and the handler sets it once, on import).
+    mockSetMove: { reader: undefined as (() => Promise<boolean>) | undefined },
+    mockCreateFreeze: vi.fn(() => ({
+      moveState,
+      refusalOf: async (workspace: string | undefined) => {
+        const answer: unknown = await frozen(workspace);
+        if (answer === true) return 'moving';
+        return typeof answer === 'string' ? answer : undefined;
+      },
+    })),
     mockWriteJson: vi.fn(),
   };
 });
+
+vi.mock('./assistant/tools/internal-api.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./assistant/tools/internal-api.js')>()),
+  setInternalApiMove: (reader: () => Promise<boolean>) => { mockSetMove.reader = reader; },
+}));
 
 vi.mock('./assistant/runtime/deployment-freeze.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./assistant/runtime/deployment-freeze.js')>()),
@@ -157,6 +175,16 @@ describe('handler', () => {
   });
 });
 
+/** The JSON body of the handler's one answer (writeJsonResponse's fourth argument). */
+function answeredBody(): unknown {
+  return JSON.parse(String(mockWriteJson.mock.calls[0]?.[3]));
+}
+
+/** What a run did: its model calls, its heartbeats and the frames it wrote (none for a refused run). */
+function whatRan(stream: ReturnType<typeof mockStream>) {
+  return { modelCalls: mockConverseStream.mock.calls.length, heartbeats: mockStartHeartbeat.mock.calls.length,
+    frames: stream.write.mock.calls.length };
+}
 describe("handler under M3's freeze (deployment-freeze.ts)", () => {
   beforeEach(() => {
     primeMocks();
@@ -197,6 +225,20 @@ describe("handler under M3's freeze (deployment-freeze.ts)", () => {
 
     expect(mockWriteJson).toHaveBeenCalledExactlyOnceWith(stream, 503, { 'Retry-After': '60' }, expect.any(String));
     expect([mockConverseStream.mock.calls.length, stream.write.mock.calls.length]).toStrictEqual([0, 0]);
+  });
+
+  // The route split, slice D: once moved, a run naming no workspace answers the 409 workspace_required, which is not
+  // retryable (no Retry-After), before anything runs.
+  it("answers a run naming no workspace after the move the 409 workspace_required and runs nothing", async () => {
+    mockFrozen.mockResolvedValue('workspace_required');
+    const stream = mockStream();
+    await handler(signedInEvent, stream);
+
+    expect(mockFrozen).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(mockWriteJson).toHaveBeenCalledExactlyOnceWith(stream, 409, {}, expect.any(String));
+    expect(answeredBody()).toStrictEqual({ success: false, code: 'workspace_required',
+      error: 'This deployment has moved into its default workspace: open a workspace first.' });
+    expect(whatRan(stream)).toStrictEqual({ modelCalls: 0, heartbeats: 0, frames: 0 });
   });
 
   // M3-2's review: a header that is there but blank names no workspace: the freeze is read, and the run refused.
@@ -267,5 +309,19 @@ describe('handler wiring read at module load', () => {
     await fresh(signedInEvent, mockStream());
 
     expect(docSend).not.toHaveBeenCalled();
+  });
+});
+
+// The route split, slice D: once moved, the assistant's agents calls send the run's workspace header, the move read
+// from the handler's own freeze reader (set once at start, assistant/tools/internal-api.ts setInternalApiMove).
+describe('the move the assistant reads (slice D)', () => {
+  it("hands the invoker the freeze reader's move: true only once the deployment is known to have moved", async () => {
+    await import('./handler.js');
+    const reader = mockSetMove.reader;
+    expect(reader).toBeTypeOf('function');
+    mockMoveState.mockResolvedValueOnce({ frozen: false, moved: true, marked: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    mockMoveState.mockResolvedValueOnce({ frozen: false, moved: undefined, marked: undefined });
+    mockMoveState.mockResolvedValueOnce(undefined);
+    expect([await reader?.(), await reader?.(), await reader?.()]).toStrictEqual([true, false, false]);
   });
 });

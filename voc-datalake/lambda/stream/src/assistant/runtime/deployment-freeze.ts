@@ -5,8 +5,13 @@
  * `DeploymentMoving`, code `deployment_moving`, `Retry-After`), and so does a run in the workspace the cut-over's mark
  * names (default's, read-only from the mark until the freeze lifts), and so does one in the workspace the `default`
  * slug's guard names (default's from M2's create-default on, so a container whose cache still says "frozen, no mark"
- * for 30 seconds after the mark refuses default's runs all the same); a run in any other workspace goes on. Without
- * the freeze nothing is refused (the owner's choice (a′), 2026-12-10: the freeze half only).
+ * for 30 seconds after the mark refuses default's runs all the same); a run in any other workspace goes on.
+ *
+ * After the move (the route split, slice D: a mark row and no freeze), a run that names no workspace answers the
+ * route split's 409 `workspace_required` (lambda/shared/deployment_freeze.py `WorkspaceRequired`, its sentence
+ * `WORKSPACE_REQUIRED_MESSAGE`), as the Python APIs answer a write naming no workspace there; a run in a workspace
+ * goes on. A mark that cannot be read with no freeze leaves the move unknown: a run naming no workspace answers the
+ * retryable 503 (logged and counted), one in a workspace goes on (the agents API's own middleware decides its calls).
  *
  * LOCKSTEP with lambda/shared/deployment_freeze.py, lambda/shared/migration_freeze.py and migration_mark.py:
  * - one strongly consistent GetItem of voc-workspaces `MIGRATION#freeze` / `freeze`, its keys only (the role's grant,
@@ -14,7 +19,11 @@
  * - while it stands, a second one of the mark, `MIGRATION#mark` / `mark`, its `pk`, `sk` and `migrated_to` (the
  *   marked workspace's id; `grantMigrationMarkRead`), and a third of the guard, `SLUG#default` / `META`, its `pk`,
  *   `sk` and `workspace_id` (lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY`, `DEFAULT_GUARD_ATTRIBUTES`;
- *   `grantDefaultGuardRead`); without the freeze neither is read;
+ *   `grantDefaultGuardRead`);
+ * - without the freeze the guard is not read, and the mark is read to tell the move (`FreezeCache._moved`): any mark
+ *   row is the move, a malformed one (naming no well-formed workspace id) too, moved to no workspace (`MalformedMark`);
+ *   once moved is seen the mark is never read again for the container's life, its workspace kept (the answer is
+ *   sticky), while the freeze row still is; a failed mark read leaves the move unknown and is never kept;
  * - one answer for all three, kept {@link FREEZE_CACHE_MS} (30 s) of wall time per warm container, from when its read
  *   was sent, and read again if the clock went back meanwhile;
  * - a failed read, an answer it cannot parse, a mark or a guard that names no well-formed workspace id, or no
@@ -58,12 +67,25 @@ export interface FreezeDocClient {
   send(command: GetCommand): Promise<unknown>;
 }
 
+/** A run's refusal: the retryable 503 (`moving`), the move's 409 (`workspace_required`), or none (undefined). */
+export type RunRefusal = 'moving' | 'workspace_required' | undefined;
+
+/** What this container knows of the move (lambda/shared/deployment_freeze.py `FreezeState`): whether the freeze
+ *  stands; with no freeze, whether the deployment has moved (undefined: the mark could not be read) and the workspace
+ *  the mark names (undefined for a malformed mark). */
+export interface MoveState { frozen: boolean; moved: boolean | undefined; marked: string | undefined }
+
 export interface DeploymentFreeze {
-  /** Whether a run must be refused now: in `workspace` (its id), or with undefined in the deployment's scope. True
-   *  while the freeze stands for the deployment's run and for one in the workspace the mark or the `default` slug's
-   *  guard names; true for every run when the freeze, or while it stands the mark or the guard, cannot be read, or
-   *  the guard names no workspace (fail closed). Never rejects. */
-  refusesRunIn(workspace: string | undefined): Promise<boolean>;
+  /** A run's refusal now, in `workspace` (its id), or with undefined in the deployment's scope: `moving` while the
+   *  freeze stands for the deployment's run and for one in the workspace the mark or the `default` slug's guard
+   *  names, and for every run when the freeze, or while it stands the mark or the guard, cannot be read, or the guard
+   *  names no workspace (fail closed); with no freeze, for a run naming no workspace, `workspace_required` once moved
+   *  and `moving` when the mark cannot be read (logged and counted); none otherwise. Never rejects. */
+  refusalOf(workspace: string | undefined): Promise<RunRefusal>;
+  /** What this container knows of the move, for a reader that only says less (`move_state`): undefined when the
+   *  freeze, or while it stands the mark or the guard, cannot be read, with no log and no count (the caller fails
+   *  closed); a malformed mark is logged and counted each time it is answered. Never rejects. */
+  moveState(): Promise<MoveState | undefined>;
 }
 
 const answerSchema = z.object({ Item: z.record(z.string(), z.unknown()).optional() }).loose();
@@ -74,6 +96,15 @@ class UnreadableAnswer extends Error {
   constructor() {
     super('the freeze read answered something that is not a GetItem result');
     this.name = 'UnreadableAnswer';
+  }
+}
+
+/** A mark row naming no well-formed workspace id (lambda/shared/migration_mark.py `MalformedMark`): with no freeze it
+ *  is the move to no workspace; under the freeze, a failed mark read. */
+class MalformedMark extends Error {
+  constructor() {
+    super("the cut-over's mark names no workspace");
+    this.name = 'MalformedMark';
   }
 }
 
@@ -120,20 +151,24 @@ async function readMarkRow(client: FreezeDocClient, tableName: string): Promise<
   const marked = mark.migrated_to;
   // A well-formed id only (lib/workspace-id.ts, LOCKSTEP with lambda/shared/workspace_ids.py): the slug `default`, a
   // lowercased id or a typo would never equal a run's header, so reading one as the mark would refuse nothing.
-  if (typeof marked !== 'string' || !WORKSPACE_ID.test(marked)) throw new UnreadableAnswer();
+  if (typeof marked !== 'string' || !WORKSPACE_ID.test(marked)) throw new MalformedMark();
   return marked;
 }
 
-/** What one read found: whether the freeze stands, and while it does the workspaces the mark and the guard name. */
-interface FreezeState { frozen: boolean; marked: string | undefined; guarded: string | undefined }
+/** What one read found: whether the freeze stands, and while it does the workspaces the mark and the guard name;
+ *  with no freeze, whether the deployment has moved (undefined: unknown) and the workspace the mark names. */
+interface FreezeState { frozen: boolean; marked: string | undefined; guarded: string | undefined; moved?: boolean }
 
-async function readState(client: FreezeDocClient, tableName: string): Promise<FreezeState> {
-  if (await readStrictly(client, tableName, FREEZE_KEY, FREEZE_READ_ATTRIBUTES) === undefined) {
-    return { frozen: false, marked: undefined, guarded: undefined };
+/** The move read with no freeze: [moved, the workspace]; a malformed mark is moved to no workspace; a failed read
+ *  answers undefined (unknown), its error's name kept for the log line. */
+async function readMove(client: FreezeDocClient, tableName: string): Promise<[boolean | undefined, string | undefined,
+  string | undefined]> {
+  try {
+    const marked = await readMarkRow(client, tableName);
+    return [marked !== undefined, marked, undefined];
+  } catch (error) {
+    return error instanceof MalformedMark ? [true, undefined, undefined] : [undefined, undefined, errorName(error)];
   }
-  const marked = await readMarkRow(client, tableName).catch((error: unknown) => { throw new MarkUnreadable(error); });
-  const guarded = await readGuardRow(client, tableName).catch((error: unknown) => { throw new GuardUnreadable(error); });
-  return { frozen: true, marked, guarded };
 }
 
 /** The EMF line of one failed read (lambda/shared/deployment_freeze.py's metric, the ops alarm's: shared/ops_alerts.py
@@ -168,38 +203,90 @@ export function createDeploymentFreeze(
   warn: (line: string) => void = (line) => { console.warn(line); },
   emit: (line: string) => void = (line) => { console.log(line); },
 ): DeploymentFreeze {
-  // The one answer this container keeps (a failed read is never kept).
+  // The one answer this container keeps (a failed read is never kept), and the move once seen (sticky: the mark is
+  // not read again for the container's life, the freeze row still is).
   const kept = new Map<'freeze', FreezeState & { at: number }>();
+  // `failure`: a failed mark read with no freeze, its error's name, for the refusal's log line.
+  const move: { to?: { marked: string | undefined }; failure: string } = { failure: 'unknown' };
 
   function failed(line: string, asked: number): undefined {
     warn(line);
     emit(freezeUnreadableMetricLine(asked));
   }
 
-  async function state(asked: number): Promise<FreezeState | undefined> {
+  async function readState(): Promise<FreezeState> {
+    if (await readStrictly(client, tableName, FREEZE_KEY, FREEZE_READ_ATTRIBUTES) !== undefined) {
+      const marked = await readMarkRow(client, tableName).catch((error: unknown) => { throw new MarkUnreadable(error); });
+      const guarded = await readGuardRow(client, tableName).catch((error: unknown) => { throw new GuardUnreadable(error); });
+      return { frozen: true, marked, guarded };
+    }
+    if (move.to !== undefined) return { frozen: false, marked: move.to.marked, guarded: undefined, moved: true };
+    const [moved, marked, failure] = await readMove(client, tableName);
+    if (moved === undefined) {
+      move.failure = failure ?? 'unknown';
+      return { frozen: false, marked: undefined, guarded: undefined, moved: undefined };
+    }
+    if (moved) move.to = { marked };
+    return { frozen: false, marked, guarded: undefined, moved };
+  }
+
+  /** This container's answer; a failed read is logged and counted unless `quiet` (a reader that only says less). */
+  async function state(asked: number, quiet = false): Promise<FreezeState | undefined> {
     const held = kept.get('freeze');
     // Wall time, as the Python copy keeps it; a clock that went back since the read leaves the answer untrusted.
     if (held !== undefined && held.at <= asked && asked < held.at + FREEZE_CACHE_MS) return held;
     if (!tableName) {
-      return failed("The migration's freeze cannot be read (WORKSPACES_TABLE is not configured): the run is refused",
-        asked);
+      return quiet ? undefined : failed(
+        "The migration's freeze cannot be read (WORKSPACES_TABLE is not configured): the run is refused", asked);
     }
     try {
-      const read = await readState(client, tableName);
-      kept.set('freeze', { ...read, at: asked });
+      const read = await readState();
+      // a known answer is kept 30 s (the sticky move too); an unknown move is not, so the next run reads again
+      if (read.frozen || read.moved !== undefined) kept.set('freeze', { ...read, at: asked });
       return read;
     } catch (error) {
-      return failed(failureLine(error), asked);
+      return quiet ? undefined : failed(failureLine(error), asked);
     }
   }
 
+  async function refusalOf(workspace: string | undefined): Promise<RunRefusal> {
+    const asked = nowMs();
+    const read = await state(asked);
+    if (read === undefined) return 'moving';
+    if (read.frozen) {
+      return workspace === undefined || workspace === read.marked || workspace === read.guarded ? 'moving' : undefined;
+    }
+    if (workspace !== undefined) return undefined;
+    if (read.moved === undefined) {
+      failed(`The cut-over's mark could not be read with no freeze (${move.failure}): the run naming no workspace is `
+        + 'refused', asked);
+      return 'moving';
+    }
+    return read.moved ? 'workspace_required' : undefined;
+  }
+
   return {
-    async refusesRunIn(workspace) {
-      const read = await state(nowMs());
-      if (read === undefined) return true;
-      return read.frozen && (workspace === undefined || workspace === read.marked || workspace === read.guarded);
+    refusalOf,
+    async moveState() {
+      const asked = nowMs();
+      const read = await state(asked, true);
+      if (read?.moved === true && read.marked === undefined) {
+        failed("The cut-over's mark names no workspace (malformed): default is not told, its shared stores' writes "
+          + 'are refused', asked);
+      }
+      return read && { frozen: read.frozen, moved: read.frozen ? false : read.moved, marked: read.marked };
     },
   };
+}
+
+/** The move's 409 (lambda/shared/deployment_freeze.py `WORKSPACE_REQUIRED_CODE`, `WORKSPACE_REQUIRED_MESSAGE`): the
+ *  route works in a workspace, so open one. */
+export const WORKSPACE_REQUIRED_CODE = 'workspace_required';
+export const WORKSPACE_REQUIRED_MESSAGE = 'This deployment has moved into its default workspace: open a workspace first.';
+
+/** The 409's JSON body, the Python APIs' shape (`success`, `error`, `code`; no `Retry-After`: it is not retryable). */
+export function workspaceRequiredBody(): string {
+  return JSON.stringify({ success: false, error: WORKSPACE_REQUIRED_MESSAGE, code: WORKSPACE_REQUIRED_CODE });
 }
 
 /** The 503's JSON body, the Python APIs' shape (`success`, `error`, `code`, `retry_after`). */

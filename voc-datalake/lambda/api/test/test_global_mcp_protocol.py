@@ -20,6 +20,7 @@ from global_mcp_world import ALPHA, global_mcp_world, tool_payload
 import mcp_global_handler as handler
 from shared import mcp_global_tokens as gt
 from shared.mcp_delegate import DelegationUnavailable
+from mcp_before_the_move import before_the_move  # noqa: F401  (autouse: before the move into default)
 
 
 @pytest.fixture

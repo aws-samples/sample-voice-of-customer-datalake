@@ -14,6 +14,7 @@ import pytest
 import mcp_global_handler as h
 from shared.mcp_delegate import DomainResult
 from shared.mcp_global_tools import TOOLS_BY_NAME, InvalidToolArgument, MinterIdentity
+from mcp_before_the_move import before_the_move  # noqa: F401  (autouse: before the move into default)
 
 CATALOGUE = TOOLS_BY_NAME['feedback_get_catalogue']
 PRIORITIZATION = TOOLS_BY_NAME['prioritization_get']

@@ -14,7 +14,7 @@ import {
 } from '../test-support/api-stack-template';
 import { itemAt } from '../test-support/guards';
 import {
-  FREEZE_REFUSAL_READS, WORKSPACE_STATUS_READ_CONDITION,
+  FREEZE_REFUSAL_READS, MIGRATION_MARK_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION,
 } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -174,9 +174,11 @@ describe('global MCP endpoint IAM', () => {
   });
 
   it('reads only the status of a workspace\'s META, for a workspace credential (3h-S9), and names its table', () => {
+    // and the cut-over's mark, for a token made outside any workspace (the route split, slice D)
     const workspaces = onTable(statements(), 'Workspaces');
-    expect(workspaces.map((s) => ({ actions: s.actions, condition: s.condition })))
-      .toStrictEqual([{ actions: ['dynamodb:GetItem'], condition: WORKSPACE_STATUS_READ_CONDITION }]);
+    expect(workspaces.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([
+      { actions: ['dynamodb:GetItem'], condition: WORKSPACE_STATUS_READ_CONDITION },
+      { actions: ['dynamodb:GetItem'], condition: MIGRATION_MARK_READ_CONDITION }]);
     expect(Object.keys(serviceEnvironment(apiTemplate(), 'voc-mcp-global-api'))).toContain('WORKSPACES_TABLE');
   });
 

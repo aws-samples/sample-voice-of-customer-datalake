@@ -227,6 +227,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.558.00 | **A project's delete removes its participant links** (TENETS.md D5; item (3) of 2026-12-10): its `PROJECT#{id}` (a workspace's `WS#{ws}#PROJECT#{id}`) rows in voc-participants, and the project from each linked list's and person's `project_ids` first, through the projects API's own grant there (keys-only Query and DeleteItem of `PROJECT#*`, `project_ids` alone on `LIST#*` / `PERSON#*`). M3's delta deletes a gone link's copy in any state of its project, as before, so a delete in the deployment now takes default's copies with it, and the `participants` family's copy puts the changed `project_ids` again. A project whose delete finished before then keeps them until `scripts/projects/backfill_deleted_project_links.py --apply` (the owner's call), before the cut-over's flip (best before M3's first real run). A link put while a delete runs is taken back by its writer, which reads the project again after the put. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.558.00. |
 | 7.566.00 | 3h-M3, **the route split's slice A** (precondition (e4), [the cut-over mark](#the-cut-over-mark)'s preconditions; no 409 is answered until a mark exists, and only M3's script, its `run --apply` still refused, writes one; before any migration a failed mark read answers the retryable 503 for a moved write naming no workspace): **after the close (a mark row and no freeze) a Python API write that would land in the deployment's old keys answers a non-retryable 409** (`shared/deployment_freeze.py` `WorkspaceRequired`, a `ConflictError`, no `Retry-After`, each code with a sentence that says what to do): code `workspace_required` ("open a workspace first") for a moved route that named no workspace (everything the tables do not name: the fail-safe default), `moved_into_default`, with its group's sentence, for a route that ignores the header (`shared/deployment_freeze_routes.py` `MOVED_EVEN_WITH_A_HEADER`: Promote until B2b-4 (a new request and a +1 act in the header's workspace since F3 (a)), a new user and a group change, the engineering agents until 3g3-c), for a row-routed path on a deployment's route (a disabled form, since M3 routes every live form into default; a review link M3's `route_review_links` did not stamp, it stamping each link of default's registry whose row names none; a room vote on the deployment's board answers as an unknown session), for a write the projects seam would land in the old keys (any header, the projects' switch off: slice B) and for a deployment erasure by a field other than email (a whole source with its own sentence, not open past the move); a new plan is moved with its header honoured (`MOVED_HONOURING_THE_HEADER`: created with a header, but its first agents step fails until slice D, the plan-step Lambda calling the agents API without the header); the routes the deployment keeps go on (`SHARED_AFTER_THE_MOVE`: the model and the category generation, a person's brief (question 12) and onboarding, the retention windows and an erasure by email, the URL analysis, a plan's cancel, delete, approve and decline, a run's cancel and stop (removals), the engineering roles' models, the OAuth register and token exchange (a refresh writes nothing; a code's chain lands on a stamped grant), the participants and their asks until their split, a source's enable and disable (after the move the deployment's breaker is left and the answer says so), a user's edit, enable, flags and way of working). The webhooks refuse nothing new: after the close the old address delivers into default (7.465.00). Each placement names the family its write lands in, held to `migration_families.py` `FORMS` by `lambda/api/test/test_route_split_inventory.py`. A mark that cannot be read with no freeze refuses a moved write with the retryable 503 and is not kept; the moved answer is kept for a container's life, the freeze row still read every 30 seconds. `GET /me/workspaces` says `workspaces_required` and `deployment_moved` once moved. With the projects' switch on, default goes on again for the shared stores after the move. The memory recall marks none of the deployment's moved memories used. Load: before any migration one more strongly consistent GetItem of `MIGRATION#mark` per warm container in 30 seconds, shared by every reader (a governed write, `GET /me/workspaces`, a room vote's routing, a source's enable, the shared stores' default check, the erasure route, the reads that write and the recall); after the move one per container life. Owed: slices B to E ((e4)). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.566.00. |
 | 7.567.00 | 3h-M3, **the route split's slice B** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **the projects' switch, checked on every function** (`scripts/workspaces/migrate_switch.py`: each function's configuration read, CDK's own handlers skipped by their logical id, and each SnapStart function's `live` alias read too, by its qualifier, since API Gateway invokes it with `-c snapStart=true`; the switch told by `project_request_scope.resolve_switch`, `LastUpdateStatus` `Successful` required of the latest and of the alias; a read that fails reports that function off as unreadable, never raised; `switch_off` names each one off, still updating or unreadable, no function at all reading as off; M3's resume wires it, B's second half; an alias weighted between two versions is read for its primary version only, a refusal owed, not built). **The banner reads the move**: `GET /me/workspaces/current`'s `deployment_shared` says default no longer shares once moved with the switch on, by the one rule the shared stores' refusal refuses by (`project_request_scope.shared_refused`, over `is_moved_default`: default is the workspace slugged `default` that the mark names, so after the move one that took the slug before 7.110.00 is refused and shown the note, the switch on or off; the freeze's cache keeps the mark's workspace once moved; a malformed mark is logged and counted). The chat stream and the plan-step Lambda keep default sharing until D (the agents API refuses their headerless creates after the move). Once moved the shared stores' refusals point to the default workspace, not outside one (the codes unchanged), or ask an administrator where that is a dead end (a workspace slugged `default`, a malformed mark), and the projects seam's backstop with the switch on answers `workspace_required`. The erasure's two sentences past the move say a restart from default is a new erasure, and a whole source is started from default, where it reaches default's own data, the deployment's originals staying until the cleanup, which an administrator runs. Load: the mark read with no freeze is now asked by `GET /me/workspaces/current` in a workspace slugged `default`, and by a shared stores' write in any workspace with the switch off too (in default, to tell a squatter; elsewhere, its sentence), from the same cache (one GetItem per warm container in 30 seconds, one per container life once moved); every role on that path already holds the mark read; no new grant, table or route. B's second half: M3's resume reads M1's release check and every function's switch again before step 7 (`release_not_deployed`, `projects_switch_off`, each named), and `run --apply` is refused without `--hold` (the deploy during the hold from the clean checkout, every recorded flag passed as `-c`, the cdk.context.json record only after `resume`). Owed: slices C to E ((e4)), and D and E before `run --apply` is lifted. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.567.00. |
+| 7.574.00 | 3h-M3, **the route split's slice D** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): the chat stream reads the move as the Python APIs do (a run naming no workspace after it answers the 409 `workspace_required`), its sharing rule and sentences are the server's (the moved default shares no longer; the notice, the plan rules and the plan step's refusal say the moved sentences), once moved the agents calls send the run's or the plan's own workspace (the engineering family stays headerless), the plan step reads the freeze row, the mark and the guard, and a global MCP token made outside any workspace is refused after the move, saying to make one in default (the endpoint reads the mark only). Load: one GetItem of the mark per warm container per 30 s before the move, none or one per container life after it. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.574.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3876,7 +3877,7 @@ comparison lands).
   (`lambda/api/mcp_global_handler.py`: its tools' routes, and its own `MCPGTOKEN` and `MCPAUDIT#` writes, precondition
   (a)), and the scheduled jobs: they skip the deployment's branch only while the freeze row stands (`deployment_frozen`,
   [the scheduled jobs](#quiescence)), so once the close lifts it their deployment branch writes the old keys again.
-  **Slice A is built (7.566.00), B's first half (7.567.00, working), slices C to E are owed** (the split in five, each
+  **Slices A (7.566.00), B (7.567.00), D (7.574.00) and E (7.569.00) are built, C is owed** (the split in five, each
   its own release; the answers to its questions change table lines, not the design). **All five
   land before `run --apply` is lifted, D and E included** (slice B, 7.567.00): after the move the stream's and the web
   app's sentences still send a person "outside a workspace", where the move's 409 answers, a dead end until they do:
@@ -3888,8 +3889,8 @@ comparison lands).
     `class_of`), the freeze's check and the move's on one read, for a write naming no workspace and for every route
     the deployment owns whatever the header says: `SHARED_AFTER_THE_MOVE` goes on; `MOVED_EVEN_WITH_A_HEADER`
     answers 409 `moved_into_default` with its group's sentence, with a header too; `MOVED_HONOURING_THE_HEADER` (a new
-    plan: created with a header, but its first agents step fails until D, the plan-step Lambda calling the agents API
-    without the header) and everything else is moved (the fail-safe default) and answers 409 `workspace_required`
+    plan: created with a header, its agents steps then sent the plan's own workspace by the plan-step Lambda, slice
+    D) and everything else is moved (the fail-safe default) and answers 409 `workspace_required`
     without a header, no `Retry-After`. A mark that cannot be read with no freeze refuses a moved write with the retryable 503 and lets
     a shared one through. Each placement names its write's family, which
     `lambda/api/test/test_route_split_inventory.py` holds to `scripts/workspaces/migration_families.py` `FORMS`. The
@@ -3932,9 +3933,8 @@ comparison lands).
     the switch off, before the move, it reads as default as before); a move that cannot be told reads as not moved
     (with the switch on refused, off going on as before), and a mark naming no workspace (malformed) moves no
     workspace, so default is refused too, logged and counted (`DeploymentFreezeUnreadable`, `MalformedMark`). The
-    chat stream and the plan-step Lambda keep default sharing (`slugSharesDeployment`) until D: after the move the
-    agents API refuses their headerless creates (`workspace_required`), so the chat's up-front refusal and the plan
-    step's agree. The shared stores' refusals point to default once moved, not outside a workspace
+    chat stream and the plan-step Lambda read the move by the same rule since D (below).
+    The shared stores' refusals point to default once moved, not outside a workspace
     (`SHARED_UNTIL_SWITCHED_MOVED`, `SHARED_IN_EVERY_WORKSPACE_MOVED`, the codes unchanged), or ask an administrator
     where pointing to default is a dead end (a workspace slugged `default`, a malformed mark:
     `SHARED_MOVED_ASK_ADMINISTRATOR`), and the seam's backstop with the switch on answers `workspace_required`
@@ -3945,16 +3945,34 @@ comparison lands).
     without `--hold` (`run_apply_needs_hold`), and step 6's runbook line (the deploy from the clean checkout, every
     recorded flag passed as `-c`; the cdk.context.json record only after `resume`, since the release check refuses
     any edit).
-    The web app's copy of the two sentences and the stream's (`SHARED_SENTENCE`)
-    still say "outside a workspace" after the move: E and D. The web app's agents calls send no header
+    The web app's copy of the two sentences moved with E, and the stream's with D.
+    The web app's agents calls send no header
     (frontend/src/api/agentsApi.ts), so inside default after the move they answer "open a workspace first": E. The
     web app's `projectsPerWorkspace` (frontend/scripts/deploy.sh) is not checked by the resume: a UX risk, named.
   - **C, owed: the scheduled jobs and the writers no request reaches** (`deployment_branch_closed()` at the jobs'
     call sites; email to the deployment's aliases re-routed to default; S3 objects outside `ws/` refused and kept).
-  - **D, owed: the chat stream, the assistant and the plan-step Lambda**, which must match A's rule
-    (`deploymentScoped` false once moved, so a plan's agents steps send default's header: until D a plan with agents
-    steps breaks at its first one after the move; the stream's `deployment-freeze.ts` learns the move); and MCP's own
-    token exchange and token rows (question 13, accepted by the owner, 2026-12-10 23:23).
+  - **D, built: the chat stream, the assistant, the plan-step Lambda and MCP's tokens**, by A's rule.
+    - The stream's freeze reader (lambda/stream/src/assistant/runtime/deployment-freeze.ts) reads the mark with no
+      freeze too, by `deployment_freeze.py`'s rule (sticky once moved, a malformed mark moved to no workspace, a
+      failed read never kept): a chat run naming no workspace after the move answers A's 409 `workspace_required`; one
+      in a workspace goes on; a mark it cannot read with no freeze answers a headerless run the retryable 503.
+    - The stream's sharing rule and its sentences are the server's (`shared_refused`, `_refusal_sentence`,
+      session/workspace-sharing.ts): the moved default shares no longer, a workspace that only took the slug does,
+      and the chat's notice, its plan rules and the plan step's refusal say the moved sentences.
+    - `deploymentScoped` (tools/internal-api.ts) is false once moved for the agents calls, so the chat's and a plan's
+      agents steps send the run's or the plan's own workspace (its approval's, default's); the engineering family
+      (`/agents/engineering/*`, the workflow templates, a workflow's expanded view) stays headerless until 3g3-c, and
+      a user's category access stays the deployment's row (owed on its own). A move that cannot be told goes as before:
+      headerless, and the agents API's own middleware answers its 503.
+    - The plan-step Lambda reads the freeze row, the mark and, under the freeze, the guard (its new grants, the
+      stream's).
+    - MCP (question 13): a token made outside any workspace is refused once the deployment has moved, on every call
+      and catalogue read, saying to make one in default (`/connect`; docs/mcp.md), since what it would read are the
+      deployment's old keys; the endpoint reads the mark alone (its one new grant), so from the mark on, M3's hold
+      included. A token routed into default keeps losing the agents tools, as accepted.
+    - **Not in it, by the runbook:** a plan approved before the move with no workspace and retried after it: its
+      agents steps answer the 409. Quiescence ((c)) covers it: no plan runs across the cut-over; an operator who finds
+      one cancels it and has it approved again in default.
   - **E, the SPA (7.569.00).** A already turns on its existing workspace gate (`workspaces_required` after the move).
     E reads `GET /me/workspaces` `deployment_moved` (frontend/src/workspace/workspacesRequired.ts):
     - a source's enable and disable go without `X-Workspace-Id` as before (shared after the move);
@@ -4090,7 +4108,11 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   mark's removal. So a mark removed once writes were open must be followed by recycling every refusing function (a
   deploy, or each function's configuration updated so that every warm container is replaced) before the deployment's
   scope is relied on again; until then those containers refuse headerless writes as moved. The rollback runs before writes
-  open, while the freeze stands, so no container has seen the move and none needs recycling.
+  open, while the freeze stands, so no container has seen the move and none needs recycling, **but for the global MCP
+  endpoint** (7.574.00), which reads the mark without the freeze row, M3's hold included: after a rollback, recycle
+  its function (`voc-mcp-global-api`, behind the deployment's prefix) as above. It is done when a `tools/call` with a
+  token made outside any workspace no longer answers the "make a new token there" refusal (until then it points to a
+  default that is `migrating` again, not open), and its log shows no new `deployment_token_moved` lines.
   **Built (7.537.00), and where it departs from the above:** `scripts/workspaces/migrate_rollback.py` (`rollback`,
   its own command) and `scripts/workspaces/migration_unroute.py` (the routes undone).
   - It takes any mark M3 wrote whose step 7 has not begun: a held run's, past its hold's end too, and a run that

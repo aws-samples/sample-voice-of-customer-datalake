@@ -222336,6 +222336,428 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.574.00",
+      "aliases": [
+        "7.574.0"
+      ],
+      "title": "3h-M3, the route split's slice D (docs/multi-workspace.md, the cut-over's precondition (e4)): the chat stream, the assistant, the plan-step Lambda and the global MCP endpoint learn the move into default, by the Python APIs' rule (slice A). Nothing changes before a mark exists, and only M3's script, whose command line still refuses `run --apply`, writes one. What changes before any migration: the chat stream and the plan step read the cut-over's mark with no freeze too (one strongly consistent GetItem per warm container per 30 s), and the MCP endpoint reads it for a token made outside any workspace (the same).",
+      "source": {
+        "changelog": "7.574.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > once moved, a run naming no workspace answers the 409 and a run in any workspace goes on",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1f7378ed87b566bc8ab795a3e5345b056127d5f5d59ef68089f49d2d05aee7b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > keeps the move for the container: past 30 seconds only the freeze row is read again",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1f7378ed87b566bc8ab795a3e5345b056127d5f5d59ef68089f49d2d05aee7b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > a freeze set again after the move refuses as the freeze does (M4 keeps the freeze row first)",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1f7378ed87b566bc8ab795a3e5345b056127d5f5d59ef68089f49d2d05aee7b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > a malformed mark with no freeze is the move to no workspace: logged and counted when the move is asked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1f7378ed87b566bc8ab795a3e5345b056127d5f5d59ef68089f49d2d05aee7b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > a mark that cannot be read with no freeze: a run naming no workspace gets the 503, logged and counted, never kept",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1f7378ed87b566bc8ab795a3e5345b056127d5f5d59ef68089f49d2d05aee7b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > tells the move to a reader that only says less: not moved, moved to the mark, frozen, or unknown",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1f7378ed87b566bc8ab795a3e5345b056127d5f5d59ef68089f49d2d05aee7b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move (the route split, slice D: lambda/shared/deployment_freeze.py FreezeCache._moved) > answers the Python APIs' 409 body, which is not retryable",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1f7378ed87b566bc8ab795a3e5345b056127d5f5d59ef68089f49d2d05aee7b9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/handler.test.ts",
+          "name": "handler under M3's freeze (deployment-freeze.ts) > answers a run naming no workspace after the move the 409 workspace_required and runs nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "717d15defeee265a2f947887f9b06a3b203ad908732f54a34fb1ce63b1b8b46a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.move.test.ts",
+          "name": "sharedRefused, the switch off and on > refuses nothing once the stores are split",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "147c9da7ef198ac3cd63b0454c4f8d2bdeb47319e45818735633188f049d0777",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.move.test.ts",
+          "name": "refusalSentence > knows every sentence the server refuses by, the moved ones word for word",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "147c9da7ef198ac3cd63b0454c4f8d2bdeb47319e45818735633188f049d0777",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.move.test.ts",
+          "name": "createWorkspaceSharing, told the move > answers none for the moved default, and the moved sentences elsewhere",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "147c9da7ef198ac3cd63b0454c4f8d2bdeb47319e45818735633188f049d0777",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.move.test.ts",
+          "name": "createWorkspaceSharing, told the move > answers as before the move when it is not told one",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "147c9da7ef198ac3cd63b0454c4f8d2bdeb47319e45818735633188f049d0777",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-notice.test.ts",
+          "name": "a plan refused after the move into default > has the stream say the sentence pointing to default, once, and the card carry it",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9c2b6e99d5690e8b29f6f1d1118b5524e692fe471d7903512d9e2a50b8744076",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-notice.test.ts",
+          "name": "a plan refused after the move into default > has the stream say the sentence asking an administrator, once, and the card carry it",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9c2b6e99d5690e8b29f6f1d1118b5524e692fe471d7903512d9e2a50b8744076",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts",
+          "name": "the workspace header once the deployment has moved into default > keeps a user's category access without the header, and every other call with it",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "337a0cf7fdfd9caf2988514f48a471f4ec5fe1d09ed7f19a49f8925c1b2b39e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts",
+          "name": "the workspace header once the deployment has moved into default > goes as before the move when it is not known (an unknown move, the default)",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "337a0cf7fdfd9caf2988514f48a471f4ec5fe1d09ed7f19a49f8925c1b2b39e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts",
+          "name": "the workspace header once the deployment has moved into default > sends the transport its move: the invoked event carries the header once moved",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "337a0cf7fdfd9caf2988514f48a471f4ec5fe1d09ed7f19a49f8925c1b2b39e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts",
+          "name": "the workspace header once the deployment has moved into default > reads the invoker's move on each call",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "337a0cf7fdfd9caf2988514f48a471f4ec5fe1d09ed7f19a49f8925c1b2b39e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/plan-runtime.test.ts",
+          "name": "voc-plan-step (VocProcessingStack) > reads the move into default (slice D): the freeze row, the mark and the guard, each one GetItem of its own row",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8ce292267d5e56f107b632818463eef296469fb9202d698392d0653def07c9cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_moved_sentences_are_the_servers",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68cf15386751a49395661008bfa798fb806e7ee7fa7d2b9beacb17ebedb3645a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_the_streams_answer_after_the_move_is_the_servers",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68cf15386751a49395661008bfa798fb806e7ee7fa7d2b9beacb17ebedb3645a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_before_the_move_a_deployment_tokens_call_goes_on_reading_the_mark_once_in_30_seconds",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14fd1c561c9ebb65db304f3ea4484ef1b301a6844b702a0ba51f495c32cc2714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_after_the_move_a_deployment_tokens_call_is_refused_saying_how_to_make_one_in_default[a mark naming default]",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14fd1c561c9ebb65db304f3ea4484ef1b301a6844b702a0ba51f495c32cc2714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_the_refusal_says_what_works_instead",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14fd1c561c9ebb65db304f3ea4484ef1b301a6844b702a0ba51f495c32cc2714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_the_move_is_kept_for_the_containers_life",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14fd1c561c9ebb65db304f3ea4484ef1b301a6844b702a0ba51f495c32cc2714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_catalogue_read_of_a_deployment_token_is_refused_after_the_move",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14fd1c561c9ebb65db304f3ea4484ef1b301a6844b702a0ba51f495c32cc2714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_workspace_token_never_reads_the_mark",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14fd1c561c9ebb65db304f3ea4484ef1b301a6844b702a0ba51f495c32cc2714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_failed_mark_read_is_never_let_through_and_never_kept",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14fd1c561c9ebb65db304f3ea4484ef1b301a6844b702a0ba51f495c32cc2714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_a_token_made_inside_a_workspace_is_told_what_holds_for_agent_runs",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14fd1c561c9ebb65db304f3ea4484ef1b301a6844b702a0ba51f495c32cc2714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/handler.test.ts",
+          "name": "the move the assistant reads (slice D) > hands the invoker the freeze reader's move: true only once the deployment is known to have moved",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4333e40e0b9670d52585a2ccb8256a39444e17f7ce94eceb2e2f77721272c10f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/handler.move.test.ts",
+          "name": "the plan step's agents calls after the move > passes the transport the move: true only once the deployment is known to have moved",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eef03500923868cf9995ae122cf62334da2c1e3c07f4c8f73c572a610609ef35",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/deployment-freeze.test.ts",
+          "name": "the move told to a reader that only says less (lambda/shared/deployment_freeze.py move_state) > logs and counts nothing for a read that fails, and answers it unknown",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c2609db4d7f255447b3243bd326fccabd5b29f2ed811dc71714399a63fe12e32",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > after the move into default, refused with the server's moved sentence, pointing to default",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "09861cd7ebdf79ae8d5d0ab439b067c43d5a3589832b0cd597fb42ccc100f7ff",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_deployment_token_moved.py::test_the_mark_is_read_again_when_the_clock_goes_back",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4fdb21baa6bdc06e4c6a3ca9bdf0e150feb6795a90fb087397b084a95f6abca5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.move.test.ts",
+          "name": "a plan refused after the move into default > says the workspace's moved sentence, and an agent step's reason without a way outside",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0de80fc7fa12d5ff6f0f4c8454e3095aa5b340697b6216c25ccffb7b4eac31af",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "A person meets the move only after a real cut-over writes the cut-over's mark (the chat's 409, the moved sentences, the agents calls' header, an MCP token's refusal): no dev mock or e2e fixture writes a mark, as for slices A and B (7.566.00, 7.567.00). The unit layer pins each rule; the live verdict is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

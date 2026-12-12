@@ -49,7 +49,8 @@ import { GLOBAL_MCP_SERVICE_NAME } from '../utils/function-names';
 import { snapStartFunctionProps, snapStartInvokeTarget } from '../utils/snapstart';
 import { workerRole } from '../utils/worker-lambda';
 import {
-  grantFreezeRefusalReads, grantWorkspaceAttributeRead, grantWorkspaceMembershipReads, grantWorkspaceStatusRead,
+  grantFreezeRefusalReads, grantMigrationMarkRead, grantWorkspaceAttributeRead, grantWorkspaceMembershipReads,
+  grantWorkspaceStatusRead,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { PROJECT_CLAIM_READ_ATTRIBUTES } from './core-product-doc-extractor';
@@ -183,6 +184,10 @@ export class GlobalMcp extends Construct {
     role.addToPolicy(leadingKeys(projectsTable, ['GetItem', 'UpdateItem'], 'StringEquals', GLOBAL_TOKEN_PARTITION));
     // A workspace credential acts only while its workspace is active (3h-S9): the status of its `META`, nothing else.
     grantWorkspaceStatusRead(role, workspacesTable);
+    // A token made outside any workspace is refused once the deployment has moved into default (the route split,
+    // slice D): the cut-over's mark, its pk, sk and migrated_to only (one GetItem per warm container per 30 s before
+    // the move, one per container life after it).
+    grantMigrationMarkRead(role, workspacesTable);
     role.addToPolicy(leadingKeys(jobsTable, ['PutItem'], 'StringLike', `${AUDIT_PARTITION_PREFIX}*`));
     // Per-request minter check (enabled, same sub) and the per-agents_run admin re-check.
     role.addToPolicy(new iam.PolicyStatement({

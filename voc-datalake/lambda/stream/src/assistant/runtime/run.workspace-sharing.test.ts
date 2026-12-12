@@ -30,6 +30,12 @@ const sharingOf = (answer: boolean | Error, asked: string[] = []): WorkspaceShar
     asked.push(workspace);
     return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
   },
+  // The sentence it refuses by (slice D): the one before the move when it shares, none when it does not.
+  refusalIn: (workspace) => {
+    asked.push(workspace);
+    if (answer instanceof Error) return Promise.reject(answer);
+    return Promise.resolve(answer ? SHARED_UNTIL_SWITCHED : undefined);
+  },
 });
 const PLATFORM_ADMIN = { sub: 'admin-sub-9', 'cognito:groups': '[platform-admins, users]' };
 

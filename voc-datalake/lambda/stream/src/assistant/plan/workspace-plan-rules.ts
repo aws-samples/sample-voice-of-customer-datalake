@@ -4,7 +4,8 @@
  * - a plan's agent run, in any workspace, the default one included (agent-route-rules.ts: none starts in one yet; the
  *   agents API's 409 `runs_not_in_workspace`, which an agent's enable and a run's cancel answer too, for the plan step,
  *   which sends the workspace's header). A direct (card) agent write goes to its card: the card calls the agents API
- *   in the deployment's scope (frontend/src/api/agentsApi.ts), which accepts it;
+ *   in the deployment's scope, once moved in the current workspace (frontend/src/api/agentsApi.ts, slice E), and the
+ *   API accepts it;
  * - in a workspace that still shares the deployment's data (before the flip; the run's
  *   `workspaceSharesDeployment`, read from the workspace's own `META` by the server's rule,
  *   session/workspace-sharing.ts), a write that lands in the deployment's shared rows: a project's create (the
@@ -18,7 +19,7 @@
  * @module assistant/plan/workspace-plan-rules
  */
 import { DEPLOYMENT_AUTOMATION_CREATES } from '../../plan-step/deployment-shared.js';
-import { PROJECTS_RESOLVED, SHARED_SENTENCE } from '../session/workspace-sharing.js';
+import { isMovedSentence, PROJECTS_RESOLVED, SHARED_SENTENCE } from '../session/workspace-sharing.js';
 import type { AssistantRunContext } from '../types.js';
 import { workspaceAgentErrors } from './agent-route-rules.js';
 import type { VocPlan } from './schema.js';
@@ -36,21 +37,39 @@ export const SHARED_DIRECT_WRITES: readonly string[] = [...SHARED_PLAN_WRITES, '
 
 /** What the model reads for a refused step or write: the server's sentence, then what to say. (The stream also says
  *  the sentence itself to the user, once a run, and a later card carries it: runtime/tool-calls.ts.) */
-export const SHARED_REFUSAL = `${SHARED_SENTENCE} Tell the user that this cannot be done in this workspace, and why, `
-  + 'in those words; do not propose it again here.';
+export function sharedRefusal(sentence: string): string {
+  return `${sentence} Tell the user that this cannot be done in this workspace, and why, in those words; do not `
+    + 'propose it again here.';
+}
+/** The refusal before the move, the deployment's sentence ({@link SHARED_SENTENCE}). */
+export const SHARED_REFUSAL = sharedRefusal(SHARED_SENTENCE);
 
 /** An agent step's or write's reason in a workspace that shares: the agent rule's, without its fallback (whose project
  *  create the shared rule refuses too): never "do this in the default workspace", where no agent run starts either. */
 export const AGENT_IN_SHARED_WORKSPACE = 'no agent run starts in a workspace yet, the default one included: tell the user '
   + 'that agents run outside workspaces only';
+/** The same once the deployment has moved into default (slice D): outside a workspace a run answers the move's 409
+ *  then, so it says no agent run starts here yet, never "outside workspaces". */
+export const AGENT_IN_SHARED_WORKSPACE_MOVED = 'no agent run starts in a workspace yet, the default one included, and '
+  + 'this deployment has moved into its default workspace: tell the user that agent runs are not open yet';
 
 /** The workspace the run acts in, and whether it shares the deployment's data. */
-type WorkspaceContext = Pick<AssistantRunContext, 'claims' | 'workspaceSharesDeployment'>;
+type WorkspaceContext = Pick<AssistantRunContext, 'claims' | 'workspaceSharesDeployment' | 'workspaceSharedSentence'>;
 
 type PlanError = { step: string; field: string; message: string };
 
 function sharing(ctx: WorkspaceContext): boolean {
   return ctx.workspaceSharesDeployment === true;
+}
+
+/** The agent rule's reason in a sharing workspace: once moved (its sentence a moved one), never "outside". */
+function agentSentence(ctx: WorkspaceContext): string {
+  return isMovedSentence(ctx.workspaceSharedSentence) ? AGENT_IN_SHARED_WORKSPACE_MOVED : AGENT_IN_SHARED_WORKSPACE;
+}
+
+/** The run's refusal, its workspace's sentence as the server gives it (after the move too). */
+function refusalOf(ctx: WorkspaceContext): string {
+  return sharedRefusal(ctx.workspaceSharedSentence ?? SHARED_SENTENCE);
 }
 
 /** Every step of `plan` its workspace refuses, in step order: an agent step by the agent rule (in a sharing workspace
@@ -61,10 +80,10 @@ export function workspacePlanErrors(plan: VocPlan, ctx: WorkspaceContext): PlanE
   // The agent rule covers every agent write (a run, an agent's enable, a run's cancel: the same 409) and a run's wait;
   // it refuses none in the one workspace a run may be in (agent-route-rules.ts, 3g3-r2c).
   const agent = workspaceAgentErrors(plan, ctx.claims['voc:workspace'])
-    .map((error) => (shared ? { ...error, message: AGENT_IN_SHARED_WORKSPACE } : error));
+    .map((error) => (shared ? { ...error, message: agentSentence(ctx) } : error));
   const writes = shared
     ? plan.steps.flatMap((step) => (step.kind === 'write' && SHARED_PLAN_WRITES.includes(step.write.tool)
-      ? [{ step: step.id, field: 'write.tool', message: SHARED_REFUSAL }]
+      ? [{ step: step.id, field: 'write.tool', message: refusalOf(ctx) }]
       : []))
     : [];
   const order = new Map(plan.steps.map((step, index) => [step.id, index]));
@@ -72,7 +91,8 @@ export function workspacePlanErrors(plan: VocPlan, ctx: WorkspaceContext): PlanE
 }
 
 /** A direct write's refusal in the run's workspace, or undefined to go on to its card. An agent write is never refused
- *  here: its card calls the agents API in the deployment's scope, which accepts it in any workspace. */
+ *  here: its card calls the agents API in the deployment's scope (once moved, the current workspace's), which accepts
+ *  it. */
 export function workspaceWriteRefusal(tool: string, ctx: WorkspaceContext): string | undefined {
-  return sharing(ctx) && SHARED_DIRECT_WRITES.includes(tool) ? SHARED_REFUSAL : undefined;
+  return sharing(ctx) && SHARED_DIRECT_WRITES.includes(tool) ? refusalOf(ctx) : undefined;
 }

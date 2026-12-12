@@ -5,7 +5,9 @@ import {
   CHAT_CONTEXT_RESOURCE,
   EVIDENCE_PACK_RESOURCE,
   createInternalApiInvoker,
+  deploymentScoped,
   functionNamesFromEnv,
+  invokeDomainRoute,
   MEMORY_RETRIEVE_RESOURCE,
   WORKFLOW_VALIDATE_RESOURCE,
   type ApiCall,
@@ -398,5 +400,68 @@ describe('every refusal and failure names its cause', () => {
     await expect(invoke(JOBS_CALL, CLAIMS)).rejects.toMatchObject({
       code: 'unavailable', message: 'The Projects service could not be reached. Try again later.',
     });
+  });
+});
+
+// The route split, slice D: once the deployment has moved into default its agents are default's, so the agents calls
+// send the workspace header (outside a workspace they would answer the move's 409); the engineering family stays
+// headerless (a header there answers 409 not_per_workspace_yet with the projects' switch on, until 3g3-c), and so does
+// a user's category access (the deployment's row, owed on its own).
+describe('the workspace header once the deployment has moved into default', () => {
+  const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+  const IN_WS = { ...CLAIMS, 'voc:workspace': WS };
+  const WITH = { 'Content-Type': 'application/json', 'X-Workspace-Id': WS };
+  const WITHOUT = { 'Content-Type': 'application/json' };
+
+  it.each([
+    ['/agents', '/agents'], ['/agents/ag_0123456789ab/runs', '/agents/{id}/runs'], ['/workflows', '/workflows'],
+    ['/workflows/wf_0123456789ab', '/workflows/{id}'], ['/workflows/validate', '/workflows/validate'],
+    ['/agents/plans/pl_0123456789ab', '/agents/{proxy+}'], ['/workflows/templates/tp_1', '/workflows/templates/{id}'],
+  ])('sends an agents call to %s with the workspace header', (path, resource) => {
+    const call: ApiCall = { fn: 'agents', method: 'GET', path, resource };
+    expect(buildProxyEvent(call, IN_WS, true).headers).toStrictEqual(WITH);
+    expect(deploymentScoped(call, true)).toBe(false);
+  });
+
+  it.each([
+    ['/agents/engineering/er_0123456789abcdefghijklmnop', '/agents/engineering/{run_id}'],
+    ['/agents/engineering', '/agents/engineering'],
+    ['/workflows/templates', '/workflows/templates'],
+    ['/workflows/wf_0123456789ab/expanded', '/workflows/{id}/expanded'],
+  ])('keeps the engineering family %s without the header, moved or not', (path, resource) => {
+    const call: ApiCall = { fn: 'agents', method: 'GET', path, resource };
+    expect([buildProxyEvent(call, IN_WS, true).headers, buildProxyEvent(call, IN_WS, false).headers])
+      .toStrictEqual([WITHOUT, WITHOUT]);
+  });
+
+  it("keeps a user's category access without the header, and every other call with it", () => {
+    const access: ApiCall = { fn: 'users', method: 'GET', path: '/users/rita/category-access', resource: '/users/{proxy+}' };
+    expect(buildProxyEvent(access, IN_WS, true).headers).toStrictEqual(WITHOUT);
+    expect(buildProxyEvent(JOBS_CALL, IN_WS, true).headers).toStrictEqual(WITH);
+  });
+
+  it('goes as before the move when it is not known (an unknown move, the default)', () => {
+    const call: ApiCall = { fn: 'agents', method: 'GET', path: '/agents', resource: '/agents' };
+    expect([buildProxyEvent(call, IN_WS).headers, deploymentScoped(call)]).toStrictEqual([WITHOUT, true]);
+  });
+
+  it('sends the transport its move: the invoked event carries the header once moved', async () => {
+    const send = vi.fn<(command: InvokeCommand) => Promise<InvocationResponse>>(() => Promise.resolve(proxy(200, { items: [] })));
+    const call: ApiCall = { fn: 'agents', method: 'GET', path: '/agents', resource: '/agents' };
+    await invokeDomainRoute({ send }, { agents: 'voc-agents-api' }, call, IN_WS, true);
+    await invokeDomainRoute({ send }, { agents: 'voc-agents-api' }, call, IN_WS);
+    expect(send.mock.calls.map(([command]) => {
+      const payload = command.input.Payload;
+      return payload instanceof Uint8Array ? (JSON.parse(decoder.decode(payload)) as { headers: unknown }).headers : null;
+    })).toStrictEqual([WITH, WITHOUT]);
+  });
+
+  it("reads the invoker's move on each call", async () => {
+    const send = vi.fn<(command: InvokeCommand) => Promise<InvocationResponse>>(() => Promise.resolve(proxy(200, { items: [] })));
+    const moved = vi.fn(() => Promise.resolve(true));
+    const invoke = createInternalApiInvoker({ send }, { agents: 'voc-agents-api' }, moved);
+    await invoke({ fn: 'agents', method: 'GET', path: '/agents', resource: '/agents' }, IN_WS);
+    // an agents call: headerless unless the move reached it
+    expect([moved.mock.calls.length, (sentEvent(send) as { headers: unknown }).headers]).toStrictEqual([1, WITH]);
   });
 });

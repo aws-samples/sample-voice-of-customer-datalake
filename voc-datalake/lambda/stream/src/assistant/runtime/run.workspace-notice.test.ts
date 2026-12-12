@@ -11,7 +11,9 @@ import { EventType } from '@ag-ui/core';
 import { PLAN_FIXTURES } from '../plan/plan-fixtures.js';
 import type { SessionStore } from '../session/store.js';
 import type { WorkspaceMembership } from '../session/workspace-member.js';
-import { SHARED_UNTIL_SWITCHED, type WorkspaceSharing } from '../session/workspace-sharing.js';
+import {
+  SHARED_MOVED_ASK_ADMINISTRATOR, SHARED_UNTIL_SWITCHED, SHARED_UNTIL_SWITCHED_MOVED, type WorkspaceSharing,
+} from '../session/workspace-sharing.js';
 import { buildCatalogue } from '../tools/catalogue.js';
 import { selectToolset } from '../tools/registry.js';
 import { fakeDeps } from '../tools/test-fixtures.js';
@@ -37,7 +39,8 @@ const importsOnly: RawPlan = { ...fullPlan, goal: 'Import the reviews', steps: f
 // `propose` scripts one propose_plan per model turn, in order, and returns the run's events.
 const FULL_THEN_IMPORTS: RawPlan[] = [fullPlan, importsOnly];
 
-async function propose(shares: boolean, plans: RawPlan[] = FULL_THEN_IMPORTS): Promise<BaseEvent[]> {
+async function propose(shares: boolean, plans: RawPlan[] = FULL_THEN_IMPORTS,
+  sentence: string = SHARED_UNTIL_SWITCHED): Promise<BaseEvent[]> {
   const h = harness(plans.map((plan, index) => ({
     toolUses: [{ id: plan === importsOnly ? 'tu_imports' : `tu_full_${index}`, name: 'propose_plan', input: plan }],
   })));
@@ -45,7 +48,10 @@ async function propose(shares: boolean, plans: RawPlan[] = FULL_THEN_IMPORTS): P
   h.deps.getToolset = (options) => selectToolset(catalogue, options);
   const event = lambdaEvent(runBody({ messages: [{ id: 'u1', role: 'user', content: 'Import the reviews and make a project' }] }), ADMIN);
   event.headers = { ...(event.headers as Record<string, string>), 'X-Workspace-Id': WS };
-  const sharing: WorkspaceSharing = { sharesDeployment: () => Promise.resolve(shares) };
+  const sharing: WorkspaceSharing = {
+    sharesDeployment: () => Promise.resolve(shares),
+    refusalIn: () => Promise.resolve(shares ? sentence : undefined),
+  };
   const deps: RuntimeDeps = { ...h.deps, sessions: { store, nowMs: () => 0, membership: member }, workspaceSharing: sharing };
   const { emitter, events } = recordingEmitter();
   const { persisted } = await runAssistant(parseLambdaEvent(event), emitter, deps);
@@ -83,5 +89,26 @@ describe('a plan refused for a workspace that shares the deployment\'s data', ()
     const outcome = finished(events).outcome as { interrupts?: { toolCallId: string; message: string }[] };
     expect(outcome.interrupts?.map((interrupt) => interrupt.toolCallId)).toStrictEqual(['tu_full_0']);
     expect(outcome.interrupts?.[0]?.message.includes(SHARED_UNTIL_SWITCHED)).toBe(false);
+  });
+});
+
+// The route split, slice D: after the move the server refuses by a moved sentence, which points to default or asks an
+// administrator; the stream's notice and the card that follows say that sentence, never the one before the move.
+describe('a plan refused after the move into default', () => {
+  /** The run's notice and its card, for a workspace the server refuses by `sentence`. */
+  async function saysOnce(sentence: string): Promise<void> {
+    const events = await propose(true, FULL_THEN_IMPORTS, sentence);
+    expect(texts(events).filter((text) => text.includes(sentence))).toStrictEqual([sentence]);
+    expect(texts(events).some((text) => text.includes(SHARED_UNTIL_SWITCHED))).toBe(false);
+    const outcome = finished(events).outcome as { interrupts?: { toolCallId: string; message: string }[] };
+    expect(outcome.interrupts?.[0]?.message.startsWith(`${sentence} `)).toBe(true);
+  }
+
+  it('has the stream say the sentence pointing to default, once, and the card carry it', async () => {
+    await expect(saysOnce(SHARED_UNTIL_SWITCHED_MOVED)).resolves.toBeUndefined();
+  });
+
+  it('has the stream say the sentence asking an administrator, once, and the card carry it', async () => {
+    await expect(saysOnce(SHARED_MOVED_ASK_ADMINISTRATOR)).resolves.toBeUndefined();
   });
 });

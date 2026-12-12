@@ -30,6 +30,7 @@ import { getDefaultCatalogue } from '../assistant/tools/catalogue.js';
 import { createWorkspaceMembership } from '../assistant/session/workspace-member.js';
 import { functionNamesFromEnv, invokeDomainRoute } from '../assistant/tools/internal-api.js';
 import { PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
+import { createDeploymentFreeze } from '../assistant/runtime/deployment-freeze.js';
 import { createWorkspaceSharing } from '../assistant/session/workspace-sharing.js';
 import { lookupStoreApp } from '../tools/store-app-lookup.js';
 import type { PlanStepAnswer } from './event.js';
@@ -48,9 +49,16 @@ const functionNames = functionNamesFromEnv();
 const AGGREGATES_TABLE = process.env.AGGREGATES_TABLE ?? '';
 const WORKSPACES_TABLE = process.env.WORKSPACES_TABLE ?? '';
 const logIdsSchema = z.object({ plan_id: z.string().max(32), step: z.object({ id: z.string().max(8) }) });
+// The move into default (the route split, slice D): the freeze row and, with none, the cut-over's mark, read as the
+// chat stream reads them (one answer kept 30 s, the move sticky once seen; lib/stacks/plan-step-lambda.ts holds the
+// reads). Once moved, a plan's agents steps send the plan's own workspace (its approval's, default's) as the header,
+// and the shared rule and its sentence read the move.
+const deploymentFreeze = createDeploymentFreeze(docClient, WORKSPACES_TABLE);
+const moved = async (): Promise<boolean> => (await deploymentFreeze.moveState())?.moved === true;
 
-const deps: PlanStepDeps = {
-  invoke: (call, claims) => invokeDomainRoute(lambdaClient, functionNames, call, claims),
+/** The step's dependencies, exported for the wiring tests (handler.move.test.ts). */
+export const deps: PlanStepDeps = {
+  invoke: async (call, claims) => invokeDomainRoute(lambdaClient, functionNames, call, claims, await moved()),
   get catalogue() {
     return getDefaultCatalogue();
   },
@@ -61,7 +69,9 @@ const deps: PlanStepDeps = {
   // The approver's membership of the step's workspace (a think step's direct reads: assistant/tools/read-scope.ts).
   ...(WORKSPACES_TABLE ? { membership: createWorkspaceMembership(docClient, WORKSPACES_TABLE) } : {}),
   // Whether it still shares the deployment's data (an automation create's refusal: plan-step/deployment-shared.ts).
-  ...(WORKSPACES_TABLE ? { sharing: createWorkspaceSharing(docClient, WORKSPACES_TABLE) } : {}),
+  ...(WORKSPACES_TABLE
+    ? { sharing: createWorkspaceSharing(docClient, WORKSPACES_TABLE, undefined, () => deploymentFreeze.moveState()) }
+    : {}),
 };
 
 export async function handler(event: unknown, context?: unknown): Promise<PlanStepAnswer> {

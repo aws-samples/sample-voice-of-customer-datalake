@@ -43,7 +43,7 @@ import {
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
-import { grantWorkspaceSharingReads } from '../utils/workspace-resolution-grants';
+import { grantFreezeRefusalReads, grantWorkspaceSharingReads } from '../utils/workspace-resolution-grants';
 
 const STREAM_ROOT = path.join(__dirname, '../../lambda/stream');
 
@@ -89,6 +89,11 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
   // And the workspace's slug, held to pk, sk and slug: whether it still shares the deployment's data, read before a
   // plan's automation create (plan-step/deployment-shared.ts).
   const workspaceEnv = grantWorkspaceSharingReads(workspacesTable, role);
+  // The move into default (the route split, slice D): the freeze row, the cut-over's mark and, under the freeze, the
+  // default slug's guard, each its own keys-only or three-attribute GetItem, the chat stream's reads
+  // (lambda/stream/src/assistant/runtime/deployment-freeze.ts): once moved, a plan's agents steps send the plan's own
+  // workspace, and the shared rule and its sentence read the move.
+  grantFreezeRefusalReads(role, workspacesTable);
   kmsKey.grantDecrypt(role);
   grantClaudeModels(role, 'stream');
   const delegates = Object.fromEntries(

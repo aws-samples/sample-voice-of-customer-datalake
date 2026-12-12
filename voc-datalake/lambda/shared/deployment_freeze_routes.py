@@ -495,10 +495,10 @@ MOVED_EVEN_WITH_A_HEADER: Final[dict[str, dict[str, Placement]]] = {
 #: moved with the header honoured: refused naming no workspace (409 ``workspace_required``), going on with one.
 MOVED_HONOURING_THE_HEADER: Final[dict[str, dict[str, Placement]]] = {
     'agents_handler.py': _place(
-        "a new plan reads the header (_approval_workspace); its rows are kept, but its agents steps run the "
-        "deployment's agents, which moved: the plan-step Lambda calls the agents API without the header "
-        "(internal-api.ts deploymentScoped), so a plan made with a header is created but its first agents step "
-        'answers the 409 until slice D', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
+        "a new plan reads the header (_approval_workspace); its rows are kept, and its agents steps run "
+        "default's agents: once moved the plan-step Lambda sends the plan's own workspace as the header "
+        "(internal-api.ts deploymentScoped, the route split's slice D), so a plan made with a header runs its "
+        'agents steps in default', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
 }
 
 _SHARED_KEYS: Final = frozenset(route for routes in SHARED_AFTER_THE_MOVE.values() for route in routes)

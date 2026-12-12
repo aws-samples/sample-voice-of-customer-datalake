@@ -85,6 +85,12 @@ export interface AssistantRunContext {
    * (plan/workspace-plan-rules.ts).
    */
   workspaceSharesDeployment?: boolean;
+  /**
+   * The sentence a shared write in that workspace is refused by, as the server gives it (session/workspace-sharing.ts
+   * `refusalSentence`: after the move into default it points to default or asks an administrator); present with
+   * {@link workspaceSharesDeployment} true, the sentence before the move when the workspace's own cannot be told.
+   */
+  workspaceSharedSentence?: string;
   /** The caller's way of working with AI (runtime/ai-writing.ts); absent = AI-driven (plan steps, tests). */
   aiWriting?: AiWritingPolicy;
   /**

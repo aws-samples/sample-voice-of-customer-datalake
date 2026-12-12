@@ -90,6 +90,8 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     expect(actions(dynamo, 'dynamodb:')).toStrictEqual(expect.arrayContaining(['dynamodb:GetItem', 'dynamodb:Query']));
   });
 
+  /** The rows the move's reads name (lib/utils/workspace-resolution-grants.ts: the freeze row, the mark, the guard). */
+  const MOVE_PARTITIONS = ['MIGRATION#freeze', 'MIGRATION#mark', 'SLUG#default'];
   /** The plan-step role's statements on the workspaces table, split by whether they read the slug. */
   const workspaceStatements = (slug: boolean) => Object.entries(template.findResources('AWS::IAM::Policy'))
     .filter(([id]) => id.startsWith('AgentRuntimePlanStepRole'))
@@ -97,6 +99,8 @@ describe('voc-plan-step (VocProcessingStack)', () => {
       Statement: z.array(z.object({ Action: z.unknown(), Resource: z.unknown(), Condition: z.unknown().optional() })),
     }) }) }).parse(resource).Properties.PolicyDocument.Statement)
     .filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'))
+    // The move's reads (slice D: the freeze row, the mark, the guard) are pinned on their own, below.
+    .filter((statement) => !MOVE_PARTITIONS.some((partition) => JSON.stringify(statement.Condition ?? {}).includes(partition)))
     // A statement with no Condition (a whole-table grant) reads as no slug read, so the role-and-status case fails at
     // its own assertion on it, not here.
     .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('"slug"') === slug);
@@ -128,6 +132,26 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     expect(raw).toStrictEqual([heldTo(['pk', 'sk', 'slug'])]);
     expect(JSON.stringify(raw[0]?.Resource)).not.toContain('/index/');
   });
+
+  it("reads the move into default (slice D): the freeze row, the mark and the guard, each one GetItem of its own row",
+    () => {
+      // lambda/stream/src/assistant/runtime/deployment-freeze.ts, the chat stream's reads: once moved a plan's agents
+      // steps send the plan's own workspace, and the shared rule reads the move. Never a write, never another row.
+      const policies = Object.entries(template.findResources('AWS::IAM::Policy'))
+        .filter(([id]) => id.startsWith('AgentRuntimePlanStepRole'))
+        .flatMap(([, resource]) => z.object({ Properties: z.object({ PolicyDocument: z.object({
+          Statement: z.array(z.object({ Action: z.unknown(), Resource: z.unknown(), Condition: z.unknown().optional() })),
+        }) }) }).parse(resource).Properties.PolicyDocument.Statement);
+      const moveReads = MOVE_PARTITIONS.map((partition) => policies.filter((statement) =>
+        JSON.stringify(statement.Condition ?? {}).includes(partition)));
+      expect(moveReads.map((found) => found.map((statement) => [statement.Action,
+        (statement.Condition as { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': unknown } })
+          ['ForAllValues:StringEquals']['dynamodb:Attributes']]))).toStrictEqual([
+        [['dynamodb:GetItem', ['pk', 'sk']]],
+        [['dynamodb:GetItem', ['pk', 'sk', 'migrated_to']]],
+        [['dynamodb:GetItem', ['pk', 'sk', 'workspace_id']]],
+      ]);
+    });
 
   it('invokes Bedrock on the allowlisted models only', () => {
     // Through the stack's shared Claude policies (lib/utils/claude-model-grant.ts), the streaming variant.
