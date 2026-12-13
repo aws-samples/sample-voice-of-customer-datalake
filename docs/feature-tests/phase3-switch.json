@@ -234425,13 +234425,15 @@
         },
         {
           "runner": "pytest",
-          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestThePersonsState::test_a_meta_without_ids_cites_nothing",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestThePersonsState::test_a_meta_without_ids_cites_nothing_and_reads_no_tombstone",
           "written_by": "voc-mp-e/3g3c",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "3fec01d285a28d81cc5d46394cd1f58fbd21a3e8ea2ac6e124fa1c58b42223e7",
+          "digest": "17463ecee4300d375f9b73ee4a0267b0a86f564d4835af692daa4fcf32b77175",
           "verdict": null,
-          "rejections": []
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestThePersonsState::test_a_meta_without_ids_cites_nothing"
         },
         {
           "runner": "pytest",
@@ -234569,13 +234571,15 @@
         },
         {
           "runner": "pytest",
-          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_by_email_keeps_the_runs_ids_until_the_deployments_job_completes",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_by_email_removes_its_erased_id_and_the_persons_memory",
           "written_by": "voc-mp-e/3g3c",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "33c75e7059f617c04dc8eba40199230a3cddd0131c57f6eb8e4ca796bf8d740a",
+          "digest": "ba89d4175e6df6ed675e1f430b2d80121292038115d6cb55b15744d226a6d2fe",
           "verdict": null,
-          "rejections": []
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_by_email_keeps_the_runs_ids_until_the_deployments_job_completes"
         },
         {
           "runner": "pytest",
@@ -234584,6 +234588,122 @@
           "accepted_by": null,
           "accepted_at": null,
           "digest": "e95dd47e0e01b40660efed7cfbd48916472c8614e839c0a101b9b2570ed15fd7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_writer_with_no_audit_row_keeps_its_ids",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "17463ecee4300d375f9b73ee4a0267b0a86f564d4835af692daa4fcf32b77175",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_the_persons_state_refuses_an_audit_past_its_caps",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "17463ecee4300d375f9b73ee4a0267b0a86f564d4835af692daa4fcf32b77175",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_the_lineage_pass_refuses_an_audit_past_its_cap",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "17463ecee4300d375f9b73ee4a0267b0a86f564d4835af692daa4fcf32b77175",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_carried_persons_state_is_checked_again_on_resume",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "17463ecee4300d375f9b73ee4a0267b0a86f564d4835af692daa4fcf32b77175",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_run_reached_by_a_citation_alone_is_never_cleared",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "17463ecee4300d375f9b73ee4a0267b0a86f564d4835af692daa4fcf32b77175",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_cited_only_cursor_naming_people_is_refused",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "982724d6ba8e43eb4d3c9d07841f6de791e70fcc59eb14ff8829382cf55f9592",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_cited_only_cursor_of_the_deployments_job_is_checked[with-people]"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-engineering-actors.test.ts",
+          "name": "the engineering runs' actors (7.499.00) > reads the runs list and a run's rows for their keys, its status and who acted, nothing else",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2f59e8fddd71f8fc40f4c932f2b400b4bb2ed5c81baeb43db4f144d9d5333d12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_cited_only_cursor_with_no_place_in_the_walk_is_refused",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "982724d6ba8e43eb4d3c9d07841f6de791e70fcc59eb14ff8829382cf55f9592",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheLandingFix::test_an_audit_row_without_the_flag_has_no_walk_to_wait_for[before-7.526]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e28c7cdfdeba44e10b0838f1919a6eb377d7b6a7ef24a3c99933503946137a13",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheLandingFix::test_an_audit_row_from_before_the_flag_settles_by_its_own[before-7.526-not]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheLandingFix::test_a_workspace_jobs_row_has_no_engineering_walk",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f0b9c27812cafa695c1ebb684ed8f993b3a061ae0f73970c7eda1ec1d70136d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheLandingFix::test_a_source_limited_erasure_keeps_its_ids_through_another_persons",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e28c7cdfdeba44e10b0838f1919a6eb377d7b6a7ef24a3c99933503946137a13",
           "verdict": null,
           "rejections": []
         }

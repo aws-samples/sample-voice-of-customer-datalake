@@ -210,13 +210,15 @@ longer, gated as the engineering rows' steps are. Nothing changes without `-c en
   the lineage pass, of any job, leaves an erased id while the erasure by email that wrote its tombstone is not
   settled: it has no audit row yet (under way, or killed before it wrote one), or it did not complete the
   engineering runs itself and no deployment job of its address (the same `value_hash`) completed them having started
-  once it had ended. Only a deployment-scope erasure by email without a source walks the runs; any other by email (a
-  workspace's own, default's after step 7, one limited to a source) completes nothing and holds its ids the same
-  way. So the address's next deployment job still finds by its ids a run left under way, one a job that failed
-  before its walk never reached, or one only such an erasure deleted the review of, whatever other jobs ran between;
-  once settled, the next lineage pass takes them. A retention window's tombstone, an erasure's by another field and
-  one from before 7.84.00 (no `run_id`) go as before. The cost, named: the person's ids stay on the runs already
-  reached until then.
+  once it had ended. Only a deployment-scope erasure by email walks the runs; one limited to a source completes
+  nothing and holds its ids the same way. So the address's next deployment job still finds by its ids a run left
+  under way, one a job that failed before its walk never reached, or one only such an erasure deleted the review of,
+  whatever other jobs ran between; once settled, the next lineage pass takes them. An audit row without
+  `engineering_runs_complete` (before 7.526.00) has no walk to wait for: its ids go, as before. A workspace's own
+  erasure by email (default's after the move
+  included) walks no engineering run: its ids go as before, and it settles no other job's. A retention window's
+  tombstone, an erasure's by another field and one from before 7.84.00 (no `run_id`) go as before. The cost, named:
+  the person's ids stay on the runs already reached until then.
 - **An address no account holds still reaches them** (`board_ballots.py`): the prioritization ballots' phase used to
   end at once for an address no account holds; the deployment's job now walks the engineering runs alone for it
   (`cited_only`: no person to match, never a board, no row prefix read and nothing cleared; a workspace's job never
@@ -250,6 +252,9 @@ runs').
 ### Not in it (named in D5)
 
 - An earlier erasure of the address typed in another case (its `value_hash` differs).
+- After the move, default's own erasure by email: it removes its erased ids from the engineering runs, as before, but
+  reaches none of their objects (the actors walk is the deployment's scope's only, 7.582.00's gap): owed before
+  `run --apply` is lifted (docs/multi-workspace.md (e4)).
 - A run whose cited ids an erasure before 7.589.00 already removed (or one in flight across the deploy): no
   later job finds it by them; its objects stay until a hard delete or an operator's cleanup.
 - The ids of an invocation killed before it wrote its audit row (its retry is another run): they stay on the runs and
@@ -284,10 +289,16 @@ runs').
   voc-retention names default's id; `test_migrate_default_engineering_tie.py`: the hold gone, the gate named.
 - `test_engineering_actor_erasure.py`, `retention-engineering-actors.test.ts`: the read attributes name `feedback`.
 - `lib/test-support/baseline.json` regenerated for the version.
-- `test_engineering_erasure_scopes.py`: default's own erasure by email keeps the run's id until the deployment's
-  job completes (it removed it at once before).
 - Each change is red when cut (19 cuts: 18 in the Python, one in the CDK); the Python suites the walk reaches
   (jobs/retention, shared, api, engineering: 45,531) and the CDK suites (3,454) green.
+- `test_engineering_citations.py` (`TestTheRulesPartBAdds`), one test for each rule above that had none: a writer
+  with no audit row keeps its ids; the person's state at its audit and runs caps read and one past them refused, and
+  the lineage pass's audit read the same; a carried person's state checked again on resume; a run reached by a
+  citation alone never cleared; a cited-only cursor naming people, or with no place in the walk, refused. The test of
+  a META without ids also checks that no tombstone is read.
+- `test_engineering_citations.py` (`TestTheLandingFix`): an audit row without the walk's flag (before 7.526.00 or
+  7.170.00) has no walk to wait for; a source-limited erasure's row keeps its ids through another person's erasure; a
+  workspace's own job's row has no engineering walk whatever its flag says (one run as the deployment's has).
 
 ## [7.588.00] - 2026-12-13
 

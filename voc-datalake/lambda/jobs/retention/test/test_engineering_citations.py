@@ -23,6 +23,7 @@ from jobs.retention import (
 from jobs.retention.runs import AUDIT_PK
 from jobs.retention.test import test_engineering_erasure as erasure
 from jobs.retention.test.conftest import erasure_job, put_feedback
+from jobs.retention.test.people_records_support import walked
 from jobs.retention.test.test_engineering_actor_erasure import _child_of, _restarted, _started
 from jobs.retention.test.test_engineering_erasure import (
     ADDRESS,
@@ -362,12 +363,15 @@ class TestThePersonsState:
         with pytest.raises(ValueError, match='citations state'):
             engineering_citations.checked_state(carried)
 
-    def test_a_meta_without_ids_cites_nothing(self, aws):
+    def test_a_meta_without_ids_cites_nothing_and_reads_no_tombstone(self, aws):
+        """No ids, or a person who erased from no source: no citation, and no tombstone read for it."""
         state = {'runs': ['r_now'], 'sources': ['web']}
-        aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'fb_x', 'run_id': 'r_now'})
 
-        assert engineering_citations.cites(aws['aggregates'], state, []) is False
-        assert engineering_citations.cites(aws['aggregates'], {**state, 'sources': []}, ['fb_x']) is False
+        with patch.object(engineering_citations, 'batch_get_all', return_value=[]) as read:
+            assert engineering_citations.cites(aws['aggregates'], state, []) is False
+            assert engineering_citations.cites(aws['aggregates'], {**state, 'sources': []}, ['fb_x']) is False
+
+        read.assert_not_called()
 
     @pytest.mark.parametrize(('written_by', 'reached'), [('r_now', True), ('r_else', False)])
     def test_the_engineering_scope_workspaces_tombstone_counts_by_its_run(self, aws, written_by: str, reached: bool):
@@ -381,14 +385,164 @@ class TestThePersonsState:
         assert found is reached
 
 
+def _refused_cited_only(here: dict[str, Any], people: list[str], only: str | None) -> None:
+    """``_cited_only_step`` refuses the cursor before any step of the walk. The eraser is a stand-in with the fields
+    the step reads (its ``__init__`` builds the directory and saved rows these checks never reach), and the walk's
+    next step is stubbed, so a cursor let through returns a next part and the test fails at ``pytest.raises``."""
+    walk = cast(board_ballots.BoardBallotEraser, SimpleNamespace(
+        _run={}, _people=frozenset(), _usernames=frozenset(), _tables={}, _started=lambda: None,
+        _clock=lambda: None, _objects=None, _recorded=False))
+    with patch.object(board_ballots.person_walks, 'scope_step', return_value={'next': 1}), \
+            pytest.raises(ValueError, match='board ballot person is not one'):
+        board_ballots.BoardBallotEraser._cited_only_step(walk, here, people, only)
+
+
 def test_a_workspace_jobs_cursor_never_walks_the_engineering_runs():
     """A ``cited_only`` cursor is the deployment's job's alone: a workspace's (named) is refused."""
-    walk = cast(board_ballots.BoardBallotEraser, SimpleNamespace(_run={}, _people=frozenset(), _usernames=frozenset()))
-
-    with pytest.raises(ValueError, match='board ballot person is not one'):
-        board_ballots.BoardBallotEraser._cited_only_step(walk, {'at': {}}, [], 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+    _refused_cited_only({'at': {}}, [], 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 
 
 def test_the_email_field_is_the_boards_one():
     """engineering_lineage.py's erasure by email is the field boards.py erases by (its own constant: no import)."""
     assert engineering_lineage._EMAIL_FIELD == boards.ERASE_FIELD
+
+
+def _read_at_the_cap(read: Any) -> Any:
+    """``read()``, a read at its cap that must not be refused: a refusal fails the test here, at its own line."""
+    try:
+        return read()
+    except RuntimeError as refused:
+        pytest.fail(f'refused at the cap: {refused}')
+
+
+class TestTheLandingFix:
+    """Part B's landing review (voc-lead's 15:56): a workspace's own erasure by email has no engineering walk, and an
+    audit row without the walk's flag (before 7.526.00) has none to wait for."""
+
+    @pytest.mark.parametrize('flags', [{'board_ballots_complete': False}, {}], ids=['before-7.526', 'before-7.170'])
+    def test_an_audit_row_without_the_flag_has_no_walk_to_wait_for(self, aws, engineering, worker_context,
+                                                                    flags: dict[str, bool]):
+        """A row with no ``engineering_runs_complete`` (before 7.526.00, whatever its ballots said): its ids go with
+        another person's erasure, as before 7.589.00."""
+        put_feedback(aws, 'fb_other', metadata={'email': OTHER_ADDRESS})
+        aws['aggregates'].put_item(Item={'pk': AUDIT_PK, 'sk': '2026-11-10T09:00:00+00:00#r_old00000000',
+                                         'run_id': 'r_old00000000', 'mode': 'erase', 'status': 'completed',
+                                         'field': 'email', 'value_hash': 'h_old', 'erased_sources': ['web'],
+                                         'started_at': '2026-11-10T08:59:00+00:00',
+                                         'finished_at': '2026-11-10T09:00:00+00:00', **flags})
+        aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'fb_old', 'source': 'web',
+                                         'mode': 'erase', 'run_id': 'r_old00000000'})
+        _run_row(engineering, RUN_CITES, STARTED, ['fb_old'])
+
+        assert _erase(aws, worker_context, OTHER_ADDRESS, job_id=OTHER_JOB)['status'] == 'completed'
+
+        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == []
+
+    def test_a_source_limited_erasure_keeps_its_ids_through_another_persons(self, aws, engineering, worker_context):
+        """Read back from its audit row (its ``source``): a deployment erasure by email of one source walks no
+        engineering run, so another person's erasure after it leaves its ids."""
+        _reviews(aws)
+        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
+        one_source = erasure_job(aws, SECOND_JOB, 'email', ADDRESS, legal_basis='GDPR art. 17', source='web',
+                                 started_by_sub='sub-admin')
+        assert handler.handle_event(one_source, worker_context)['status'] == 'completed'
+
+        assert _erase(aws, worker_context, OTHER_ADDRESS, job_id=OTHER_JOB)['status'] == 'completed'
+
+        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == ['fb_theirs']
+
+    def test_a_workspace_jobs_row_has_no_engineering_walk(self):
+        """Its ids go as before 7.589.00 and it settles no other job (None), whatever its row's flag says."""
+        row = {'field': 'email', 'workspace_id': WORKSPACE, 'engineering_runs_complete': True}
+
+        assert engineering_lineage._walk_complete(row) is None
+        assert engineering_lineage._walk_complete({**row, 'engineering_runs_complete': False}) is None
+        assert engineering_lineage._walk_complete({**row, 'as_deployment_of': WORKSPACE}) is True
+
+
+class TestTheRulesPartBAdds:
+    """voc-eval's pre-judge of 7.589.00 (13:33): the rules no registered test pinned, one test each."""
+
+    def test_a_writer_with_no_audit_row_keeps_its_ids(self, aws, engineering, worker_context):
+        """A tombstone whose run wrote no audit row (under way, or killed before it wrote one) is not settled: another
+        person's erasure leaves its id on the run that cites it (engineering_lineage.py ``_unsettled``)."""
+        put_feedback(aws, 'fb_other', metadata={'email': OTHER_ADDRESS})
+        aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'fb_ghost', 'source': 'web',
+                                         'mode': 'erase', 'run_id': 'r_no_row0000'})
+        _run_row(engineering, RUN_CITES, STARTED, ['fb_ghost'])
+
+        assert _erase(aws, worker_context, OTHER_ADDRESS, job_id=OTHER_JOB)['status'] == 'completed'
+
+        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == ['fb_ghost']
+
+    def test_the_persons_state_refuses_an_audit_past_its_caps(self, aws):
+        """At ``MAX_AUDIT_ROWS`` audit rows, or ``MAX_RUNS`` runs of the address, the state is read; one past either,
+        it is not: the job fails, named, never a partial person."""
+        for n in range(2):
+            aws['aggregates'].put_item(Item={'pk': AUDIT_PK, 'sk': f'2026-11-2{n}#x', 'run_id': f'r_{n}',
+                                             'value_hash': 'h', 'erased_sources': ['web']})
+        run = {'run_id': 'r_now', 'value_hash': 'h', 'erased_sources': ['web']}   # (with the two: three runs)
+
+        with patch.object(engineering_lineage, 'MAX_AUDIT_ROWS', 2):
+            assert len(_read_at_the_cap(lambda: engineering_citations.person_state(aws['aggregates'], run))['runs']) == 3
+        with patch.object(engineering_lineage, 'MAX_AUDIT_ROWS', 1), \
+                pytest.raises(RuntimeError, match='reads the citations of'):
+            engineering_citations.person_state(aws['aggregates'], run)
+        with patch.object(engineering_citations, 'MAX_RUNS', 3):
+            assert len(_read_at_the_cap(lambda: engineering_citations.person_state(aws['aggregates'], run))['runs']) == 3
+        with patch.object(engineering_citations, 'MAX_RUNS', 2), pytest.raises(RuntimeError, match='more erasures'):
+            engineering_citations.person_state(aws['aggregates'], run)
+
+    def test_the_lineage_pass_refuses_an_audit_past_its_cap(self, aws):
+        """Its read of the audit rows for the writers' walks: at ``MAX_AUDIT_ROWS`` read, one past it the job fails,
+        named."""
+        for n in range(2):
+            aws['aggregates'].put_item(Item={'pk': AUDIT_PK, 'sk': f'2026-11-2{n}#x', 'run_id': f'r_{n}'})
+        lineage = engineering_lineage.EngineeringLineage(
+            {'run_id': 'r_now', 'mode': 'erase'},
+            {engineering_lineage.STORE_ENGINEERING: None, engineering_lineage.STORE_AGENTS: None,
+             'aggregates': aws['aggregates']})
+
+        with patch.object(engineering_lineage, 'MAX_AUDIT_ROWS', 2):
+            assert _read_at_the_cap(lambda: lineage._unsettled({'r_0'})) == set()   # (r_0's row: no such walk)
+        lineage = engineering_lineage.EngineeringLineage(
+            {'run_id': 'r_now', 'mode': 'erase'},
+            {engineering_lineage.STORE_ENGINEERING: None, engineering_lineage.STORE_AGENTS: None,
+             'aggregates': aws['aggregates']})
+        with patch.object(engineering_lineage, 'MAX_AUDIT_ROWS', 1), \
+                pytest.raises(RuntimeError, match='reads the walks of'):
+            lineage._unsettled({'r_0'})
+
+    def test_a_carried_persons_state_is_checked_again_on_resume(self, aws, engineering):
+        """A hand-over's ``cites`` of the wrong shape fails the step (ValueError), never read as the person's."""
+        part = {**engineering_actors._scope_start(0), 'month': '2026-11', 'listed': True, 'runs': [],
+                engineering_actors.CITES: {'runs': 'r_now', 'sources': []}}
+        tables = {'engineering': engineering['engineering'], 'aggregates': aws['aggregates']}
+
+        with pytest.raises(ValueError, match='citations state'):
+            engineering_actors.actors_step({}, tables, None, part, set(), lambda: None,
+                                           objects=erasure.walk_objects())
+
+    def test_a_run_reached_by_a_citation_alone_is_never_cleared(self, aws, engineering):
+        """No person to match: once its objects go, the walk takes the next run, never the clear pass (nothing of it
+        names anyone it could clear)."""
+        aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'fb_x', 'source': 'web', 'mode': 'erase',
+                                         'run_id': 'r_now'})
+        _run_row(engineering, RUN_CITES, STARTED, ['fb_x'])
+        objects = _run_objects(RUN_CITES)
+        _put(aws, objects, versions=1)
+        run = {'run_id': 'r_now', 'value_hash': 'h', 'erased_sources': ['web']}
+        tables = {'engineering': engineering['engineering'], 'aggregates': aws['aggregates']}
+        parts = walked(engineering_actors.actors_start(tables, None),
+                       lambda part: engineering_actors.actors_step(run, tables, None, part, set(), lambda: None,
+                                                                   objects=erasure.walk_objects()), cap=200)
+
+        assert _left(aws) == {objects['manifest']: 1}
+        assert engineering_actors.CLEAR not in [part.get('mode') for part in parts]
+
+    def test_a_cited_only_cursor_naming_people_is_refused(self):
+        """For an address no account holds there is no person: a cursor naming one is refused."""
+        _refused_cited_only({'at': {}}, ['sub-ada'], None)
+
+    def test_a_cited_only_cursor_with_no_place_in_the_walk_is_refused(self):
+        _refused_cited_only({'at': None}, [], None)

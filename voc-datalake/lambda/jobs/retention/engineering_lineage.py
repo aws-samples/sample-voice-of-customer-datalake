@@ -35,8 +35,10 @@ that erasure is not settled (``_unsettled``): its run has no audit row yet and i
 invocation killed before it wrote one); or it did not complete the engineering runs itself and no deployment job of
 its address (the same ``value_hash``) completed them having started once it had ended (one that started before may
 have walked before its deletes). Only a deployment-scope erasure by email without a source walks them
-(``_walk_complete``); any other by email (a workspace's own, default's after step 7, one limited to a source)
-completes nothing and holds its ids the same way. This run, not yet ended, is settled by its own walk alone. Such an
+(``_walk_complete``); one limited to a source completes nothing and holds its ids the same way; a workspace's own
+(default's after the move included) has no such walk: its ids go as before 7.589.00 and it settles no other job's;
+a row without ``engineering_runs_complete`` (before 7.526.00) has no walk to wait for.
+This run, not yet ended, is settled by its own walk alone. Such an
 id stays, so the address's next deployment job still finds the runs that cite it (engineering_actors.py: one still
 under way, one a failed job never reached, one an erasure that walks none left), whatever other jobs' lineage passes
 ran between. A retention window's tombstone, an erasure's by another field and one from before 7.84.00 (no
@@ -44,7 +46,8 @@ ran between. A retention window's tombstone, an erasure's by another field and o
 good after an invocation killed before its audit row (its retry another run), failing safe (a follow-up). Read for
 it: each id's tombstones' ``mode`` and ``run_id`` (the lookup's own ``BatchGetItem``) and, once an invocation meets
 an erasure's tombstone it cannot settle by itself, one Query of the audit partition (``run_id``, ``value_hash``,
-``field``, ``workspace_id``, ``as_deployment_of``, its times, ``engineering_runs_complete``; at most
+``field``, ``source``, ``workspace_id``, ``as_deployment_of``, its times, ``engineering_runs_complete``; at
+most
 ``MAX_AUDIT_ROWS``).
 
 An erased id is REMOVED, as from a project's artifacts (lineage.py): a run's ``feedback.ids`` keeps the others (its
@@ -186,17 +189,21 @@ _EMAIL_FIELD: Final = 'email'
 
 def _walk_complete(row: Mapping[str, Any]) -> bool | None:
     """(7.589.00) Whether a job, as its audit row (or this run) says, completed the engineering runs' walk for the
-    person: None for a job that is no erasure by email (a retention window, an erasure by another field: its ids go as
-    before). Only a deployment-scope erasure by email without a source walks them (runs.py ``board_ballots_due``,
-    engineering_actors.py ``actors_start``: no workspace named, or a default's job run as the deployment's), and only
-    its ``engineering_runs_complete`` true says complete; any other erasure by email (a workspace's own, default's
-    after step 7, one limited to a source) walks none, so it is not complete: its ids stay until a deployment job of
-    the address completes after it."""
-    if row.get('field') != _EMAIL_FIELD:
+    person; None for a job with no such walk, whose ids go as before 7.589.00 and which settles no other job's: one
+    that is no erasure by email (a retention window, an erasure by another field), or a workspace's own erasure by
+    email (no ``as_deployment_of``), which walks no engineering run (engineering_actors.py ``actors_start``: the
+    deployment's scope only), default's after the move included (its runs' objects not reached: owed before
+    ``run --apply`` is lifted, docs/multi-workspace.md (e4)). Only a deployment-scope erasure by email walks them:
+    False for one limited to a source (it walks none: its ids stay until a deployment job of the address completes
+    after it); else its ``engineering_runs_complete``. A row without that flag has no walk to wait for (None): one
+    from before 7.526.00 (the actors walk, from 7.499.00, shared ``board_ballots_complete`` until then, and nothing
+    before), or a job whose ballots phase did not run (no user pool: retention-worker.ts always sets it)."""
+    if row.get('field') != _EMAIL_FIELD or (row.get(WORKSPACE_FIELD) and not row.get(AS_DEPLOYMENT_OF)):
         return None
-    if row.get(WORKSPACE_FIELD) and not row.get(AS_DEPLOYMENT_OF):
+    if row.get('source'):
         return False
-    return row.get(ENGINEERING_RUNS_COMPLETE) is True
+    value = row.get(ENGINEERING_RUNS_COMPLETE)
+    return value if isinstance(value, bool) else None
 
 
 def engineering_job(run: Mapping[str, Any]) -> bool:
@@ -499,17 +506,18 @@ class EngineeringLineage:
         mine = str(self._run.get('run_id'))
         own = {'value_hash': self._run.get('value_hash'), WORKSPACE_FIELD: self._run.get(WORKSPACE_FIELD),
                AS_DEPLOYMENT_OF: self._run.get(AS_DEPLOYMENT_OF), 'field': self._run.get('field'),
-               'started_at': self._run.get('started_at'),
+               'source': self._run.get('source'), 'started_at': self._run.get('started_at'),
                ENGINEERING_RUNS_COMPLETE: board_ballots_fields(self._run).get(ENGINEERING_RUNS_COMPLETE)}
         if not writers or (writers == {mine} and _walk_complete(own) is not False):   # (complete, or no such walk)
             return set()
         if self._audited is None:
             rows = query_all(self._aggregates, {
                 'KeyConditionExpression': '#pk = :pk',
-                'ProjectionExpression': '#run, #hash, #complete, #ws, #as, #field, #started, #finished',
+                'ProjectionExpression': '#run, #hash, #complete, #ws, #as, #field, #source, #started, #finished',
                 'ConsistentRead': True, 'ExpressionAttributeValues': {':pk': AUDIT_PK},
                 'ExpressionAttributeNames': {'#pk': 'pk', '#run': 'run_id', '#hash': 'value_hash',
-                                             '#complete': ENGINEERING_RUNS_COMPLETE, '#ws': WORKSPACE_FIELD,
+                                             '#complete': ENGINEERING_RUNS_COMPLETE, '#source': 'source',
+                                             '#ws': WORKSPACE_FIELD,
                                              '#as': AS_DEPLOYMENT_OF, '#field': 'field', '#started': 'started_at',
                                              '#finished': 'finished_at'}}, max_items=MAX_AUDIT_ROWS + 1)
             if len(rows) > MAX_AUDIT_ROWS:

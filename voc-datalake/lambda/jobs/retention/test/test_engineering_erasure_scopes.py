@@ -284,20 +284,16 @@ class TestDefaultsOwnErasure:
         assert result['status'] == 'completed'
         assert _rows(engineering, memory_erasure.person_partition(SCOPE_ID, dana)) == []
 
-    def test_defaults_erasure_by_email_keeps_the_runs_ids_until_the_deployments_job_completes(self, aws, engineering,
-                                                                                              worker_context):
-        """Default's own job deletes the review and the person's memory but walks no engineering run (7.589.00): the
-        run's id stays, so the deployment's erasure of the address, which walks them, still finds the run by it; once
-        that job completes, its lineage pass takes the id (the fifth GO review's finding)."""
+    def test_defaults_erasure_by_email_removes_its_erased_id_and_the_persons_memory(self, aws, engineering,
+                                                                                     worker_context):
+        """Default's own job walks no engineering run (the deployment's scope only), so its erased id goes from the run
+        as before 7.589.00 (part B's landing fix): the run's objects are not reached, owed before ``run --apply`` is
+        lifted (docs/multi-workspace.md (e4))."""
         meta = _copied_run(engineering, ['fb_default', 'fb_kept'])
 
         self._erase_a_remembered_person(aws, engineering, worker_context)
 
         assert aws['aggregates'].get_item(Key={'pk': 'AUDIT#tombstone#web', 'sk': f'{SCOPE_ID}#fb_default'}).get('Item')
-        assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_default', 'fb_kept']
-
-        assert handler.handle_event(_job(aws, 'email', ADDRESS, ws=None), worker_context)['status'] == 'completed'
-
         assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_kept']
 
     def test_defaults_erasure_says_nothing_of_the_deployments_directory_or_memory(self, aws, engineering,
