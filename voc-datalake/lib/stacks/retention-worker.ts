@@ -165,7 +165,7 @@ import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
 } from './core-buckets';
-import { DEFAULT_ENGINEERING_SCOPE, engineeringScopeOf } from '../utils/engineering-workspace';
+import { erasureScopesOf, migrationDefaultEnvironment } from '../utils/migration-default';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
@@ -391,13 +391,10 @@ const engineeringErasurePartitions = (workspace: string) => ({
   runUpdates: [`WS#${workspace}#RUN#*`],
   agentMemory: [`WS#${workspace}#AMEM#*`],
 });
-/** The partitions an erasure walks under every scope it reads (D5, 3g3-c part 3): `default` alone without
- *  -c engineeringWorkspace (byte for byte the one scope's lists), and with it `default` then the id, because M2 copies
- *  the engineering rows under the id and leaves the originals under `default` until its cleanup
- *  (lambda/jobs/retention/engineering_lineage.py `ERASURE_SCOPES`, agent_memory.py). Each list keeps that order. */
+/** The partitions an erasure walks under every scope it reads (D5): lib/utils/migration-default.ts
+ *  `erasureScopesOf` (lambda/jobs/retention/engineering_lineage.py `walked_scopes`), each list in that order. */
 function engineeringErasurePartitionsOf(scope: Construct): ReturnType<typeof engineeringErasurePartitions> {
-  const each = [...new Set([DEFAULT_ENGINEERING_SCOPE, engineeringScopeOf(scope)])]
-    .map((workspace) => engineeringErasurePartitions(workspace));
+  const each = erasureScopesOf(scope).map((workspace) => engineeringErasurePartitions(workspace));
   return {
     issueClaims: each.flatMap((partitions) => partitions.issueClaims),
     runReads: each.flatMap((partitions) => partitions.runReads),
@@ -861,6 +858,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       // The email inbox's sender rows an erasure by email deletes (lambda/jobs/retention/email_senders.py).
       EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
       ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
+      ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',

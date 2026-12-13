@@ -78,7 +78,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 
 # S0's script, and through it the backfill's, which puts lambda/ on the path (their keys and rules, never a copy).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'projects'))
@@ -142,12 +142,11 @@ MAX_PAGES: Final = 10_000
 FIRST_IDS: Final = 10
 
 #: The preconditions this part cannot check, each refusing until the slice that builds it removes it (the tests hold
-#: each to what shows it unbuilt): (precondition, name, why).
-DECLARED: Final = (
-    (2, 'family_forms', ('not every family the deployment holds rows of has its workspace form yet (the engineering '
-                         "agents' until 3g3-c; the agents' runs have theirs since 3g3-r; Radar's reviews since R1); "
-                         "S1c's readers are guarded since 7.305.00")),
-)
+#: each to what shows it unbuilt): (precondition, name, why). Empty since 3g3-c slice 2b: 2's ``family_forms`` (the
+#: engineering agents' form) left it with what its tie names (test_migrate_default_engineering_tie.py): the board API's
+#: and the broker's writes refused under the freeze, a live engineering run counted busy, and an erasure by email
+#: reaching M2's engineering copies before M3's step 7. Precondition 2 is judged by ``families_have_workspace_forms``.
+DECLARED: Final = cast('tuple[tuple[int, str, str], ...]', ())  # its shape kept (a type checker narrows a bare ())
 #: The parts of M1 not built yet, by precondition (0: M1's own counts), each refusing as not checked: none since
 #: M1b-3 built the last six (kept, so a later part of M1 can name itself here first).
 NOT_BUILT: tuple[tuple[int, str], ...] = ()  # not Final: a Final () would type its entries as never

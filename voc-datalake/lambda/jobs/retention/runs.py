@@ -117,8 +117,14 @@ BOARD_BALLOTS_COMPLETE: Final = 'board_ballots_complete'
 #: (7.526.00) Whether that walk's engineering runs part (engineering_actors.py, in the same phase) ended with no run under
 #: way naming the person (``engineering_runs_under_way`` 0): on the same rows, its own flag and its own rerun rule.
 ENGINEERING_RUNS_COMPLETE: Final = 'engineering_runs_complete'
+#: (3g3-c slice 2b's review) The run passed its workspaces' lineage phase (walked to its end, or not due): carried, so
+#: a hand-over at the engineering marks, the last phase since then, tells this build's run, which walked it, from one
+#: of the build before, which walked the engineering marks first (handler.py ``_with_workspace_lineage``). Carried
+#: only, never on a job or audit row.
+WORKSPACE_LINEAGE_PASSED: Final = 'workspace_lineage_passed'
 _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, DEPLOYMENT_WALKED, PINS_WALKED, PARTICIPANTS_WALKED,
-                         AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED)
+                         AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED,
+                         WORKSPACE_LINEAGE_PASSED)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
 _EMAIL_FIELD: Final = 'email'
 # ``workspace_id``: the one workspace a job named and walked (its row's, checked by the handler's

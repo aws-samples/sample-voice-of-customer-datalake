@@ -392,10 +392,12 @@ class TestWithoutTheEngineeringTables:
                             _no_filter, None, lambda: True)
         phases = handler._phases(walk)
         # The memory after the memberships and the projects (the deployment's people phases), before the raw sweep
-        # and the lineage marks; the engineering marks right after the deployment's own.
+        # and the lineage marks; the engineering marks last, after the deployment's and the workspaces' (3g3-c slice
+        # 2b's review: a window failing closed there has made every other mark).
         assert phases.index(handler.PHASE_MEMBERS) < phases.index(handler.PHASE_AGENT_MEMORY) \
             < phases.index(handler.PHASE_LINEAGE)
-        assert phases.index(handler.PHASE_ENGINEERING_LINEAGE) == phases.index(handler.PHASE_LINEAGE) + 1
+        assert phases[-3:] == [handler.PHASE_LINEAGE, handler.PHASE_WORKSPACE_LINEAGE,
+                               handler.PHASE_ENGINEERING_LINEAGE]
 
     @pytest.mark.usefixtures('engineering')
     def test_a_workspace_job_walks_neither(self, worker_context):

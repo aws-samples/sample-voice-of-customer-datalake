@@ -67,6 +67,26 @@ def deployment(script) -> Iterator[SimpleNamespace]:
         yield SimpleNamespace(**{**vars(found), 'store': _wired(script, found.store, s3)}, s3=s3)
 
 
+@pytest.fixture(autouse=True)
+def copy_released(script, monkeypatch):
+    """The copy itself, the owner's hold (``ENGINEERING_OBJECTS_HELD``) taken off: the hold's own tests below."""
+    monkeypatch.setattr(script, 'ENGINEERING_OBJECTS_HELD', False)
+
+
+def test_held_its_apply_copies_nothing_and_its_dry_run_still_counts(script, deployment, monkeypatch):
+    """3g3-c slice 2b: until the owner answers the bucket's erasure, --apply is refused before it writes; the dry run
+    counts what a copy would take, for that answer."""
+    monkeypatch.setattr(script, 'ENGINEERING_OBJECTS_HELD', True)
+    before = _keys(deployment)
+
+    held = _run(script, deployment.store)
+    dry = _run(script, deployment.store, apply=False)
+
+    assert (held['status'], held.get('reason'), held.get('workspace_id')) == (
+        'refused', 'objects_erasure_not_built', deployment.ws)
+    assert (dry['status'], dry.get('outcome'), _keys(deployment)) == ('ready', 'would_copy', before)
+
+
 def _wired(script, store, s3, page: int | None = None):
     objects = script.objects
 

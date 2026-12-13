@@ -49,14 +49,33 @@ OPERATOR_ARN: str = 'arn:aws:sts::111122223333:assumed-role/Operator/someone@exa
 RAW_BUCKET: str = 'voc-raw-data-test'
 
 
+#: voc-retention as copy_deployment lists it (lib/utils/naming.ts ``uniqueName``'s form).
+RETENTION_FUNCTION: str = 'voc-retention-111122223333-us-east-1'
+#: copy_deployment's ``migration_default`` for -c migrationDefault naming the migration's own default (the deploy
+#: M2's engineering steps ask for).
+DEFAULTS_ID: str = 'default-id'
+
+
+def _lambda_answering(variables: Mapping[str, str]) -> SimpleNamespace:
+    """A Lambda client answering voc-retention's configuration with ``variables`` (any other function: KeyError)."""
+    def configuration(FunctionName: str) -> dict[str, Any]:
+        if FunctionName != RETENTION_FUNCTION:
+            raise KeyError(FunctionName)
+        return {'FunctionName': FunctionName, 'Environment': {'Variables': dict(variables)}}
+    return SimpleNamespace(get_function_configuration=configuration)
+
+
 def copy_deployment(script: ModuleType, rows: Iterable[Mapping[str, Any]], *,
                     tables: Mapping[str, Iterable[Mapping[str, Any]]] | None = None,
-                    raw_bucket: bool = False) -> Iterator[SimpleNamespace]:
+                    raw_bucket: bool = False, migration_default: str | None = DEFAULTS_ID,
+                    retention: bool = True) -> Iterator[SimpleNamespace]:
     """Inside moto (DynamoDB, KMS and S3): voc-workspaces holding the migration's own default, voc-aggregates holding
     ``rows``, the core stack's key, and migrate_copy.py's store wired to them, for a copy step's fixture to yield
     from: ``store``, ``ws`` (default's id), ``workspaces``, ``aggregates``; each of ``tables`` (another family
     table's name: its rows, M2 #6's voc-participants) made too, in ``tables`` by name; with ``raw_bucket``, the raw
-    data bucket (``RAW_BUCKET``, versioned, in the stacks' resources with the import bucket), ``s3`` and ``cmk``."""
+    data bucket (``RAW_BUCKET``, versioned, in the stacks' resources with the import bucket), ``s3`` and ``cmk``.
+    voc-retention is in the stacks (unless ``retention`` is false) with ``MIGRATION_DEFAULT_WORKSPACE`` set to
+    ``migration_default`` (``DEFAULTS_ID``: default's id; None: unset), read through store_for's own lookup."""
     import boto3
     from moto import mock_aws
 
@@ -76,10 +95,16 @@ def copy_deployment(script: ModuleType, rows: Iterable[Mapping[str, Any]], *,
         ws = create_default(workspaces, '2025-03-01T10:00:00+00:00')
         dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
         s3 = boto3.client('s3', region_name='us-east-1')
-        clients = {'kms': kms, 's3': s3, 'sts': SimpleNamespace(get_caller_identity=lambda: {'Arn': OPERATOR_ARN})}
+        named = ws if migration_default == DEFAULTS_ID else migration_default
+        variables = {} if named is None else {script.MIGRATION_DEFAULT_ENV: named}
+        clients = {'kms': kms, 's3': s3, 'sts': SimpleNamespace(get_caller_identity=lambda: {'Arn': OPERATOR_ARN}),
+                   'lambda': _lambda_answering(variables)}
         aws = SimpleNamespace(resource=lambda _name: dynamodb, client=clients.__getitem__)
         resources = [{'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey1A2B3C4D',
                       'PhysicalResourceId': cmk}]
+        if retention:
+            resources.append({'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'RetentionWorker1A2B3C4D',
+                              'PhysicalResourceId': RETENTION_FUNCTION})
         if raw_bucket:
             s3.create_bucket(Bucket=RAW_BUCKET)
             s3.put_bucket_versioning(Bucket=RAW_BUCKET, VersioningConfiguration={'Status': 'Enabled'})

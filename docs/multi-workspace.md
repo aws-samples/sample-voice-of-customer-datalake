@@ -232,6 +232,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.576.00 | 3h-M3, **the fix of 7.575.00** (precondition (e4); nothing changes before a mark exists but a shared stores' write in a workspace slugged `default` while the freeze or the mark cannot be read, and only M3's script, its `run --apply` still refused, writes one): a malformed mark's log that raises never changes the freeze's answer (the cache keeps the move first, then logs; a failed log is logged by the standard library and the count tried again at the next fresh read), so no reader gets an unknown answer from it and a moved write is the 409 at once; the shared stores' refusal answers the retryable 503 where its rule would let a workspace slugged `default` through while the move cannot be told (with the switch off; the squatter after the move, or default under a malformed mark, is never let through on an unknown answer); the chat stream logs and counts a malformed mark once per container as the Python APIs do, not on every `moveState` answer, and a test holds its log line to the server's. Load: a malformed mark is one log line and one count per container, in the stream too (one per answer before); while its log keeps failing no count is made, only one fallback line per container per 30 s; each shared stores' write refused while the move cannot be told is one warning line (`_MOVE_UNKNOWN_SHARED`) and one `DeploymentFreezeUnreadable` count; no read, grant, table or route. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.576.00. |
 | 7.577.00 | 3g3-c Option A's rest, slice 1 (operator tooling; nothing a person uses changes): **M1 places the engineering agents' rows and objects as moving.** voc-engineering's `WS#default#…` and voc-agents' `CONNECTIONS#default…`, `ISSUE_RUN#default` and `ISSUE_TRIAGE#default` move, by E1's and E3's steps (the refusal was out of date: parts 3 and 4 built default's delete and the erasure of them); an issue claim under any other scope stays a blocker of its own. The engineering workspace bucket is counted by key: `ws/default/…` moves (E2's step), a workspace's `ws/<id>/…` is its own, anything else is unplaced. `family_forms` still refuses until slice 2. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.577.00. |
 | 7.578.00 | 3g3-c Option A's rest, slice 2a (nothing changes before a freeze row or a mark exists): **the engineering agents' writes are refused under M3's freeze, and M1 counts a live engineering run as busy.** The board API's and the broker's function URLs ask `lambda/engineering/freeze.py` `write_refusal` before a write: the 503 under the freeze and, while the scope is still `default`, the 409 `moved_into_default` after the move; their roles read the freeze row, the mark and the guard. M1's `engineering_runs` counts the runs the supervisor still watches (`WS#default#RUNS`). `family_forms` still refuses until slice 2b. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.578.00. |
+| 7.580.00 | 3g3-c Option A's rest, slice 2b (outside a migration nothing changes; while a default migrates, `-c migrationDefault`, an operator's flag, gives the erasure its reach, and without it an erasure that would reach the engineering data fails closed and M2's two engineering steps, an operator's script, refuse): **an erasure by email reaches M2's engineering copies before the cut-over's step 7, and M1 stops declaring `family_forms`.** With `-c migrationDefault=<default's id>` (deployed after `create-default`, dropped at step 7, refused beside `-c engineeringWorkspace`) voc-retention carries `MIGRATION_DEFAULT_WORKSPACE` and the engineering erasure's partitions for that one id beside `default`'s, and walks both (`engineering_lineage.py` `walked_scopes`; default's own jobs gain no engineering reach). M2's `engineering` and `engineering-agents` refuse `erasure_not_ready` until voc-retention names default's id, and while default migrates without the flag an erasure (or a window reaching the engineering marks, every run's last phase, so its other marks are made) fails, named, never missing the copies. M1 is ready when every check passes: `DECLARED` is empty, its tie in `test_migrate_default_engineering_tie.py`. Not in it: the engineering bucket's objects, which no erasure reaches (the owner's question); E2's `--apply` is held until it is answered. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.580.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1648,7 +1649,22 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   audit rows, the CI attestations, and the issue claims. The setup states are left to their ttl and the hard cap stays
   the deployment's; M1 reads the copies as default's. The general agents' runs are another step's. The erasure walks
   both scopes (part 3, 7.424.00). D5 was decided as recommended: M2 deletes nothing, and the old keys go with M4's
-  cleanup. Nobody passes `-c engineeringWorkspace` before M3's step 7 (docs/deployment.md).
+  cleanup. Nobody passes `-c engineeringWorkspace` before M3's step 7 (docs/deployment.md). **Before step 7 (3g3-c
+  slice 2b, 7.580.00):** the operator deploys with `-c migrationDefault=<default's id>` after `create-default` and
+  before E1 and E3, and drops it at the step 7 deploy (refused beside `-c engineeringWorkspace`, which gives the erasure
+  the same two scopes). With it voc-retention carries `MIGRATION_DEFAULT_WORKSPACE` and the engineering erasure's
+  grants for that one id beside `default`'s, and an erasure by email walks `default` then the id
+  (`lambda/jobs/retention/engineering_lineage.py` `walked_scopes`: the issue claims, the runs and their actors, the
+  agents' memory), so it reaches the copies M2 writes while the scope is still `default`; default's own jobs gain no
+  engineering reach (`scope_workspace` is the engineering scope's alone). `engineering` and `engineering-agents` refuse
+  `erasure_not_ready` (a dry run too, nothing copied, no checkpoint) until voc-retention's configuration names
+  default's id (`migrate_copy.py` `erasure_reach`, one GetFunctionConfiguration: the flag's variable, or after the
+  step 7 deploy `ENGINEERING_WORKSPACE`; no function reads as no flag). Deployed right after create-default (M2 may copy from then on, and a run record can be lost): while
+  default migrates and the walk lacks its id, a deployment erasure fails before it changes anything and a retention
+  window as it reaches the engineering data (`EngineeringCopiesUnreached`), never ending completed past the copies. Default's delete before step 7 is M4's discard, which reaches the copies with `-c
+  discardWorkspace` (a route's delete takes only an `active` workspace). Not reached by any erasure: the engineering
+  bucket's objects (before the migration too), the owner's question; until it is answered E2's `--apply` is held
+  (`objects_erasure_not_built`, its dry run still counting), so the copy does not double them.
 - **3h, the switch** (no longer blocked by 3g-pin, done in 7.98.00 (an erasure by email reaches a prototype pin's reply
   written before 7.48.00 that names a member by address); 3g-pin2 is not a blocker: a pin a workspace holds is written
   after the switch, so its replies never name a member by address, and the gap is the deployment's older pins (this
@@ -1915,9 +1931,9 @@ lookup row: 7.352.00; the Validate card: not yet); and add `WS#{ws}#PINS#…` to
   `LITERAL_NONE` +7 in 6 modules, each in its note. `marker_key` stays a plain key (a workspace's is built through
   `scoped_key`). Not in it: the processor's Radar write path (`radar_store.store_item`, `is_stored`), which takes its
   workspace with Radar's brand claims in a workspace (R1); and S1c-c's access part, the maintainers' decision (the
-  open item above). Precondition 2's other half, every family's workspace form, is still open: the migration's dry run
-  declares it (`family_forms`) while the engineering agents are the deployment's (3g3-c) and the agents' runs carry
-  no workspace (3g3-r).
+  open item above). Precondition 2's other half, every family's workspace form: the agents' runs have theirs since
+  3g3-r, and the engineering agents' since 3g3-c slice 2b (7.580.00), when the dry run stopped declaring it
+  (`family_forms`); M1 judges it by `families_have_workspace_forms`.
 - **An owner per pending literal None** (follow-up, filed in 7.102.00; not built yet): each `LITERAL_NONE` entry of
   the keyword guard names who lowers it, a 3h slice id (the route's or the job's that resolves its scope) or
   `by-design` (the bundle scripts, the backfill, a credential's pin until 3h-S9), checked by the guard, so the
@@ -2501,8 +2517,9 @@ its rows and its personal data (the `AMEM#PERSON#` partitions) and names it; it 
 (E1), since default's delete and the erasure reach the copies (3g3-c parts 3 and 4). So do voc-agents' `CONNECTIONS#default…`,
 `ISSUE_RUN#default` and `ISSUE_TRIAGE#default` (E3); a claim under any other scope is never written, a blocker of its
 own (`engineering_other`). The engineering workspace bucket is counted by key: `ws/default/…` moves (E2's
-`engineering-objects` step), a workspace's `ws/<id>/…` is its own, anything else is unplaced. M1's `family_forms`
-still refuses every deployment for the engineering agents until 3g3-c's freeze and quiescence tie (slice 2).
+`engineering-objects` step), a workspace's `ws/<id>/…` is its own, anything else is unplaced. M1's `family_forms`,
+which refused every deployment for the engineering agents, left `DECLARED` in 3g3-c slice 2b (7.580.00) with the freeze
+and quiescence tie (slice 2a) and the erasure's reach before step 7 (`-c migrationDefault`).
 
 **How M1 places a row (built, M1b-1, 7.293.00).** `scripts/workspaces/migration_families.py` holds every
 deployment-scope key form of each table the code writes, each with its family, its kind (moves, rebuilt, not copied
@@ -3827,13 +3844,14 @@ comparison lands).
   broker's code-host writes), on the shared reader's rule: the 503 under the freeze, and, while the scope is still `default`, the 409
   `moved_into_default` after the move. Quiescence counts a run the supervisor still watches as busy
   (`scripts/workspaces/migration_quiet.py` `WORK`'s `engineering_runs`, `WS#default#RUNS`), a run waiting on a
-  person included. Two code locks block a cut-over today, and
-  it needs both lifted: M1 refuses every deployment on precondition 2, `family_forms`
-  (`scripts/workspaces/migrate_default.py` `DECLARED`, until the engineering agents' form, 3g3-c), and
-  `migrate_cutover.py`'s command line refuses `run --apply` and `resume --apply` (`runs_after_m3_2`, (g)). Before the
-  first is lifted, quiescence counts a live engineering run as busy and both endpoints refuse their deployment writes
-  under the freeze (both built, 7.578.00), and the erasure and default's delete reach the copies M2 makes before M3's
-  step 7 (owed: 3g3-c slice 2b, TENETS.md D5). **The voice relay** is owed here too
+  person included. One code lock blocks a cut-over today: `migrate_cutover.py`'s command line refuses `run --apply`
+  and `resume --apply` (`runs_after_m3_2`, (g)). The other, M1's precondition 2 `family_forms`
+  (`scripts/workspaces/migrate_default.py` `DECLARED`, the engineering agents' form), was lifted in 3g3-c slice 2b
+  (7.580.00) with what its tie names, each held by `lambda/shared/test/test_migrate_default_engineering_tie.py`:
+  quiescence counts a live engineering run as busy and both endpoints refuse their deployment writes under the freeze
+  (7.578.00), and the erasure reaches the copies M2 makes before M3's step 7 (`-c migrationDefault`, M2's engineering
+  steps refusing without it; default's delete before step 7 is M4's discard, with `-c discardWorkspace`; TENETS.md
+  D5). Before `run --apply` is lifted, 3g3-c slice 3 opens the engineering routes in default after the move. **The voice relay** is owed here too
   (lib/stacks/voice-relay.ts, an AgentCore Runtime, with `-c voicePersonas=true`): a conversation lives up to 20 minutes
   (`MaxLifetime`, 1,200 s), longer than M3's wait (the longest Lambda timeout, 900 s, plus twice the cache:
   `longest_function_timeout` reads Lambda functions only), and through it the relay updates its session's `VOICE#<id>`

@@ -332,6 +332,10 @@ class Store:
     #: (``WorkspaceStore``), and a plugin's enable in default (shared/workspace_plugin_settings.py
     #: ``enable_migration_plugin``).
     ceiling: Callable[[], Sequence[str]] = lambda: ()
+    #: The ids voc-retention's erasure walks besides ``default`` (``erasure_reach``: -c migrationDefault's variable, or
+    #: after M3's step 7 deploy ``ENGINEERING_WORKSPACE``): the engineering row steps run only once default's id is
+    #: one, so an erasure by email reaches their copies (``ERASURE_NOT_READY``).
+    erasure_reach: Callable[[], frozenset[str]] = frozenset
     #: Every plugin this checkout has (``checkout_plugins``): the shared secret's keys are given to their plugins over
     #: these too, so a plugin the ceiling no longer names keeps its own keys.
     known_plugins: Callable[[], Sequence[str]] = lambda: ()
@@ -2539,6 +2543,22 @@ ITEM_NAMES_WORKSPACE: Final = 'item_names_workspace'
 PAGE_CAP: Final = 'page_cap'
 #: The step's table is one the deployment may leave out and has not (voc-engineering): nothing to copy, nothing kept.
 TABLE_NOT_DEPLOYED: Final = 'table_not_deployed'
+#: The engineering row steps (3g3-c Option A's rest, slice 2b; TENETS.md D5): refused, dry run too, until voc-retention
+#: carries -c migrationDefault naming default's id (lib/utils/migration-default.ts), since until then an erasure by
+#: email walks only the originals and would miss the copies. Deploy with the flag, then run the step again.
+ERASURE_NOT_READY: Final = 'erasure_not_ready'
+ERASURE_GATED_STEPS: Final = frozenset({'engineering', 'engineering-agents'})
+#: voc-retention's variables that name the id its erasure walks besides ``default`` (LOCKSTEP with
+#: lib/utils/migration-default.ts ``MIGRATION_DEFAULT_ENV`` and lambda/shared/engineering_scope.py's variable) and its
+#: function's base name (lib/utils/function-names.ts ``RETENTION_FUNCTION_BASE_NAME``).
+MIGRATION_DEFAULT_ENV: Final = 'MIGRATION_DEFAULT_WORKSPACE'
+ENGINEERING_WORKSPACE_ENV: Final = 'ENGINEERING_WORKSPACE'
+RETENTION_FUNCTION: Final = 'voc-retention'
+#: E2's ``--apply`` is held (``OBJECTS_ERASURE_NOT_BUILT``, its dry run still counting) until the owner answers the
+#: engineering bucket's erasure (3g3-c slice 2b's review: no erasure by email reaches its objects, before the migration
+#: too, and the copy would double what it misses): built, or accepted as a named gap. The copy's own tests turn it off.
+ENGINEERING_OBJECTS_HELD: Final = True
+OBJECTS_ERASURE_NOT_BUILT: Final = 'objects_erasure_not_built'
 
 
 def copy_step(step: str) -> Callable[..., dict[str, Any]]:
@@ -2554,6 +2574,9 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
         if not store.has_table(table):
             # Nothing walked and no checkpoint written: a deploy that adds the table later is copied by a rerun.
             return report(m1.READY, outcome=TABLE_NOT_DEPLOYED, workspace_id=found)
+        if (step in ERASURE_GATED_STEPS and store.has_table(COPY_STEPS['engineering'][0])
+                and found not in store.erasure_reach()):
+            return report(m1.REFUSED, reason=ERASURE_NOT_READY, workspace_id=found)
         if step in (FEEDBACK_STEP, RADAR_REVIEWS_STEP) and not _objects_walk_done(store, found):
             # The items' objects are the object copy's to copy: this step copies only those written since its walk, so
             # a page never holds the lock while it copies a whole bucket (the dry run refuses too, as --apply would).
@@ -3132,6 +3155,8 @@ def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[s
     bucket = plan.bucket(store)
     if bucket is None:  # nothing walked and no checkpoint written: a deploy that adds the bucket is copied by a rerun
         return report(m1.READY, outcome=BUCKET_NOT_DEPLOYED, workspace_id=found)
+    if apply and plan.step == ENGINEERING_OBJECTS and ENGINEERING_OBJECTS_HELD:
+        return report(m1.REFUSED, reason=OBJECTS_ERASURE_NOT_BUILT, workspace_id=found)
     if not apply:  # the dry run refuses what --apply would, before it writes
         return _dry_run(report, found, lambda: _count_objects(store, plan, bucket, found, max_pages),
                         (objects.ObjectRefused, objects.ObjectChanged), _object_stop)
@@ -4460,6 +4485,21 @@ def _physical(resources: Iterable[Mapping[str, Any]], kind: str, logical: str) -
     return found
 
 
+def erasure_reach(lambdas: Any, resources: Iterable[Mapping[str, Any]], prefix: str) -> frozenset[str]:
+    """The ids voc-retention's ``MIGRATION_DEFAULT_WORKSPACE`` and ``ENGINEERING_WORKSPACE`` name (its erasure walks
+    each beside ``default``); empty when neither is set or the stacks hold no retention function (fail closed: the
+    gated steps refuse). One GetFunctionConfiguration, the call ``ceiling`` makes."""
+    function = next((str(resource['PhysicalResourceId']) for resource in resources
+                     if resource.get('ResourceType') == 'AWS::Lambda::Function'
+                     and m1.quiet.is_named(str(resource.get('PhysicalResourceId', '')), RETENTION_FUNCTION, prefix)),
+                    None)
+    if function is None:
+        return frozenset()
+    variables = (lambdas.get_function_configuration(FunctionName=function).get('Environment') or {}).get('Variables')
+    named = ((variables or {}).get(name) for name in (MIGRATION_DEFAULT_ENV, ENGINEERING_WORKSPACE_ENV))
+    return frozenset(str(value) for value in named if value)
+
+
 def enabled_sources(configuration: Mapping[str, Any]) -> list[str]:
     """The ``ENABLED_SOURCES`` of a function's configuration (``GetFunctionConfiguration``); SetupError when it is
     not a JSON list of plugin ids."""
@@ -4643,6 +4683,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
         is_member=lambda ws, sub: stored_role(workspaces, ws, sub) is not None,
         ceiling=ceiling,
+        erasure_reach=lambda: erasure_reach(aws.client('lambda'), deployment.resources, prefix),
         known_plugins=checkout_plugins,
         shared_secret=lambda: read_secret(PLUGIN_SETTINGS_LOGICAL_ID),
         default_plugin_values=lambda ws, plugin: read_plugin_values(

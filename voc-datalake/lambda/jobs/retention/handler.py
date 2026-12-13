@@ -101,14 +101,14 @@ A run walks its PHASES in order, each paged and time-budgeted:
 4. ``lineage`` — when the run deleted anything of the deployment's and ``PROJECTS_TABLE`` is set:
    the deployment's artifacts that cited a deleted item are marked, its projects found through its project registry
    (``PROJECT_IDS``, since 7.48.00; ``lineage.py``), which the review registries' backfill must have completed (its
-   marker) and which must list every live project (the gap check), since 7.93.00; then ``engineering_lineage`` — with ``ENGINEERING_TABLE`` and ``AGENTS_TABLE`` set
-   (since 7.84.00), in every erasure of the deployment and a retention window that deleted an item of the deployment's
-   feedback, and (3g3-c part 4) in the engineering scope's own workspace's erasure and a window that deleted one of
-   its items, by both eras' tombstones: the erased review ids leave the engineering runs' ``META`` and the issues'
-   run claims
-   (``engineering_lineage.py``); then ``workspace_lineage`` —
+   marker) and which must list every live project (the gap check), since 7.93.00; then ``workspace_lineage`` —
    when the run deleted a workspace's item: that workspace's artifacts that cite it, found through its project
-   registry, never a Scan (``lineage.py``, since 7.43.00).
+   registry, never a Scan (``lineage.py``, since 7.43.00); then, every run's last phase (3g3-c slice 2b's review: a
+   job failing closed there has made every other mark), ``engineering_lineage`` — with ``ENGINEERING_TABLE`` and
+   ``AGENTS_TABLE`` set (since 7.84.00), in every erasure of the deployment and a retention window that deleted an
+   item of the deployment's feedback, and (3g3-c part 4) in the engineering scope's own workspace's erasure and a
+   window that deleted one of its items, by both eras' tombstones: the erased review ids leave the engineering runs'
+   ``META`` and the issues' run claims (``engineering_lineage.py``).
 
 Each deleted item first gets a tombstone (``copies.py``); its kept Silver versions
 (``silver/{source}/{feedback_id}/``) are deleted with it (``shared/retention.delete_item``), and so are a deployment
@@ -156,7 +156,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -195,6 +195,7 @@ from jobs.retention.runs import (
     MODE_ERASE,
     MODE_RETENTION,
     RADAR_WORKSPACES,
+    WORKSPACE_LINEAGE_PASSED,
     carried_state,
     claim_erasure_job,
     erasure_of,
@@ -1219,7 +1220,8 @@ def _phases(walk: Walk) -> list[str]:
     walked by the deployment's erasure only; its whole-source sweep is default's own job's alone
     (7.475.00), after its people phases, before its exports. A form's test
     responses follow the items in every run (their phase ends at once for a run that reaches none of them; a
-    workspace's job walks its own test partition only)."""
+    workspace's job walks its own test partition only). The engineering marks are every run's last phase (3g3-c slice
+    2b's review, D5): a window may fail closed as it reaches them (``_walk_phases``), every other mark made by then."""
     if walk.owed_only:
         return [PHASE_REGISTRIES, PHASE_LINEAGE]
     phases = [PHASE_ITEMS, PHASE_FORM_TESTS]
@@ -1263,7 +1265,7 @@ def _phases(walk: Walk) -> list[str]:
         engineering_phase = [PHASE_ENGINEERING_LINEAGE] if (
             engineering_lineage.applies(walk.tables) and engineering_lineage.engineering_job(walk.run)) else []
         return [*phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
-                *exports_phase, *engineering_phase, *workspace_lineage]
+                *exports_phase, *workspace_lineage, *engineering_phase]
     phases.extend(radar_phase)
     phases.extend(boards_phase)
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
@@ -1283,10 +1285,11 @@ def _phases(walk: Walk) -> list[str]:
     phases.extend(exports_phase)
     if 'projects' in walk.tables:
         phases.append(PHASE_LINEAGE)
-    # The engineering runs' and issue claims' review ids (decided when reached: once a deployment item was deleted).
+    phases.extend(workspace_lineage)
+    # The engineering runs' and issue claims' review ids (decided when reached: once a deployment item was deleted),
+    # last: a window that fails closed there (_walk_phases) has made every other mark.
     if engineering_lineage.applies(walk.tables):
         phases.append(PHASE_ENGINEERING_LINEAGE)
-    phases.extend(workspace_lineage)
     return [*first, *phases]
 
 
@@ -1318,8 +1321,17 @@ def _walk_phases(walk: Walk) -> dict | None:
         walk.run[BOARD_BALLOTS_DUE] = True
     # A hand-over without a phase but with a cursor (from before 6.00.00) was in the item scan.
     resumed = walk.event.get('phase') or (PHASE_ITEMS if walk.event.get('cursor') else phases[0])
-    remaining = phases[phases.index(resumed):] if resumed in phases else phases
+    remaining = _with_workspace_lineage(walk.run, phases, resumed,
+                                        phases[phases.index(resumed):] if resumed in phases else phases)
     cursor = (walk.event.get('cursor') or None) if resumed in phases else None
+    # 3g3-c slice 2b's review (D5): a resume with the workspaces' lineage ahead of the engineering marks (a hand-over in
+    # that phase, or one at the engineering marks from the build before) makes those marks first, so its check waits
+    # for the engineering marks, as a window's does.
+    marks_first = remaining[:1] == [PHASE_WORKSPACE_LINEAGE]
+    if not marks_first and _erasure_reaches_engineering(walk.run, remaining):
+        # 3g3-c slice 2b (TENETS.md D5): an erasure checks, before it changes anything, that it walks the copies M2
+        # makes under a migrating default (-c migrationDefault), or fails, named.
+        _require_engineering_copies_reached(walk)
     if PHASE_REGISTRIES in phases and remaining[:1] != [PHASE_REGISTRIES]:
         # An invocation past the registries phase reads the marker again first (7.93.00), and an erasure by email whose
         # people walk is still ahead stops before it deletes anything more.
@@ -1327,18 +1339,63 @@ def _walk_phases(walk: Walk) -> dict | None:
         if _people_walk_ahead(phases, resumed, cursor):
             _require_for_people(walk)
     for phase in remaining:
-        if (phase == PHASE_LINEAGE and not _lineage_due(walk, cursor)) or (
+        # The event's cursor is its own phase's only (a phase walked ahead of it starts at its start).
+        at = cursor if phase == resumed else None
+        due = not ((phase == PHASE_LINEAGE and not _lineage_due(walk, at)) or (
                 phase == PHASE_EXPORTS and not exports.pending(walk.run)) or (
                 phase == PHASE_ENGINEERING_LINEAGE and not engineering_lineage.has_work(walk.run)) or (
                 phase == PHASE_WORKSPACE_LINEAGE
-                and not lineage.has_work(walk.run, walk.tables.get(members.STORE_MEMBERS))):
-            continue
-        handed_over = _PHASE_RUNNERS[phase](walk, cursor)
-        if handed_over is not None:
-            return handed_over
-        cursor = None
+                and not lineage.has_work(walk.run, walk.tables.get(members.STORE_MEMBERS))))
+        if due:
+            if phase in _ENGINEERING_REACH and (walk.run['mode'] != MODE_ERASE or marks_first):
+                # A retention window (or an erasure resumed with the workspaces' lineage ahead), only as it reaches
+                # them, last (_phases): its deletions and every other mark stand, and it fails named. No row owes the
+                # engineering marks: a later erasure by email of the deployment makes them, or a later window that
+                # deletes in the same sources (engineering_lineage.py ``_lookup_sources``).
+                _require_engineering_copies_reached(walk)
+            handed_over = _PHASE_RUNNERS[phase](walk, at)
+            if handed_over is not None:
+                return handed_over
+        if phase == PHASE_WORKSPACE_LINEAGE:
+            # Walked to its end, or not due: a later hand-over at the engineering marks knows (_with_workspace_lineage).
+            walk.run[WORKSPACE_LINEAGE_PASSED] = True
     return None
 
+
+def _with_workspace_lineage(run: Mapping[str, Any], phases: Sequence[str], resumed: str,
+                            remaining: list[str]) -> list[str]:
+    """``remaining``, with the workspaces' lineage ahead of it for a hand-over at the engineering marks from the build
+    before they were last (3g3-c slice 2b's review): that build walked them before the workspaces' lineage, so its run
+    never passed that phase (runs.py ``WORKSPACE_LINEAGE_PASSED``), and resuming at the engineering marks alone would
+    leave the workspaces' artifacts citing what it deleted (D5). This build's run always passed it by then. A resumed
+    phase this build does not list walks the whole list, unchanged. For one release: the next drops this and the flag,
+    once no hand-over of the build before can be in flight."""
+    if (resumed == PHASE_ENGINEERING_LINEAGE and resumed in phases and PHASE_WORKSPACE_LINEAGE in phases
+            and run.get(WORKSPACE_LINEAGE_PASSED) is not True):
+        return [PHASE_WORKSPACE_LINEAGE, *remaining]
+    return remaining
+
+
+def _erasure_reaches_engineering(run: Mapping[str, Any], remaining: Sequence[str]) -> bool:
+    """Whether an erasure has a phase still ahead that reaches the engineering agents' data (``_ENGINEERING_REACH``;
+    an erasure's always runs: engineering_lineage.py ``has_work``). An invocation past them has nothing to check."""
+    return run['mode'] == MODE_ERASE and not _ENGINEERING_REACH.isdisjoint(remaining)
+
+
+def _require_engineering_copies_reached(walk: Walk) -> None:
+    """A deployment job about to reach the engineering agents' data walks a migrating default's id too, or fails
+    (engineering_lineage.py ``require_copies_reached``; up to four strongly consistent reads, a failed one raises). A
+    job that names a workspace never reaches the deployment's engineering data (default's own as the deployment's
+    drops its id first, ``_as_the_deployment``); without the engineering tables or voc-workspaces there is nothing to
+    reach or no migration."""
+    if not engineering_lineage.applies(walk.tables) or walk.run.get('workspace_id') \
+            or members.STORE_MEMBERS not in walk.tables:
+        return
+    engineering_lineage.require_copies_reached(migrating_default(walk.tables[members.STORE_MEMBERS]))
+
+
+#: The phases that reach the engineering agents' data (the board ballots' phase marks the runs' actors).
+_ENGINEERING_REACH: Final = frozenset({PHASE_AGENT_MEMORY, PHASE_BOARD_BALLOTS, PHASE_ENGINEERING_LINEAGE})
 
 _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_ITEMS: lambda walk, cursor: _walk_store(walk, PHASE_ITEMS, cursor),
@@ -1548,7 +1605,8 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
     except (*_AWS_ERRORS, ValueError, RuntimeError) as e:
         failure = type(e).__name__
         # An admin's next steps (7.93.00): the class's own fixed text, never the exception's message.
-        what_to_do = type(e).what_to_do if isinstance(e, (registries.NeedsAnAdmin, MalformedMark)) else None
+        what_to_do = type(e).what_to_do if isinstance(e, (registries.NeedsAnAdmin, MalformedMark,
+                                                          engineering_lineage.EngineeringCopiesUnreached)) else None
     except Exception as e:
         # Unexpected (round 2, R2-2): counted by the alarm too, its lineage owed, then raised as before.
         registries.emit(registries.FAILED_METRIC, type(e).__name__)

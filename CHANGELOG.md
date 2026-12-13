@@ -18,6 +18,129 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.580.00] - 2026-12-12
+
+3g3-c Option A's rest, slice 2b: an erasure by email reaches the engineering copies M2 makes before M3's step 7, and
+M1 stops declaring `family_forms` (docs/multi-workspace.md, 3g3-c; TENETS.md D5). Outside a migration nothing
+changes. While a default migrates, the new `-c migrationDefault` (an operator's flag for the migration's window) gives
+the erasure its reach; without it an erasure that would reach the engineering data fails closed, and M2's two
+engineering steps (an operator's script) refuse.
+
+### Added
+
+- **`-c migrationDefault=<default's id>`** (`lib/utils/migration-default.ts`; docs/deployment.md): deployed after M2's
+  `create-default` and before its `engineering` and `engineering-agents` steps, dropped at M3's step 7 deploy (refused
+  beside `-c engineeringWorkspace`, which gives the erasure the same two scopes there). With the engineering agents,
+  voc-retention alone gets `MIGRATION_DEFAULT_WORKSPACE` and the engineering erasure's partitions for that one id beside
+  `default`'s (`erasureScopesOf`: the issue claims, the runs' lists, META and actors, the agents' memory): the literal
+  id, never an any-id pattern (tenet 6). Without the agents it adds nothing; a value that is not a workspace id fails
+  the synth.
+
+### Changed
+
+- **The erasure walks the migration's default too** (`lambda/jobs/retention/engineering_lineage.py` `walked_scopes`,
+  read by `engineering_actors.py` and `agent_memory.py`): the engineering scope's scopes, then the id the flag names,
+  each once. The variable is read once at import, so a carried cursor's index means the same scope at each
+  hand-over; never raising there: a value that is no workspace id (only a hand-edit: the synth refuses one) is
+  logged and read as none, so while a default migrates the check below fails each job about to reach the engineering
+  data, named, its audit row written, and with none migrating there are no copies to miss; a hand-edited variable
+  never stops every invocation at its start. `scope_workspace` still reads the engineering scope's alone, so
+  default's own jobs gain no engineering reach before the scope is default's id.
+- **An erasure or a retention window fails closed without it** (`jobs/retention/handler.py`, `engineering_lineage.py`
+  `require_copies_reached`): while a default migrates (`migrating_default`, from create-default to the opening of
+  writes: M2 may copy the engineering rows from then on, and a run record can be lost, so the migrating default alone
+  decides) and the walk does not take its id, `EngineeringCopiesUnreached`: a deployment erasure (any field) fails
+  before it changes anything, and a retention window as it reaches the engineering marks, every run's last phase:
+  its deletions and every other mark stand, the workspaces' lineage included; the engineering marks are left (no row owes them: a later erasure by email of the deployment makes them, or a later window that deletes in the same sources;
+  `engineering_lineage.py` `_lookup_sources`); a window that deletes nothing never reaches them. An erasure resumed
+  with the workspaces' lineage still ahead of the engineering marks (a hand-over in that phase, or the build before's
+  at the engineering marks) is checked so too: those marks first, then the check. The job's error says what to do (deploy with the
+  flag, run it again), and the failure counts on the retention alarm. So the flag is deployed right after
+  create-default, and a deploy that drops it before step 7 never lets an erasure end completed past the copies.
+- **The engineering marks are every run's last phase** (`jobs/retention/handler.py` `_phases`, the commit review's
+  fix): they came before the workspaces' lineage, so a window failing closed at them left the workspaces' artifacts,
+  default's copied projects among them, citing the items it deleted, with nothing owing those marks (D5), every day
+  between create-default and the flag's deploy. A run handed over at the engineering marks by the build before, which
+  walked them first, walks the workspaces' lineage first now (`_with_workspace_lineage`; `runs.py`
+  `WORKSPACE_LINEAGE_PASSED`, carried in the hand-over only), the carried cursor kept for the engineering marks; a run
+  of this build passed it by then, and a resumed phase this build does not list walks the list unchanged. For one
+  release: the next drops the shim and its flag.
+- **M2's engineering steps wait for it** (`scripts/workspaces/migrate_copy.py`): `engineering` and
+  `engineering-agents` refuse `erasure_not_ready`, a dry run too, nothing copied and no checkpoint, until
+  voc-retention's configuration names default's id (`erasure_reach`: the function found among the stacks' by its
+  physical name, one GetFunctionConfiguration as the plugins' ceiling makes; `MIGRATION_DEFAULT_WORKSPACE`, or after
+  the step 7 deploy `ENGINEERING_WORKSPACE`; no function, or neither variable, reads as no flag). A deployment without
+  voc-engineering keeps its `table_not_deployed`, and `engineering-agents` its copy (no engineering erasure to wait
+  for).
+- **M2's `engineering-objects --apply` is held** (`ENGINEERING_OBJECTS_HELD`, `objects_erasure_not_built`; its dry
+  run still counts): no erasure by email reaches the engineering bucket's objects, and the copy would double them,
+  so it waits for the owner's answer (below).
+- **M1's precondition 2 no longer declares `family_forms`** (`scripts/workspaces/migrate_default.py` `DECLARED`, now
+  empty): its tie is built (the board's and the broker's writes refused under the freeze and a live engineering run
+  counted busy, 7.578.00; the erasure's reach above), each part held by a test. M1 is ready when every check passes;
+  precondition 2 is judged by `families_have_workspace_forms`. The cut-over itself stays locked: `run --apply` and
+  `resume --apply` are still refused.
+
+### Load
+
+Without the flag, nothing. With it, an erasure by email's engineering phases walk one more scope (their Queries and
+updates twice, each a key-bound partition); M2: one GetFunctionConfiguration per run of its two engineering steps. The
+fail-closed check: per invocation of a deployment erasure with an engineering phase ahead, and of a window as it
+reaches one, `migrating_default`'s two to four GetItems (the reads the migration copy's reach already makes per
+phase). The phases' new order adds reads only across the deploy: a run the build before handed over at the
+engineering marks walks the workspaces' lineage once, and one it handed over inside the workspaces' lineage walks the
+engineering marks a second time (idempotent; each by its own keys, as any run's).
+
+### Not in it
+
+- **The engineering bucket's objects** (voc-eng-workspace's `ws/default/…`): no erasure by email reaches them, before
+  the migration too. A D5 gap on the owner's list: built, or accepted as named; until then E2's `--apply` is held, so
+  the copy does not double it.
+- Default's delete before step 7 is M4's discard, which reaches the copies with `-c discardWorkspace` (7.528.00); a
+  route's delete takes only an `active` workspace, so default's is possible only from the mark on, and between the mark
+  and the step 7 deploy (minutes, inside M3's run) it would not reach the engineering copies yet.
+- The engineering routes in default after the move (slice 3, before `run --apply` is lifted).
+
+### Docs
+
+- docs/deployment.md: the `migrationDefault` row. docs/multi-workspace.md: the runbook's step (E1 and E3), the
+  preconditions' code locks (`family_forms` lifted, its tie), the 7.580.00 row.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_engineering_erasure_migration_default.py` (new): with the flag, an erased id leaves
+  the run META M2 copied under default's id and its original under `default` in one erasure, and the issue claim; the
+  person's memory and a copied run's actors are erased; default's own jobs gain no reach; the variable's reading and
+  refusals; each scope walked once at step 7. While a default migrates without the flag the erasure fails before it
+  deletes anything, its error saying what to do; with the flag it completes, with another id it fails; with no
+  migrating default nothing fails; a window deletes, then fails as it reaches the engineering data, and one that
+  deletes nothing completes; which jobs are checked (an erasure up front, a hand-over past those phases not, a
+  workspace's own job, no voc-workspaces or no engineering tables not); the actors' carried second scope follows the
+  flag. The review's fix: a window failing at the engineering marks has marked a workspace's persona citing an item it
+  deleted; a malformed setting is read as none without raising (logged by the variable's name, never its value), and
+  while a default migrates the erasure fails named before it deletes anything; every run's phases end with the
+  workspaces' lineage, then the engineering marks; a hand-over there carries that the workspaces' lineage was passed
+  (walked, or not due) and resumes there, one from the build before walks it first, from its start, and a resumed
+  phase no longer listed walks each phase once; an erasure resumed with the workspaces' lineage ahead makes those
+  marks before it fails, and one from its start fails before anything.
+- `lambda/shared/test/test_migrate_copy_engineering.py`: both steps refuse, applied and dry, unset or another id,
+  nothing copied or checkpointed; no retention function refuses too; the function found by its name only (the
+  prefix's form, never a longer name or another type), no variables as no flag. `migrate_scripts.py`
+  `copy_deployment` lists voc-retention with the flag set to default's id (or not), read through `store_for`. The step
+  7 deploy's `ENGINEERING_WORKSPACE` reaches too; `engineering-agents` without voc-engineering is not held.
+  `test_migrate_copy_engineering_objects.py`: held, `--apply` copies nothing and the dry run counts (the copy's own
+  tests take the hold off).
+- `lambda/shared/test/test_migrate_default_engineering_tie.py` (new): `family_forms` out of `DECLARED`, and each part of
+  its tie (the broker's writes by name), E2's hold, and the Agents API's refusal of an engineering flow in a
+  workspace's library kept for slice 3. `test_migrate_default_script.py`: every reader passing is ready.
+- `lib/utils/migration-default.test.ts` (new): the flag's values, its variable (only with the engineering agents)
+  and its refusals, checked without them too.
+  `lib/stacks/retention-migration-default.test.ts` (new): the variable and the two scopes' partitions on voc-retention
+  alone, the scope still `default`, nothing without the agents, a bad value failing the synth either way.
+- `lib/test-support/baseline.json` regenerated for the version.
+- Each change is red when cut (47 cuts: 42 in the Python, five in the CDK), the baseline green; the migration,
+  retention and freeze suites (5,438) and the CDK suites (3,450) green.
+
 ## [7.579.00] - 2026-12-12
 
 Tooling only: the roadmap gate judges a vitest verdict's passing line outside the test's whole path, its describe

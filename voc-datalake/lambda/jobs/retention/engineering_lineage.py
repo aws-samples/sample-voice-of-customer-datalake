@@ -58,8 +58,10 @@ updates its ``META`` only (the key condition, the update's key).
 
 Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` names default's id, M2 has copied the engineering rows
 under the id and left the originals under ``default`` until its cleanup, so the walk reads every scope of
-``ERASURE_SCOPES`` (``default``, then the id; ``default`` alone without the setting), the claims and the runs of each in
-turn, and the grants hold both scopes' partitions.
+``walked_scopes()`` (``default``, then the id; ``default`` alone without the setting), the claims and the runs of each
+in turn, and the grants hold both scopes' partitions. Before M3's step 7 (3g3-c slice 2b) M2 has copied them while
+the scope is still ``default``: -c migrationDefault (``MIGRATION_DEFAULT_WORKSPACE``) names the id, and the walk
+takes it the same way.
 
 Who started or acted on a run (its ``started_by``, its ``RUNLOG#`` and board actors) is not this phase's: an erasure
 by email sets them to the erased marker on an ended run in board_ballots.py's walk, which holds the person's subs
@@ -67,11 +69,12 @@ by email sets them to the erased marker on an ended run in board_ballots.py's wa
 
 The cursor: ``{part: 'claims', start}`` then ``{part: 'runs', month, start}``, each with the ``sources`` once read
 (at most ``MAX_CARRIED_SOURCES``), so the audit rows are read once per job, not once per invocation, and, past the
-first scope, the scope's index in ``ERASURE_SCOPES`` (``scope``: absent for the first, so a walk of ``default`` alone
+first scope, the scope's index in ``walked_scopes()`` (``scope``: absent for the first, so a walk of ``default`` alone
 carries the cursors of before); one of the wrong shape fails the job (ValueError).
 """
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
@@ -104,9 +107,41 @@ def erasure_scopes(scope: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys((DEFAULT_ENGINEERING_SCOPE, scope)))
 
 
-#: The scopes this process's erasures walk (``erasure_scopes`` of the one scope read at import); lib/stacks/
-#: retention-worker.ts grants each one's partitions. Read at each use, so a test sets both.
+#: The engineering scope's erasure scopes (``erasure_scopes`` of the one scope read at import): ``scope_workspace``'s
+#: source. Read at each use, so a test sets both.
 ERASURE_SCOPES: Final = erasure_scopes(ENGINEERING_SCOPE)
+#: The migration's default before M3's step 7 (3g3-c Option A's rest, slice 2b; TENETS.md D5): with
+#: -c migrationDefault=<id> (lib/utils/migration-default.ts ``MIGRATION_DEFAULT_ENV``, LOCKSTEP) voc-retention carries
+#: default's id, and the erasure walks it too, since M2 copies the engineering rows under it while the scope is still
+#: ``default``. Read once, at import, never raising there (3g3-c slice 2b's review): a value that is not a workspace id
+#: (only a hand-edit: the synth refuses one, lib/utils/migration-default.ts) is logged and read as none, so while a
+#: default migrates ``require_copies_reached`` fails each job about to reach the engineering data, named, its audit row
+#: written, and with none migrating there are no copies to miss.
+MIGRATION_DEFAULT_ENV: Final = 'MIGRATION_DEFAULT_WORKSPACE'
+
+
+def migration_default(environ: Mapping[str, str] | None = None) -> str | None:
+    """The id -c migrationDefault set on this function, or None (a value that is no workspace id logged, ignored)."""
+    value = (os.environ if environ is None else environ).get(MIGRATION_DEFAULT_ENV, '')
+    if not value:
+        return None
+    if not is_workspace_id(value):
+        logger.warning(f'{MIGRATION_DEFAULT_ENV} names no workspace id: read as unset')
+        return None
+    return value
+
+
+MIGRATION_DEFAULT: Final = migration_default()
+
+
+def walked_scopes() -> tuple[str, ...]:
+    """The scopes an erasure's engineering walks take, each once, in this order: ``ERASURE_SCOPES``, then the
+    migration's default (``MIGRATION_DEFAULT``) when it is not one already. Fixed for the process (both are read at
+    import), so a cursor's index into it means the same scope at each hand-over; ``scope_workspace`` never reads it,
+    so default's own jobs gain no engineering reach before the scope is default's id. lib/utils/migration-default.ts
+    ``erasureScopesOf`` grants each one's partitions (LOCKSTEP). Read at each call, so a test sets the module's two."""
+    extra = () if MIGRATION_DEFAULT is None else (MIGRATION_DEFAULT,)
+    return tuple(dict.fromkeys((*ERASURE_SCOPES, *extra)))
 
 
 def scope_workspace() -> WorkspaceScope | None:
@@ -131,7 +166,7 @@ def engineering_job(run: Mapping[str, Any]) -> bool:
     return own is not None and named == own.ws
 
 
-#: The keys under one engineering scope (each of ``ERASURE_SCOPES``): the retention bundle holds no engineering runtime
+#: The keys under one engineering scope (each of ``walked_scopes()``): the retention bundle holds no engineering runtime
 #: module, so the keys are built here and a test holds them to the runtime's (engineering/connectors/identity.py
 #: ``WORKSPACE``, agents_store.py ``ISSUE_RUN_PK``, runtime/runs.py).
 def _claims_partition(scope: str) -> str:
@@ -171,6 +206,29 @@ _MONTH: Final = re.compile(r'\A(\d{4})-(0[1-9]|1[0-2])\Z')
 #: A run id (a ULID, engineering/runtime/interface.py ``check_run_id``).
 RUN_ID: Final = re.compile(r'\A[0-9A-HJKMNP-TV-Z]{26}\Z')
 _BAD_CURSOR: Final = 'a carried engineering lineage cursor is not one'
+
+
+class EngineeringCopiesUnreached(RuntimeError):
+    """A default migrates and this function's erasure does not walk its id (``walked_scopes``: deployed without
+    -c migrationDefault, or with another id), so the engineering rows M2 copies under it would be missed: the job fails
+    before its engineering phases, never ending completed past the copies (TENETS.md D5). Deploy with the flag, then
+    run it again."""
+
+    #: The failed job's next step (the handler shows a class's fixed text, never its message).
+    what_to_do: Final = ('the migration copied the engineering data into the default workspace, which this deployment '
+                         "does not erase yet: an administrator deploys with -c migrationDefault naming the default "
+                         "workspace's id, then runs the erasure again")
+
+
+def require_copies_reached(default: str | None) -> None:
+    """Raise ``EngineeringCopiesUnreached`` while ``default`` (the migrating default, shared/platform_workspaces.py
+    ``migrating_default``: from create-default until writes open at M3's step 7) is not walked. The migrating default
+    alone decides, not M2's run records: a record is written after its copies, and its write may fail (``run_recorded:
+    false``), so from create-default on the copies may exist (deploy the flag right after it)."""
+    if default is not None and default not in walked_scopes():
+        raise EngineeringCopiesUnreached(
+            f"M2 copied the engineering rows under {default}, which this function's erasure does not walk: deploy with "
+            f'-c migrationDefault={default}, then run the erasure again')
 
 
 class EngineeringRowKeptChanging(RuntimeError):
@@ -229,8 +287,8 @@ def next_month(month: str) -> str:
 
 
 def _checked_scope(value: object) -> int:
-    """A carried scope: an index into ``ERASURE_SCOPES`` (ValueError otherwise: a malformed run state)."""
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < len(ERASURE_SCOPES):
+    """A carried scope: an index into ``walked_scopes()`` (ValueError otherwise: a malformed run state)."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < len(walked_scopes()):
         raise ValueError(_BAD_CURSOR)
     return value
 
@@ -276,13 +334,14 @@ class EngineeringLineage:
         return following
 
     def _step(self, here: dict[str, Any]) -> dict[str, Any] | None:
-        """One step in the cursor's scope (``scope``, its index in ``ERASURE_SCOPES``: absent for the first, so a
+        """One step in the cursor's scope (``scope``, its index in ``walked_scopes()``: absent for the first, so a
         walk of the one scope ``default`` carries the cursors of before), then the next scope's claims."""
         here = dict(here)   # (the caller's cursor is left as it was)
         index = _checked_scope(here.pop('scope', 0))
-        following = self._scope_step(ERASURE_SCOPES[index], here)
+        scopes = walked_scopes()
+        following = self._scope_step(scopes[index], here)
         if following is None:
-            return {'part': 'claims', 'start': None, 'scope': index + 1} if index + 1 < len(ERASURE_SCOPES) else None
+            return {'part': 'claims', 'start': None, 'scope': index + 1} if index + 1 < len(scopes) else None
         return {**following, 'scope': index} if index else following
 
     def _scope_step(self, scope: str, here: dict[str, Any]) -> dict[str, Any] | None:

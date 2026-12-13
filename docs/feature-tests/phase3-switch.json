@@ -227256,6 +227256,547 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "0cee5f603"
       }
+    },
+    {
+      "id": "7.580.00",
+      "aliases": [
+        "7.580.0",
+        "2b"
+      ],
+      "title": "3g3-c Option A's rest, slice 2b: an erasure by email reaches the engineering copies M2 makes before M3's step 7, and M1 stops declaring `family_forms` (docs/multi-workspace.md, 3g3-c; TENETS.md D5). Outside a migration nothing changes. While a default migrates, the new `-c migrationDefault` (an operator's flag for the migration's window) gives the erasure its reach; without it an erasure that would reach the engineering data fails closed, and M2's two engineering steps (an operator's script) refuse.",
+      "source": {
+        "changelog": "7.580.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_an_erased_id_leaves_both_the_run_meta_m2_copied_and_its_original",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb630a68947bf7ff3ae959ca03270d5f597bb2ca0c21f86c1bca9fde772b40f4",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_an_erased_id_leaves_the_run_meta_m2_copied_under_defaults_id"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_an_erased_id_leaves_the_issue_claim_m2_copied",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "440628344c57cbe58cc33a2934e1347dc60a766026cc2331cc5d19dd1e069e2c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_persons_memory_m2_copied_is_erased",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "440628344c57cbe58cc33a2934e1347dc60a766026cc2331cc5d19dd1e069e2c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_actors_of_a_run_m2_copied_are_erased",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "440628344c57cbe58cc33a2934e1347dc60a766026cc2331cc5d19dd1e069e2c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_defaults_own_jobs_gain_no_engineering_reach",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "440628344c57cbe58cc33a2934e1347dc60a766026cc2331cc5d19dd1e069e2c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_walks_take_default_then_the_id_and_the_memory_the_same",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "440628344c57cbe58cc33a2934e1347dc60a766026cc2331cc5d19dd1e069e2c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheMigrationDefault::test_it_is_read_from_the_functions_variable",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "440628344c57cbe58cc33a2934e1347dc60a766026cc2331cc5d19dd1e069e2c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheMigrationDefault::test_a_value_that_is_no_workspace_id_is_read_as_none_never_raising[default]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f7996c5b368a97c08485a51270ba6096ab2dbd4922e14ee805c4e770bab214a",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheMigrationDefault::test_a_value_that_is_no_workspace_id_reads_as_malformed_never_raising[default]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheMigrationDefault::test_without_it_the_walk_is_the_engineering_scopes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "440628344c57cbe58cc33a2934e1347dc60a766026cc2331cc5d19dd1e069e2c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheMigrationDefault::test_at_step_7_the_same_id_is_walked_once",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "440628344c57cbe58cc33a2934e1347dc60a766026cc2331cc5d19dd1e069e2c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_until_the_erasure_walks_defaults_id_the_engineering_steps_refuse[None-engineering-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe4adced3f3aa46f5c8f03d6cbf933cae1fb98a53be2dc4ab92f68725417010e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_a_deployment_without_the_retention_function_is_refused_too",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe4adced3f3aa46f5c8f03d6cbf933cae1fb98a53be2dc4ab92f68725417010e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_the_flag_is_read_from_the_retention_function_by_its_name",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe4adced3f3aa46f5c8f03d6cbf933cae1fb98a53be2dc4ab92f68725417010e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_a_function_without_variables_reads_as_no_flag",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe4adced3f3aa46f5c8f03d6cbf933cae1fb98a53be2dc4ab92f68725417010e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_family_forms_is_no_longer_declared",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5863a01906493a87b47064c768b45bccb542066abf9a585249d884bcdaeff74",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_each_engineering_function_url_refuses_a_write_under_the_freeze[board]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5863a01906493a87b47064c768b45bccb542066abf9a585249d884bcdaeff74",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_only_named_reads_go_on_under_the_freeze",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5863a01906493a87b47064c768b45bccb542066abf9a585249d884bcdaeff74",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_m1_counts_a_live_engineering_run_busy",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5863a01906493a87b47064c768b45bccb542066abf9a585249d884bcdaeff74",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5863a01906493a87b47064c768b45bccb542066abf9a585249d884bcdaeff74",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_m2s_engineering_steps_wait_for_the_flag",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5863a01906493a87b47064c768b45bccb542066abf9a585249d884bcdaeff74",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_with_every_precondition_checked_and_passing_it_is_ready",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/migration-default.test.ts",
+          "name": "-c migrationDefault > is nothing without the flag",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e198045b123d9a800160ed6dc378f18d7817112baa37c6dc409bb4d9ff547b98",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/migration-default.test.ts",
+          "name": "-c migrationDefault > refuses -c engineeringWorkspace beside it: the step 7 deploy's flag takes its place",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e198045b123d9a800160ed6dc378f18d7817112baa37c6dc409bb4d9ff547b98",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-migration-default.test.ts",
+          "name": "voc-retention with -c migrationDefault > carries default's id for the erasure, and the engineering scope stays default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "450c0275d21c34083213dad167b572f8580559e7909714b932d0ad69307ca831",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-migration-default.test.ts",
+          "name": "voc-retention with -c migrationDefault > walks each engineering erasure partition under default then the id, and only those",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "450c0275d21c34083213dad167b572f8580559e7909714b932d0ad69307ca831",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-migration-default.test.ts",
+          "name": "voc-retention with -c migrationDefault > adds nothing without the engineering agents (no engineering erasure to point)",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "450c0275d21c34083213dad167b572f8580559e7909714b932d0ad69307ca831",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhileADefaultMigratesWithoutTheFlag::test_an_erasure_fails_before_it_deletes_anything",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aef4144399cb28f26c5c914974342e06d758bff2935c87375c40aa8274a01064",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestAnErasurePastM2sCopyWithoutTheFlag::test_it_fails_before_it_deletes_anything[engineering-None]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhileADefaultMigratesWithoutTheFlag::test_with_the_flag_naming_default_it_completes_and_another_id_fails[default]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aef4144399cb28f26c5c914974342e06d758bff2935c87375c40aa8274a01064",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestAnErasurePastM2sCopyWithoutTheFlag::test_with_the_flag_naming_default_it_completes"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhileADefaultMigratesWithoutTheFlag::test_a_window_that_reaches_the_engineering_runs_deletes_then_fails_named",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aef4144399cb28f26c5c914974342e06d758bff2935c87375c40aa8274a01064",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestAnErasurePastM2sCopyWithoutTheFlag::test_another_steps_record_or_another_workspaces_fails_nothing[members-None]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhileADefaultMigratesWithoutTheFlag::test_without_a_migrating_default_nothing_fails",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aef4144399cb28f26c5c914974342e06d758bff2935c87375c40aa8274a01064",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestAnErasurePastM2sCopyWithoutTheFlag::test_without_a_migrating_default_nothing_is_read"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheActorsCursor::test_a_carried_second_scope_is_the_migration_defaults",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6b3ec7b6cfa2b66796594b782b422562f9d91b4b011d51fe4311959bab6974a1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheActorsCursor::test_without_the_flag_a_second_scope_is_refused",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6b3ec7b6cfa2b66796594b782b422562f9d91b4b011d51fe4311959bab6974a1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_the_step_7_deploys_variable_reaches_default_too",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a1f0f4d5e4c8b83553e32c3fe15a6506cb1b14334e74bc1a3c40c9d4e0e3fc3c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_engineering_agents_without_voc_engineering_is_not_held",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a1f0f4d5e4c8b83553e32c3fe15a6506cb1b14334e74bc1a3c40c9d4e0e3fc3c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_held_its_apply_copies_nothing_and_its_dry_run_still_counts",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2294bc0a1802b83e6bfb5c65609237111266f78b272122fe29da8c96a7ff10b2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_the_bucket_copy_is_held_until_its_erasure_is_answered",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f3bf6bf26576029258aa048b1a09d869f4ad08e30d5b5b69fd4a1ff8273510ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f3bf6bf26576029258aa048b1a09d869f4ad08e30d5b5b69fd4a1ff8273510ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhileADefaultMigratesWithoutTheFlag::test_a_window_that_deletes_nothing_never_reaches_them_and_completes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aef4144399cb28f26c5c914974342e06d758bff2935c87375c40aa8274a01064",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhichJobsAreChecked::test_an_erasure_is_checked_up_front_while_an_engineering_phase_is_ahead[erase-remaining0-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aef4144399cb28f26c5c914974342e06d758bff2935c87375c40aa8274a01064",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhichJobsAreChecked::test_only_a_deployment_job_with_the_engineering_tables_and_workspaces_is_checked[tables0-run0-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aef4144399cb28f26c5c914974342e06d758bff2935c87375c40aa8274a01064",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheEngineeringMarksLast::test_a_resumed_phase_this_build_does_not_list_walks_each_phase_once",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f7996c5b368a97c08485a51270ba6096ab2dbd4922e14ee805c4e770bab214a",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheMigrationDefault::test_a_malformed_setting_is_walked_by_nothing_and_fails_every_check_named"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhileADefaultMigratesWithoutTheFlag::test_a_window_failing_at_the_engineering_marks_has_marked_the_workspaces_artifacts",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47476f967046c737e176dcb0c0e5b4984ee545b6d014f80d57554a163efbc7b3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhileADefaultMigratesWithoutTheFlag::test_a_malformed_setting_fails_an_erasure_named_while_a_default_migrates",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f7996c5b368a97c08485a51270ba6096ab2dbd4922e14ee805c4e770bab214a",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestWhileADefaultMigratesWithoutTheFlag::test_a_malformed_setting_fails_an_erasure_named_before_it_deletes_anything"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheEngineeringMarksLast::test_every_run_walks_the_workspaces_lineage_before_the_engineering_marks[None]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47476f967046c737e176dcb0c0e5b4984ee545b6d014f80d57554a163efbc7b3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheEngineeringMarksLast::test_a_hand_over_at_the_engineering_marks_carries_that_the_workspaces_lineage_was_passed",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47476f967046c737e176dcb0c0e5b4984ee545b6d014f80d57554a163efbc7b3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheEngineeringMarksLast::test_a_workspaces_lineage_not_due_is_passed_too",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47476f967046c737e176dcb0c0e5b4984ee545b6d014f80d57554a163efbc7b3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheEngineeringMarksLast::test_this_builds_hand_over_at_the_engineering_marks_resumes_there",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47476f967046c737e176dcb0c0e5b4984ee545b6d014f80d57554a163efbc7b3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheEngineeringMarksLast::test_the_build_befores_hand_over_there_walks_the_workspaces_lineage_first_from_its_start",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47476f967046c737e176dcb0c0e5b4984ee545b6d014f80d57554a163efbc7b3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestTheEngineeringMarksLast::test_an_erasure_with_the_workspaces_lineage_ahead_is_checked_after_it[event0-made0]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f7996c5b368a97c08485a51270ba6096ab2dbd4922e14ee805c4e770bab214a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The erasure's reach and M2's refusal matter only between M2's engineering copy and M3's step 7 of a real migration, with -c engineeringAgents=true and -c migrationDefault deployed: no dev mock or e2e fixture runs M2, the retention worker's erasure by email or the engineering agents, as for 3g3-c's earlier slices (7.577.00 and 7.578.00 on origin). The unit layer pins each rule over the real erasure phases on moto and the real M2 steps; the live verdict is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/3g3c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

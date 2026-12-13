@@ -17,6 +17,7 @@ import pytest
 
 from shared.migration_writes import MIGRATED_AT
 from shared.test.migrate_scripts import (
+    RETENTION_FUNCTION,
     copies_of,
     copy_deployment,
     dry_run_on,
@@ -157,6 +158,83 @@ def test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint(script, 
         assert not any(sk.startswith('MIGRATION#voc-engineering') for _pk, sk in rows_by_key(dep.workspaces))
     finally:
         next(deployments, None)
+
+
+#: voc-retention's ``MIGRATION_DEFAULT_WORKSPACE`` other than default's id (copy_deployment's ``migration_default``):
+#: unset, and another workspace's id.
+NOT_DEFAULTS: tuple[str | None, ...] = (None, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
+
+
+@pytest.mark.parametrize('apply', [True, False])
+@pytest.mark.parametrize('step', ['engineering', 'engineering-agents'])
+@pytest.mark.parametrize('named', NOT_DEFAULTS)
+def test_until_the_erasure_walks_defaults_id_the_engineering_steps_refuse(script, step, named, apply):
+    """3g3-c slice 2b (TENETS.md D5): before M3's step 7 an erasure by email walks default's id only with
+    -c migrationDefault naming it, so the steps that copy the engineering rows under it refuse (a dry run too), copy
+    nothing and keep no checkpoint until voc-retention carries it."""
+    deployments = copy_deployment(script, (), tables={TABLE: ROWS, 'voc-agents': ()}, migration_default=named)
+    dep = next(deployments)
+    try:
+        report = run_copy_step(script, step, dep.store, HOLDER, apply=apply)
+        assert (report['status'], report.get('reason'), report.get('workspace_id')) == (
+            'refused', 'erasure_not_ready', dep.ws)
+        assert _defaults(dep) == {}
+        assert not any(sk.startswith('MIGRATION#') for _pk, sk in rows_by_key(dep.workspaces))
+    finally:
+        next(deployments, None)
+
+
+def test_a_deployment_without_the_retention_function_is_refused_too(script):
+    """Fail closed: no voc-retention in the stacks reads as no flag."""
+    deployments = copy_deployment(script, (), tables={TABLE: ROWS}, retention=False)
+    dep = next(deployments)
+    try:
+        assert run_copy_step(script, 'engineering', dep.store, HOLDER).get('reason') == 'erasure_not_ready'
+    finally:
+        next(deployments, None)
+
+
+def test_the_step_7_deploys_variable_reaches_default_too(script):
+    """After M3's step 7 deploy (-c engineeringWorkspace, the migration's flag dropped) the erasure walks default's id
+    by ENGINEERING_WORKSPACE: a rerun of the steps goes on."""
+    function = [{'ResourceType': 'AWS::Lambda::Function', 'PhysicalResourceId': RETENTION_FUNCTION}]
+    lambdas = type('Lambda', (), {'get_function_configuration': staticmethod(lambda **_named: {
+        'Environment': {'Variables': {'ENGINEERING_WORKSPACE': 'ws_a', 'MIGRATION_DEFAULT_WORKSPACE': 'ws_b'}}})})()
+    assert script.erasure_reach(lambdas, function, '') == {'ws_a', 'ws_b'}
+
+
+def test_engineering_agents_without_voc_engineering_is_not_held(script):
+    """No engineering agents, no engineering erasure to wait for: the step copies voc-agents' rows (none here)."""
+    deployments = copy_deployment(script, (), tables={'voc-agents': ()}, migration_default=None)
+    dep = next(deployments)
+    try:
+        assert run_copy_step(script, 'engineering-agents', dep.store, HOLDER).get('reason') != 'erasure_not_ready'
+    finally:
+        next(deployments, None)
+
+
+def test_the_flag_is_read_from_the_retention_function_by_its_name(script):
+    """store_for finds voc-retention among the stacks' functions by its physical name (the prefix's form), never a
+    function whose name only begins with it (voc-retention-schedule's target is the worker itself)."""
+    def answering() -> object:
+        return type('Lambda', (), {'get_function_configuration': staticmethod(
+            lambda FunctionName: {'Environment': {'Variables': {'MIGRATION_DEFAULT_WORKSPACE': FunctionName}}})})()
+
+    function = [{'ResourceType': 'AWS::Lambda::Function', 'PhysicalResourceId': RETENTION_FUNCTION}]
+    other = [{'ResourceType': 'AWS::Lambda::Function',
+              'PhysicalResourceId': 'voc-retention-sweep-111122223333-us-east-1'},
+             {'ResourceType': 'AWS::SQS::Queue', 'PhysicalResourceId': RETENTION_FUNCTION}]
+    assert script.erasure_reach(answering(), function, '') == {RETENTION_FUNCTION}
+    assert script.erasure_reach(answering(), other, '') == frozenset()
+    assert script.erasure_reach(answering(), function, 'b') == frozenset()
+    prefixed = [{'ResourceType': 'AWS::Lambda::Function', 'PhysicalResourceId': f'b-{RETENTION_FUNCTION}'}]
+    assert script.erasure_reach(answering(), prefixed, 'b') == {f'b-{RETENTION_FUNCTION}'}
+
+
+def test_a_function_without_variables_reads_as_no_flag(script):
+    lambdas = type('Lambda', (), {'get_function_configuration': staticmethod(lambda **_named: {})})()
+    function = [{'ResourceType': 'AWS::Lambda::Function', 'PhysicalResourceId': RETENTION_FUNCTION}]
+    assert script.erasure_reach(lambdas, function, '') == frozenset()
 
 
 def test_only_a_table_the_deployment_may_leave_out_is_not_deployed(script):

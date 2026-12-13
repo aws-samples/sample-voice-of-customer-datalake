@@ -464,13 +464,15 @@ def test_an_account_in_neither_group_is_never_counted_a_member_for_projects_or_t
     assert counts['tokens']['owner_not_member'] == 1
 
 
-def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(script):
+def test_with_every_precondition_checked_and_passing_it_is_ready(script):
+    """Nothing is left declared or unbuilt (2's family_forms left with its tie in 3g3-c slice 2b:
+    test_migrate_default_engineering_tie.py; 6's job runs since 7.425.00), so a deployment whose every reader passes is
+    ready, and no check refuses as not checked."""
     report = _run(script, _readers(script))
-    assert (report['status'], script.exit_code(report)) == ('refused', 1)
+    assert (report['status'], script.exit_code(report)) == ('ready', 0)
     failed = [check['name'] for check in report['checks'] if not check['passed']]
-    assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
-    assert {check['precondition'] for check in report['checks'] if check['name'] in
-            {name for _n, name, _w in script.DECLARED}} == {2}  # 6's job runs read since 7.425.00
+    assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT] == []
+    assert script.DECLARED == ()
     assert _check(report, 's12a')['passed'] is True  # 3: S12a's parts, its agent part too, judged from the checkout
     assert _check(report, 'stream_consumers_skip')['passed'] is True  # 0: the consumers skip (7.318.00)
     assert _check(report, 'migration_lock')['passed'] is True  # 7: built, and free here (7.316.00)
@@ -694,7 +696,7 @@ _RECORDING_HANDLERS = {
 def test_each_declared_blocker_is_still_unbuilt(script):
     """Each declared blocker stays declared only while what shows it unbuilt holds: the slice that builds it makes
     its line here fail, and removes the entry with it."""
-    assert {name for _number, name, _why in script.DECLARED} == {'family_forms'}
+    assert {name for _number, name, _why in script.DECLARED} == set()  # family_forms: its tie, in its own file
     # 6 (no longer declared since 7.425.00): M3's skips count a skipping schedule as quiet, so each skipping job's run
     # already under way has a reader. The ingestion ticks' runs: the ingestor's SCHEDULED_RUN# row (M1's work
     # ``scheduled_runs``, since 7.404.00). Every other skipping schedule's job, and the retention window (deferred, not
@@ -713,15 +715,9 @@ def test_each_declared_blocker_is_still_unbuilt(script):
         assert re.search(rf"^\s*(with recorded_run|recorded\.enter_context\(deployment_run)\(.*'{job}'", source,
                          re.MULTILINE), (job, handler)
     assert set(_RECORDING_HANDLERS) == set(RECORDED_JOBS)
-    # 2: a family without its workspace form: the engineering agents and flows are the deployment's until 3g3-c (the
-    # Agents API still refuses an engineering flow in a workspace's library; Radar's reviews have their workspace form
-    # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
-    agents = (repo_root() / 'lambda' / 'api' / 'agents_handler.py').read_text('utf-8')
-    assert '_refuse_engineering_flow_in_workspace(definition, context)' in agents
-    # 2: no longer "the agents' runs until 3g3-r" (3g3-r2b): a run may be in default's workspace (the engineering
+    # 2: the agents' runs have their form since 3g3-r2b: a run may be in default's workspace (the engineering
     # scope's: shared/agent_runs_scope.py), started by a person (r2a) and by the heartbeat, whose tick walks that
     # workspace too (``_tick_scope`` over ``runs_workspace()``), so a migrated agent runs on its schedule there.
-    assert "the agents' runs until 3g3-r" not in {name: why for _n, name, why in script.DECLARED}['family_forms']
     heartbeat = (repo_root() / 'lambda' / 'agents' / 'heartbeat' / 'handler.py').read_text('utf-8')
     assert 'store.list_agents(table, workspace=workspace)' in heartbeat
     assert 'runs_workspace()' in heartbeat
@@ -2257,8 +2253,7 @@ def test_radars_settings_rows_beyond_its_three_are_a_blocker(script):
 
 def test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it(script):
     """A run queued and never started has its row in its agent's partition and no RUN# partition at all: since
-    3g3-r1 the family moves with its step (``agent-runs``), so its rows no longer refuse precondition 2's forms (the
-    declared ``family_forms`` still names the agents' runs until 3g3-r2 lets a run start in default)."""
+    3g3-r1 the family moves with its step (``agent-runs``), so its rows no longer refuse precondition 2's forms."""
     counts = script.families.count(_rows(script, ('voc-agents', 'AGENT#a1', 'META'),
                                          ('voc-agents', 'AGENT#a1', 'RUN#r1')))
     forms = script.family_checks(counts, '')[1]

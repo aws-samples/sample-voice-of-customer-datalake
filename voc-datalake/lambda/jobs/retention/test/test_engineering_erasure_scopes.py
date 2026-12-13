@@ -371,22 +371,23 @@ class TestDefaultsOwnErasure:
                                                 lambda: True))
 
         own, other = phases(SCOPE_ID), phases(OTHER_WS)
-        assert own.index(handler.PHASE_AGENT_MEMORY) < own.index(handler.PHASE_ENGINEERING_LINEAGE) \
-            < own.index(handler.PHASE_WORKSPACE_LINEAGE)
+        assert own.index(handler.PHASE_AGENT_MEMORY) < own.index(handler.PHASE_WORKSPACE_LINEAGE) \
+            < own.index(handler.PHASE_ENGINEERING_LINEAGE)
         assert handler.PHASE_AGENT_MEMORY not in other
         assert handler.PHASE_ENGINEERING_LINEAGE not in other
 
     @pytest.mark.usefixtures('engineering')
     def test_the_phases_of_defaults_whole_source_job_with_the_scope_set(self, worker_context):
         """Default's own whole-source job (7.475.00) with the scope default's id: its folders, its exports, the
-        engineering marks, then its projects' lineage; no agents' memory (an erasure by email's alone)."""
+        projects' lineage, then the engineering marks, last (3g3-c slice 2b's review); no agents' memory (an erasure by
+        email's alone)."""
         run = {**runs.new_run({}, 'erase'), 'field': SOURCE_FIELD, 'workspace_id': SCOPE_ID}
         phases = handler._phases(handler.Walk(handler._tables(), worker_context, {}, run, _no_filter, None,
                                               lambda: True))
 
         assert handler.PHASE_AGENT_MEMORY not in phases
         assert phases.index(handler.PHASE_RAW) < phases.index(handler.PHASE_EXPORTS) \
-            < phases.index(handler.PHASE_ENGINEERING_LINEAGE) < phases.index(handler.PHASE_WORKSPACE_LINEAGE)
+            < phases.index(handler.PHASE_WORKSPACE_LINEAGE) < phases.index(handler.PHASE_ENGINEERING_LINEAGE)
 
     def test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names(self):
         """7.469.00's shape before its setup drops ``workspace_id``: ``as_deployment_of`` set and a workspace that is

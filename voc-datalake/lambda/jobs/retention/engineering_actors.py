@@ -55,8 +55,8 @@ two leaves the META for a rerun to find. The audit trail is board_ballots.py's
 username.
 
 Which runs: the deployment's job only (the engineering agents are the deployment's, engineering_lineage.py), every
-scope of ``ERASURE_SCOPES`` (``default``, then the default workspace's id once ``ENGINEERING_WORKSPACE`` names it), each
-month's runs list from ``FIRST_MONTH`` to the clock's month (engineering_lineage.py's walk: a run started before the
+scope of ``walked_scopes()`` (``default``, then the default workspace's id once ``ENGINEERING_WORKSPACE`` or, before
+M3's step 7, ``MIGRATION_DEFAULT_WORKSPACE`` names it), each month's runs list from ``FIRST_MONTH`` to the clock's month (engineering_lineage.py's walk: a run started before the
 runs list, 7.47.00 to 7.50.00, is not reached), then each listed run: its ``META`` by one Query (``sk`` = ``META``),
 then, an ended run, its rows by one Query page a step for each sort-key prefix of ``ROW_PREFIXES`` (never its
 conversation, records or spend rows), every read strongly consistent and projected to its keys and those fields (META's ``status`` too). Not
@@ -70,7 +70,7 @@ update may set those attributes on any row of a run's or a runs list's partition
 the person's sub, to the marker.
 
 The cursor (person_walks.py's ``engineering`` part): ``{scope, month, from, listed, runs, stage, at}``: the scope's index
-in ``ERASURE_SCOPES``, the month, its runs list's next page and whether it is listed, the listed runs still to walk by
+in ``walked_scopes()``, the month, its runs list's next page and whether it is listed, the listed runs still to walk by
 their list rows' sort keys (a page at most), the first one's stage (0: its META; ``n``: the ``n``-th prefix) and where
 that prefix's Query resumes, and (7.500.00) ``live``: true while a run under way is read past its META (a part
 carried from 7.499.00 has none); one of the wrong shape fails the job (ValueError).
@@ -164,7 +164,7 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
         raise ValueError(_BAD_PART)   # (a workspace's part never names the deployment's engineering runs)
     part = _checked(carried)
     view = table_view(scope, tables[STORE_ENGINEERING])   # (the deployment's: ``scope`` is None)
-    walked = engineering_lineage.ERASURE_SCOPES[part['scope']]
+    walked = engineering_lineage.walked_scopes()[part['scope']]
     if part['runs']:
         return _run_step(run, view, walked, part, people, started)
     if not part['listed']:
@@ -175,7 +175,7 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
                 'listed': following is None}
     if part['month'] < max(FIRST_MONTH, clock().strftime('%Y-%m')):
         return {**part, 'month': next_month(part['month']), 'from': None, 'listed': False}
-    return _scope_start(part['scope'] + 1) if part['scope'] + 1 < len(engineering_lineage.ERASURE_SCOPES) else None
+    return _scope_start(part['scope'] + 1) if part['scope'] + 1 < len(engineering_lineage.walked_scopes()) else None
 
 
 def _run_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any], people: Collection[str],
@@ -270,7 +270,8 @@ def _checked(carried: object) -> dict[str, Any]:
     index, stage, runs = carried['scope'], carried['stage'], carried['runs']
     if _LIVE in carried and (carried[_LIVE] is not True or stage == 0 or not runs):
         raise ValueError(_BAD_PART)   # (only a run under way read past its META carries it)
-    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(engineering_lineage.ERASURE_SCOPES):
+    scopes = len(engineering_lineage.walked_scopes())
+    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < scopes:
         raise ValueError(_BAD_PART)
     if isinstance(stage, bool) or not isinstance(stage, int) or not 0 <= stage <= len(ROW_PREFIXES):
         raise ValueError(_BAD_PART)

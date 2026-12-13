@@ -167,6 +167,7 @@ class AgentMemoryEraser(PersonPhase):
 
 
 def erasure_scopes() -> tuple[str, ...]:
-    """The scopes the memory's erasure walks: the lineage pass's (engineering_lineage.py ``ERASURE_SCOPES``, read at
-    each call), so the two phases and the grants name the same ones."""
-    return engineering_lineage.ERASURE_SCOPES
+    """The scopes the memory's erasure walks: the lineage pass's (engineering_lineage.py ``walked_scopes``, the
+    migration's default before M3's step 7 included, read at each call), so the two phases and the grants name the same
+    ones."""
+    return engineering_lineage.walked_scopes()
