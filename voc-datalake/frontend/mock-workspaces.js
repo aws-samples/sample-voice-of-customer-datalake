@@ -425,6 +425,11 @@ function switchFixtures(member, shared) {
     : { ...workspace, members: workspace.members.filter((row) => row.sub !== shared.mockCaller.sub) });
 }
 
+/** `workspace` with the caller (`sub`), where a member, made its admin. */
+function adminIn(workspace, sub) {
+  return { ...workspace, members: workspace.members.map((row) => (row.sub === sub ? { ...row, role: 'admin' } : row)) };
+}
+
 /** A born deployment's workspaces (`required`): the caller in none of them, or none at all (`empty`); else null. */
 function bornFixtures(body, shared) {
   if (body.required === undefined) return null;
@@ -449,7 +454,7 @@ function bornRefusal(body) {
 }
 
 /**
- * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?, moved?}: the dev switch (no other method
+ * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?, moved?, adminEverywhere?}: the dev switch (no other method
  * is served); each call starts afresh. `moved: true` is a deployment moved into default ({@link isDeploymentMoved}).
  */
 function control(req, res, send, shared) {
@@ -468,7 +473,10 @@ function control(req, res, send, shared) {
       send(400, { success: false, error: born });
       return;
     }
-    const workspaces = body.enabled ? bornFixtures(body, shared) ?? switchFixtures(member, shared) : [];
+    const seeded = body.enabled ? bornFixtures(body, shared) ?? switchFixtures(member, shared) : [];
+    // `adminEverywhere: true` (the every-tab walk, e2e/tests/workspace-tabs.spec.ts): the caller is an admin of every
+    // workspace it belongs to, so it can make data in B as in A and read B as its admin.
+    const workspaces = body.adminEverywhere === true ? seeded.map((workspace) => adminIn(workspace, shared.mockCaller.sub)) : seeded;
     if (member !== undefined && !workspaces.some((workspace) => workspace.slug === member)) {
       send(400, { success: false, error: 'member must be the slug of a mock workspace (acme, juniper)' });
       return;

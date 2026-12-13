@@ -27,6 +27,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'cross-workspace',
   // The Library's project links before and after the projects' switch (its dev switch and workspaces; mock only).
   'library',
+  // The every-tab walk (the owner's workspace-bounds proof): the mock's scoped tabs here, every tab live.
+  'workspace-tabs',
   // 7.40.00: a workspace's life on a deployment (create … delete); it skips on the mock, whose side is workspace-admin.
   'workspace-lifecycle',
   // 6.05: the document canvas (needs the mock's read-only project; mock only until run on a deployment).

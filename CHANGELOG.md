@@ -18,6 +18,94 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.584.00] - 2026-12-13
+
+The owner's workspace-bounds proof, its step 2: **the every-tab walk**. It lands in one train with step 1, the API's
+two-workspace cases with the projects' switch on (7.583.00). The number is a working one, mapped at the carry.
+
+### Added
+
+- **The walk** (frontend/e2e/tests/workspace-tabs.spec.ts, Playwright, `@switched`).
+  - In workspace A it opens every tab of the app. On 13 of the 21 it makes the tab's data through the API, run-tagged,
+    and B gets a tagged twin, made the same way. The other 8 have no create here and are only opened in both (named
+    below).
+  - A shows its item, and B shows its twin before it's asked to show none of A's. So a B page that never loaded,
+    never resolved or can't read the tab fails rather than passes. The pages are checked to be the workspace's own,
+    not its not-found page.
+  - A's item address shows it in A and nothing of it under B; under B that page check has no twin of its own (only
+    B's navigation is seen to load first), and the API read is its control: 200 in A, the twin's 200 in B, and A's
+    404 from B. Where a page can't tell the two workspaces apart (the Data explorer's source folders), a read probes
+    it, each side's control first.
+  - Each create's id is read at its exact path in the answer and required.
+  - Last, someone outside A gets "Workspace not found" at each of A's tabs.
+  - On the dev mock, A and B are its acme and juniper with the switch on, the caller an admin of both (a new
+    test-only option of the mock's switch, `adminEverywhere`, mock-workspaces.js).
+  - Live (`E2E_SITE`, the two e2e users, for the owner's step 3 on a fresh stack), `E2E_TABS_A` and `E2E_TABS_B` name
+    two different workspaces the e2e admin administers. It makes and reads in both. The e2e user, checked to be in B
+    and not in A, is the outsider.
+- **Known gaps are named, never counted as proof.** A shared tab's read in one of item 1's tables whose check isn't in
+  yet (`NOT_BUILT`, still the deployment's with the slice that moves it; `BY_DESIGN_SWITCHED` and `NOT_YET_SWITCHED`,
+  whose no-leak check is its S3) is declared on its tab (`knownGap`) and named in the run's summary. Today all three
+  gaps are `NOT_BUILT`:
+  - Home: the briefing (3g3, phase 3's settings);
+  - Participants: its stores (B2b). Its own item lives there, so its live test is an expected failure until B2b;
+  - Agents: the assistant's plans (3g3).
+- **The tab list** (frontend/e2e/lib/workspaceTabs.json): each of the 21 tabs, with:
+  - the routes it reads;
+  - its create, and what it shows;
+  - its item address and read;
+  - whether the dev mock keeps its store per workspace.
+
+  The 19 routes that aren't tabs are each named with a reason.
+- **The walk runs outside the production shards** (e2e/unit/shard-groups.spec.ts `NOT_GROUPED`, with its reason): the
+  dev mock's `@switched` pass, and live only on a fresh stack with its two workspaces named.
+- **The list is held to the router** (src/workspaceTabs.lockstep.test.ts): every child route of `/` in routes.tsx is
+  listed exactly once, so a new route fails until it's added.
+- **The mock's shared tabs are held to the API's cases** (lambda/api/test/test_workspace_tabs_covered.py). On the mock
+  only the 5 tabs whose store it keeps per workspace are asserted: Data explorer, Feature requests, Members, Workspace
+  settings and Administration's boards. The other 16 are skipped there, and the run's summary names them. So every
+  route a skipped tab reads must be proven by a two-workspace check (`CASES`, `BY_DESIGN`, and with the switch on,
+  7.583.00's `SWITCHED_CASES`) or be a declared gap. A declared gap that has left those tables fails, so it comes off
+  when its check lands. 7.583.00's `CASES_TO_WRITE` never counts.
+
+### Tests
+
+- The lockstep vitest, red first: one route taken out of the list fails it, by name.
+- The walk on the dev mock (20261213-004743, with B's twin controls): its 5 scoped tabs and the not-found check pass,
+  and the summary names the 16 skipped tabs, the opened-only ones and the 3 known gaps. Red first (on the walk before
+  the twin controls, 20261212-224118): the mock's boards made one store for every workspace fails Feature requests and
+  Administration, each at "B shows none of A's".
+- test_workspace_tabs_covered.py: red until 7.583.00's cases cover the shared tabs' reads; it imports its
+  `SWITCHED_CASES`.
+
+### Not in it
+
+- **The mock's 16 shared stores stay one store** (voc-lead's 21:12, option (b)). Live, every tab is asserted, but not
+  every tab makes data. A tab the live run finds leaking, which the mock couldn't show, is a follow-up.
+- **Eight tabs are only opened, nothing made:** Home, Dashboard, Categories, Problems, Radar, Prioritization, Company
+  and Leadership. Their data (the feedback, its metrics, the briefing, Radar's brands, the PRD rows, the company
+  context, adoption) has no create here, so the walk checks only that each opens as the workspace's own in A and B.
+  Their bounds rest on the API's cases (test_workspace_tabs_covered.py), and the summary names them on every run.
+  Seeding feedback in A and B, so Dashboard, Categories and Problems show each side's own, is a follow-up.
+- **No create where it would replace a workspace's settings wholesale:** Radar's brand list and the company context.
+  Those tabs are opened and read, and their routes are held to the API's cases. Workspace settings sets each test
+  workspace's brand name (A's and B's), which is a fresh stack's own.
+- **Live, what the walk makes stays** in the two workspaces the run names (its creates go through the API, which the
+  run's ledger doesn't see); the fresh stack's teardown removes them with the workspaces. One thing outlives the
+  workspaces: Members adds a run-tagged address (`<tag>@example.com`) to A and to B, which on a real stack makes an
+  account in its user pool. Its teardown, or a cleanup of those addresses, removes them.
+- **Each tab's `reads` is from the page's API modules, not recorded from a run**, and the lockstep holds `/`'s direct
+  children only, not a tab's own sub-tabs (Agents' runs, spend, flows and connections; Administration's sections).
+  Recording each page's requests, and walking the sub-tabs, is a follow-up.
+
+### Tenet check
+
+- **D8 (a workspace's data is its own):** proven tab by tab through the app as a person uses it, on top of the API's
+  route cases, and live on a fresh stack for the owner's step 3.
+- **The other tenets:** untouched. Tests, the dev mock's spec list and one test-only option of its switch; no
+  product code.
+- **What it is not:** no change to the app, the API or the mock's stores.
+
 ## [7.583.00] - 2026-12-13
 
 Item 1 of the owner's workspace-bounds proof: the cross-workspace route test with the projects seam on
