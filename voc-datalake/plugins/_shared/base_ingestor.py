@@ -317,7 +317,8 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
         return {"status": "skipped", "reason": "not_configured"}
 
 
-#: At most this many object keys on a refusal's log line (an S3 notification holds one record in practice).
+#: At most this many object keys on a refusal's log line (an S3 notification holds one record in practice); the rest
+#: are counted on it (``objects_not_named``).
 _REFUSED_OBJECTS_CAP = 50
 
 
@@ -340,6 +341,9 @@ def _refused_run_names(event: object) -> dict:
             keys.append(unquote_plus(key))
     if keys:
         names["objects"] = keys[:_REFUSED_OBJECTS_CAP]
+    if len(keys) > _REFUSED_OBJECTS_CAP:
+        # (7.586.00) past the cap the line says how many keys it left out, never silently
+        names["objects_not_named"] = len(keys) - _REFUSED_OBJECTS_CAP
     return names
 
 

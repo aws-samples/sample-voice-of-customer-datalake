@@ -23,12 +23,22 @@ from urllib.parse import unquote_plus
 
 from botocore.exceptions import ClientError
 
-from email_intake.intake import MAX_RAW_BYTES, DeferredError, IntakeContext, Outcome, drop, process_email
+from email_intake.intake import (
+    MAX_RAW_BYTES,
+    DeferredError,
+    IntakeContext,
+    Outcome,
+    WorkspacesTableMissing,
+    deployment_context,
+    drop,
+    process_email,
+)
 from email_intake.state import IntakeState
 from shared.aws import get_bedrock_client, get_dynamodb_resource, get_s3_client, get_sqs_client, is_missing_s3_object
 from shared.email_intake_settings import today
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
+from shared.workspace_routing import Unroutable
 
 INBOUND_PREFIX: Final = 'inbound/'
 SES_SETUP_OBJECT: Final = 'AMAZON_SES_SETUP_NOTIFICATION'
@@ -40,6 +50,17 @@ DEFER_UNTIL_MINUTE: Final = 5
 #: A kept email's message (E3: no envelope, its headers naming a workspace inbox) comes back after this long: by then
 #: its SES notification has decided it (the retry finds its object gone), else it ends in the alarmed DLQ.
 KEPT_RETRY_SECONDS: Final = 900
+#: (7.586.00) A record kept on the queue because the move gives the deployment's mail nowhere to go, or cannot be
+#: told: fixed text naming the cause and the operator's step, never an address. The DLQ keeps a record 14 days
+#: (email-intake.ts), so the redrive is due within them (its DLQ alarm fires first); past that only the email's
+#: object in inbound/ (90 days) is left, and no step here takes it in again.
+UNROUTABLE_LINE: Final = ("Email kept on the queue: the cut-over's mark names no workspace, or default is not active, "
+                          "so the deployment's mail has nowhere to go. It is retried, then held in the intake DLQ: "
+                          "correct the mark (MIGRATION#mark in voc-workspaces) or default's workspace, then redrive "
+                          'the DLQ')
+NO_TABLE_LINE: Final = ('Email kept on the queue: WORKSPACES_TABLE is not configured, so whether the deployment moved '
+                        'cannot be told. It is retried, then held in the intake DLQ: set the table on the function, '
+                        'then redrive the DLQ')
 
 
 def _context() -> IntakeContext:
@@ -54,8 +75,8 @@ def _context() -> IntakeContext:
         queue_url=os.environ['PROCESSING_QUEUE_URL'],
         inbox_domain=os.environ.get('INBOUND_EMAIL_DOMAIN', '').strip().lower(),
         raw_bucket=os.environ.get('RAW_DATA_BUCKET', ''),
-        # (E2) a workspace inbox's status (its claim is in voc-aggregates); without the table every email is the
-        # deployment's
+        # (E2) a workspace inbox's status (its claim is in voc-aggregates), and (7.586.00) the move; without the table
+        # no email is decided (WorkspacesTableMissing: kept on the queue, NO_TABLE_LINE)
         workspaces=dynamodb.Table(workspaces) if (workspaces := os.environ.get('WORKSPACES_TABLE', '')) else None,
     )
 
@@ -123,7 +144,11 @@ def seconds_until_tomorrow(now: datetime | None = None) -> int:
 
 
 def _decide(ctx: IntakeContext, key: str, envelope: tuple[str, ...] | None) -> Outcome:
-    """The size first (HeadObject, covered by ``s3:GetObject``): an oversized email is never downloaded."""
+    """The size first (HeadObject, covered by ``s3:GetObject``): an oversized email is never downloaded. Once the
+    deployment moved, the deployment's part is default's (``deployment_context``, 7.586.00, read here once for the
+    email and kept by ``process_email``), its drop here too; a mark that routes nowhere or cannot be read, or no
+    ``WORKSPACES_TABLE`` (``WorkspacesTableMissing``), raises, so SQS brings the email back."""
+    ctx = deployment_context(ctx)
     size = int(ctx.s3.head_object(Bucket=ctx.bucket, Key=key).get('ContentLength', 0))
     if size > MAX_RAW_BYTES:
         return drop(ctx, 'too_large')
@@ -149,7 +174,9 @@ def _defer(ctx: IntakeContext, record: dict[str, Any], error: DeferredError) -> 
     if queue_url and record.get('receiptHandle'):
         ctx.sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=record['receiptHandle'],
                                           VisibilityTimeout=seconds_until_tomorrow())
-    # (each target that deferred counts its own: a workspace's cap never bumps the deployment's counters, E2)
+    # (each target that deferred counts its own: a workspace's cap never bumps the deployment's counters, E2; once
+    # moved the deployment's part is default's state there, 7.586.00. The fallback is never reached: a deferral raises
+    # only inside process_email's targets, which sets ``states`` to every one that deferred before raising it.)
     for state in error.states or (ctx.state,):
         state.count('deferred')
     if error.reason == 'daily_cap':
@@ -195,6 +222,13 @@ def lambda_handler(event: dict, context: Any) -> dict:
     for record in event.get('Records', []):
         try:
             done = _handle_record(ctx, record)
+        except Unroutable:
+            # (7.586.00) the move gives the deployment's mail nowhere to go: kept, and the operator told what to do
+            logger.error(UNROUTABLE_LINE)  # noqa: TRY400 — one fixed line is the whole cause; a traceback adds nothing
+            done = False
+        except WorkspacesTableMissing:
+            logger.error(NO_TABLE_LINE)  # noqa: TRY400 — one fixed line is the whole cause; a traceback adds nothing
+            done = False
         except Exception:
             logger.exception('Email intake failed; SQS will retry')
             done = False

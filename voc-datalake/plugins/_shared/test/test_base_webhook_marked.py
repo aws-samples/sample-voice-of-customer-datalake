@@ -1,6 +1,6 @@
 """plugins/_shared/base_webhook.py ``_marked_delivery``: a delivery on the deployment's address reads M3's mark
 (7.465.00). Its two edges the github_issues tests do not reach: no voc-workspaces configured, and a failed read of
-the freeze row."""
+the freeze row; and (7.586.00) that the rule it reads by is shared's ``route_marked``."""
 from __future__ import annotations
 
 from typing import Any
@@ -10,6 +10,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from _shared import base_webhook
+from shared.workspace_routing import Unroutable
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 
@@ -44,6 +45,19 @@ class _MalformedMark:
         if Key == {'pk': 'MIGRATION#mark', 'sk': 'mark'}:
             return {'Item': {**Key, 'migrated_to': 'not-a-workspace'}}
         return {}
+
+
+@pytest.mark.parametrize(('raised', 'delivery'), [(None, (False, None)), (Unroutable, (True, None))],
+                         ids=['not-moved', 'routes-nowhere'])
+def test_the_old_address_is_told_by_shareds_route_marked(raised, delivery):
+    """7.586.00 (the route split's slice C3): the mark's rule is shared/workspace_routing.py ``route_marked``, the
+    email intake's too; the webhook keeps its plugin check after it. ``route_marked`` answers None (not moved) or
+    raises ``Unroutable``."""
+    table = _MalformedMark()
+    with patch.object(base_webhook, 'get_workspaces_table', return_value=table), \
+            patch.object(base_webhook, 'route_marked', side_effect=raised, return_value=None) as route:
+        assert base_webhook._marked_delivery() == delivery
+    route.assert_called_once_with(table)
 
 
 def test_a_mark_naming_no_workspace_refuses_once_writes_open_never_the_deployments():

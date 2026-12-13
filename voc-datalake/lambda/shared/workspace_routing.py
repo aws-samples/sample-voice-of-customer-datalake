@@ -22,7 +22,9 @@ wrote in ``voc-workspaces``, never from what the caller sent (a header, a body o
 * a workspace inbox's address has a claim ``EMAIL_INBOX#{local}`` / ``META`` in voc-aggregates naming it
   (``workspace_id`` alone), written and released by its admins' settings (``claim_inbox``, ``release_inbox``, E1);
   the email intake worker reads it (``route_inbox``: ``claimed_by``, then the workspace's status, E2). No claim: the
-  deployment's mail, as before.
+  deployment's mail, as before;
+* the deployment's own address (a webhook's ``/webhooks/{plugin}``, the inbox's aliases) once M3's cut-over moved the
+  deployment: the mark ``MIGRATION#mark`` / ``mark`` in voc-workspaces names default (``route_marked``, 7.586.00).
 
 Either way the workspace must be ``active``: a row naming a malformed, unknown or ``deleting`` workspace raises
 ``Unroutable``, which each route answers exactly as it answers an unknown id (no oracle for which workspace owns
@@ -42,6 +44,8 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import consistent_item, is_conditional_check_failure
+from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import MARK_KEY, MARK_READ_ATTRIBUTES, MIGRATED_TO
 from shared.workspace import ACTIVE, WorkspaceContext
 from shared.workspace_ids import is_workspace_id, is_workspace_slug, ws_key
 from shared.ws_repo import (
@@ -68,6 +72,7 @@ __all__ = [
     'release_inbox',
     'release_lookup',
     'route_inbox',
+    'route_marked',
     'route_public_id',
     'route_vote_id',
     'route_workspace_id',
@@ -270,6 +275,21 @@ def claim_vote_route(aggregates: Any, session_id: str, scope: WorkspaceScope, at
     session rather than as expired: the vote was over either way."""
     aggregates.put_item(Item={**vote_route_key(session_id), WORKSPACE_FIELD: scope.ws, 'created_at': at, 'ttl': ttl},
                         ConditionExpression='attribute_not_exists(pk)')
+
+
+def route_marked(workspaces: Any) -> RoutedWorkspace | None:
+    """Where a delivery to the deployment's own address goes once M3's cut-over moved the deployment (the webhooks'
+    old address, 7.465.00; the email intake's aliases, 7.586.00, the route split's slice C3): None while it has not
+    moved (no mark row, or M3's freeze row still standing: the deployment's still, as before), else the
+    ``RoutedWorkspace`` of the active workspace the mark names (default, read from its own ``META``). Once writes are
+    open a mark naming no workspace id, or a default missing or not active, is ``Unroutable``: never the deployment's.
+    The mark, then the freeze row only when a mark exists, then default's ``META``, each strongly consistent and
+    uncached, so a rollback's cleared mark takes effect at the next delivery; a failed read raises, never read as not
+    moved."""
+    mark = consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES)
+    if mark is None or deployment_frozen(workspaces):
+        return None
+    return route_workspace_id(workspaces, mark.get(MIGRATED_TO))
 
 
 def route_vote_id(aggregates: Any, session_id: str, workspaces: Callable[[], Any]) -> RoutedWorkspace | None:

@@ -11,6 +11,7 @@ here (``test_the_reads_are_shareds``).
 """
 from __future__ import annotations
 
+import inspect
 import json
 from collections.abc import Iterator
 from typing import Any
@@ -257,3 +258,10 @@ def test_the_refusal_line_names_no_record_content(extractor, json_logs):
 
     [line] = [line for line in json_logs() if line['message'] == REFUSAL]
     assert 'pay button' not in json.dumps(line)
+
+
+def test_each_record_is_told_the_move_by_its_caller(extractor):
+    """7.586.00 (C2's review nit): ``moved`` is a required keyword of ``_process_record``, so no caller can leave it
+    out and extract a deployment upload past the move by a default."""
+    moved = inspect.signature(extractor._process_record).parameters['moved']
+    assert (moved.kind, moved.default) == (inspect.Parameter.KEYWORD_ONLY, inspect.Parameter.empty)

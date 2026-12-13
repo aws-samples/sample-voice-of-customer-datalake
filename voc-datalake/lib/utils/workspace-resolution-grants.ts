@@ -266,7 +266,8 @@ export const MIGRATION_MARK_READ_ATTRIBUTES = ['pk', 'sk', 'migrated_to'] as con
  *  while the freeze stands (lambda/shared/deployment_freeze.py); nothing is refused after the close. And (7.581.00)
  *  every scheduled job that reads the freeze, but the cost rollup, reads the mark beside it, leaving the deployment's
  *  branch once moved (lambda/shared/migration_mark.py `deployment_branch_closed`); the cost rollup reads the freeze
- *  alone, since the deployment's cost row is kept after the move. Never a write. */
+ *  alone, since the deployment's cost row is kept after the move. And (7.586.00) the email intake, whose aliases'
+ *  mail is default's once moved (lambda/shared/workspace_routing.py `route_marked`). Never a write. */
 export function grantMigrationMarkRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]);
 }

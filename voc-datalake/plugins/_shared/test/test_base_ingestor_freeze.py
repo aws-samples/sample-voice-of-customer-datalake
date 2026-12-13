@@ -255,6 +255,17 @@ def test_the_refusal_names_each_upload_object_by_its_decoded_key(workspaces):
         'plugin_id': 'test_source', 'objects': ['reviews/june 1.csv', 'reviews/a+b.json']}
 
 
+@pytest.mark.parametrize(('count', 'unnamed'), [(50, {}), (53, {'objects_not_named': 3})], ids=['cap', 'past-the-cap'])
+def test_the_refusal_names_at_most_fifty_objects_and_counts_the_rest(workspaces, count, unnamed):
+    """7.586.00 (C2's review nit): past the cap the line says how many keys it left out, never silently."""
+    _moved(workspaces)
+    keys = [f'reviews/{n}.csv' for n in range(count)]
+    records = [{'eventSource': 'aws:s3', 's3': {'bucket': {'name': 'b'}, 'object': {'key': key}}} for key in keys]
+    with patch.object(base_ingestor, 'logger') as logger, patch.object(base_ingestor, 'metrics'):
+        assert base_ingestor.run_in_workspace({'Records': records}, MagicMock()) == MOVED
+    assert logger.warning.call_args.kwargs['extra'] == {'plugin_id': 'test_source', 'objects': keys[:50], **unnamed}
+
+
 @pytest.mark.parametrize('event', DEPLOYMENT_WIDE_EVENTS, ids=['upload-or-empty', 'run-now', 'no-mapping'])
 def test_while_frozen_a_deployment_wide_run_runs_as_before_and_the_mark_is_not_read(workspaces, event):
     """Default 4: no new refusal during the freeze (its write refusals are the API's, M3-2; a late object is step

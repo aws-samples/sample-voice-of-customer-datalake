@@ -42,13 +42,15 @@ from shared.email_intake_settings import ALIASES
 from shared.ingest_schemas import validate_message
 from shared.logging import logger
 from shared.source_policy import policy_message
-from shared.workspace_routing import RoutedWorkspace, Unroutable, workspace_payload
+from shared.workspace_routing import RoutedWorkspace, Unroutable, route_marked, workspace_payload
 
 __all__ = [
     'MAX_RAW_BYTES',
     'DeferredError',
     'IntakeContext',
     'Outcome',
+    'WorkspacesTableMissing',
+    'deployment_context',
     'drop',
     'process_email',
 ]
@@ -84,6 +86,11 @@ class DailyCapError(DeferredError):
     reason = 'daily_cap'
 
 
+class WorkspacesTableMissing(RuntimeError):
+    """No voc-workspaces (``WORKSPACES_TABLE`` unset): whether the deployment moved cannot be told, so no email is
+    decided (7.586.00); the record fails and stays on the queue, then in the intake DLQ."""
+
+
 @dataclass
 class IntakeContext:
     s3: Any
@@ -95,11 +102,11 @@ class IntakeContext:
     inbox_domain: str
     #: The raw lake (``RAW_DATA_BUCKET``); '' = no raw copies.
     raw_bucket: str = ''
-    #: voc-workspaces, where a claiming workspace's status is read (E2; the claim is in voc-aggregates); None: no mail
-    #: is a workspace's.
+    #: voc-workspaces, where a claiming workspace's status is read (E2; the claim is in voc-aggregates) and the move
+    #: (7.586.00); None: no email is decided (``WorkspacesTableMissing``).
     workspaces: Any = None
     #: The workspace this context decides an email for, and the local part it was addressed to (None and '': the
-    #: deployment's).
+    #: deployment's; default's and '': the deployment's part once moved, ``deployment_context``).
     routed: RoutedWorkspace | None = None
     inbox_local: str = ''
     #: (the deployment's context) the local parts a workspace claims that this email was addressed at, routed or not
@@ -108,6 +115,9 @@ class IntakeContext:
     #: (the deployment's context) the envelope's local parts at the domain (E3), its channel's choice; None: no
     #: envelope, the headers' as before.
     delivered_locals: tuple[str, ...] | None = None
+    #: Whether this email's move was read (``deployment_context``, once per email, moved or not), so a second call
+    #: keeps the first answer and reads nothing (7.586.00, round 2).
+    move_read: bool = False
 
 
 @dataclass(frozen=True)
@@ -344,10 +354,11 @@ def _accept(ctx: IntakeContext, prepared: _Prepared, key: str, thread_id: str, i
     parsed, content = prepared.parsed, prepared.content
     summaries = _summaries(ctx, parsed.subject, content.attachments)
     section = compose.attachments_section(content.attachments, summaries)
-    # (a workspace's email: its own address is its channel; the deployment's: the aliases it was delivered to, E3)
+    # (a workspace's email: its own address is its channel; the deployment's, in default too once moved: the aliases it
+    # was delivered to, E3)
     delivered = (ctx.delivered_locals if ctx.delivered_locals is not None
                  else mime.recipient_aliases(parsed.message, ctx.inbox_domain))
-    aliases = [ctx.inbox_local] if ctx.routed is not None else [a for a in delivered if a not in ctx.workspace_locals]
+    aliases = [ctx.inbox_local] if ctx.inbox_local else [a for a in delivered if a not in ctx.workspace_locals]
     channel, feedback_type = compose.channel_and_type(aliases, text_cleanup.subject_tags(parsed.subject))
     attachments_key = _archive(ctx, key, prepared.item_id)
     item = compose.EmailItem(
@@ -433,14 +444,40 @@ def _decided(ctx: IntakeContext, prepared: _Prepared, key: str) -> Outcome:
     return outcome
 
 
+def deployment_context(ctx: IntakeContext) -> IntakeContext:
+    """The context the deployment's part of an email is decided in (7.586.00, the route split's slice C3, question 9):
+    ``ctx`` as before until M3's cut-over moved the deployment, then default's (shared/workspace_routing.py
+    ``route_marked``: a mark row naming default and no freeze row), so its dedupe rows, caps, counters, source profile
+    and raw copy are default's and its message is stamped with default. Default's own "address on" switch is not asked:
+    the aliases always answer. ``Unroutable`` (a mark naming no workspace id, a default missing or not active) and a
+    failed read raise before anything is decided, so SQS brings the email back and the alarmed DLQ keeps it at last:
+    never decided for the deployment, never dropped. Without voc-workspaces the move cannot be told:
+    ``WorkspacesTableMissing``, the same way (every deployed stack sets ``WORKSPACES_TABLE``). Read once per email: the
+    answer is recorded (``move_read``), so a context already read (moved or not; the handler's, then
+    ``process_email``'s) or a workspace's is returned as it is, and the two calls can never disagree."""
+    if ctx.move_read or ctx.routed is not None:
+        return ctx
+    if ctx.workspaces is None:
+        raise WorkspacesTableMissing
+    routed = route_marked(ctx.workspaces)
+    if routed is None:
+        return replace(ctx, move_read=True)
+    return replace(ctx, state=ctx.state.in_workspace(routed.scope), routed=routed, move_read=True)
+
+
 def _routed(ctx: IntakeContext, parsed: mime.ParsedEmail,
             envelope: Sequence[str] | None) -> tuple[bool, list[IntakeContext], IntakeContext]:
     """``targets`` on the envelope's recipients (E3: SES's, a Bcc'd address included), else on the headers (an S3
     event queued before E3, which names no envelope; ``process_email`` keeps such an email when they name a workspace
-    inbox), and the deployment's context, every claimed local part kept out of its channel."""
+    inbox), and the deployment's context (``deployment_context``'s), every claimed local part kept out of its channel.
+    Once moved, an email the deployment's context decides that also names default's own address is decided once, for
+    default, its channel the alias's (default 5: default's own context is left out)."""
     delivered = None if envelope is None else tuple(mime.envelope_aliases(envelope, ctx.inbox_domain))
     deployment, workspaces, claimed = _targets(ctx, list(delivered if delivered is not None
                                                          else mime.recipient_aliases(parsed.message, ctx.inbox_domain)))
+    moved = ctx.routed
+    if deployment and moved is not None:
+        workspaces = [target for target in workspaces if target.routed is None or target.routed.ws != moved.ws]
     return deployment, workspaces, replace(ctx, workspace_locals=claimed, delivered_locals=delivered)
 
 
@@ -451,7 +488,9 @@ def process_email(raw: bytes, key: str, ctx: IntakeContext, *, envelope: Sequenc
     ``DeferredError`` when one must wait for tomorrow (model budget, daily cap): SQS brings the email back. The first
     accepted outcome, else the first. Without an envelope, an email whose headers name a workspace inbox is decided
     for no one and ``kept`` (left in ``inbound/``): a header never routes, and its SES notification (the cut-over's
-    overlap) or an operator decides it."""
+    overlap) or an operator decides it. Once M3's cut-over moved the deployment, the deployment's part is default's
+    (``deployment_context``, read first, so even a drop before routing counts on default's counters)."""
+    ctx = deployment_context(ctx)
     prepared = _prepare(raw, ctx)
     if isinstance(prepared, Outcome):
         return prepared

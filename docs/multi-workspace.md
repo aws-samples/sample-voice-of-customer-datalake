@@ -236,7 +236,8 @@ and files named here are the planned ones unless the table lists them.
 | 7.581.00 | 3h-M3, **the route split's slice C1, the scheduled jobs** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **after the close every scheduled job leaves the deployment's branch**, not only while the freeze row stands (`shared/migration_mark.py` `deployment_branch_closed`: the freeze row, then the mark, each strongly consistent and uncached, any mark row closing it, a failed read raising), so none writes the old keys default no longer reads: the plugins' ingestion ticks, the Radar scan, the memory scanner and retention, the brief dispatch (all of it, question 12: no scheduled brief from the move until S10), the agents' heartbeat (its deployment pass only: default's still runs with `-c engineeringWorkspace` naming the mark's workspace, the hold's runbook line; with none, or another, it wakes no agent, warned and counted, `AgentHeartbeatDefaultPassSkipped`) and the adoption rollup, each keeping its fail-closed shape and metric (which now means "the deployment's branch closed"), the log naming the move, and the result too where the job returns one (`deployment_moved`); each of those seven jobs' roles reads the mark (`grantMigrationMarkRead`). The cost rollup reads the freeze alone, by design: it skips its deployment row only while frozen (`DEPLOYMENT#COST` is kept, a platform row default never reads, so the move never leaves it and it is written once moved), and its role holds no mark read. [The scheduled jobs](#quiescence)' table says what each does after the mark. With 7.575.00's review nits (the rollback check's audit row, check (3)'s second cause, VocWebSearchStack's one function). C2 (S3) and C3 (email) owed. Load: at most one more GetItem per job run (two for the heartbeat once moved), on one key. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.581.00. |
 | 7.582.00 | The engineering bucket's erasure, part A (the owner's "Build it first"; TENETS.md D5; nothing changes without `-c engineeringAgents=true`): **an erasure by email deletes every version of the person-bearing objects of each ended engineering run that names the person**, in every walked scope, before it clears the run's values (`engineering_actors.py` detect, objects, clear; `engineering_objects.py`: the run's prefix but its `_manifest/`, its reports, its ended children's seeds; a workspace scope's exports noted for the sweep), with `ENGINEERING_WORKSPACE_BUCKET` and ListBucketVersions and DeleteObjectVersion on each literal scope's `runs/` and `reports/` only; without the bucket a reached run fails the job, named. Not in it: a run that only cites the person's erased reviews (part B, then `ENGINEERING_OBJECTS_HELD` lifted), a knowledge pack's `author` (named; its new version a follow-up). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.582.00. |
 | 7.583.00 | 3h, **the workspace-bounds proof with the projects seam on** (item 1 of the owner's proof; RESOLVE stays off): the cross-workspace route test as a deployment born on workspaces serves the routes, every pending route in exactly one switch-on table (`cross_workspace_switch_on_tables.py`): 146 with a two-workspace case (no leak found), 148 named with their reason and checked for what they answer and change. Two fixes: a persona write the project does not hold answers 404, not 500 (today, seam on or off); an engineering route not per workspace yet resolves the workspace before its 409, so a workspace the caller may not enter answers the one 404 (once the switch is on). Open: the voice evidence under `scratch/voice/`, outside a workspace's prefix (D8; being moved under `ws/{ws}/`). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.583.00. |
-| 7.585.00 | 3h-M3, **the route split's slice C2, S3 objects outside `ws/`** (precondition (e4), question 10; nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **after the close an S3 object outside `ws/` is refused and kept.** The ingestors' one entry (`plugins/_shared/base_ingestor.py` `run_in_workspace`) refuses every deployment-wide run that is not the tick once moved (an S3 import upload outside any `ws/{ws}/` folder, its reprocess, a Run now naming no workspace): nothing built, read or written, `deployment_moved`, `IngestorDeploymentMoved`; the object stays (the role cannot delete it; the operator uploads it again into default's `ws/` folder). The product-doc extractor refuses a deployment upload (`projects/...`) once moved, with a stdlib copy of the reads held LOCKSTEP to `shared/`'s, read once per batch: nothing written, the record left `pending` in the old keys, `ProductDocDeploymentMoved`; a read that fails raises, no record touched, and Lambda retries the event. Each refusal's log line names the object. Both read the freeze row, then the mark (C1's rule: any mark row is a move, a failed read raises); while frozen nothing changes (default 4). Every ingestor role and the extractor's read the two rows. With C1's review nits (the not-configured errors name the freeze or the mark; the test stand-ins answer None). C3 (email) owed. Load: one or two more GetItems per deployment-wide ingestor run and per deployment upload, on two keys. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.585.00. |
+| 7.585.00 | 3h-M3, **the route split's slice C2, S3 objects outside `ws/`** (precondition (e4), question 10; nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **after the close an S3 object outside `ws/` is refused and kept.** The ingestors' one entry (`plugins/_shared/base_ingestor.py` `run_in_workspace`) refuses every deployment-wide run that is not the tick once moved (an S3 import upload outside any `ws/{ws}/` folder, its reprocess, a Run now naming no workspace): nothing built, read or written, `deployment_moved`, `IngestorDeploymentMoved`; the object stays (the role cannot delete it; the operator uploads it again into default's `ws/` folder). The product-doc extractor refuses a deployment upload (`projects/...`) once moved, with a stdlib copy of the reads held LOCKSTEP to `shared/`'s, read once per batch: nothing written, the record left `pending` in the old keys, `ProductDocDeploymentMoved`; a read that fails raises, no record touched, and Lambda retries the event. Each refusal's log line names what it refused: an upload's object key, or a Run now's execution id. Both read the freeze row, then the mark (C1's rule: any mark row is a move, a failed read raises); while frozen nothing changes (default 4). Every ingestor role and the extractor's read the two rows. With C1's review nits (the not-configured errors name the freeze or the mark; the test stand-ins answer None). C3 (email) owed. Load: one or two more GetItems per deployment-wide ingestor run and per deployment upload, on two keys. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.585.00. |
+| 7.586.00 | 3h-M3, **the route split's slice C3, email to the deployment's aliases** (precondition (e4), question 9; nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **after the close the deployment's part of an email is default's.** The email intake (`lambda/email_intake/intake.py` `deployment_context`, read first for each email, the handler's size drop included) asks `shared/workspace_routing.py` `route_marked`, the webhooks' rule lifted into `shared/` (`plugins/_shared/base_webhook.py` `_marked_delivery` now calls it, its answers unchanged, one mark read fewer with no mark): the mark, then the freeze row only when a mark exists, then default's `META` status, each strongly consistent and uncached. Once moved (a mark row and no freeze) an email to a deployment alias, or to a local part no workspace claims, is decided on default's state: its dedupe rows, caps, counters (a drop before routing too), model budget, source profile and raw copy (`ws/{d}/raw/email_intake/`), queued stamped with default, its channel the alias it was sent to; default's own "address on" switch is not asked. An email naming an alias and default's own address is decided once, for default, with the alias's channel (default 5). A mark naming no workspace id, a default missing or not active, a read that fails, or a worker without `WORKSPACES_TABLE` raises before anything is decided: SQS brings the email back, then the alarmed intake DLQ keeps it, one fixed log line naming the cause and the operator's step; never decided for the deployment, never dropped. Default's own address switch stops only its own address after the move, not the aliases (the settings page's words owed, E). While the freeze stands, and with no mark, nothing changes. The intake's role gains the freeze and the mark reads (it held default's status read since E2). With C2's review nits (the extractor's `moved` a required argument; the refusal line counts the object keys past its 50, `objects_not_named`; the extractor's last state after Lambda's retries, in (e4)'s C2). Slice C is complete. Load: the move read once per email: one GetItem more per email before any migration (the mark), two while frozen (the mark, the freeze row), three once moved (and default's `META`); at most two intake workers at once. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.586.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -888,6 +889,17 @@ A workspace's email inbox (docs/email-intake.md) is in parts, each behind the pr
   without an envelope (an S3 event from before E3) whose headers name a workspace inbox is decided for no one and
   kept in `inbound/` for its envelope (its message comes back after 15 minutes, by when its SES notification has
   decided it, else it ends in the alarmed intake DLQ); one naming none is the deployment's, as before.
+- **After the move (7.586.00, the route split's slice C3).** Once M3's cut-over moved the deployment (a mark row
+  naming default, no freeze row), the deployment's part of an email is default's: its aliases' mail, and a local part
+  no workspace claims, are decided on default's state, stamped with default, the alias as its channel, default's own
+  address switch not asked; an email naming an alias and default's own address is decided once, for default. **For
+  default's admins:** turning default's own address off (Settings, its email inbox) stops mail to `default@<domain>`
+  only; mail to the deployment's aliases (feedback, ideas, bugs, reviews) still lands in default, and its caps are
+  how to slow it (the settings page does not say so yet: owed, the SPA's, E). An email with no envelope (an S3 event
+  from before E3) whose headers name an alias and default's own address is decided for default from its headers,
+  where before the move it was kept for its envelope. A mark or a default that routes nowhere, a read that fails, or
+  a worker without `WORKSPACES_TABLE` raises, so the email comes back and ends in the intake DLQ, its cause and the
+  operator's step on one log line ([the cut-over mark](#the-cut-over-mark)'s (e4), C3).
 
 ### The configuration cut-over (7.08.00)
 
@@ -3941,10 +3953,11 @@ comparison lands).
   (a)), and the scheduled jobs: they skipped the deployment's branch only while the freeze row stood
   (`deployment_frozen`, [the scheduled jobs](#quiescence)), so once the close lifted it their deployment branch wrote
   the old keys again (C1, 7.581.00, closes it: they read the mark too).
-  **Slices A (7.566.00), B (7.567.00), D (7.574.00), E (7.569.00) and C's first two parts, C1 (7.581.00) and C2
-  (7.585.00), are built; C3 is owed** (the split in five, each
+  **Slices A (7.566.00), B (7.567.00), D (7.574.00), E (7.569.00) and C, in its three parts, C1 (7.581.00), C2
+  (7.585.00) and C3 (7.586.00), are built: all five** (the split in five, each
   its own release; the answers to its questions change table lines, not the design). **All five
-  land before `run --apply` is lifted, D and E included** (slice B, 7.567.00): after the move the stream's and the web
+  land before `run --apply` is lifted, D and E included, and with them C's one precondition (the webhooks
+  without `WORKSPACES_TABLE`, below)** (slice B, 7.567.00): after the move the stream's and the web
   app's sentences still send a person "outside a workspace", where the move's 409 answers, a dead end until they do:
   - **A, built (7.566.00): the moved state and the Python APIs.** Moved means a mark row and no freeze
     (`shared/migration_mark.py` `deployment_moved`'s definition; a malformed mark counts), read through the freeze's
@@ -4031,7 +4044,7 @@ comparison lands).
     The web app's agents calls send no header
     (frontend/src/api/agentsApi.ts), so inside default after the move they answer "open a workspace first": E. The
     web app's `projectsPerWorkspace` (frontend/scripts/deploy.sh) is not checked by the resume: a UX risk, named.
-  - **C: the scheduled jobs and the writers no request reaches**, in three releases:
+  - **C: the scheduled jobs and the writers no request reaches**, in three releases, all built (C3 completes it):
     - **C1, built (7.581.00): the scheduled jobs.** Seven of the eight skips (the plugins' ingestion ticks, the Radar
       scan, the memory scanner and retention, the brief dispatch, the agents' heartbeat, the adoption rollup) read
       `shared/migration_mark.py` `deployment_branch_closed`: `frozen` while the freeze row stands (the mark not read),
@@ -4089,7 +4102,10 @@ comparison lands).
         event again. **The refused record** stays `pending` in the deployment's old keys (`PROJECT#{id}`), where
         no reader in default looks, so nobody sees it stall; uploading the document again inside default works.
         Its role gains the two reads. Its exposure is small: only an upload URL presigned up to 600 s before the
-        close (`api/product_context.py`) can still put an object there.
+        close (`api/product_context.py`) can still put an object there. **Its last state after the retries:** the
+        extractor has no asynchronous on-failure destination, so a read that keeps failing past Lambda's two
+        retries (a lasting throttle) leaves the upload's record `pending`, with the error in its log and nothing
+        else; uploading the document again is the way out (no destination is built here).
 
       While the freeze stands nothing changes (default 4: no new refusal during the freeze; an object that lands
       after M3's wait and drain is the late write step 7's last check finds). **A refused deployment-wide Run now**,
@@ -4099,9 +4115,44 @@ comparison lands).
       M3's quiescence count (`scripts/workspaces/migration_quiet.py` `runs_running`) counts `running` run rows with
       no age limit, so after a rollback such a row blocks a second hold until it is set to `error`: the
       rollback's runbook line below. Named, not in C2: no alarm on the two metrics yet.
-    - **C3, owed: email to the deployment's aliases** re-routed to default.
+    - **C3, built (7.586.00): email to the deployment's aliases, re-routed to default** (question 9, as the plan
+      agreed on 2026-12-12: after the move such email is default's; default 5). The routing is
+      the email intake Lambda's, not the receipt rule's (SES stores, publishes and queues every email as before), so
+      the move is read there: `lambda/email_intake/intake.py` `deployment_context`, first for each email (in the
+      handler before its size drop; read once per email, its answer, moved or not, recorded on the context,
+      `move_read`, so `process_email` keeps it and reads nothing), asks `shared/workspace_routing.py`
+      `route_marked`, the webhooks' `_marked_delivery` rule lifted into `shared/` (the webhooks call it too, their
+      plugin check after it, their answers unchanged): the mark row, the freeze row only when a mark exists, then
+      the marked workspace's `META` status, each strongly consistent and uncached. Not moved (no mark, or the freeze
+      still standing): everything as before. Once moved, the part the deployment would decide (a deployment alias,
+      a local part no workspace claims) is decided for default: default's dedupe rows (`WS#{d}#email_intake#...`,
+      each listed for its hard delete), caps, counters (a guard's drop before routing too), model budget, source
+      profile and raw copy (`ws/{d}/raw/email_intake/`), the message stamped with default (`workspace_payload`), its
+      channel the alias it was sent to. Default's own "address on" switch is not asked: the aliases always answer.
+      **Default 5:** an email naming an alias and default's own address is decided once, for default, with the
+      alias's channel (default's own context is left out, its address kept out of the channel as any claimed one);
+      default's address alone is its own, as before, and another workspace's address beside an alias is still that
+      workspace's. Without an envelope, such an email (an alias and default's address in its headers) is decided for
+      default once moved, where before the move it was kept for its envelope. **Default's own address switch**
+      stops only `default@<domain>` after the move, not the aliases: its settings page does not say so yet (owed,
+      the SPA's, E). **Fails closed:** a mark naming no workspace id, a default missing or not active, a read that
+      fails, or a worker without `WORKSPACES_TABLE` (it cannot tell the move) raises before any target is decided or
+      anything written; the record fails, SQS delivers it again (`maxReceiveCount` 8), then the alarmed intake DLQ
+      keeps it, its object still in `inbound/`: never decided for the deployment, never dropped. The first two and
+      the missing table each log one fixed line naming the cause and the operator's step (correct the mark or
+      default, or set the table, then redrive the DLQ). The intake's role gains the freeze and the mark reads
+      (`grantMigrationFreezeRead`, `grantMigrationMarkRead`); default's `META` status read is E2's. The inbound
+      spool (`inbound/`, `inbound-raw/`) stays the deployment's, as E2 left it. Load: one GetItem more per email
+      before any migration (the mark), two while frozen, three once moved, at most two intake workers at once
+      (`INTAKE_MAX_CONCURRENCY`).
     - Named, not in C: the queue consumers' backstop metric; the retention window (not a skip, above); the
       engineering schedules (3g3-c).
+    - **A precondition of `run --apply`, not built yet** (voc-lead, 12-13): the webhooks' branch without
+      `WORKSPACES_TABLE` (`plugins/_shared/base_webhook.py` `_marked_delivery`) cannot tell the move and still
+      serves the deployment's address deployment-wide after the close, so a delivery lands in the deployment's
+      place, which default no longer reads: data out of place, the rule the scheduled jobs are held to. Before the
+      lift it fails closed without the table, as the email intake does (C3). Every deployed stack sets the table,
+      so this closes a path a misconfigured stack would take.
   - **D, built: the chat stream, the assistant, the plan-step Lambda and MCP's tokens**, by A's rule.
     - The stream's freeze reader (lambda/stream/src/assistant/runtime/deployment-freeze.ts) reads the mark with no
       freeze too, by `deployment_freeze.py`'s rule (sticky once moved, a malformed mark moved to no workspace, a

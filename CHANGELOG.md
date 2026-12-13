@@ -18,6 +18,133 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.586.00] - 2026-12-13
+
+The route split's slice C3 (docs/multi-workspace.md, the cut-over's precondition (e4), question 9): after the close,
+email to the deployment's aliases is default's. The routing is the email intake Lambda's (the SES receipt rule only
+stores, publishes and queues), so the move is read there, by the webhooks' rule lifted into `shared/`. Nothing
+changes before a mark exists, and only M3's script, whose command line still refuses `run --apply`, writes one. With
+C2's review nits. Slice C is complete.
+
+### Changed
+
+- **`shared/workspace_routing.py` `route_marked`** (new): where a delivery to the deployment's own address goes. None
+  while the deployment has not moved (no mark row, or M3's freeze row still standing); default's `RoutedWorkspace`
+  once moved (the mark naming an active workspace, read from its own `META`); `Unroutable` once writes are open for a
+  mark naming no workspace id or a default missing or not active. The mark, then the freeze row only when a mark
+  exists, then default's `META`, each strongly consistent and uncached; a failed read raises. The webhooks'
+  `_marked_delivery` (`plugins/_shared/base_webhook.py`) now calls it, then its own plugin check: the same answers in
+  every case, one mark read fewer when there is no mark.
+- **The email intake decides the deployment's part in default once moved** (`lambda/email_intake/intake.py`
+  `deployment_context`, read once per email, first: in the handler before its size drop, the answer recorded on the
+  context, moved or not, `move_read`, and kept by `process_email`): an email to a deployment alias, or to a local
+  part no workspace claims, is decided on default's state (its dedupe rows `WS#{d}#email_intake#...`, each listed for its hard delete, its caps, counters, model budget,
+  source profile and raw copy under `ws/{d}/raw/email_intake/`), queued stamped with default (`workspace_payload`),
+  its channel the alias it was sent to. A drop before routing (too large, unparseable, a guard, no text) counts on
+  default's counters too, so nothing lands in the deployment's old keys. Default's own "address on" switch is not
+  asked: the aliases always answer.
+- **Default 5:** an email naming an alias and default's own address is decided once, for default, with the alias's
+  channel (default's own context is left out of the targets; its address stays out of the channel, as any claimed
+  one). Default's address alone is its own, as before; another workspace's address beside an alias stays that
+  workspace's.
+- **Fails closed:** a mark naming no workspace id, a default missing or not active, a read that fails, or a worker
+  without `WORKSPACES_TABLE` (it cannot tell the move; every deployed stack sets it, so a working stack is unchanged)
+  raises before any target is decided or anything is written: the record fails, SQS delivers it again, then the
+  alarmed intake DLQ keeps it, the object still in `inbound/`. Never decided for the deployment, and not dropped
+  while the DLQ keeps it. The
+  mark's fault and the missing table each log one fixed line (`UNROUTABLE_LINE`, `NO_TABLE_LINE` in
+  `lambda/email_intake/handler.py`) naming the cause and the operator's step (correct the mark or default, or set the
+  table, then redrive the DLQ within its 14 days' retention: past them the record is gone, and only the email's
+  object in `inbound/`, kept 90 days, is left, which no step takes in again), never an address. While the freeze
+  stands, and with no mark, nothing changes.
+- **Without an envelope** (an S3 event from before E3), an email whose headers name an alias and default's own address
+  is decided for default once moved, where before the move it was kept for its envelope.
+- **Default's own address switch** stops only `default@<domain>` after the move; mail to the aliases still lands in
+  default.
+- **The grants**: the intake's role reads the freeze row (`grantMigrationFreezeRead`) and the mark
+  (`grantMigrationMarkRead`), GetItem of one key each, its attributes only; default's `META` status read is E2's.
+- **C2's review nits**: the product-doc extractor's `_process_record(moved=...)` is a required keyword; the base
+  ingestor's refusal line counts the object keys it leaves out past its cap of 50 (`objects_not_named`).
+- **Round 1's review**: the webhooks' marked and routed deliveries share one plugin check (`_enabled_delivery`);
+  `_defer`'s fallback state is said to be unreachable (every deferral out of `process_email` names its states).
+
+### Docs
+
+- docs/multi-workspace.md (e4): C1, C2 and C3 built: slice C complete, and with it all five slices; C3's bullet
+  (question 9's answer as built, default 5, the fail-closed path, the grants, the load, no envelope); "Email
+  intake per workspace" gains "After the move", with what default's address switch does then, in an admin's words;
+  the 7.586.00 row. C2's nits: the extractor has no asynchronous on-failure destination, so a read that keeps failing
+  past Lambda's two retries leaves the record `pending` with an error log (said, not built); the 7.585.00 row's line
+  on what each refusal names (an upload's object key, or a Run now's execution id).
+
+### Load
+
+Before any migration one more strongly consistent GetItem per email (`MIGRATION#mark`), two while frozen, three once
+moved (the mark, the freeze row, default's `META`); at most two intake workers at once (`INTAKE_MAX_CONCURRENCY`).
+The webhooks read the mark once, not twice, when there is none. No new table, index, route or write.
+
+### Tests
+
+`lambda/shared/test/test_route_marked.py` (new): no mark (only the mark read), moved (the three reads in order),
+frozen (default, a malformed mark or one naming nothing: not moved, default unread), a malformed mark or a missing,
+deleting default once writes open (`Unroutable`), a failed mark, freeze or `META` read raises.
+`lambda/email_intake/test/test_deployment_moved.py` (new): once moved an alias's and an unclaimed part's email is
+default's, in default's keys only; its raw copy by default's profile under its prefix; default's caps apply; a guard's
+drop and the handler's size drop count on default's counters; an alias and default's address decided once, the alias's
+channel, no `deduped` count on default (red with default 5's filter deleted), and without an envelope too; default's
+address alone and another workspace's beside an alias as before; a malformed mark, a mark naming nothing, a deleting or
+missing default raise with nothing written; a mark that cannot be read fails the record with the email kept in
+`inbound/`; a mark that routes nowhere and a missing voc-workspaces fail the record with their fixed lines; frozen and
+no mark as before; the GetItems per email through the worker, exactly one before any migration, two while frozen,
+three once moved (red on round 1's code, which read the mark again in `process_email`: two and four). The fixtures'
+context carries an empty voc-workspaces.
+`plugins/_shared/test/test_base_webhook_marked.py`: the old address is told by `route_marked` (not moved, routes
+nowhere). `plugins/_shared/test/test_base_ingestor_freeze.py`: at most 50 object keys, the rest counted.
+`lambda/product_doc_extractor/test/test_deployment_moved.py`: `moved` is a required keyword. CDK
+(`email-intake-workspaces`): the worker's voc-workspaces reads are exactly the status read, the freeze row's and the
+mark's. Each behaviour test red on 7.585.00's code (the missing table and the log lines red on round 0's); the guard
+tests (frozen, no mark, default's own address alone, another workspace's beside an alias, 50 keys) pass on it by design,
+and the webhooks' own suites pass unchanged.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.586.00 seeded with its new and changed tests by the gate's register
+  (run in the coordinator's checks before the commit), and an e2e `live-only` exemption proposed: nothing a browser
+  reaches changes before a real cut-over writes the mark. Retires proposed for 7.331.00's two accepted entries C3
+  changes (`docs/test-verdicts/7.331.00/`): the E2 CDK pin "reads nothing of voc-workspaces but a workspace's
+  status" (retitled: the worker reads the freeze row and the mark too) and
+  `test_without_voc_workspaces_every_email_is_the_deployments` (removed: without the table the worker now fails
+  closed), each naming the tests that cover it.
+- Accepted digests that move with this release, for re-judging (the test files and the email intake's conftest
+  C3 edits): 7.331.00's (`test_workspace_inboxes.py`, `email-intake-workspaces.test.ts`; two of them proposed for
+  retire), 7.340.00's (`lambda/email_intake/test/`, its conftest), 7.373.00's and 7.581.00's
+  (`test_base_ingestor_freeze.py`), 7.465.00's (`test_base_webhook_marked.py`); 7.585.00's unaccepted digests
+  are refreshed.
+
+### Owed
+
+- The webhooks' branch without `WORKSPACES_TABLE` (`plugins/_shared/base_webhook.py` `_marked_delivery`) still
+  serves the deployment's address deployment-wide, as before C3: a follow-up to fail it closed as the email intake
+  now does.
+- The web app's inbox settings (the SPA's, E): say that after the move default's address switch does not stop mail
+  to the deployment's aliases.
+
+### Tenet check
+
+- **Tenet 6 (fail-closed):** a mark or a default that routes nowhere, a read that fails, or a missing voc-workspaces
+  never decides an email for the deployment: it raises, and SQS and the alarmed DLQ keep it for 14 days, the
+  operator's redrive due within them.
+- **Tenet 7 and Scale:** one to three GetItems per email on keys every reader of the move already reads, at most two
+  workers at once; the grants are one key's GetItem each, its attributes only; no new key family, table or route.
+- **D5:** no email writes the deployment's old keys after the move: its rows, counters and raw copy are default's;
+  and none is dropped: a refused email stays in `inbound/`.
+- **Tenet 6 (least privilege), D8:** the intake role's two new grants, the freeze row's keys and the mark's keys and
+  `migrated_to`, one key's GetItem each, are the boundary, held exactly by the CDK pin (`email-intake-workspaces`:
+  the worker's voc-workspaces reads are the status read and these two, nothing else).
+- **Tenets 1 to 5, D1 to D4, D6, D7:** untouched.
+- **What it is not:** not the queue consumers, not D (its own release, 7.574.00), not M4, and no change
+  to `migrate_cutover.py`.
+
 ## [7.585.00] - 2026-12-13
 
 The route split's slice C2 (docs/multi-workspace.md, the cut-over's precondition (e4), question 10): after the close,

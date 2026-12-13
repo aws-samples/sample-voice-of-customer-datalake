@@ -1188,14 +1188,14 @@ def _is_deployment_upload(record: dict) -> bool:
         return False
 
 
-def _process_record(record: dict, *, moved: bool = False) -> None:
+def _process_record(record: dict, *, moved: bool) -> None:
     """Read one S3 notification, then extract that document under its log context.
 
     The identifiers are not available before the key pattern matches, so the
     context is set here and the work delegated — which is also why the clear can
     be a `finally` around a single call rather than around the whole body.
     `moved`: the deployment moved (read once per batch by _process_records), so a
-    deployment upload is refused.
+    deployment upload is refused; required, so no caller leaves it out.
     """
     s3_event = record.get('s3') or {}
     bucket = (s3_event.get('bucket') or {}).get('name') or RAW_DATA_BUCKET

@@ -26,6 +26,9 @@ from shared import email_intake_settings as inbox
 from shared.workspace_routing import inbox_claim_key
 from shared.ws_repo import WATERMARK_DIRECTORY, WorkspaceScope
 
+#: The raw lake of the raw-copy cases (``raw_copies``).
+RAW_LAKE = 'test-raw-lake'
+
 
 def _process(aws, ctx, raw: bytes) -> Any:
     """Decide ``raw`` as SES delivered it to its visible To (E3: the envelope routes; test_envelope_routing.py)."""
@@ -69,14 +72,6 @@ def test_a_workspace_that_is_not_active_decides_nothing(aws, routed_ctx, workspa
     outcome = _process(aws, routed_ctx, mail(f'acme@{DOMAIN}'))
     assert outcome.reason == 'no_inbox'
     assert queued(aws) == []
-
-
-def test_without_voc_workspaces_every_email_is_the_deployments(aws, ctx, workspaces):
-    # (acme's claim and settings are there, in voc-aggregates; without voc-workspaces nothing routes to it)
-    assert workspaces is not None
-    _process(aws, ctx, mail(f'acme@{DOMAIN}'))
-    [message] = queued(aws)
-    assert 'workspace_id' not in message
 
 
 def test_a_workspaces_dedupe_rows_are_its_own_and_listed_for_its_delete(aws, routed_ctx):
@@ -138,17 +133,24 @@ def test_a_workspaces_state_refuses_a_key_outside_it(aws):
     assert state.in_workspace(WorkspaceScope(WS_B)).workspace == WorkspaceScope(WS_B)
 
 
-def test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile(aws, routed_ctx, monkeypatch):
+def raw_copies(aws, routed_ctx, monkeypatch, ws: str, *raws: bytes) -> list[str]:
+    """Decide each of ``raws`` (``_process``) with a raw lake, ``ws``'s own source profile allowing a raw copy and
+    none for the deployment (its built-in redact keeps none); the raw lake's keys."""
     from shared.test.source_profile_fixtures import seeded_source_profiles
     monkeypatch.setenv('APP_VERSION', '9.1.0')
-    aws['s3'].create_bucket(Bucket='test-raw-lake')
-    ctx = replace(routed_ctx, raw_bucket='test-raw-lake')
+    aws['s3'].create_bucket(Bucket=RAW_LAKE)
+    ctx = replace(routed_ctx, raw_bucket=RAW_LAKE)
     allow = [{'id': inbox.EMAIL_INTAKE_SOURCE, 'label': 'Email', 'pii': 'allow'}]
+    with seeded_source_profiles([], workspaces={ws: allow}):
+        for raw in raws:
+            _process(aws, ctx, raw)
+    return [o['Key'] for o in aws['s3'].list_objects_v2(Bucket=RAW_LAKE).get('Contents', [])]
+
+
+def test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile(aws, routed_ctx, monkeypatch):
     # (A's own profile allows a copy; the deployment's has none, so its built-in redact keeps none)
-    with seeded_source_profiles([], workspaces={WS_A: allow}):
-        _process(aws, ctx, mail(f'acme@{DOMAIN}'))
-        _process(aws, ctx, mail(f'feedback@{DOMAIN}', '<root-009@customer.example>'))
-    keys = [o['Key'] for o in aws['s3'].list_objects_v2(Bucket='test-raw-lake').get('Contents', [])]
+    keys = raw_copies(aws, routed_ctx, monkeypatch, WS_A, mail(f'acme@{DOMAIN}'),
+                      mail(f'feedback@{DOMAIN}', '<root-009@customer.example>'))
     assert len(keys) == 1
     assert keys[0].startswith(f'ws/{WS_A}/raw/email_intake/')
     [workspace_message] = [m for m in queued(aws) if m.get('workspace_id') == WS_A]

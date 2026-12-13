@@ -49,7 +49,9 @@ import { EMAIL_INTAKE_LAYER_DIR, dependencyLayer } from '../utils/dependency-lay
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 import { appVersion } from '../utils/connector-version';
-import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import {
+  grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceStatusRead,
+} from '../utils/workspace-resolution-grants';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 
 /** `inbound/` and `inbound-raw/` keep an email this many days (plan Q6, option a). */
@@ -110,7 +112,8 @@ export interface EmailIntakeProps {
   readonly rawDataBucket: s3.IBucket;
   readonly watermarksTable: dynamodb.ITable;
   readonly aggregatesTable: dynamodb.ITable;
-  /** voc-workspaces: a claiming workspace's META status only (E2; the claim is in voc-aggregates). */
+  /** voc-workspaces: a claiming workspace's META status (E2; the claim is in voc-aggregates), and the migration's
+   *  freeze row and mark (7.586.00: the deployment's aliases are default's once moved). */
   readonly workspacesTable: dynamodb.ITable;
   readonly processingQueue: sqs.IQueue;
   readonly layer: lambda.ILayerVersion;
@@ -197,6 +200,11 @@ function intakeRole(scope: Construct, props: EmailIntakeProps, bucket: s3.Bucket
   // nothing else of voc-workspaces. The claim itself (EMAIL_INBOX#{local}, lib/utils/inbox-claims.ts) is read with
   // the GetItem on voc-aggregates below.
   grantWorkspaceStatusRead(role, props.workspacesTable);
+  // (7.586.00, the route split's slice C3) once M3's cut-over moved the deployment, its aliases' mail is default's:
+  // the mark (its keys and migrated_to) and the freeze row (its keys) tell it, then default's META status above
+  // (lambda/shared/workspace_routing.py route_marked).
+  grantMigrationMarkRead(role, props.workspacesTable);
+  grantMigrationFreezeRead(role, props.workspacesTable);
   // (E2) a workspace's dedupe row is listed first in its watermark directory (a PutItem held to that partition)
   grantKeyScopedWrites(props.aggregatesTable, role, ['PutItem'], [WATERMARK_DIRECTORY_PARTITION]);
   props.watermarksTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem');

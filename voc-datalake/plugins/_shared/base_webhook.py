@@ -43,14 +43,12 @@ from shared.aws import clear_secret_cache, get_s3_client, get_secret, get_sqs_cl
 from shared.deployment_freeze import DeploymentMoving, refusal
 from shared.exceptions import ConflictError
 from shared.logging import logger, metrics, tracer
-from shared.migration_freeze import deployment_frozen
-from shared.migration_mark import deployment_moved, marked_workspace
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.source_profiles import SourceProfilesUnavailable
 from shared.tables import get_workspaces_table
 from shared.workspace_credentials import MalformedCredentials, read_credentials
 from shared.workspace_plugin_settings import require_plugin_enabled
-from shared.workspace_routing import RoutedWorkspace, Unroutable, route_workspace_id, workspace_payload
+from shared.workspace_routing import RoutedWorkspace, Unroutable, route_marked, route_workspace_id, workspace_payload
 
 from .audit import emit_audit_event
 from .normalized_item import normalized_item_fields
@@ -168,8 +166,16 @@ def delivery_workspace(event: dict) -> tuple[bool, RoutedWorkspace | None]:
 
 def _routed_delivery(table: Any, ws: object) -> tuple[bool, RoutedWorkspace | None]:
     """``(False, routed)`` for ``ws`` an active workspace that enabled this plugin, else ``(True, None)``."""
+    return _enabled_delivery(table, lambda: route_workspace_id(table, ws))
+
+
+def _enabled_delivery(table: Any, route: Callable[[], RoutedWorkspace | None]) -> tuple[bool, RoutedWorkspace | None]:
+    """``route``'s workspace when it enabled this plugin: ``(False, routed)``; ``(False, None)`` when ``route`` names
+    none (the deployment's, as before); ``(True, None)`` when it routes nowhere or the plugin is off there."""
     try:
-        routed = route_workspace_id(table, ws)
+        routed = route()
+        if routed is None:
+            return False, None
         require_plugin_enabled(table, routed.ws, SOURCE_PLATFORM)
     except (Unroutable, ConflictError, ValueError):  # ValueError: no plugin id configured (SOURCE_PLATFORM)
         return True, None
@@ -177,22 +183,16 @@ def _routed_delivery(table: Any, ws: object) -> tuple[bool, RoutedWorkspace | No
 
 
 def _marked_delivery() -> tuple[bool, RoutedWorkspace | None]:
-    """A delivery on the deployment's address: ``(False, None)``, deployment-wide as before, unless M3's mark names a
-    workspace (shared/migration_mark.py ``marked_workspace``) and its freeze row is gone (writes open): then it is
-    that workspace's, through ``_routed_delivery``'s checks (refused when they fail, never served deployment-wide).
-    Both reads are strongly consistent and uncached, so a rollback's cleared mark takes effect at the next delivery;
-    a failed read raises, for the plugin's 500, never read as no mark."""
+    """A delivery on the deployment's address: ``(False, None)``, deployment-wide as before, unless M3's mark is there
+    and its freeze row is gone (writes open): then it is the marked workspace's, when that workspace is active and
+    enabled this plugin, else refused, never served deployment-wide (a mark naming no workspace id included). The rule
+    is shared/workspace_routing.py ``route_marked``, the email intake's too (7.586.00); its reads are strongly
+    consistent and uncached, so a rollback's cleared mark takes effect at the next delivery; a failed read raises, for
+    the plugin's 500, never read as no mark."""
     table = get_workspaces_table()
     if table is None:
         return False, None  # no voc-workspaces configured: no workspace, no mark
-    marked = marked_workspace(table)
-    if marked is None:
-        # a mark row naming no workspace still means the deployment moved (deployment_moved): refused, never served
-        # deployment-wide once writes are open
-        return (True, None) if deployment_moved(table) else (False, None)
-    if deployment_frozen(table):
-        return False, None
-    return _routed_delivery(table, marked)
+    return _enabled_delivery(table, lambda: route_marked(table))
 
 
 class BaseWebhook(ABC):
