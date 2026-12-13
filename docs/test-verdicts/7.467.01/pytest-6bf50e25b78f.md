@@ -1,12 +1,12 @@
 ---
 item: 7.467.01
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_new_reviews_are_not_read_again_every_tick
-digest: 91d385461e2eddec9c55ef9e4b121cae398164969b57f5a2e1f938ee784efd01
+digest: f4ea1d3e651402ed2b84b5bae6ec90966d66812b551094b3e8669ac47768758f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lamb
 index 4450aa2ac..a6e48f3a3 100644
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -512,7 +512,7 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
+@@ -519,7 +519,7 @@
  def _recorded_skip(table: Any, agent: Mapping[str, Any], ctx: Context) -> str | None:
      """The skip recorded before any trigger is read (in the pass's scope), or None to go on."""
      workspace = ctx.workspace
@@ -48,74 +48,32 @@ index 4450aa2ac..a6e48f3a3 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-___ TestAnAgentOnWithNoOwner.test_new_reviews_are_not_read_again_every_tick ____
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py:45: in test_new_reviews_are_not_read_again_every_tick
-    assert outcomes == [{hb.NO_OWNER: 1}, {hb.NO_OWNER: 1}]
 E   AssertionError: assert [{'lock_or_ca...k_or_cap': 1}] == [{'no_owner':...no_owner': 1}]
 E     
 E     At index 0 diff: {'lock_or_cap': 1} != {'no_owner': 1}
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"get_raw_categories_config:595","message":"Loaded 2 categories from settings","timestamp":"2026-12-11 12:00:00,432+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"start_run:1385","message":"Agent run not started","timestamp":"2026-12-11 12:00:00,445+0000","service":"test-voc","agent_id":"ag_e9349c3e526b","reasons":["ConditionalCheckFailed",null],"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"run_heartbeat:593","message":"Agent heartbeat finished","timestamp":"2026-12-11 12:00:00,445+0000","service":"test-voc","evaluated":1,"started":0,"outcomes":{"lock_or_cap":1},"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"start_run:1385","message":"Agent run not started","timestamp":"2026-12-11 12:00:00,457+0000","service":"test-voc","agent_id":"ag_e9349c3e526b","reasons":["ConditionalCheckFailed",null],"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"run_heartbeat:593","message":"Agent heartbeat finished","timestamp":"2026-12-11 12:00:00,458+0000","service":"test-voc","evaluated":1,"started":0,"outcomes":{"lock_or_cap":1},"workspace_id":"UNATTRIBUTED"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:api.py:595 Loaded 2 categories from settings
-INFO     test-voc:agents_store.py:1385 Agent run not started
-INFO     test-voc:handler.py:593 Agent heartbeat finished
-INFO     test-voc:agents_store.py:1385 Agent run not started
-INFO     test-voc:handler.py:593 Agent heartbeat finished
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_new_reviews_are_not_read_again_every_tick
-============================== 1 failed in 0.55s ===============================
+FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_new_reviews_are_not_read_again_every_tick
+============================== 1 failed in 0.57s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py .   [100%]
-
+PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_new_reviews_are_not_read_again_every_tick
 ============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py .   [100%]
-
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py .   [100%]
-
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ## Reasons
@@ -124,3 +82,5 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py .   [100%]
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850): the entry moved with r2a and r2b's edits to the agents' files, which also moved the code its Break edits, so the Break is the same rule refitted to today's lines; replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.467.01, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

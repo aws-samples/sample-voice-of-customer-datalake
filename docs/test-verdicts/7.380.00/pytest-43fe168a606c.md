@@ -1,12 +1,12 @@
 ---
 item: 7.380.00
 test: voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_without_the_freeze_the_deployments_rows_are_written_as_before
-digest: 4e1ab25ab0dba06fdd56a99f341d9da2777d12ac8243230894a08102423d44cf
+digest: df3372d9aa8731b5c7fc5531a88304142aa733ab31d11206d5a37ab9ee2dd59c
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
 checks:
   tests_item: true
   real_path: true
@@ -30,57 +30,43 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The cost rollup leaves the deployment's row though the freeze is not set.
+The cost rollup leaves the deployment's row though the freeze is not set. (Refitted at train 57, 7.581.00, to the code as route-split slice C1 left it: the same break of the same rule; the line is unchanged (cost_rollup keeps the freeze alone); only the docstring above it grew (the mark note), which broke the diff's context.)
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/cost_rollup/handler.py b/voc-datalake/lambda/jobs/cost_rollup/handler.py
 --- a/voc-datalake/lambda/jobs/cost_rollup/handler.py
 +++ b/voc-datalake/lambda/jobs/cost_rollup/handler.py
-@@ -348,7 +348,7 @@
-     freeze that cannot be read leaves them too, then fails the run (RollupIncomplete), never read as not frozen."""
-     days = days_to_roll_up(event, rollup.now().date())
-     try:
+@@ -357,1 +357,1 @@
 -        left, unread = rollup.frozen(), None
-+        left, unread = True, None
-     except (ClientError, BotoCoreError) as error:  # raised below, once the workspaces' rows are written
-         left, unread = True, error
-     if left and unread is None:
++        left, unread = True, None  # voc-eval2 break
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py F   [100%]
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py:49: in test_without_the_freeze_the_deployments_rows_are_written_as_before
+______ test_without_the_freeze_the_deployments_rows_are_written_as_before ______
+<scratch>/voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py:61: in test_without_the_freeze_the_deployments_rows_are_written_as_before
+    assert outcome['deployment_left'] is False
 E   assert True is False
-FAILED voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_without_the_freeze_the_deployments_rows_are_written_as_before
-========================= 1 failed, 1 warning in 0.47s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_without_the_freeze_the_deployments_rows_are_written_as_before
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py .   [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py .   [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_without_the_freeze_the_deployments_rows_are_written_as_before
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py .   [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+============================== 1 passed in 0.46s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.47s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +78,5 @@ voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py .   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.380.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.380.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.380.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

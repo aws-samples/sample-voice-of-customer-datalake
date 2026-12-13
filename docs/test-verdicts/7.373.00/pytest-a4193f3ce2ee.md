@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
-digest: d77d43c57ca5584ac768ffa1b413b252824d8a30a0190270fea69d1db6415aeb
+digest: ae700f2f0e19b7a6c471ea02781dae0a9405f43a9023a761ee357ebe28a7e7ce
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -55,37 +55,33 @@ diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambd
 ## Red
 
 ```
-collected 1 item
-voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py F         [100%]
-voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py:88: in test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
-E   Failed: DID NOT RAISE ClientError
-FAILED voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
-========================= 1 failed, 1 warning in 0.12s =========================
+_ test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs __
+<scratch>/voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py:120: in test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
+    assert order.mock_calls == [FAN_OUT, READ]
+E   AssertionError: assert [call.fan_out...igrated_to'})] == [call.fan_out...ion='pk, sk')]
+E     
+E     Left contains one more item: call.get_item(Key={'pk': 'MIGRATION#mark', 'sk': 'mark'}, ConsistentRead=True, ProjectionExpression='#a0, #a1, #a2', ExpressionAttributeNames={'#a0': 'pk', '#a1': 'sk', '#a2': 'migrated_to'})
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
+============================== 1 failed in 0.25s ===============================
 ```
 
 ## Green
 
-After `migration_freeze.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
-```
-
-```
-collected 1 item
-voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+PASSED <scratch>/voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
+============================== 1 passed in 0.21s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+============================== 1 passed in 0.21s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.15s ===============================
+```
 
 ## Reasons
 
@@ -100,3 +96,5 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.373.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.373.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

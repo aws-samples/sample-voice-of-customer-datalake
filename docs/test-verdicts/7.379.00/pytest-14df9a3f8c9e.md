@@ -1,12 +1,12 @@
 ---
 item: 7.379.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
-digest: 5c1943a57712469794986fe2521429ac7295d49d1af03021d8d3a9d3ab473040
+digest: 527b85231bc063356e097297e9e23fc7f700879de12d10281b3e38796f0afc7a
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
 checks:
   tests_item: true
   real_path: true
@@ -30,86 +30,50 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The tick wakes the agents while the freeze is set.
+The tick wakes the agents while the freeze is set. (Refitted at train 57, 7.581.00, to the code as route-split slice C1 left it: the same break of the same rule; the skip is now two branches on `closed` (frozen returns early, moved skips only the deployment's pass), so `if False:` on the first would still skip via the second; reading the freeze as open is the same bug, the tick waking agents while frozen.)
 
 ```diff
-diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lambda/agents/heartbeat/handler.py
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -528,7 +528,7 @@
-     if table is None or not store.state_machine_arn() or not FEEDBACK_TABLE or not AGGREGATES_TABLE:
-         logger.warning('Agent heartbeat not configured; nothing to do')
-         return {'evaluated': 0, 'started': 0, 'outcomes': {}}
--    if _deployment_frozen():
-+    if False:
-         logger.info("Agent heartbeat skipped: the migration's freeze is set")
-         metrics.add_metric(name='AgentHeartbeatDeploymentFrozen', unit='Count', value=1)
-         return {'evaluated': 0, 'started': 0, 'outcomes': {}, 'skipped': 'deployment_frozen'}
+@@ -592,1 +592,1 @@
+-    closed = _deployment_frozen()
++    closed = _deployment_frozen() and None  # voc-eval2 break
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 __________ test_while_frozen_the_tick_reads_no_agent_and_starts_none ___________
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py:41: in test_while_frozen_the_tick_reads_no_agent_and_starts_none
+<scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py:48: in test_while_frozen_the_tick_reads_no_agent_and_starts_none
     assert hb.run_heartbeat(_context(), now=NOW) == FROZEN
 E   AssertionError: assert {'evaluated':...'started': 1}} == {'evaluated':...yment_frozen'}
 E     
 E     Differing items:
+E     {'started': 1} != {'started': 0}
 E     {'outcomes': {'started': 1}} != {'outcomes': {}}
 E     {'evaluated': 1} != {'evaluated': 0}
-E     {'started': 1} != {'started': 0}
 E     Right contains 1 more item:
 E     {'skipped': 'deployment_frozen'}
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
-============================== 1 failed in 0.30s ===============================
+FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
-
-============================== 1 passed in 0.28s ===============================
+PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
-
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
-
-============================== 1 passed in 0.28s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ## Reasons
@@ -125,3 +89,5 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.379.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.379.00, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

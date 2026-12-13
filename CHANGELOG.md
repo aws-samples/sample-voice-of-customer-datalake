@@ -18,7 +18,7 @@ the platform package version.
 
 ## [Unreleased]
 
-## [7.581.00] - 2026-12-12
+## [7.581.00] - 2026-12-13
 
 The route split's slice C1 (docs/multi-workspace.md, the cut-over's precondition (e4), and "The scheduled jobs"):
 after the close, every scheduled job whose deployment branch writes a family that moves or is rebuilt in default
@@ -75,7 +75,7 @@ script, whose command line still refuses `run --apply`, writes one. With 7.575.0
   scan's, the memory scanner's and retention's, the brief worker's, the heartbeat's and the adoption rollup's); the
   cost rollup's reads the freeze row only.
 - **7.575.00's review nits**: `_MovedRefusal`'s `message` is keyword-only (its one caller passes it so);
-  `move_state`'s docstring says it answers None when the malformed mark's log raises (nothing cached).
+  `move_state`'s docstring: since 7.576.00 a malformed mark's raising log never changes its answer (the cache keeps it).
 
 ### Docs
 
@@ -125,8 +125,7 @@ job but the cost rollup calls `deployment_branch_closed` and never `deployment_f
 the ingestion tick's order holds the mark read; the adoption rollup's table pin (`test_adoption_rollup_job.py`
 `test_it_only_queries_the_four_tables_and_only_puts_to_the_aggregates`) allows the mark's GetItem after the freeze
 row's, in that order; the freeze-read failure tests of the memory workers and the adoption rollup assert the log line
-that names the mark too. `test_deployment_freeze.py`: `move_state` answers None when the malformed mark's log raises,
-then the kept move. `test_route_split_switch.py`: the backstop test catches `DeploymentMoving` too. CDK: the freeze-read
+that names the mark too. `test_route_split_switch.py`: the backstop test catches `DeploymentMoving` too. CDK: the freeze-read
 pins of the seven jobs' roles hold the mark read beside it (`adoption-rollup-worker`, `briefing-worker`,
 `radar-workspace-iam`, `memory-agents-stack`, `ingestion-stack`), each red on 7.575.00's stacks; `cost-rollup-worker`'s
 pins that the cost role reads the freeze row and never the mark (red with the mark's grant).

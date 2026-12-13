@@ -255,18 +255,6 @@ def test_a_malformed_marks_log_that_raises_never_changes_the_answer_and_counts_a
     assert reads.marks.count == 1
 
 
-def test_move_state_answers_none_when_the_malformed_marks_log_raises_then_the_move_once_counted(freeze):
-    """7.575.00's review: the log that raises leaves no state cached, so ``move_state`` says it cannot tell (None,
-    its caller failing closed), and the next call answers the kept move once its log is counted."""
-    reads = freeze(False, mark=MalformedMark())
-    failing_once = [RuntimeError('the metrics could not be loaded'), None]
-    with patch.object(deployment_freeze, '_logged', side_effect=failing_once) as logged:
-        answers = [deployment_freeze.move_state(), deployment_freeze.move_state()]
-    assert answers == [None, FreezeState(frozen=False, marked=None, moved=True)]
-    assert [entry.args[0] for entry in logged.call_args_list] == [deployment_freeze._MARK_MALFORMED] * 2
-    assert (reads.marks.count if reads.marks is not None else None) == 1
-
-
 def test_a_failed_mark_read_with_no_freeze_is_unknown_and_not_kept():
     clock = _Clock()
     reads, marks = _Reads(False), _Reads(_denied(), None)

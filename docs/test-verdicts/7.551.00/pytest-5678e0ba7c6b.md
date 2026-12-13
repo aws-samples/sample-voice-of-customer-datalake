@@ -3,10 +3,10 @@ item: 7.551.00
 test: voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
 digest: 373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1538fac19
-tree: 018f9f964e279801064c592107dfb7b913108014
+sha: 0ed0a38e1
+tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
 checks:
   tests_item: true
   real_path: true
@@ -50,43 +50,33 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_deployment_freeze.py F              [100%]
-voc-datalake/lambda/shared/test/test_deployment_freeze.py:98: in test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
+_ test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it _
+<scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py:98: in test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
+    assert cache.state().frozen is True
 E   assert False is True
 E    +  where False = FreezeState(frozen=False, marked=None, guarded=None, moved=False, failure=None).frozen
 E    +    where FreezeState(frozen=False, marked=None, guarded=None, moved=False, failure=None) = state()
-E    +      where state = <shared.deployment_freeze.FreezeCache object at 0xe97593041810>.state
-FAILED voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
-========================= 1 failed, 1 warning in 0.39s =========================
+E    +      where state = <shared.deployment_freeze.FreezeCache object at 0xf52c53c7d950>.state
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-After `deployment_freeze.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.35s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.36s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_the_cache_reads_at_most_once_in_30_seconds_and_sees_a_freeze_set_inside_the_window_after_it
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.35s =========================
+============================== 1 passed in 0.40s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.40s ===============================
+```
 
 ## Reasons
 
@@ -98,5 +88,6 @@ voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.551.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.551.00: 7.567.00 (9b39c653f, 724b6aa1f) edited this test's file or a test module it imports, which moved its digest. The Break is the earlier verdict's own changed lines, refitted to the file as it is now (only their context moved). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19), for its own evaluator, voc-eval2: 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.551.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

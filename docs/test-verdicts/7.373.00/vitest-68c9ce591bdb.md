@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lib/stacks/ingestion-stack.test.ts::VocIngestionStack scheduled tick fan-out grants > lets each scheduled role, and no other, GetItem the migration's freeze row, its keys only
-digest: 1a49798eb20074d24b122d716664e9adcd8557685c17e66f918b10a1b2689a1f
+digest: 7b3a54cd74b40e32edaac87399a83cf53ac565e8cee99d6918d58ca9b082c9f0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: 0ed0a38e1
+tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
 checks:
   tests_item: true
   real_path: true
@@ -30,20 +30,14 @@ Each run below is this command with `--reporter=verbose` appended (it prints eac
 
 ## Break
 
-The ingestor roles get no read of the migration's freeze row.
+The ingestor roles get no read of the migration's freeze row. (Refitted at train 57, 7.581.00, to the code as route-split slice C1 left it: the same break of the same rule; the freeze grant moved from line 325 to line 329, and the new grantMigrationMarkRead now sits right after it; the comment above it grew by two lines.)
 
 ```diff
-diff --git a/voc-datalake/lib/stacks/ingestion-roles.ts b/voc-datalake/lib/stacks/ingestion-roles.ts
 --- a/voc-datalake/lib/stacks/ingestion-roles.ts
 +++ b/voc-datalake/lib/stacks/ingestion-roles.ts
-@@ -322,7 +322,6 @@
-     }));
-     // The migration's freeze row (base_ingestor.py `run_in_workspace`): the tick skips its deployment-wide run while
-     // M3's freeze is set, so it reads that one key, its keys only (lambda/shared/migration_freeze.py).
+@@ -1,1 +1,1 @@
 -    grantMigrationFreezeRead(role, workspacesTable);
-     workspacesTable.encryptionKey?.grant(role, 'kms:Decrypt');
-     // Built from the NAME: the function depends on this role's policy, so its ARN attribute here would be a cycle.
-     grantInvokeByName(this.stack, role, [functionName]);
++    // grantMigrationFreezeRead(role, workspacesTable); // voc-eval2 break
 ```
 
 ## Red
@@ -55,7 +49,7 @@ diff --git a/voc-datalake/lib/stacks/ingestion-roles.ts b/voc-datalake/lib/stack
 AssertionError: expected [] to strictly equal [ …(2) ]
 - Expected
 + Received
-    356|       .toStrictEqual(scheduledIngestors().map((s) => s.roleId).sort(by…
+    360|       .toStrictEqual(scheduledIngestors().map((s) => s.roleId).sort(by…
 ```
 
 ## Green
@@ -69,13 +63,13 @@ Tests  1 passed | 31 skipped (32)
 ```
 
 ```
-✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > lets each scheduled role, and no other, GetItem the migration's freeze row, its keys only 13ms
+✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > lets each scheduled role, and no other, GetItem the migration's freeze row, its keys only 4ms
 Test Files  1 passed (1)
 Tests  1 passed | 31 skipped (32)
 ```
 
 ```
-✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > lets each scheduled role, and no other, GetItem the migration's freeze row, its keys only 12ms
+✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > lets each scheduled role, and no other, GetItem the migration's freeze row, its keys only 4ms
 Test Files  1 passed (1)
 Tests  1 passed | 31 skipped (32)
 ```
@@ -94,3 +88,4 @@ Tests  1 passed | 31 skipped (32)
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.373.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

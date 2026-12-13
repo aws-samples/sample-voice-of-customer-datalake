@@ -1,12 +1,12 @@
 ---
 item: 7.576.00
 test: voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-off]
-digest: 61d1e6acdc00ccba3584da0ad8666a2712eae628d4110093d6db036c0f66e4fe
+digest: ab2f147c1f6f2441e111eb217d8cf3306e7be0b2828860bf1bbe5ed2d28e839b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1538fac19
-tree: 018f9f964e279801064c592107dfb7b913108014
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -52,24 +52,24 @@ E
 E     At index 0 diff: False != 'retry'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-off]
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py::test_the_banner_and_the_refusal_are_one_rule[unreadable-switch-off]
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py::test_t
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

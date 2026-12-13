@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_freeze_read_inside_the_record_is_strongly_consistent
-digest: 5690b154698cbe8cb88a9ab72ef341bcb5eff6c5efb8d638b0581091abd83761
+digest: d8225481d5814c10fe8f5a9b9ca429013c0bfed038e39fd0340e12b699c67360
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The freeze is read eventually consistent, so a freeze M3 just set may be missed.
 diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambda/shared/migration_freeze.py
 --- a/voc-datalake/lambda/shared/migration_freeze.py
 +++ b/voc-datalake/lambda/shared/migration_freeze.py
-@@ -24,6 +24,6 @@
+@@ -63,6 +63,6 @@
  def deployment_frozen(workspaces: Any) -> bool:
      """Whether M3's freeze row is set: one strongly consistent GetItem of its key, its keys only. A failed read raises
      (never read as not frozen: a job that cannot tell skips nothing silently, it fails and is retried)."""
@@ -48,63 +48,30 @@ diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambd
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ________ test_the_freeze_read_inside_the_record_is_strongly_consistent _________
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py:150: in test_the_freeze_read_inside_the_record_is_strongly_consistent
+<scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py:150: in test_the_freeze_read_inside_the_record_is_strongly_consistent
     assert freeze_reads[0]['ConsistentRead'] is True
 E   assert False is True
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"handle_event:220","message":"Radar: the deployment's scan skipped: the migration's freeze is set","timestamp":"2026-12-11 12:00:00,245+0000","service":"test-voc","workspace_id":"DEPLOYMENT"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:handler.py:220 Radar: the deployment's scan skipped: the migration's freeze is set
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_freeze_read_inside_the_record_is_strongly_consistent
-============================== 1 failed in 0.34s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_freeze_read_inside_the_record_is_strongly_consistent
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-
-============================== 1 passed in 0.31s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_freeze_read_inside_the_record_is_strongly_consistent
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -118,3 +85,5 @@ voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.413.00, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

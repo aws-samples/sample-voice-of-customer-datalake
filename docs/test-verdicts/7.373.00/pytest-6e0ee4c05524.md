@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
-digest: f39cbb9f16783e92d4271b7dd25c6f5431e396f649a504681ae452770979c09a
+digest: f2b6f5cd62630c22c0ef25778f83b9d3508e15596d6d7390391d813a996a90c2
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A `_shared` folder with a manifest counts as a plugin whose tick skips.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -376,7 +376,7 @@
+@@ -395,7 +395,7 @@
      if not plugins_dir.is_dir():
          return frozenset()
      return frozenset(ingest_schedule_name(folder.name) for folder in plugins_dir.iterdir()
@@ -50,41 +50,34 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:48: in test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
+_ test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip _
+<scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:51: in test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
+    assert quiet.ingest_schedule_names(tmp_path) == frozenset({'ScheduleWebscraper'})
 E   AssertionError: assert frozenset({'S...uletemplate'}) == frozenset({'S...eWebscraper'})
 E     
 E     Extra items in the left set:
 E     'Scheduletemplate'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
-========================= 1 failed, 1 warning in 0.39s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
+============================== 1 failed in 0.99s ===============================
 ```
 
 ## Green
 
-After `migration_quiet.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+============================== 1 passed in 0.43s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.44s ===============================
+```
 
 ## Reasons
 
@@ -102,3 +95,5 @@ voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.373.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.373.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

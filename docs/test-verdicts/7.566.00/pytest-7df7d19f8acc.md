@@ -5,8 +5,8 @@ digest: 373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1538fac19
-tree: 018f9f964e279801064c592107dfb7b913108014
+sha: 0ed0a38e1
+tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ A row-routed public path on a deployment's route after the move is refused as a 
 ```diff
 --- a/voc-datalake/lambda/shared/deployment_freeze.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze.py
-@@ -603,1 +603,1 @@
+@@ -604,1 +604,1 @@
 -    refuse_after_the_move(ROUTE_MOVED_EVEN, workspace=workspace, message=ROW_ROUTED_MOVED_MESSAGE)
 +    refuse_after_the_move(ROUTE_SHARED, workspace=workspace, message=ROW_ROUTED_MOVED_MESSAGE)  # voc-eval2 break
 ```
@@ -52,7 +52,7 @@ ___________ test_a_row_routed_path_after_the_move[deployment-moved] ____________
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE MovedIntoDefault
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_row_routed_path_after_the_move[deployment-moved]
-============================== 1 failed in 0.43s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
@@ -61,15 +61,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_row_routed_path_after_the_move[deployment-moved]
+============================== 1 passed in 0.42s ===============================
+```
+
+```
+============================== 1 passed in 0.61s ===============================
+```
+
+```
 ============================== 1 passed in 0.41s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -80,4 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

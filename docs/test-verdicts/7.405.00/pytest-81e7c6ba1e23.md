@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_scan_is_recorded_live_while_it_runs_and_ended_after
-digest: a1b7d87693a1a8f1804edf53abf1411b7cff82ab5b45a9f708397be2fec75780
+digest: 537fc9444020fed54d20186373c44b6eb3ceb222095b4b075c13045a1e47bab9
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The memory scanner records and ends its row before it scans.
 diff --git a/voc-datalake/lambda/memory/scanner/handler.py b/voc-datalake/lambda/memory/scanner/handler.py
 --- a/voc-datalake/lambda/memory/scanner/handler.py
 +++ b/voc-datalake/lambda/memory/scanner/handler.py
-@@ -338,4 +338,5 @@
+@@ -344,4 +344,5 @@
      # (shared/scheduled_runs.py): so the migration sees a scan already under way when its freeze lands. Without
      # ``AGGREGATES_TABLE`` the scan fails before it reads a session.
      with recorded_run(_table(AGGREGATES_TABLE), 'memory_scanner', context, now):
@@ -48,40 +48,33 @@ diff --git a/voc-datalake/lambda/memory/scanner/handler.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/memory/test/test_workers_recorded.py F               [100%]
-voc-datalake/lambda/memory/test/test_workers_recorded.py:54: in test_the_scan_is_recorded_live_while_it_runs_and_ended_after
+_________ test_the_scan_is_recorded_live_while_it_runs_and_ended_after _________
+<scratch>/voc-datalake/lambda/memory/test/test_workers_recorded.py:54: in test_the_scan_is_recorded_live_while_it_runs_and_ended_after
+    assert (scan.seen, shown(run_rows(aggregates))) == (
 E   AssertionError: assert ([[('memory_s...ed-1', True)]) == ([[('memory_s...ed-1', True)])
 E     
 E     At index 0 diff: [[('memory_scanner#req-scheduled-1', True)]] != [[('memory_scanner#req-scheduled-1', False)]]
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_scan_is_recorded_live_while_it_runs_and_ended_after
-========================= 1 failed, 1 warning in 0.30s =========================
+FAILED <scratch>/voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_scan_is_recorded_live_while_it_runs_and_ended_after
+============================== 1 failed in 0.26s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/memory/test/test_workers_recorded.py .               [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/memory/test/test_workers_recorded.py .               [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+PASSED <scratch>/voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_scan_is_recorded_live_while_it_runs_and_ended_after
+============================== 1 passed in 0.27s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/memory/test/test_workers_recorded.py .               [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+============================== 1 passed in 0.29s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.30s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,5 @@ voc-datalake/lambda/memory/test/test_workers_recorded.py .               [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.405.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.405.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

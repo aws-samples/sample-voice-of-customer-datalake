@@ -1,12 +1,12 @@
 ---
 item: 7.374.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[RadarScanWorkerRadarScanSchedule]
-digest: f39cbb9f16783e92d4271b7dd25c6f5431e396f649a504681ae452770979c09a
+digest: f2b6f5cd62630c22c0ef25778f83b9d3508e15596d6d7390391d813a996a90c2
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ M1 does not count the Radar scan's schedule as skipping.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -350,7 +350,7 @@
+@@ -369,7 +369,7 @@
  #:   ``handle_event``, 3h-M3s-6): lib/utils/worker-lambda.ts's `${fnId}Schedule` inside daily-rollups.ts's
  #:   `CostRollupWorker` and `AdoptionRollupWorker`.
  SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:132: in test_each_named_skip_passes_m1s_check
+___ test_each_named_skip_passes_m1s_check[RadarScanWorkerRadarScanSchedule] ____
+<scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:135: in test_each_named_skip_passes_m1s_check
+    assert quiet.schedules_verdict([quiet.Schedule(name, True)]) == (
 E   AssertionError: assert (False, 'on w...ScanSchedule') == (True, '1 sch...yment or off')
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[RadarScanWorkerRadarScanSchedule]
-========================= 1 failed, 1 warning in 0.39s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[RadarScanWorkerRadarScanSchedule]
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `migration_quiet.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[RadarScanWorkerRadarScanSchedule]
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+============================== 1 passed in 0.43s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.43s ===============================
+```
 
 ## Reasons
 
@@ -101,3 +94,5 @@ voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.374.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.374.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.374.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.374.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

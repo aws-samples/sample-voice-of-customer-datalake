@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/briefing/test/test_dispatch_recorded.py::test_the_row_is_written_before_the_freeze_is_read
-digest: 82de0c93cec0457d9a8a6edb52ea279ed6fcc80bd968e66a25a5d1ff56fb2ed1
+digest: 95179a5e7651a134f840d513685d5cf0a90a88fb76125ee150722195640f9d94
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The brief dispatch's tick records and ends its row before it reads the freeze an
 diff --git a/voc-datalake/lambda/briefing/handler.py b/voc-datalake/lambda/briefing/handler.py
 --- a/voc-datalake/lambda/briefing/handler.py
 +++ b/voc-datalake/lambda/briefing/handler.py
-@@ -146,4 +146,5 @@
+@@ -150,4 +150,5 @@
      # lands. Without ``AGGREGATES_TABLE`` the tick fails before it dispatches.
      aggregates = os.environ.get('AGGREGATES_TABLE', '')
      with recorded_run(_table(aggregates) if aggregates else None, 'briefing_dispatch', context, now):
@@ -48,40 +48,33 @@ diff --git a/voc-datalake/lambda/briefing/handler.py b/voc-datalake/lambda/brief
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/briefing/test/test_dispatch_recorded.py F            [100%]
-voc-datalake/lambda/briefing/test/test_dispatch_recorded.py:61: in test_the_row_is_written_before_the_freeze_is_read
+______________ test_the_row_is_written_before_the_freeze_is_read _______________
+<scratch>/voc-datalake/lambda/briefing/test/test_dispatch_recorded.py:61: in test_the_row_is_written_before_the_freeze_is_read
+    assert read.seen == [[(ROW, False)]]
 E   AssertionError: assert [[('briefing_...ed-1', True)]] == [[('briefing_...d-1', False)]]
 E     
 E     At index 0 diff: [('briefing_dispatch#req-scheduled-1', True)] != [('briefing_dispatch#req-scheduled-1', False)]
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/briefing/test/test_dispatch_recorded.py::test_the_row_is_written_before_the_freeze_is_read
-========================= 1 failed, 1 warning in 0.32s =========================
+FAILED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_recorded.py::test_the_row_is_written_before_the_freeze_is_read
+============================== 1 failed in 0.27s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/briefing/test/test_dispatch_recorded.py .            [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/briefing/test/test_dispatch_recorded.py .            [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_recorded.py::test_the_row_is_written_before_the_freeze_is_read
+============================== 1 passed in 0.23s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/briefing/test/test_dispatch_recorded.py .            [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+============================== 1 passed in 0.23s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.23s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,5 @@ voc-datalake/lambda/briefing/test/test_dispatch_recorded.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.405.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.405.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

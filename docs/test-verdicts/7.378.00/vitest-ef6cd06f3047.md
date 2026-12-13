@@ -1,12 +1,12 @@
 ---
 item: 7.378.00
 test: voc-datalake/lib/stacks/briefing-worker.test.ts::VocProcessingStack: the brief worker > names its schedule as the migration's dry run counts its deployment skip
-digest: 2e36cd47b5fe840526922f84f908d66942352435b3b53385b7c308776ea62e63
+digest: 4e052f0807c37d40b1e355e874fb3a4d246e61137bf6ca1dab17fdcfeadd0169
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ diff --git a/voc-datalake/lib/stacks/briefing-worker.ts b/voc-datalake/lib/stack
 AssertionError: expected [ Array(1) ] to strictly equal [ 'BriefingWorkerDispatchSchedule' ]
 - Expected
 + Received
-     94|       .toStrictEqual(['BriefingWorkerDispatchSchedule']);
+     97|       .toStrictEqual(['BriefingWorkerDispatchSchedule']);
 ```
 
 ## Green
@@ -95,3 +95,4 @@ Tests  1 passed | 9 skipped (10)
 - **Re-recorded** by voc-eval3/1: Moved at train 47's carry (688a5a0a4, voc-lead's carry log): not carried by m3-2-freeze; replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.378.00, taken for voc-eval3/1 (voc-eval's 21:05 and the Mac's 21:06, which gave voc-eval2 the moved CDK vitest): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -5,8 +5,8 @@ digest: 373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1538fac19
-tree: 018f9f964e279801064c592107dfb7b913108014
+sha: 0ed0a38e1
+tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
 checks:
   tests_item: true
   real_path: true
@@ -49,24 +49,24 @@ _ test_a_malformed_marks_log_that_raises_never_changes_the_answer_and_counts_at_
 <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py:243: in test_a_malformed_marks_log_that_raises_never_changes_the_answer_and_counts_at_the_next_read
     assert deployment_freeze.move_state() == FreezeState(frozen=False, marked=None, moved=True)
 E   assert None == FreezeState(frozen=False, marked=None, guarded=None, moved=True, failure=None)
-E    +  where None = <function move_state at 0xfe84fd7ecca0>()
-E    +    where <function move_state at 0xfe84fd7ecca0> = deployment_freeze.move_state
+E    +  where None = <function move_state at 0xe0d81086ca90>()
+E    +    where <function move_state at 0xe0d81086ca90> = deployment_freeze.move_state
 E    +  and   FreezeState(frozen=False, marked=None, guarded=None, moved=True, failure=None) = FreezeState(frozen=False, marked=None, moved=True)
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_malformed_marks_log_that_raises_never_changes_the_answer_and_counts_at_the_next_read
-============================== 1 failed in 0.43s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_a_malformed_marks_log_that_raises_never_changes_the_answer_and_counts_at_the_next_read
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

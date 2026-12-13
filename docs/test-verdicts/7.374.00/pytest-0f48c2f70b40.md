@@ -1,12 +1,12 @@
 ---
 item: 7.374.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs
-digest: 7af5b987b8efaf5af217920f7a1749331b3dacfe61b00410bcadd37099b9bbab
+digest: cd52ac45421527742488abc7646b75401d3737dc2c747e4db0a8d2ed334232ed
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -37,7 +37,7 @@ diff --git a/voc-datalake/lambda/jobs/radar_scan/handler.py b/voc-datalake/lambd
 index 0fb20838b..fad570819 100644
 --- a/voc-datalake/lambda/jobs/radar_scan/handler.py
 +++ b/voc-datalake/lambda/jobs/radar_scan/handler.py
-@@ -205,6 +205,8 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
+@@ -207,6 +207,8 @@
          return {'status': 'refused', 'reason': 'invalid_workspace'}
      mode = 'manual' if event.get('mode') == 'manual' else 'scheduled'
      if workspace is not None:
@@ -50,62 +50,33 @@ index 0fb20838b..fad570819 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ______________ test_while_frozen_a_workspaces_own_scan_still_runs ______________
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py:82: in test_while_frozen_a_workspaces_own_scan_still_runs
+<scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py:114: in test_while_frozen_a_workspaces_own_scan_still_runs
     assert handler.handle_event({'mode': 'scheduled', 'workspace_id': A.ws}, _context())['status'] == 'completed'
 E   AssertionError: assert 'skipped' == 'completed'
 E     
 E     - completed
 E     + skipped
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs
-============================== 1 failed in 0.34s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs
+============================== 1 failed in 0.94s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
-
-============================== 1 passed in 0.33s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
-
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
-
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ## Reasons
@@ -119,3 +90,5 @@ voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.374.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.374.00, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

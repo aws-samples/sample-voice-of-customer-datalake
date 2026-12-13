@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lambda/memory/test/test_freeze_skips.py::test_the_handler_reads_the_freeze_from_its_workspaces_table
-digest: 69abce8bf2765811cf98399d1f4d71d169c6fb5a29f98293ba46167f53ba6515
+digest: ffe63a005010d6eda8a8afead4839b7ffaaca3523c650dd82b29e32b658a899d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The handler hands the sweep the freeze read the wrong way round, so a set freeze
 diff --git a/voc-datalake/lambda/memory/retention/handler.py b/voc-datalake/lambda/memory/retention/handler.py
 --- a/voc-datalake/lambda/memory/retention/handler.py
 +++ b/voc-datalake/lambda/memory/retention/handler.py
-@@ -167,7 +167,7 @@
+@@ -173,7 +173,7 @@
      # ``AGGREGATES_TABLE`` the sweep fails before it reads a memory.
      with recorded_run(_table(AGGREGATES_TABLE) if AGGREGATES_TABLE else None, 'memory_retention', context, now):
          result = sweep(table, now, context.get_remaining_time_in_millis, workspaces=workspaces,
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/memory/retention/handler.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/memory/test/test_freeze_skips.py F                   [100%]
-voc-datalake/lambda/memory/test/test_freeze_skips.py:188: in test_the_handler_reads_the_freeze_from_its_workspaces_table
+_________ test_the_handler_reads_the_freeze_from_its_workspaces_table __________
+<scratch>/voc-datalake/lambda/memory/test/test_freeze_skips.py:236: in test_the_handler_reads_the_freeze_from_its_workspaces_table
+    assert retention.lambda_handler({}, worker_context)['expired'] == 1
 E   assert 2 == 1
-FAILED voc-datalake/lambda/memory/test/test_freeze_skips.py::test_the_handler_reads_the_freeze_from_its_workspaces_table
-========================= 1 failed, 1 warning in 0.45s =========================
+FAILED <scratch>/voc-datalake/lambda/memory/test/test_freeze_skips.py::test_the_handler_reads_the_freeze_from_its_workspaces_table
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/memory/test/test_freeze_skips.py .                   [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/memory/test/test_freeze_skips.py .                   [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+PASSED <scratch>/voc-datalake/lambda/memory/test/test_freeze_skips.py::test_the_handler_reads_the_freeze_from_its_workspaces_table
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/memory/test/test_freeze_skips.py .                   [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+============================== 1 passed in 0.43s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.44s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,5 @@ voc-datalake/lambda/memory/test/test_freeze_skips.py .                   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.375.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.375.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.375.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

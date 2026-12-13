@@ -3,10 +3,10 @@ item: 7.566.00
 test: voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky
 digest: 373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1538fac19
-tree: 018f9f964e279801064c592107dfb7b913108014
+sha: 0ed0a38e1
+tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
 checks:
   tests_item: true
   real_path: true
@@ -53,43 +53,33 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_deployment_freeze.py F              [100%]
-voc-datalake/lambda/shared/test/test_deployment_freeze.py:145: in test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky
+_ test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky _
+<scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py:145: in test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky
+    assert (reads.count, marks.count) == (4, 1)
 E   assert (4, 4) == (4, 1)
 E     
 E     At index 1 diff: 4 != 1
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky
-========================= 1 failed, 1 warning in 0.40s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `deployment_freeze.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.36s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.36s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_without_the_freeze_the_mark_is_read_to_tell_the_move_and_the_move_is_sticky
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_deployment_freeze.py .              [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.36s =========================
+============================== 1 passed in 0.42s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.60s ===============================
+```
 
 ## Reasons
 
@@ -99,5 +89,6 @@ voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19), for its own evaluator, voc-eval2: 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.566.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

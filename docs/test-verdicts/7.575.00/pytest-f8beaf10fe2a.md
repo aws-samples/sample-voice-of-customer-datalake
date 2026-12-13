@@ -1,12 +1,12 @@
 ---
 item: 7.575.00
 test: voc-datalake/lambda/api/test/test_route_split_switch.py::test_after_the_move_the_seams_refusal_says_what_helps[switch-off]
-digest: 61d1e6acdc00ccba3584da0ad8666a2712eae628d4110093d6db036c0f66e4fe
+digest: ab2f147c1f6f2441e111eb217d8cf3306e7be0b2828860bf1bbe5ed2d28e839b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1538fac19
-tree: 018f9f964e279801064c592107dfb7b913108014
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ With the projects' switch off, the projects seam's refusal after the move gives 
 diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lambda/shared/deployment_freeze.py
 --- a/voc-datalake/lambda/shared/deployment_freeze.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze.py
-@@ -682,7 +682,7 @@
+@@ -683,7 +683,7 @@
          if switched:
              refuse_after_the_move(ROUTE_MOVED)
          else:
@@ -50,43 +50,33 @@ diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py F                [100%]
-voc-datalake/lambda/api/test/test_route_split_switch.py:279: in test_after_the_move_the_seams_refusal_says_what_helps
+______ test_after_the_move_the_seams_refusal_says_what_helps[switch-off] _______
+<scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py:279: in test_after_the_move_the_seams_refusal_says_what_helps
+    assert (raised.value.code, raised.value.message) == (code, message)
 E   assert ('moved_into_...ter release.') == ('moved_into_...switched on.')
 E     
 E     At index 1 diff: 'This deployment has moved into its default workspace, and this action is not open there yet: it comes back in a later release.' != "This deployment has moved into its default workspace, and this can't be changed yet: it opens there once projects are switched on."
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_route_split_switch.py::test_after_the_move_the_seams_refusal_says_what_helps[switch-off]
-========================= 1 failed, 1 warning in 0.49s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py::test_after_the_move_the_seams_refusal_says_what_helps[switch-off]
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-After `deployment_freeze.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.46s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.46s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_switch.py::test_after_the_move_the_seams_refusal_says_what_helps[switch-off]
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_route_split_switch.py .                [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.45s =========================
+============================== 1 passed in 0.50s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.48s ===============================
+```
 
 ## Reasons
 
@@ -97,5 +87,6 @@ voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 55 as 7.575.00 (at 59f896d7e, tree d8940c41), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-d's 5dddf6e52 (as 7.591.00, a working number), on this same break; the Red here is this run's.
-- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.575.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

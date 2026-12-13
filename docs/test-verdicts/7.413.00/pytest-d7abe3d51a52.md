@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
-digest: 5690b154698cbe8cb88a9ab72ef341bcb5eff6c5efb8d638b0581091abd83761
+digest: d8225481d5814c10fe8f5a9b9ca429013c0bfed038e39fd0340e12b699c67360
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
 checks:
   tests_item: true
   real_path: true
@@ -30,89 +30,51 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The Radar tick reads the freeze before its run row is written, so a run that read "not frozen" is unseen until its row is put.
+The Radar tick reads the freeze before its run row is written, so a run that read "not frozen" is unseen until its row is put. (Refitted at train 57, 7.581.00, to the code as route-split slice C1 left it: the same break of the same rule; the same hoisting of the read above recorded_run, now as `closed` so branch_skip(closed) and branch_closed_because(closed) still get the reason.)
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/radar_scan/handler.py b/voc-datalake/lambda/jobs/radar_scan/handler.py
 --- a/voc-datalake/lambda/jobs/radar_scan/handler.py
 +++ b/voc-datalake/lambda/jobs/radar_scan/handler.py
-@@ -213,9 +213,10 @@
-     # A failed first put raises after the fan-out, as a failed freeze read does (no retry: the next tick, or a re-run,
-     # fans out again, and each workspace's scan is held to its own cadence).
-     aggregates = _tables(AGGREGATES_TABLE)[0] if AGGREGATES_TABLE else None
-+    frozen = mode == 'scheduled' and _deployment_frozen()
-     with recorded_run(aggregates, 'radar_scan', context, datetime.now(UTC)):
-         # After the fan-out, so the workspaces still scan; a read that fails raises (never read as not frozen).
--        if mode == 'scheduled' and _deployment_frozen():
-+        if frozen:
-             logger.info("Radar: the deployment's scan skipped: the migration's freeze is set")
-             metrics.add_metric(name='RadarScanDeploymentFrozen', unit=MetricUnit.Count, value=1)
-             return {'status': 'skipped', 'reason': 'deployment_frozen'}
+@@ -219,3 +219,4 @@
+-    with recorded_run(aggregates, 'radar_scan', context, datetime.now(UTC)):
+-        # After the fan-out, so the workspaces still scan; a read that fails raises (never read as not closed).
+-        if mode == 'scheduled' and (closed := _deployment_frozen()):
++    closed = mode == 'scheduled' and _deployment_frozen()  # voc-eval2 break
++    with recorded_run(aggregates, 'radar_scan', context, datetime.now(UTC)):
++        # After the fan-out, so the workspaces still scan; a read that fails raises (never read as not closed).
++        if closed:  # voc-eval2 break
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _ test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it __
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py:63: in test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
+<scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py:63: in test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
     assert at_read == [{'radar_scan': 1}]  # recorded when the freeze was read
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert [{}] == [{'radar_scan': 1}]
 E     
 E     At index 0 diff: {} != {'radar_scan': 1}
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"handle_event:221","message":"Radar: the deployment's scan skipped: the migration's freeze is set","timestamp":"2026-12-11 12:00:00,258+0000","service":"test-voc","workspace_id":"DEPLOYMENT"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:handler.py:221 Radar: the deployment's scan skipped: the migration's freeze is set
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
-============================== 1 failed in 0.36s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-
-============================== 1 passed in 0.31s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -126,3 +88,5 @@ voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.413.00, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.

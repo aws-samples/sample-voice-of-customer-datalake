@@ -1,12 +1,12 @@
 ---
 item: 7.467.01
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_an_engineering_agent_is_skipped_before_its_readiness_and_trigger
-digest: 91d385461e2eddec9c55ef9e4b121cae398164969b57f5a2e1f938ee784efd01
+digest: f4ea1d3e651402ed2b84b5bae6ec90966d66812b551094b3e8669ac47768758f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 0ed0a38e1
+tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lamb
 index 4450aa2ac..a6e48f3a3 100644
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -512,7 +512,7 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
+@@ -519,7 +519,7 @@
  def _recorded_skip(table: Any, agent: Mapping[str, Any], ctx: Context) -> str | None:
      """The skip recorded before any trigger is read (in the pass's scope), or None to go on."""
      workspace = ctx.workspace
@@ -48,83 +48,29 @@ index 4450aa2ac..a6e48f3a3 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ TestAnAgentOnWithNoOwner.test_an_engineering_agent_is_skipped_before_its_readiness_and_trigger _
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py:58: in test_an_engineering_agent_is_skipped_before_its_readiness_and_trigger
-    result = hb.run_heartbeat(eng._context(), now=eng.NOW)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/agents/heartbeat/handler.py:587: in run_heartbeat
-    _tick_scope(table, context, now, workspace, outcomes, moved=default is not None)
-voc-datalake/lambda/agents/heartbeat/handler.py:625: in _tick_scope
-    outcome = process_agent(table, agent, ctx)
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/agents/heartbeat/handler.py:487: in process_agent
-    return _engineering_tick(table, agent, ctx)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/agents/heartbeat/handler.py:439: in _engineering_tick
-    prepared = engineering.ready(table, agent)
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1176: in __call__
-    return self._mock_call(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1180: in _mock_call
-    return self._execute_mock_call(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1241: in _execute_mock_call
-    raise effect
 E   AssertionError: its readiness was read
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"get_raw_categories_config:595","message":"Loaded 2 categories from settings","timestamp":"2026-12-11 12:00:00,448+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:api.py:595 Loaded 2 categories from settings
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_an_engineering_agent_is_skipped_before_its_readiness_and_trigger
+FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_an_engineering_agent_is_skipped_before_its_readiness_and_trigger
 ============================== 1 failed in 0.58s ===============================
 ```
 
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
+
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py .   [100%]
-
-============================== 1 passed in 2.38s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py .   [100%]
-
+PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_an_engineering_agent_is_skipped_before_its_readiness_and_trigger
 ============================== 1 passed in 0.53s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
+============================== 1 passed in 0.52s ===============================
+```
 
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py .   [100%]
-
-============================== 1 passed in 0.59s ===============================
+```
+============================== 1 passed in 0.52s ===============================
 ```
 
 ## Reasons
@@ -133,3 +79,5 @@ The same skip, before engineering.ready (its connection) and evaluate (its issue
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850): the entry moved with r2a and r2b's edits to the agents' files, which also moved the code its Break edits, so the Break is the same rule refitted to today's lines; replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its Break's own changed lines refitted where only their context moved, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.467.01, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
