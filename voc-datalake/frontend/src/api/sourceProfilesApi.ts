@@ -287,6 +287,9 @@ const OutcomeCountersSchema = z.object({
   /** 7.582.00 (TENETS.md D5): the versions of those runs' files in the engineering bucket that held data, deleted
    *  (lambda/jobs/retention/engineering_objects.py). */
   engineering_objects_erased: count,
+  /** The owner's "Fix it first" (12-13, TENETS.md D5): the voice sessions whose scratch (evidence and transcript parts,
+   *  every version) the erasure deleted, their evidence citing what it erased (lambda/jobs/retention/voice_scratch.py). */
+  voice_sessions_erased: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,

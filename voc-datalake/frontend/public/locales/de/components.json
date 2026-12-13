@@ -842,6 +842,7 @@
       "engineeringActors": "Einträge von Engineering-Läufen, die die Person nicht mehr nennen: {{n, number}}",
       "engineeringRunsUnderWay": "Engineering-Läufe, unverändert gelassen, weil sie noch liefen (Löschung erneut ausführen, sobald sie enden): {{n, number}}",
       "engineeringObjects": "Gelöschte Dateien von Engineering-Läufen, jede Version (ein Lauf, der die Person nannte): {{n, number}}",
+      "voiceSessions": "Gelöschte Sprachsitzungen, jede Version ihrer Dateien (ihre Belege zitierten eine gelöschte Bewertung): {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
       "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
     },

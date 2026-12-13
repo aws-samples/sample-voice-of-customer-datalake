@@ -181,6 +181,7 @@ import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-l
 import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
+import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
   WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement, workspaceStatusReadStatement,
@@ -822,6 +823,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     resources: [rawDataBucket.bucketArn],
   }));
   grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf(worker));   // (7.582.00)
+  grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the
   // function from its own role's policy would be a CloudFormation cycle).
   grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
@@ -855,6 +857,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
       ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
       ...engineeringObjectEnvironment(props.engineering?.workspaceBucket),   // (7.582.00) its runs' objects
+      ...voiceScratchErasureEnvironment(worker),   // (12-13) the voice sessions' scratch, with -c voicePersonas=true
       ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,

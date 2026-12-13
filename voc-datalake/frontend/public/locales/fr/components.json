@@ -874,6 +874,7 @@
       "engineeringActors": "Enregistrements d'exécutions d'ingénierie qui ne nomment plus la personne : {{n, number}}",
       "engineeringRunsUnderWay": "Exécutions d'ingénierie laissées telles quelles car encore en cours (relancez l'effacement une fois terminées) : {{n, number}}",
       "engineeringObjects": "Fichiers d'exécutions d'ingénierie supprimés, chaque version (une exécution qui nommait la personne) : {{n, number}}",
+      "voiceSessions": "Sessions vocales supprimées, chaque version de leurs fichiers (leurs éléments citaient un avis effacé) : {{n, number}}",
       "engineeringRows": "Lignes d'exécutions d'ingénierie mises à jour : {{n, number}}",
       "unscopedRows": "Lignes ignorées qui ne nomment aucun espace de travail : {{n, number}}"
     },

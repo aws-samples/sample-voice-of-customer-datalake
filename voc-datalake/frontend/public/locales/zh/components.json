@@ -842,6 +842,7 @@
       "engineeringActors": "不再显示此人的工程运行记录：{{n, number}}",
       "engineeringRunsUnderWay": "因仍在进行而保持原样的工程运行（结束后请再次执行删除）：{{n, number}}",
       "engineeringObjects": "已删除的工程运行文件（曾显示此人的运行，包括每个版本）：{{n, number}}",
+      "voiceSessions": "已删除的语音会话（其依据引用了已删除的评价，包括文件的每个版本）：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
       "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}"
     },

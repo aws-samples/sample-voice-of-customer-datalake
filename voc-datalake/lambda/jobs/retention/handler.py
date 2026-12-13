@@ -186,6 +186,7 @@ from jobs.retention import (
     radar_walk,
     registries,
     saved_links,
+    voice_scratch,
     workspaces,
 )
 from jobs.retention import directory as directory_lookup
@@ -266,6 +267,9 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope, scope
                  'AGENTS_TABLE', 'USER_POOL_ID', 'EMAIL_SENDERS_TABLE'))
 #: (7.582.00) voc-eng-workspace, with -c engineeringAgents=true: its reached runs' objects (engineering_objects.py).
 ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get(engineering_objects.BUCKET_ENV, '')
+#: (the owner's "Fix it first", 12-13) With -c voicePersonas=true: the lineage passes reach the voice sessions' scratch
+#: in the raw bucket (voice_scratch.py).
+VOICE_SCRATCH_ERASURE: Final = os.environ.get(voice_scratch.ENABLED_ENV, '') == '1'
 
 JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
 STATUS_COMPLETED: Final = 'completed'
@@ -1050,8 +1054,9 @@ def _mark_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     since 7.48.00), step by step; a workspace's rows are the ``workspace_lineage`` phase's. Once the pass ended, what an
     earlier run owed and this one replayed is cleared (registries.py ``clear_owed``, 7.93.00)."""
     projects = walk.tables['projects']
+    voice = _voice_scratch(walk)
     handed_over = _step_walk(walk, PHASE_LINEAGE, cursor,
-                             lambda at: lineage.deployment_step(projects, walk.aggregates, walk.run, at))
+                             lambda at: lineage.deployment_step(projects, walk.aggregates, walk.run, at, voice))
     if handed_over is None:
         registries.clear_owed(walk.aggregates, walk.run)
         walk.run[registries.LINEAGE_DONE] = True
@@ -1155,8 +1160,15 @@ def _mark_workspace_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     """Mark the workspaces' artifacts that cite an erased item or board request (``lineage.workspace_step``)."""
     projects = walk.tables['projects']
     listing = walk.tables.get(members.STORE_MEMBERS)
+    voice = _voice_scratch(walk)
     return _step_walk(walk, PHASE_WORKSPACE_LINEAGE, cursor,
-                      lambda at: lineage.workspace_step(projects, walk.aggregates, walk.run, at, listing, walk.clock))
+                      lambda at: lineage.workspace_step(projects, walk.aggregates, walk.run, at, listing, walk.clock,
+                                                        voice))
+
+
+def _voice_scratch(walk: Walk) -> voice_scratch.VoiceScratch | None:
+    """The voice scratch's erasure the lineage passes take (voice_scratch.py), with -c voicePersonas=true only."""
+    return voice_scratch.VoiceScratch(walk.s3, RAW_DATA_BUCKET) if VOICE_SCRATCH_ERASURE and RAW_DATA_BUCKET else None
 
 
 def _erase_from_projects(walk: Walk, cursor: dict | None) -> dict | None:
@@ -1617,7 +1629,9 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         # An admin's next steps (7.93.00): the class's own fixed text, never the exception's message.
         what_to_do = type(e).what_to_do if isinstance(e, (registries.NeedsAnAdmin, MalformedMark,
                                                           engineering_lineage.EngineeringCopiesUnreached,
-                                                          engineering_actors.EngineeringBucketUnset)) else None
+                                                          engineering_actors.EngineeringBucketUnset,
+                                                          voice_scratch.VoiceScratchUnbounded,
+                                                          voice_scratch.VoiceEvidenceUnreadable)) else None
     except Exception as e:
         # Unexpected (round 2, R2-2): counted by the alarm too, its lineage owed, then raised as before.
         registries.emit(registries.FAILED_METRIC, type(e).__name__)

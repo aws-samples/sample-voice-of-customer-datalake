@@ -171,7 +171,9 @@ def test_each_step_hands_on_its_phase_cursor_and_value(cursor, value):
         given_walk, phase, given_cursor, step = walked.call_args.args
         assert (given_walk, phase, given_cursor) == (walk, 'lineage', cursor)
         step({'pk': 'next'})
-        assert deployment_step.call_args.args == (walk.tables['projects'], walk.aggregates, walk.run, {'pk': 'next'})
+        # (the owner's "Fix it first", 12-13) and the voice scratch's erasure: none without -c voicePersonas=true.
+        assert deployment_step.call_args.args == (walk.tables['projects'], walk.aggregates, walk.run, {'pk': 'next'},
+                                                  None)
     with patch.object(handler, 'RAW_DATA_BUCKET', 'raw-bucket'), \
             patch.object(handler.exports, 'clear', return_value=True), \
             patch.object(handler, 'record_progress') as progress:

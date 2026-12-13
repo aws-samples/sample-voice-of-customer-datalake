@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 import boto3
 import pytest
+from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 
 from shared import voice_sessions as voice
@@ -149,8 +150,45 @@ class TestTheSession:
             _finalize(stores)
         assert _session(stores)['status'] == 'failed'
 
+    def test_a_session_whose_evidence_an_erasure_deleted_files_nothing_and_leaves_no_scratch(self, stores):
+        """The owner's "Fix it first" (12-13, jobs/retention/voice_scratch.py): an erasure deletes a session whose
+        evidence cites what it erased; a session live then goes on (the relay read its evidence once, at its start), so
+        its later parts are written again under its folder. Its transcript job finds no evidence: it files no document
+        that could quote the erased review (before, it filed one with no citations), closes the session failed, and
+        deletes what the relay wrote after."""
+        stores.s3.delete_object(Bucket='raw', Key=voice.evidence_key(voice.scratch_prefix(SID, workspace=None)))
+        with pytest.raises(transcripts.EvidenceGone):
+            _finalize(stores)
+        assert _session(stores)['status'] == 'failed'
+        documents = Key('pk').eq('PROJECT#p1') & Key('sk').begins_with('DOC#')
+        assert stores.projects.query(KeyConditionExpression=documents)['Items'] == []
+        listed = stores.s3.list_object_versions(Bucket='raw', Prefix=voice.scratch_prefix(SID, workspace=None))
+        assert listed.get('Versions', []) + listed.get('DeleteMarkers', []) == []
 
-WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    def test_an_evidence_read_that_fails_keeps_the_session_and_its_files_for_a_retry(self, stores):
+        """(7.588.00's landing review) Only evidence that is gone ends the interview: a read that fails for another
+        reason (S3 throttled, a network error) raises and leaves the session finalizing, its evidence and parts kept,
+        so saving it again files the interview, never deleting it for good on a passing fault."""
+        real_get = stores.s3.get_object
+        throttled = boto3.client('s3', region_name='us-east-1').exceptions.ClientError(
+            {'Error': {'Code': 'SlowDown', 'Message': 'Please reduce your request rate.'}}, 'GetObject')
+
+        def get_object(**kwargs: Any) -> Any:
+            if kwargs['Key'].endswith('evidence.json'):
+                raise throttled
+            return real_get(**kwargs)
+
+        with patch.object(stores.s3, 'get_object', side_effect=get_object), \
+                pytest.raises((type(throttled), transcripts.EvidenceGone)) as raised:
+            _finalize(stores)
+        assert isinstance(raised.value, type(throttled)), f'the passing fault ended the interview: {raised.value!r}'
+        assert _session(stores)['status'] == 'finalizing'
+        listed = stores.s3.list_objects_v2(Bucket='raw', Prefix=voice.scratch_prefix(SID, workspace=None))
+        assert voice.evidence_key(voice.scratch_prefix(SID, workspace=None)) in [o['Key'] for o in listed['Contents']]
+        assert _finalize(stores)['document_id']
+
+
+WS_A ='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 

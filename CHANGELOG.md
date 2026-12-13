@@ -18,6 +18,63 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.588.00] - 2026-12-13
+
+The owner's "Fix it first" (08:51 UTC 12-13), its erasure part (voc-lead's 09:07 (a); TENETS.md D5): with
+-c voicePersonas=true an erasure reaches the voice sessions' scratch. A session's evidence holds up to 20 reviews'
+stored text and its transcript parts may quote them, so a session whose evidence cites a review the erasure erased is
+deleted whole, every version, in every scope the erasure walks. Other people's sessions are left as they are. Nothing
+changes without the flag.
+
+### Changed
+
+- **The lineage passes reach the voice scratch** (`lambda/jobs/retention/voice_scratch.py`, first in each scope's step
+  of `lineage.py` `_projects_step`): the deployment's pass lists `scratch/voice/` (default's sessions before the move),
+  each workspace's pass its own `ws/{ws}/scratch/voice/`; a page of 100 keys a step, at most 1,000 pages a scope (past
+  them the job fails, named, `VoiceScratchUnbounded`, never part-done in silence). Of each session listed only its
+  `evidence.json` is read (at most 1 MB), its cited ids looked up in the scope's tombstones (the deployment's `{id}`, a
+  workspace's `{ws}#{id}`: never another workspace's), and a session citing one goes, every version and delete marker
+  under its folder, counted `voice_sessions_erased` on the job and audit rows. Evidence that cannot be read, or is not
+  an evidence pack, fails the job, named (`VoiceEvidenceUnreadable`), never skipped; a key gone since the listing (its
+  session filed meanwhile) is passed over. The step runs only where the lineage passes already run: once the run
+  erased the scope's items.
+- **A persona interview whose evidence is gone files no transcript** (`shared/voice_transcripts.py` `EvidenceGone`):
+  the relay reads the evidence once, at its start, so a session live during the erasure goes on and its later parts
+  are written again; its transcript job now finds no evidence and closes it failed, its files deleted, instead of
+  filing the conversation without citations (the persona's words could quote the erased review). A session whose
+  scratch expired before its job ran is closed the same way. Only S3's not-found answers mean the evidence is gone:
+  any other read error (a throttle, a network fault) raises before the session is closed, its files kept, so saving
+  it again files the interview (the landing review).
+- **The grants** (`lib/stacks/retention-voice-scratch.ts`, with the flag only, `VOICE_SCRATCH_ERASURE` on the worker):
+  ListBucket and ListBucketVersions held by `s3:prefix` to the two places and GetObject of their `*/evidence.json`, in
+  the listings policy (reads only); DeleteObject and DeleteObjectVersion there, in the role's inline policy, no Put.
+  IAM cannot hold the delete to the citing sessions; only the code does (tenet 6's row). cdk-nag 167 -> 171.
+- **The erasure's details** show the count (`counters.voiceSessions`, nine languages).
+
+A session started after the erasure cannot cite the erased reviews: the start reads its evidence from the feedback,
+where they are gone. Load: unchanged without the flag; with it, per scope the run erased items of, one listing page and
+at most 100 evidence reads a step, the scratch holding at most 2 days of sessions.
+
+Named for after the train (the landing review): the step reads every session's evidence of a scope the run
+erased items of, not only those whose ids it holds, and waits on the review registries it does not need; a
+workspace's session started before 7.587.00 kept its files under `scratch/voice/`, which the workspace's pass
+does not list (they expire within about four days).
+
+### Tests
+
+- `lambda/jobs/retention/test/test_voice_scratch_erasure.py` (24): the deployment's scope (a citing session gone,
+  every version; a session citing another's review and a product interview kept; the count on the job and audit rows),
+  a session across pages, the switch off, a workspace's own place (another workspace's and the deployment's sessions
+  citing the same id kept), the failures named (five malformed packs, an unreadable file, the cap, a refused delete),
+  the parts. Four red with the delete off.
+- `lambda/shared/test/test_voice_transcripts.py`: a session whose evidence is gone files nothing, closes failed and
+  leaves no scratch; red before (it filed one).
+- `lib/stacks/retention-voice-scratch.test.ts`: the two places, the listings and the evidence read in the listings
+  policy, the deletes in the role's, nothing else, nothing without the flag; `lib/nag-suppressions.test.ts` 167 -> 171;
+  `test_retention_handler_properties.py`'s lineage call.
+- `frontend/src/components/SourcesManager/erasureEngineeringObjects.test.tsx` (beside part A's count, its helper
+  shared): the voice sessions' count read, shown, hidden at 0.
+
 ## [7.587.00] - 2026-12-13
 
 The owner's "Fix it first" (08:51 UTC 12-13; voc-mp-h's S2 found the gap, tenet 6 and D8): a workspace's voice session
@@ -49,7 +106,7 @@ place (docs/voice-personas.md "Data and retention", docs/multi-workspace.md's 7.
   prefix rule as before (current and noncurrent versions), so every session's scratch written before this is gone 2
   days after its last write; nothing is moved.
 - **The projects API's grant** adds one workspace id's `ws/{id}/scratch/voice/*` to its workspace-objects statement,
-  beside `scratch/voice/*`; one IAM5 finding more there and two on the relay's role (nag count 162 -> 165).
+  beside `scratch/voice/*`; one IAM5 finding more there and two on the relay's role (nag count 164 -> 167).
 - **A workspace's export leaves its scratch out**, the whole `ws/{ws}/scratch/` (`shared/ws_repo.py`
   `WorkspaceObjects`, beside its exports; voc-lead's 09:33): a live session's evidence (a copy of reviews the export
   carries) and its transcript parts (not yet redacted), and a workflow's claim-checks, are working copies. A saved

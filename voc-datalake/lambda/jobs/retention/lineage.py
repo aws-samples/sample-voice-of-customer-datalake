@@ -65,7 +65,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import workspaces
+from jobs.retention import voice_scratch, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.registries import OWED_SOURCES
 from jobs.retention.runs import LINEAGE_ALL, LINEAGE_WORKSPACES
@@ -289,7 +289,8 @@ def lineage_sources(run: Mapping[str, Any]) -> list[str]:
 
 
 def deployment_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
-                    cursor: Mapping[str, Any] | None) -> dict[str, Any] | None:
+                    cursor: Mapping[str, Any] | None,
+                    voice: voice_scratch.VoiceScratch | None = None) -> dict[str, Any] | None:
     """One step of the deployment's pass (``lineage``, by Query since 7.48.00: the module docstring; the handler runs
     it only once the run's registries are complete, 7.93.00): a filtered page of the first project's own partition
     and its marks; or the next page of the deployment's projects; or its persona library; None once all are done. A
@@ -297,16 +298,21 @@ def deployment_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
     (7.84.00's ``found``: ``scan``) starts the pass again from the top, every mark being idempotent."""
     if (cursor or {}).get('found') == workspaces.LEGACY_FOUND_SCAN:
         cursor = None
-    known = ('ids', 'start', 'library', *workspaces.projects_keys(None))
+    known = ('ids', 'start', 'library', *workspaces.projects_keys(None), *voice_scratch.CURSOR_KEYS)
     at = {name: value for name, value in (cursor or {}).items() if name in known}
-    return _projects_step(projects_table, aggregates_table, run, None, at)
+    return _projects_step(projects_table, aggregates_table, run, None, at, voice)
 
 
 def _projects_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any], scope: WorkspaceScope | None,
-                   at: dict[str, Any]) -> dict[str, Any] | None:
-    """One step of a scope's projects, as both passes walk them: a filtered page of the first project's own partition
-    and its marks; or the scope's next page of projects (workspaces.py ``registry_step``: a workspace's registry or
-    the deployment's); or its persona library (``library_step``); None once all are done."""
+                   at: dict[str, Any], voice: voice_scratch.VoiceScratch | None = None) -> dict[str, Any] | None:
+    """One step of a scope's projects, as both passes walk them: first (with ``voice``, -c voicePersonas=true) a page of
+    the scope's voice scratch, its sessions citing an erased id deleted (voice_scratch.py); then a filtered page of
+    the first project's own partition and its marks; or the scope's next page of projects (workspaces.py
+    ``registry_step``: a workspace's registry or the deployment's); or its persona library (``library_step``); None
+    once all are done."""
+    if voice is not None and not at.get(voice_scratch.DONE):
+        return voice.step(run, scope, at, lambda ids: erased_ids(aggregates_table, _review_sources(run, scope), ids,
+                                                                 scope))
     ids = checked_ids(at.get('ids'), is_project_id, 'ids')
     if ids:
         return _partition_step(projects_table, aggregates_table, run, scope, ids, at)
@@ -315,6 +321,14 @@ def _projects_step(projects_table: Any, aggregates_table: Any, run: dict[str, An
     if not at.get('library'):
         return workspaces.library_step(at, start=None)
     return None
+
+
+def _review_sources(run: Mapping[str, Any], scope: WorkspaceScope | None) -> list[str]:
+    """The sources whose tombstones a scope's reviews are looked up under: the deployment pass's (``lineage_sources``),
+    or a workspace's (its erased sources but the boards', ``_workspace_hits``)."""
+    if scope is None:
+        return lineage_sources(run)
+    return [source for source in run['erased_sources'] if source != FEATURE_REQUESTS_SOURCE]
 
 
 def _start(run: Mapping[str, Any], workspaces_table: Any, now: datetime) -> dict[str, Any]:
@@ -351,7 +365,8 @@ def _workspace_done(run: dict[str, Any], here: dict[str, Any], page: list[str]) 
 
 def workspace_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any], cursor: Mapping[str, Any] | None,
                    workspaces_table: Any = None,
-                   clock: Callable[[], datetime] = workspaces.utc_now) -> dict[str, Any] | None:
+                   clock: Callable[[], datetime] = workspaces.utc_now,
+                   voice: voice_scratch.VoiceScratch | None = None) -> dict[str, Any] | None:
     """One step of the phase (the module docstring): the listing's next page (or a re-walk pass's: workspaces.py,
     ``clock`` its wall clock); or, in the first workspace still to walk, a page of a project's partition and its marks,
     the registry's next page of ids, or the persona library; or that workspace is done. None once every workspace is
@@ -365,7 +380,7 @@ def workspace_step(projects_table: Any, aggregates_table: Any, run: dict[str, An
         return None
     scope = scope_from_message({WORKSPACE_FIELD: page[0]})
     with workspaces.inside(scope):  # (7.84.00: its lines are that workspace's)
-        moved = _projects_step(projects_table, aggregates_table, run, scope, dict(here.get('at') or {}))
+        moved = _projects_step(projects_table, aggregates_table, run, scope, dict(here.get('at') or {}), voice)
     return _workspace_done(run, here, page) if moved is None else {**here, 'at': moved}
 
 

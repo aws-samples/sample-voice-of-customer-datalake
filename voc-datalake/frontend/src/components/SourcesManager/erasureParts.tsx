@@ -127,6 +127,7 @@ const COUNTER_KEYS: Record<ErasureOutcomeCounter, string | null> = {
   engineering_actors_cleared: 'counters.engineeringActors',
   engineering_runs_under_way: 'counters.engineeringRunsUnderWay',
   engineering_objects_erased: 'counters.engineeringObjects',
+  voice_sessions_erased: 'counters.voiceSessions',
   engineering_rows_marked: 'counters.engineeringRows',
   project_ids_malformed: null,
   unscoped_rows_skipped: 'counters.unscopedRows',
