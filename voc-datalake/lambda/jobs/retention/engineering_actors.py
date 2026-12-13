@@ -71,7 +71,9 @@ the person's sub, to the marker.
 
 The run's objects (7.582.00, the owner's "Build it first"; engineering_objects.py): an ended run is first read, never
 written (``mode`` ``detect``: its META, then its prefixes page by page, as a run under way's), until one value names
-the person; such a run is **reached**, and before any of its values is cleared every version of its person-bearing
+the person or (7.589.00, part B) its META cites one of the person's erased reviews (``feedback.ids``,
+engineering_citations.py: the person's runs and sources read once a job, carried in ``cites``); such a run is
+**reached**, and before any of its values is cleared every version of its person-bearing
 objects in voc-eng-workspace is deleted (``objects``: its own prefix but its manifest, its reports, its ended
 children's seeds, the children read from its ``CHILD#`` rows a page at a time; counted in
 ``engineering_objects_erased``; the job's record put before the first delete), then its values are cleared as above
@@ -79,8 +81,10 @@ children's seeds, the children read from its ``CHILD#`` rows a page at a time; c
 it is, its values naming the person, and counted under way (``engineering_runs_under_way``), so the erasure is not
 complete and a rerun once the child ends reaches the parent and the seeds (a child that names the person too is counted
 on its own, so the count may be one more than the runs to stop). So a job that fails between leaves a run that still
-names the person, and a rerun finds it and finishes. A run read to its end naming nobody is left, read once. In a
-scope that is a workspace's id the walk first notes that workspace for the exports phase (exports.py
+names the person, and a rerun finds it and finishes; one reached by a citation alone keeps the ids that reach it until
+a job of the address completes the runs (engineering_lineage.py ``_unsettled``), so a rerun finds it too. A run read
+to its end naming nobody is left, read once. In a scope that is a workspace's id the walk first notes that workspace
+for the exports phase (exports.py
 ``note_workspace``), which comes after this one: its exports may hold copies of those objects. Without the bucket
 configured the first reached run fails the job, named (``EngineeringBucketUnset``), never ending past its objects.
 
@@ -89,6 +93,7 @@ in ``walked_scopes()``, the month, its runs list's next page and whether it is l
 their list rows' sort keys (a page at most), the first one's stage (0: its META; ``n``: the ``n``-th prefix) and where
 that prefix's Query resumes, (7.500.00) ``live``: true while a run under way is read past its META (a part
 carried from 7.499.00 has none), and (7.582.00) ``mode`` (``detect``, ``objects`` or ``clear``) with, in ``objects``,
+(7.589.00) ``cites``, the person's runs and sources once read (engineering_citations.py, carried to the walk's end),
 ``objects`` (``{children, from, prefixes, after, held}``: whether every ``CHILD#`` page is read, where their Query
 resumes, the prefixes still to clear (the run's own, then a page of its children's seeds; only those, each checked, a
 child's seeds again against its ``CHILD#`` row before they go), S3's markers (``{key, version}``) the first one resumes
@@ -104,7 +109,14 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
 from typing import Any, Final
 
-from jobs.retention import engineering_lineage, engineering_objects, exports, person_fields, workspaces
+from jobs.retention import (
+    engineering_citations,
+    engineering_lineage,
+    engineering_objects,
+    exports,
+    person_fields,
+    workspaces,
+)
 from jobs.retention.engineering_lineage import (
     FIRST_MONTH,
     STORE_ENGINEERING,
@@ -151,6 +163,8 @@ _LISTED: Final = re.compile(r'\ARUN#[^#\x00-\x1f]{1,64}#([0-9A-HJKMNP-TV-Z]{26})
 _PART: Final = frozenset({'scope', 'month', 'from', 'listed', 'runs', 'stage', 'at'})
 #: (7.500.00) The part's mark of a run under way being read past its META (True only; a 7.499.00 part has none).
 _LIVE: Final = 'live'
+#: (7.589.00) The person's runs and sources (engineering_citations.py ``person_state``), once read: carried.
+CITES: Final = 'cites'
 #: (7.582.00) What the walk does with the first listed run (the module docstring); its objects' state in ``objects``.
 _MODE: Final = 'mode'
 DETECT: Final = 'detect'
@@ -182,7 +196,10 @@ def _read(paths: tuple[tuple[str, ...], ...]) -> dict[str, Any]:
     return {'ProjectionExpression': ', '.join(projected), 'ExpressionAttributeNames': names}
 
 
-_META_READ: Final = _read((('status',), *META_PATHS))
+#: (7.589.00) META's ``feedback`` too (its cited review ids, read whole as the lineage pass reads it: IAM's
+#: ``dynamodb:Attributes`` names the top-level attribute): a run that cites the person's erased reviews is reached.
+_FEEDBACK: Final = ('feedback',)
+_META_READ: Final = _read((('status',), *META_PATHS, _FEEDBACK))
 _ROW_READ: Final = _read(_ROW_PATHS)
 _LIST_READ: Final = _read(())
 
@@ -215,8 +232,8 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
     walked = engineering_lineage.walked_scopes()[part['scope']]
     if part['runs']:
         if part[_MODE] == OBJECTS:
-            return _objects_step(run, view, tables, walked, part, objects, started)
-        return _run_step(run, view, walked, part, people, started)
+            return _objects_step(run, view, tables, walked, part, objects, started, people)
+        return _run_step(run, view, tables, walked, part, people, started)
     if not part['listed']:
         rows, following = query_page(view, runlist_partition(walked, part['month']), part['from'], Limit=PAGE,
                                      **_LIST_READ)
@@ -225,7 +242,10 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
                 'listed': following is None}
     if part['month'] < max(FIRST_MONTH, clock().strftime('%Y-%m')):
         return {**part, 'month': next_month(part['month']), 'from': None, 'listed': False}
-    return _scope_start(part['scope'] + 1) if part['scope'] + 1 < len(engineering_lineage.walked_scopes()) else None
+    if part['scope'] + 1 >= len(engineering_lineage.walked_scopes()):
+        return None
+    # (7.589.00) the person's state, once read, goes on with the walk: read once a job.
+    return {**_scope_start(part['scope'] + 1), **({CITES: part[CITES]} if CITES in part else {})}
 
 
 def _next_run(part: dict[str, Any]) -> dict[str, Any]:
@@ -241,8 +261,8 @@ def _reached(part: dict[str, Any], walked: str, run_id: str) -> dict[str, Any]:
                       'after': None, 'held': False}}
 
 
-def _run_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any], people: Collection[str],
-              started: Callable[[], None]) -> dict[str, Any]:
+def _run_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked: str, part: dict[str, Any],
+              people: Collection[str], started: Callable[[], None]) -> dict[str, Any]:
     """One Query of the first listed run: its META at stage 0, else a page of its ``stage``-th prefix. A run under
     way is read on until it names the person, counted then; an ended run is read the same way (``detect``) until it
     does, then its objects go (``_reached``), then its values are cleared from its META again (``clear``: an ended
@@ -252,7 +272,7 @@ def _run_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any],
     partition = run_partition(walked, run_id)
     stage, mode = part['stage'], part[_MODE]
     if stage == 0:
-        return _meta_step(run, view, walked, part, people, started)
+        return _meta_step(run, view, tables, walked, part, people, started)
     rows, following = query_page(view, partition, part['at'], ConsistentRead=True, Limit=PAGE,
                                  **merged(sort_key(SK_BEGINS, {':sk': ROW_PREFIXES[stage - 1]}), _ROW_READ))
     if part.get(_LIVE):
@@ -271,10 +291,26 @@ def _run_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any],
     return {**part, 'stage': stage + 1, 'at': None} if stage < len(ROW_PREFIXES) else _next_run(part)
 
 
-def _meta_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any], people: Collection[str],
-               started: Callable[[], None]) -> dict[str, Any]:
-    """The first listed run's META (``_run_step``'s stage 0): a run under way read on, an ended one read (``detect``)
-    or cleared (``clear``)."""
+def _live_meta_step(run: dict[str, Any], tables: Mapping[str, Any], part: dict[str, Any], people: Collection[str],
+                    meta: Mapping[str, Any]) -> dict[str, Any]:
+    """(7.500.00) A run under way's META, read, never written: counted once it names the person, its META first; its
+    rows read on otherwise. (7.589.00) One citing the person is counted too: its ids stay until a job of the address
+    completes the runs (engineering_lineage.py ``_unsettled``), so a later one finds it by them; with no person to
+    match, nothing in its rows names anyone this walk looks for."""
+    if _names(meta, META_PATHS, people):
+        workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
+        return _next_run(part)
+    citing, part = _cited(run, tables, part, meta)
+    if citing:
+        workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
+        return _next_run(part)
+    return {**part, 'stage': 1, 'at': None, _LIVE: True, _MODE: DETECT} if people else _next_run(part)
+
+
+def _meta_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked: str, part: dict[str, Any],
+               people: Collection[str], started: Callable[[], None]) -> dict[str, Any]:
+    """The first listed run's META (``_run_step``'s stage 0): a run under way read on, an ended one read (``detect``:
+    reached when it names the person or, 7.589.00, cites one of their erased reviews) or cleared (``clear``)."""
     listed = part['runs'][0]
     run_id = listed.rsplit('#', 1)[-1]
     rows, _ = query_page(view, run_partition(walked, run_id), None, ConsistentRead=True, Limit=1,
@@ -283,14 +319,14 @@ def _meta_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any]
         return _next_run(part)   # (listed, but no META: nothing of it to reach)
     meta = rows[0]
     if meta.get('status') not in ENDED:
-        # (7.500.00) Read, never written: counted once it names the person, its META first.
-        if _names(meta, META_PATHS, people):
-            workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
-            return _next_run(part)
-        return {**part, 'stage': 1, 'at': None, _LIVE: True, _MODE: DETECT}
+        return _live_meta_step(run, tables, part, people, meta)
     if part[_MODE] == DETECT:
-        return _reached(part, walked, run_id) if _names(meta, META_PATHS, people) else {
-            **part, 'stage': 1, 'at': None}
+        if _names(meta, META_PATHS, people):
+            return _reached(part, walked, run_id)
+        citing, part = _cited(run, tables, part, meta)
+        if citing:
+            return _reached(part, walked, run_id)
+        return {**part, 'stage': 1, 'at': None} if people else _next_run(part)
     # A child run's list row keeps the same ``parent`` (its start writes both): the same restarter there. It is
     # cleared first, under the META's value as read: a job stopped between the two leaves the META naming the
     # person, so a rerun reads it again and finishes (the list row's update then misses on its marker). Cleared
@@ -302,9 +338,20 @@ def _meta_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any]
     return {**part, 'stage': 1, 'at': None}
 
 
+def _cited(run: dict[str, Any], tables: Mapping[str, Any], part: dict[str, Any],
+           meta: Mapping[str, Any]) -> tuple[bool, dict[str, Any]]:
+    """Whether a run's META cites one of the person's erased reviews (engineering_citations.py), and the part with the
+    person's state, read once a job (at the first META that cites anything) and carried from then on."""
+    ids = engineering_lineage.ids_of(meta)
+    if not ids:
+        return False, part
+    state = part.get(CITES) or engineering_citations.person_state(tables['aggregates'], run)
+    return engineering_citations.cites(tables['aggregates'], state, ids), {**part, CITES: state}
+
+
 def _objects_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked: str, part: dict[str, Any],
-                  objects: engineering_objects.EngineeringObjects | None,
-                  started: Callable[[], None]) -> dict[str, Any]:
+                  objects: engineering_objects.EngineeringObjects | None, started: Callable[[], None],
+                  people: Collection[str]) -> dict[str, Any]:
     """One step of a reached run's objects: a page of its first prefix (the job's record put before the first delete;
     a child's seeds only once that child has ended), or, its prefixes done, a page of its ``CHILD#`` rows (their seeds
     the next prefixes, a page at a time); then ``clear`` from its META, or, when a child under way kept its seeds, the
@@ -339,8 +386,12 @@ def _objects_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], wal
                                                         for child in children],
                                   'children': following is None, 'from': following}}
     if state['held']:
+        # (one reached by a citation alone keeps the ids that reach it: the erasure is not complete, so no lineage
+        # pass takes them, engineering_lineage.py ``_unsettled``)
         workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
         return _next_run(part)
+    if not people:
+        return _next_run(part)   # (reached by a citation alone: no value of it names anyone to clear)
     return {**{name: value for name, value in part.items() if name != OBJECTS}, 'stage': 0, 'at': None, _MODE: CLEAR}
 
 
@@ -401,7 +452,7 @@ def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], paths: tuple[
 
 def _checked(carried: object) -> dict[str, Any]:
     """A carried part, checked (the module docstring's cursor); ValueError otherwise."""
-    if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE, _MODE, OBJECTS} != _PART:
+    if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE, _MODE, OBJECTS, CITES} != _PART:
         raise ValueError(_BAD_PART)
     mode = carried.get(_MODE, DETECT if carried['stage'] == 0 else CLEAR)   # (a part from before 7.582.00)
     if mode not in _MODES or (mode == OBJECTS) != (OBJECTS in carried) or (
@@ -423,6 +474,7 @@ def _checked(carried: object) -> dict[str, Any]:
     return {'scope': index, 'month': checked_month(carried['month'], _BAD_PART), 'from': checked_key(carried['from']),
             'listed': carried['listed'], 'runs': list(runs), 'stage': stage, 'at': checked_key(carried['at']),
             **({_LIVE: True} if _LIVE in carried else {}), _MODE: mode,
+            **({CITES: engineering_citations.checked_state(carried[CITES])} if CITES in carried else {}),
             **({OBJECTS: _checked_objects(carried[OBJECTS], engineering_lineage.walked_scopes()[index],
                                           str(runs[0]).rsplit('#', 1)[-1])} if mode == OBJECTS else {})}
 

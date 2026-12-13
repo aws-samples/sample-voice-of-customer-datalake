@@ -18,6 +18,109 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.589.00] - 2026-12-13
+
+The engineering bucket's erasure, part B (the owner's "Build it first"; the Mac's answer Q3 of 2026-12-13: an issue's
+text and its authors' logins are reached through an erased review id; TENETS.md D5): an erasure by email also reaches
+the ended engineering runs that cite the person's erased reviews, and M2's `engineering-objects` step is held no
+longer, gated as the engineering rows' steps are. Nothing changes without `-c engineeringAgents=true`.
+
+### Changed
+
+- **A run that cites the person's erased reviews is reached** (`lambda/jobs/retention/engineering_citations.py` new,
+  `engineering_actors.py`): a run's META keeps the review ids it worked from (`feedback.ids`); when one of them is the
+  person's (its tombstone written by this run, or by an earlier erasure whose audit row holds the same `value_hash`),
+  the run is reached as one that names the person: its objects go (7.582.00), before the lineage pass, the job's last
+  phase, removes the ids. The person's runs and the sources they erased from are read once a job (the retention
+  audit's one partition, as the lineage pass reads it) and carried in the walk's cursor (`cites`) to its end, across
+  the walked scopes; each run's ids are looked up by their tombstones (`BatchGetItem`, the deployment's and, once the
+  scope is default's id, default's). The check sits in the actors walk, not the lineage pass, because a reached run's
+  objects go before its ids are marked and the walk already carries 7.582.00's paged deletion.
+- **A run under way that cites the person** is left as it is but counted under way (`engineering_runs_under_way`: the
+  erasure not complete); so is a reached run whose child is still under way (7.582.00 keeps the child's seeds).
+- **The ids that reach a run stay until the address's erasure is complete** (`engineering_lineage.py` `_unsettled`):
+  the lineage pass, of any job, leaves an erased id while the erasure by email that wrote its tombstone is not
+  settled: it has no audit row yet (under way, or killed before it wrote one), or it did not complete the
+  engineering runs itself and no deployment job of its address (the same `value_hash`) completed them having started
+  once it had ended. Only a deployment-scope erasure by email without a source walks the runs; any other by email (a
+  workspace's own, default's after step 7, one limited to a source) completes nothing and holds its ids the same
+  way. So the address's next deployment job still finds by its ids a run left under way, one a job that failed
+  before its walk never reached, or one only such an erasure deleted the review of, whatever other jobs ran between;
+  once settled, the next lineage pass takes them. A retention window's tombstone, an erasure's by another field and
+  one from before 7.84.00 (no `run_id`) go as before. The cost, named: the person's ids stay on the runs already
+  reached until then.
+- **An address no account holds still reaches them** (`board_ballots.py`): the prioritization ballots' phase used to
+  end at once for an address no account holds; the deployment's job now walks the engineering runs alone for it
+  (`cited_only`: no person to match, never a board, no row prefix read and nothing cleared; a workspace's job never
+  takes it, and a `cited_only` cursor of one is refused), since a reviewer whose review a run cites is rarely a user.
+  So does an address the address guard refuses (no account can hold it, an apostrophe for one): its reviews are
+  erased all the same, and the phase used to read the runs complete without walking them.
+- **M2's `engineering-objects` step is held no longer** (`scripts/workspaces/migrate_copy.py`: `ENGINEERING_OBJECTS_HELD`
+  and `objects_erasure_not_built` gone): its copies under default's id are reached by the erasure once voc-retention
+  walks that id, so the step is gated as the engineering rows' steps are, `erasure_not_ready`, a dry run too, until
+  voc-retention's configuration names default's id (`-c migrationDefault`, or after the step 7 deploy
+  `ENGINEERING_WORKSPACE`).
+- **The grants:** the actors walk's META read names `feedback` too (`retention-engineering-actors.ts`
+  `ENGINEERING_ACTOR_READ_ATTRIBUTES`); the audit Query and the tombstones' reads are the role's already.
+
+### Upgrade notes
+
+- Only erasures from this release on reach the runs that cite the person: an erasure before it (or one already
+  past its prioritization ballots phase when this deploys) removed the cited ids from the runs it found, so no
+  later job finds those runs by them. Named in D5 below.
+
+### Load
+
+Per erasure by email with the engineering agents: one Query of the retention audit's partition (at most 100,000 rows),
+once a job, at the first run citing anything: a second read of it a job, beside the lineage pass's own; per citing
+run ceil(ids x sources x scopes / 100) `BatchGetItem` calls of its ids' tombstones. The lineage pass reads its
+tombstones' `mode` and `run_id` in its own lookup, and, in each invocation that meets another run's erasure
+tombstone it cannot settle by itself, one more Query of the audit partition (`run_id`, `value_hash`, `field`,
+`workspace_id`, `as_deployment_of`, its times, `engineering_runs_complete`; at most 100,000 rows). For an address no account holds, the engineering runs' walk it did not make before (its reads as for an account's, no writes but the reached
+runs').
+
+### Not in it (named in D5)
+
+- An earlier erasure of the address typed in another case (its `value_hash` differs).
+- A run whose cited ids an erasure before 7.589.00 already removed (or one in flight across the deploy): no
+  later job finds it by them; its objects stay until a hard delete or an operator's cleanup.
+- The ids of an invocation killed before it wrote its audit row (its retry is another run): they stay on the runs and
+  claims for good, failing safe, and its reviews are not counted as the person's for the citations (follow-up).
+- A knowledge pack's `author` (follow-up), a run an earlier erasure already cleared, default's own job after step 7
+  (as 7.582.00).
+
+### Docs
+
+- TENETS.md's D5 row: part B built, the hold lifted, the gaps. docs/multi-workspace.md: the 7.589.00 row and E2's
+  runbook line.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_engineering_citations.py` (new): a run citing a review the erasure deletes loses its
+  objects (its manifest kept) and the lineage pass then marks its META; one citing only another person's review,
+  erased by their own erasure, keeps every object; a second job of the address reaches a run citing a review the
+  first deleted (the audit row's `value_hash`); a run under way citing it keeps every object and its ids, is counted
+  under way, and a rerun once it ends reaches it; its ids stay through another person's erasure between; a job that
+  failed before its walk leaves the ids for the rerun, through another person's erasure; a workspace job of the
+  address settles nothing; an address the guard refuses still reaches the runs citing its reviews; an earlier
+  completed job settles none of a later one's ids; an erasure by email of one
+  source keeps the ids for the whole one; a cited parent whose child is
+  under way (its seeds kept) keeps its ids for the rerun, which reaches it and the seeds; an address no account holds
+  walks the runs alone and records its outcome; one with an account reaches a run that only cites its review; the audit is read once across runs and
+  scopes; the person's state (this run, the audited runs of the same hash, their sources but the boards'); a carried
+  state of the wrong shape is refused; a META without ids, or a person without sources, cites nothing; the
+  engineering scope workspace's tombstones count by the run that wrote them; a workspace job's `cited_only` cursor is
+  refused. `test_engineering_erasure_scopes.py`: its lookup count watches the lineage pass's own tombstone read.
+- `lambda/shared/test/test_migrate_copy_engineering_objects.py`: the hold's test becomes the gate's (unset or another
+  id: refused `erasure_not_ready`, applied and dry, nothing copied), the copy's tests on a deployment whose
+  voc-retention names default's id; `test_migrate_default_engineering_tie.py`: the hold gone, the gate named.
+- `test_engineering_actor_erasure.py`, `retention-engineering-actors.test.ts`: the read attributes name `feedback`.
+- `lib/test-support/baseline.json` regenerated for the version.
+- `test_engineering_erasure_scopes.py`: default's own erasure by email keeps the run's id until the deployment's
+  job completes (it removed it at once before).
+- Each change is red when cut (19 cuts: 18 in the Python, one in the CDK); the Python suites the walk reaches
+  (jobs/retention, shared, api, engineering: 45,531) and the CDK suites (3,454) green.
+
 ## [7.588.00] - 2026-12-13
 
 The owner's "Fix it first" (08:51 UTC 12-13), its erasure part (voc-lead's 09:07 (a); TENETS.md D5): with

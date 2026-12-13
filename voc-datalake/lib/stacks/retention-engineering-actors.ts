@@ -16,9 +16,10 @@ import { keyScopedWriteStatement } from '../utils/table-write-grants';
  *  who acted (`parent` for its nested `by`), never a run's status. */
 const ENGINEERING_ACTOR_ATTRIBUTES = ['pk', 'sk', 'started_by', 'stop_requested_by', 'parent', 'actor', 'posted_by',
   'updated_by', 'lease_agent', 'by'];
-/** What it reads: those and META's `status` (a run under way is only read). */
+/** What it reads: those, META's `status` (a run under way is only read) and (7.589.00) META's `feedback`, its cited
+ *  review ids (a run that cites the person's erased reviews is reached: engineering_citations.py). */
 const ENGINEERING_ACTOR_READ_ATTRIBUTES = ['pk', 'sk', 'status', 'started_by', 'stop_requested_by', 'parent', 'actor',
-  'posted_by', 'updated_by', 'lease_agent', 'by'];
+  'posted_by', 'updated_by', 'lease_agent', 'by', 'feedback'];
 
 /**
  * The walk's two statements on voc-engineering, both on `partitions` (the runs lists' and the runs' partitions of every

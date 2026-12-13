@@ -2554,11 +2554,9 @@ ERASURE_GATED_STEPS: Final = frozenset({'engineering', 'engineering-agents'})
 MIGRATION_DEFAULT_ENV: Final = 'MIGRATION_DEFAULT_WORKSPACE'
 ENGINEERING_WORKSPACE_ENV: Final = 'ENGINEERING_WORKSPACE'
 RETENTION_FUNCTION: Final = 'voc-retention'
-#: E2's ``--apply`` is held (``OBJECTS_ERASURE_NOT_BUILT``, its dry run still counting) until the owner answers the
-#: engineering bucket's erasure (3g3-c slice 2b's review: no erasure by email reaches its objects, before the migration
-#: too, and the copy would double what it misses): built, or accepted as a named gap. The copy's own tests turn it off.
-ENGINEERING_OBJECTS_HELD: Final = True
-OBJECTS_ERASURE_NOT_BUILT: Final = 'objects_erasure_not_built'
+#: (7.589.00) E2's objects step, held until the engineering bucket's erasure was built (the owner's "Build it first";
+#: 7.582.00 and 7.589.00), is gated as the engineering rows' steps are: refused ``ERASURE_NOT_READY``, a dry run too,
+#: until voc-retention walks default's id (``erasure_reach``), so an erasure by email reaches the copies it makes.
 
 
 def copy_step(step: str) -> Callable[..., dict[str, Any]]:
@@ -3155,8 +3153,9 @@ def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[s
     bucket = plan.bucket(store)
     if bucket is None:  # nothing walked and no checkpoint written: a deploy that adds the bucket is copied by a rerun
         return report(m1.READY, outcome=BUCKET_NOT_DEPLOYED, workspace_id=found)
-    if apply and plan.step == ENGINEERING_OBJECTS and ENGINEERING_OBJECTS_HELD:
-        return report(m1.REFUSED, reason=OBJECTS_ERASURE_NOT_BUILT, workspace_id=found)
+    if plan.step == ENGINEERING_OBJECTS and found not in store.erasure_reach():
+        # (7.589.00) as the engineering rows' steps: the copies under default's id reached once voc-retention walks it
+        return report(m1.REFUSED, reason=ERASURE_NOT_READY, workspace_id=found)
     if not apply:  # the dry run refuses what --apply would, before it writes
         return _dry_run(report, found, lambda: _count_objects(store, plan, bucket, found, max_pages),
                         (objects.ObjectRefused, objects.ObjectChanged), _object_stop)

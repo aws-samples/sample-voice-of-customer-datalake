@@ -234345,6 +234345,258 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.589.00",
+      "aliases": [
+        "7.589.0"
+      ],
+      "title": "The engineering bucket's erasure, part B (the owner's \"Build it first\"; the Mac's answer Q3 of 2026-12-13: an issue's text and its authors' logins are reached through an erased review id; TENETS.md D…",
+      "source": {
+        "changelog": "7.589.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_its_objects_go_and_the_lineage_pass_then_removes_the_id",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3fec01d285a28d81cc5d46394cd1f58fbd21a3e8ea2ac6e124fa1c58b42223e7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_run_citing_only_another_persons_erased_review_keeps_every_object",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96d8eecdf0599783b44f3dd1e318c57f2048899852a5b924983c3a802bed4c85",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_run_citing_only_another_persons_review_keeps_every_object"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_rerun_reaches_a_run_citing_a_review_an_earlier_job_of_the_address_deleted",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3fec01d285a28d81cc5d46394cd1f58fbd21a3e8ea2ac6e124fa1c58b42223e7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_run_under_way_citing_it_is_counted_kept_and_reached_by_a_rerun_once_ended",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fde337ea3ab28a57f9f087870fbdd24d6d998258107742cf90b0d4b5f1e13098",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_run_under_way_citing_it_keeps_every_object"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestThePersonsState::test_this_run_and_the_audited_runs_of_the_same_hash_and_their_sources",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3fec01d285a28d81cc5d46394cd1f58fbd21a3e8ea2ac6e124fa1c58b42223e7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestThePersonsState::test_a_carried_state_of_the_wrong_shape_is_refused['no']",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3fec01d285a28d81cc5d46394cd1f58fbd21a3e8ea2ac6e124fa1c58b42223e7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestThePersonsState::test_a_meta_without_ids_cites_nothing",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3fec01d285a28d81cc5d46394cd1f58fbd21a3e8ea2ac6e124fa1c58b42223e7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_until_voc_retention_walks_defaults_id_it_is_refused_and_copies_nothing[None-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "92b7b42f1a095c651c115a6ea87da2d47671e4419406171511034604d9565d6c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_an_address_no_account_holds_walks_the_runs_alone_and_records_its_outcome",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fde337ea3ab28a57f9f087870fbdd24d6d998258107742cf90b0d4b5f1e13098",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_an_address_with_an_account_reaches_a_run_that_only_cites_its_review",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fde337ea3ab28a57f9f087870fbdd24d6d998258107742cf90b0d4b5f1e13098",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_the_audit_is_read_once_across_runs_and_scopes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fde337ea3ab28a57f9f087870fbdd24d6d998258107742cf90b0d4b5f1e13098",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestThePersonsState::test_the_engineering_scope_workspaces_tombstone_counts_by_its_run[r_now-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fde337ea3ab28a57f9f087870fbdd24d6d998258107742cf90b0d4b5f1e13098",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::test_a_workspace_jobs_cursor_never_walks_the_engineering_runs",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fde337ea3ab28a57f9f087870fbdd24d6d998258107742cf90b0d4b5f1e13098",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_job_that_failed_before_its_walk_leaves_the_ids_for_the_rerun",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f8d1cd0c85d47da034628fb2207e6e2f71b7e7c3c75352a4ad1eb737820bcf4c",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::test_the_held_runs_survive_a_hand_over"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_cited_parent_whose_child_is_under_way_keeps_its_ids_for_the_rerun",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b03a8ebe75d52642c67ad5d78118359a48dd4e633425bc845e5d57bc8cd5cbc8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_run_under_way_keeps_its_ids_through_another_persons_erasure",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f8d1cd0c85d47da034628fb2207e6e2f71b7e7c3c75352a4ad1eb737820bcf4c",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_held_run_is_reached_by_the_rerun_after_another_job_took_its_ids"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_a_workspace_job_of_the_address_settles_nothing",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4669b84fa5462b04dfb7f29ba27583f8471bcdcf23a286e5e794d2a7e10d625",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_an_earlier_completed_job_settles_none_of_a_later_jobs_ids",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "88a2bef2d2568fda4407937dc5edef100cb7509568fcc940417e4d1d5ec07151",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_an_erasure_by_email_of_one_source_keeps_the_ids_for_the_whole_one",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "88a2bef2d2568fda4407937dc5edef100cb7509568fcc940417e4d1d5ec07151",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::test_the_email_field_is_the_boards_one",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "88a2bef2d2568fda4407937dc5edef100cb7509568fcc940417e4d1d5ec07151",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_by_email_keeps_the_runs_ids_until_the_deployments_job_completes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "33c75e7059f617c04dc8eba40199230a3cddd0131c57f6eb8e4ca796bf8d740a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_an_address_the_guard_refuses_still_reaches_the_runs_citing_its_reviews",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e95dd47e0e01b40660efed7cfbd48916472c8614e839c0a101b9b2570ed15fd7",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "An erasure by email's reach into the engineering runs that cite the person's erased reviews, and M2's objects step's gate, run only in voc-retention's worker and the operator's M2 script with -c engineeringAgents=true: no dev mock or e2e fixture runs the worker, the engineering agents or M2, as for 7.582.00's walk (its count's display is the ballots spec's). The unit layer pins each rule over the real walk, the tombstones and the audit rows on moto and the real M2 step; the live verdict is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/3g3c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

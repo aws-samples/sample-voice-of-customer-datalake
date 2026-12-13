@@ -96,7 +96,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import person_fields, person_walks, workspaces
+from jobs.retention import engineering_actors, person_fields, person_walks, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.engineering_objects import EngineeringObjects
@@ -121,6 +121,8 @@ __all__ = ['BoardBallotEraser', 'applies']
 SOURCE: Final = 'prioritization'
 #: The saved row's sort key in the job's partition (its string set is ``SAVED_PEOPLE``, as the participants' row's).
 SAVED_PREFIX: Final = 'BOARD_BALLOTS#'
+#: (7.589.00) The cursor's mark of an address no account holds: the engineering runs' walk alone (citations only).
+CITED_ONLY: Final = 'cited_only'
 #: The most people a cursor carries, and a saved row may name.
 MAX_SAVED: Final = 50
 #: The labels a cursor carries: one account's username and name.
@@ -209,21 +211,19 @@ class BoardBallotEraser(PersonPhase):
     def step(self, cursor: Mapping[str, Any] | None) -> dict[str, Any] | None:
         """One step from ``cursor`` (None: the start): resolve and save the people; then one page of the next board;
         None once every board is walked (the job's outcome record put, the saved subs taken off)."""
-        if self._address is None:
-            self._run[BOARD_BALLOTS_WALKED] = True   # an address no account can hold: nothing to reach
-            return None
         only = workspaces.named(self._run)
         if not cursor:
-            people, labels, usernames = self._resolve()
+            # An address no account can hold (``guard_address`` refused it) has no person to resolve, but its reviews
+            # were erased all the same (7.589.00): like an address no account holds, below.
+            people, labels, usernames = self._resolve() if self._address is not None else ([], [], [])
             if not people:
-                self._run[BOARD_BALLOTS_WALKED] = True
-                return None
+                return self._cited_only_start(only)
             here: dict[str, Any] = workspaces.start(self._run, self._clock)
             if only is None:
                 here[DEPLOYMENT] = {}
             return {**here, 'resolved': True, 'people': people, 'labels': labels, USERNAMES: usernames}
         here = dict(cursor)
-        if here.get('resolved') is not True:
+        if here.get('resolved') is not True or (self._address is None and here.get(CITED_ONLY) is not True):
             raise ValueError(_BAD_STATE)
         people = self._saved.checked(here.get('people'))
         labels = workspaces.checked_strings(here.get('labels'), cap=MAX_LABELS, pattern=_ANY_LABEL, error=_BAD_STATE)
@@ -231,8 +231,33 @@ class BoardBallotEraser(PersonPhase):
                                                error=_BAD_STATE)
         self._people, self._labels, self._usernames = frozenset(people), frozenset(labels), frozenset(usernames)
         self._recorded = here.get(JOB_RECORDED) is True
+        if here.get(CITED_ONLY) is True:
+            return self._cited_only_step(here, people, only)
         moved = self._walk(here, only, people)
         return None if moved is None else {**moved, **({JOB_RECORDED: True} if self._recorded else {})}
+
+    def _cited_only_start(self, only: str | None) -> dict[str, Any] | None:
+        """(7.589.00) No person to match: an address no account holds may be a reviewer whose reviews an engineering
+        run cites, so the deployment's job walks the engineering runs alone (``CITED_ONLY``), never a board; any other
+        job, or one without voc-engineering, ends the phase here."""
+        start = engineering_actors.actors_start(self._tables, None) if only is None else None
+        if start is None:
+            self._run[BOARD_BALLOTS_WALKED] = True
+            return None
+        return {'resolved': True, 'people': [], 'labels': [], USERNAMES: [], CITED_ONLY: True,
+                'at': {person_walks.ENGINEERING_PART: start}}
+
+    def _cited_only_step(self, here: dict[str, Any], people: list[str], only: str | None) -> dict[str, Any] | None:
+        """(7.589.00) One step of the engineering runs' walk alone, for an address no account holds (``CITED_ONLY``):
+        only a run citing its reviews is reached; the phase's outcome once it ends."""
+        if people or not isinstance(here.get('at'), dict) or only is not None:
+            raise ValueError(_BAD_STATE)   # (the deployment's job only: a workspace's never walks its engineering runs)
+        moved = person_walks.scope_step(self._run, self._tables, None, here['at'], self._people, self._usernames,
+                                        self._started, self._clock, self._objects)
+        if moved is None:
+            self._finish(people)
+            return None
+        return {**here, 'at': moved, **({JOB_RECORDED: True} if self._recorded else {})}
 
     def _walk(self, here: dict[str, Any], only: str | None, people: list[str]) -> dict[str, Any] | None:
         if DEPLOYMENT in here:

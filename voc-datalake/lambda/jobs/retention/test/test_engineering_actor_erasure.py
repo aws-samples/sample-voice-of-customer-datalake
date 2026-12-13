@@ -295,7 +295,7 @@ def test_the_walk_s_lists_are_the_grants_and_the_runtime_s():
     from jobs.retention import engineering_actors  # (imported here: the walk's module, once it exists)
 
     writes = {'pk', 'sk', *(path[0] for path in engineering_actors.META_PATHS), *engineering_actors.ROW_FIELDS}
-    assert _granted('ENGINEERING_ACTOR_READ_ATTRIBUTES') == {*writes, 'status'}
+    assert _granted('ENGINEERING_ACTOR_READ_ATTRIBUTES') == {*writes, 'status', 'feedback'}   # (7.589.00: cites)
     assert _granted('ENGINEERING_ACTOR_ATTRIBUTES') == writes
     assert (engineering_actors.PERSON_PREFIX, engineering_actors.ENDED) == (PERSON_PREFIX, engineering_runs.ENDED)
     assert engineering_actors.ERASED_ACTOR == ERASED

@@ -71,9 +71,11 @@ def test_m2s_engineering_steps_wait_for_the_flag(m2):
     assert f"MIGRATION_DEFAULT_ENV = '{m2.MIGRATION_DEFAULT_ENV}'" in flag
 
 
-def test_the_bucket_copy_is_held_until_its_erasure_is_answered(m2):
-    """The engineering bucket's objects, which no erasure reaches: E2's --apply stays refused (the owner's question)."""
-    assert m2.ENGINEERING_OBJECTS_HELD is True
+def test_the_bucket_copy_waits_for_the_erasures_reach_as_the_rows_do(m2):
+    """7.589.00: the engineering bucket's erasure built (7.582.00, 7.589.00), E2's hold is lifted and its objects step
+    waits for voc-retention to walk default's id as the rows' steps do (test_migrate_copy_engineering_objects.py)."""
+    assert not hasattr(m2, 'ENGINEERING_OBJECTS_HELD')
+    assert m2.ERASURE_NOT_READY == 'erasure_not_ready'
 
 
 def test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3():

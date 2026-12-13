@@ -40,7 +40,7 @@ describe('the engineering runs\' actors (7.499.00)', () => {
   it('reads the runs list and a run\'s rows for their keys, its status and who acted, nothing else', () => {
     expect(actorConditions('dynamodb:Query')).toStrictEqual([{
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RUN_READS },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', ...ACTORS] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', ...ACTORS, 'feedback'] },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     }]);
   });

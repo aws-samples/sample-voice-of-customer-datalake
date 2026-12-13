@@ -12,8 +12,8 @@ version expires, so an object cannot be rewritten without its person; it is dele
 (the Mac's Q1: whole, no redacted copies).
 
 The erasure's engineering actors walk (engineering_actors.py) decides which runs: an ended run that names one of the
-person's subs. (A run that only cites the person's erased reviews, its META's ``feedback.ids``, is part B, not built
-yet.) Of such a run, this module deletes (``run_prefixes``):
+person's subs, or (7.589.00, part B, engineering_citations.py) whose META's ``feedback.ids`` cite one of the
+person's erased reviews. Of such a run, this module deletes (``run_prefixes``):
 
 - everything under its run prefix but ``_manifest/`` (the run's ids, numbers and keys, no text of the run's: kept, as
   its DynamoDB history is, de-identified);
@@ -26,10 +26,9 @@ delete fails the job, named, and a rerun finishes (each delete is idempotent). A
 same start again (what it deleted is gone); one that deleted nothing, under a run prefix, listed its kept manifest
 only, never deleted, so the next page resumes at S3's own markers past it.
 
-Not reached here (named in D5): a run that only cites the person's erased reviews (part B; the Mac's Q3: an issue's
-text and its authors' logins are reached only through an erased feedback id, the rest keeping 3g3-b-text's name); a run
-an earlier erasure (7.499.00 to this one) already cleared, whose values no longer name the person; a knowledge pack's
-``author`` (the Mac's Q2 (b): a Cognito sub, no email or words; (a), a new version without it, is a follow-up); the
+Not reached here (named in D5): the rest of an issue's text and its authors' logins (the Mac's Q3: reached only
+through an erased feedback id, part B; the rest keeping 3g3-b-text's name); a run an earlier erasure (7.499.00 to
+this one) already cleared, whose values no longer name the person; a knowledge pack's ``author`` (the Mac's Q2 (b): a Cognito sub, no email or words; (a), a new version without it, is a follow-up); the
 learn records (per flow and week, built from manifests).
 """
 from __future__ import annotations

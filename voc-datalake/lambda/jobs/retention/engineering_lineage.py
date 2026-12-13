@@ -30,6 +30,23 @@ Which tombstones a cited id is looked up under (``sources``):
 - the daily retention window: only once it deleted a deployment item, and only the sources it deleted from (its
   trigger: a window that deletes nothing reads nothing here).
 
+Not yet (7.589.00, the engineering bucket's erasure, part B): an id whose tombstone an erasure by email wrote, while
+that erasure is not settled (``_unsettled``): its run has no audit row yet and is not this one (under way, or an
+invocation killed before it wrote one); or it did not complete the engineering runs itself and no deployment job of
+its address (the same ``value_hash``) completed them having started once it had ended (one that started before may
+have walked before its deletes). Only a deployment-scope erasure by email without a source walks them
+(``_walk_complete``); any other by email (a workspace's own, default's after step 7, one limited to a source)
+completes nothing and holds its ids the same way. This run, not yet ended, is settled by its own walk alone. Such an
+id stays, so the address's next deployment job still finds the runs that cite it (engineering_actors.py: one still
+under way, one a failed job never reached, one an erasure that walks none left), whatever other jobs' lineage passes
+ran between. A retention window's tombstone, an erasure's by another field and one from before 7.84.00 (no
+``run_id``) go as before. The cost, named: the person's ids stay on the runs already reached until then, and for
+good after an invocation killed before its audit row (its retry another run), failing safe (a follow-up). Read for
+it: each id's tombstones' ``mode`` and ``run_id`` (the lookup's own ``BatchGetItem``) and, once an invocation meets
+an erasure's tombstone it cannot settle by itself, one Query of the audit partition (``run_id``, ``value_hash``,
+``field``, ``workspace_id``, ``as_deployment_of``, its times, ``engineering_runs_complete``; at most
+``MAX_AUDIT_ROWS``).
+
 An erased id is REMOVED, as from a project's artifacts (lineage.py): a run's ``feedback.ids`` keeps the others (its
 ``count`` and ``category`` are the trigger's, not ids: kept), a claim loses its ``feedback_id`` (the claim itself stays:
 it is what keeps one issue to one run, ever); each row gains ``erased_evidence`` ``{count, job_id, mode, at}``
@@ -83,9 +100,19 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import workspaces
-from jobs.retention.lineage import MARK_FIELD, erased_ids, erased_mark
-from jobs.retention.runs import AS_DEPLOYMENT_OF, AUDIT_PK, LINEAGE_ALL, LINEAGE_WORKSPACES, MODE_ERASE
+from jobs.retention.copies import tombstone_key
+from jobs.retention.lineage import MARK_FIELD, TombstonesUnreadable, erased_mark
+from jobs.retention.runs import (
+    AS_DEPLOYMENT_OF,
+    AUDIT_PK,
+    ENGINEERING_RUNS_COMPLETE,
+    LINEAGE_ALL,
+    LINEAGE_WORKSPACES,
+    MODE_ERASE,
+    board_ballots_fields,
+)
 from shared.aws import is_conditional_check_failure
+from shared.batch_get import batch_get_all
 from shared.dynamo_paging import query_all
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
@@ -151,6 +178,25 @@ def scope_workspace() -> WorkspaceScope | None:
     module's ``ERASURE_SCOPES`` is looked up at each call, so a test patches that."""
     last = ERASURE_SCOPES[-1]
     return scope_from_message({WORKSPACE_FIELD: last}) if is_workspace_id(last) else None
+
+
+#: The field of an erasure by email (boards.py ``ERASE_FIELD``; a test holds them equal).
+_EMAIL_FIELD: Final = 'email'
+
+
+def _walk_complete(row: Mapping[str, Any]) -> bool | None:
+    """(7.589.00) Whether a job, as its audit row (or this run) says, completed the engineering runs' walk for the
+    person: None for a job that is no erasure by email (a retention window, an erasure by another field: its ids go as
+    before). Only a deployment-scope erasure by email without a source walks them (runs.py ``board_ballots_due``,
+    engineering_actors.py ``actors_start``: no workspace named, or a default's job run as the deployment's), and only
+    its ``engineering_runs_complete`` true says complete; any other erasure by email (a workspace's own, default's
+    after step 7, one limited to a source) walks none, so it is not complete: its ids stay until a deployment job of
+    the address completes after it."""
+    if row.get('field') != _EMAIL_FIELD:
+        return None
+    if row.get(WORKSPACE_FIELD) and not row.get(AS_DEPLOYMENT_OF):
+        return False
+    return row.get(ENGINEERING_RUNS_COMPLETE) is True
 
 
 def engineering_job(run: Mapping[str, Any]) -> bool:
@@ -312,6 +358,7 @@ class EngineeringLineage:
         self._aggregates = tables['aggregates']
         self._clock = clock
         self._sources: list[str] | None = None
+        self._audited: dict[str, Mapping[str, Any]] | None = None
 
     def _lookup_sources(self) -> list[str]:
         """The sources a cited id's tombstone is looked up under (the module docstring), read once per job (then
@@ -408,10 +455,10 @@ class EngineeringLineage:
                 continue   # a list row that names no run (none is written so): nothing to read
             found, _ = self._page(self._engineering, run_partition(scope, run_id), None, RUN_ATTRIBUTES,
                                   sort_key=_META)
-            metas.extend((run_id, meta) for meta in found if _ids_of(meta) is not None)
-        erased = self._erased([one for _run_id, meta in metas for one in _ids_of(meta) or []])
+            metas.extend((run_id, meta) for meta in found if ids_of(meta) is not None)
+        erased = self._erased([one for _run_id, meta in metas for one in ids_of(meta) or []])
         for run_id, meta in metas:
-            if erased.intersection(_ids_of(meta) or []):
+            if erased.intersection(ids_of(meta) or []):
                 self._mark(self._engineering, meta, RUN_ATTRIBUTES, lambda now: _run_update(now, erased, self._run),
                            run_id)
         return following
@@ -423,11 +470,63 @@ class EngineeringLineage:
         sources = self._lookup_sources() if ids else []
         if not sources:
             return set()
-        erased = erased_ids(self._aggregates, sources, ids)
         own = scope_workspace()
-        if own is not None:
-            erased |= erased_ids(self._aggregates, sources, ids, own)
-        return erased
+        found = [*self._tombstones(sources, ids, None), *(self._tombstones(sources, ids, own) if own else [])]
+        writers = {str(row['run_id']) for _id, row in found
+                   if row.get('mode') == MODE_ERASE and isinstance(row.get('run_id'), str)}
+        unsettled = self._unsettled(writers)
+        left = {one for one, row in found if row.get('run_id') in unsettled}
+        return {one for one, _row in found} - left
+
+    def _tombstones(self, sources: Sequence[str], ids: Sequence[str],
+                    scope: WorkspaceScope | None) -> list[tuple[str, Mapping[str, Any]]]:
+        """Each of ``ids``' tombstones under ``sources`` (lineage.py ``erased_ids``' keys), with its ``mode`` and the
+        ``run_id`` that wrote it."""
+        wanted = list(dict.fromkeys(ids))
+        keys = [tombstone_key(source, feedback_id, scope) for source in sources for feedback_id in wanted]
+        rows = batch_get_all(self._aggregates, keys, failure=TombstonesUnreadable('Tombstones could not be read'),
+                             read_options={'ProjectionExpression': '#sk, #mode, #run',
+                                           'ExpressionAttributeNames': {'#sk': 'sk', '#mode': 'mode',
+                                                                        '#run': 'run_id'}})
+        prefix = '' if scope is None else f'{scope.ws}#'
+        return [(str(row['sk']).removeprefix(prefix), row) for row in rows]
+
+    def _unsettled(self, writers: set[str]) -> set[str]:
+        """Of ``writers`` (runs that wrote an erasure's tombstone), those whose ids stay (the module docstring): an
+        erasure by email not complete itself, and no deployment job of its address complete that started once it had
+        ended (one that started before may have walked before the writer's deletes). This run is read by its own walk
+        (the phase is its last), and has not ended: only its own completeness settles it."""
+        mine = str(self._run.get('run_id'))
+        own = {'value_hash': self._run.get('value_hash'), WORKSPACE_FIELD: self._run.get(WORKSPACE_FIELD),
+               AS_DEPLOYMENT_OF: self._run.get(AS_DEPLOYMENT_OF), 'field': self._run.get('field'),
+               'started_at': self._run.get('started_at'),
+               ENGINEERING_RUNS_COMPLETE: board_ballots_fields(self._run).get(ENGINEERING_RUNS_COMPLETE)}
+        if not writers or (writers == {mine} and _walk_complete(own) is not False):   # (complete, or no such walk)
+            return set()
+        if self._audited is None:
+            rows = query_all(self._aggregates, {
+                'KeyConditionExpression': '#pk = :pk',
+                'ProjectionExpression': '#run, #hash, #complete, #ws, #as, #field, #started, #finished',
+                'ConsistentRead': True, 'ExpressionAttributeValues': {':pk': AUDIT_PK},
+                'ExpressionAttributeNames': {'#pk': 'pk', '#run': 'run_id', '#hash': 'value_hash',
+                                             '#complete': ENGINEERING_RUNS_COMPLETE, '#ws': WORKSPACE_FIELD,
+                                             '#as': AS_DEPLOYMENT_OF, '#field': 'field', '#started': 'started_at',
+                                             '#finished': 'finished_at'}}, max_items=MAX_AUDIT_ROWS + 1)
+            if len(rows) > MAX_AUDIT_ROWS:
+                raise RuntimeError('The retention audit holds more runs than an erasure reads the walks of')
+            self._audited = {str(row['run_id']): row for row in rows if isinstance(row.get('run_id'), str)}
+        known = {**self._audited, mine: own}
+        completers = [row for row in known.values()
+                      if _walk_complete(row) is True and isinstance(row.get('value_hash'), str)]
+
+        def settled(writer: Mapping[str, Any]) -> bool:
+            ended = writer.get('finished_at')
+            return _walk_complete(writer) is True or (isinstance(ended, str) and any(
+                row.get('value_hash') == writer.get('value_hash') and str(row.get('started_at') or '') >= ended
+                for row in completers))
+
+        return {one for one in writers
+                if one not in known or (_walk_complete(known[one]) is not None and not settled(known[one]))}
 
     # ── Marks ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -477,7 +576,7 @@ def _claim_update(row: Mapping[str, Any], erased: set[str], run: Mapping[str, An
 def _run_update(meta: Mapping[str, Any], erased: set[str], run: Mapping[str, Any]) -> dict[str, Any] | None:
     """A run META's mark: ``feedback.ids`` without the erased ones, conditional on the whole ``feedback`` read; None
     when it cites no erased id."""
-    ids = _ids_of(meta)
+    ids = ids_of(meta)
     if not ids or not erased.intersection(ids):
         return None
     feedback = meta['feedback']
@@ -488,7 +587,7 @@ def _run_update(meta: Mapping[str, Any], erased: set[str], run: Mapping[str, Any
                                           ':mark': erased_mark(meta, len(feedback['ids']) - len(kept), run)}}
 
 
-def _ids_of(meta: Mapping[str, Any]) -> list[str] | None:
+def ids_of(meta: Mapping[str, Any]) -> list[str] | None:
     """A run META's ``feedback.ids`` (strings only), or None when it keeps none (a run started by a person)."""
     feedback = meta.get('feedback')
     ids = feedback.get('ids') if isinstance(feedback, Mapping) else None

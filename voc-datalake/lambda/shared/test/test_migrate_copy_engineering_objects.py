@@ -27,6 +27,7 @@ from shared.test.migrate_scripts import (
     run_copy_step,
     unpacked,
 )
+from shared.test.migrate_scripts_retention import copy_deployment_with_retention
 
 HOLDER: Final = 'migration-m2-engobj1'
 STEP: Final = 'engineering-objects'
@@ -57,7 +58,7 @@ def deployment(script) -> Iterator[SimpleNamespace]:
     wired to it (as store_for wires them)."""
     import boto3
 
-    for found in copy_deployment(script, ()):
+    for found in copy_deployment_with_retention(script, ()):   # (7.589.00: voc-retention walks default's id)
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)
         for key, (body, content_type) in OBJECTS.items():
@@ -67,24 +68,27 @@ def deployment(script) -> Iterator[SimpleNamespace]:
         yield SimpleNamespace(**{**vars(found), 'store': _wired(script, found.store, s3)}, s3=s3)
 
 
-@pytest.fixture(autouse=True)
-def copy_released(script, monkeypatch):
-    """The copy itself, the owner's hold (``ENGINEERING_OBJECTS_HELD``) taken off: the hold's own tests below."""
-    monkeypatch.setattr(script, 'ENGINEERING_OBJECTS_HELD', False)
+@pytest.mark.parametrize('apply', [True, False])
+@pytest.mark.parametrize('named', [None, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'])
+def test_until_voc_retention_walks_defaults_id_it_is_refused_and_copies_nothing(script, apply, named):
+    """7.589.00 (the hold lifted): as the engineering rows' steps, refused erasure_not_ready, a dry run too, while
+    voc-retention's -c migrationDefault is unset or names another id, nothing copied; with it naming default's id the
+    copy goes on (every test below)."""
+    import boto3
 
+    for found in copy_deployment_with_retention(script, (), migration_default=named):
+        s3 = boto3.client('s3', region_name='us-east-1')
+        s3.create_bucket(Bucket=BUCKET)
+        for key, (body, content_type) in OBJECTS.items():
+            s3.put_object(Bucket=BUCKET, Key=key, Body=body, **({'ContentType': content_type} if content_type else {}))
+        deployment = SimpleNamespace(**{**vars(found), 'store': _wired(script, found.store, s3)}, s3=s3)
+        before = _keys(deployment)
 
-def test_held_its_apply_copies_nothing_and_its_dry_run_still_counts(script, deployment, monkeypatch):
-    """3g3-c slice 2b: until the owner answers the bucket's erasure, --apply is refused before it writes; the dry run
-    counts what a copy would take, for that answer."""
-    monkeypatch.setattr(script, 'ENGINEERING_OBJECTS_HELD', True)
-    before = _keys(deployment)
+        report = _run(script, deployment.store, apply=apply)
 
-    held = _run(script, deployment.store)
-    dry = _run(script, deployment.store, apply=False)
-
-    assert (held['status'], held.get('reason'), held.get('workspace_id')) == (
-        'refused', 'objects_erasure_not_built', deployment.ws)
-    assert (dry['status'], dry.get('outcome'), _keys(deployment)) == ('ready', 'would_copy', before)
+        assert (report['status'], report.get('reason'), report.get('workspace_id')) == (
+            'refused', 'erasure_not_ready', deployment.ws)
+        assert _keys(deployment) == before
 
 
 def _wired(script, store, s3, page: int | None = None):
