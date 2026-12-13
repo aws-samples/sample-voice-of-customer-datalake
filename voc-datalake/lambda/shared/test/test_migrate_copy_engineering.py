@@ -17,15 +17,17 @@ import pytest
 
 from shared.migration_writes import MIGRATED_AT
 from shared.test.migrate_scripts import (
-    RETENTION_FUNCTION,
     copies_of,
-    copy_deployment,
     dry_run_on,
     migrate_copy_script,
     redone_families,
     rows_by_key,
     run_copy_step,
-    table_deployment,
+)
+from shared.test.migrate_scripts_retention import (
+    RETENTION_FUNCTION,
+    copy_deployment_with_retention,
+    table_deployment_with_retention,
 )
 
 HOLDER = 'migration-m2-eng123'
@@ -61,7 +63,7 @@ def script():
 
 @pytest.fixture
 def deployment(script):
-    yield from table_deployment(script, TABLE, [*ROWS, AUDIT, OTHER])
+    yield from table_deployment_with_retention(script, TABLE, [*ROWS, AUDIT, OTHER])
 
 
 def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
@@ -149,7 +151,7 @@ def test_a_walk_redone_without_its_checkpoint_writes_nothing_twice(script, deplo
 def test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint(script, apply):
     """voc-engineering exists only with -c engineeringAgents=true: nothing walked and no checkpoint written, so a deploy
     that adds the table later is copied by a rerun, never reported done from a walk of nothing."""
-    deployments = copy_deployment(script, ())
+    deployments = copy_deployment_with_retention(script, ())
     dep = next(deployments)
     try:
         report = _run(script, dep.store, apply=apply)
@@ -160,8 +162,8 @@ def test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint(script, 
         next(deployments, None)
 
 
-#: voc-retention's ``MIGRATION_DEFAULT_WORKSPACE`` other than default's id (copy_deployment's ``migration_default``):
-#: unset, and another workspace's id.
+#: voc-retention's ``MIGRATION_DEFAULT_WORKSPACE`` other than default's id (copy_deployment_with_retention's
+#: ``migration_default``): unset, and another workspace's id.
 NOT_DEFAULTS: tuple[str | None, ...] = (None, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
 
 
@@ -172,7 +174,8 @@ def test_until_the_erasure_walks_defaults_id_the_engineering_steps_refuse(script
     """3g3-c slice 2b (TENETS.md D5): before M3's step 7 an erasure by email walks default's id only with
     -c migrationDefault naming it, so the steps that copy the engineering rows under it refuse (a dry run too), copy
     nothing and keep no checkpoint until voc-retention carries it."""
-    deployments = copy_deployment(script, (), tables={TABLE: ROWS, 'voc-agents': ()}, migration_default=named)
+    deployments = copy_deployment_with_retention(script, (), tables={TABLE: ROWS, 'voc-agents': ()},
+                                                 migration_default=named)
     dep = next(deployments)
     try:
         report = run_copy_step(script, step, dep.store, HOLDER, apply=apply)
@@ -186,7 +189,7 @@ def test_until_the_erasure_walks_defaults_id_the_engineering_steps_refuse(script
 
 def test_a_deployment_without_the_retention_function_is_refused_too(script):
     """Fail closed: no voc-retention in the stacks reads as no flag."""
-    deployments = copy_deployment(script, (), tables={TABLE: ROWS}, retention=False)
+    deployments = copy_deployment_with_retention(script, (), tables={TABLE: ROWS}, retention=False)
     dep = next(deployments)
     try:
         assert run_copy_step(script, 'engineering', dep.store, HOLDER).get('reason') == 'erasure_not_ready'
@@ -205,7 +208,7 @@ def test_the_step_7_deploys_variable_reaches_default_too(script):
 
 def test_engineering_agents_without_voc_engineering_is_not_held(script):
     """No engineering agents, no engineering erasure to wait for: the step copies voc-agents' rows (none here)."""
-    deployments = copy_deployment(script, (), tables={'voc-agents': ()}, migration_default=None)
+    deployments = copy_deployment_with_retention(script, (), tables={'voc-agents': ()}, migration_default=None)
     dep = next(deployments)
     try:
         assert run_copy_step(script, 'engineering-agents', dep.store, HOLDER).get('reason') != 'erasure_not_ready'
@@ -238,7 +241,7 @@ def test_a_function_without_variables_reads_as_no_flag(script):
 
 
 def test_only_a_table_the_deployment_may_leave_out_is_not_deployed(script):
-    deployments = copy_deployment(script, ())
+    deployments = copy_deployment_with_retention(script, ())
     dep = next(deployments)
     try:
         assert (dep.store.has_table(TABLE), dep.store.has_table('voc-memory')) == (False, True)

@@ -1,12 +1,12 @@
 ---
 item: 7.171.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-digest: 82cb0353f9cbfdf5d0ce7165059711f8a34fee5847301feca829960c407fa1d9
+digest: 21ad96a0e6d7dbeb76cbd17752f8cda8fb4aa5c7047788c18b6f2f54bcacc3f9
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 8df117e84
+tree: 54ab55a5497343599c21fa03e3a821c7a916a453
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,32 @@ diff --git a/voc-datalake/lambda/jobs/retention/board_ballots.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_board_ballots.py F          [100%]
-voc-datalake/lambda/jobs/retention/test/test_board_ballots.py:558: in test_a_namesake_s_legacy_label_is_left_and_listed_for_review
 E   AssertionError: assert ['prioritization/config-x'] == ['ws/ws_01JC3...ation/config']
 E     
 E     At index 0 diff: 'prioritization/config-x' != 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prioritization/config'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-========================= 1 failed, 1 warning in 0.96s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
+============================== 1 failed in 0.60s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `board_ballots.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+============================== 1 passed in 0.57s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -94,7 +86,6 @@ voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 - **Stable.** Green 3/3 after the restore (and its file, 43 passed, before the breaks); no sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - (voc-eval/49) Recorded on this break, not on the listing removed: with nothing listed, the job row has no `files_needing_review` and the test reads it before its comparison, a KeyError, which does not count. A nit for the author: reading the review list with a default (e.g. `.get("files_needing_review", {})`) would let the listing removed count too.
-- **Judged again** by voc-eval/70 on tree 3e63e0ae (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.171.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.171.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
@@ -105,3 +96,5 @@ voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.171.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 54ab55a5 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.171.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.

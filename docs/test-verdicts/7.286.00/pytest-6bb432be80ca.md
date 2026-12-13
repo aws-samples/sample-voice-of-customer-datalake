@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-digest: f343915022e99592efccd2bf3dda62defc4e72deae34e3e562f4357afdb2c1fa
+digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -30,42 +30,60 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The engineering flows' family form built: the Agents API's refusal of an engineering flow in a workspace's library (`agents_handler.py` `_refuse_engineering_flow_in_workspace`) lifted, as 3g3-c will. (Refitted at train 29 by voc-eval2: 3g3-r2b, 7.471.00, built the agents' runs, so the runtime guard the earlier break lifted is gone; `family_forms` is the one declared blocker left.)
+M1's work kinds lose `job_runs` (`migration_quiet.py` `WORK`): the recording jobs' runs under way are no longer read, as before 7.404.00, so precondition 6's skipping jobs have no reader again.
 
 ```diff
---- a/voc-datalake/lambda/api/agents_handler.py
-+++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -1108,1 +1108,0 @@
--    _refuse_engineering_flow_in_workspace(definition, context)
+diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
+--- a/voc-datalake/scripts/workspaces/migration_quiet.py
++++ b/voc-datalake/scripts/workspaces/migration_quiet.py
+@@ -86,7 +86,7 @@
+ ENGINEERING_RUNS_PK: Final = 'WS#default#RUNS'
+ #: The kinds of work, in the report's order.
+ WORK: Final = ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', 'erasures',
+-               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'job_runs', 'engineering_runs')
++               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'engineering_runs')
+ 
+ 
+ def work_verdict(counts: Mapping[str, int | None]) -> tuple[bool, str]:
 ```
 
 ## Red
 
 ```
-_________________ test_each_declared_blocker_is_still_unbuilt __________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:720: in test_each_declared_blocker_is_still_unbuilt
-    assert '_refuse_engineering_flow_in_workspace(definition, context)' in agents
-E   assert '_refuse_engineering_flow_in_workspace(definition, context)' in '"""Agents API Lambda - Handles /agents/* and /workflows/*.\n\nAutonomous agents (crews that go from reviews to a prot..._handler(event: dict, context: Any) -> dict:\n    """Main Lambda handler."""\n    return app.resolve(event, context)\n'
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-============================== 1 failed in 0.53s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:707: in test_each_declared_blocker_is_still_unbuilt
+E   AssertionError: assert {'job_runs', 'scheduled_runs'} <= {'agent_runs'..., 'jobs', ...}
+E     
+E     Extra items in the left set:
+E     'job_runs'
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_quiet.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-============================== 1 passed in 0.46s ===============================
-```
-
-```
-============================== 1 passed in 0.66s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.38s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -101,3 +119,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.286.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 57 (at 8df117e84, staged tree 94f71b76), for its own evaluator, voc-eval2: 7.580.00 emptied `DECLARED` (family_forms, the last declared blocker, now has its tie in its own file), which moved this test's digest. The earlier Break lifted the engineering flows' refusal, which only the family_forms line showed, so the Break here is new, on another rule the test still holds: it asserts that `DECLARED` stays empty, and that each blocker no longer declared stays built (M1 reads the scheduled and recorded runs, each recording job's handler opens its record, the heartbeat walks the engineering scope's workspace). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

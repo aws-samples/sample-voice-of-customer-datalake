@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-digest: f343915022e99592efccd2bf3dda62defc4e72deae34e3e562f4357afdb2c1fa
+digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 index 1347bb372..2aba0d573 100644
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -860,7 +860,7 @@
+@@ -859,7 +859,7 @@
          holder, ours = migrations_default(readers)
          checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
                    s12a_check(release.passed), slug_check(holder, release.passed, ours),
@@ -50,14 +50,14 @@ index 1347bb372..2aba0d573 100644
 
 ```
 _ test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1238: in test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1234: in test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims
     assert asked == [own]
 E   AssertionError: assert [None] == ['ws_01JC3Q8Z...X2Y4A5B6C7D8']
 E     
 E     At index 0 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-============================== 1 failed in 0.76s ===============================
+============================== 1 failed in 0.71s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
@@ -92,5 +92,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.408.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

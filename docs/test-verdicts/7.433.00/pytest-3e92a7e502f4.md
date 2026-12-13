@@ -1,12 +1,12 @@
 ---
 item: 7.433.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-digest: f343915022e99592efccd2bf3dda62defc4e72deae34e3e562f4357afdb2c1fa
+digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-l/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -50,14 +50,14 @@ index 85dd7b135..4e8b95e6c 100644
 
 ```
 ______________ test_the_agents_runs_are_swept_by_the_agents_sweep ______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1999: in test_the_agents_runs_are_swept_by_the_agents_sweep
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1995: in test_the_agents_runs_are_swept_by_the_agents_sweep
     assert sweeps._agent_partitions(scope, {'sk': f'RUN#{run}'}) == [f'WS#{WS}#RUN#{run}']
 E   AssertionError: assert [] == ['WS#ws_01JC3...456789abcdef']
 E     
 E     Right contains one more item: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RUN#ar_0123456789abcdef'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
@@ -88,5 +88,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0cee5f603 as 7.433.00, taken for voc-eval3/1 (voc-lead's 20:24 and the 20:27 split, which gave voc-eval2 the moved entries of 7.577.00's test files): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

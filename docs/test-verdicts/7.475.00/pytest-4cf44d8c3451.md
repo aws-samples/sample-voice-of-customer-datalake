@@ -3,10 +3,10 @@ item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads
 digest: d4500aa90713f1cad81956d8930d88cbea434a2e7ec2cee0a27fc0a2d75aaf8d
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/shared/platform_workspaces.py`, `CREATE_DEFAULT_STEP: Fi
 diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
 --- a/voc-datalake/lambda/shared/platform_workspaces.py
 +++ b/voc-datalake/lambda/shared/platform_workspaces.py
-@@ -247,7 +247,7 @@
+@@ -288,7 +288,7 @@
  #: M2's run records in voc-aggregates, and the create-default step's (LOCKSTEP with scripts/workspaces/migrate_copy.py
  #: ``MIGRATION_RUNS_PARTITION``, ``CREATE_DEFAULT`` and ``CREATED``: test_default_whole_source_erasure.py).
  MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
@@ -47,62 +47,33 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ______________ test_m2s_record_keys_are_the_ones_the_check_reads _______________
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:247: in test_m2s_record_keys_are_the_ones_the_check_reads
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:247: in test_m2s_record_keys_are_the_ones_the_check_reads
     assert (script.MIGRATION_RUNS_PARTITION, script.CREATE_DEFAULT, script.CREATED) == (
 E   AssertionError: assert ('MIGRATION#r...t', 'created') == ('MIGRATION#r...t', 'created')
 E     
 E     At index 1 diff: 'create-default' != 'create_default'
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads
-============================== 1 failed in 0.18s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads
+============================== 1 failed in 0.16s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads
+============================== 1 passed in 0.13s ===============================
+```
 
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
-
+```
 ============================== 1 passed in 0.14s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
-
-============================== 1 passed in 0.13s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
-
-============================== 1 passed in 0.13s ===============================
+============================== 1 passed in 0.14s ===============================
 ```
 
 ## Reasons
@@ -111,3 +82,5 @@ LOCKSTEP: shared/platform_workspaces.py reads what scripts/workspaces/migrate_co
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.475.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

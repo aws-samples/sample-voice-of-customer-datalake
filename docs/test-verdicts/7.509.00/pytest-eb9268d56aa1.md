@@ -1,12 +1,12 @@
 ---
 item: 7.509.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_the_phases_of_defaults_whole_source_job_with_the_scope_set
-digest: e450e685b62bb5fa167e76c37906bd319cd6af460a9fe351326d18d4e504d13c
+digest: 3f26ba0002be7c80cacfcb827f99b765761ae718ee1c157f1b39091a3a650160
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: 8df117e84
+tree: 54ab55a5497343599c21fa03e3a821c7a916a453
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Default's whole-source job (raw_phase set) also gets the agents' memory phase, w
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1259,7 +1259,7 @@
+@@ -1261,7 +1261,7 @@
          raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
          # 3g3-c part 4: the engineering scope's own workspace's erasure (default's, once ENGINEERING_WORKSPACE names
          # it) also walks the agents' memory and the engineering marks, in the deployment's order; never another's.
@@ -50,38 +50,30 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:387: in test_the_phases_of_defaults_whole_source_job_with_the_scope_set
 E   AssertionError: assert 'agent_memory' not in ['items', 'form_tests', 'radar', 'agent_memory', 'raw', 'exports', ...]
 E    +  where 'agent_memory' = handler.PHASE_AGENT_MEMORY
-FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_the_phases_of_defaults_whole_source_job_with_the_scope_set
-========================= 1 failed, 1 warning in 0.63s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_the_phases_of_defaults_whole_source_job_with_the_scope_set
+============================== 1 failed in 0.45s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_the_phases_of_defaults_whole_source_job_with_the_scope_set
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+============================== 1 passed in 0.60s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.41s ===============================
+```
 
 ## Reasons
 
@@ -93,7 +85,8 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [10
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 36 as 7.509.00 (at ec9a1890a, tree cb4199ab), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.509.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.509.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.509.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.509.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 54ab55a5 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.509.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.

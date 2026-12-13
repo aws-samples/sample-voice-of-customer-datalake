@@ -5,8 +5,8 @@ digest: 5740cf74a0141cb195225428fa2229afd2dc8ad1919101d18f8011124fd62af6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -49,30 +49,30 @@ class_of reads a shared DELETE route (a plan's delete, a participants list's del
 ___________ test_every_governed_write_route_is_in_exactly_one_class ____________
 <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py:175: in test_every_governed_write_route_is_in_exactly_one_class
     assert routes_table.class_of(route) == expected, (file, route)
-E   AssertionError: ('participants_ask_routes.py', 'DELETE /participants/projects/<project_id>/people/<person_id>')
+E   AssertionError: ('participants_routes.py', 'DELETE /participants/lists/<list_id>')
 E   assert 'moved' == 'shared'
 E     
 E     - shared
 E     + moved
 FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::test_every_governed_write_route_is_in_exactly_one_class
-============================== 1 failed in 0.99s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::test_every_governed_write_route_is_in_exactly_one_class
-============================== 1 passed in 1.26s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.92s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::tes
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

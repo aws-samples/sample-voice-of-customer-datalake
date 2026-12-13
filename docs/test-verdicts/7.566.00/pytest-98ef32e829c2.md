@@ -5,8 +5,8 @@ digest: eae67028a5f70632d6b041c4b494cdd52004e6a4a8520f576b6bd7c4763e0bf5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1538fac19
-tree: 018f9f964e279801064c592107dfb7b913108014
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E
 E     At index 0 diff: 409 != 503
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_deployment_erasure_while_the_mark_cannot_be_read_is_the_retryable_503
-============================== 1 failed in 0.89s ===============================
+============================== 1 failed in 0.90s ===============================
 ```
 
 ## Green
@@ -74,11 +74,11 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ## Reasons
@@ -90,5 +90,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 018f9f96 at 1538fac19 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 1538fac19 as 7.566.00, taken for voc-eval/248 (voc-lead's 18:29, which gave the evaluators 7.576.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

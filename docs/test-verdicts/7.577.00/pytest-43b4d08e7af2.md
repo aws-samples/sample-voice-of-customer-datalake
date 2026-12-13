@@ -1,12 +1,12 @@
 ---
 item: 7.577.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
-digest: f343915022e99592efccd2bf3dda62defc4e72deae34e3e562f4357afdb2c1fa
+digest: c64ffb5fcea0a99a8329b37b0bd03e354a1318634b801abe12dd917ef1efa784
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -52,20 +52,20 @@ _ test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes __
 E   AssertionError: assert False is True
 E    +  where False = Check(precondition=0, name='s3_prefixes', passed=False, detail='objects of a family with no workspace form or no M2 step yet: engineering workspace:ws/default/ (1 versions)').passed
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
-============================== 1 failed in 0.73s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_engineering_bucket_is_counted_by_key_and_its_stepped_prefix_passes
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **not_tautology**: the expected counts and kinds are the test's literals; the break changes only the product line.
 - **stable_3x**: three green runs alone on the tree as it is.
 - **runs_in_gate**: a pytest of the migration suite, named by itself.
+- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

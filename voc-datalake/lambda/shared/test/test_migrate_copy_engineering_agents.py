@@ -20,8 +20,8 @@ from shared.test.migrate_scripts import (
     redone_families,
     rows_by_key,
     run_copy_step,
-    table_deployment,
 )
+from shared.test.migrate_scripts_retention import table_deployment_with_retention
 
 HOLDER = 'migration-m2-engagt1'
 TABLE = 'voc-agents'
@@ -74,7 +74,7 @@ def _moved(ws: str, pk: str) -> str:
 @pytest.fixture
 def deployment(script):
     """The shared deployment, voc-agents holding the engineering rows and the ones left where they are."""
-    yield from table_deployment(script, TABLE, [*ROWS, *LEFT])
+    yield from table_deployment_with_retention(script, TABLE, [*ROWS, *LEFT])
 
 
 def _copies(dep) -> dict[tuple[str, str], dict[str, Any]]:

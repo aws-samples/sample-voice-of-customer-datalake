@@ -5,8 +5,8 @@ digest: 5740cf74a0141cb195225428fa2229afd2dc8ad1919101d18f8011124fd62af6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -33,26 +33,14 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A new plan's placement holds its flow to the plans family (kept), not to the agents (moved). In the scratch tree:
+A new plan's placement holds its flow to the plans family (kept), not to the agents (moved). In the scratch tree: (Refitted at train 57, to the code as 3g3-c slice 2b left it: the same break of the same rule; the entry's reason text was reworded for slice D; only its last line, which holds flow='agents', is changed.)
 
 ```diff
 --- a/voc-datalake/lambda/shared/deployment_freeze_routes.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze_routes.py
-@@ -496,7 +496,7 @@
--MOVED_HONOURING_THE_HEADER: Final[dict[str, dict[str, Placement]]] = {
--    'agents_handler.py': _place(
--        "a new plan reads the header (_approval_workspace); its rows are kept, but its agents steps run the "
--        "deployment's agents, which moved: the plan-step Lambda calls the agents API without the header "
--        "(internal-api.ts deploymentScoped), so a plan made with a header is created but its first agents step "
--        'answers the 409 until slice D', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
--}
-+MOVED_HONOURING_THE_HEADER: Final[dict[str, dict[str, Placement]]] = {
-+    'agents_handler.py': _place(
-+        "a new plan reads the header (_approval_workspace); its rows are kept, but its agents steps run the "
-+        "deployment's agents, which moved: the plan-step Lambda calls the agents API without the header "
-+        "(internal-api.ts deploymentScoped), so a plan made with a header is created but its first agents step "
-+        'answers the 409 until slice D', 'voc-agents', 'plans', 'POST /agents/plans', flow='plans'),
-+}
+@@ -501,1 +501,1 @@
+-        'agents steps in default', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
++        'agents steps in default', 'voc-agents', 'plans', 'POST /agents/plans', flow='plans'),
 ```
 
 ## Red
@@ -66,24 +54,24 @@ E
 E     Left contains one more item: 'agents_handler.py POST /agents/plans: voc-agents plans'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::test_every_moved_placement_honouring_the_header_is_a_family_that_moves
-============================== 1 failed in 0.53s ===============================
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::test_every_moved_placement_honouring_the_header_is_a_family_that_moves
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ## Reasons
@@ -94,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_inventory.py::tes
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

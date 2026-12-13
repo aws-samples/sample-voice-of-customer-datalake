@@ -125,8 +125,10 @@ engineering marks a second time (idempotent; each by its own keys, as any run's)
   marks before it fails, and one from its start fails before anything.
 - `lambda/shared/test/test_migrate_copy_engineering.py`: both steps refuse, applied and dry, unset or another id,
   nothing copied or checkpointed; no retention function refuses too; the function found by its name only (the
-  prefix's form, never a longer name or another type), no variables as no flag. `migrate_scripts.py`
-  `copy_deployment` lists voc-retention with the flag set to default's id (or not), read through `store_for`. The step
+  prefix's form, never a longer name or another type), no variables as no flag. `migrate_scripts_retention.py`
+  (new; only these two steps' tests, so `migrate_scripts.py`, which every copy test imports, is unchanged):
+  `copy_deployment_with_retention` and `table_deployment_with_retention` list voc-retention with the flag set to
+  default's id (or not), read through `store_for`'s own lookup. The step
   7 deploy's `ENGINEERING_WORKSPACE` reaches too; `engineering-agents` without voc-engineering is not held.
   `test_migrate_copy_engineering_objects.py`: held, `--apply` copies nothing and the dry run counts (the copy's own
   tests take the hold off).

@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_bucket_is_the_stacks_engineering_workspace_bucket
-digest: d2ef35dd058cd3c5703b0cd5bbc03fbab35d7a49ecc5b284e0b9c0db8d2af6fe
+digest: efa7faaf35a20f98ae618c199812e2776128b2d73f1a244630ba047edd8687c5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ M1 looks for the engineering bucket under another logical id.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -673,7 +673,7 @@
- #: The buckets that hold only a blocker family's objects, when their feature is on (lib/stacks/email-intake.ts,
- #: core-buckets.ts): the inbound mail of email intake and the engineering agents' workspace. Any object refuses.
+@@ -696,7 +696,7 @@
+ #: core-buckets.ts): the inbound mail of email intake, a blocker's (any object refuses), and the engineering agents'
+ #: workspace, counted by key since 3g3-c Option A (``ENGINEERING_BUCKET``, ``engineering_bucket_counts``).
  BLOCKER_BUCKETS: Final[Mapping[str, str]] = {'inbound email': 'InboundEmailBucket',
 -                                             'engineering workspace': 'EngineeringWorkspaceBucket'}
 +                                             'engineering workspace': 'EngineeringWorkspace'}
- 
- 
- def blocker_bucket_count(s3: Any, bucket: str, max_pages: int) -> PrefixCount:
+ #: The engineering workspace bucket's name in M1's counts (and M2's, migrate_copy.py ``ENGINEERING_BUCKET``), and the
+ #: inbound mail's.
+ ENGINEERING_BUCKET: Final = 'engineering workspace'
 ```
 
 ## Red
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py F [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py:367: in test_the_bucket_is_the_stacks_engineering_workspace_bucket
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py:387: in test_the_bucket_is_the_stacks_engineering_workspace_bucket
 E   AssertionError: assert None == 'eng'
-E    +  where None = <function test_the_bucket_is_the_stacks_engineering_workspace_bucket.<locals>.found at 0xf265966af3d0>([{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket0A1B2C3D', 'PhysicalResourceId': 'raw'}, {'Res...ourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'EngineeringWorkspaceBucket0A1B2C3D', 'PhysicalResourceId': 'eng'}])
+E    +  where None = <function test_the_bucket_is_the_stacks_engineering_workspace_bucket.<locals>.found at 0xe5e7bd4f1010>([{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket0A1B2C3D', 'PhysicalResourceId': 'raw'}, {'Res...ourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'EngineeringWorkspaceBucket0A1B2C3D', 'PhysicalResourceId': 'eng'}])
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_bucket_is_the_stacks_engineering_workspace_bucket
-========================= 1 failed, 1 warning in 0.55s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 57 (at 8df117e84, staged tree 94f71b76): 7.580.00 (3g3-c slice 2b) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

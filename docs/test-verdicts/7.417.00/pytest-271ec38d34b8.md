@@ -1,12 +1,12 @@
 ---
 item: 7.417.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_each_row_moves_with_defaults_id_in_the_scopes_place
-digest: 313faa6f9665b900462f3ae37c4d4bdcb9823ae92f2811d75918c7794b41584c
+digest: 6d039a78f8eb1e86228150429154f2d33143e0959c0e20a22986f44ef41cd11a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -56,11 +56,11 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py:96: in t
 E   AssertionError: assert {('WS#ws_01M9...name#7'), ...} == {('CONNECTION...name#7'), ...}
 E     
 E     Extra items in the left set:
-E     ('WS#ws_01M9JFJY6V0PF8RXRQ0C7RCN57#CONNECTIONS#default', 'CONNECTION#c1')
-E     ('WS#ws_01M9JFJY6V0PF8RXRQ0C7RCN57#CONNECTIONS#default', 'LOG#2026-12-01T09:00:00+00:00#ab12')
-E     ('WS#ws_01M9JFJY6V0PF8RXRQ0C7RCN57#CONNECTIONS#default', 'ISSUES#c1')
-E     ('WS#ws_01M9JFJY6V0PF8RXRQ0C7RCN57#ISSUE_RUN#default', 'owner/name#7#triage')
-E     ('WS#ws_01M9JFJY6V0PF8RXRQ0C7RCN57#CONNECTIONS#default#CI#c1', 'V#1')...
+E     ('WS#ws_01M9QMCC42G56YPRW7RRHMKMGE#CONNECTIONS#default', 'CONNECTION#c1')
+E     ('WS#ws_01M9QMCC42G56YPRW7RRHMKMGE#CONNECTIONS#default#CI#c1', 'V#1')
+E     ('WS#ws_01M9QMCC42G56YPRW7RRHMKMGE#ISSUE_RUN#default', 'owner/name#7#triage')
+E     ('WS#ws_01M9QMCC42G56YPRW7RRHMKMGE#CONNECTIONS#default', 'GITHUB_APP#11')
+E     ('WS#ws_01M9QMCC42G56YPRW7RRHMKMGE#CONNECTIONS#default', 'LOG#2026-12-01T09:00:00+00:00#ab12')...
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_each_row_moves_with_defaults_id_in_the_scopes_place
 ```
 
@@ -77,13 +77,13 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -102,3 +102,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.417.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.417.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 57 (at 8df117e84, staged tree 94f71b76): 7.580.00 (3g3-c slice 2b) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

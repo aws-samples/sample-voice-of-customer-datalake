@@ -3,10 +3,10 @@ item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark
 digest: d4500aa90713f1cad81956d8930d88cbea434a2e7ec2cee0a27fc0a2d75aaf8d
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 8df117e84
+tree: 94f71b765b60ff9e8fad610299875966d171cd1f
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 index ba86d6891..84aecb5f8 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -557,7 +557,7 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
+@@ -595,7 +595,7 @@
              raise ValueError('A whole-source erasure names default alone, once it is active')
          # Past the holder's check ``migrating_default`` answers default only with the mark AND the freeze row, so the
          # freeze row alone decides the cut-over (platform_workspaces.py).
@@ -48,70 +48,37 @@ index ba86d6891..84aecb5f8 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ________ test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark ________
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:143: in test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:143: in test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark
     _refused_inside_the_cut_over(aws, worker_context)
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:165: in _refused_inside_the_cut_over
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:165: in _refused_inside_the_cut_over
     _fails_untouched(aws, worker_context, _job(aws))
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:174: in _fails_untouched
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py:174: in _fails_untouched
     assert (handler.handle_event(event, worker_context)['status'], _items(aws)) == ('failed', kept)
 E   AssertionError: assert ('completed',...ACK#theirs')}) == ('failed', {(...ACK#theirs')})
 E     
 E     At index 0 diff: 'completed' != 'failed'
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-11 12:00:00,366+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
------------------------------- Captured log call -------------------------------
-WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark
-============================== 1 failed in 0.54s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
-
-============================== 1 passed in 0.45s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
-
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
-
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -120,3 +87,5 @@ Default active, no mark, the freeze row there: the worker refuses it, as every s
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.475.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
