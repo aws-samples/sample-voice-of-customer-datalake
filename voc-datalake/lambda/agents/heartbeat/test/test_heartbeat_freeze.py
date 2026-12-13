@@ -71,7 +71,7 @@ def test_a_freeze_that_cannot_be_read_fails_the_tick_and_starts_none():
 
 def test_a_tick_without_the_workspaces_table_cannot_tell_and_fails():
     with _frozen_tick(False) as (tick, read, _workspaces, listing), patch.object(hb, 'WORKSPACES_TABLE', ''), \
-            pytest.raises(RuntimeError, match="migration's freeze cannot be read"):
+            pytest.raises(RuntimeError, match="migration's freeze or the mark cannot be read"):
         hb.run_heartbeat(_context(), now=NOW)
     read.assert_not_called()
     listing.assert_not_called()

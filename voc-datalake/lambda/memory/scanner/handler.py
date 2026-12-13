@@ -251,7 +251,7 @@ def _deployment_frozen() -> BranchClosed | None:
     ``WORKSPACES_TABLE`` nothing can tell, so it raises."""
     table = get_workspaces_table()
     if table is None:
-        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
+        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze or the mark cannot be read")
     return deployment_branch_closed(table, read_freeze=deployment_frozen)
 
 

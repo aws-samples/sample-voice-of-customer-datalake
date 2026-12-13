@@ -3,7 +3,8 @@
 A workspace's upload is ``ws/{ws}/projects/{id}/product_docs/raw/{doc}.{ext}``. It is extracted inside that workspace
 only, after the project's claim (``PROJECT_ID#{id}`` / ``CLAIM``) is found to name the same workspace and the
 workspace is found active; anything else is refused with nothing written and one log line that carries its error
-type alone. The deployment's ``projects/`` uploads send exactly the requests they sent before.
+type alone. The deployment's ``projects/`` uploads send exactly the requests they sent before, after the freeze and
+mark reads 7.585.00 puts first (test_deployment_moved.py).
 """
 from __future__ import annotations
 
@@ -321,7 +322,8 @@ def test_no_status_table_refuses_every_workspace_upload(extractor, monkeypatch, 
 
 
 def test_the_deployments_upload_sends_the_requests_it_sent_before(extractor, recorded):
-    """Pinned whole: the deployment's text upload reads its record, marks it, reads the object, writes the text and
+    """Pinned whole: the deployment's text upload reads the migration's freeze row and the cut-over's mark (7.585.00:
+    neither there, so the deployment has not moved), then its record, marks it, reads the object, writes the text and
     marks it ready, and reads no claim and no workspace status."""
     raw, extracted = 'projects/proj_1/product_docs/raw/abc123.md', 'projects/proj_1/product_docs/extracted/abc123.txt'
     key = {'pk': 'PROJECT#proj_1', 'sk': 'PRODUCT_DOC#abc123'}
@@ -336,6 +338,11 @@ def test_the_deployments_upload_sends_the_requests_it_sent_before(extractor, rec
     extractor.lambda_handler(_event(raw, size=5))
 
     assert recorded == [
+        ('workspaces', 'get_item', {'Key': {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}, 'ConsistentRead': True,
+                                    'ProjectionExpression': 'pk, sk'}),
+        ('workspaces', 'get_item', {'Key': {'pk': 'MIGRATION#mark', 'sk': 'mark'}, 'ConsistentRead': True,
+                                    'ProjectionExpression': '#a0, #a1, #a2',
+                                    'ExpressionAttributeNames': {'#a0': 'pk', '#a1': 'sk', '#a2': 'migrated_to'}}),
         ('projects', 'get_item', {'Key': key}),
         ('projects', 'update_item', {
             'Key': key, 'UpdateExpression': 'SET #k0 = :v0', **condition,

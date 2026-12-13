@@ -6,7 +6,8 @@
  *   record deleted while it was being put; the deployment's `projects/…` and one workspace's `ws/{one id}/projects/…`.
  * - voc-projects: a document row's GetItem (a workspace's held to the attributes the handler projects) and its one
  *   conditional UpdateItem, held to the attributes it names; a project id's claim, its key and workspace id only.
- * - voc-workspaces: a workspace's `META` status. voc-aggregates: the two model rows.
+ * - voc-workspaces: a workspace's `META` status, and the migration's freeze row and the cut-over's mark (7.585.00: a
+ *   deployment upload is refused once the deployment moved). voc-aggregates: the two model rows.
  *
  * core-product-doc-extractor.test.ts pins all of it; voc-datalake/schemas/project-keys-cases.json holds the lists the
  * handler's tests hold the handler to.
@@ -18,7 +19,9 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3n from 'aws-cdk-lib/aws-s3-notifications';
 import { MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
-import { grantWorkspaceAttributeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import {
+  grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceAttributeRead, grantWorkspaceStatusRead,
+} from '../utils/workspace-resolution-grants';
 import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
 import { MODEL_SETTINGS_PARTITION } from './design-capture';
 import { PROJECT_CLAIM_PARTITIONS } from './workspace-delete-worker';
@@ -83,6 +86,10 @@ export function grantProductDocExtractor(fn: lambda.Function, resources: Product
   grantWorkspaceAttributeRead(role, projectsTable, PROJECT_CLAIM_READ_ATTRIBUTES, PROJECT_CLAIM_PARTITIONS);
   // A workspace's `META` status before a workspace upload is written (shared/ws_repo.py `workspace_is_active`).
   grantWorkspaceStatusRead(role, workspacesTable);
+  // The migration's freeze row and the cut-over's mark (7.585.00): once the deployment moved, a deployment upload is
+  // refused and kept (handler.py `_deployment_moved`).
+  grantMigrationFreezeRead(role, workspacesTable);
+  grantMigrationMarkRead(role, workspacesTable);
   // voc-aggregates: the two model rows only (handler.py `_model_row`: the picks and the deployment's default).
   fn.addToRolePolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn],

@@ -497,7 +497,8 @@ export class VocCoreStack extends VocStack {
         PROJECTS_TABLE: this.projectsTable.tableName,
         // Read-only: the model picker's per-surface overrides live here.
         AGGREGATES_TABLE: this.aggregatesTable.tableName,
-        // A workspace's `META` status only, read before a workspace upload is written (3f).
+        // A workspace's `META` status, read before a workspace upload is written (3f), and the migration's freeze row
+        // and the cut-over's mark, read before a deployment upload is (7.585.00: refused once the deployment moved).
         WORKSPACES_TABLE: this.workspacesTable.tableName,
         // Rendered from the one allowlist in lib/utils/model-allowlist.ts, so the
         // handler validates configured models against the same list the IAM

@@ -1,7 +1,7 @@
 """The plugin ingestion tick skips its deployment-wide run while the migration's freeze is set (3h-M3s-1,
 docs/multi-workspace.md "The scheduled jobs"): the fan-out to the workspaces still runs, first; a freeze that cannot
-be read raises; nothing but the tick reads it. With the real freeze read, which plugins/conftest.py otherwise stands
-in for."""
+be read raises. A workspace's run reads neither; a deployment-wide run that is not the tick reads both and is refused
+once moved (7.585.00). With the real freeze read, which plugins/conftest.py otherwise stands in for."""
 import importlib
 import sys
 from collections.abc import Generator
@@ -123,7 +123,7 @@ def test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs(
 def test_a_tick_without_the_workspaces_table_cannot_tell_and_raises_after_the_fan_out(workspaces, monkeypatch):
     monkeypatch.setattr(base_ingestor, 'WORKSPACES_TABLE', '')
     order = MagicMock()
-    with pytest.raises(ConfigurationError, match="migration's freeze"):
+    with pytest.raises(ConfigurationError, match="migration's freeze or the mark"):
         _tick(MagicMock(), workspaces, order)
     assert order.mock_calls == [FAN_OUT]
 
@@ -161,7 +161,7 @@ def test_the_plugins_are_the_ones_m1_counts():
 @pytest.mark.parametrize('plugin', PLUGINS)
 def test_every_plugins_handler_skips_its_tick_while_frozen_and_builds_nothing(plugin, monkeypatch):
     """Through the plugin's real ``lambda_handler``: the fan-out, then the skip; no ingestor is built or run."""
-    monkeypatch.setattr(base_ingestor, '_deployment_frozen', lambda: True)
+    monkeypatch.setattr(base_ingestor, '_deployment_frozen', lambda: 'frozen')
     with _plugin_handler(plugin) as handler, patch('_shared.base_ingestor.fan_out_once') as fan_out, \
             patch.object(base_ingestor.BaseIngestor, '__init__', side_effect=AssertionError('built')) as built:
         assert handler.lambda_handler(dict(SCHEDULED_TICK), _Context()) == FROZEN
@@ -199,15 +199,96 @@ def _plugin_handler(plugin: str) -> Generator[ModuleType, None, None]:
                     delattr(parent, child)
 
 
-@pytest.mark.parametrize('event', [*EVENTS_NAMING_NO_WORKSPACE, ws_event(), ws_event(execution_id='exec-7')],
-                         ids=['empty', 'run-now', 'workspace-tick', 'workspace-run-now'])
-def test_only_the_tick_reads_the_freeze_every_other_event_runs_as_before(workspaces, event):
-    """A workspace's run (the fan-out's, a Run now in one) is never the deployment's branch; a deployment-wide Run now
-    is not a schedule (the freeze's write refusals are M3's own slices)."""
+@pytest.mark.parametrize('event', [ws_event(), ws_event(execution_id='exec-7')],
+                         ids=['workspace-tick', 'workspace-run-now'])
+def test_a_workspaces_run_reads_neither_the_freeze_nor_the_mark_and_runs_as_before(workspaces, event):
+    """A workspace's run (the fan-out's, a Run now in one) is never the deployment's branch."""
     _frozen(workspaces)
     run = MagicMock(return_value={'status': 'success'})
     with patch('_shared.base_ingestor.fan_out_once') as fan_out:
         assert base_ingestor.run_in_workspace(dict(event), run) == {'status': 'success'}
     run.assert_called_once()
     fan_out.assert_not_called()
+    workspaces.get_item.assert_not_called()
+
+
+# 7.585.00 (the route split's slice C2, Q10): a deployment-wide run that is not the tick (an S3 upload outside any
+# ``ws/{ws}/`` folder, the S3 import API's reprocess or a Run now naming no workspace) reads the freeze, then the
+# mark: once moved it is refused with nothing built, read or written; while frozen it runs as before (default 4).
+MOVED = {'status': 'refused', 'reason': 'deployment_moved'}
+#: The deployment-wide events (each test writes its parametrize mark itself, so the feature gate reads its ids).
+DEPLOYMENT_WIDE_EVENTS = [*EVENTS_NAMING_NO_WORKSPACE, None]
+
+
+def _moved(table: MagicMock) -> None:
+    marked = {'Item': {**MARK, 'migrated_to': 'ws_01M9ARCS2EFQAKPB5HH2WG2Q6T'}}
+    table.get_item.side_effect = lambda **read: marked if read['Key'] == MARK else {}
+
+
+@pytest.mark.parametrize('event', DEPLOYMENT_WIDE_EVENTS, ids=['upload-or-empty', 'run-now', 'no-mapping'])
+def test_once_moved_a_deployment_wide_run_is_refused_and_nothing_runs(workspaces, event):
+    _moved(workspaces)
+    run = MagicMock(return_value={'status': 'success'})
+    order = MagicMock()
+    order.attach_mock(run, 'run')
+    order.attach_mock(workspaces.get_item, 'get_item')
+    with patch.object(base_ingestor, 'logger') as logger, patch.object(base_ingestor, 'metrics') as metrics, \
+            patch('_shared.base_ingestor.fan_out_once') as fan_out:
+        assert base_ingestor.run_in_workspace(event, run) == MOVED
+    assert order.mock_calls == [READ, MARK_READ]  # the freeze, then the mark; run() never
+    fan_out.assert_not_called()
+    metrics.add_metric.assert_called_once_with(name='IngestorDeploymentMoved', unit='Count', value=1)
+    # The line names the run (a Run now's execution id; an upload's object keys: the S3 import's test), never content.
+    named = {'execution_id': event['execution_id']} if isinstance(event, dict) and 'execution_id' in event else {}
+    logger.warning.assert_called_once_with(
+        "Deployment-wide run refused: the deployment moved into default; nothing else was read or written",
+        extra={'plugin_id': 'test_source', **named})
+
+
+def test_the_refusal_names_each_upload_object_by_its_decoded_key(workspaces):
+    _moved(workspaces)
+    records = [{'eventSource': 'aws:s3', 's3': {'bucket': {'name': 'b'}, 'object': {'key': key}}}
+               for key in ('reviews/june+1.csv', 'reviews/a%2Bb.json')]
+    with patch.object(base_ingestor, 'logger') as logger, patch.object(base_ingestor, 'metrics'):
+        assert base_ingestor.run_in_workspace({'Records': records}, MagicMock()) == MOVED
+    assert logger.warning.call_args.kwargs['extra'] == {
+        'plugin_id': 'test_source', 'objects': ['reviews/june 1.csv', 'reviews/a+b.json']}
+
+
+@pytest.mark.parametrize('event', DEPLOYMENT_WIDE_EVENTS, ids=['upload-or-empty', 'run-now', 'no-mapping'])
+def test_while_frozen_a_deployment_wide_run_runs_as_before_and_the_mark_is_not_read(workspaces, event):
+    """Default 4: no new refusal during the freeze (its write refusals are the API's, M3-2; a late object is step
+    7's to find)."""
+    _frozen(workspaces)
+    run = MagicMock(return_value={'status': 'success'})
+    with patch.object(base_ingestor, 'metrics') as metrics:
+        assert base_ingestor.run_in_workspace(event, run) == {'status': 'success'}
+    run.assert_called_once_with(None)
+    assert workspaces.get_item.mock_calls == [FREEZE_READ]
+    metrics.add_metric.assert_not_called()
+
+
+def test_with_no_freeze_and_no_mark_a_deployment_wide_run_runs_as_before(workspaces):
+    run = MagicMock(return_value={'status': 'success'})
+    assert base_ingestor.run_in_workspace({}, run) == {'status': 'success'}
+    run.assert_called_once_with(None)
+    assert workspaces.get_item.mock_calls == [FREEZE_READ, call(**MARK_READ.kwargs)]
+
+
+@pytest.mark.parametrize('failing', ['freeze', 'mark'])
+def test_a_read_that_fails_raises_and_the_deployment_wide_run_does_not_run(workspaces, failing):
+    error = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
+    workspaces.get_item.side_effect = error if failing == 'freeze' else [{}, error]
+    run = MagicMock()
+    with pytest.raises(ClientError):
+        base_ingestor.run_in_workspace({}, run)
+    run.assert_not_called()
+
+
+def test_a_deployment_wide_run_without_the_workspaces_table_cannot_tell_and_raises(workspaces, monkeypatch):
+    monkeypatch.setattr(base_ingestor, 'WORKSPACES_TABLE', '')
+    run = MagicMock()
+    with pytest.raises(ConfigurationError, match="migration's freeze or the mark"):
+        base_ingestor.run_in_workspace({}, run)
+    run.assert_not_called()
     workspaces.get_item.assert_not_called()

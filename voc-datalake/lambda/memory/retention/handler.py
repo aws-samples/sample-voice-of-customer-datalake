@@ -142,7 +142,7 @@ def _deployment_frozen(workspaces_name: str) -> BranchClosed | None:
     ``deployment_branch_closed``, in voc-workspaces ``workspaces_name``; the name kept from before the mark,
     7.581.00); without the table nothing can tell, so it raises."""
     if not workspaces_name:
-        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
+        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze or the mark cannot be read")
     return deployment_branch_closed(_table(workspaces_name), read_freeze=deployment_frozen)
 
 

@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import ClientError
 
 from _shared import base_ingestor, raw_original
 from _shared.test.ingestor_fixtures import offline_ingestor_construction
@@ -89,6 +90,20 @@ def run():
             yield (lambda event: lambda_handler(event, _context())), runs, s3, queue_errors
 
 
+def _routed_to_the_workspace(result: dict, runs: list, s3, key: str) -> None:
+    """One file, run once in WS's scope, the object read from its own key."""
+    assert result["results"] == [{"file": key, "items_processed": 2}]
+    [entry] = runs
+    assert entry["scope"] == SCOPE
+    s3.get_object.assert_called_once_with(Bucket=IMPORT_BUCKET, Key=key)
+
+
+def _one_of_each(invoke) -> tuple[str, str, dict]:
+    """An event naming a workspace's file and a deployment file: (the workspace's key, the deployment's, the result)."""
+    mine, deployment = f"ws/{WS}/src/f.csv", "reviews/a.csv"
+    return mine, deployment, invoke(_upload(deployment, mine))
+
+
 def _history(entry: dict) -> list[dict]:
     return [c.kwargs["Item"] for c in entry["table"].put_item.call_args_list]
 
@@ -129,10 +144,7 @@ class TestAnUploadInAWorkspaceFolderRunsInThatWorkspace:
 
         result = invoke(_upload(urllib.parse.quote_plus(key)))
 
-        assert result["results"] == [{"file": key, "items_processed": 2}]
-        [entry] = runs
-        assert entry["scope"] == SCOPE
-        s3.get_object.assert_called_once_with(Bucket=IMPORT_BUCKET, Key=key)
+        _routed_to_the_workspace(result, runs, s3, key)
 
     def test_a_workspace_that_is_not_active_is_refused_and_nothing_is_written(self, run, monkeypatch):
         invoke, runs, s3, _ = run
@@ -168,9 +180,7 @@ class TestAnUploadInAWorkspaceFolderRunsInThatWorkspace:
 class TestAnEventOfSeveralPlaces:
     def test_a_deployment_file_and_a_workspace_file_each_run_in_their_place(self, run):
         invoke, runs, _s3, _ = run
-        mine, deployment = f"ws/{WS}/src/f.csv", "reviews/a.csv"
-
-        result = invoke(_upload(deployment, mine))
+        mine, deployment, result = _one_of_each(invoke)
 
         assert [(e["scope"], e["files"]) for e in runs] == [(None, [deployment]), (SCOPE, [mine])]
         assert result == {"status": "success", "files_processed": 2, "items_processed": 4,
@@ -278,4 +288,83 @@ class TestADeploymentUploadIsExactlyAsBefore:
         [entry] = runs
         assert entry["scope"] is None
         assert result["files_processed"] == 0
+        assert s3.mock_calls == []
+
+
+MOVED = {"status": "refused", "reason": "deployment_moved"}
+
+
+class TestOnceTheDeploymentMovedAnObjectOutsideWsIsRefusedAndKept:
+    """7.585.00 (the route split's slice C2, Q10): once the deployment moved into default (a mark and no freeze,
+    ``_shared/base_ingestor.py run_in_workspace``), an upload outside any ``ws/{ws}/`` folder and a reprocess that
+    names no workspace are refused (the log line names the object): no ingestor is built, the object is not read,
+    no raw copy, history row or
+    message is written, and the object stays where it is (this role cannot delete or copy in the import bucket)."""
+
+    @pytest.fixture
+    def moved(self, monkeypatch):
+        monkeypatch.setattr(base_ingestor, "_deployment_frozen", lambda: "moved")
+
+    @pytest.mark.usefixtures("moved")
+    @pytest.mark.parametrize("event", [_upload("reviews/a.csv"), _upload("reviews/a.csv", reprocess=True),
+                                       _upload("reviews/a.csv", execution_id="run_s3_import_20261213101500_0a1b2c3d")],
+                             ids=["upload", "reprocess", "run-now"])
+    def test_a_deployment_object_is_refused_with_nothing_read_or_written(self, run, event):
+        invoke, runs, s3, _ = run
+
+        with queued_messages() as queued, patch.object(base_ingestor, "metrics") as m, \
+                patch.object(base_ingestor, "logger") as log:
+            result = invoke(event)
+
+        assert result == MOVED
+        # The refusal names the kept object, so the operator can find it.
+        assert log.warning.call_args.kwargs["extra"]["objects"] == ["reviews/a.csv"]
+        assert runs == []
+        assert s3.mock_calls == []  # not read, not copied, not deleted: the object is kept
+        assert queued == []
+        m.add_metric.assert_called_once_with(name="IngestorDeploymentMoved", unit="Count", value=1)
+
+    @pytest.mark.usefixtures("moved")
+    def test_a_workspaces_upload_still_goes(self, run):
+        invoke, runs, s3, _ = run
+        key = f"ws/{WS}/src/f.csv"
+
+        result = invoke(_upload(key))
+
+        _routed_to_the_workspace(result, runs, s3, key)
+
+    @pytest.mark.usefixtures("moved")
+    def test_in_an_event_of_several_places_only_the_deployments_records_are_refused(self, run):
+        invoke, runs, s3, _ = run
+        mine, deployment, result = _one_of_each(invoke)
+
+        assert [(e["scope"], e["files"]) for e in runs] == [(SCOPE, [mine])]
+        s3.get_object.assert_called_once_with(Bucket=IMPORT_BUCKET, Key=mine)
+        assert result == {"status": "partial", "files_processed": 1, "items_processed": 2,
+                          "results": [{"file": mine, "items_processed": 2}],
+                          "refused": [{"workspace_id": None, "reason": "deployment_moved", "files": [deployment]}]}
+
+    def test_while_frozen_a_deployment_upload_is_imported_as_before(self, run, monkeypatch):
+        """Default 4: no new refusal during the freeze; an object landing after M3's drain is step 7's to find."""
+        monkeypatch.setattr(base_ingestor, "_deployment_frozen", lambda: "frozen")
+        invoke, runs, _s3, _ = run
+
+        result = invoke(_upload("reviews/a.csv"))
+
+        assert result["results"] == [{"file": "reviews/a.csv", "items_processed": 2}]
+        [entry] = runs
+        assert entry["scope"] is None
+
+    def test_a_freeze_or_mark_that_cannot_be_read_raises_and_nothing_is_read(self, run, monkeypatch):
+        """Lambda retries the upload's event; the object is kept either way."""
+        def unreadable() -> None:
+            raise ClientError({"Error": {"Code": "ProvisionedThroughputExceededException"}}, "GetItem")
+
+        monkeypatch.setattr(base_ingestor, "_deployment_frozen", unreadable)
+        invoke, runs, s3, _ = run
+
+        with pytest.raises(ClientError):
+            invoke(_upload("reviews/a.csv"))
+
+        assert runs == []
         assert s3.mock_calls == []

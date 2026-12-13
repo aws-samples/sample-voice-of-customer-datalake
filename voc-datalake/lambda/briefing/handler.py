@@ -126,7 +126,7 @@ def _deployment_frozen() -> BranchClosed | None:
     Without ``WORKSPACES_TABLE`` nothing can tell, so it raises, as a failed read does: never read as open."""
     name = os.environ.get('WORKSPACES_TABLE', '')
     if not name:
-        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
+        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze or the mark cannot be read")
     return deployment_branch_closed(_table(name), read_freeze=deployment_frozen)
 
 

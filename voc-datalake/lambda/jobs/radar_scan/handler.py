@@ -232,7 +232,8 @@ def _deployment_frozen() -> BranchClosed | None:
     without ``WORKSPACES_TABLE`` cannot tell, so it raises, as a failed read does: the deployment's scan fails (no
     retry: the function's own retries are 0) and the next tick reads it again."""
     if not WORKSPACES_TABLE:
-        raise ConfigurationError("Radar's scheduled tick needs WORKSPACES_TABLE to read the migration's freeze")
+        raise ConfigurationError(
+            "Radar's scheduled tick needs WORKSPACES_TABLE to read the migration's freeze or the mark")
     return deployment_branch_closed(_tables(WORKSPACES_TABLE)[0], read_freeze=deployment_frozen)
 
 

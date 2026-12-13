@@ -165,11 +165,12 @@ describe('VocCoreStack synth context', () => {
     // the one audit-row Deny on voc-projects, which it writes but holds no audit row of (audit-row-guard.ts). Since
     // 7.38.00 its voc-projects and voc-aggregates grants are by key (the document rows, their read and written
     // attributes; a claim's attributes; the model rows), it reads a workspace's status, and its S3 grants are exact
-    // (core-product-doc-extractor.test.ts).
+    // (core-product-doc-extractor.test.ts). 14 since 7.585.00: the migration's freeze row and the cut-over's mark,
+    // each its own GetItem statement.
     expect(
       statementCount('AWS::IAM::Policy', 'ProductDocExtractorLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),
       because('the doc-extractor role'),
-    ).toBe(12);
+    ).toBe(14);
     // 2: its secret + the writes to its own log group (lib/utils/app-aspects.ts).
     expect(
       statementCount('AWS::IAM::Policy', 'CdnSigningKeysLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),

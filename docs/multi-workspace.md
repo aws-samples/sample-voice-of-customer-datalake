@@ -236,6 +236,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.581.00 | 3h-M3, **the route split's slice C1, the scheduled jobs** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **after the close every scheduled job leaves the deployment's branch**, not only while the freeze row stands (`shared/migration_mark.py` `deployment_branch_closed`: the freeze row, then the mark, each strongly consistent and uncached, any mark row closing it, a failed read raising), so none writes the old keys default no longer reads: the plugins' ingestion ticks, the Radar scan, the memory scanner and retention, the brief dispatch (all of it, question 12: no scheduled brief from the move until S10), the agents' heartbeat (its deployment pass only: default's still runs with `-c engineeringWorkspace` naming the mark's workspace, the hold's runbook line; with none, or another, it wakes no agent, warned and counted, `AgentHeartbeatDefaultPassSkipped`) and the adoption rollup, each keeping its fail-closed shape and metric (which now means "the deployment's branch closed"), the log naming the move, and the result too where the job returns one (`deployment_moved`); each of those seven jobs' roles reads the mark (`grantMigrationMarkRead`). The cost rollup reads the freeze alone, by design: it skips its deployment row only while frozen (`DEPLOYMENT#COST` is kept, a platform row default never reads, so the move never leaves it and it is written once moved), and its role holds no mark read. [The scheduled jobs](#quiescence)' table says what each does after the mark. With 7.575.00's review nits (the rollback check's audit row, check (3)'s second cause, VocWebSearchStack's one function). C2 (S3) and C3 (email) owed. Load: at most one more GetItem per job run (two for the heartbeat once moved), on one key. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.581.00. |
 | 7.582.00 | The engineering bucket's erasure, part A (the owner's "Build it first"; TENETS.md D5; nothing changes without `-c engineeringAgents=true`): **an erasure by email deletes every version of the person-bearing objects of each ended engineering run that names the person**, in every walked scope, before it clears the run's values (`engineering_actors.py` detect, objects, clear; `engineering_objects.py`: the run's prefix but its `_manifest/`, its reports, its ended children's seeds; a workspace scope's exports noted for the sweep), with `ENGINEERING_WORKSPACE_BUCKET` and ListBucketVersions and DeleteObjectVersion on each literal scope's `runs/` and `reports/` only; without the bucket a reached run fails the job, named. Not in it: a run that only cites the person's erased reviews (part B, then `ENGINEERING_OBJECTS_HELD` lifted), a knowledge pack's `author` (named; its new version a follow-up). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.582.00. |
 | 7.583.00 | 3h, **the workspace-bounds proof with the projects seam on** (item 1 of the owner's proof; RESOLVE stays off): the cross-workspace route test as a deployment born on workspaces serves the routes, every pending route in exactly one switch-on table (`cross_workspace_switch_on_tables.py`): 146 with a two-workspace case (no leak found), 148 named with their reason and checked for what they answer and change. Two fixes: a persona write the project does not hold answers 404, not 500 (today, seam on or off); an engineering route not per workspace yet resolves the workspace before its 409, so a workspace the caller may not enter answers the one 404 (once the switch is on). Open: the voice evidence under `scratch/voice/`, outside a workspace's prefix (D8; being moved under `ws/{ws}/`). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.583.00. |
+| 7.585.00 | 3h-M3, **the route split's slice C2, S3 objects outside `ws/`** (precondition (e4), question 10; nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **after the close an S3 object outside `ws/` is refused and kept.** The ingestors' one entry (`plugins/_shared/base_ingestor.py` `run_in_workspace`) refuses every deployment-wide run that is not the tick once moved (an S3 import upload outside any `ws/{ws}/` folder, its reprocess, a Run now naming no workspace): nothing built, read or written, `deployment_moved`, `IngestorDeploymentMoved`; the object stays (the role cannot delete it; the operator uploads it again into default's `ws/` folder). The product-doc extractor refuses a deployment upload (`projects/...`) once moved, with a stdlib copy of the reads held LOCKSTEP to `shared/`'s, read once per batch: nothing written, the record left `pending` in the old keys, `ProductDocDeploymentMoved`; a read that fails raises, no record touched, and Lambda retries the event. Each refusal's log line names the object. Both read the freeze row, then the mark (C1's rule: any mark row is a move, a failed read raises); while frozen nothing changes (default 4). Every ingestor role and the extractor's read the two rows. With C1's review nits (the not-configured errors name the freeze or the mark; the test stand-ins answer None). C3 (email) owed. Load: one or two more GetItems per deployment-wide ingestor run and per deployment upload, on two keys. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.585.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3940,7 +3941,8 @@ comparison lands).
   (a)), and the scheduled jobs: they skipped the deployment's branch only while the freeze row stood
   (`deployment_frozen`, [the scheduled jobs](#quiescence)), so once the close lifted it their deployment branch wrote
   the old keys again (C1, 7.581.00, closes it: they read the mark too).
-  **Slices A (7.566.00), B (7.567.00), D (7.574.00), E (7.569.00) and C's first part, C1 (7.581.00), are built; C2 and C3 are owed** (the split in five, each
+  **Slices A (7.566.00), B (7.567.00), D (7.574.00), E (7.569.00) and C's first two parts, C1 (7.581.00) and C2
+  (7.585.00), are built; C3 is owed** (the split in five, each
   its own release; the answers to its questions change table lines, not the design). **All five
   land before `run --apply` is lifted, D and E included** (slice B, 7.567.00): after the move the stream's and the web
   app's sentences still send a person "outside a workspace", where the move's 409 answers, a dead end until they do:
@@ -4056,7 +4058,47 @@ comparison lands).
       and the `*DeploymentFrozen` metrics alarm nowhere yet), a malformed mark's own signal in the jobs ([the scheduled
       jobs](#quiescence)), the deployment's old `MEM#` rows swept by M4's cleanup, and S10's for the briefs: a notice to
       subscribers that scheduled briefs stop after the move, and the refresh route's own refusal or re-scope.
-    - **C2, owed: S3 objects outside `ws/`** refused and kept.
+    - **C2, built (7.585.00): S3 objects outside `ws/`, refused and kept** (question 10, the owner's answer: an
+      object outside `ws/` after the move is refused and kept; default 6, the extractor's refusal too). Only two
+      triggers no request reaches write the deployment's keys from S3, and both read the move as C1's jobs do (the
+      freeze row, then the mark, strongly consistent and uncached; any mark row is a move; a failed read raises):
+      - **the S3 import** (the bucket-wide suffix rule): `plugins/_shared/base_ingestor.py` `run_in_workspace`
+        refuses every deployment-wide run that is not the tick once moved (an upload outside any `ws/{ws}/`
+        folder, the S3 import API's reprocess and a Run now naming no workspace, in every plugin), before
+        anything else is built, read or written: no history row, raw copy or message, `{"status": "refused",
+        "reason": "deployment_moved"}`, logged and counted (`IngestorDeploymentMoved`). The log line names the run:
+        a Run now's `execution_id`, an upload's object keys (`objects`, decoded). The object is kept by
+        construction: the role cannot delete or copy in the import bucket. A workspace's upload (`ws/{ws}/...`)
+        goes as before, and in an event of several places only the deployment's records are refused (`partial`).
+        A read that fails raises, so Lambda retries the event. Every ingestor role, not only the scheduled ones,
+        reads the freeze row and the mark (`grantMigrationFreezeRead`, `grantMigrationMarkRead` in
+        `IngestorRoles.newRole`), so an unscheduled plugin's deployment-wide run never reads AccessDenied as a
+        failure. **What the uploader sees:** someone holding an import URL from before the close sees the file
+        never appear: no history row, no message. **The operator's step for a kept object:** find it by the
+        refusal's line (`objects` on "Deployment-wide run refused" in the s3_import ingestor's logs), then upload
+        it again into default's own folder of the import bucket (`ws/{default's id}/<source>/<file>`), or import
+        it from inside default; the copy outside `ws/` stays until M4's cleanup;
+      - **the product-doc extractor** (the `projects/` rule): `lambda/product_doc_extractor/handler.py`
+        `_deployment_moved`, a stdlib copy of the two reads (the bundle cannot import `shared/`), LOCKSTEP with
+        `shared/migration_freeze.py` and `shared/migration_mark.py` (`test_deployment_moved.py` compares the keys,
+        the attributes, the GetItems sent and the answers, a malformed mark and a failing read included), refuses
+        a deployment upload once moved: no text is put, one line is logged under the record's context (its key)
+        and counted (an embedded-metric line, `ProductDocDeploymentMoved`, namespace `VoC`), the object kept. The
+        move is read once per invocation, before any record, and only when the batch holds a deployment upload: a
+        read that fails raises out of the handler with no record touched, so Lambda's asynchronous retry runs the
+        event again. **The refused record** stays `pending` in the deployment's old keys (`PROJECT#{id}`), where
+        no reader in default looks, so nobody sees it stall; uploading the document again inside default works.
+        Its role gains the two reads. Its exposure is small: only an upload URL presigned up to 600 s before the
+        close (`api/product_context.py`) can still put an object there.
+
+      While the freeze stands nothing changes (default 4: no new refusal during the freeze; an object that lands
+      after M3's wait and drain is the late write step 7's last check finds). **A refused deployment-wide Run now**,
+      of any plugin, leaves the `SOURCE_RUN#` row the API wrote for it `running` (ending it would be a write in the
+      old keys; after the move the API's own 409 answers such a Run now first, slice A, so the row exists only for
+      one started in the moment before the close). Nothing clears it but the operator, by hand. Its one effect:
+      M3's quiescence count (`scripts/workspaces/migration_quiet.py` `runs_running`) counts `running` run rows with
+      no age limit, so after a rollback such a row blocks a second hold until it is set to `error`: the
+      rollback's runbook line below. Named, not in C2: no alarm on the two metrics yet.
     - **C3, owed: email to the deployment's aliases** re-routed to default.
     - Named, not in C: the queue consumers' backstop metric; the retention window (not a skip, above); the
       engineering schedules (3g3-c).
@@ -4246,6 +4288,11 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   and if it stays, recycle it. The rollback runs before writes open, while the freeze stands, so no container has
   seen the move and none needs recycling (the global MCP endpoint
   too: since 7.574.00 it reads the move as the Python APIs do, the freeze row first).
+  **Runbook line, a stuck run row (7.585.00):** before a second hold after a rollback, M3's quiescence counts every
+  deployment `SOURCE_RUN#` or `SCRAPER_RUN#` row still `running` (`migration_quiet.py` `runs_running`, no age
+  limit). A deployment-wide Run now refused because the deployment had moved (`deployment_moved`, C2) leaves its
+  row `running` for good; the operator finds it by the refusal's `execution_id` in that ingestor's logs and sets
+  its `status` to `error` by hand, then runs the dry run again.
   **Built (7.537.00), and where it departs from the above:** `scripts/workspaces/migrate_rollback.py` (`rollback`,
   its own command) and `scripts/workspaces/migration_unroute.py` (the routes undone).
   - It takes any mark M3 wrote whose step 7 has not begun: a held run's, past its hold's end too, and a run that

@@ -147,7 +147,7 @@ def test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_work
 @pytest.mark.usefixtures('workspaces')
 def test_a_scanner_without_the_workspaces_table_cannot_tell_and_fails(world, monkeypatch):
     monkeypatch.setattr(scanner, 'get_workspaces_table', lambda: None)
-    with pytest.raises(RuntimeError, match="migration's freeze cannot be read"):
+    with pytest.raises(RuntimeError, match="migration's freeze or the mark cannot be read"):
         _scan(monkeypatch, _sessions(BOTH[0]))
     assert world.queued() == []  # no workspace session here; without the table none could be checked active
 
@@ -221,7 +221,7 @@ def test_a_freeze_retention_cannot_read_leaves_the_deployments_sweeps_the_worksp
 
 @pytest.mark.usefixtures('workspaces')
 def test_retention_without_the_workspaces_table_cannot_tell():
-    with pytest.raises(RuntimeError, match="migration's freeze cannot be read"):
+    with pytest.raises(RuntimeError, match="migration's freeze or the mark cannot be read"):
         retention._deployment_frozen('')
 
 

@@ -20,6 +20,14 @@ WHAT IT DOES
     names that same workspace and the workspace is active; see
     _process_workspace_upload. Anything else is refused, and nothing is written.
 
+    Once M3's cut-over moved the deployment into default (the mark in
+    voc-workspaces and no freeze row; 7.585.00, the route split's slice C2, Q10),
+    a deployment upload (`projects/...`) is refused before anything else is read
+    or written: one line, counted, and the object is kept (this role deletes only
+    its own text). Only a presigned URL issued before the close can still put
+    one; see _deployment_moved, whose reads are stdlib copies of shared/'s, made
+    once per batch: one that fails raises, and Lambda retries the event.
+
     Text (.md/.txt): reading the bytes IS the extraction — they are copied through
     byte-for-byte.
     Images (png/jpeg/gif/webp): Bedrock describes the design in enough detail that
@@ -44,7 +52,9 @@ WHY NO aws_lambda_powertools, AND NO `lambda/shared/` IMPORTS
     logger that does not propagate, which is the shape powertools' own Logger
     takes), and the conditional-check-failure predicate (see
     _is_conditional_check_failure, which mirrors
-    `shared/aws.py::is_conditional_check_failure`). All four are pinned by tests.
+    `shared/aws.py::is_conditional_check_failure`). All four are pinned by tests,
+    as is a fifth, 7.585.00's: the freeze and mark reads (see _deployment_moved,
+    which mirrors `shared/migration_mark.py::deployment_branch_closed`).
 
     WHAT THE ISOLATION DOES NOT COST is structured logs. Emitting plain text
     because powertools is unavailable would be a non-sequitur: the JSON shape is
@@ -297,6 +307,19 @@ WORKSPACE_STATUS_ATTRIBUTES = ('pk', 'sk', 'status')
 #: What the extractor reads of a workspace's document record (its GetItem's projection, all its role may read there).
 DOC_READ_ATTRIBUTES = ('content_type', 'pk', 's3_raw_key', 'sk', 'status')
 WORKSPACE_ACTIVE = 'active'
+
+# -- The deployment's move (docs/multi-workspace.md "The cut-over mark"; 7.585.00, the route split's slice C2) --
+# Once M3's cut-over moved the deployment into default (the mark and no freeze row), a deployment upload is refused
+# and kept (_deployment_moved). The two rows' keys and the attributes read, spelled here because this bundle cannot
+# import shared/ (module docstring): LOCKSTEP with shared/migration_freeze.py FREEZE_KEY and FREEZE_READ_ATTRIBUTES
+# and shared/migration_mark.py MARK_KEY and MARK_READ_ATTRIBUTES (test/test_deployment_moved.py reads both).
+FREEZE_KEY = {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}
+FREEZE_READ_ATTRIBUTES = ('pk', 'sk')
+MARK_KEY = {'pk': 'MIGRATION#mark', 'sk': 'mark'}
+MARK_READ_ATTRIBUTES = ('pk', 'sk', 'migrated_to')
+#: The refusal's count: an embedded-metric line (no powertools here), in the namespace every function's metrics use.
+DEPLOYMENT_MOVED_METRIC = 'ProductDocDeploymentMoved'
+METRICS_NAMESPACE = 'VoC'
 #: The reason a workspace's image upload fails with, shown to the user (the model picks are the deployment's yet).
 WORKSPACE_IMAGE_MESSAGE = "Images can't be described in a workspace yet. Upload the design as a .md or .txt file."
 
@@ -992,6 +1015,36 @@ def _refuse(error_type: str) -> None:
     logger.warning('Refused a workspace upload; nothing was written', extra={'error_type': error_type})
 
 
+def _deployment_moved() -> bool:
+    """Whether the deployment moved into a workspace: shared/migration_mark.py `deployment_branch_closed` answering
+    'moved', in stdlib. M3's freeze row first (shared/migration_freeze.py `deployment_frozen`: while it stands
+    nothing changes, and the mark is not read), then the mark (shared/aws.py `consistent_item`'s projected read): any
+    mark row is a move, a malformed one too. Each one strongly consistent GetItem, never cached. A read that fails
+    raises, and so does a function without WORKSPACES_TABLE: never read as not moved."""
+    if not WORKSPACES_TABLE:
+        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze or the mark cannot be read")
+    table = _table(WORKSPACES_TABLE)
+    freeze = table.get_item(Key=dict(FREEZE_KEY), ConsistentRead=True,
+                            ProjectionExpression=', '.join(FREEZE_READ_ATTRIBUTES))
+    if freeze.get('Item'):
+        return False
+    names = {f'#a{index}': attribute for index, attribute in enumerate(MARK_READ_ATTRIBUTES)}
+    mark = table.get_item(Key=dict(MARK_KEY), ConsistentRead=True, ProjectionExpression=', '.join(names),
+                          ExpressionAttributeNames=names).get('Item')
+    return isinstance(mark, dict)
+
+
+def _refuse_moved() -> None:
+    """The one line a refused deployment upload logs, under the record's context (its key, so the operator finds
+    the object, which is kept), and its count: the line is an embedded-metric one, `DEPLOYMENT_MOVED_METRIC` = 1 by
+    `service`."""
+    metric = {'Namespace': METRICS_NAMESPACE, 'Dimensions': [['service']],
+              'Metrics': [{'Name': DEPLOYMENT_MOVED_METRIC, 'Unit': 'Count'}]}
+    logger.warning('Refused a deployment upload: the deployment moved into a workspace; nothing was written',
+                   extra={'error_type': 'deployment_moved', DEPLOYMENT_MOVED_METRIC: 1,
+                          '_aws': {'Timestamp': int(time.time() * 1000), 'CloudWatchMetrics': [metric]}})
+
+
 class _ExtractionError(Exception):
     """Carries a user-facing message straight to `error` on the record."""
 
@@ -1120,19 +1173,34 @@ def _extract_by_type(bucket: str, key: str, content_type: str, obj: dict) -> tup
     raise _ExtractionError('This file type cannot be processed.')
 
 
-def _process_record(record: dict) -> None:
+def _record_key(record: dict) -> str:
+    """A notification's object key, decoded: S3 event keys are URL-encoded, so a filename with a space arrives as `+`
+    or `%20`, and a raw key would then miss both the pattern and the object."""
+    return unquote_plus(((record.get('s3') or {}).get('object') or {}).get('key') or '')
+
+
+def _is_deployment_upload(record: dict) -> bool:
+    """Whether a record is a deployment upload (`projects/...`, RAW_KEY_PATTERN): the one kind the move refuses. A
+    malformed record is not one here (never raised before the loop): its own processing fails and is logged alone."""
+    try:
+        return RAW_KEY_PATTERN.fullmatch(_record_key(record)) is not None
+    except (AttributeError, TypeError):
+        return False
+
+
+def _process_record(record: dict, *, moved: bool = False) -> None:
     """Read one S3 notification, then extract that document under its log context.
 
     The identifiers are not available before the key pattern matches, so the
     context is set here and the work delegated — which is also why the clear can
     be a `finally` around a single call rather than around the whole body.
+    `moved`: the deployment moved (read once per batch by _process_records), so a
+    deployment upload is refused.
     """
     s3_event = record.get('s3') or {}
     bucket = (s3_event.get('bucket') or {}).get('name') or RAW_DATA_BUCKET
     obj = s3_event.get('object') or {}
-    # S3 event keys are URL-encoded: a filename with a space arrives as `+` or
-    # `%20`, and a raw key would then miss both the pattern and the object.
-    key = unquote_plus(obj.get('key') or '')
+    key = _record_key(record)
 
     if key.startswith(WORKSPACE_OBJECT_PREFIX):
         _process_workspace_upload(key, bucket, obj)
@@ -1151,7 +1219,11 @@ def _process_record(record: dict) -> None:
     # any of those call sites.
     _log_context.update({'project_id': project_id, 'doc_id': doc_id, 's3_key': key})
     try:
-        # The deployment's upload (`projects/…`): a workspace's went to _process_workspace_upload above.
+        # The deployment's upload (`projects/...`): a workspace's went to _process_workspace_upload above. Once the
+        # deployment moved it is refused before anything else is read or written (Q10).
+        if moved:
+            _refuse_moved()
+            return
         _extract_document(project_id, doc_id, bucket, key, obj, workspace=None)
     finally:
         # LOAD-BEARING, not tidiness. A batch loops records (see lambda_handler),
@@ -1310,7 +1382,8 @@ def lambda_handler(event, context=None):
     overwritten a truthful `failed` record with two more identical ones. The
     record IS the durable outcome, so the log plus that record is the whole
     story. Records are processed independently so one bad document cannot take
-    its batch-mates down with it.
+    its batch-mates down with it. The one raise is the move's read failing
+    (_process_records), before any record is touched: that retry is wanted.
 
     Every invocation also logs one `invocation_cost` line (see _log_invocation_cost).
     """
@@ -1322,10 +1395,17 @@ def lambda_handler(event, context=None):
 
 
 def _process_records(records: list) -> dict:
-    """Each record on its own: one bad record must not fail the batch (see lambda_handler)."""
+    """Each record on its own: one bad record must not fail the batch (see lambda_handler).
+
+    The one exception is the deployment's move (7.585.00): read once, before any record, and only when the batch
+    holds a deployment upload. A read that fails (or no WORKSPACES_TABLE) raises out of the handler with no record
+    read or written, so Lambda's asynchronous retry runs the whole event again; caught per record, it would leave
+    the upload `pending` with nothing to try it again."""
+    uploads = any(_is_deployment_upload(record) for record in records)
+    moved = uploads and _deployment_moved()
     for record in records:
         try:
-            _process_record(record)
+            _process_record(record, moved=moved)
         except Exception:
             logger.exception('Unhandled error processing S3 record')
     return {'processed': len(records)}

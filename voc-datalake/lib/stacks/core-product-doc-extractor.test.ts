@@ -15,7 +15,8 @@ import { z } from 'zod';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt } from '../test-support/guards';
 import {
-  IamPolicySchema, WORKSPACE_STATUS_READ_CONDITION, isAttachedToRole, isAuditRowGuardStatement, statementActions,
+  IamPolicySchema, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION,
+  isAttachedToRole, isAuditRowGuardStatement, statementActions,
 } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
@@ -124,9 +125,13 @@ describe('the product-doc extractor and a workspace\'s uploads', () => {
     ]);
   });
 
-  it('voc-workspaces: a workspace\'s `META` status only', () => {
+  it('voc-workspaces: a workspace\'s `META` status, the migration\'s freeze row and the cut-over\'s mark only', () => {
+    // 7.585.00 (the route split's slice C2): a deployment upload is refused once the deployment moved, read from the
+    // freeze row's keys and the mark's keys and migrated_to (handler.py `_deployment_moved`).
     expect(onTable('WorkspacesTable')).toStrictEqual([
-      { actions: ['dynamodb:GetItem'], index: false, condition: WORKSPACE_STATUS_READ_CONDITION }]);
+      WORKSPACE_STATUS_READ_CONDITION, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION,
+    ].map((condition) => ({ actions: ['dynamodb:GetItem'], index: false, condition }))
+      .sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b))));
   });
 
   it('voc-aggregates: GetItem of the two model rows only (the picks, the deployment\'s default)', () => {

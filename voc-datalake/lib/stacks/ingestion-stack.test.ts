@@ -352,18 +352,6 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
     }
   });
 
-  it('lets each scheduled role, and no other, GetItem the migration\'s freeze row, its keys only', () => {
-    // plugins/_shared/base_ingestor.py `_deployment_frozen` (3h-M3s-1): the tick skips its deployment-wide run while
-    // M3's freeze is set. One statement per scheduled role, on its own role.
-    const freezeReads = workspaceGetItems().filter(isFreezeRead);
-    expect(freezeReads.map((grant) => grant.roles.join(' and ')).sort(byCodeUnit))
-      .toStrictEqual(scheduledIngestors().map((s) => s.roleId).sort(byCodeUnit));
-    // ... and the cut-over's mark beside it, its keys and migrated_to (7.581.00: the tick skips it once moved).
-    const markReads = workspaceGetItems().filter(isMarkRead);
-    expect(markReads.map((grant) => grant.roles.join(' and ')).sort(byCodeUnit))
-      .toStrictEqual(scheduledIngestors().map((s) => s.roleId).sort(byCodeUnit));
-  });
-
   it('names each plugin\'s schedule rule as the migration\'s dry run counts its deployment skip', () => {
     // scripts/workspaces/migration_quiet.py ingest_schedule_name (LOCKSTEP): the logical id without
     // CloudFormation's eight-character suffix is `Schedule` and the plugin's capitalized id.
@@ -424,6 +412,33 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
       })));
     const [roleId] = s3ImportIngestor().Role['Fn::GetAtt'];
     expect(grants.filter((grant) => grant.roles.includes(roleId))).toStrictEqual([]);
+  });
+});
+
+// Every deployment-wide run reads the migration's freeze row and the cut-over's mark (plugins/_shared/base_ingestor.py
+// `_deployment_frozen`): the tick skips its own while frozen (3h-M3s-1) and once moved (7.581.00); any other, an upload
+// outside `ws/` included, is refused once moved (7.585.00). So every ingestor role holds both reads, the unscheduled
+// ones too (lib/stacks/ingestion-roles.ts `newRole`).
+describe('VocIngestionStack ingestor roles: the migration\'s rows', () => {
+  let template: Template;
+  beforeAll(() => {
+    template = synthIngestionTemplate(['webscraper', 'app_reviews_ios', 's3_import']);
+  });
+
+  it('lets every ingestor role GetItem the migration\'s freeze row and the cut-over\'s mark, their keys only', () => {
+    // The synth's three ingestors each have a role of their own: webscraper's and app_reviews_ios' (scheduled) and
+    // s3_import's (unscheduled, its own for its job notices); no plugin here uses the shared IngestionLambdaRole, and
+    // synthetic_reviews (unscheduled, its own role for Bedrock) is not in this synth: newRole gives its role the same.
+    const roleOf = (resource: unknown) => IngestorFunctionSchema.parse(resource).Properties.Role['Fn::GetAtt'][0];
+    const roles = [...new Set(Object.entries(template.findResources('AWS::Lambda::Function'))
+      .filter(([id]) => id.startsWith('Ingestor')).map(([, resource]) => roleOf(resource)))].sort(byCodeUnit);
+    expect(roles).toHaveLength(3);
+    const reads = grantsOf(template, 'dynamodb:GetItem')
+      .filter((grant) => JSON.stringify(grant.resource).includes('Workspaces'));
+    for (const condition of [MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION]) {
+      expect(reads.filter((grant) => JSON.stringify(grant.condition) === JSON.stringify(condition))
+        .map((grant) => grant.roles.join(' and ')).sort(byCodeUnit)).toStrictEqual(roles);
+    }
   });
 });
 

@@ -92,7 +92,7 @@ def test_a_mark_that_cannot_be_read_fails_the_tick_and_queues_nobody(deployment)
 def test_a_tick_without_the_workspaces_table_cannot_tell_and_fails(deployment, monkeypatch):
     _, dispatched = deployment
     monkeypatch.delenv('WORKSPACES_TABLE')
-    with pytest.raises(RuntimeError, match="migration's freeze cannot be read"):
+    with pytest.raises(RuntimeError, match="migration's freeze or the mark cannot be read"):
         handler.run_dispatch(NOW)
     dispatched.assert_not_called()
 

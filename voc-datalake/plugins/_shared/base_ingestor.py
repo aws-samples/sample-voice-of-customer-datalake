@@ -17,7 +17,8 @@ Two paths (docs/multi-workspace.md, phase 2 "ingestion"; ``run_in_workspace``):
   ``ws/{ws}/`` folder, the scheduled tick's own run). It does exactly what it did before workspaces
   (``{plugin}#{key}`` watermarks, ``SOURCE_RUN#`` rows, the shared secret, ``raw/``), except that the scheduled
   tick's run is skipped while the migration's freeze is set, and fails when the freeze cannot be read
-  (``run_in_workspace``, 7.373.00). This path stays; its removal is a later owner decision.
+  (``run_in_workspace``, 7.373.00), and that once the deployment moved into default every such run is skipped (the
+  tick's) or refused (any other, 7.585.00). This path stays; its removal is a later owner decision.
 """
 
 import os
@@ -27,6 +28,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Generator, Mapping
 from datetime import UTC, datetime
 from typing import TypeGuard
+from urllib.parse import unquote_plus
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -88,9 +90,10 @@ RAW_DATA_BUCKET = os.environ.get("RAW_DATA_BUCKET", "")
 SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
 # The workspaces' credentials parameters, `{prefix}/{ws}/credentials/{plugin}` (decision 19; lib/stacks/ingestion-stack.ts).
 WORKSPACE_PARAMETER_PREFIX = os.environ.get("WORKSPACE_PARAMETER_PREFIX", "")
-# voc-workspaces: the scheduled tick reads the workspaces that enabled this plugin (shared/workspace_plugins.py) and
-# the migration's freeze row and the cut-over's mark (``_deployment_frozen``), and every run in a workspace (and the
-# tick, for each workspace) reads its status first (``workspace_active``).
+# voc-workspaces: the scheduled tick reads the workspaces that enabled this plugin (shared/workspace_plugins.py), every
+# deployment-wide run (the tick's too) the migration's freeze row and the cut-over's mark (``_deployment_frozen``,
+# 7.585.00), and every run in a workspace (and the tick, for each workspace) reads its status first
+# (``workspace_active``).
 WORKSPACES_TABLE = os.environ.get("WORKSPACES_TABLE", "")
 # The status check of this container (shared/ws_repo.py ``WorkspaceStatusCheck``: 300 s active, 30 s not), bound to
 # voc-workspaces on its first use (``workspace_active``).
@@ -175,10 +178,11 @@ def _deployment_frozen() -> BranchClosed | None:
     """Why the tick's deployment-wide run is skipped, else None: ``'frozen'`` while the migration's freeze is set,
     ``'moved'`` once the cut-over's mark stands with no freeze (shared/migration_mark.py ``deployment_branch_closed``:
     the freeze row, then the mark, each one strongly consistent GetItem; the name kept from before the mark,
-    7.581.00). A tick without ``WORKSPACES_TABLE`` cannot tell, so it raises, as a failed read does: never read as
-    open."""
+    7.581.00); ``'moved'`` also refuses any other deployment-wide run (7.585.00). A run without ``WORKSPACES_TABLE``
+    cannot tell, so it raises, as a failed read does: never read as open."""
     if not WORKSPACES_TABLE:
-        raise ConfigurationError("The scheduled tick needs WORKSPACES_TABLE to read the migration's freeze")
+        raise ConfigurationError(
+            "A deployment-wide run needs WORKSPACES_TABLE to read the migration's freeze or the mark")
     return deployment_branch_closed(_workspaces_table(), read_freeze=deployment_frozen)
 
 
@@ -186,8 +190,7 @@ def workspace_active(scope: WorkspaceScope) -> bool:
     """Whether the run's workspace is active (shared/ws_repo.py ``workspace_is_active``: its ``META``'s status, one
     GetItem per workspace per 300 s in this container, 30 s when not active). A failed read raises; so does a run
     without ``WORKSPACES_TABLE``, which cannot tell a deleted workspace from a live one."""
-    # Built on first use: a deployment-wide run that is not the tick needs no WORKSPACES_TABLE (the tick does: its
-    # fan-out and its freeze read), so not at import.
+    # Built on first use, not at import: a deployment-wide run reads no workspace's status (the tick's fan-out does).
     global _status_check
     if not WORKSPACES_TABLE:
         raise ConfigurationError("A run in a workspace needs WORKSPACES_TABLE to read the workspace's status")
@@ -249,22 +252,27 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
       alone (Lambda's asynchronous retries, or the next tick, try again).
     * An event that names none (the API's Run now and scraper run without ``X-Workspace-Id``, the S3 import API's
       reprocess, an S3 upload outside any ``ws/{ws}/`` folder) runs ``run(None)``: the deployment-wide path, exactly
-      as before workspaces. An upload under ``ws/{ws}/`` names its workspace through its key: s3_import's
-      ``lambda_handler`` calls this with its records plus ``workspace_id``. The deployment-wide path stays; its
-      removal is a later owner decision.
+      as before workspaces, until the deployment moved (below). An upload under ``ws/{ws}/`` names its workspace
+      through its key: s3_import's ``lambda_handler`` calls this with its records plus ``workspace_id``. The
+      deployment-wide path stays; its removal is a later owner decision.
     * The scheduled tick first fans out to the workspaces that enabled the plugin (``fan_out_tick``, each its own
       invoke), at most once per tick (``fan_out_once``), then runs the deployment-wide run as before, unless the
       migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, M3's cut-over): then that run is
       skipped (``IngestorDeploymentFrozen``, ``{"status": "skipped", "reason": "deployment_frozen"}``) and only the
       workspaces run; so it is once the deployment moved (a mark and no freeze, shared/migration_mark.py
       ``deployment_branch_closed``, 7.581.00: counted the same, ``"reason": "deployment_moved"``), default being one
-      of the fan-out's workspaces. A freeze or a mark that cannot be read raises. Only the tick reads them: a Run
-      now, a reprocess or an upload that names no workspace is not a schedule: the API that starts it refuses it in
-      the deployment's scope while frozen (shared/deployment_freeze.py, M3-2), and one already queued is drained by
-      M3's wait. An upload URL
-      issued before the freeze can still be used during it, since S3 does not ask the API: the object lands and its
-      processing writes as queued work does, so one that lands after M3's wait and drain is a late write, the kind
-      step 7's last check is there to find (docs/multi-workspace.md, "The cut-over mark").
+      of the fan-out's workspaces. A freeze or a mark that cannot be read raises.
+    * Any other event that names no workspace (a Run now, a reprocess, an upload outside any ``ws/{ws}/`` folder) is
+      not a schedule. It reads the same freeze and mark (7.585.00, the route split's slice C2, Q10): once moved it is
+      refused (``IngestorDeploymentMoved``, ``{"status": "refused", "reason": "deployment_moved"}``) before anything
+      else is built, read or written (no history row, raw copy or message; an uploaded object stays where it is, as
+      this role cannot delete in the import bucket; the log line names it, ``_refused_run_names``), and a read that
+      fails raises. While frozen it runs as before (the
+      mark is not read then): the API that starts one refuses it in the deployment's scope (shared/
+      deployment_freeze.py, M3-2), one already queued is drained by M3's wait, and an upload URL issued before the
+      freeze can still be used during it, since S3 does not ask the API: its object lands and its processing writes
+      as queued work does, so one that lands after M3's wait and drain is a late write, the kind step 7's last check
+      is there to find (docs/multi-workspace.md, "The cut-over mark").
     """
     # The scope the event names (shared/ws_repo.py message_scope, as the feedback processor reads its messages):
     # None when it names none, refused when its workspace_id is not a workspace id (never run deployment-wide).
@@ -289,6 +297,13 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
                         extra={"plugin_id": SOURCE_PLATFORM})
             metrics.add_metric(name="IngestorDeploymentFrozen", unit="Count", value=1)
             return {"status": "skipped", "reason": branch_skip(closed)}
+    elif scope is None and _deployment_frozen() == "moved":
+        # 7.585.00 (Q10): nothing else is built, read or written; a read that fails raises (Lambda's retry reads again).
+        logger.warning(
+            "Deployment-wide run refused: the deployment moved into default; nothing else was read or written",
+            extra={"plugin_id": SOURCE_PLATFORM, **_refused_run_names(event)})
+        metrics.add_metric(name="IngestorDeploymentMoved", unit="Count", value=1)
+        return {"status": "refused", "reason": "deployment_moved"}
     try:
         return run(scope)
     except WorkspaceCredentialsNotSet:
@@ -300,6 +315,32 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
                     extra={"plugin_id": SOURCE_PLATFORM, "workspace_id": scope.ws})
         metrics.add_metric(name="IngestorNotConfigured", unit="Count", value=1)
         return {"status": "skipped", "reason": "not_configured"}
+
+
+#: At most this many object keys on a refusal's log line (an S3 notification holds one record in practice).
+_REFUSED_OBJECTS_CAP = 50
+
+
+def _refused_run_names(event: object) -> dict:
+    """What names a refused deployment-wide run on its log line (metadata, never content): a Run now's
+    ``execution_id``, and an upload's object keys, decoded as S3 names them (``+`` for a space), so the operator
+    finds each kept object (docs/multi-workspace.md, C2)."""
+    if not isinstance(event, Mapping):
+        return {}
+    names: dict = {}
+    if isinstance(event.get("execution_id"), str):
+        names["execution_id"] = event["execution_id"]
+    records = event.get("Records")
+    keys: list[str] = []
+    for record in records if isinstance(records, list) else []:
+        s3 = record.get("s3") if isinstance(record, Mapping) else None
+        found = s3.get("object") if isinstance(s3, Mapping) else None
+        key = found.get("key") if isinstance(found, Mapping) else None
+        if isinstance(key, str):
+            keys.append(unquote_plus(key))
+    if keys:
+        names["objects"] = keys[:_REFUSED_OBJECTS_CAP]
+    return names
 
 
 def is_scheduled_workspace_run(event: object) -> bool:

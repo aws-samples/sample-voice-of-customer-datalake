@@ -31,7 +31,7 @@ def the_deployment_is_not_frozen(monkeypatch):
     reads voc-workspaces: none here), unless a test restores the real read (test_dispatch_freeze.py)."""
     from briefing import handler
 
-    monkeypatch.setattr(handler, '_deployment_frozen', lambda: False)
+    monkeypatch.setattr(handler, '_deployment_frozen', lambda: None)
 
 
 def _create(resource: Any, name: str, indexes: dict[str, str]) -> Any:

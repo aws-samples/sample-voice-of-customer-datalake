@@ -13,8 +13,8 @@ from shared.test.memory_fixtures import RAW_BUCKET, memory_world
 def the_deployment_is_not_frozen(monkeypatch):
     """The migration's freeze is not set and the deployment has not moved (the scanner's and the retention sweep's
     ``_deployment_frozen``, which read voc-workspaces), unless a test restores the real ones (test_freeze_skips.py)."""
-    monkeypatch.setattr(scanner, '_deployment_frozen', lambda: False)
-    monkeypatch.setattr(retention, '_deployment_frozen', lambda _name: False)
+    monkeypatch.setattr(scanner, '_deployment_frozen', lambda: None)
+    monkeypatch.setattr(retention, '_deployment_frozen', lambda _name: None)
 
 
 @pytest.fixture

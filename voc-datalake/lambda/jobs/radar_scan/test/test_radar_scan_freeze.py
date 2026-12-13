@@ -149,7 +149,7 @@ def test_a_freeze_that_cannot_be_read_fails_the_run_after_the_fan_out(world):
 def test_a_tick_without_the_workspaces_table_cannot_tell_and_fails(world, monkeypatch):
     _, _, search, started = world
     monkeypatch.setattr(handler, 'WORKSPACES_TABLE', '')
-    with pytest.raises(ConfigurationError, match="migration's freeze"):
+    with pytest.raises(ConfigurationError, match="migration's freeze or the mark"):
         handler.handle_event(dict(TICK), _context())
     assert started == []  # the fan-out could not list either (logged and counted)
     search.assert_not_called()

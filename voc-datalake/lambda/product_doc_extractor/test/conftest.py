@@ -332,13 +332,18 @@ def wire(extractor):
         bedrock.converse.return_value = {
             'output': {'message': {'content': [{'text': model_text}]}}
         }
+        # voc-workspaces with no freeze row and no mark: the deployment has not moved (7.585.00), so its uploads are
+        # extracted as before.
+        workspaces = FakeTable()
         extractor._clients.update({
             's3': s3,
             'bedrock': bedrock,
             f'table:{TEST_PROJECTS_TABLE}': projects,
             f'table:{TEST_AGGREGATES_TABLE}': aggregates,
+            f'table:{TEST_WORKSPACES_TABLE}': workspaces,
         })
-        return {'s3': s3, 'projects': projects, 'aggregates': aggregates, 'bedrock': bedrock}
+        return {'s3': s3, 'projects': projects, 'aggregates': aggregates, 'bedrock': bedrock,
+                'workspaces': workspaces}
 
     return _wire
 

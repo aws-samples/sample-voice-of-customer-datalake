@@ -185,12 +185,13 @@ def every_workspace_is_active(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def the_deployment_is_not_frozen(monkeypatch):
-    """The migration's freeze is not set, so a tick runs its deployment-wide run as before (`_shared/base_ingestor.py`
-    `_deployment_frozen`, which reads voc-workspaces: none here), unless a test restores the real one
+    """The migration's freeze is not set and the deployment has not moved, so a tick runs its deployment-wide run as
+    before and no other deployment-wide run is refused (`_shared/base_ingestor.py` `_deployment_frozen`, which reads
+    voc-workspaces: none here), unless a test restores the real one
     (`_shared/test/test_base_ingestor_freeze.py`)."""
     from _shared import base_ingestor
 
-    monkeypatch.setattr(base_ingestor, '_deployment_frozen', lambda: False)
+    monkeypatch.setattr(base_ingestor, '_deployment_frozen', lambda: None)
     # The webhooks' and the API's write refusals (shared/deployment_freeze.py) read "not frozen" too, without a
     # voc-workspaces read, unless a test puts its own FreezeCache there (_shared/test/test_base_webhook_freeze.py).
     from shared import deployment_freeze

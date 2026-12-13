@@ -93,7 +93,7 @@ class TestHandler:
         radar, _, search, _ = world
         radar.put_item(Item={**scan_key('LAST', workspace=None), 'finished_at': datetime.now(UTC).isoformat()})
         # Not frozen (the freeze read and its fan-out: test_radar_scan_freeze.py).
-        with patch.object(handler, '_deployment_frozen', return_value=False):
+        with patch.object(handler, '_deployment_frozen', return_value=None):
             assert handler.handle_event({'mode': 'scheduled'}, _context())['reason'] == 'not_due'
         search.assert_not_called()
 

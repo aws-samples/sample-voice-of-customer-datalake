@@ -18,6 +18,111 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.585.00] - 2026-12-13
+
+The route split's slice C2 (docs/multi-workspace.md, the cut-over's precondition (e4), question 10): after the close,
+an S3 object outside `ws/` is refused and kept. Only two triggers no request reaches write the deployment's keys from
+S3, the S3 import's upload and the product-doc extractor's `projects/` rule, and both now read the move as C1's jobs
+do. Nothing changes before a mark exists, and only M3's script, whose command line still refuses `run --apply`,
+writes one. With C1's review nits.
+
+### Changed
+
+- **The ingestors refuse a deployment-wide run once moved** (`plugins/_shared/base_ingestor.py` `run_in_workspace`):
+  an event naming no workspace that is not the scheduled tick (an S3 import upload outside any `ws/{ws}/` folder, its
+  reprocess, a Run now naming no workspace, in every plugin) reads the freeze row, then the mark (`_deployment_frozen`,
+  `shared/migration_mark.py` `deployment_branch_closed`). Once moved it answers `{"status": "refused", "reason":
+  "deployment_moved"}` before anything else is built, read or written (no history row, raw copy or queue message),
+  logs it, naming the run (a Run now's `execution_id`, an upload's decoded object keys, `objects`), and counts
+  `IngestorDeploymentMoved`; the object stays where it is (the role cannot delete or copy in the import bucket). A
+  read that fails raises (Lambda retries the event), and so does a run without `WORKSPACES_TABLE`. While frozen it
+  runs as before, the mark not read (default 4: a late object is step 7's to find). A workspace's run reads neither;
+  in an upload of several places only the deployment's records are refused (`partial`). **What the uploader sees:**
+  someone holding an import URL from before the close sees the file never appear (no history row, no message). **The
+  operator's step (within the import bucket's 90 days):** find the kept object by the refusal's `objects` in the
+  s3_import ingestor's logs, and upload it again into default's own folder (`ws/{default's id}/<source>/<file>`) or
+  import it from inside default.
+- **The product-doc extractor refuses a deployment upload once moved** (`lambda/product_doc_extractor/handler.py`
+  `_deployment_moved`, read in `_process_records`): a `projects/.../product_docs/raw/...` object is not extracted (no
+  text is put), one warning is logged under the record's context (its key) and counted (an embedded-metric line,
+  `ProductDocDeploymentMoved`, namespace `VoC`), and the object is kept. Its record stays `pending` in the deployment's
+  old keys (`PROJECT#{id}`), which no reader in default looks at, so nobody sees it stall; uploading the document again
+  inside default works. The move is read once per invocation, before any record, and only when the batch holds a
+  deployment upload: a read that fails, or no `WORKSPACES_TABLE`, raises out of the handler with no record read or
+  written, so Lambda's asynchronous retry runs the event again (caught per record, it would have left the upload
+  `pending` with no retry). The reads are a stdlib copy (the bundle cannot import `shared/`), LOCKSTEP with
+  `shared/migration_freeze.py` (`FREEZE_KEY`, `FREEZE_READ_ATTRIBUTES`) and `shared/migration_mark.py` (`MARK_KEY`,
+  `MARK_READ_ATTRIBUTES`); any mark row is a move. Its exposure: only an upload URL presigned up to 600 s before the
+  close.
+- **A refused deployment-wide Run now leaves its run row `running`**, for every plugin: ending the `SOURCE_RUN#` row
+  the API wrote would be a write in the old keys (after the move the API's own 409 answers such a Run now first, slice
+  A, so only one started just before the close has a row). Nothing clears it but the operator, by hand. Its one effect:
+  M3's quiescence count (`scripts/workspaces/migration_quiet.py` `runs_running`) has no age limit, so after a rollback
+  such a row blocks a second hold until it is set to `error`: the rollback's new runbook line.
+- **The grants**: every ingestor role, the unscheduled ones too (`IngestorRoles.newRole`, moved from the scheduled
+  roles' fan-out grants), and the extractor's role read the freeze row (`grantMigrationFreezeRead`) and the mark
+  (`grantMigrationMarkRead`), GetItem of one key each, its attributes only.
+- **C1's review nits**: the not-configured errors of the heartbeat, the brief dispatch, memory retention, the memory
+  scanner, the Radar scan, the base ingestor and `shared/deployment_freeze.py` (whose table serves both reads) name "the
+  migration's freeze or the mark"; the test stand-ins for `_deployment_frozen` answer None, `'frozen'` or `'moved'`
+  (its `BranchClosed | None`): the conftests', the plugins' too, and two in single tests; 7.581.00's Tenet 7 line
+  reads "two more".
+
+### Docs
+
+- docs/multi-workspace.md (e4): C1 and C2 built, C3 owed; C2's bullet (question 10's answer as built, the two
+  triggers, the grants, the exposure, what the uploader sees and the operator's step, the extractor's refused record,
+  the retry); the rollback's runbook line for a run row left `running`; the 7.585.00 row. Named, not built: an alarm
+  on the two new metrics.
+
+### Load
+
+One or two more strongly consistent GetItems (`MIGRATION#freeze`, then `MIGRATION#mark` when no freeze) per
+deployment-wide ingestor run that is not the tick and per deployment product-doc upload, both rare and API- or
+upload-driven, on two keys of voc-workspaces already read by every scheduled job. No new table, index, route or
+write; two new metric names.
+
+### Tests
+
+`plugins/_shared/test/test_base_ingestor_freeze.py`: once moved a deployment-wide run (an upload or empty event, a Run
+now, a non-mapping event) is refused after the freeze and mark reads and `run` never runs; while frozen it runs, the
+mark unread; with neither it runs after both reads; a failed freeze or mark read raises; no `WORKSPACES_TABLE` raises;
+the refusal's line names the Run now's execution id and each upload object by its decoded key; a workspace's run reads
+neither (renamed from `test_only_the_tick_reads_the_freeze_every_other_event_runs_as_before`, whose deployment-wide
+cases now read the freeze). `plugins/s3_import/ingestor/test_s3_import_upload_routing.py`: an upload, a reprocess and a
+Run now outside `ws/` are refused with no ingestor built and no S3 call, the line naming the object; a workspace's
+upload goes; a mixed upload is `partial`; while frozen as before; a failed read raises.
+`lambda/product_doc_extractor/test/test_deployment_moved.py` (new): refused and kept, a malformed mark, a workspace's
+upload, frozen (with and without a mark), neither, a failing freeze or mark read raises out of the handler with no
+record touched (a workspace upload in the same batch included), the retry then extracts, no table raises, a batch of
+workspace uploads reads neither, a non-upload key reads neither, the reads held to `shared/`'s (a malformed mark, a
+mark naming nothing and a failing read included), the line names no content. Changed: the deployment upload's whole
+request pin holds the two reads first; the `wire` fixture answers no freeze and no mark; the six not-configured tests
+match the new words. CDK: every ingestor role reads both rows (`ingestion-stack`, its own describe), the extractor's
+voc-workspaces reads (`core-product-doc-extractor`), its statement count 14 (`core-stack`). Each behaviour test red on
+7.581.00's code (the refusals, the failed reads, the named objects), each CDK pin red on its stacks; the guard tests (a
+workspace's upload still goes, the as-before cases while frozen or with neither row, a key that is not an upload)
+pass on that code by design.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.585.00 seeded with its new and changed tests by the gate's register (run
+  in the checks), and an e2e `live-only` exemption proposed: nothing a browser reaches changes before a real cut-over
+  writes the mark. The renamed or retitled tests that earlier items hold: a retire proposed for each accepted one
+  (`docs/test-verdicts/<item>/`), naming the tests that cover it, C1's own ingestion pin in 7.581.00 included.
+
+### Tenet check
+
+- **Tenet 6 (fail-closed):** a freeze or mark that cannot be read never lets a deployment object through; a malformed
+  mark is a move.
+- **Tenet 7 and Scale:** one or two GetItems per deployment-wide run or upload on two keys; the grants are one key's
+  GetItem each, its attributes only; no new key family, table or route.
+- **D5:** no object outside `ws/` writes the deployment's old keys after the move, and the refusal deletes none: each
+  is kept for the operator, a refused import upload for as long as the import bucket keeps a staged file (90 days,
+  `IMPORT_STAGED_EXPIRATION_DAYS`), after which its lifecycle rule deletes it as it does any staged file.
+- **Tenets 1 to 5, D1 to D4, D6 to D8:** untouched.
+- **What it is not:** not C3 (email), not the queue consumers, not D, and no change to `migrate_cutover.py`.
+
 ## [7.584.00] - 2026-12-13
 
 The owner's workspace-bounds proof, its step 2: **the every-tab walk**. It lands in one train with step 1, the API's

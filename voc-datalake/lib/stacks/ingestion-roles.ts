@@ -35,9 +35,8 @@
  *   the plugin's own `PLUGIN#<id>` partition only (`dynamodb:LeadingKeys`), PutItem
  *   on voc-idempotency for its own `ingestor#fanout#<id>#*` tick claims only, and
  *   lambda:InvokeFunction on the plugin's OWN function (one async invoke per
- *   workspace; the app-review continuation parts use it too). And GetItem on the
- *   migration's freeze row only (`MIGRATION#freeze`, its keys), so the tick skips
- *   its deployment-wide run while M3's freeze is set (7.373.00).
+ *   workspace; the app-review continuation parts use it too). (The freeze row and
+ *   the mark it reads before its deployment-wide run are every role's, below.)
  * - a GitHub App sign-in (7.45.00, the github_issues plugin alone, only with the
  *   engineering agents on): lambda:InvokeFunction on the GitHub Apps' token function by
  *   name (voc-engineering-app-tokens, VocProcessingStack, which deploys later), for a
@@ -55,7 +54,11 @@
  * built from the event's verified workspace; its config list is a `WS#{ws}#PLUGIN_CONFIG`
  * row of voc-aggregates, which every role already reads; and writes under
  * `ws/{one workspace id}/raw/*`. The deployment-wide grants go when
- * phase 2's last slice removes that path.
+ * phase 2's last slice removes that path. Every deployment-wide run first reads the
+ * migration's freeze row (`MIGRATION#freeze`, its keys) and the cut-over's mark
+ * (`MIGRATION#mark`, its keys and `migrated_to`), GetItem only: the tick skips its run
+ * while frozen (7.373.00) and once moved (7.581.00); any other is refused once moved
+ * (7.585.00).
  *
  * Resources are created on the stack itself (logical ids `IngestionLambdaRole`
  * and `IngestorRole<Plugin>`).
@@ -322,12 +325,7 @@ export class IngestorRoles {
       // plugin id is `[a-z0-9_]`, so the pattern matches that one key alone).
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`PLUGIN#${pluginId}`] } },
     }));
-    // The migration's freeze row (base_ingestor.py `run_in_workspace`): the tick skips its deployment-wide run while
-    // M3's freeze is set, so it reads that one key, its keys only (lambda/shared/migration_freeze.py), and once the
-    // deployment moved, so it reads the cut-over's mark, its keys and `migrated_to` (lambda/shared/migration_mark.py
-    // `deployment_branch_closed`, 7.581.00).
-    grantMigrationFreezeRead(role, workspacesTable);
-    grantMigrationMarkRead(role, workspacesTable);
+    // (The migration's freeze row and the cut-over's mark, which the tick reads too: every role's, newRole.)
     workspacesTable.encryptionKey?.grant(role, 'kms:Decrypt');
     // Built from the NAME: the function depends on this role's policy, so its ARN attribute here would be a cycle.
     grantInvokeByName(this.stack, role, [functionName]);
@@ -350,6 +348,13 @@ export class IngestorRoles {
     // A run in a workspace (and the tick, per workspace) reads its META status first: GetItem of `WS#*` held to pk, sk
     // and status (base_ingestor.py `workspace_active`), so a workspace being deleted gets no new data.
     grantWorkspaceStatusRead(role, workspacesTable);
+    // The migration's freeze row, its keys only (lambda/shared/migration_freeze.py), and the cut-over's mark, its keys
+    // and `migrated_to` (lambda/shared/migration_mark.py `deployment_branch_closed`), read by every deployment-wide
+    // run (base_ingestor.py `run_in_workspace`): the tick skips its own while frozen (7.373.00) and once moved
+    // (7.581.00), and any other (an upload outside `ws/`, a reprocess, a Run now naming no workspace) is refused
+    // once moved (7.585.00). On every role, the unscheduled ones too, so none reads AccessDenied as a failed run.
+    grantMigrationFreezeRead(role, workspacesTable);
+    grantMigrationMarkRead(role, workspacesTable);
     grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], CIRCUIT_ROW_PARTITIONS);
     processingQueue.grantSendMessages(role);
     // Write-only (IAM-1): ingestors only `put_object` raw/<source>/... (a deployment-wide run) and ws/{ws}/raw/<source>/...

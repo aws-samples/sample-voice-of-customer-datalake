@@ -346,7 +346,8 @@ def _workspaces_table() -> Any:
 
     table = get_workspaces_table()
     if table is None:
-        raise ConfigurationError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
+        raise ConfigurationError(
+            "WORKSPACES_TABLE is not configured: the migration's freeze or the mark cannot be read")
     return table
 
 
