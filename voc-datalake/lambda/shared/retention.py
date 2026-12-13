@@ -254,6 +254,10 @@ ENGINEERING_OBJECTS_COUNTER: Final = 'engineering_objects_erased'
 # (the owner's "Fix it first", 12-13, TENETS.md D5) The voice sessions whose scratch (their evidence and transcript
 # parts, every version) an erasure deleted because their evidence cited what it erased (jobs/retention/voice_scratch.py).
 VOICE_SCRATCH_COUNTER: Final = 'voice_sessions_erased'
+# (7.582.00's landing review) The ended engineering runs an erasure by email reached but left naming the person because
+# a child run they restarted is still under way and reads their seeds: counted apart from the runs under way, the
+# holding children named on the job's row (jobs/retention/runs.py ``HOLDING_RUNS``), so an admin knows which to wait for.
+ENGINEERING_RUNS_HELD_COUNTER: Final = 'engineering_runs_held_by_child'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -265,7 +269,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     RADAR_PEOPLE_FIELDS_COUNTER, AGENT_PEOPLE_FIELDS_COUNTER,
                                     AGENTS_TURNED_OFF_COUNTER, EMAIL_SENDER_ROW_COUNTER, PERSONA_COPIERS_COUNTER,
                                     ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER,
-                                    ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER)
+                                    ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
+                                    ENGINEERING_RUNS_HELD_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

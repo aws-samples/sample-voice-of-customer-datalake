@@ -7,7 +7,7 @@ marks are every run's last phase, so a job failing closed there has made the wor
 setting is read as none, never failing the import."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, Final
@@ -135,6 +135,12 @@ def _migrating_default(aws) -> str:
     return create_default(aws['workspaces'], '2025-03-01T10:00:00+00:00')
 
 
+def _failed_before_deleting_anything(aws: Any, result: Mapping[str, Any]) -> None:
+    """The job failed, named (its audit row's error the unreached copies'), and both reviews are still there."""
+    assert (result['status'], result['deleted_items'], aws['feedback'].scan()['Count']) == ('failed', 0, 2)
+    assert _audit_errors(aws) == {UNREACHED}
+
+
 def _audit_errors(aws) -> set[str]:
     return {row['error'] for row in aws['aggregates'].scan()['Items'] if row.get('error')}
 
@@ -142,12 +148,6 @@ def _audit_errors(aws) -> set[str]:
 #: The failed job's error, as the handler writes it (the class's fixed next step, never the message).
 UNREACHED: Final = ('Run failed (EngineeringCopiesUnreached): '
                     + engineering_lineage.EngineeringCopiesUnreached.what_to_do)
-
-
-def _failed_before_deleting(aws, result) -> None:
-    """The job failed, named (its audit row's error the missing reach), before it deleted anything."""
-    assert (result['status'], result['deleted_items'], aws['feedback'].scan()['Count']) == ('failed', 0, 2)
-    assert _audit_errors(aws) == {UNREACHED}
 
 
 @pytest.mark.usefixtures('engineering')
@@ -162,7 +162,7 @@ class TestWhileADefaultMigratesWithoutTheFlag:
 
         result = _erase(aws, worker_context)
 
-        _failed_before_deleting(aws, result)
+        _failed_before_deleting_anything(aws, result)
 
     @pytest.mark.parametrize('named', ['default', 'another'])
     def test_with_the_flag_naming_default_it_completes_and_another_id_fails(self, aws, worker_context, named):
@@ -223,7 +223,7 @@ class TestWhileADefaultMigratesWithoutTheFlag:
         with patch.object(engineering_lineage, 'MIGRATION_DEFAULT', engineering_lineage.migration_default()):
             result = _erase(aws, worker_context)
 
-        _failed_before_deleting(aws, result)
+        _failed_before_deleting_anything(aws, result)
 
     def test_a_window_that_deletes_nothing_never_reaches_them_and_completes(self, aws, worker_context):
         _profiles(aws, {'id': 'web', 'retention_days': 30})

@@ -1,6 +1,11 @@
 {
   "entries": [
     {
+      "key": "VocProcessingStack/RetentionWorkerRetention*::MIGRATION_DEFAULT_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "Set only with -c migrationDefault=<the migration's default's id> (lib/utils/migration-default.ts migrationDefaultEnvironment), between M2's engineering copy and M3's step 7 (3g3-c slice 2b): no audited synth names an id (the all-features shape turns flags on, it names no workspace). Unset, engineering_lineage.walked_scopes walks the engineering scope alone, as outside the migration; test_engineering_erasure_migration_default.py proves both."
+    },
+    {
       "key": "VocProcessingStack/CostRollupWorkerCostRollup*::SYSTEM_*",
       "kind": "read-never-set",
       "reason": "The cost rollup imports shared/system_logs.py and system_log_sources.py for their query, poll and group listing, but builds its LogSources from SYSTEM_LOG_GROUP_PATTERN alone (lambda/jobs/cost_rollup/handler.py lambda_log_groups); LogSources.from_env, which reads the extra, workflow and API groups, is the logs API's and never runs there."
@@ -290,11 +295,6 @@
       "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_TOKEN_PARAMETER_PREFIX",
       "kind": "read-never-set",
       "reason": "ENGINEERING_TOKEN_PARAMETER_PREFIX is read with os.environ.get(..., '') (7.509.00, 3g3-c part 4): set only with the engineering agents (-c engineeringWorkspace), beside voc-agents' handle; without that handle the engineering_agents sweep reaches nothing, and with it but no path the sweep fails rather than leave the credentials behind (sweeps.py engineering_agents_reachable)."
-    },
-    {
-      "key": "VocProcessingStack/RetentionWorkerRetention*::MIGRATION_DEFAULT_WORKSPACE",
-      "kind": "read-never-set",
-      "reason": "jobs/retention/engineering_lineage.py reads MIGRATION_DEFAULT_WORKSPACE as none when it is unset, by design: only a deploy with -c migrationDefault=<default's id> sets it (7.580.00, lib/utils/migration-default.ts), for the time between create-default and M3's step 7; outside a migration it is never set."
     }
   ]
 }

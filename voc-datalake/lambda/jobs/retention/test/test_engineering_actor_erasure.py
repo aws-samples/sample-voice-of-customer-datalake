@@ -111,10 +111,11 @@ def _ended_by(eng: Mapping[str, Any], run_id: str, sub: str, at: int = NOVEMBER)
     _restarted(store, run_id, sub, at + 240)
 
 
-def _restarted(store: engineering_runs.RunStore, parent: str, sub: str, at: int) -> None:
-    """``parent`` restarted by ``sub`` (runtime/handler.py ``restart_run``: the child's META and list row keep
-    ``parent``, the parent's partition the ``CHILD#`` row), and the child ended."""
-    child, when = _child_of(parent), '2026-11-21T09:04:00Z'
+def _restarted(store: engineering_runs.RunStore, parent: str, sub: str, at: int, child: str | None = None) -> None:
+    """``parent`` restarted by ``sub`` as ``child`` (``_child_of(parent)`` by default; runtime/handler.py
+    ``restart_run``: the child's META and list row keep ``parent``, the parent's partition the ``CHILD#`` row), and the
+    child ended."""
+    child, when = child or _child_of(parent), '2026-11-21T09:04:00Z'
     store.start(child, caps=engineering_runs.RunCaps(max_tasks=5), now=at, goal='Fix the export', actor=sub,
                 parent={'run_id': parent, 'mode': 'resume', 'by': sub, 'at': when},
                 extra=child_rows(parent, child, mode='resume', actor=sub, at=when, inherited=(), fanned={}))

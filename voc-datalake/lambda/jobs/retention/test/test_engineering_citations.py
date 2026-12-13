@@ -55,6 +55,8 @@ WORKSPACE: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 #: The engineering scope's own workspace, beside ``default`` (engineering_lineage.py ``ERASURE_SCOPES``).
 SECOND_SCOPE: Final = 'ws_01JE0000000000000000000099'
 UNDER_WAY: Final = 'engineering_runs_under_way'
+#: (7.591.00) A reached run held back by a live child it restarted, counted apart from the runs under way.
+HELD: Final = 'engineering_runs_held_by_child'
 COMPLETE: Final = 'engineering_runs_complete'
 
 
@@ -248,8 +250,8 @@ class TestARunCitingThePersonsReviews:
 
     def test_a_cited_parent_whose_child_is_under_way_keeps_its_ids_for_the_rerun(self, aws, engineering,
                                                                                  worker_context):
-        """Reached by a citation alone, its child still running (it reads its seeds): the parent is counted under way
-        and its ids left by the lineage pass, so the rerun once the child ends reaches it and the child's seeds go (the
+        """Reached by a citation alone, its child still running (it reads its seeds): the parent is counted held by
+        its child (7.591.00; not under way) and its ids left by the lineage pass, so the rerun once the child ends reaches it and the child's seeds go (the
         GO review's finding)."""
         oscar = _account(engineering, OTHER_ADDRESS, username='oscar')
         _reviews(aws)
@@ -269,7 +271,7 @@ class TestARunCitingThePersonsReviews:
         assert _erase(aws, worker_context)['status'] == 'completed'
 
         assert seed in _left(aws)
-        assert (_job(aws).get(UNDER_WAY), _job(aws).get(COMPLETE)) == (1, False)
+        assert (_job(aws).get(HELD), _job(aws).get(UNDER_WAY), _job(aws).get(COMPLETE)) == (1, None, False)
         assert _meta(engineering, RUN_PARENT)['feedback']['ids'] == ['fb_theirs']
         engineering['engineering'].update_item(Key=child, UpdateExpression='SET #s = :s',
                                                ExpressionAttributeNames={'#s': 'status'},

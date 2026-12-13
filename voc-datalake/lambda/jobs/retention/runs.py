@@ -31,6 +31,7 @@ from shared.logging import logger
 from shared.retention import (
     AGENT_MEMORY_NOT_ERASED_COUNTER,
     BOARD_BALLOTS_NOT_ERASED_COUNTER,
+    ENGINEERING_RUNS_HELD_COUNTER,
     ENGINEERING_RUNS_UNDER_WAY_COUNTER,
     ERASURE_ID_RE,
     ERASURE_JOB_COUNTERS,
@@ -79,7 +80,13 @@ LINEAGE_ALL: Final = 'lineage_all_workspaces'
 #: carried only while it holds one.
 UNCHECKED_FILES: Final = 'unchecked_files'
 _UNCHECKED_MORE: Final = 'unchecked_files_more'
-_CARRIED_WORKSPACE_LISTS: Final = (ERASED_WORKSPACES, LINEAGE_WORKSPACES, UNCHECKED_FILES)
+#: (7.582.00's landing review) The live child runs that held an ended engineering run the erasure reached
+#: (engineering_actors.py): their ids, at most ``MAX_HOLDING_RUNS``, ``_HOLDING_MORE`` past them; on the job's and
+#: audit rows as ``engineering_runs_holding`` (``{count, keys, more}``), so an admin knows which runs to wait for.
+HOLDING_RUNS: Final = 'engineering_runs_holding'
+_HOLDING_MORE: Final = 'engineering_runs_holding_more'
+MAX_HOLDING_RUNS: Final = 50
+_CARRIED_WORKSPACE_LISTS: Final = (ERASED_WORKSPACES, LINEAGE_WORKSPACES, UNCHECKED_FILES, HOLDING_RUNS)
 #: How an erasure by email found the deployment's links, series and projects (``registry`` or ``scan``,
 #: project_people.py), and whether it walked the deployment's own projects at all (7.48.00): both on the job and audit
 #: rows of the deployment's erasure by email without a source (``deployment_fields``), so an admin can tell from the
@@ -122,7 +129,7 @@ ENGINEERING_RUNS_COMPLETE: Final = 'engineering_runs_complete'
 #: of the build before, which walked the engineering marks first (handler.py ``_with_workspace_lineage``). Carried
 #: only, never on a job or audit row.
 WORKSPACE_LINEAGE_PASSED: Final = 'workspace_lineage_passed'
-_CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, DEPLOYMENT_WALKED, PINS_WALKED, PARTICIPANTS_WALKED,
+_CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, _HOLDING_MORE, DEPLOYMENT_WALKED, PINS_WALKED, PARTICIPANTS_WALKED,
                          AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED,
                          WORKSPACE_LINEAGE_PASSED)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
@@ -255,7 +262,8 @@ def board_ballots_fields(run: Mapping[str, Any]) -> dict[str, Any]:
     """What a run that walks the prioritization boards' ballots (7.170.00) says of them on its job and audit rows:
     ``BOARD_BALLOTS_WALKED``, ``BOARD_BALLOTS_COMPLETE`` (walked, no account holding the address unverified) and
     (7.526.00) ``ENGINEERING_RUNS_COMPLETE`` (walked, no engineering run naming the person left as it was because it was
-    still under way, ``engineering_runs_under_way``: engineering_actors.py, in the same walk); nothing for any other
+    still under way, ``engineering_runs_under_way``, or held by a child run still under way,
+    ``engineering_runs_held_by_child``: engineering_actors.py, in the same walk); nothing for any other
     run. From 7.499.00 to 7.525.00 such a run made the ballots' flag false too, so the panel asked for the ballots'
     rerun; each now has its own flag and step."""
     if run.get(BOARD_BALLOTS_DUE) is not True:
@@ -263,7 +271,8 @@ def board_ballots_fields(run: Mapping[str, Any]) -> dict[str, Any]:
     walked = run.get(BOARD_BALLOTS_WALKED) is True
     return {BOARD_BALLOTS_WALKED: walked,
             BOARD_BALLOTS_COMPLETE: walked and not int(run.get(BOARD_BALLOTS_NOT_ERASED_COUNTER) or 0),
-            ENGINEERING_RUNS_COMPLETE: walked and not int(run.get(ENGINEERING_RUNS_UNDER_WAY_COUNTER) or 0)}
+            ENGINEERING_RUNS_COMPLETE: walked and not any(int(run.get(counter) or 0) for counter in (
+                ENGINEERING_RUNS_UNDER_WAY_COUNTER, ENGINEERING_RUNS_HELD_COUNTER))}
 
 
 def _job_fields(run: Mapping[str, Any]) -> dict[str, Any]:
@@ -325,6 +334,25 @@ def note_unchecked_file(run: dict[str, Any], key: str) -> None:
     listed.append(key)
 
 
+def note_holding_run(run: dict[str, Any], run_id: str) -> None:
+    """Name a live child run that held an ended engineering run the erasure reached (``HOLDING_RUNS``), once."""
+    listed = run.setdefault(HOLDING_RUNS, [])
+    if run_id in listed:
+        return
+    if len(listed) >= MAX_HOLDING_RUNS:
+        run[_HOLDING_MORE] = True
+        return
+    listed.append(run_id)
+
+
+def runs_holding(run: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{count, keys, more}`` of the live child runs that held a reached run, or None when none did."""
+    keys = list(run.get(HOLDING_RUNS) or [])
+    if not keys:
+        return None
+    return {'count': len(keys), 'keys': keys, 'more': run.get(_HOLDING_MORE) is True}
+
+
 def files_not_checked(run: Mapping[str, Any]) -> dict[str, Any] | None:
     """``{count, keys, more}`` of the product documents the erasure could not judge, or None when there are none."""
     keys = list(run.get(UNCHECKED_FILES) or [])
@@ -354,7 +382,7 @@ def files_needing_review(run: Mapping[str, Any]) -> dict[str, Any] | None:
 def write_audit(aggregates_table: Any, run: Mapping[str, Any], status: str, error: str | None = None) -> None:
     """One audit row for a finished (or failed) run: mode, counts, legal basis, never the erased value."""
     now = now_iso()
-    review, unchecked = files_needing_review(run), files_not_checked(run)
+    review, unchecked, holding = files_needing_review(run), files_not_checked(run), runs_holding(run)
     item = {
         'pk': AUDIT_PK, 'sk': f"{now}#{run['run_id']}", 'run_id': run['run_id'], 'mode': run['mode'],
         'status': status, **{counter: run[counter] for counter in COUNTERS}, **optional_counts(run),
@@ -363,6 +391,7 @@ def write_audit(aggregates_table: Any, run: Mapping[str, Any], status: str, erro
         **_job_fields(run),
         **({'files_needing_review': review} if review else {}),
         **({'files_not_checked': unchecked} if unchecked else {}),
+        **({HOLDING_RUNS: holding} if holding else {}),
         **({'error': error} if error else {}),
     }
     aggregates_table.put_item(Item=item)
@@ -569,6 +598,10 @@ def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: st
     if unchecked:
         expression += ', files_not_checked = :unchecked'
         values[':unchecked'] = unchecked
+    holding = runs_holding(run)
+    if holding:
+        expression += f', {HOLDING_RUNS} = :holding'
+        values[':holding'] = holding
     if error:
         expression += ', #error = :error'
         names['#error'] = 'error'

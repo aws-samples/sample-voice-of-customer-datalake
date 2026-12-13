@@ -126,6 +126,7 @@ const COUNTER_KEYS: Record<ErasureOutcomeCounter, string | null> = {
   persona_copiers_cleared: 'counters.personaCopiers',
   engineering_actors_cleared: 'counters.engineeringActors',
   engineering_runs_under_way: 'counters.engineeringRunsUnderWay',
+  engineering_runs_held_by_child: 'counters.engineeringRunsHeld',
   engineering_objects_erased: 'counters.engineeringObjects',
   voice_sessions_erased: 'counters.voiceSessions',
   engineering_rows_marked: 'counters.engineeringRows',
@@ -176,6 +177,13 @@ function useFollowUpText(job: ErasureJob): (step: FollowUp) => string {
     return t('followUp.lineageOwedCoded', { reason: t(OWED_REASON_KEYS[step.code]), next }).trim()
   }
   const rerun = (step: FollowUp) => t(ADVICE_KEYS[rerunAdvice(step, job)])
+  // (7.582.00's landing review) The holding runs, a cut list marked.
+  const held = (step: Extract<FollowUp, { kind: 'engineeringRunsHeld' }>) => t('followUp.engineeringRunsHeld', {
+    count: step.runs, holding: [...step.holding, ...(step.more ? ['…'] : [])].join(', '), rerun: rerun(step) })
+  // Two keys, so no blank is left where the kept count is not said.
+  const participants = (step: Extract<FollowUp, { kind: 'participants' }>) => (step.kept === 0
+    ? t('followUp.participants', { rerun: rerun(step) })
+    : t('followUp.participantsKept', { kept: t('followUp.indexRowsKept', { count: step.kept }), rerun: rerun(step) }))
   return (step) => {
     switch (step.kind) {
       case 'malformedRows': return t('followUp.malformedRows', { count: step.malformed })
@@ -184,14 +192,11 @@ function useFollowUpText(job: ErasureJob): (step: FollowUp) => string {
       case 'agentMemoryAccounts': return t('followUp.agentMemoryAccounts', { count: step.accounts })
       case 'boardBallotsAccounts': return t('followUp.boardBallotsAccounts', { count: step.accounts })
       case 'engineeringRuns': return t('followUp.engineeringRuns', { count: step.runs, rerun: rerun(step) })
+      case 'engineeringRunsHeld': return held(step)
       case 'unverifiedAccounts': return t('followUp.unverifiedAccounts', { count: step.accounts })
       case 'lineageOwed': return lineage(step)
       case 'filesToReview': return t('followUp.filesToReview')
-      case 'participants': {
-        // Two keys, so no blank is left where the kept count is not said.
-        if (step.kept === 0) return t('followUp.participants', { rerun: rerun(step) })
-        return t('followUp.participantsKept', { kept: t('followUp.indexRowsKept', { count: step.kept }), rerun: rerun(step) })
-      }
+      case 'participants': return participants(step)
       default: return t(RERUN_KEYS[step.kind], { rerun: rerun(step) })
     }
   }

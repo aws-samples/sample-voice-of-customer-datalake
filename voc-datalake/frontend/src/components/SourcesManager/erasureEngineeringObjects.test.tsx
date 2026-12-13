@@ -6,20 +6,14 @@
  * their files (lambda/jobs/retention/voice_scratch.py), shown the same way (`voice_sessions_erased`).
  */
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { ErasureJobDetails } from './erasureParts'
-import { normalizeErasureJob, normalizeErasureJobs } from '../../api/sourceProfilesApi'
-import { jobReport } from './erasureOutcome'
+import { screen } from '@testing-library/react'
+import { normalizeErasureJobs } from '../../api/sourceProfilesApi'
+import { COMPLETED_EMAIL_ERASURE, renderErasureDetailsWith } from '../../test/erasureJobDetails'
 
-const ROW = { status: 'completed', field: 'email', value_hash: 'h' }
+const ROW = COMPLETED_EMAIL_ERASURE
 const SHOWN = 'Engineering run files deleted, every version of each (a run that named the person): 12'
 
-/** The job's details as the panel shows them, for a completed job row with `counts`. */
-function shownWith(counts: Record<string, unknown>) {
-  const job = normalizeErasureJob({ job: { job_id: 'er_d', ...ROW, ...counts } })
-  if (job === null) throw new Error('the fixture job did not normalize')
-  render(<ErasureJobDetails job={job} report={jobReport(job)} />)
-}
+const shownWith = renderErasureDetailsWith
 
 describe('an erasure\'s engineering run files', () => {
   it('reads the count from the job row, absent or malformed reading as 0', () => {
@@ -38,7 +32,10 @@ describe('an erasure\'s engineering run files', () => {
 
   it('shows nothing at 0', () => {
     shownWith({})
-    expect(screen.queryByText(/^Engineering run files/)).not.toBeInTheDocument()
+    // The counter's whole text with any count, so a label change cannot pass it by changing its start.
+    const counted = new RegExp(`^${SHOWN.replace(/[()]/g, '\\$&').replace(/12$/, '[\\d,]+')}$`)
+    expect(screen.queryByText(counted)).not.toBeInTheDocument()
+    expect(screen.queryByText(SHOWN)).not.toBeInTheDocument()
   })
 })
 

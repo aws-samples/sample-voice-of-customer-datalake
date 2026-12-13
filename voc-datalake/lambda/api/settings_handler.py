@@ -2831,7 +2831,8 @@ def erasure_job_view(item: dict) -> dict:
     # The keys the job kept for review (whole-file uploads that hold erased rows AND others, an import's originals
     # folders, the product documents that hold the address) and, since 7.97.00 (3g-ui), those it could not judge:
     # keys only, never content, each list with its `more` (the job keeps at most 200 keys a list, no count past them).
-    for name in ('files_needing_review', 'files_not_checked'):
+    # (7.582.00's landing review) And the live child runs that held a reached engineering run: run ids only.
+    for name in ('files_needing_review', 'files_not_checked', 'engineering_runs_holding'):
         listed = item.get(name)
         if isinstance(listed, dict):
             keys = listed.get('keys')

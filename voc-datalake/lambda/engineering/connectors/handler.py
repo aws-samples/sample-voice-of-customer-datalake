@@ -103,6 +103,7 @@ from engineering.freeze import write_refusal
 from engineering.runtime.interface import MAX_ATTEMPT
 from engineering.workspace.store import WorkspaceStore
 from shared.engineering_agents import ENGINEERING_TABLE_ENV
+from shared.engineering_scope import ENGINEERING_WORKSPACE_BUCKET_ENV
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 
@@ -117,7 +118,7 @@ _READ_KINDS: Final[Mapping[str, ReadKind]] = {
 _COMMENT_TARGETS: Final[Mapping[str, CommentTarget]] = {'issue': 'issue', 'pull_request': 'pull_request'}
 #: The stores the run's record, the GO ledger, the patches and the dial live in (set by engineering-broker.ts).
 TABLE_ENV: Final = ENGINEERING_TABLE_ENV
-BUCKET_ENV: Final = 'ENGINEERING_WORKSPACE_BUCKET'
+BUCKET_ENV: Final = ENGINEERING_WORKSPACE_BUCKET_ENV   # (shared/engineering_scope.py's, one home)
 AGGREGATES_ENV: Final = 'AGGREGATES_TABLE'
 #: voc-agents, where the connections' CI attestations are (records.py ``attested``; unnamed: never attested). The
 #: broker's own name for it: the Agents API's ``AGENTS_TABLE`` (shared/agents_store.py) is the table the broker reads of

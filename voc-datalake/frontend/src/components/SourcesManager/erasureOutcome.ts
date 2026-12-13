@@ -112,6 +112,7 @@ export type FollowUp =
   | { kind: 'boardBallots' }
   | { kind: 'boardBallotsAccounts'; accounts: number }
   | { kind: 'engineeringRuns'; runs: number }
+  | { kind: 'engineeringRunsHeld'; runs: number; holding: readonly string[]; more: boolean }
   | { kind: 'unverifiedAccounts'; accounts: number }
   | { kind: 'lineageOwed'; code: ErasureJob['lineage_owed_reason']; reason: string }
   | { kind: 'filesToReview' }
@@ -121,10 +122,11 @@ type Kind = FollowUp['kind']
  *  lineage, which a later run of any erasure of the scope can make. */
 type ResolvableKind = 'malformedRows' | 'indexRowsKeptAgain' | 'participants' | 'deploymentProjects' | 'agentMemory'
   | 'agentMemoryAccounts' | 'boardBallots' | 'boardBallotsAccounts' | 'unverifiedAccounts' | 'engineeringRuns'
+  | 'engineeringRunsHeld'
 type Resolved = 'lineage' | ResolvableKind
 
 const RERUN_KINDS: ReadonlySet<Kind> = new Set<Kind>(['participants', 'deploymentProjects', 'agentMemory', 'boardBallots',
-  'engineeringRuns'])
+  'engineeringRuns', 'engineeringRunsHeld'])
 /** The steps an erasure by the account's verified address finishes (an account held the address unverified). */
 const VERIFIED_ADDRESS_KINDS: ReadonlySet<Kind> = new Set<Kind>(['agentMemoryAccounts', 'boardBallotsAccounts',
   'unverifiedAccounts'])
@@ -142,6 +144,7 @@ const PROOF: Record<ResolvableKind, (later: ErasureJob) => boolean> = {
   boardBallotsAccounts: (later) => later.board_ballots_complete === true,
   unverifiedAccounts: (later) => later.agent_memory_complete === true && later.board_ballots_complete === true,
   engineeringRuns: (later) => later.engineering_runs_complete === true,
+  engineeringRunsHeld: (later) => later.engineering_runs_complete === true,
 }
 
 function participantsDone(later: ErasureJob): boolean {
@@ -227,7 +230,12 @@ function emailSteps(job: ErasureJob, jobs: readonly ErasureJob[]): FollowUp[] {
   // A walk that did not end leaves both flags false with no run counted: the ballots' rerun asks for that already.
   const runs: FollowUp[] = job.engineering_runs_complete === false && job.engineering_runs_under_way > 0
     ? [{ kind: 'engineeringRuns', runs: job.engineering_runs_under_way }] : []
-  return [...participantSteps(job, jobs), ...projects, ...directorySteps(job), ...runs]
+  // (7.582.00's landing review) The ended runs held back by a child run still under way, those children named: the
+  // runs to wait for or stop, which the runs above are not.
+  const held: FollowUp[] = job.engineering_runs_complete === false && job.engineering_runs_held_by_child > 0
+    ? [{ kind: 'engineeringRunsHeld', runs: job.engineering_runs_held_by_child,
+      holding: job.engineering_runs_holding?.keys ?? [], more: job.engineering_runs_holding?.more === true }] : []
+  return [...participantSteps(job, jobs), ...projects, ...directorySteps(job), ...runs, ...held]
 }
 
 function hasFilesToReview(job: ErasureJob): boolean {

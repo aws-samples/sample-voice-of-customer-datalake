@@ -5,20 +5,14 @@
  * (`engineering_runs_under_way`, so an admin runs the erasure again once they end), each once above 0.
  */
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { ErasureJobDetails } from './erasureParts'
-import { normalizeErasureJob, normalizeErasureJobs } from '../../api/sourceProfilesApi'
-import { jobReport } from './erasureOutcome'
+import { screen } from '@testing-library/react'
+import { normalizeErasureJobs } from '../../api/sourceProfilesApi'
+import { COMPLETED_EMAIL_ERASURE, renderErasureDetailsWith } from '../../test/erasureJobDetails'
 
 const COUNTS = { engineering_actors_cleared: 7, engineering_runs_under_way: 2 }
-const ROW = { status: 'completed', field: 'email', value_hash: 'h' }
+const ROW = COMPLETED_EMAIL_ERASURE
 
-/** The job's details as the panel shows them, for a completed job row with `counts`. */
-function shownWith(counts: Record<string, unknown>) {
-  const job = normalizeErasureJob({ job: { job_id: 'er_d', ...ROW, ...counts } })
-  if (job === null) throw new Error('the fixture job did not normalize')
-  render(<ErasureJobDetails job={job} report={jobReport(job)} />)
-}
+const shownWith = renderErasureDetailsWith
 
 describe('an erasure\'s engineering runs', () => {
   it('reads both counts from the job row, absent or malformed reading as 0', () => {

@@ -29,6 +29,7 @@ from jobs.retention.test.test_engineering_actor_erasure import (
 from jobs.retention.test.test_engineering_erasure import (
     ADDRESS,
     ENGINEERING_BUCKET,
+    JOB_ID,
     OTHER_ADDRESS,
     RETENTION_WORKER,
     SECOND_JOB,
@@ -46,14 +47,17 @@ ERASED_OBJECTS: Final = 'engineering_objects_erased'
 OWN: Final = engineering_objects.run_prefix('default', RUN_ENDED)
 
 
-def _records(aws) -> list[dict[str, Any]]:
-    """The erasure's own record rows (board_ballots.py ``_record``: ``kind`` ``board_ballots``, ``erasing``)."""
+def _records(aws, job_id: str = JOB_ID) -> list[dict[str, Any]]:
+    """The job ``job_id``'s own record rows (board_ballots.py ``_record``: ``kind`` ``board_ballots``, ``erasing``,
+    the job's id): never another job's."""
     return [row for row in aws['aggregates'].scan()['Items']
-            if row.get('kind') == 'board_ballots' and row.get('action') == 'erasing']
+            if row.get('kind') == 'board_ballots' and row.get('action') == 'erasing' and row.get('job_id') == job_id]
 #: The walk's clock (its last month).
 NOW: Final = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 RUN_OTHER: Final = '01JE00000000000000000000R9'
 RUN_LIVE: Final = '01JE00000000000000000000W1'
+#: A second restart of RUN_ENDED, landing during the walk.
+LATE_CHILD: Final = '01JE00000000000000000000K2'
 
 
 def _run_objects(run_id: str) -> dict[str, str]:
@@ -84,6 +88,27 @@ def _left(aws, prefix: str = f'ws/{ENGINEERING_WORKSPACE}/') -> dict[str, int]:
     for entry in [*page.get('Versions', []), *page.get('DeleteMarkers', [])]:
         counts[entry['Key']] = counts.get(entry['Key'], 0) + 1
     return counts
+
+
+def _restarted_by_another(engineering: Any) -> tuple[str, str, Any]:
+    """``RUN_ENDED`` started by the person (dana) and ended, then restarted by another person (oscar), its child
+    ended: ``(dana, oscar, the run store)``."""
+    dana = _account(engineering, ADDRESS, username='dana')
+    oscar = _account(engineering, OTHER_ADDRESS, username='oscar')
+    store = _started(engineering, RUN_ENDED, dana)
+    store.end(RUN_ENDED, 'done', now=NOVEMBER + 60, actor=dana)
+    _restarted(store, RUN_ENDED, oscar, NOVEMBER + 120)
+    return dana, oscar, store
+
+
+def _erased_to_the_end(eraser: Any, prefix: str) -> tuple[bool, int]:
+    """Every page under ``prefix``, two versions a page (at most 50 steps): ``(more left, versions deleted)``."""
+    deleted, after, more, steps = 0, None, True, 0
+    with patch.object(engineering_objects, 'MAX_VERSIONS', 2):
+        while more and steps < 50:
+            count, after, more = eraser.step(prefix, after)
+            deleted, steps = deleted + count, steps + 1
+    return more, deleted
 
 
 class TestAReachedRun:
@@ -123,7 +148,7 @@ class TestAReachedRun:
         objects = _run_objects(RUN_ENDED)
         _put(aws, objects, versions=1)
 
-        _erase(aws, worker_context)
+        assert _erase(aws, worker_context)['status'] == 'completed'
 
         assert _left(aws) == {objects['manifest']: 1}
         assert _naming(_rows(engineering, RUN_ENDED), dana) == []
@@ -134,7 +159,7 @@ class TestAReachedRun:
         objects = _run_objects(RUN_LIVE)
         _put(aws, objects, versions=1)
 
-        _erase(aws, worker_context)
+        assert _erase(aws, worker_context)['status'] == 'completed'
 
         assert set(_left(aws)) == set(objects.values())
         assert _job(aws).get('engineering_runs_under_way') == 1
@@ -157,11 +182,7 @@ class TestTheChildrensSeeds:
                                                                                            worker_context):
         """The person started the parent; another person restarted it, so the child itself is not reached: its seeds,
         the parent's steering, go through the parent's ``CHILD#`` rows, and the child's other objects stay."""
-        dana = _account(engineering, ADDRESS, username='dana')
-        oscar = _account(engineering, OTHER_ADDRESS, username='oscar')
-        store = _started(engineering, RUN_ENDED, dana)
-        store.end(RUN_ENDED, 'done', now=NOVEMBER + 60, actor=dana)
-        _restarted(store, RUN_ENDED, oscar, NOVEMBER + 120)   # (the child ends too)
+        _dana, _oscar, _store = _restarted_by_another(engineering)   # (the child ends too)
         child = _child_of(RUN_ENDED)
         seed = f'{engineering_objects.seed_prefix(ENGINEERING_WORKSPACE, child)}parent-task/seed.json'
         own = f'{engineering_objects.run_prefix(ENGINEERING_WORKSPACE, child)}fixer-0/commits/abc/_transcripts/a/1.jsonl'
@@ -177,11 +198,7 @@ class TestTheChildrensSeeds:
         """A parent another person restarted: the child, still running, names nobody erased, and reads its seeds. The
         parent is left naming the person and counted under way (the erasure not complete), so a rerun once the child
         ends reaches the parent again and its child's seeds (round 1's commit and quality reviews)."""
-        dana = _account(engineering, ADDRESS, username='dana')
-        oscar = _account(engineering, OTHER_ADDRESS, username='oscar')
-        store = _started(engineering, RUN_ENDED, dana)
-        store.end(RUN_ENDED, 'done', now=NOVEMBER + 60, actor=dana)
-        _restarted(store, RUN_ENDED, oscar, NOVEMBER + 120)
+        dana, _oscar, _store = _restarted_by_another(engineering)
         child = _child_of(RUN_ENDED)
         engineering['engineering'].update_item(Key={'pk': f'WS#{ENGINEERING_WORKSPACE}#RUN#{child}', 'sk': 'META'},
                                                UpdateExpression='SET #s = :s', ExpressionAttributeNames={'#s': 'status'},
@@ -189,11 +206,16 @@ class TestTheChildrensSeeds:
         seed = f'{engineering_objects.seed_prefix(ENGINEERING_WORKSPACE, child)}parent-task/seed.json'
         _put(aws, {'seed': seed}, versions=1)
 
-        _erase(aws, worker_context)
+        assert _erase(aws, worker_context)['status'] == 'completed'
 
         assert seed in _left(aws)
         assert _rows(engineering, RUN_ENDED)['META']['started_by'] == dana
-        assert (_job(aws).get('engineering_runs_under_way'), _job(aws).get('engineering_runs_complete')) == (1, False)
+        # (7.582.00's landing review) Counted apart from the runs under way, the live child that holds it named, so an
+        # admin knows which run to wait for or stop; the erasure not complete until it ends.
+        job = _job(aws)
+        assert (job.get('engineering_runs_held_by_child'), job.get('engineering_runs_under_way'),
+                job.get('engineering_runs_complete')) == (1, None, False)
+        assert job.get('engineering_runs_holding') == {'count': 1, 'keys': [child], 'more': False}
         engineering['engineering'].update_item(Key={'pk': f'WS#{ENGINEERING_WORKSPACE}#RUN#{child}', 'sk': 'META'},
                                                UpdateExpression='SET #s = :s', ExpressionAttributeNames={'#s': 'status'},
                                                ExpressionAttributeValues={':s': 'done'})
@@ -201,6 +223,34 @@ class TestTheChildrensSeeds:
         _erase(aws, worker_context, job_id=SECOND_JOB)
 
         assert seed not in _left(aws)
+        assert _rows(engineering, RUN_ENDED)['META']['started_by'] == ERASED
+
+
+class TestARestartDuringTheWalk:
+    def test_a_child_restarted_after_the_children_were_listed_has_its_seeds_walked_before_the_clear(
+            self, aws, engineering, worker_context):
+        """(7.582.00's landing review) The parent's ``CHILD#`` rows are read, then its children's seeds go; a restart
+        that lands after that read (here, as the last seed goes) leaves a new child whose seeds hold the parent's
+        steering. The children are listed again just before the clear, and the new one's seeds go first."""
+        _dana, oscar, store = _restarted_by_another(engineering)
+        first, late = _child_of(RUN_ENDED), LATE_CHILD
+        seeds = {name: f'{engineering_objects.seed_prefix(ENGINEERING_WORKSPACE, child)}parent-task/seed.json'
+                 for name, child in (('first', first), ('late', late))}
+        _put(aws, {'first': seeds['first']}, versions=1)
+        step = engineering_objects.EngineeringObjects.step
+
+        def restart_landing(self: Any, prefix: str, after: Any) -> tuple[int, dict[str, str] | None, bool]:
+            if prefix == engineering_objects.seed_prefix(ENGINEERING_WORKSPACE, first) and late not in str(_rows(
+                    engineering, RUN_ENDED)):
+                _restarted(store, RUN_ENDED, oscar, NOVEMBER + 180, child=late)
+                _put(aws, {'late': seeds['late']}, versions=1)
+            return step(self, prefix, after)
+
+        with patch.object(engineering_objects.EngineeringObjects, 'step', restart_landing):
+            assert _erase(aws, worker_context)['status'] == 'completed'
+
+        left = _left(aws)
+        assert (seeds['first'] in left, seeds['late'] in left) == (False, False)
         assert _rows(engineering, RUN_ENDED)['META']['started_by'] == ERASED
 
 
@@ -222,7 +272,7 @@ class TestTheJobsRecord:
             assert _erase(aws, worker_context)['status'] == 'completed'
 
         assert seen
-        assert seen[0] >= 1
+        assert seen[0] == 1   # (this job's own record, put once, before the first delete)
 
 
 class TestFailingClosed:
@@ -266,11 +316,7 @@ class TestThePager:
         _put(aws, keys)
         eraser = engineering_objects.EngineeringObjects(aws['s3'], ENGINEERING_BUCKET)
 
-        deleted, after, more, steps = 0, None, True, 0
-        with patch.object(engineering_objects, 'MAX_VERSIONS', 2):
-            while more and steps < 50:
-                count, after, more = eraser.step(prefix, after)
-                deleted, steps = deleted + count, steps + 1
+        more, deleted = _erased_to_the_end(eraser, prefix)
 
         assert (more, deleted) == (False, 6)
         assert _left(aws) == {key: 2 for name, key in keys.items() if name.startswith('m')}
@@ -314,11 +360,7 @@ class TestThePager:
         aws['s3'].delete_object(Bucket=ENGINEERING_BUCKET, Key=keys['late'])   # a delete marker over its 3 versions
         eraser = engineering_objects.EngineeringObjects(aws['s3'], ENGINEERING_BUCKET)
 
-        deleted, after, more, steps = 0, None, True, 0
-        with patch.object(engineering_objects, 'MAX_VERSIONS', 2):
-            while more and steps < 50:
-                count, after, more = eraser.step(prefix, after)
-                deleted, steps = deleted + count, steps + 1
+        more, deleted = _erased_to_the_end(eraser, prefix)
 
         assert (more, deleted) == (False, 9)   # (3 keys x 3 versions; the marker not counted)
         assert _left(aws) == {keys['manifest']: 3}
@@ -365,11 +407,7 @@ class TestHandedOverEveryStep:
         """(quality's round 1) every stage handed over as the worker carries it (JSON): the runs list, the META, each
         prefix, the ``CHILD#`` pages and each object version; every object goes but the manifests, and the parent ends
         cleared."""
-        dana = _account(engineering, ADDRESS, username='dana')
-        oscar = _account(engineering, OTHER_ADDRESS, username='oscar')
-        store = _started(engineering, RUN_ENDED, dana)
-        store.end(RUN_ENDED, 'done', now=NOVEMBER + 60, actor=dana)
-        _restarted(store, RUN_ENDED, oscar, NOVEMBER + 120)
+        dana, _oscar, _store = _restarted_by_another(engineering)
         objects = _run_objects(RUN_ENDED)
         seed = f'{engineering_objects.seed_prefix(ENGINEERING_WORKSPACE, _child_of(RUN_ENDED))}parent-task/seed.json'
         _put(aws, {**objects, 'seed': seed})

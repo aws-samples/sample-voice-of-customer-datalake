@@ -284,6 +284,10 @@ const OutcomeCountersSchema = z.object({
    *  lambda/jobs/retention/engineering_actors.py). */
   engineering_actors_cleared: count,
   engineering_runs_under_way: count,
+  /** (7.582.00's landing review) The ended runs that name the person left as they were because a child run they
+   *  restarted is still under way and reads their seeds (lambda/jobs/retention/engineering_actors.py), and those
+   *  children's ids (`engineering_runs_holding`: the runs to wait for). */
+  engineering_runs_held_by_child: count,
   /** 7.582.00 (TENETS.md D5): the versions of those runs' files in the engineering bucket that held data, deleted
    *  (lambda/jobs/retention/engineering_objects.py). */
   engineering_objects_erased: count,
@@ -327,6 +331,7 @@ const ErasureJobSchema = z.object({
   workspace_id: optionalText,
   files_needing_review: KeptKeysSchema,
   files_not_checked: KeptKeysSchema,
+  engineering_runs_holding: KeptKeysSchema,
   /** An erasure by email without a source, the deployment's (7.48.00): whether it walked the deployment's projects. */
   deployment_projects_walked: optionalFlag,
   /** The same walk begun under 7.98.00, so it reached every prototype pin's replies (3g-pin). */

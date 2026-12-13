@@ -30,6 +30,8 @@ from shared.workspace_ids import is_workspace_id
 ENGINEERING_WORKSPACE_ENV: Final = 'ENGINEERING_WORKSPACE'
 #: The scope when the variable is unset or empty: the engineering module's fixed scope of before the cut-over.
 DEFAULT_ENGINEERING_SCOPE: Final = 'default'
+#: The variable that names voc-eng-workspace, the engineering runs' bucket (its connectors and voc-retention read it).
+ENGINEERING_WORKSPACE_BUCKET_ENV: Final = 'ENGINEERING_WORKSPACE_BUCKET'
 
 
 def engineering_workspace(environ: Mapping[str, str] | None = None) -> str:

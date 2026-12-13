@@ -115,6 +115,7 @@ from jobs.retention import (
     engineering_objects,
     exports,
     person_fields,
+    runs,
     workspaces,
 )
 from jobs.retention.engineering_lineage import (
@@ -132,6 +133,7 @@ from shared.project_walk import checked_key, merged, query_page, sort_key
 from shared.retention import (
     ENGINEERING_ACTORS_COUNTER,
     ENGINEERING_OBJECTS_COUNTER,
+    ENGINEERING_RUNS_HELD_COUNTER,
     ENGINEERING_RUNS_UNDER_WAY_COUNTER,
 )
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
@@ -168,11 +170,13 @@ CITES: Final = 'cites'
 #: (7.582.00) What the walk does with the first listed run (the module docstring); its objects' state in ``objects``.
 _MODE: Final = 'mode'
 DETECT: Final = 'detect'
-OBJECTS: Final = 'objects'
+REACHED_OBJECTS: Final = 'objects'
 CLEAR: Final = 'clear'
-_MODES: Final = frozenset({DETECT, OBJECTS, CLEAR})
+_MODES: Final = frozenset({DETECT, REACHED_OBJECTS, CLEAR})
 #: A parent's row per child run (engineering/runtime/restart.py ``CHILD#<child>``).
 _CHILD: Final = re.compile(r'\ACHILD#([0-9A-HJKMNP-TV-Z]{26})\Z')
+#: (7.582.00's landing review) The objects state's mark that its children were read a second time, just before the clear.
+_RELISTED: Final = 'relisted'
 
 
 class EngineeringBucketUnset(RuntimeError):
@@ -182,6 +186,8 @@ class EngineeringBucketUnset(RuntimeError):
     #: The failed job's next step (the handler shows a class's fixed text).
     what_to_do = ('this deployment\'s erasure was not given the engineering agents\' bucket: an administrator deploys '
                   'again with -c engineeringAgents=true, then runs the erasure again')
+
+
 _BAD_PART: Final = 'a carried engineering actors walk is not one'
 
 
@@ -231,7 +237,7 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
     view = table_view(scope, tables[STORE_ENGINEERING])   # (the deployment's: ``scope`` is None)
     walked = engineering_lineage.walked_scopes()[part['scope']]
     if part['runs']:
-        if part[_MODE] == OBJECTS:
+        if part[_MODE] == REACHED_OBJECTS:
             return _objects_step(run, view, tables, walked, part, objects, started, people)
         return _run_step(run, view, tables, walked, part, people, started)
     if not part['listed']:
@@ -250,14 +256,14 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
 
 def _next_run(part: dict[str, Any]) -> dict[str, Any]:
     """The part for the listed run after the first (read from its META, in ``detect``)."""
-    return {**{name: value for name, value in part.items() if name not in (_LIVE, OBJECTS)},
+    return {**{name: value for name, value in part.items() if name not in (_LIVE, REACHED_OBJECTS)},
             'runs': part['runs'][1:], 'stage': 0, 'at': None, _MODE: DETECT}
 
 
 def _reached(part: dict[str, Any], walked: str, run_id: str) -> dict[str, Any]:
     """The part that deletes the first listed run's objects (its children read first)."""
-    return {**{name: value for name, value in part.items() if name != _LIVE}, 'stage': 0, 'at': None, _MODE: OBJECTS,
-            OBJECTS: {'children': False, 'from': None, 'prefixes': engineering_objects.run_prefixes(walked, run_id),
+    return {**{name: value for name, value in part.items() if name != _LIVE}, 'stage': 0, 'at': None, _MODE: REACHED_OBJECTS,
+            REACHED_OBJECTS: {'children': False, 'from': None, 'prefixes': engineering_objects.run_prefixes(walked, run_id),
                       'after': None, 'held': False}}
 
 
@@ -358,7 +364,7 @@ def _objects_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], wal
     next run, the parent left naming the person and counted under way, so a rerun once the child ends reaches it."""
     if objects is None:
         raise EngineeringBucketUnset('a reached engineering run has objects and no bucket is configured')
-    state = dict(part[OBJECTS])
+    state = dict(part[REACHED_OBJECTS])
     run_id = part['runs'][0].rsplit('#', 1)[-1]
     if is_workspace_id(walked):
         # Its exports may hold copies of these objects: noted (closed at once, swept in the exports phase) first.
@@ -370,29 +376,36 @@ def _objects_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], wal
             if not _is_child(view, walked, run_id, child):
                 raise ValueError(_BAD_PART)   # (a carried seed of a run this one never restarted)
             if not _ended(view, walked, child):
-                return {**part, OBJECTS: {**state, 'prefixes': rest, 'after': None, 'held': True}}   # (it reads them)
+                runs.note_holding_run(run, child)   # (named on the job's row: the run an admin waits for)
+                return {**part, REACHED_OBJECTS: {**state, 'prefixes': rest, 'after': None, 'held': True}}   # (it reads them)
         started()   # (the job's record before its first change, as every change of this phase)
         deleted, after, more = objects.step(prefix, state['after'])
         if deleted:
             workspaces.count(run, ENGINEERING_OBJECTS_COUNTER, deleted)
         if more:
-            return {**part, OBJECTS: {**state, 'after': after}}
-        return {**part, OBJECTS: {**state, 'prefixes': rest, 'after': None}}
+            return {**part, REACHED_OBJECTS: {**state, 'after': after}}
+        return {**part, REACHED_OBJECTS: {**state, 'prefixes': rest, 'after': None}}
     if not state['children']:
         rows, following = query_page(view, run_partition(walked, run_id), state['from'], ConsistentRead=True,
                                      Limit=PAGE, **merged(sort_key(SK_BEGINS, {':sk': 'CHILD#'}), _LIST_READ))
         children = [found.group(1) for row in rows if (found := _CHILD.fullmatch(str(row.get('sk') or '')))]
-        return {**part, OBJECTS: {**state, 'prefixes': [engineering_objects.seed_prefix(walked, child)
+        return {**part, REACHED_OBJECTS: {**state, 'prefixes': [engineering_objects.seed_prefix(walked, child)
                                                         for child in children],
                                   'children': following is None, 'from': following}}
+    if not state.get(_RELISTED):
+        # (7.582.00's landing review) A restart that landed since the children were read made a child whose seeds hold
+        # this run's steering: they are read again just before the clear, and a new one's seeds go first (one already
+        # walked lists nothing more).
+        return {**part, REACHED_OBJECTS: {**state, 'children': False, 'from': None, _RELISTED: True}}
     if state['held']:
         # (one reached by a citation alone keeps the ids that reach it: the erasure is not complete, so no lineage
         # pass takes them, engineering_lineage.py ``_unsettled``)
-        workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
+        workspaces.count(run, ENGINEERING_RUNS_HELD_COUNTER)
         return _next_run(part)
     if not people:
         return _next_run(part)   # (reached by a citation alone: no value of it names anyone to clear)
-    return {**{name: value for name, value in part.items() if name != OBJECTS}, 'stage': 0, 'at': None, _MODE: CLEAR}
+    return {**{name: value for name, value in part.items() if name != REACHED_OBJECTS}, 'stage': 0, 'at': None,
+            _MODE: CLEAR}
 
 
 def _is_child(view: Any, walked: str, run_id: str, child: str) -> bool:
@@ -452,11 +465,11 @@ def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], paths: tuple[
 
 def _checked(carried: object) -> dict[str, Any]:
     """A carried part, checked (the module docstring's cursor); ValueError otherwise."""
-    if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE, _MODE, OBJECTS, CITES} != _PART:
+    if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE, _MODE, REACHED_OBJECTS, CITES} != _PART:
         raise ValueError(_BAD_PART)
     mode = carried.get(_MODE, DETECT if carried['stage'] == 0 else CLEAR)   # (a part from before 7.582.00)
-    if mode not in _MODES or (mode == OBJECTS) != (OBJECTS in carried) or (
-            mode == OBJECTS and (_LIVE in carried or not carried['runs'])):
+    if mode not in _MODES or (mode == REACHED_OBJECTS) != (REACHED_OBJECTS in carried) or (
+            mode == REACHED_OBJECTS and (_LIVE in carried or not carried['runs'])):
         raise ValueError(_BAD_PART)
     index, stage, runs = carried['scope'], carried['stage'], carried['runs']
     if _LIVE in carried and (carried[_LIVE] is not True or stage == 0 or not runs):
@@ -475,8 +488,9 @@ def _checked(carried: object) -> dict[str, Any]:
             'listed': carried['listed'], 'runs': list(runs), 'stage': stage, 'at': checked_key(carried['at']),
             **({_LIVE: True} if _LIVE in carried else {}), _MODE: mode,
             **({CITES: engineering_citations.checked_state(carried[CITES])} if CITES in carried else {}),
-            **({OBJECTS: _checked_objects(carried[OBJECTS], engineering_lineage.walked_scopes()[index],
-                                          str(runs[0]).rsplit('#', 1)[-1])} if mode == OBJECTS else {})}
+            **({REACHED_OBJECTS: _checked_objects(carried[REACHED_OBJECTS], engineering_lineage.walked_scopes()[index],
+                                                  str(runs[0]).rsplit('#', 1)[-1])} if mode == REACHED_OBJECTS
+               else {})}
 
 
 def _checked_objects(carried: object, walked: str, run_id: str) -> dict[str, Any]:
@@ -485,9 +499,11 @@ def _checked_objects(carried: object, walked: str, run_id: str) -> dict[str, Any
     which ``_objects_step`` deletes only once that run's ``CHILD#`` row under the reached run is read (security's round
     1, commit's round 2): a carried state points the deletes at nothing but this run's own and its children's seeds."""
     names = frozenset({'children', 'from', 'prefixes', 'after', 'held'})
-    if not isinstance(carried, Mapping) or frozenset(carried) != names or not isinstance(carried['children'], bool) \
-            or not isinstance(carried['held'], bool):
-        raise ValueError(_BAD_PART)
+    if not isinstance(carried, Mapping) or frozenset(carried) - {_RELISTED} != names \
+            or not isinstance(carried['children'], bool) or not isinstance(carried['held'], bool) \
+            or carried.get(_RELISTED, True) is not True:
+        raise ValueError(_BAD_PART)   # (``relisted``: true or absent; a state from before it reads its children again)
     state = engineering_objects.checked_objects({'prefixes': carried['prefixes'], 'after': carried['after']},
                                                 _BAD_PART, scope=walked, run_id=run_id)
-    return {'children': carried['children'], 'from': checked_key(carried['from']), **state, 'held': carried['held']}
+    return {'children': carried['children'], 'from': checked_key(carried['from']), **state, 'held': carried['held'],
+            **({_RELISTED: True} if _RELISTED in carried else {})}

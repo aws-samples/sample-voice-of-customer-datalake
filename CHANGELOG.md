@@ -18,6 +18,56 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.591.00] - 2026-12-13
+
+Part A's follow-up (the engineering bucket's erasure, 7.582.00's landing review; voc-lead's 12:03; TENETS.md D5): the
+two should-fixes its CHANGELOG named, voc-eval's test points and the validate findings in part A's files. Nothing changes
+without -c engineeringAgents=true.
+
+### Changed
+
+- **An ended run held back by a live child is counted apart** (`lambda/jobs/retention/engineering_actors.py`): a
+  reached run one of whose children is still under way keeps its values and that child's seeds (the child reads them),
+  as before, but is now counted `engineering_runs_held_by_child`, not `engineering_runs_under_way`, and each holding
+  child is named on the job's and audit rows (`engineering_runs_holding`: `{count, keys, more}`, at most 50 run ids;
+  `runs.py` `note_holding_run`). Such a child may be another person's run: the job's row now says which run an admin
+  waits for or stops. `engineering_runs_complete` stays false while any run is held or under way. The settings API
+  passes the list through (`settings_handler.py` `erasure_job_view`); the panel shows the count and a follow-up of its
+  own naming the holding runs, resolved by a later run's `engineering_runs_complete` (nine languages).
+- **A restart that lands during the walk leaves no seeds**: once a reached run's children's seeds are done, its
+  `CHILD#` rows are read again just before its values are cleared, and a child that appeared meanwhile has its seeds
+  walked first (a child already walked lists nothing more). The objects state carries `relisted`; a state from before
+  it reads the children again.
+- **Part A's validate findings**: the bucket's variable has one home (`shared/engineering_scope.py`
+  `ENGINEERING_WORKSPACE_BUCKET_ENV`, the connectors' and voc-retention's); `engineering_actors.py`'s `OBJECTS` mode is
+  `REACHED_OBJECTS` (the workspace delete's `_OBJECTS` is another vocabulary); `EngineeringObjects` is a dataclass (no
+  constructor of its own beside checkpoints.py's); a docstring names `runtime/harness/seed.py` `seed_prefix`;
+  `-c migrationDefault` and `-c discardWorkspace` read their id through one helper (`engineering-workspace.ts`
+  `migrationDefaultIdOf`); `MIGRATION_DEFAULT_WORKSPACE` is allowlisted in the env contract audit (set only with
+  `-c migrationDefault=<id>`, which no audited synth names); `MAX_PREFIXES` sits beside `MAX_VERSIONS`.
+
+### Tests
+
+- `test_engineering_objects_erasure.py`: the held run counted apart with its child named and the erasure not complete
+  (red before: it was counted under way); a restart landing as the last seed goes has its seeds walked before the clear
+  (red before: they were left); the record check names this job's own row (`seen[0] == 1`); the deep-rows and under-way
+  tests assert the job completed. The regex-on-source grant test stays as it is, named (voc-lead's 09:45).
+- `frontend/src/components/SourcesManager/erasureEngineeringRuns.test.tsx`: the held count and holding runs read, the
+  follow-up naming them, a cut list, resolved by a later run; `erasureEngineeringObjects.test.tsx`'s "shows nothing at
+  0" matches the counter's whole text; `test_settings_classification.py`: the holding list through the API's view.
+- Part A's test helpers shared where jscpd found copies (`_restarted_by_another`, `_erased_to_the_end`,
+  `_failed_before_deleting_anything`, `frontend/src/test/erasureJobDetails.tsx`; `_restarted` takes its child).
+
+- `test_engineering_citations.py` (7.589.00's): a cited parent held back by its live child is counted held, not
+  under way, as every such run now is (fitted at the carry onto part B).
+
+Named for after the train (the landing review): a child under way at the first read of the children and ended by
+the re-read has its seeds deleted on the second pass, but its parent is still counted held and the child still
+named in `engineering_runs_holding`, so the panel asks an admin to wait for a run that has ended; a rerun clears
+it, nothing personal stays reachable. The fix: the re-read resets `held` and drops that child from the list.
+
+Load: one more `CHILD#` page read per reached run with children; nothing else.
+
 ## [7.590.00] - 2026-12-13
 
 3g3-c Option A's rest, slice 3: the engineering agents in default after the move (docs/multi-workspace.md, 3g3-c; the

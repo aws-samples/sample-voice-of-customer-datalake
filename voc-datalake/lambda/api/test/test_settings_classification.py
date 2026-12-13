@@ -206,6 +206,16 @@ class TestErasure:
         assert 'files_not_checked' not in bare
         assert 'files_needing_review' not in bare
 
+    def test_the_job_view_carries_the_runs_holding_a_reached_engineering_run(self):
+        """(7.582.00's landing review) The live child runs that held an ended engineering run the erasure reached, by
+        their ids (jobs/retention/runs.py ``HOLDING_RUNS``), and how many runs they held: the runs to wait for."""
+        view = settings_handler.erasure_job_view({
+            'job_id': 'er_000000000001', 'status': 'completed', 'engineering_runs_held_by_child': 1,
+            'engineering_runs_holding': {'count': 1, 'keys': ['01JE00000000000000000000C0', 3], 'more': False}})
+        assert view['engineering_runs_holding'] == {'count': 1, 'keys': ['01JE00000000000000000000C0'], 'more': False}
+        assert view['engineering_runs_held_by_child'] == 1
+        assert 'engineering_runs_holding' not in settings_handler.erasure_job_view({'job_id': 'er_000000000002'})
+
     def test_the_job_view_says_whether_lineage_is_owed_and_why(self):
         """7.93.00 (3g-d2): the registries check, an owed lineage pass with its reason, and a replay."""
         view = settings_handler.erasure_job_view({

@@ -35,14 +35,19 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any, Final
 
+from shared.engineering_scope import ENGINEERING_WORKSPACE_BUCKET_ENV
+
 #: The bucket's variable on voc-retention (lib/stacks/retention-worker.ts, with the engineering agents only).
-BUCKET_ENV: Final = 'ENGINEERING_WORKSPACE_BUCKET'
+BUCKET_ENV: Final = ENGINEERING_WORKSPACE_BUCKET_ENV
 #: The run prefix's one kept part (the Mac's Q1: the run's manifest stays).
 KEPT: Final = '_manifest/'
 #: The most versions one step lists and deletes (DeleteObjects' own limit).
 MAX_VERSIONS: Final = 1000
+#: The most prefixes one run's erasure carries: its two own, or a page of its children's seeds.
+MAX_PREFIXES: Final = 2 + 100
 
 
 class ObjectsKeptChanging(RuntimeError):
@@ -61,7 +66,7 @@ def reports_prefix(scope: str, run_id: str) -> str:
 
 
 def seed_prefix(scope: str, child_id: str) -> str:
-    """A child run's restart seeds (``ws/<scope>/runs/<child>/_seed/``, harness/seed.py ``seeds_prefix``)."""
+    """A child run's restart seeds (``ws/<scope>/runs/<child>/_seed/``, runtime/harness/seed.py ``seed_prefix``)."""
     return f'{run_prefix(scope, child_id)}_seed/'
 
 
@@ -70,12 +75,12 @@ def run_prefixes(scope: str, run_id: str) -> list[str]:
     return [run_prefix(scope, run_id), reports_prefix(scope, run_id)]
 
 
+@dataclass(frozen=True)
 class EngineeringObjects:
     """The bucket's object erasure: ``s3`` is boto3's S3 client, ``bucket`` voc-eng-workspace's name."""
 
-    def __init__(self, s3: Any, bucket: str) -> None:
-        self._s3 = s3
-        self._bucket = bucket
+    s3: Any
+    bucket: str
 
     def step(self, prefix: str, after: Mapping[str, str] | None) -> tuple[int, dict[str, str] | None, bool]:
         """One page under ``prefix`` from ``after`` (``{key, version}``, the markers past a page of kept versions; None:
@@ -84,14 +89,14 @@ class EngineeringObjects:
         lists from the same start again (what it deleted is gone); one that deleted nothing listed kept versions
         only, which are never deleted, so S3's own markers past it are a reliable place to resume."""
         kept_at = _kept_root(prefix)
-        request: dict[str, Any] = {'Bucket': self._bucket, 'Prefix': prefix, 'MaxKeys': MAX_VERSIONS}
+        request: dict[str, Any] = {'Bucket': self.bucket, 'Prefix': prefix, 'MaxKeys': MAX_VERSIONS}
         if after is not None:
             request['KeyMarker'], request['VersionIdMarker'] = after['key'], after['version']
-        page = self._s3.list_object_versions(**request)
+        page = self.s3.list_object_versions(**request)
         versions = [entry for entry in page.get('Versions', []) if _listed(entry, prefix, kept_at)]
         gone = [*versions, *(entry for entry in page.get('DeleteMarkers', []) if _listed(entry, prefix, kept_at))]
         if gone:
-            response = self._s3.delete_objects(Bucket=self._bucket, Delete={
+            response = self.s3.delete_objects(Bucket=self.bucket, Delete={
                 'Objects': [{'Key': entry['Key'], 'VersionId': entry['VersionId']} for entry in gone], 'Quiet': True})
             if response.get('Errors'):
                 raise RuntimeError(f'{len(response["Errors"])} engineering object versions could not be deleted')
@@ -137,7 +142,3 @@ def checked_objects(carried: object, bad: str, *, scope: str, run_id: str) -> di
                               or not isinstance(after['version'], str) or not after['version']):
         raise ValueError(bad)
     return {'prefixes': list(prefixes), 'after': None if after is None else dict(after)}
-
-
-#: The most prefixes one run's erasure carries: its two own, or a page of its children's seeds.
-MAX_PREFIXES: Final = 2 + 100
