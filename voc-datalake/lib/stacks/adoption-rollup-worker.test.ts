@@ -9,7 +9,7 @@ import path from 'node:path';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { MIGRATION_FREEZE_READ_CONDITION } from '../test-support/iam-statements';
+import { MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION } from '../test-support/iam-statements';
 import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import {
@@ -87,18 +87,20 @@ describe('the voc-adoption-rollup job', () => {
           StringEquals: { 'dynamodb:Select': 'COUNT' } } },
       { sid: 'QueryProjects', actions: ['dynamodb:Query'], target: 'Projects',
         condition: projected(PROJECT_QUERY_PARTITIONS, PROJECT_QUERY_ATTRIBUTES) },
-      // The migration's freeze row (3h-M3s-6): its keys only, its one GetItem.
+      // The migration's freeze row (3h-M3s-6): its keys only, its one GetItem; and the cut-over's mark (7.581.00):
+      // its keys and migrated_to.
       { sid: undefined, actions: ['dynamodb:GetItem'], target: 'Workspaces', condition: MIGRATION_FREEZE_READ_CONDITION },
+      { sid: undefined, actions: ['dynamodb:GetItem'], target: 'Workspaces', condition: MIGRATION_MARK_READ_CONDITION },
       { sid: 'QueryWorkspaceListing', actions: ['dynamodb:Query'], target: 'Workspaces',
         condition: projected(['WORKSPACES'], ['pk', 'sk', 'workspace_id', 'status']) },
     ]);
   });
 
-  it('never Scans, gets (but the freeze row), updates, deletes or batches, and never reaches voc-feedback', () => {
+  it('never Scans, gets (but the freeze row and the mark), updates, deletes or batches, and never reaches voc-feedback', () => {
     const actions = new Set(dynamodbStatements().flatMap((s) => s.actions));
     expect([...actions].sort(byCodeUnit)).toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query']);
     expect(dynamodbStatements().filter((s) => s.actions.includes('dynamodb:GetItem')).map((s) => s.condition))
-      .toStrictEqual([MIGRATION_FREEZE_READ_CONDITION]);
+      .toStrictEqual([MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION]);
     expect(dynamodbStatements().map((s) => target(s.resource)).filter((t) => t.startsWith('Feedback'))).toStrictEqual([]);
   });
 

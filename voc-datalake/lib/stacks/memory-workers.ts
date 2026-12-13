@@ -30,7 +30,9 @@ import { WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
-import { grantMigrationFreezeRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
+import {
+  grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads,
+} from '../utils/workspace-resolution-grants';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
 
 /** Extractor ceiling; the queue's visibility timeout is derived from it. */
@@ -165,10 +167,12 @@ export class MemoryWorkers extends Construct {
     // A workspace's sessions only while it is active (lambda/shared/workspace.py is_active): its META row, GetItem
     // on WS#* only.
     const workspaceEnv = grantWorkspaceMembershipReads(workspacesTable, role);
-    // The deployment's sessions are left while the migration's freeze is set (scanner `_unless_frozen`): that one
-    // row, its keys only. The scheduled scan is recorded first and ended after (scanner `lambda_handler`,
-    // shared/scheduled_runs.py): a run row's put in voc-aggregates, nothing else of it.
+    // The deployment's sessions are left while the migration's freeze is set, or once the deployment moved (scanner
+    // `_unless_frozen`, 7.581.00): the freeze row, its keys only, and the mark, its keys and `migrated_to`. The
+    // scheduled scan is recorded first and ended after (scanner `lambda_handler`, shared/scheduled_runs.py): a run
+    // row's put in voc-aggregates, nothing else of it.
     grantMigrationFreezeRead(role, workspacesTable);
+    grantMigrationMarkRead(role, workspacesTable);
     grantScheduledRunRecord(role, aggregatesTable);
     kmsKey.grantEncryptDecrypt(role);
     this.extractQueue.grantSendMessages(role);
@@ -208,10 +212,12 @@ export class MemoryWorkers extends Construct {
       resources: [workspacesTable.tableArn],
       conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
     }));
-    // The deployment's sweep is skipped while the migration's freeze is set (retention `sweep`): that one row, its
-    // keys only. The sweep is recorded first and ended after (retention `lambda_handler`, shared/scheduled_runs.py):
-    // a run row's put in voc-aggregates, nothing else of it.
+    // The deployment's sweep is skipped while the migration's freeze is set, or once the deployment moved (retention
+    // `sweep`, 7.581.00): the freeze row, its keys only, and the mark, its keys and `migrated_to`. The sweep is
+    // recorded first and ended after (retention `lambda_handler`, shared/scheduled_runs.py): a run row's put in
+    // voc-aggregates, nothing else of it.
     grantMigrationFreezeRead(role, workspacesTable);
+    grantMigrationMarkRead(role, workspacesTable);
     grantScheduledRunRecord(role, aggregatesTable);
 
     const fn = createWorkerFunction(this, 'MemoryRetention', {

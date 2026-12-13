@@ -27,8 +27,8 @@ CATEGORIES = [{'name': 'shipping', 'subcategories': []}, {'name': 'billing', 'su
 
 @pytest.fixture(autouse=True)
 def the_deployment_is_not_frozen(monkeypatch):
-    """The migration's freeze is not set (handler.py ``_deployment_frozen``, which reads voc-workspaces: none here),
-    unless a test restores the real read (test_dispatch_freeze.py)."""
+    """The migration's freeze is not set and the deployment has not moved (handler.py ``_deployment_frozen``, which
+    reads voc-workspaces: none here), unless a test restores the real read (test_dispatch_freeze.py)."""
     from briefing import handler
 
     monkeypatch.setattr(handler, '_deployment_frozen', lambda: False)

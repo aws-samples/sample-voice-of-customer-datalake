@@ -35,6 +35,7 @@ from shared.exceptions import ApiError
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
 from shared.scheduled_runs import recorded_run
 from shared.warm_init import warm_at_init
 
@@ -98,32 +99,35 @@ def consume(event: Mapping[str, Any], now: datetime) -> dict[str, list[dict[str,
 def run_dispatch(now: datetime) -> dict[str, Any]:
     """The schedule's tick: queue the subscribers whose brief is due (``briefing/dispatch.py``). Every brief is the
     deployment's (a workspace's comes with S10), so while the migration's freeze is set (``_deployment_frozen``, M3's
-    cut-over: docs/multi-workspace.md "The scheduled jobs") nobody is queued (``BriefDispatchDeploymentFrozen``); a
-    freeze that cannot be read fails the tick, the next one tries again. A Refresh is not a schedule (the settings
-    API refuses it while frozen, shared/deployment_freeze.py), and a build already queued is drained by M3's
-    quiescence."""
+    cut-over: docs/multi-workspace.md "The scheduled jobs") nobody is queued (``BriefDispatchDeploymentFrozen``), and
+    once the deployment moved (a mark and no freeze, 7.581.00) nobody is either, counted the same and named
+    ``deployment_moved`` (question 12: the briefs stay the deployment's until S10, so none is built from the old keys
+    after the move); a freeze or a mark that cannot be read fails the tick, the next one tries again. A Refresh is
+    not a schedule (the settings API refuses it while frozen, shared/deployment_freeze.py), and a build already
+    queued is drained by M3's quiescence."""
     queue_url = os.environ.get('BRIEFING_QUEUE_URL', '')
     resources = tables()
     if not queue_url or resources.aggregates is None:
         logger.warning('Brief dispatcher not configured; nothing to do')
         return {'subscribers': 0, 'queued': 0}
-    if _deployment_frozen():
-        logger.info("Brief dispatch skipped: the migration's freeze is set")
+    if closed := _deployment_frozen():
+        logger.info(f'Brief dispatch skipped: {branch_closed_because(closed)}')
         metrics.add_metric(name='BriefDispatchDeploymentFrozen', unit='Count', value=1)
-        return {'subscribers': 0, 'queued': 0, 'skipped': 'deployment_frozen'}
+        return {'subscribers': 0, 'queued': 0, 'skipped': branch_skip(closed)}
     summary = dispatch(resources.aggregates, get_sqs_client(), queue_url, now)
     metrics.add_metric(name='BriefsQueued', unit='Count', value=summary['queued'])
     return summary
 
 
-def _deployment_frozen() -> bool:
-    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``: one strongly consistent
-    GetItem of ``MIGRATION#freeze`` in voc-workspaces, its keys). Without ``WORKSPACES_TABLE`` nothing can tell, so it
-    raises, as a failed read does: never read as not frozen."""
+def _deployment_frozen() -> BranchClosed | None:
+    """Why the dispatch is closed, else None: ``'frozen'`` while the migration's freeze is set, ``'moved'`` once the
+    cut-over's mark stands with no freeze (shared/migration_mark.py ``deployment_branch_closed``: the freeze row, then
+    the mark, each one strongly consistent GetItem in voc-workspaces; the name kept from before the mark, 7.581.00).
+    Without ``WORKSPACES_TABLE`` nothing can tell, so it raises, as a failed read does: never read as open."""
     name = os.environ.get('WORKSPACES_TABLE', '')
     if not name:
         raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
-    return deployment_frozen(_table(name))
+    return deployment_branch_closed(_table(name), read_freeze=deployment_frozen)
 
 
 def _is_sqs(event: Mapping[str, Any]) -> bool:

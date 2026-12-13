@@ -12,7 +12,8 @@ A reader holds GetItem on this one key, these attributes only (lib/stacks/retent
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar, Final
+from collections.abc import Callable
+from typing import Any, ClassVar, Final, Literal
 
 from shared.aws import consistent_item
 from shared.migration_freeze import deployment_frozen
@@ -108,3 +109,31 @@ def deployment_moved(workspaces: Any) -> bool:
     ``DeploymentMoved``). One or two strongly consistent GetItems (the freeze row only when a mark exists); a failed
     read raises (never read as not moved)."""
     return consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES) is not None and not deployment_frozen(workspaces)
+
+
+#: Why a scheduled job leaves the deployment's branch (``deployment_branch_closed``).
+BranchClosed = Literal['frozen', 'moved']
+
+
+def deployment_branch_closed(workspaces: Any, *, read_freeze: Callable[[Any], bool] = deployment_frozen,
+                             ) -> BranchClosed | None:
+    """Why a scheduled job leaves the deployment's branch, else None (the route split's slice C1, 7.581.00):
+    ``'frozen'`` while M3's freeze row stands (the mark is not read then), else ``'moved'`` while a mark row is there
+    (any mark, a malformed one too: only an absent row opens the branch, so no job writes the deployment's old keys
+    once default holds them, docs/multi-workspace.md "The scheduled jobs"). The freeze row then the mark, each one
+    strongly consistent GetItem, never cached; a failed read raises (never read as open). ``read_freeze``: the
+    freeze's reader, a job's own name for ``deployment_frozen`` (the one its tests stand in for)."""
+    if read_freeze(workspaces):
+        return 'frozen'
+    return 'moved' if consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES) is not None else None
+
+
+def branch_skip(closed: BranchClosed | bool | None) -> str:
+    """A skip's reason in a job's result: ``deployment_moved`` for ``'moved'``, else ``deployment_frozen`` (any other
+    reason that closes the branch, a job's stand-in's True too, reads as the freeze, as before the mark)."""
+    return 'deployment_moved' if closed == 'moved' else 'deployment_frozen'
+
+
+def branch_closed_because(closed: BranchClosed | bool | None) -> str:
+    """The end of a skip's log line, ``branch_skip``'s reason in words."""
+    return 'the deployment moved into default' if closed == 'moved' else "the migration's freeze is set"

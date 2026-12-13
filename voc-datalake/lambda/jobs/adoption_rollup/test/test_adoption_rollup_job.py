@@ -18,6 +18,7 @@ from jobs.adoption_rollup import handler
 from jobs.adoption_rollup.handler import Rollup, RollupIncomplete, handle_event
 from shared.indexes import AGENTS_LISTING_INDEX, CONVERSATIONS_BY_KIND_INDEX
 from shared.migration_freeze import FREEZE_KEY
+from shared.migration_mark import MARK_KEY
 from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 
 ACME = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -150,9 +151,10 @@ def test_a_rebuild_the_same_day_writes_the_same_items(tables):
 
 def test_it_only_queries_the_four_tables_and_only_puts_to_the_aggregates(tables):
     """Each table the rollup is handed exposes the one call it may make: a Scan, a GetItem or any write to a read
-    table, or a read of voc-aggregates, would raise AttributeError (voc-workspaces' one GetItem: the migration's
-    freeze row, its key checked). No feedback table is handed to it at all."""
+    table, or a read of voc-aggregates, would raise AttributeError (voc-workspaces' two GetItems: the migration's
+    freeze row, then the cut-over's mark, 7.581.00, each key checked). No feedback table is handed to it at all."""
     queried: list[str] = []
+    read: list[dict] = []
 
     def only_queries(table: Any) -> SimpleNamespace:
         def query(**kwargs: Any) -> Any:
@@ -162,8 +164,9 @@ def test_it_only_queries_the_four_tables_and_only_puts_to_the_aggregates(tables)
         return SimpleNamespace(query=query, name=table.name)
 
     def freeze_read(**request: Any) -> Any:
-        # voc-workspaces' one GetItem: the migration's freeze row (3h-M3s-6), never another key.
-        assert request['Key'] == FREEZE_KEY
+        # voc-workspaces' GetItems: the migration's freeze row (3h-M3s-6), then the mark (7.581.00), no other key.
+        read.append(request['Key'])
+        assert request['Key'] in (FREEZE_KEY, MARK_KEY)
         return tables['workspaces'].get_item(**request)
 
     workspaces = SimpleNamespace(**vars(only_queries(tables['workspaces'])), get_item=freeze_read)
@@ -173,6 +176,7 @@ def test_it_only_queries_the_four_tables_and_only_puts_to_the_aggregates(tables)
                     now=lambda: NOW)
     assert handle_event({}, rollup)['written'] == 3
     assert set(queried) == {'projects', 'workspaces', 'conversations', 'agents'}
+    assert read == [FREEZE_KEY, MARK_KEY]
 
 
 def test_every_project_query_is_projected(tables):

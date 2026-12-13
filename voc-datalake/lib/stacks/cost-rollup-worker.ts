@@ -14,7 +14,8 @@
  *     `UNATTRIBUTED#COST` (no read, no update, no delete: a rerun overwrites the whole item);
  *   - voc-workspaces: a `META`'s status (`grantWorkspaceStatusRead`: no row is written for a workspace that is
  *     not active) and the migration's freeze row, its keys only (`grantMigrationFreezeRead`: while it is set the
- *     deployment's row is left, 3h-M3s-6);
+ *     deployment's row is left, 3h-M3s-6). The freeze alone leaves that row, never the move: no mark read
+ *     (7.581.00: `DEPLOYMENT#COST` is kept, scripts/workspaces/migration_families.py, so it is written once moved);
  *   - the Core key for both tables. No Bedrock: the job calls no model.
  * No reserved concurrency (a Workshop Studio account cannot spare one, CHANGELOG 7.23.00 Known issues): two runs at
  * once write the same whole items, so the later overwrites. No async retry: the next tick reruns a
@@ -78,8 +79,9 @@ export function createCostRollupWorker(scope: Construct, id: string, props: Cost
     grant: (role, worker) => {
       grantUsageSearch(cdk.Stack.of(worker), role, props.lambdaLogGroupPattern);
       grantWorkspaceStatusRead(role, props.workspacesTable);
-      // The deployment's rows are left while the migration's freeze is set (handler.py `handle_event`); the run is
-      // recorded first and ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
+      // The deployment's rows are left while the migration's freeze is set, and only then: the move never leaves its
+      // kept DEPLOYMENT#COST, so no mark read (handler.py `handle_event`, 7.581.00); the run is recorded first and
+      // ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
       grantMigrationFreezeRead(role, props.workspacesTable);
       grantScheduledRunRecord(role, props.aggregatesTable);
     },

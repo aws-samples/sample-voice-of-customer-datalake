@@ -17,7 +17,8 @@
  *     Delete — the lock is released by expiring it;
  *   - voc-workspaces: Query of the `WORKSPACES` listing partition only (the tick's fan-out) and the status GetItem
  *     (`grantWorkspaceStatusRead`: a workspace's scan writes only while it is active), and the migration's freeze
- *     row's GetItem, its keys only (`grantMigrationFreezeRead`: the tick skips the deployment's scan while frozen);
+ *     row's GetItem, its keys only (`grantMigrationFreezeRead`: the tick skips the deployment's scan while frozen),
+ *     and the cut-over's mark's, its keys and `migrated_to` (`grantMigrationMarkRead`: and once moved, 7.581.00);
  *   - lambda:InvokeFunction on this function only (the tick's per-workspace runs);
  *   - aggregates: GetItem (source profiles, our brand name, the model picker), and PutItem of the deployment's scan's
  *     run row in `MIGRATION#job_runs` only (`grantScheduledRunRecord`: the migration sees a scan under way);
@@ -48,7 +49,9 @@ import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { scheduleWorker, workerRole } from '../utils/worker-lambda';
-import { grantMigrationFreezeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import {
+  grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceStatusRead,
+} from '../utils/workspace-resolution-grants';
 import { grantWorkspaceRadarExaKeyRead } from '../utils/workspace-secrets';
 
 export interface RadarScanWorkerProps {
@@ -110,9 +113,11 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
   }));
   // A workspace's scan writes only while the workspace is active (its META status, projected: 4d-1).
   grantWorkspaceStatusRead(role, props.workspacesTable);
-  // The tick skips the deployment's scan while the migration's freeze is set (handler.py `_deployment_frozen`):
-  // that one row, its keys only.
+  // The tick skips the deployment's scan while the migration's freeze is set, or once the deployment moved
+  // (handler.py `_deployment_frozen`, 7.581.00): the freeze row, its keys only, and the mark, its keys and
+  // `migrated_to`.
   grantMigrationFreezeRead(role, props.workspacesTable);
+  grantMigrationMarkRead(role, props.workspacesTable);
   role.addToPolicy(new iam.PolicyStatement({
     actions: ['lambda:InvokeFunction'],
     resources: [cdk.Stack.of(worker).formatArn({

@@ -33,7 +33,7 @@ own for that workspace's: ``shared.radar_exa_key``, read once per scan) and each
 available the scan records ``web_search_unavailable`` and does nothing.
 
 Env: ``RADAR_TABLE``, ``AGGREGATES_TABLE``, ``RADAR_EXA_PARAMETER``, ``WORKSPACE_PARAMETER_PREFIX`` (a workspace's own
-Exa key), ``WORKSPACES_TABLE`` (the tick's fan-out and its freeze read),
+Exa key), ``WORKSPACES_TABLE`` (the tick's fan-out and its read of the freeze and the mark),
 ``WEB_SEARCH_GATEWAY_URL`` (optional).
 """
 
@@ -56,6 +56,7 @@ from shared.http_utils import fetch_public_url
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
 from shared.radar_brands import RadarBrand, effective_brands, load_brand_list
 from shared.radar_exa_key import load_exa_key, load_workspace_exa_key
 from shared.radar_keys import brand_state_key, owned_row, scan_key
@@ -192,11 +193,12 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
     something that is not a workspace id is refused, never scanned as the deployment's. The schedule's tick
     (no workspace) first fans out to every active workspace (``fan_out``), then scans the deployment's as before,
     unless the migration's freeze is set (``_deployment_frozen``, M3's cut-over: docs/multi-workspace.md "The
-    scheduled jobs"): then the deployment's brands are skipped (``RadarScanDeploymentFrozen``) and only the
-    workspaces scan. Only the tick reads it: a "Scan now" naming no workspace is not a schedule (the freeze's write
-    refusals are M3's own slices). Either scan of the deployment's runs inside ``recorded_run('radar_scan', …)``
-    (shared/scheduled_runs.py, 3h-M1 item 6), its row written before the freeze read and ended after; a workspace's
-    scan writes none.
+    scheduled jobs") or the deployment moved (a mark and no freeze, 7.581.00; ``deployment_moved``): then the
+    deployment's brands are skipped (``RadarScanDeploymentFrozen``) and only the workspaces scan. Only the tick
+    reads them: a "Scan now" naming no workspace is not a schedule (the freeze's write refusals are M3's own
+    slices). Either scan of the deployment's runs inside ``recorded_run('radar_scan', ...)``
+    (shared/scheduled_runs.py, 3h-M1 item 6), its row written before the read of the freeze and the mark and ended
+    after; a workspace's scan writes none.
     """
     refused, workspace = message_scope(event)
     if refused:
@@ -209,28 +211,29 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
     if mode == 'scheduled':
         fan_out()
     # The deployment's scan is recorded for the migration (shared/scheduled_runs.py, 3h-M1 item 6): its row is
-    # written before the freeze is read, so a run that read "not frozen" is already seen when M3 sets it, and is
-    # ended however the scan ends. No AGGREGATES_TABLE: it raises before the freeze read, never scanning unrecorded.
-    # A failed first put raises after the fan-out, as a failed freeze read does (no retry: the next tick, or a re-run,
-    # fans out again, and each workspace's scan is held to its own cadence).
+    # written before the freeze and the mark are read, so a run that read "not frozen" is already seen when M3 sets
+    # it, and is ended however the scan ends. No AGGREGATES_TABLE: it raises before those reads, never scanning
+    # unrecorded. A failed first put raises after the fan-out, as a failed freeze or mark read does (no retry: the
+    # next tick, or a re-run, fans out again, and each workspace's scan is held to its own cadence).
     aggregates = _tables(AGGREGATES_TABLE)[0] if AGGREGATES_TABLE else None
     with recorded_run(aggregates, 'radar_scan', context, datetime.now(UTC)):
-        # After the fan-out, so the workspaces still scan; a read that fails raises (never read as not frozen).
-        if mode == 'scheduled' and _deployment_frozen():
-            logger.info("Radar: the deployment's scan skipped: the migration's freeze is set")
+        # After the fan-out, so the workspaces still scan; a read that fails raises (never read as not closed).
+        if mode == 'scheduled' and (closed := _deployment_frozen()):
+            logger.info(f"Radar: the deployment's scan skipped: {branch_closed_because(closed)}")
             metrics.add_metric(name='RadarScanDeploymentFrozen', unit=MetricUnit.Count, value=1)
-            return {'status': 'skipped', 'reason': 'deployment_frozen'}
+            return {'status': 'skipped', 'reason': branch_skip(closed)}
         return _scan_in(event, context, mode, workspace)
 
 
-def _deployment_frozen() -> bool:
-    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``: one strongly
-    consistent GetItem of ``MIGRATION#freeze``, its keys). A tick without ``WORKSPACES_TABLE`` cannot tell, so it
-    raises, as a failed read does: the deployment's scan fails (no retry: the function's own retries are 0) and the
-    next tick reads it again."""
+def _deployment_frozen() -> BranchClosed | None:
+    """Why the deployment's scan is skipped, else None: ``'frozen'`` while the migration's freeze is set, ``'moved'``
+    once the cut-over's mark stands with no freeze (shared/migration_mark.py ``deployment_branch_closed``: the freeze
+    row, then the mark, each one strongly consistent GetItem; the name kept from before the mark, 7.581.00). A tick
+    without ``WORKSPACES_TABLE`` cannot tell, so it raises, as a failed read does: the deployment's scan fails (no
+    retry: the function's own retries are 0) and the next tick reads it again."""
     if not WORKSPACES_TABLE:
         raise ConfigurationError("Radar's scheduled tick needs WORKSPACES_TABLE to read the migration's freeze")
-    return deployment_frozen(_tables(WORKSPACES_TABLE)[0])
+    return deployment_branch_closed(_tables(WORKSPACES_TABLE)[0], read_freeze=deployment_frozen)
 
 
 def fan_out() -> int:

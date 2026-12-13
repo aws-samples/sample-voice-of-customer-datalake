@@ -21,7 +21,9 @@ import {
   SCHEDULE_TARGET_RETRY_ATTEMPTS,
 } from './ingestion-stack';
 import { itemAt } from '../test-support/guards';
-import { MIGRATION_FREEZE_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
+import {
+  MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION,
+} from '../test-support/iam-statements';
 import { capitalize } from '../plugin-loader';
 import { synthIngestionStacks, synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { SYNTH_ACCOUNT, SYNTH_REGION } from '../test-support/synth-app';
@@ -301,6 +303,8 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
     .filter((grant) => JSON.stringify(grant.resource).includes('Workspaces'));
   const isFreezeRead = (grant: { condition: unknown }) =>
     JSON.stringify(grant.condition) === JSON.stringify(MIGRATION_FREEZE_READ_CONDITION);
+  const isMarkRead = (grant: { condition: unknown }) =>
+    JSON.stringify(grant.condition) === JSON.stringify(MIGRATION_MARK_READ_CONDITION);
   const s3ImportIngestor = () => {
     const unscheduled = Object.keys(template.findResources('AWS::Lambda::Function'))
       .filter((id) => id.startsWith(`Ingestor${capitalize('s3_import')}`));
@@ -336,7 +340,7 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
     const roles = [...new Set([...scheduledIngestors().map((s) => s.roleId), s3ImportIngestor().Role['Fn::GetAtt'][0],
       ...capture])];
     expect(roles).toHaveLength(4);
-    const reads = workspaceGetItems().filter((grant) => !isFreezeRead(grant));
+    const reads = workspaceGetItems().filter((grant) => !isFreezeRead(grant) && !isMarkRead(grant));
     expect(reads.map((grant) => grant.roles).flat().sort(byCodeUnit)).toStrictEqual([...roles].sort(byCodeUnit));
     for (const grant of reads) {
       expect(grant.condition).toStrictEqual(WORKSPACE_STATUS_READ_CONDITION);
@@ -353,6 +357,10 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
     // M3's freeze is set. One statement per scheduled role, on its own role.
     const freezeReads = workspaceGetItems().filter(isFreezeRead);
     expect(freezeReads.map((grant) => grant.roles.join(' and ')).sort(byCodeUnit))
+      .toStrictEqual(scheduledIngestors().map((s) => s.roleId).sort(byCodeUnit));
+    // ... and the cut-over's mark beside it, its keys and migrated_to (7.581.00: the tick skips it once moved).
+    const markReads = workspaceGetItems().filter(isMarkRead);
+    expect(markReads.map((grant) => grant.roles.join(' and ')).sort(byCodeUnit))
       .toStrictEqual(scheduledIngestors().map((s) => s.roleId).sort(byCodeUnit));
   });
 

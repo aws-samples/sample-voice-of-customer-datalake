@@ -49,7 +49,7 @@ import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createWorkerFunction, grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { engineeringWorkspaceOf } from '../utils/engineering-workspace';
 import {
-  grantMigrationFreezeRead, grantOneWorkspaceMembershipReads, grantWorkspaceMembershipReads,
+  grantMigrationFreezeRead, grantMigrationMarkRead, grantOneWorkspaceMembershipReads, grantWorkspaceMembershipReads,
 } from '../utils/workspace-resolution-grants';
 import { grantHeartbeatEngineering } from './agent-heartbeat-engineering';
 import { denyHardCapWrites, denyIssueTriageWrites } from './engineering-runtime-grants';
@@ -318,10 +318,13 @@ export class AgentRuntime extends Construct {
     aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
     kmsKey.grantEncryptDecrypt(role);
     stateMachine.grantStartExecution(role);
-    // The tick wakes nobody while the migration's freeze is set (heartbeat `run_heartbeat`): that one row, its keys.
+    // The tick wakes nobody while the migration's freeze is set, and none of the deployment's once it moved
+    // (heartbeat `run_heartbeat`, 7.581.00): the freeze row, its keys, and the mark, its keys and `migrated_to`
+    // (once moved, read again for the workspace default's pass may wake agents in, `_wakes_in_the_marked`).
     // The tick is recorded first and ended after (heartbeat `lambda_handler`, shared/scheduled_runs.py): a run row's
     // put in voc-aggregates.
     grantMigrationFreezeRead(role, this.props.workspacesTable);
+    grantMigrationMarkRead(role, this.props.workspacesTable);
     // With -c engineeringWorkspace (3g3-r2b), the tick also wakes default's agents in default's workspace, each run
     // acting as its owner: their membership there is read first, in that one workspace's partition only.
     const runsWorkspace = engineeringWorkspaceOf(this);

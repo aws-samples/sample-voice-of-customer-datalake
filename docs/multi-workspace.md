@@ -233,6 +233,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.577.00 | 3g3-c Option A's rest, slice 1 (operator tooling; nothing a person uses changes): **M1 places the engineering agents' rows and objects as moving.** voc-engineering's `WS#default#…` and voc-agents' `CONNECTIONS#default…`, `ISSUE_RUN#default` and `ISSUE_TRIAGE#default` move, by E1's and E3's steps (the refusal was out of date: parts 3 and 4 built default's delete and the erasure of them); an issue claim under any other scope stays a blocker of its own. The engineering workspace bucket is counted by key: `ws/default/…` moves (E2's step), a workspace's `ws/<id>/…` is its own, anything else is unplaced. `family_forms` still refuses until slice 2. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.577.00. |
 | 7.578.00 | 3g3-c Option A's rest, slice 2a (nothing changes before a freeze row or a mark exists): **the engineering agents' writes are refused under M3's freeze, and M1 counts a live engineering run as busy.** The board API's and the broker's function URLs ask `lambda/engineering/freeze.py` `write_refusal` before a write: the 503 under the freeze and, while the scope is still `default`, the 409 `moved_into_default` after the move; their roles read the freeze row, the mark and the guard. M1's `engineering_runs` counts the runs the supervisor still watches (`WS#default#RUNS`). `family_forms` still refuses until slice 2b. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.578.00. |
 | 7.580.00 | 3g3-c Option A's rest, slice 2b (outside a migration nothing changes; while a default migrates, `-c migrationDefault`, an operator's flag, gives the erasure its reach, and without it an erasure that would reach the engineering data fails closed and M2's two engineering steps, an operator's script, refuse): **an erasure by email reaches M2's engineering copies before the cut-over's step 7, and M1 stops declaring `family_forms`.** With `-c migrationDefault=<default's id>` (deployed after `create-default`, dropped at step 7, refused beside `-c engineeringWorkspace`) voc-retention carries `MIGRATION_DEFAULT_WORKSPACE` and the engineering erasure's partitions for that one id beside `default`'s, and walks both (`engineering_lineage.py` `walked_scopes`; default's own jobs gain no engineering reach). M2's `engineering` and `engineering-agents` refuse `erasure_not_ready` until voc-retention names default's id, and while default migrates without the flag an erasure (or a window reaching the engineering marks, every run's last phase, so its other marks are made) fails, named, never missing the copies. M1 is ready when every check passes: `DECLARED` is empty, its tie in `test_migrate_default_engineering_tie.py`. Not in it: the engineering bucket's objects, which no erasure reaches (the owner's question); E2's `--apply` is held until it is answered. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.580.00. |
+| 7.581.00 | 3h-M3, **the route split's slice C1, the scheduled jobs** (precondition (e4); nothing changes before a mark exists, and only M3's script, its `run --apply` still refused, writes one): **after the close every scheduled job leaves the deployment's branch**, not only while the freeze row stands (`shared/migration_mark.py` `deployment_branch_closed`: the freeze row, then the mark, each strongly consistent and uncached, any mark row closing it, a failed read raising), so none writes the old keys default no longer reads: the plugins' ingestion ticks, the Radar scan, the memory scanner and retention, the brief dispatch (all of it, question 12: no scheduled brief from the move until S10), the agents' heartbeat (its deployment pass only: default's still runs with `-c engineeringWorkspace` naming the mark's workspace, the hold's runbook line; with none, or another, it wakes no agent, warned and counted, `AgentHeartbeatDefaultPassSkipped`) and the adoption rollup, each keeping its fail-closed shape and metric (which now means "the deployment's branch closed"), the log naming the move, and the result too where the job returns one (`deployment_moved`); each of those seven jobs' roles reads the mark (`grantMigrationMarkRead`). The cost rollup reads the freeze alone, by design: it skips its deployment row only while frozen (`DEPLOYMENT#COST` is kept, a platform row default never reads, so the move never leaves it and it is written once moved), and its role holds no mark read. [The scheduled jobs](#quiescence)' table says what each does after the mark. With 7.575.00's review nits (the rollback check's audit row, check (3)'s second cause, VocWebSearchStack's one function). C2 (S3) and C3 (email) owed. Load: at most one more GetItem per job run (two for the heartbeat once moved), on one key. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.581.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3525,19 +3526,48 @@ a stream's backlog and Lambda's queue of asynchronous invocations are not read e
 **The scheduled jobs.** Each schedule that serves the deployment's scope skips only **the deployment's branch**
 while the freeze row is set, never a workspace's (their schedules are shared: one rule per job or plugin fans out
 to the deployment and to each workspace), and after the mark it has no deployment branch, default taking its place
-as a workspace:
+as a workspace. **After the mark (7.581.00, the route split's slice C1):** each skip but the cost rollup's reads the
+cut-over's mark beside the freeze row (`shared/migration_mark.py` `deployment_branch_closed`: the freeze row, then
+the mark, each one strongly consistent GetItem, never cached; any mark row, a malformed one too, closes the branch; a
+failed read raises, as the freeze's does), so once the close lifts the freeze the deployment's branch stays skipped
+where it writes a family that moves or is rebuilt in default, never writing the old keys default no longer reads; the
+brief dispatch's whole branch stays skipped too, for question 12 (below), not for a family it writes. The cost rollup
+reads the freeze alone, by design: its deployment row is kept (`migration_families.py`), so the move never leaves it
+and it is skipped only while frozen; a mark read would only add a failure and a grant. Each of the seven skips' log
+line says the deployment moved, and it counts the same `*DeploymentFrozen` metric: after the mark these names mean
+"the deployment's branch closed", frozen or moved. The ticks, the Radar scan, the brief dispatch, the heartbeat and
+the adoption rollup also name `deployment_moved` in their result (`deployment_frozen` while frozen); the memory
+scanner and retention return counts only, so their log line and metric say it. Each of the seven jobs' roles holds
+the mark's GetItem beside the freeze row's (`grantMigrationMarkRead`, its keys and `migrated_to`); the cost rollup's
+holds the freeze row's only:
 
-| Job (schedule) | While frozen | After the mark |
-|---|---|---|
-| Each plugin's ingestion tick (the plugin's rate) | the deployment's branch skipped; each workspace's fan-out runs | default is one of the fan-out's workspaces (its `PLUGIN#` rows, written at step 5, read once writes open) |
-| The retention window (04:15 UTC) | deferred, not skipped: a run due during the freeze waits (quiescence) and runs late, once writes open | the platform's retention defaults (M0c) over default's items and over the old keys (addition 1), as over every workspace's |
-| The Radar scan (05:45 UTC) | the deployment's brands skipped | default's brands |
-| The memory scanner (15 min) and memory retention (03:15 UTC) | the deployment skipped | default's memories |
-| The briefing dispatch (15 min), with the release watch it reads | the deployment's briefs skipped | per workspace in full (S10) |
-| The agents' heartbeat (15 min) | the deployment's agents skipped | default's agents (copied with their finished runs, 3g3-r1; woken there since 7.471.00, 3g3-r2b) |
-| The adoption rollup (03:05 UTC) and the cost rollup (02:15 UTC) | the deployment's rollup skipped | default's; the deployment's cost history is kept |
-| The trial expiry (hourly) | unchanged (trial workspaces only) | unchanged: default is not a trial |
-| The engineering supervisor (1 min, `-c engineeringAgents=true`) | (3g3-c, a blocker) | (3g3-c) |
+| Job (schedule) | While frozen | The deployment's branch after the mark | Default after the mark |
+|---|---|---|---|
+| Each plugin's ingestion tick (the plugin's rate) | the deployment's branch skipped; each workspace's fan-out runs | skipped (`deployment_moved`), after the fan-out | default is one of the fan-out's workspaces (its `PLUGIN#` rows, written at step 5, read once writes open) |
+| The retention window (04:15 UTC) | deferred, not skipped: a run due during the freeze waits (quiescence) and runs late, once writes open | not a skip: the old keys are swept (addition 1) | the platform's retention defaults (M0c) over default's items and over the old keys (addition 1), as over every workspace's |
+| The Radar scan (05:45 UTC) | the deployment's brands skipped | skipped, after the fan-out | default's brands |
+| The memory scanner (15 min) and memory retention (03:15 UTC) | the deployment skipped | skipped; the workspaces' run | default's memories |
+| The briefing dispatch (15 min), with the release watch it reads | the deployment's briefs skipped | skipped: **no scheduled brief is sent from the move until S10** (question 12: a brief is the deployment's until S10, and one built after the move would read the deployment's old keys, which no longer change once default holds the data, so it would report stale figures as new). Its subscribers are not told the scheduled briefs stop until S10, and `POST /settings/my-briefing/refresh` stays open after the move (shared/deployment_freeze_routes.py), so a manual Refresh still builds a brief from the deployment's now-stale figures; owed (S10's): a notice to subscribers, and the refresh route's own refusal or re-scope | per workspace in full (S10) |
+| The agents' heartbeat (15 min) | the deployment's agents skipped | the deployment's pass skipped, its engineering agents' too (3g3-c opens them in a workspace); default's pass runs only with `-c engineeringWorkspace` naming the workspace the mark names (`migrated_to`); with no scope, or another, no agent is woken, warned and counted (`AgentHeartbeatDefaultPassSkipped`) | default's agents (copied with their finished runs, 3g3-r1; woken there since 7.471.00, 3g3-r2b) |
+| The adoption rollup (03:05 UTC) | the deployment's rollup skipped | skipped (`ADOPTION#ROLLUP` is rebuilt for default); the workspaces' are written | default's |
+| The cost rollup (02:15 UTC) | the deployment's row skipped; the workspaces' and the unattributed are written | written as before, the mark never read (the freeze alone, by design): `DEPLOYMENT#COST` is kept, a platform row default never reads (`migration_families.py`), so the move never leaves it and the deployment's own calls after the move and the workspaces deleted after it are still counted | default's; the deployment's cost history is kept and goes on |
+| The trial expiry (hourly) | unchanged (trial workspaces only) | no deployment branch | unchanged: default is not a trial |
+| The engineering supervisor (1 min, `-c engineeringAgents=true`) | (3g3-c, a blocker) | (3g3-c) | (3g3-c) |
+
+**The heartbeat after the mark needs `-c engineeringWorkspace`** (the hold's runbook): the deploy during M3's hold
+(precondition (g), the projects' switch) passes `-c engineeringWorkspace=<default's workspace id>`, the id M2's
+create-default run recorded (`MIGRATION#runs`), so default's agents wake in default once writes open. Without it the
+heartbeat **wakes no agent until a redeploy with the flag** (its deployment pass skipped, no default pass; never a
+write in the old keys): each tick warns, naming the fix ("redeploy with -c engineeringWorkspace=<default's
+workspace id> (at the hold, or now)"), and counts `AgentHeartbeatDefaultPassSkipped`. With the flag naming another
+workspace than the mark's
+`migrated_to` (or a mark naming no workspace id) the tick wakes none there either, warned and counted the same: no
+agent runs in a workspace the deployment did not move into. Owed (not built): a resume check that refuses to open
+writes while the deployed heartbeat's `-c engineeringWorkspace` is not the mark's `migrated_to`; an alarm on
+`AgentHeartbeatDefaultPassSkipped` (it and the `*DeploymentFrozen` metrics alarm nowhere yet, so a skipped default
+pass is seen only in the logs or the metric); and a malformed mark gives the jobs no signal of their own (each counts it
+as moved, `*DeploymentFrozen`; only the API's
+`DeploymentFreezeUnreadable` names it).
 
 Each skip is code the freeze needs (M3's slices); M1 lists the schedules the stacks hold, and refuses while one has
 no deployment skip and is not cleared otherwise (7.426.00: the retention window, deferred by the migration lock M3
@@ -3905,9 +3935,10 @@ comparison lands).
   lambda/stream/src/handler.ts), the assistant's calls to the APIs without the header
   (`lambda/stream/src/assistant/tools/internal-api.ts` `deploymentScoped`), the MCP server
   (`lambda/api/mcp_global_handler.py`: its tools' routes, and its own `MCPGTOKEN` and `MCPAUDIT#` writes, precondition
-  (a)), and the scheduled jobs: they skip the deployment's branch only while the freeze row stands (`deployment_frozen`,
-  [the scheduled jobs](#quiescence)), so once the close lifts it their deployment branch writes the old keys again.
-  **Slices A (7.566.00), B (7.567.00), D (7.574.00) and E (7.569.00) are built, C is owed** (the split in five, each
+  (a)), and the scheduled jobs: they skipped the deployment's branch only while the freeze row stood
+  (`deployment_frozen`, [the scheduled jobs](#quiescence)), so once the close lifted it their deployment branch wrote
+  the old keys again (C1, 7.581.00, closes it: they read the mark too).
+  **Slices A (7.566.00), B (7.567.00), D (7.574.00), E (7.569.00) and C's first part, C1 (7.581.00), are built; C2 and C3 are owed** (the split in five, each
   its own release; the answers to its questions change table lines, not the design). **All five
   land before `run --apply` is lifted, D and E included** (slice B, 7.567.00): after the move the stream's and the web
   app's sentences still send a person "outside a workspace", where the move's 409 answers, a dead end until they do:
@@ -3952,17 +3983,19 @@ comparison lands).
     lib/utils/snapstart.ts, and a published version keeps its own environment: an alias on a version from before the
     switch reads as off). It reads the stacks in M1's `STACKS` (scripts/workspaces/migrate_default.py), and
     VocWebSearchStack (us-east-1) is not one of them, so none of its functions is read, which is in order: its
-    Lambdas are CDK's own, with no projects path. With the app in us-east-1 there is one, CDK's `AwsCustomResource`
-    handler (its logical id starts with `AWS679f53fac002430cb0da5b7982bd2287`, the construct id), shared by the
-    stack's two custom resources: the web search connector's pin (lib/stacks/web-search-connector-pin.ts
-    `pinWebSearchConnector`, on whenever web search is, `bedrock-agentcore:UpdateGatewayTarget` on the gateway) and
-    the opt-in Bedrock use-case form (lib/stacks/bedrock-access-stack.ts `AnthropicUseCaseSubmission`,
-    `bedrock:PutUseCaseForModelAccess`): Bedrock and gateway grants only, no code of this repo's. With the app in
-    another region CDK adds its cross-region export writer for the gateway's URL and ARN
-    (lib/stacks/web-search-stack.ts, the cross-region references; its logical id starts with
-    `CustomCrossRegionExportWriter`), CDK's too. So the stack is outside the switch's scope. (The `AwsCustomResource`
-    handler is not one of `CDK_HANDLERS`, which names the four stacks' own; it goes unread because its stack is not in
-    `STACKS`.) It tells the switch by the functions' own rule (`project_request_scope.resolve_switch`) and requires
+    Lambdas are CDK's own, with no projects path. With the app in us-east-1 there is at most one, and only CDK's
+    `AwsCustomResource` handler (its logical id starts with `AWS679f53fac002430cb0da5b7982bd2287`, the construct
+    id), shared by the stack's two custom resources: the web search connector's pin
+    (lib/stacks/web-search-connector-pin.ts `pinWebSearchConnector`, on whenever web search is,
+    `bedrock-agentcore:UpdateGatewayTarget` on the gateway) and the opt-in Bedrock use-case form
+    (lib/stacks/bedrock-access-stack.ts `AnthropicUseCaseSubmission`, `bedrock:PutUseCaseForModelAccess`): Bedrock
+    and gateway grants only, no code of this repo's. With the app in another region CDK adds its cross-region export
+    writer (its logical id starts with `CustomCrossRegionExportWriter`), CDK's too, for the gateway's URL and ARN
+    (lib/stacks/web-search-stack.ts, the cross-region references) and, with the opt-in WAF, the web ACL's ARN that
+    VocCoreStack reads (`frontendWebAclArn`, bin/voc-datalake.ts). So the stack is outside the switch's scope. (The
+    `AwsCustomResource` handler is not one of `CDK_HANDLERS`, which names the four stacks' own; it goes unread because
+    its stack is not in `STACKS`.) It tells the switch by the functions' own rule
+    (`project_request_scope.resolve_switch`) and requires
     `LastUpdateStatus` `Successful` of each; a read that fails (`ClientError`, `BotoCoreError`) reports
     that one off as unreadable, never raised; `switch_off` names each one off, still updating or unreadable, with
     the reason, and no function at all reads as off. An alias weighted between two versions (`RoutingConfig`'s
@@ -3994,8 +4027,37 @@ comparison lands).
     The web app's agents calls send no header
     (frontend/src/api/agentsApi.ts), so inside default after the move they answer "open a workspace first": E. The
     web app's `projectsPerWorkspace` (frontend/scripts/deploy.sh) is not checked by the resume: a UX risk, named.
-  - **C, owed: the scheduled jobs and the writers no request reaches** (`deployment_branch_closed()` at the jobs'
-    call sites; email to the deployment's aliases re-routed to default; S3 objects outside `ws/` refused and kept).
+  - **C: the scheduled jobs and the writers no request reaches**, in three releases:
+    - **C1, built (7.581.00): the scheduled jobs.** Seven of the eight skips (the plugins' ingestion ticks, the Radar
+      scan, the memory scanner and retention, the brief dispatch, the agents' heartbeat, the adoption rollup) read
+      `shared/migration_mark.py` `deployment_branch_closed`: `frozen` while the freeze row stands (the mark not read),
+      else `moved` while any mark row is there (a malformed one too), each read strongly consistent and uncached, a
+      failed read raising as the freeze's does; so the deployment's branch stays skipped after the close where it writes
+      a family that moves or is rebuilt ([the scheduled jobs](#quiescence), its table's "after the mark" column). The
+      cost rollup reads the freeze alone, by design: it leaves its kept `DEPLOYMENT#COST` only while frozen and writes
+      it again once moved, so a mark read would only add a failure and a grant. The heartbeat skips only the
+      deployment's pass and runs default's only in the workspace the mark names (with `-c engineeringWorkspace` set to
+      it); the brief dispatch skips all, so no scheduled brief is sent from the move until S10 (question 12), and its
+      subscribers are not told so until S10; a manual Refresh (`POST /settings/my-briefing/refresh`, still open after
+      the move) still builds a brief from the deployment's now-stale figures. **Runbook line:** the deploy during M3's
+      hold passes `-c engineeringWorkspace=<default's workspace id>` (default's id at the hold, the one M2's
+      create-default run recorded, `MIGRATION#runs`), beside (g)'s `-c workspacesNative=true`; without it the heartbeat
+      wakes no agent until a redeploy with the flag (warned and counted, `AgentHeartbeatDefaultPassSkipped`). Each of
+      those seven jobs' roles gains the mark's GetItem (`grantMigrationMarkRead`); the cost rollup's does not. Each job
+      keeps its fail-closed shape (the ingestion ticks, the brief dispatch, the heartbeat and the Radar scan fail on a
+      failed read; the memory workers and the adoption rollup leave the branch and fail the run at the end) and its
+      `*DeploymentFrozen` metric, which after the mark means "the deployment's branch closed"; the reason is in the log,
+      and in the result where the job returns one (`deployment_moved`; not the memory workers'). A known gap: the
+      deployment's personal `MEM#` rows outlive their retention window after the move, since memory retention skips the
+      deployment's branch, until M4's cleanup (the 30 days, then the operator's reviewed cleanup). Owed: a resume check
+      on the heartbeat's `-c engineeringWorkspace` against the mark, an alarm on `AgentHeartbeatDefaultPassSkipped` (it
+      and the `*DeploymentFrozen` metrics alarm nowhere yet), a malformed mark's own signal in the jobs ([the scheduled
+      jobs](#quiescence)), the deployment's old `MEM#` rows swept by M4's cleanup, and S10's for the briefs: a notice to
+      subscribers that scheduled briefs stop after the move, and the refresh route's own refusal or re-scope.
+    - **C2, owed: S3 objects outside `ws/`** refused and kept.
+    - **C3, owed: email to the deployment's aliases** re-routed to default.
+    - Named, not in C: the queue consumers' backstop metric; the retention window (not a skip, above); the
+      engineering schedules (3g3-c).
   - **D, built: the chat stream, the assistant, the plan-step Lambda and MCP's tokens**, by A's rule.
     - The stream's freeze reader (lambda/stream/src/assistant/runtime/deployment-freeze.ts) reads the mark with no
       freeze too, by `deployment_freeze.py`'s rule (sticky once moved, a malformed mark moved to no workspace, a
@@ -4083,8 +4145,10 @@ comparison lands).
   comment on `RUNS_AFTER_M3_2` says the same: `run --apply` waits for M3-2, its route split ((e4)), M3-3b's verify and
   M2's counters' rebuild. This document adds (slice B, 7.567.00): the route split means all five of its slices, D and
   E included ((e4)), so `run --apply` is not lifted before they land. **The projects' switch and
-  the hold (the route split's slice B, 7.567.00):** the full deploy with `-c workspacesNative=true` runs during M3's
-  hold, so `--hold-max` is sized to that deploy (its default an hour, four at most). The resume opens
+  the hold (the route split's slice B, 7.567.00):** the full deploy with `-c workspacesNative=true` (and, since
+  7.581.00, `-c engineeringWorkspace=<default's workspace id>`, so the heartbeat wakes default's agents after the
+  mark) runs during M3's hold, so `--hold-max` is sized to that deploy (its default an hour, four at most). The resume
+  opens
   writes only once M1's release check passes again and every function, and each `live` alias, reports the switch on
   and its last update `Successful` (`scripts/workspaces/migrate_switch.py`, read by the resume's `_deploy_checks`,
   7.567.00). **The way back (M4)** after that deploy needs a redeploy
@@ -4164,15 +4228,21 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   function has been recycled: (1) in default (its workspace header), call `GET /me/workspaces/current`: its
   `deployment_shared` is `shared_refused`, the one rule the shared stores' writes are refused by
   (shared/project_request_scope.py, `SHARED_STORES_SPLIT` off), read from the same cached mark, and the call writes
-  nothing, so no write (no participant, no project) is needed to test the rule. It answers `deployment_shared`
-  false, and default's banner is gone, once the container that answered sees the fixed mark. One call reaches one
-  warm container, so it proves that container only; repeat it a few times, from more than one page, to reach
-  others. (2) Search every function's logs since the recycle for "names no workspace". A container logs it once,
-  when it first records the mark, so a new line after the recycle means the mark it read is still malformed (not
-  that a container was missed): read the mark again, set `migrated_to` to default's workspace id once more, and
-  recycle every function again. (3) A `deployment_shared` still true in default with no new line in the logs means
-  that container was not recycled: recycle it. The rollback runs before writes open, while the freeze stands, so no
-  container has seen the move and none needs recycling (the global MCP endpoint
+  no data, so no write (no participant, no project) is needed to test the rule (made by a platform administrator
+  who is not default's member, it writes one row: the entry's own audit, `AUDIT#WS#` in voc-workspaces, once per
+  cache fill, shared/workspace.py `_audit_platform_admin_entry`; a member's call writes nothing). It answers
+  `deployment_shared` false, and default's banner is gone, once the container that answered sees the fixed mark.
+  One call reaches one warm container, so it proves that container only; repeat it a few times, from more than one
+  page, to reach others. (2) Search every function's logs since the recycle for "names no workspace". A container
+  logs it once, when it first records the mark, so a new line after the recycle means the mark it read is still
+  malformed (not that a container was missed): read the mark again, set `migrated_to` to default's workspace id once
+  more, and recycle every function again. (3) A `deployment_shared` still true in default with no new line in the logs
+  means
+  that container was not recycled, or, with the projects' switch on, that its read of the mark failed (a move that
+  cannot be told reads as not moved, so default is refused): the sign of the second is `DeploymentFreezeUnreadable`
+  with an error type other than `MalformedMark` in that function's logs; call again (a failed read is not kept),
+  and if it stays, recycle it. The rollback runs before writes open, while the freeze stands, so no container has
+  seen the move and none needs recycling (the global MCP endpoint
   too: since 7.574.00 it reads the move as the Python APIs do, the freeze row first).
   **Built (7.537.00), and where it departs from the above:** `scripts/workspaces/migrate_rollback.py` (`rollback`,
   its own command) and `scripts/workspaces/migration_unroute.py` (the routes undone).

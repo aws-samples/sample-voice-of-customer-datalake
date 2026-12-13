@@ -286,7 +286,7 @@ def test_before_the_move_the_seams_backstop_lets_the_write_through(freeze, resol
     freeze(False, mark=None)
     try:
         scope = _seam_scope(resolve)
-    except (WorkspaceRequired, MovedIntoDefault) as refused:
+    except (WorkspaceRequired, MovedIntoDefault, deployment_freeze.DeploymentMoving) as refused:
         pytest.fail(f'the seam refused a write before the move: {refused.code}')
     else:
         assert scope == DEPLOYMENT

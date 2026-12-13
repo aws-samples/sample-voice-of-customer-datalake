@@ -263,7 +263,10 @@ export const MIGRATION_MARK_READ_ATTRIBUTES = ['pk', 'sk', 'migrated_to'] as con
 /** GetItem on the mark's one partition, its keys and `migrated_to` only: the old webhook address delivers into the
  *  workspace the mark names once writes open (plugins/_shared/base_webhook.py, 7.465.00), and (M3-2, 7.551.00) a
  *  role that refuses writes under the freeze refuses those in the workspace the mark names, reading the mark only
- *  while the freeze stands (lambda/shared/deployment_freeze.py); nothing is refused after the close. Never a write. */
+ *  while the freeze stands (lambda/shared/deployment_freeze.py); nothing is refused after the close. And (7.581.00)
+ *  every scheduled job that reads the freeze, but the cost rollup, reads the mark beside it, leaving the deployment's
+ *  branch once moved (lambda/shared/migration_mark.py `deployment_branch_closed`); the cost rollup reads the freeze
+ *  alone, since the deployment's cost row is kept after the move. Never a write. */
 export function grantMigrationMarkRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]);
 }

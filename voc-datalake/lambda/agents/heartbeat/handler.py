@@ -61,6 +61,13 @@ from shared.item_filters import NO_ITEM_FILTERS
 from shared.logging import logger, metrics
 from shared.metric_keys import CATEGORY_PREFIX, SUBCATEGORY_PREFIX
 from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import (
+    BranchClosed,
+    branch_closed_because,
+    branch_skip,
+    deployment_branch_closed,
+    marked_workspace,
+)
 from shared.request_workspace import is_current_member
 from shared.scheduled_runs import recorded_run
 from shared.scoped_query import SortRange, query_partition
@@ -70,7 +77,7 @@ from shared.ws_repo import WorkspaceScope, date_pk, metric_pk
 
 FEEDBACK_TABLE = os.environ.get('FEEDBACK_TABLE', '')
 AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
-# voc-workspaces: the migration's freeze row only (``_deployment_frozen``).
+# voc-workspaces: the migration's freeze row and the cut-over's mark only (``_deployment_frozen``).
 WORKSPACES_TABLE = os.environ.get('WORKSPACES_TABLE', '')
 
 STALE_RUN_HOURS: Final = 24
@@ -569,29 +576,68 @@ def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
     cut-over), default's in default's workspace (``_tick_scope``: a second listing, whatever the number of
     workspaces); while the migration's
     freeze is set (``_deployment_frozen``, M3's cut-over: docs/multi-workspace.md "The scheduled jobs") the tick
-    reads no agent, heals none and starts none (``AgentHeartbeatDeploymentFrozen``); a freeze that cannot be read
-    fails the tick, and the next one, 15 minutes later, tries again. A run already started, and a run started by
-    hand, are not this schedule's (the freeze's write refusals are M3's own slices)."""
+    reads no agent, heals none and starts none (``AgentHeartbeatDeploymentFrozen``); once the deployment moved (a
+    mark and no freeze, 7.581.00) only the deployment's pass is skipped, counted the same and named
+    ``deployment_moved``, and default's runs (with the engineering scope set: the hold's runbook sets it to default's
+    id) only when that scope is the workspace the mark names (``_wakes_in_the_marked``); with no scope set, or
+    another, no agent is woken until a redeploy with the right one, warned and counted
+    (``AgentHeartbeatDefaultPassSkipped``). A freeze or a mark that cannot be read fails the tick, and the next one,
+    15 minutes later, tries again. A run already started, and a run started by hand, are not this schedule's (the
+    freeze's write refusals are M3's own slices)."""
     now = now or datetime.now(UTC)
     table = store.get_agents_table()
     if table is None or not store.state_machine_arn() or not FEEDBACK_TABLE or not AGGREGATES_TABLE:
         logger.warning('Agent heartbeat not configured; nothing to do')
         return {'evaluated': 0, 'started': 0, 'outcomes': {}}
-    if _deployment_frozen():
-        logger.info("Agent heartbeat skipped: the migration's freeze is set")
+    closed = _deployment_frozen()
+    if closed and closed != 'moved':
+        logger.info(f'Agent heartbeat skipped: {branch_closed_because(closed)}')
         metrics.add_metric(name='AgentHeartbeatDeploymentFrozen', unit='Count', value=1)
-        return {'evaluated': 0, 'started': 0, 'outcomes': {}, 'skipped': 'deployment_frozen'}
+        return {'evaluated': 0, 'started': 0, 'outcomes': {}, 'skipped': branch_skip(closed)}
+    if closed:
+        logger.info(f"Agent heartbeat: the deployment's pass skipped: {branch_closed_because(closed)}")
+        metrics.add_metric(name='AgentHeartbeatDeploymentFrozen', unit='Count', value=1)
     outcomes: dict[str, int] = {}
     default = runs_workspace()
-    for workspace in (None, default) if default is not None else (None,):
+    scopes: list[WorkspaceScope | None] = [] if closed else [None]
+    if default is not None and (not closed or _wakes_in_the_marked(default)):
+        scopes.append(default)
+    elif closed and default is None:
+        logger.warning("Agent heartbeat: default's agents wake nowhere: redeploy with -c engineeringWorkspace="
+                       "<default's workspace id> (at the hold, or now)")
+        metrics.add_metric(name='AgentHeartbeatDefaultPassSkipped', unit='Count', value=1)
+    for workspace in scopes:
         _tick_scope(table, context, now, workspace, outcomes, moved=default is not None)
     started = outcomes.get('started', 0)
     metrics.add_metric(name='AgentRunsStarted', unit='Count', value=started)
     if outcomes.get('error'):
         metrics.add_metric(name='AgentHeartbeatErrors', unit='Count', value=outcomes['error'])
-    summary = {'evaluated': sum(outcomes.values()), 'started': started, 'outcomes': outcomes}
+    summary: dict[str, Any] = {'evaluated': sum(outcomes.values()), 'started': started, 'outcomes': outcomes}
+    if closed:
+        summary['skipped'] = branch_skip(closed)
     logger.info('Agent heartbeat finished', extra=summary)
     return summary
+
+
+def _wakes_in_the_marked(default: WorkspaceScope) -> bool:
+    """Once moved: whether default's pass may run in the engineering scope ``default``, the workspace the cut-over's
+    mark names (``migrated_to``: shared/migration_mark.py ``marked_workspace``, one more strongly consistent GetItem,
+    read only here). Any other scope, or a mark naming no workspace id, skips the pass, warned and counted
+    (``AgentHeartbeatDefaultPassSkipped``; the warning names the flag to set, or for a mark naming no workspace id the
+    mark's ``migrated_to`` to correct): no agent is woken in a workspace the deployment did not move into. A
+    failed read raises: the tick fails before any agent is woken."""
+    marked = marked_workspace(_table(WORKSPACES_TABLE))
+    if marked == default.ws:
+        return True
+    # The fix the warning names: a mark naming no workspace id is the mark's to correct, never the flag's to follow.
+    fix = ("the cut-over's mark names no workspace id; ask the operator running the cut-over to correct the mark's "
+           "migrated_to to default's workspace id" if marked is None else
+           "the engineering scope is not the workspace the cut-over's mark names; redeploy with "
+           '-c engineeringWorkspace=<its migrated_to>')
+    logger.warning(f"Agent heartbeat: default's pass skipped: {fix}",
+                   extra={'engineering_workspace': default.ws, 'marked': marked})
+    metrics.add_metric(name='AgentHeartbeatDefaultPassSkipped', unit='Count', value=1)
+    return False
 
 
 #: A deployment's general agent once the cut-over gave its runs to default's workspace (3g3-r2b): skipped, counted.
@@ -638,13 +684,15 @@ def _table(name: str) -> Any:
     return get_dynamodb_resource().Table(name)
 
 
-def _deployment_frozen() -> bool:
-    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``: one strongly consistent
-    GetItem of ``MIGRATION#freeze`` in voc-workspaces, its keys). Without ``WORKSPACES_TABLE`` nothing can tell, so it
-    raises, as a failed read does: never read as not frozen."""
+def _deployment_frozen() -> BranchClosed | None:
+    """Why the deployment's pass is closed, else None: ``'frozen'`` while the migration's freeze is set, ``'moved'``
+    once the cut-over's mark stands with no freeze (shared/migration_mark.py ``deployment_branch_closed``: the freeze
+    row, then the mark, each one strongly consistent GetItem in voc-workspaces; the name kept from before the mark,
+    7.581.00). Without ``WORKSPACES_TABLE`` nothing can tell, so it raises, as a failed read does: never read as
+    open."""
     if not WORKSPACES_TABLE:
         raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
-    return deployment_frozen(_table(WORKSPACES_TABLE))
+    return deployment_branch_closed(_table(WORKSPACES_TABLE), read_freeze=deployment_frozen)
 
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).

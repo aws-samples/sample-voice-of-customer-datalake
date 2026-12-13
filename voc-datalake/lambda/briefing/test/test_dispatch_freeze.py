@@ -12,6 +12,7 @@ from moto import mock_aws
 
 from briefing import handler
 from briefing.test.conftest import NOW
+from shared.migration_mark import MARK_KEY, MIGRATED_TO
 from shared.test.moto_tables import create_pk_sk_table
 
 #: The real read, taken before conftest.py's autouse stand-in replaces it for each test.
@@ -65,6 +66,26 @@ def test_a_freeze_that_cannot_be_read_fails_the_tick_and_queues_nobody(deploymen
     error = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
     with patch.object(handler, 'deployment_frozen', side_effect=error), pytest.raises(ClientError):
         handler.run_dispatch(NOW)
+    dispatched.assert_not_called()
+
+
+def test_once_moved_the_tick_queues_nobody(deployment):
+    """7.581.00: a mark and no freeze; the briefs stay the deployment's until S10 (question 12), so none is queued."""
+    workspaces, dispatched = deployment
+    workspaces.put_item(Item={**MARK_KEY, MIGRATED_TO: 'ws_01M9ARCS2EFQAKPB5HH2WG2Q6T'})
+    with patch.object(handler.metrics, 'add_metric') as metric, patch.object(handler, 'logger') as logger:
+        assert handler.run_dispatch(NOW) == {'subscribers': 0, 'queued': 0, 'skipped': 'deployment_moved'}
+    dispatched.assert_not_called()
+    metric.assert_called_once_with(name='BriefDispatchDeploymentFrozen', unit='Count', value=1)
+    logger.info.assert_called_once_with('Brief dispatch skipped: the deployment moved into default')
+
+
+def test_a_mark_that_cannot_be_read_fails_the_tick_and_queues_nobody(deployment):
+    _, dispatched = deployment
+    error = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
+    with patch('shared.migration_mark.consistent_item', side_effect=error) as read, pytest.raises(ClientError):
+        handler.run_dispatch(NOW)
+    assert read.call_args.args[1] == MARK_KEY
     dispatched.assert_not_called()
 
 

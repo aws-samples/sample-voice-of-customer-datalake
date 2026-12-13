@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from aws_lambda_powertools.metrics import MetricUnit
@@ -25,8 +25,16 @@ REAL_RETENTION_FROZEN = retention._deployment_frozen
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 OWNER = 'sub-owner'
 A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+#: The freeze row's and the mark's keys written out, not imported: deliberate wire pins (a key renamed in
+#: shared/migration_freeze.py or shared/migration_mark.py fails here, as M3's rows on a stack would stop matching).
 FREEZE = {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}
+#: The cut-over's mark, naming default's workspace (7.581.00: with no freeze, the deployment moved).
+MARK = {'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': 'ws_01M9ARCS2EFQAKPB5HH2WG2Q6T'}
 THROTTLED = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
+UNREAD_SESSIONS_LINE = ("The migration's freeze or the cut-over's mark could not be read; the deployment's sessions "
+                        'are left')
+UNREAD_MEMORIES_LINE = ("The migration's freeze or the cut-over's mark could not be read; the deployment's memories "
+                        'are left')
 
 
 @pytest.fixture
@@ -82,6 +90,19 @@ def call_names(metric: MagicMock) -> list[str]:
     return [c.kwargs['name'] for c in metric.call_args_list]
 
 
+def test_once_moved_the_scanner_leaves_the_deployments_sessions_and_queues_each_workspaces(world, workspaces,
+                                                                                          monkeypatch):
+    """7.581.00: a mark and no freeze; no cursor and no message of the deployment's."""
+    workspaces.put_item(Item=MARK)
+    with patch.object(scanner.metrics, 'add_metric') as metric, patch.object(scanner, 'logger') as logger:
+        assert _scan(monkeypatch, _sessions(*BOTH)) == {'scanned': 1, 'enqueued': 1}
+    assert world.queued() == [{'kind': 'session', 'session_id': 'conv1', 'owner_sub': OWNER, 'workspace_id': A.ws}]
+    assert store.get_cursors(world.memory, ['conv1'], workspace=None) == {}
+    assert call_names(metric) == ['MemoryScanDeploymentFrozen', 'MemorySessionsEnqueued']
+    logger.info.assert_called_once_with("The deployment's sessions are left: the deployment moved into default",
+                                        extra={'left': 1})
+
+
 @pytest.mark.usefixtures('workspaces')
 def test_without_the_freeze_the_scanner_queues_both_as_before(world, monkeypatch):
     assert _scan(monkeypatch, _sessions(*BOTH)) == {'scanned': 2, 'enqueued': 2}
@@ -99,17 +120,28 @@ def test_the_freeze_is_read_only_when_the_window_holds_a_deployment_session(work
     assert table is workspaces
 
 
+#: The mark's read, after voc-workspaces: its key and the attributes its grant allows (wire pins, as ``FREEZE``).
+MARK_READ = ({'pk': MARK['pk'], 'sk': MARK['sk']}, ('pk', 'sk', 'migrated_to'))
+
+
 @pytest.mark.usefixtures('workspaces')
-def test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_workspaces_then_fails(world, monkeypatch):
-    with patch.object(scanner, 'deployment_frozen', side_effect=THROTTLED), \
-            patch.object(scanner.metrics, 'add_metric') as metric, patch.object(scanner, 'logger') as logger, \
-            pytest.raises(ClientError):
+@pytest.mark.parametrize(('target', 'rest'), [('memory.scanner.handler.deployment_frozen', ()),
+                                              ('shared.migration_mark.consistent_item', MARK_READ)],
+                         ids=['freeze', 'mark'])
+def test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_workspaces_then_fails(world, workspaces,
+                                                                                                  monkeypatch, target,
+                                                                                                  rest):
+    """The freeze's read failing, or the mark's with no freeze (7.581.00), is one failure: the workspaces' are queued,
+    the deployment's are left, the run fails. ``target``: the read that fails; ``rest``: what it is given after
+    voc-workspaces."""
+    with patch(target, side_effect=THROTTLED) as read, patch.object(scanner.metrics, 'add_metric') as metric, \
+            patch.object(scanner, 'logger') as logger, pytest.raises(ClientError):
         _scan(monkeypatch, _sessions(*BOTH))
+    assert read.call_args.args == (workspaces, *rest)
     assert world.queued() == [{'kind': 'session', 'session_id': 'conv1', 'owner_sub': OWNER, 'workspace_id': A.ws}]
     assert store.get_cursors(world.memory, ['conv1'], workspace=None) == {}
     assert call_names(metric) == ['MemorySessionsEnqueued']  # not counted as frozen: the run's error says it
-    logger.exception.assert_called_once_with(
-        "The migration's freeze could not be read; the deployment's sessions are left")
+    logger.exception.assert_called_once_with(UNREAD_SESSIONS_LINE)
 
 
 @pytest.mark.usefixtures('workspaces')
@@ -148,6 +180,19 @@ def test_while_frozen_retention_leaves_the_deployments_memories_and_sweeps_each_
     logger.info.assert_called_once_with("The deployment's memories are left: the migration's freeze is set")
 
 
+def test_once_moved_retention_leaves_the_deployments_memories_and_sweeps_each_workspaces(world, workspaces):
+    """7.581.00: a mark and no freeze."""
+    dated = [_dated(world, A), _dated(world, None)]
+    workspaces.put_item(Item=MARK)
+    with patch.object(retention, 'metrics') as metrics, patch.object(retention, 'logger') as logger:
+        swept = _sweep(world, lambda: retention._deployment_frozen('workspaces'))
+    assert (swept['expired'], [_status(world, item) for item in dated]) == (
+        1, [policy.STATUS_ARCHIVED, policy.STATUS_ACTIVE])
+    assert (metrics.add_metric.call_args_list, logger.info.call_args_list) == (
+        [call(name='MemoryRetentionDeploymentFrozen', unit=MetricUnit.Count, value=1)],
+        [call("The deployment's memories are left: the deployment moved into default")])
+
+
 @pytest.mark.usefixtures('workspaces')
 def test_without_the_freeze_retention_sweeps_both_as_before(world):
     in_a, deployments = _dated(world, A), _dated(world, None)
@@ -155,20 +200,23 @@ def test_without_the_freeze_retention_sweeps_both_as_before(world):
     assert (_status(world, in_a), _status(world, deployments)) == (policy.STATUS_ARCHIVED, policy.STATUS_ARCHIVED)
 
 
-@pytest.mark.usefixtures('workspaces')
-def test_a_freeze_retention_cannot_read_leaves_the_deployments_sweeps_the_workspaces_then_fails(world):
+@pytest.mark.parametrize(('target', 'rest'), [('memory.retention.handler.deployment_frozen', ()),
+                                              ('shared.migration_mark.consistent_item', MARK_READ)],
+                         ids=['freeze', 'mark'])
+def test_a_freeze_retention_cannot_read_leaves_the_deployments_sweeps_the_workspaces_then_fails(world, workspaces,
+                                                                                                target, rest):
+    """The freeze's read failing, or the mark's with no freeze (7.581.00), is one failure, through the real read:
+    each workspace is swept, the deployment's memories are left, the run fails. ``target``: the read that fails;
+    ``rest``: what it is given after voc-workspaces."""
     in_a, deployments = _dated(world, A), _dated(world, None)
-
-    def unread() -> bool:
-        raise THROTTLED
-
-    with patch.object(retention.metrics, 'add_metric') as metric, patch.object(retention, 'logger') as logger, \
-            pytest.raises(ClientError):
-        _sweep(world, unread)
+    with patch(target, side_effect=THROTTLED) as read, patch.object(retention.metrics, 'add_metric') as metric, \
+            patch.object(retention, 'logger') as logger, pytest.raises(ClientError):
+        _sweep(world, lambda: retention._deployment_frozen('workspaces'))
+    assert read.call_args.args[1:] == rest
+    assert read.call_args.args[0].name == workspaces.name
     assert (_status(world, in_a), _status(world, deployments)) == (policy.STATUS_ARCHIVED, policy.STATUS_ACTIVE)
     metric.assert_not_called()  # not counted as frozen: the run's error is what says it
-    logger.exception.assert_called_once_with(
-        "The migration's freeze could not be read; the deployment's memories are left")
+    logger.exception.assert_called_once_with(UNREAD_MEMORIES_LINE)
 
 
 @pytest.mark.usefixtures('workspaces')

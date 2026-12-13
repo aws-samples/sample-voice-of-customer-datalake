@@ -7,8 +7,10 @@
  * TTL).
  *
  * Least privilege (lib/stacks/adoption-rollup-worker.test.ts pins every statement, and what the role may not do):
- *   - one GetItem, of the migration's freeze row in voc-workspaces (`MIGRATION#freeze`, its keys only:
- *     `grantMigrationFreezeRead`; while it is set the deployment's scope is left, 3h-M3s-6);
+ *   - two GetItems, of the migration's freeze row in voc-workspaces (`MIGRATION#freeze`, its keys only:
+ *     `grantMigrationFreezeRead`; while it is set the deployment's scope is left, 3h-M3s-6) and of the cut-over's
+ *     mark (`MIGRATION#mark`, its keys and `migrated_to`: `grantMigrationMarkRead`; once the deployment moved its
+ *     scope is left too, 7.581.00);
  *   - every other read is a Query (never a Scan, another GetItem or a batch read), each one held to its partitions and, but for
  *     the conversations' count, to the attributes it projects (`dynamodb:Attributes` and `dynamodb:Select`
  *     `SPECIFIC_ATTRIBUTES`: a Query that named no projection would read whole rows, and is refused):
@@ -36,7 +38,7 @@ import { Construct } from 'constructs';
 
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createDailyJob } from '../utils/worker-lambda';
-import { grantMigrationFreezeRead } from '../utils/workspace-resolution-grants';
+import { grantMigrationFreezeRead, grantMigrationMarkRead } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { CONVERSATIONS_BY_KIND_INDEX } from './memory-workers';
 
@@ -87,9 +89,11 @@ function grantRollupReads(role: iam.Role, props: AdoptionRollupWorkerProps): voi
   const { projectsTable, workspacesTable, conversationsTable, agentsTable } = props;
   role.addToPolicy(projectedQuery('QueryWorkspaceListing', workspacesTable.tableArn, [WORKSPACE_LISTING_PK],
     ['pk', 'sk', 'workspace_id', 'status']));
-  // The deployment's scope is left while the migration's freeze is set (handler.py `handle_event`): that one row.
-  // The run is recorded first and ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
+  // The deployment's scope is left while the migration's freeze is set, or once the deployment moved (handler.py
+  // `handle_event`, 7.581.00): the freeze row and the mark. The run is recorded first and ended after (handler.py
+  // `lambda_handler`, shared/scheduled_runs.py).
   grantMigrationFreezeRead(role, workspacesTable);
+  grantMigrationMarkRead(role, workspacesTable);
   grantScheduledRunRecord(role, props.aggregatesTable);
   role.addToPolicy(projectedQuery('QueryProjects', projectsTable.tableArn, PROJECT_QUERY_PARTITIONS,
     PROJECT_QUERY_ATTRIBUTES));

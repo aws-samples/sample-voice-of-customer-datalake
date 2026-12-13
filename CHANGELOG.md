@@ -18,6 +18,140 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.581.00] - 2026-12-12
+
+The route split's slice C1 (docs/multi-workspace.md, the cut-over's precondition (e4), and "The scheduled jobs"):
+after the close, every scheduled job whose deployment branch writes a family that moves or is rebuilt in default
+leaves that branch, not only while the freeze row stands, so none writes the deployment's old keys that default no
+longer reads. The brief dispatch leaves its whole branch too, for question 12 (no scheduled brief from the move until
+S10), not for a family it writes. The cost rollup reads the freeze alone, by design: its deployment row
+(`DEPLOYMENT#COST`) is kept, so the move never leaves it. Nothing changes before a mark exists, and only M3's
+script, whose command line still refuses `run --apply`, writes one. With 7.575.00's review nits.
+
+### Changed
+
+- **The scheduled jobs read the mark beside the freeze** (`shared/migration_mark.py` `deployment_branch_closed`):
+  `'frozen'` while M3's freeze row stands (the mark is not read then), else `'moved'` while any mark row is there
+  (a malformed one too: only an absent row opens the branch), else None. The freeze row, then the mark, each one
+  strongly consistent GetItem, never cached; a failed read raises, never read as open. Seven of the eight skips use
+  it: the plugins' ingestion ticks (`plugins/_shared/base_ingestor.py`), the Radar scan, the memory scanner and
+  memory retention, the brief dispatch, the agents' heartbeat, and the adoption rollup (the cost rollup reads the
+  freeze alone, below). Each keeps its fail-closed shape (the ticks, the dispatch, the heartbeat and the Radar scan
+  fail on a failed read; the memory workers and the adoption rollup leave the branch, do the workspaces, then fail
+  the run, `RollupIncomplete` for the rollup). Their seven `*DeploymentFrozen` metrics (`IngestorDeploymentFrozen`,
+  `RadarScanDeploymentFrozen`, `MemoryScanDeploymentFrozen`, `MemoryRetentionDeploymentFrozen`,
+  `BriefDispatchDeploymentFrozen`, `AgentHeartbeatDeploymentFrozen`, `AdoptionRollupDeploymentFrozen`) keep their
+  names and now also count a skip because the deployment moved: after the mark the names mean "the deployment's
+  branch closed" (`CostRollupDeploymentFrozen` still counts the freeze only). Each skip's log line names the
+  reason ("the deployment moved into default", or "the migration's freeze is set"), and so does the result where
+  the job returns one (`deployment_moved`, or `deployment_frozen` as before: the ticks, the Radar scan, the dispatch,
+  the
+  heartbeat and the adoption rollup; the memory scanner and retention return counts only). A freeze or mark read
+  that fails logs "the freeze or the cut-over's mark could not be read" (the memory workers, the adoption rollup).
+  Each job's seam keeps its name (`_deployment_frozen`, which the test conftests stand in for) and now answers the
+  reason or None.
+- **The cost rollup reads the freeze alone, by design** (`jobs/cost_rollup/handler.py` `handle_event`, as before
+  this release): `DEPLOYMENT#COST` is kept, a platform row default never reads
+  (`scripts/workspaces/migration_families.py`), so the move never leaves it: after the mark its row is written as
+  before, and the deployment's own calls after the move and the workspaces deleted after it are still counted. A
+  mark read would only add a failure (one that fails would leave the row and fail the run for a value then ignored)
+  and a grant, so it reads none and its role gains none.
+- **The heartbeat after the mark** (`agents/heartbeat/handler.py` `run_heartbeat`): only the deployment's pass is
+  skipped (its engineering agents' too, until 3g3-c), and default's pass runs when the engineering scope is set
+  (`-c engineeringWorkspace`, `shared/agent_runs_scope.py` `runs_workspace`) and is the workspace the mark names
+  (`_wakes_in_the_marked`: `marked_workspace`, one more GetItem of the same key, once moved only). With no scope,
+  or another (a mark naming no workspace id too), it wakes no agent until a redeploy with the right flag: each tick
+  warns, naming the fix, and counts `AgentHeartbeatDefaultPassSkipped`. The summary names `deployment_moved`.
+  While frozen, as before: nothing is read or woken.
+- **The brief dispatch after the mark** queues nobody, so **no scheduled brief is sent from the move until S10**
+  (question 12): a brief is the deployment's until S10, and one built after the move would read the deployment's
+  old keys, which stop changing once default holds the data, so it would report stale figures as new. Its
+  subscribers are not told the scheduled briefs stop until S10, and `POST /settings/my-briefing/refresh` stays open
+  after the move (`shared/deployment_freeze_routes.py`), so a manual Refresh still builds a brief from the
+  deployment's now-stale figures. Owed (S10's): a notice to subscribers, and the refresh route's own refusal or
+  re-scope.
+- **The grants**: each of the seven jobs' roles reads the mark (`grantMigrationMarkRead`: GetItem of
+  `MIGRATION#mark`, its keys and `migrated_to`) beside the freeze row (each scheduled ingestor's role, the Radar
+  scan's, the memory scanner's and retention's, the brief worker's, the heartbeat's and the adoption rollup's); the
+  cost rollup's reads the freeze row only.
+- **7.575.00's review nits**: `_MovedRefusal`'s `message` is keyword-only (its one caller passes it so);
+  `move_state`'s docstring says it answers None when the malformed mark's log raises (nothing cached).
+
+### Docs
+
+- docs/multi-workspace.md, "The scheduled jobs": what each job does after the mark (a column of its own), and the hold's
+  runbook line: the deploy during M3's hold passes `-c engineeringWorkspace=<default's workspace id>`, so default's
+  agents wake once writes open (without it, the heartbeat wakes no agent until a redeploy with the flag, never writing
+  the old keys). The `*DeploymentFrozen` names read "the deployment's branch closed" after the mark. Owed (not built): a
+  resume check that the deployed heartbeat's `-c engineeringWorkspace` is the mark's `migrated_to`; an alarm on
+  `AgentHeartbeatDefaultPassSkipped` (it and the `*DeploymentFrozen` metrics alarm nowhere yet); S10's notice to the
+  briefs' subscribers and the refresh route's own refusal or re-scope; a malformed mark's own signal in the jobs (they
+  count it as moved); after the move memory retention leaves the deployment's old `MEM#` rows unswept (its deployment
+  branch skipped) until M4's cleanup. (e4): C1 built; C2 (S3 objects outside `ws/`) and C3 (email to the deployment's
+  aliases) owed. The rollback's hard step: the check's `GET /me/workspaces/current` writes no data, but a platform
+  administrator who is not default's member writes the entry's own `AUDIT#WS#` row; check (3)'s second cause, with the
+  projects' switch on, a mark read that failed (a move that cannot be told reads as not moved, so default is refused),
+  its sign `DeploymentFreezeUnreadable` with an error type other than `MalformedMark`. (e4)'s slice B: in us-east-1
+  VocWebSearchStack has at most one function, CDK's `AwsCustomResource` handler; in another region CDK's cross-region
+  export writer also carries the opt-in WAF's web ACL ARN (`frontendWebAclArn`).
+
+### Load
+
+At most one more strongly consistent GetItem per job run (the mark, read only when no freeze is set, and by the
+memory scanner only when its window holds a deployment session; the heartbeat reads it once more once moved, for the
+workspace default's pass may run in): about one every 15 minutes per 15-minute job and per plugin tick, once a day
+for the daily ones, on one key of voc-workspaces (`MIGRATION#mark`), already read by the API's freeze cache. No new
+table, index, route or write; one new metric name (`AgentHeartbeatDefaultPassSkipped`).
+
+### Tests
+
+`lambda/shared/test/test_migration_mark_branch.py` (new): no freeze and no mark, frozen (the mark not read), marked, a
+malformed mark, frozen and marked, the mark removed again (nothing cached), each read failing, the reader given, and the
+skip's reason and words. In the seven jobs' freeze suites, a mark with no freeze skips the deployment's branch (the
+heartbeat's default pass still runs) and a mark read that fails fails as a freeze read does
+(`agents/heartbeat/test/test_heartbeat_freeze.py`, `briefing/test/test_dispatch_freeze.py`,
+`memory/test/test_freeze_skips.py` for the scanner and for retention, `jobs/radar_scan/test/test_radar_scan_freeze.py`,
+`jobs/adoption_rollup/test/test_adoption_rollup_freeze.py`, `plugins/_shared/test/test_base_ingestor_freeze.py`): each
+red on 7.575.00's code, except the scanner's failed mark read, which pins what the scanner already did (red only on its
+log line). The memory workers' failed freeze read and failed mark read are one parametrized test each (`freeze`,
+`mark`). The cost rollup's (`jobs/cost_rollup/test/test_cost_rollup_freeze.py`): once moved its deployment row is
+written as before and the mark's key is never read, frozen and marked it is left, and its wiring reads a mark with no
+freeze as not frozen. The heartbeat's: with no engineering scope it wakes nothing, warned with the fix and counted; with
+a scope the mark does not name it wakes nothing there, warned and counted (another workspace: the warning names the
+flag; a mark naming no workspace id: it names the mark's `migrated_to` to correct); a marked workspace that cannot be
+read fails the tick, neither warned nor counted. `lambda/shared/test/test_migration_schedule_skips.py`: each skipping
+job but the cost rollup calls `deployment_branch_closed` and never `deployment_frozen` alone, the cost rollup calls
+`deployment_frozen` and nothing that reads the mark, and the skipping jobs are the named skips (its own test). Changed:
+the ingestion tick's order holds the mark read; the adoption rollup's table pin (`test_adoption_rollup_job.py`
+`test_it_only_queries_the_four_tables_and_only_puts_to_the_aggregates`) allows the mark's GetItem after the freeze
+row's, in that order; the freeze-read failure tests of the memory workers and the adoption rollup assert the log line
+that names the mark too. `test_deployment_freeze.py`: `move_state` answers None when the malformed mark's log raises,
+then the kept move. `test_route_split_switch.py`: the backstop test catches `DeploymentMoving` too. CDK: the freeze-read
+pins of the seven jobs' roles hold the mark read beside it (`adoption-rollup-worker`, `briefing-worker`,
+`radar-workspace-iam`, `memory-agents-stack`, `ingestion-stack`), each red on 7.575.00's stacks; `cost-rollup-worker`'s
+pins that the cost role reads the freeze row and never the mark (red with the mark's grant).
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.581.00 is seeded with its new and changed tests; an e2e `live-only`
+  exemption is proposed: nothing a browser reaches changes before a real cut-over writes the mark.
+
+### Tenet check
+
+- **Tenet 6 (fail-closed):** a mark or a freeze that cannot be read never opens the branch; a malformed mark closes
+  it. Each job keeps its own failure shape.
+- **Tenet 7 and Scale:** one more GetItem per job run on one key (two for the heartbeat once moved), uncached (a
+  run is minutes apart); no new key family, table or route; the grants are one key's GetItem each, its attributes
+  only.
+- **D5:** no deployment-branch write lands in the old keys of a family that moves or is rebuilt after the move, so
+  no copy default no longer reads diverges from it; the kept platform row (`DEPLOYMENT#COST`) goes on being written,
+  so no cost goes uncounted. The heartbeat wakes no agent in a workspace the mark does not name. A known gap, on
+  the Owed list: memory retention now skips the deployment's branch, so its personal `MEM#` rows outlive their
+  retention window after the move until M4's cleanup (the 30 days, then the operator's reviewed cleanup).
+- **Tenets 1 to 5, D1 to D4, D6 to D8:** untouched.
+- **What it is not:** not C2 (S3) or C3 (email), not the queue consumers' backstop metric, not the retention window
+  (not a skip), not the engineering schedules (3g3-c), and no change to `migrate_cutover.py`.
+
 ## [7.580.00] - 2026-12-12
 
 3g3-c Option A's rest, slice 2b: an erasure by email reaches the engineering copies M2 makes before M3's step 7, and

@@ -26,7 +26,8 @@ import { VocApiStack } from './api-stack';
 import { VocCoreStack } from './core-stack';
 import { apiStackDependencyProps, indexedTableFactory } from '../test-support/api-stack-fixture';
 import {
-  allowedActions, MIGRATION_FREEZE_READ_CONDITION, roleStatements, type NormalizedStatement,
+  allowedActions, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, roleStatements,
+  type NormalizedStatement,
 } from '../test-support/iam-statements';
 import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
 import { stateMachineDefinition, synthProcessingTemplate } from '../test-support/processing-stack-fixture';
@@ -165,8 +166,8 @@ describe('memory workers (VocProcessingStack)', () => {
 
   it.each([
     ['extractor', 'MemoryWorkersMemoryExtractor', [['dynamodb:GetItem']]],
-    // ... and the scanner the migration's freeze row (pinned below).
-    ['scanner', 'MemoryWorkersMemoryScanner', [['dynamodb:GetItem'], ['dynamodb:GetItem']]],
+    // ... and the scanner the migration's freeze row and the cut-over's mark (pinned below).
+    ['scanner', 'MemoryWorkersMemoryScanner', [['dynamodb:GetItem'], ['dynamodb:GetItem'], ['dynamodb:GetItem']]],
   ])("%s: reads voc-workspaces' WS# rows only (GetItem): a workspace still active, its member's role", (_name, fn, actions) => {
     const onWorkspaces = statementsOfRole(template, `${fn}Role`)
       .filter((statement) => statement.resource.includes('Workspaces'));
@@ -220,8 +221,9 @@ describe('memory workers (VocProcessingStack)', () => {
   it("retention: reads voc-workspaces' WORKSPACES listing only, to sweep each workspace", () => {
     const onWorkspaces = statementsOfRole(template, 'MemoryWorkersMemoryRetentionRole')
       .filter((statement) => statement.resource.includes('Workspaces'));
-    // ... and the migration's freeze row (GetItem, pinned below).
-    expect(onWorkspaces.map((statement) => statement.actions)).toStrictEqual([['dynamodb:Query'], ['dynamodb:GetItem']]);
+    // ... and the migration's freeze row and the cut-over's mark (GetItem, pinned below).
+    expect(onWorkspaces.map((statement) => statement.actions)).toStrictEqual([['dynamodb:Query'], ['dynamodb:GetItem'],
+      ['dynamodb:GetItem']]);
     template.hasResourceProperties('AWS::IAM::Policy', Match.objectLike({
       PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
         Action: 'dynamodb:Query',
@@ -230,8 +232,9 @@ describe('memory workers (VocProcessingStack)', () => {
     }));
   });
 
-  /** The role's statements naming a MIGRATION# key: exactly one GetItem of the freeze row, its keys only, and the put
-   *  of its scheduled run's row in voc-aggregates (3h-M1 item 6, shared/scheduled_runs.py). */
+  /** The role's statements naming a MIGRATION# key: exactly one GetItem of the freeze row, its keys only, one of the
+   *  cut-over's mark, its keys and `migrated_to` (7.581.00: the job leaves the deployment's branch once moved), and
+   *  the put of its scheduled run's row in voc-aggregates (3h-M1 item 6, shared/scheduled_runs.py). */
   function expectFreezeReadOnly(rolePrefix: string): void {
     const roleId = logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix);
     const freezeReads = Object.values(template.findResources('AWS::IAM::Policy'))
@@ -244,6 +247,7 @@ describe('memory workers (VocProcessingStack)', () => {
       .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('MIGRATION#'));
     expect(freezeReads).toStrictEqual([
       { Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION },
+      { Action: 'dynamodb:GetItem', Condition: MIGRATION_MARK_READ_CONDITION },
       { Action: 'dynamodb:PutItem', Condition: SCHEDULED_RUN_RECORD_CONDITION },
     ]);
     // ... and the function names the table it reads it from.

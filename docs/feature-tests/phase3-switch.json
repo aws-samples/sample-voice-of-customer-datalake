@@ -210772,7 +210772,7 @@
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
+          "digest": "9b884819e86a426b69da4ad77eb82bc05f23aa358e4dd7c8accbb930fca39227",
           "verdict": null,
           "rejections": [],
           "replaced_by": "voc-mp-d/author",
@@ -224729,7 +224729,7 @@
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
+          "digest": "9b884819e86a426b69da4ad77eb82bc05f23aa358e4dd7c8accbb930fca39227",
           "verdict": null,
           "rejections": []
         },
@@ -224915,7 +224915,7 @@
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
+          "digest": "9b884819e86a426b69da4ad77eb82bc05f23aa358e4dd7c8accbb930fca39227",
           "verdict": null,
           "rejections": []
         },
@@ -225116,7 +225116,7 @@
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "373a0e8e2b7e576a82031bdf3857290c3e10560123d339a40615ed872ebca4bb",
+          "digest": "9b884819e86a426b69da4ad77eb82bc05f23aa358e4dd7c8accbb930fca39227",
           "verdict": null,
           "rejections": []
         },
@@ -231299,6 +231299,494 @@
         "proposed_by": "voc-mp-e/3g3c",
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "8df117e84"
+      }
+    },
+    {
+      "id": "7.581.00",
+      "aliases": [
+        "7.581.0"
+      ],
+      "title": "The route split's slice C1 (docs/multi-workspace.md, the cut-over's precondition (e4), and \"The scheduled jobs\"): after the close, every scheduled job leaves the deployment's branch, not only while t…",
+      "source": {
+        "changelog": "7.581.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_with_no_freeze_and_no_mark_the_branch_is_open_both_read_strongly_consistent",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_while_frozen_the_branch_is_closed_as_frozen_and_the_mark_is_not_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_mark_with_no_freeze_closes_the_branch_as_moved",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_malformed_mark_closes_the_branch_as_moved_too[no-workspace-id]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_mark_under_the_freeze_is_frozen",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_the_mark_lifted_opens_the_branch_again_nothing_is_cached",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_freeze_read_that_fails_raises_and_reads_no_mark",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_mark_read_that_fails_raises_never_read_as_open",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_the_freeze_is_read_by_the_reader_given",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_branch.py::test_a_skips_reason_and_words_name_the_move_or_else_the_freeze[moved]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f22fad2123c8e4d595fb8b6f1c4d07dc9e544f1996480610aa14381c209ef06f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_once_moved_the_deployments_pass_is_skipped_and_defaults_still_runs",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1533a417cd1409d139d86e6bf158b29d731158bd3d97415a9a652a63fafd54d2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_once_moved_without_the_engineering_scope_the_tick_wakes_nothing_and_says_so",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1533a417cd1409d139d86e6bf158b29d731158bd3d97415a9a652a63fafd54d2",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_once_moved_without_the_engineering_scope_the_tick_wakes_nothing"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_a_mark_that_cannot_be_read_fails_the_tick_and_starts_none",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1533a417cd1409d139d86e6bf158b29d731158bd3d97415a9a652a63fafd54d2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_once_moved_the_tick_queues_nobody",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "312a09e08c27a1771a20435b782f20924fc007ab0f1cffc397425b0950e06e92",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_mark_that_cannot_be_read_fails_the_tick_and_queues_nobody",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "312a09e08c27a1771a20435b782f20924fc007ab0f1cffc397425b0950e06e92",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_once_moved_the_scanner_leaves_the_deployments_sessions_and_queues_each_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7f48ac891cfcc057c86c5981f322b4083b9cde9c2cd819778b581f94e9b862c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_once_moved_retention_leaves_the_deployments_memories_and_sweeps_each_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7f48ac891cfcc057c86c5981f322b4083b9cde9c2cd819778b581f94e9b862c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_once_moved_the_tick_starts_each_workspaces_scan_then_skips_the_deployments",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c80295ff5d2c940d88f2f529b62cc32981454353a7acaede557b82377d2af678",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_a_mark_that_cannot_be_read_fails_the_run_after_the_fan_out",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c80295ff5d2c940d88f2f529b62cc32981454353a7acaede557b82377d2af678",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_once_moved_the_deployments_row_is_written_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9b4294e1c86bed6f12e9702e31a21af658f476a800f47b98d4f230055623ea0c",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_once_moved_only_the_workspaces_rows_are_written"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_the_cost_rollup_reads_the_freeze_alone_never_the_mark",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "936412f8bab769b6349611fd3fac029c2057c9fde08d46efb460ac9c1443f782",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_a_mark_that_cannot_be_read_leaves_the_deployments_writes_the_workspaces_then_fails"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_once_moved_only_the_workspaces_are_rolled_up_and_the_agents_are_not_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dbbd8c052caa448df086c036c4a1ca26ec58aff85d9c4ed5f06437e05ec383d2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_a_mark_that_cannot_be_read_leaves_the_deployment_rolls_up_the_workspaces_then_fails",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dbbd8c052caa448df086c036c4a1ca26ec58aff85d9c4ed5f06437e05ec383d2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_once_moved_the_tick_fans_out_then_skips_its_deployment_wide_run",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3f9b4ed091f16adbe939108b1a3ae4ee15c43b2b8fe5a9769c717b2f28f24b84",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_mark_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3f9b4ed091f16adbe939108b1a3ae4ee15c43b2b8fe5a9769c717b2f28f24b84",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone[lambda/jobs/radar_scan/handler.py]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "936412f8bab769b6349611fd3fac029c2057c9fde08d46efb460ac9c1443f782",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_the_handler_reads_the_freeze_from_voc_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9b4294e1c86bed6f12e9702e31a21af658f476a800f47b98d4f230055623ea0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_without_the_freeze_the_tick_fans_out_then_runs_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3f9b4ed091f16adbe939108b1a3ae4ee15c43b2b8fe5a9769c717b2f28f24b84",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_deployment_freeze.py::test_move_state_answers_none_when_the_malformed_marks_log_raises_then_the_move_once_counted",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9b884819e86a426b69da4ad77eb82bc05f23aa358e4dd7c8accbb930fca39227",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/briefing-worker.test.ts",
+          "name": "VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6933b12547caa6a5cb5a6b0d297887a7cbbb8d9403506240ab7acfc57c60e878",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/memory-agents-stack.test.ts",
+          "name": "memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea8b11ed5060429921f5dad7058a1fed07f9212b47ba38e0e178e61955fd1b33",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/memory-agents-stack.test.ts",
+          "name": "memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea8b11ed5060429921f5dad7058a1fed07f9212b47ba38e0e178e61955fd1b33",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/memory-agents-stack.test.ts",
+          "name": "memory workers (VocProcessingStack) > the agents' heartbeat (3h-M3s-5): reads the migration's freeze row, its keys only (3h-M3s-3)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea8b11ed5060429921f5dad7058a1fed07f9212b47ba38e0e178e61955fd1b33",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/ingestion-stack.test.ts",
+          "name": "VocIngestionStack scheduled tick fan-out grants > lets each scheduled role, and no other, GetItem the migration's freeze row, its keys only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c235722159e0dcb63ad347c1db0f32d02859426179db440201aa72bd649bf308",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/radar-workspace-iam.test.ts",
+          "name": "the Radar scan in a workspace > queries only the platform's listing partition of voc-workspaces, and reads a workspace's status",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7afefaa81a508659b3789e5ca68ef323ee763701559585a2b68ebdb3130ba311",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/cost-rollup-worker.test.ts",
+          "name": "the voc-cost-rollup job > reads the migration's freeze row alone, never the cut-over's mark (7.581.00: DEPLOYMENT#COST is kept)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ce4eb60dc158ac93c06e12a33a3da85c7ea12d8fe45df3419158838d1421e760",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lib/stacks/cost-rollup-worker.test.ts::the voc-cost-rollup job > puts only the cost rows in voc-aggregates, one workspace id each, and reads only a workspace's status"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/adoption-rollup-worker.test.ts",
+          "name": "the voc-adoption-rollup job > reads by projected Query only and puts only the ADOPTION rows, one workspace id each",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2f8f8e4fb00242c8a1ebc6b9c2d97c785ae03a773bedc19545cc89117fd7766f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_while_frozen_and_marked_the_wired_rollup_leaves_the_deployments_row",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9b4294e1c86bed6f12e9702e31a21af658f476a800f47b98d4f230055623ea0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_once_moved_a_scope_the_mark_does_not_name_wakes_no_agent_there[another-workspace]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1533a417cd1409d139d86e6bf158b29d731158bd3d97415a9a652a63fafd54d2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_once_moved_a_marked_workspace_that_cannot_be_read_fails_the_tick_and_starts_none",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1533a417cd1409d139d86e6bf158b29d731158bd3d97415a9a652a63fafd54d2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_the_skipping_jobs_are_the_named_skips",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "936412f8bab769b6349611fd3fac029c2057c9fde08d46efb460ac9c1443f782",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_a_freeze_that_cannot_be_read_leaves_the_deployment_rolls_up_the_workspaces_then_fails[throttled]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dbbd8c052caa448df086c036c4a1ca26ec58aff85d9c4ed5f06437e05ec383d2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_workspaces_then_fails[freeze]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7f48ac891cfcc057c86c5981f322b4083b9cde9c2cd819778b581f94e9b862c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_freeze_retention_cannot_read_leaves_the_deployments_sweeps_the_workspaces_then_fails[freeze]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7f48ac891cfcc057c86c5981f322b4083b9cde9c2cd819778b581f94e9b862c",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The cut-over's mark is written only by M3's cut-over script on a deployed stack (migrate_cutover.py, a staged rehearsal first; its run --apply still refused), and no dev mock or e2e fixture writes one. What this release changes runs only on a schedule (the ingestion ticks, the Radar scan, the memory workers, the brief dispatch, the heartbeat, the adoption rollup; the cost rollup is unchanged) and only after the move: no page, route or answer a browser reaches changes. It is checked live in M3's rehearsal on a staged stack after its close: each of those jobs logs that the deployment moved into default and skips its deployment branch, and no row lands in the deployment's old keys.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
       }
     }
   ]

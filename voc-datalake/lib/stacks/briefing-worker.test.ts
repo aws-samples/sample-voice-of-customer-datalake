@@ -8,7 +8,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 
 import { BRIEFING_MAX_CONCURRENCY } from './briefing-worker';
 import { actionsWithPrefix, apiTemplateAllPlugins, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
-import { MIGRATION_FREEZE_READ_CONDITION } from '../test-support/iam-statements';
+import { MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION } from '../test-support/iam-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
@@ -82,8 +82,11 @@ describe('VocProcessingStack: the brief worker', () => {
     expect(JSON.stringify(env.WORKSPACES_TABLE)).toMatch(/Workspaces/);
     const onWorkspaces = policyStatementsOf(processing(), 'BriefingWorkerBriefingRole')
       .filter((s) => /Workspaces/.test(s.resource));
-    expect(onWorkspaces.map((s) => ({ actions: s.actions, condition: s.condition })))
-      .toStrictEqual([{ actions: ['dynamodb:GetItem'], condition: MIGRATION_FREEZE_READ_CONDITION }]);
+    // ... and, beside it, the cut-over's mark, its keys and migrated_to (7.581.00: the dispatch skips once moved).
+    expect(onWorkspaces.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([
+      { actions: ['dynamodb:GetItem'], condition: MIGRATION_FREEZE_READ_CONDITION },
+      { actions: ['dynamodb:GetItem'], condition: MIGRATION_MARK_READ_CONDITION },
+    ]);
   });
 
   it("names its schedule as the migration's dry run counts its deployment skip", () => {

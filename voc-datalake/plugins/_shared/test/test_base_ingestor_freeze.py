@@ -53,6 +53,12 @@ def _tick(run: MagicMock, workspaces: MagicMock, order: MagicMock | None = None)
 
 FAN_OUT = call.fan_out_once('test_source', SCHEDULED_TICK)
 READ = call.get_item(**FREEZE_READ.kwargs)
+#: The cut-over's mark, read when no freeze is set (shared/migration_mark.py ``deployment_branch_closed``, 7.581.00).
+#: Its key and its read written out, as the freeze's above, not imported: deliberate wire pins (the GetItem a role's
+#: grant allows, lib/stacks/ingestion-roles.ts).
+MARK = {'pk': 'MIGRATION#mark', 'sk': 'mark'}
+MARK_READ = call.get_item(Key=MARK, ConsistentRead=True, ProjectionExpression='#a0, #a1, #a2',
+                          ExpressionAttributeNames={'#a0': 'pk', '#a1': 'sk', '#a2': 'migrated_to'})
 
 
 def test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run(workspaces):
@@ -75,8 +81,32 @@ def test_without_the_freeze_the_tick_fans_out_then_runs_as_before(workspaces):
     run = MagicMock(return_value={'status': 'success', 'items_processed': 3})
     result, order, metrics = _tick(run, workspaces)
     assert result == {'status': 'success', 'items_processed': 3}
-    assert order == [FAN_OUT, READ, call.run(None)]
+    assert order == [FAN_OUT, READ, MARK_READ, call.run(None)]
     metrics.add_metric.assert_not_called()
+
+
+def test_once_moved_the_tick_fans_out_then_skips_its_deployment_wide_run(workspaces):
+    """7.581.00: a mark and no freeze; default is one of the fan-out's workspaces, the old keys are not written."""
+    marked = {'Item': {**MARK, 'migrated_to': 'ws_01M9ARCS2EFQAKPB5HH2WG2Q6T'}}
+    workspaces.get_item.side_effect = lambda **read: marked if read['Key'] == MARK else {}
+    run = MagicMock(return_value={'status': 'success'})
+    with patch.object(base_ingestor, 'logger') as logger:
+        result, order, metrics = _tick(run, workspaces)
+    assert result == {'status': 'skipped', 'reason': 'deployment_moved'}
+    assert order == [FAN_OUT, READ, MARK_READ]
+    metrics.add_metric.assert_called_once_with(name='IngestorDeploymentFrozen', unit='Count', value=1)
+    logger.info.assert_called_once_with(
+        "Scheduled tick's deployment-wide run skipped: the deployment moved into default",
+        extra={'plugin_id': 'test_source'})
+
+
+def test_a_mark_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs(workspaces):
+    error = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
+    workspaces.get_item.side_effect = [{}, error]
+    order = MagicMock()
+    with pytest.raises(ClientError):
+        _tick(MagicMock(), workspaces, order)
+    assert order.mock_calls == [FAN_OUT, READ, MARK_READ]
 
 
 def test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs(workspaces):

@@ -14,7 +14,8 @@ decision needs (no embeddings). The deployment's first, then each active
 workspace's own (``WS#{ws}#MEMSTATUS#…``; the workspaces from the platform's
 listing in voc-workspaces, shared/platform_workspaces.py). Bounded by the
 invocation's remaining time; whatever is left is picked up the next day. While
-the migration's freeze is set the deployment's are left (``sweep``'s ``frozen``).
+the migration's freeze is set, and once the deployment moved (its mark), the
+deployment's are left (``sweep``'s ``frozen``).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from shared.aws import get_dynamodb_resource, is_conditional_check_failure
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import BranchClosed, branch_closed_because, deployment_branch_closed
 from shared.scheduled_runs import recorded_run
 from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
@@ -65,26 +67,28 @@ def archive(table, item: Mapping[str, Any], reason: str, now: datetime) -> bool:
 
 def sweep(table, now: datetime, time_left_ms,
           workspaces: Callable[[], Iterable[WorkspaceScope]] = tuple,
-          frozen: Callable[[], bool] = lambda: False) -> dict[str, int]:
+          frozen: Callable[[], BranchClosed | bool | None] = lambda: None) -> dict[str, int]:
     """The deployment's memories first, then each workspace's (``workspaces()``, read only once the deployment's sweep
     is done, so a listing fault never stops it; logged and counted, those wait for the next run), in an order that
     rotates by day, so a run that ends on its time budget does not leave the same workspaces out every day.
 
     While the migration's freeze is set (``frozen()``, M3's cut-over: docs/multi-workspace.md "The scheduled jobs")
-    the deployment's sweep is skipped (``MemoryRetentionDeploymentFrozen``) and only the workspaces' run. A freeze
-    that cannot be read skips it too (never read as not frozen); the workspaces are still swept, then the error is
-    raised, so the run fails and is counted."""
+    the deployment's sweep is skipped (``MemoryRetentionDeploymentFrozen``) and only the workspaces' run, and so it
+    is once the deployment moved (``frozen()`` answering ``'moved'``: a mark and no freeze, 7.581.00; counted the
+    same, its log line saying it moved). A freeze or a mark that cannot be read skips it too (never read as open);
+    the workspaces are still swept, then the error is raised, so the run fails and is counted."""
     archived = {'expired': 0, 'decayed': 0}
     unread: Exception | None = None
     try:
         skip = frozen()
     except Exception as error:  # raised below, after the workspaces' sweep
-        logger.exception("The migration's freeze could not be read; the deployment's memories are left")
+        logger.exception("The migration's freeze or the cut-over's mark could not be read; the deployment's memories "
+                         'are left')
         skip, unread = True, error
     checked, stopped = 0, False
     if skip:
         if unread is None:
-            logger.info("The deployment's memories are left: the migration's freeze is set")
+            logger.info(f"The deployment's memories are left: {branch_closed_because(skip)}")
             metrics.add_metric(name='MemoryRetentionDeploymentFrozen', unit=MetricUnit.Count, value=1)
     else:
         checked, stopped = _sweep_one(table, now, time_left_ms, None, archived)
@@ -133,17 +137,19 @@ def _sweep_one(table, now: datetime, time_left_ms, workspace: WorkspaceScope | N
     return checked, False
 
 
-def _deployment_frozen(workspaces_name: str) -> bool:
-    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, in voc-workspaces
-    ``workspaces_name``); without the table nothing can tell, so it raises."""
+def _deployment_frozen(workspaces_name: str) -> BranchClosed | None:
+    """Why the deployment's sweep is skipped, else None: ``'frozen'`` or ``'moved'`` (shared/migration_mark.py
+    ``deployment_branch_closed``, in voc-workspaces ``workspaces_name``; the name kept from before the mark,
+    7.581.00); without the table nothing can tell, so it raises."""
     if not workspaces_name:
         raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
-    return deployment_frozen(_table(workspaces_name))
+    return deployment_branch_closed(_table(workspaces_name), read_freeze=deployment_frozen)
 
 
 def _table(name: str) -> Any:
-    """A table that is not a data-path one, by its name: voc-workspaces (the control plane: its listing and the
-    migration's freeze row) and voc-aggregates (the sweep's run row only, shared/scheduled_runs.py)."""
+    """A table that is not a data-path one, by its name: voc-workspaces (the control plane: its listing, the
+    migration's freeze row and the cut-over's mark) and voc-aggregates (the sweep's run row only,
+    shared/scheduled_runs.py)."""
     return get_dynamodb_resource().Table(name)
 
 

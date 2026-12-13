@@ -190,7 +190,7 @@ class _MovedRefusal(ConflictError):
     CODE: ClassVar[str]
     MESSAGE: ClassVar[str]
 
-    def __init__(self, message: str | None = None) -> None:
+    def __init__(self, *, message: str | None = None) -> None:
         super().__init__(message or self.MESSAGE, code=self.CODE)
         self.headers: dict[str, str] = {}
 
@@ -566,7 +566,8 @@ def _move_refusal(state: FreezeState, route_class: str, message: str | None,
         return DeploymentMoving()
     if not state.moved:
         return None
-    refused = MovedIntoDefault(message) if route_class == ROUTE_MOVED_EVEN else WorkspaceRequired(message)
+    refused = (MovedIntoDefault(message=message) if route_class == ROUTE_MOVED_EVEN
+               else WorkspaceRequired(message=message))
     _logged_closed(_MOVED_REFUSED[refused.CODE], metric='DeploymentMovedWriteRefused')
     return refused
 

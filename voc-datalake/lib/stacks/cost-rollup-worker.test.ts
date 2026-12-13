@@ -5,7 +5,9 @@
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { MIGRATION_FREEZE_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
+import {
+  MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION,
+} from '../test-support/iam-statements';
 import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
 import { itemAt } from '../test-support/guards';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
@@ -90,6 +92,13 @@ describe('the voc-cost-rollup job', () => {
       // The migration's freeze row (3h-M3s-6): its keys only.
       { actions: ['dynamodb:GetItem'], condition: MIGRATION_FREEZE_READ_CONDITION, table: 'Workspaces' },
     ]);
+  });
+
+  it('reads the migration\'s freeze row alone, never the cut-over\'s mark (7.581.00: DEPLOYMENT#COST is kept)', () => {
+    // Only the freeze leaves the deployment's row; the move never does, so the job has no mark read to fail on.
+    const conditions = on('dynamodb:GetItem').map((s) => s.condition);
+    expect(conditions).toContainEqual(MIGRATION_FREEZE_READ_CONDITION);
+    expect(conditions).not.toContainEqual(MIGRATION_MARK_READ_CONDITION);
   });
 
   it('calls no model and reaches nothing but its logs, the two tables and the key', () => {

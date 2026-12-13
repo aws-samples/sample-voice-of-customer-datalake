@@ -125,7 +125,7 @@ class Rollup:
     is_active: Callable[[WorkspaceScope], bool]
     now: Callable[[], datetime]
     #: Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``); a read that fails
-    #: raises.
+    #: raises. The freeze alone, never the cut-over's mark (7.581.00): ``handle_event`` says why.
     frozen: Callable[[], bool]
     monotonic: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
@@ -345,7 +345,13 @@ def handle_event(event: Mapping[str, Any], rollup: Rollup) -> dict[str, Any]:
     one run leaves its second day back to a backfill), and a backfill (``days``) reaches only ``MAX_DAYS_BACK``
     (the log groups' retention): so M3 backfills the freeze's days once it lifts (a follow-up named in the
     CHANGELOG), else a day is the deployment's cost uncounted for good. A
-    freeze that cannot be read leaves them too, then fails the run (RollupIncomplete), never read as not frozen."""
+    freeze that cannot be read leaves them too, then fails the run (RollupIncomplete), never read as not frozen.
+
+    The freeze alone, never the cut-over's mark (7.581.00, unlike the other scheduled skips): ``DEPLOYMENT#COST`` is
+    kept, a platform row default never reads (scripts/workspaces/migration_families.py), so the move never leaves it
+    and the deployment's own calls after the move and the workspaces deleted after it are still counted there. A mark
+    read would only add a failure (one that fails leaves the row and fails the run for a value then ignored) and a
+    grant the job does not need."""
     days = days_to_roll_up(event, rollup.now().date())
     try:
         left, unread = rollup.frozen(), None

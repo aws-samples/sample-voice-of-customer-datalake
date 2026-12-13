@@ -3,7 +3,7 @@ schedule's tick still starts each active workspace's scan, then skips the deploy
 be read fails the run after the fan-out; only the tick reads it. Against moto: voc-workspaces holds the freeze row."""
 import json
 from datetime import UTC, datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from aws_lambda_powertools.metrics import MetricUnit
@@ -14,6 +14,7 @@ from api.test.moto_helpers import pk_sk_table
 from jobs.radar_scan import extract, handler, scan
 from jobs.radar_scan.test.test_radar_scan_workspace import _context, _unit
 from shared.exceptions import ConfigurationError
+from shared.migration_mark import MARK_KEY, MIGRATED_TO
 from shared.radar_keys import radar_settings_key, scan_key
 from shared.test.radar_fixtures import radar_pk_sk_table
 from shared.ws_repo import WorkspaceScope
@@ -74,6 +75,37 @@ def test_while_frozen_the_tick_starts_each_workspaces_scan_then_skips_the_deploy
     # Nothing of the deployment's scan is written: no lock, no outcome.
     assert 'Item' not in radar.get_item(Key=scan_key('LOCK', workspace=None))
     assert 'Item' not in radar.get_item(Key=scan_key('LAST', workspace=None))
+
+
+def _only_the_fan_out_ran(radar, search, started) -> None:
+    """The tick started A's scan, and the deployment's searched nothing and wrote no lock and no outcome."""
+    assert started == [('voc-radar-scan', {'mode': 'scheduled', 'workspace_id': A.ws})]
+    search.assert_not_called()
+    assert ['Item' in radar.get_item(Key=scan_key(row, workspace=None)) for row in ('LOCK', 'LAST')] == [False] * 2
+
+
+def test_once_moved_the_tick_starts_each_workspaces_scan_then_skips_the_deployments(world):
+    """7.581.00: a mark and no freeze; default's brands are scanned as a workspace's, by the fan-out."""
+    radar, workspaces, search, started = world
+    workspaces.put_item(Item={**MARK_KEY, MIGRATED_TO: 'ws_01M9ARCS2EFQAKPB5HH2WG2Q6T'})
+    with patch.object(handler, 'metrics') as metrics, patch.object(handler, 'logger') as logger:
+        outcome = handler.handle_event(dict(TICK), _context())
+    assert (outcome, logger.info.call_args_list) == (
+        {'status': 'skipped', 'reason': 'deployment_moved'},
+        [call("Radar: the deployment's scan skipped: the deployment moved into default")])
+    assert metrics.add_metric.call_args_list == [
+        call(name='RadarScanDeploymentFrozen', unit=MetricUnit.Count, value=1)]
+    _only_the_fan_out_ran(radar, search, started)
+
+
+def test_a_mark_that_cannot_be_read_fails_the_run_after_the_fan_out(world):
+    radar, _, search, started = world
+    throttled = ClientError({'Error': {'Code': 'ThrottlingException'}}, 'GetItem')
+    with patch('shared.migration_mark.consistent_item', side_effect=throttled) as mark_read, \
+            pytest.raises(ClientError, match='ThrottlingException'):
+        handler.handle_event(dict(TICK), _context())
+    assert mark_read.call_args.args[1] == MARK_KEY
+    _only_the_fan_out_ran(radar, search, started)
 
 
 def test_while_frozen_a_workspaces_own_scan_still_runs(world):

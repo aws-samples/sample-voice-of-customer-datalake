@@ -5,9 +5,12 @@ scan, 3h-M3s-2; the memory scanner and retention, 3h-M3s-3; the brief dispatch, 
 plugin's ingestion tick (3h-M3s-1, plugins/_shared/base_ingestor.py ``run_in_workspace``), by the rule's
 exact logical id, LOCKSTEP with the ingestion stack's construct id (lib/stacks/ingestion-stack.test.ts pins the
 synth's ids). That each of those plugins' handlers does skip, through its real ``lambda_handler``:
-plugins/_shared/test/test_base_ingestor_freeze.py."""
+plugins/_shared/test/test_base_ingestor_freeze.py. And that each skip but the cost rollup's reads the cut-over's mark
+too, so it leaves the deployment's branch once moved (7.581.00, shared/migration_mark.py
+``deployment_branch_closed``); the cost rollup's reads the freeze alone (its ``DEPLOYMENT#COST`` is kept)."""
 from __future__ import annotations
 
+import ast
 import json
 
 import pytest
@@ -131,6 +134,58 @@ def test_each_named_skip_is_a_schedule_the_stacks_name_so(quiet):
 def test_each_named_skip_passes_m1s_check(quiet, name):
     assert quiet.schedules_verdict([quiet.Schedule(name, True)]) == (
         True, '1 schedules, each skipping the deployment or off')
+
+
+#: Each skip's job (its handler, under voc-datalake/), and the plugins' ticks' one shared entry.
+SKIPPING_JOBS = {
+    'RadarScanWorkerRadarScanSchedule': 'lambda/jobs/radar_scan/handler.py',
+    'MemoryWorkersMemoryScannerSchedule': 'lambda/memory/scanner/handler.py',
+    'CostRollupWorkerCostRollupSchedule': 'lambda/jobs/cost_rollup/handler.py',
+    'AdoptionRollupWorkerAdoptionRollupSchedule': 'lambda/jobs/adoption_rollup/handler.py',
+    'AgentRuntimeAgentHeartbeatSchedule': 'lambda/agents/heartbeat/handler.py',
+    'BriefingWorkerDispatchSchedule': 'lambda/briefing/handler.py',
+    'MemoryWorkersMemoryRetentionSchedule': 'lambda/memory/retention/handler.py',
+}
+INGESTION_TICKS = 'plugins/_shared/base_ingestor.py'
+#: The one skip that reads the freeze alone: the cost rollup leaves only ``DEPLOYMENT#COST``, a kept row
+#: (scripts/workspaces/migration_families.py), so the move never leaves it and the mark would only add a failure.
+FREEZE_ONLY = 'lambda/jobs/cost_rollup/handler.py'
+#: The names that read the mark (shared/migration_mark.py).
+MARK_READERS = {'deployment_branch_closed', 'marked_workspace', 'mark_names', 'mark_names_without_a_guard',
+                'deployment_moved'}
+
+
+def _calls(path: str) -> set[str]:
+    """The names the module calls (``f(...)``, ``x.f(...)``)."""
+    tree = ast.parse((repo_root() / path).read_text(encoding='utf-8'))
+    called = (node.func for node in ast.walk(tree) if isinstance(node, ast.Call))
+    return {func.id if isinstance(func, ast.Name) else func.attr for func in called
+            if isinstance(func, ast.Name | ast.Attribute)}
+
+
+def test_the_skipping_jobs_are_the_named_skips(quiet):
+    """The handlers below are one per named skip, no more and no fewer (``SCHEDULE_SKIPS``)."""
+    assert set(SKIPPING_JOBS) == quiet.SCHEDULE_SKIPS
+
+
+@pytest.mark.parametrize('path', [*(path for path in SKIPPING_JOBS.values() if path != FREEZE_ONLY), INGESTION_TICKS])
+def test_each_skip_reads_the_mark_beside_the_freeze_never_the_freeze_alone(path):
+    """7.581.00 (the route split's slice C1): each skipping job but the cost rollup reads the mark beside the freeze:
+    it calls shared/migration_mark.py ``deployment_branch_closed`` and never ``deployment_frozen`` alone (passing it
+    as the reader is fine). What each does with ``'moved'`` is its own: its freeze suite holds it."""
+    called = _calls(path)
+    assert 'deployment_branch_closed' in called
+    assert 'deployment_frozen' not in called
+
+
+def test_the_cost_rollup_reads_the_freeze_alone_never_the_mark():
+    """7.581.00: the cost rollup calls ``deployment_frozen`` and nothing that reads the mark, by design: it leaves only
+    ``DEPLOYMENT#COST``, kept (scripts/workspaces/migration_families.py), so the move never leaves it, and a mark read
+    could only fail the run for a value it would ignore (its freeze suite: once moved the row is written)."""
+    assert FREEZE_ONLY in SKIPPING_JOBS.values()
+    called = _calls(FREEZE_ONLY)
+    assert 'deployment_frozen' in called
+    assert not called & MARK_READERS
 
 
 def test_the_names_follow_the_ingestion_stacks_construct_id_and_capitalize():

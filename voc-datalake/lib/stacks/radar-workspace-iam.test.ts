@@ -61,12 +61,14 @@ describe('the Radar scan in a workspace', () => {
     const queries = onWorkspaces.filter((s) => s.actions.includes('dynamodb:Query'));
     expect(queries.map((s) => [s.actions, EqualsSchema.parse(s.condition)['ForAllValues:StringEquals']['dynamodb:LeadingKeys']]))
       .toStrictEqual([[['dynamodb:Query'], ['WORKSPACES']]]);
-    // The status read before a workspace's scan writes, and the migration's freeze read on the tick (3h-M3s-2;
-    // lib/utils/workspace-resolution-grants.ts): GetItem only, each held to its partition and attributes.
+    // The status read before a workspace's scan writes, and the migration's freeze read on the tick (3h-M3s-2) and
+    // the cut-over's mark beside it (7.581.00; lib/utils/workspace-resolution-grants.ts): GetItem only, each held to
+    // its partition and attributes.
     const reads = onWorkspaces.filter((s) => !s.actions.includes('dynamodb:Query'));
     expect(reads.map((s) => [s.actions, ReadSchema.parse(s.condition)])).toStrictEqual([
       [['dynamodb:GetItem'], { keys: ['WS#*'], attributes: ['pk', 'sk', 'status'] }],
       [['dynamodb:GetItem'], { keys: ['MIGRATION#freeze'], attributes: ['pk', 'sk'] }],
+      [['dynamodb:GetItem'], { keys: ['MIGRATION#mark'], attributes: ['pk', 'sk', 'migrated_to'] }],
     ]);
     expect(Object.keys(scan().Environment.Variables)).toContain('WORKSPACES_TABLE');
   });

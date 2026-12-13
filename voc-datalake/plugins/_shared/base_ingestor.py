@@ -48,6 +48,7 @@ from shared.idempotency import dedupe_claim_item
 from shared.ingest_tables import ingest_table
 from shared.logging import logger, metrics, tracer
 from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
 from shared.plugin_configs import read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.run_rows import scraper_run_partition, source_run_partition
@@ -88,8 +89,8 @@ SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
 # The workspaces' credentials parameters, `{prefix}/{ws}/credentials/{plugin}` (decision 19; lib/stacks/ingestion-stack.ts).
 WORKSPACE_PARAMETER_PREFIX = os.environ.get("WORKSPACE_PARAMETER_PREFIX", "")
 # voc-workspaces: the scheduled tick reads the workspaces that enabled this plugin (shared/workspace_plugins.py) and
-# the migration's freeze row (``_deployment_frozen``), and every run in a workspace (and the tick, for each
-# workspace) reads its status first (``workspace_active``).
+# the migration's freeze row and the cut-over's mark (``_deployment_frozen``), and every run in a workspace (and the
+# tick, for each workspace) reads its status first (``workspace_active``).
 WORKSPACES_TABLE = os.environ.get("WORKSPACES_TABLE", "")
 # The status check of this container (shared/ws_repo.py ``WorkspaceStatusCheck``: 300 s active, 30 s not), bound to
 # voc-workspaces on its first use (``workspace_active``).
@@ -170,13 +171,15 @@ def _workspaces_table() -> object:
     return ingest_table(None, get_dynamodb_resource(), WORKSPACES_TABLE).table
 
 
-def _deployment_frozen() -> bool:
-    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``: one strongly
-    consistent GetItem of ``MIGRATION#freeze``, its keys). A tick without ``WORKSPACES_TABLE`` cannot tell, so it
-    raises, as a failed read does: never read as not frozen."""
+def _deployment_frozen() -> BranchClosed | None:
+    """Why the tick's deployment-wide run is skipped, else None: ``'frozen'`` while the migration's freeze is set,
+    ``'moved'`` once the cut-over's mark stands with no freeze (shared/migration_mark.py ``deployment_branch_closed``:
+    the freeze row, then the mark, each one strongly consistent GetItem; the name kept from before the mark,
+    7.581.00). A tick without ``WORKSPACES_TABLE`` cannot tell, so it raises, as a failed read does: never read as
+    open."""
     if not WORKSPACES_TABLE:
         raise ConfigurationError("The scheduled tick needs WORKSPACES_TABLE to read the migration's freeze")
-    return deployment_frozen(_workspaces_table())
+    return deployment_branch_closed(_workspaces_table(), read_freeze=deployment_frozen)
 
 
 def workspace_active(scope: WorkspaceScope) -> bool:
@@ -253,9 +256,12 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
       invoke), at most once per tick (``fan_out_once``), then runs the deployment-wide run as before, unless the
       migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, M3's cut-over): then that run is
       skipped (``IngestorDeploymentFrozen``, ``{"status": "skipped", "reason": "deployment_frozen"}``) and only the
-      workspaces run. A freeze that cannot be read raises. Only the tick reads it: a Run now, a reprocess or an upload
-      that names no workspace is not a schedule: the API that starts it refuses it in the deployment's scope while
-      frozen (shared/deployment_freeze.py, M3-2), and one already queued is drained by M3's wait. An upload URL
+      workspaces run; so it is once the deployment moved (a mark and no freeze, shared/migration_mark.py
+      ``deployment_branch_closed``, 7.581.00: counted the same, ``"reason": "deployment_moved"``), default being one
+      of the fan-out's workspaces. A freeze or a mark that cannot be read raises. Only the tick reads them: a Run
+      now, a reprocess or an upload that names no workspace is not a schedule: the API that starts it refuses it in
+      the deployment's scope while frozen (shared/deployment_freeze.py, M3-2), and one already queued is drained by
+      M3's wait. An upload URL
       issued before the freeze can still be used during it, since S3 does not ask the API: the object lands and its
       processing writes as queued work does, so one that lands after M3's wait and drain is a late write, the kind
       step 7's last check is there to find (docs/multi-workspace.md, "The cut-over mark").
@@ -278,11 +284,11 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
         fan_out_once(SOURCE_PLATFORM, event)
         # After the fan-out, so the workspaces still run: a read that fails raises (Lambda's retry finds the claim
         # and reads the freeze again), never read as not frozen.
-        if _deployment_frozen():
-            logger.info("Scheduled tick's deployment-wide run skipped: the migration's freeze is set",
+        if closed := _deployment_frozen():
+            logger.info(f"Scheduled tick's deployment-wide run skipped: {branch_closed_because(closed)}",
                         extra={"plugin_id": SOURCE_PLATFORM})
             metrics.add_metric(name="IngestorDeploymentFrozen", unit="Count", value=1)
-            return {"status": "skipped", "reason": "deployment_frozen"}
+            return {"status": "skipped", "reason": branch_skip(closed)}
     try:
         return run(scope)
     except WorkspaceCredentialsNotSet:

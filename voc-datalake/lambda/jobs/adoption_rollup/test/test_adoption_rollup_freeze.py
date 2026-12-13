@@ -15,8 +15,11 @@ from jobs.adoption_rollup.handler import RollupIncomplete, handle_event
 from jobs.adoption_rollup.test.test_adoption_rollup_job import ACME, BIRCH, _rollup, _written
 from jobs.adoption_rollup.test.test_adoption_rollup_job import tables as tables  # the shared moto world (a fixture)
 from shared.migration_freeze import FREEZE_KEY
+from shared.migration_mark import MARK_KEY, MIGRATED_TO
 
 WORKSPACES_ONLY = {f'WS#{ACME}#ADOPTION#ROLLUP', f'WS#{BIRCH}#ADOPTION#ROLLUP'}
+UNREAD_LINE = ("The migration's freeze or the cut-over's mark could not be read; the deployment's adoption figures "
+               'are left')
 
 
 def _freeze(tables: dict[str, Any]) -> None:
@@ -32,6 +35,29 @@ def test_while_frozen_only_the_workspaces_are_rolled_up_and_the_agents_are_not_r
     agents.assert_not_called()
     metric.assert_called_once_with(name='AdoptionRollupDeploymentFrozen', unit='Count', value=1)
     logger.info.assert_any_call("The deployment's adoption figures are left: the migration's freeze is set")
+
+
+def test_once_moved_only_the_workspaces_are_rolled_up_and_the_agents_are_not_read(tables):
+    """7.581.00: a mark and no freeze; default's figures are a workspace's from then on."""
+    tables['workspaces'].put_item(Item={**MARK_KEY, MIGRATED_TO: 'ws_01M9ARCS2EFQAKPB5HH2WG2Q6T'})
+    with patch.object(handler.metrics, 'add_metric') as metric, patch.object(handler, 'logger') as logger, \
+            patch.object(handler, '_agent_run_starts', wraps=handler._agent_run_starts) as agents:
+        assert handle_event({}, _rollup(tables)) == {'scopes': 2, 'written': 2, 'partial': 0, 'kept': 0,
+                                                     'skipped': 'deployment_moved'}
+    assert set(_written(tables)) == WORKSPACES_ONLY
+    agents.assert_not_called()
+    metric.assert_called_once_with(name='AdoptionRollupDeploymentFrozen', unit='Count', value=1)
+    logger.info.assert_any_call("The deployment's adoption figures are left: the deployment moved into default")
+
+
+def test_a_mark_that_cannot_be_read_leaves_the_deployment_rolls_up_the_workspaces_then_fails(tables):
+    error = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
+    with patch('shared.migration_mark.consistent_item', side_effect=error), \
+            patch.object(handler, 'logger') as logger, pytest.raises(RollupIncomplete) as failed:
+        handle_event({}, _rollup(tables))
+    assert failed.value.scopes == {'deployment': 'ProvisionedThroughputExceededException'}
+    assert set(_written(tables)) == WORKSPACES_ONLY
+    logger.exception.assert_any_call(UNREAD_LINE)
 
 
 def test_while_frozen_the_deployments_last_figures_stay(tables):
@@ -58,8 +84,7 @@ def test_a_freeze_that_cannot_be_read_leaves_the_deployment_rolls_up_the_workspa
             pytest.raises(RollupIncomplete) as failed:
         handle_event({}, _rollup(tables))
     assert failed.value.scopes == {'deployment': code}
-    logger.exception.assert_any_call(
-        "The migration's freeze could not be read; the deployment's adoption figures are left")
+    logger.exception.assert_any_call(UNREAD_LINE)
     assert set(_written(tables)) == WORKSPACES_ONLY
     metric.assert_not_called()  # not counted as frozen: the run's failure says it
 

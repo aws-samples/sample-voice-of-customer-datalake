@@ -55,6 +55,7 @@ from shared.ingest_tables import table_view
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
 from shared.platform_workspaces import LISTING_PK
 from shared.project_keys import project_pk
 from shared.project_walk import StuckQuery, query_page, registry_page
@@ -237,20 +238,24 @@ def handle_event(event: dict, rollup: Rollup) -> dict[str, Any]:
 
     While the migration's freeze is set (shared/migration_freeze.py, M3's cut-over: docs/multi-workspace.md "The
     scheduled jobs") the deployment's scope is left (``AdoptionRollupDeploymentFrozen``; its last figures stay) and
-    only the workspaces' are rolled up. A freeze that cannot be read leaves it too and counts as that scope's
-    failure (``RollupIncomplete`` at the end), never read as not frozen."""
+    only the workspaces' are rolled up; so it is once the deployment moved (a mark and no freeze, 7.581.00: counted
+    the same, the result's ``skipped`` naming ``deployment_moved``). A freeze or a mark that cannot be read leaves it
+    too and counts as that scope's failure (``RollupIncomplete`` at the end), never read as open."""
     logger.info('Adoption rollup started', extra={'mode': str(event.get('mode', 'manual'))[:20]})
     clock = _Clock(rollup)
     failed: dict[str, str] = {}
+    closed: BranchClosed | None = None
     try:
-        left = deployment_frozen(rollup.workspaces)
+        closed = deployment_branch_closed(rollup.workspaces, read_freeze=deployment_frozen)
     except (ClientError, BotoCoreError) as error:  # the deployment's scope fails; the workspaces' still run
-        logger.exception("The migration's freeze could not be read; the deployment's adoption figures are left")
+        logger.exception("The migration's freeze or the cut-over's mark could not be read; the deployment's adoption "
+                         'figures are left')
         failed['deployment'] = _error_code(error)
         left = True
     else:
+        left = bool(closed)
         if left:
-            logger.info("The deployment's adoption figures are left: the migration's freeze is set")
+            logger.info(f"The deployment's adoption figures are left: {branch_closed_because(closed)}")
             metrics.add_metric(name='AdoptionRollupDeploymentFrozen', unit='Count', value=1)
     workspaces: list[WorkspaceScope | None] = [*_active_workspaces(rollup.workspaces)]
     scopes = workspaces if left else [None, *workspaces]
@@ -276,7 +281,10 @@ def handle_event(event: dict, rollup: Rollup) -> dict[str, Any]:
                                                'kept': kept, 'failed': len(failed)})
     if failed:
         raise RollupIncomplete(failed)
-    return {'scopes': len(scopes), 'written': written, 'partial': partial, 'kept': kept}
+    result: dict[str, Any] = {'scopes': len(scopes), 'written': written, 'partial': partial, 'kept': kept}
+    if closed == 'moved':
+        result['skipped'] = branch_skip(closed)
+    return result
 
 
 def _tables() -> dict[str, Any]:

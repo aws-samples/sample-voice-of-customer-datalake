@@ -73,7 +73,9 @@ import { grantClaudeModels } from '../utils/claude-model-grant';
 import { piiDetectionStatement } from '../utils/pii-redaction';
 import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
 import { grantInvokeByName } from '../utils/worker-lambda';
-import { grantMigrationFreezeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import {
+  grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceStatusRead,
+} from '../utils/workspace-resolution-grants';
 import { grantWorkspaceParameterRead } from '../utils/workspace-secrets';
 import { mantleInferenceStatement } from '../utils/web-search-models';
 import { APP_TOKENS_FUNCTION_ENV, GITHUB_APP_SIGN_IN_PLUGIN, engineeringAppTokens } from './engineering-app-tokens';
@@ -321,8 +323,11 @@ export class IngestorRoles {
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`PLUGIN#${pluginId}`] } },
     }));
     // The migration's freeze row (base_ingestor.py `run_in_workspace`): the tick skips its deployment-wide run while
-    // M3's freeze is set, so it reads that one key, its keys only (lambda/shared/migration_freeze.py).
+    // M3's freeze is set, so it reads that one key, its keys only (lambda/shared/migration_freeze.py), and once the
+    // deployment moved, so it reads the cut-over's mark, its keys and `migrated_to` (lambda/shared/migration_mark.py
+    // `deployment_branch_closed`, 7.581.00).
     grantMigrationFreezeRead(role, workspacesTable);
+    grantMigrationMarkRead(role, workspacesTable);
     workspacesTable.encryptionKey?.grant(role, 'kms:Decrypt');
     // Built from the NAME: the function depends on this role's policy, so its ARN attribute here would be a cycle.
     grantInvokeByName(this.stack, role, [functionName]);
