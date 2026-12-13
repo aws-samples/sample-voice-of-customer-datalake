@@ -841,6 +841,7 @@
       "personaCopiers": "Personas that no longer name who copied them: {{n, number}}",
       "engineeringActors": "Engineering run records that no longer name the person: {{n, number}}",
       "engineeringRunsUnderWay": "Engineering runs left as they were because they were still under way (run the erasure again once they end): {{n, number}}",
+      "engineeringObjects": "Engineering run files deleted, every version of each (a run that named the person): {{n, number}}",
       "engineeringRows": "Engineering run rows updated: {{n, number}}",
       "unscopedRows": "Rows skipped that name no workspace: {{n, number}}"
     },

@@ -873,6 +873,7 @@
       "personaCopiers": "Personas que já não indicam quem as copiou: {{n, number}}",
       "engineeringActors": "Registos de execuções de engenharia que já não indicam a pessoa: {{n, number}}",
       "engineeringRunsUnderWay": "Execuções de engenharia deixadas como estavam por ainda estarem em curso (execute de novo a eliminação quando terminarem): {{n, number}}",
+      "engineeringObjects": "Ficheiros de execuções de engenharia eliminados, cada versão (uma execução que indicava a pessoa): {{n, number}}",
       "engineeringRows": "Linhas de execuções de engenharia atualizadas: {{n, number}}",
       "unscopedRows": "Linhas ignoradas que não indicam um espaço de trabalho: {{n, number}}"
     },

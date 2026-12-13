@@ -39,7 +39,7 @@ from engineering.agent_memory.store import AgentMemoryStore
 from engineering.connectors.identity import WORKSPACE as ENGINEERING_WORKSPACE
 from engineering.knowledge.store import Actor
 from engineering.runtime import runs as engineering_runs
-from jobs.retention import agent_memory, engineering_lineage, handler, runs
+from jobs.retention import agent_memory, engineering_lineage, engineering_objects, handler, runs
 from jobs.retention.directory import cognito_directory
 from jobs.retention.participants import SAVED_PEOPLE
 from jobs.retention.test.conftest import erasure_job, erasure_rows, put_feedback
@@ -61,6 +61,8 @@ from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 ENGINEERING_TABLE: Final = 'test-engineering'
 AGENTS_TABLE: Final = 'test-agents'
 RETENTION_WORKER: Final = Path(__file__).resolve().parents[4] / 'lib' / 'stacks' / 'retention-worker.ts'
+#: (7.582.00) The erasure's per-scope partitions, beside ``erasureScopesOf``.
+MIGRATION_DEFAULT_TS = RETENTION_WORKER.parents[1] / 'utils' / 'migration-default.ts'
 #: The people fields' policy, split out of retention-worker.ts (VBF-2): its voc-agents partitions and attributes.
 PEOPLE_FIELDS: Final = RETENTION_WORKER.with_name('retention-people-fields.ts')
 ADDRESS: Final = 'dana.reviewer@example.com'
@@ -114,10 +116,13 @@ class _UserPool:
         del self.users[Username]
 
 
+#: voc-eng-workspace in moto (7.582.00: the erasure deletes its reached runs' objects).
+ENGINEERING_BUCKET = 'voc-eng-workspace-test'
+
 @pytest.fixture
 def engineering(aws) -> Iterator[dict[str, Any]]:
-    """voc-engineering, voc-agents and a user pool, the handler pointed at them (the conftest's ``aws`` mock is
-    active): the deployment built with ``-c engineeringAgents=true``."""
+    """voc-engineering, voc-agents, a user pool and (7.582.00) voc-eng-workspace, versioned, the handler pointed at
+    them (the conftest's ``aws`` mock is active): the deployment built with ``-c engineeringAgents=true``."""
     resource = aws['aggregates'].meta.client.meta  # the conftest's resource shares this region and endpoint
     dynamodb = boto3.resource('dynamodb', region_name=resource.region_name)
     # voc-agents with its listing index, as core-stack.ts (VBF-2 part b: an erasure by email pages its listings).
@@ -126,12 +131,21 @@ def engineering(aws) -> Iterator[dict[str, Any]]:
     cognito, pool = _UserPool(), _UserPool.POOL
     # The memory's erasure writes typed values, through a low-level client of its own (the handler's).
     client = boto3.client('dynamodb', region_name=resource.region_name)
+    aws['s3'].create_bucket(Bucket=ENGINEERING_BUCKET)
+    aws['s3'].put_bucket_versioning(Bucket=ENGINEERING_BUCKET, VersioningConfiguration={'Status': 'Enabled'})
     with patch.object(handler, 'ENGINEERING_TABLE', ENGINEERING_TABLE), \
+            patch.object(handler, 'ENGINEERING_WORKSPACE_BUCKET', ENGINEERING_BUCKET), \
             patch.object(handler, 'AGENTS_TABLE', AGENTS_TABLE), patch.object(handler, 'USER_POOL_ID', pool), \
             patch.object(handler, 'get_cognito_idp_client', return_value=cognito), \
             patch.object(handler, 'get_dynamodb_client', return_value=client):
-        yield {**tables, 'cognito': cognito, 'pool': pool, 'client': client}
+        yield {**tables, 'cognito': cognito, 'pool': pool, 'client': client, 'bucket': ENGINEERING_BUCKET}
 
+
+
+def walk_objects() -> engineering_objects.EngineeringObjects:
+    """The actors walk's object erasure over the fixture's voc-eng-workspace (7.582.00), for a test that steps the
+    walk itself (inside the fixture's mock)."""
+    return engineering_objects.EngineeringObjects(boto3.client('s3', region_name='us-east-1'), ENGINEERING_BUCKET)
 
 def _account(engineering: Mapping[str, Any], email: str, *, verified: bool = True, username: str | None = None) -> str:
     """A signed-in user of the deployment with ``email`` stored as given (the users API stores it as typed); their
@@ -822,9 +836,11 @@ def _ts_list(source: str, name: str) -> list[str]:
     return re.findall(r"'([^']+)'", found.group(1))
 
 
-def _ts_partitions(source: str, key: str) -> list[str]:
-    """One list of retention-worker.ts ``engineeringErasurePartitions``, its ``${workspace}`` the engineering scope this
-    process runs with (``default`` without ``ENGINEERING_WORKSPACE``), as the stack builds it for the deployment's."""
+def _ts_partitions(key: str) -> list[str]:
+    """One list of ``engineeringErasurePartitions`` (lib/utils/migration-default.ts since 7.582.00, beside
+    ``erasureScopesOf``), its ``${workspace}`` the engineering scope this process runs with (``default`` without
+    ``ENGINEERING_WORKSPACE``), as the stack builds it for the deployment's."""
+    source = MIGRATION_DEFAULT_TS.read_text(encoding='utf-8')
     body = re.search(r'const engineeringErasurePartitions = \(workspace: string\) => \(\{(.*?)\}\);', source, re.DOTALL)
     assert body is not None, 'engineeringErasurePartitions'
     found = re.search(rf'{key}: \[([^\]]*)\]', body.group(1))
@@ -835,8 +851,8 @@ def _ts_partitions(source: str, key: str) -> list[str]:
 def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     """``(table, action)`` → the LeadingKeys patterns retention-worker.ts grants (with engineeringAgents)."""
     source = RETENTION_WORKER.read_text(encoding='utf-8')
-    claims, runs_read = _ts_partitions(source, 'issueClaims'), _ts_partitions(source, 'runReads')
-    run_updates, memory = _ts_partitions(source, 'runUpdates'), _ts_partitions(source, 'agentMemory')
+    claims, runs_read = _ts_partitions('issueClaims'), _ts_partitions('runReads')
+    run_updates, memory = _ts_partitions('runUpdates'), _ts_partitions('agentMemory')
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
     # VBF-2 part b (every build): the people fields' listings and partitions, the deployment's (the quoted entries).
     people_source = PEOPLE_FIELDS.read_text(encoding='utf-8')
@@ -874,13 +890,13 @@ def test_the_python_keys_and_attributes_are_the_grants():
     source = RETENTION_WORKER.read_text(encoding='utf-8')
     # The keys the walk builds for a scope (``_claims_partition``, ``_runlist_prefix``, ``_run_prefix``), this one's.
     scope = ENGINEERING_WORKSPACE
-    assert _ts_partitions(source, 'issueClaims') == [engineering_lineage._claims_partition(scope)]
+    assert _ts_partitions('issueClaims') == [engineering_lineage._claims_partition(scope)]
     assert _ts_list(source, 'ISSUE_CLAIM_ATTRIBUTES') == list(engineering_lineage.CLAIM_ATTRIBUTES)
-    assert _ts_partitions(source, 'runReads') == [f'{engineering_lineage._runlist_prefix(scope)}*',
+    assert _ts_partitions('runReads') == [f'{engineering_lineage._runlist_prefix(scope)}*',
                                                   f'{engineering_lineage._run_prefix(scope)}*']
-    assert _ts_partitions(source, 'runUpdates') == [f'{engineering_lineage._run_prefix(scope)}*']
+    assert _ts_partitions('runUpdates') == [f'{engineering_lineage._run_prefix(scope)}*']
     assert _ts_list(source, 'ENGINEERING_RUN_ATTRIBUTES') == list(engineering_lineage.RUN_ATTRIBUTES)
-    assert _ts_partitions(source, 'agentMemory') == [f'WS#{ENGINEERING_WORKSPACE}#AMEM#*']
+    assert _ts_partitions('agentMemory') == [f'WS#{ENGINEERING_WORKSPACE}#AMEM#*']
     assert _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS') == [memory_erasure.TOMBSTONE_PK, AUDIT_PK]
     assert _ts_list(source, 'AGENT_MEMORY_UPDATE_ATTRIBUTES') == ['pk', 'sk', *memory_erasure.PERSON_ATTRS]
     # A re-keyed confirmation row (erasure.py ``_deidentify``): the only item the memory's PutItem writes there.

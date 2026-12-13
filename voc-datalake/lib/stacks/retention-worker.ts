@@ -121,6 +121,10 @@
  *   - (7.84.00, projects 3g3-b) with -c engineeringAgents=true only: the engineering runs' and issue claims' review ids
  *     and the agents' memory, in a customer-managed policy of their own, `RetentionEngineeringPolicy` (each grant at
  *     `grantEngineeringAccess` below); without the flag voc-engineering and those grants are not handed over;
+ *   - (7.582.00, the engineering bucket's erasure, part A) with -c engineeringAgents=true only: ListBucketVersions
+ *     (in `RetentionListingsPolicy`, a read-only policy of its own that also holds the worker's raw listings) and
+ *     DeleteObjectVersion on voc-eng-workspace, each literal walked scope's `runs/` and `reports/` only
+ *     (retention-engineering-objects.ts `grantEngineeringObjects`);
  *   - (7.451.00, VBF-2 part b1; 7.452.00; 7.462.00, part b2) voc-agents in every build (`AGENTS_TABLE`), in
  *     `RetentionPeopleFieldsPolicy` (retention-people-fields.ts, which also carries the hard-cap and `ISSUE_TRIAGE#`
  *     Denies every voc-agents writer holds): a Query of its listing index's `AGENTS` / `WORKFLOWS` partitions (and one
@@ -161,11 +165,14 @@ import {
 import { hardCapDenyStatement, issueTriageDenyStatement } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
+import { engineeringObjectEnvironment, grantEngineeringObjects } from './retention-engineering-objects';
 import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
 } from './core-buckets';
-import { erasureScopesOf, migrationDefaultEnvironment } from '../utils/migration-default';
+import {
+  engineeringErasurePartitionsOf, erasureScopesOf, migrationDefaultEnvironment,
+} from '../utils/migration-default';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
@@ -382,26 +389,6 @@ const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
  * - the user pool: AdminGetUser, one account by the erased address (the pool's email alias), never a listing (since
  *   7.170.00 in the reads policy of every build, `createRetentionWorker`).
  */
-/** The partitions an erasure walks, under one engineering scope `workspace` (`default`, or with
- *  -c engineeringWorkspace the default workspace's id: lib/utils/engineering-workspace.ts); with the flag the grants
- *  hold both scopes' (`engineeringErasurePartitionsOf`). */
-const engineeringErasurePartitions = (workspace: string) => ({
-  issueClaims: [`ISSUE_RUN#${workspace}`],
-  runReads: [`WS#${workspace}#RUNLIST#*`, `WS#${workspace}#RUN#*`],
-  runUpdates: [`WS#${workspace}#RUN#*`],
-  agentMemory: [`WS#${workspace}#AMEM#*`],
-});
-/** The partitions an erasure walks under every scope it reads (D5): lib/utils/migration-default.ts
- *  `erasureScopesOf` (lambda/jobs/retention/engineering_lineage.py `walked_scopes`), each list in that order. */
-function engineeringErasurePartitionsOf(scope: Construct): ReturnType<typeof engineeringErasurePartitions> {
-  const each = erasureScopesOf(scope).map((workspace) => engineeringErasurePartitions(workspace));
-  return {
-    issueClaims: each.flatMap((partitions) => partitions.issueClaims),
-    runReads: each.flatMap((partitions) => partitions.runReads),
-    runUpdates: each.flatMap((partitions) => partitions.runUpdates),
-    agentMemory: each.flatMap((partitions) => partitions.agentMemory),
-  };
-}
 const ISSUE_CLAIM_ATTRIBUTES = ['pk', 'sk', 'feedback_id', 'engineering_run_id', 'erased_evidence'];
 const ENGINEERING_RUN_ATTRIBUTES = ['pk', 'sk', 'feedback', 'erased_evidence'];
 const AGENT_MEMORY_AUDIT_PARTITIONS = ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'];
@@ -469,6 +456,7 @@ export interface RetentionWorkerProps {
 interface RetentionEngineering {
   engineeringTable: dynamodb.ITable;
   agentsTable: dynamodb.ITable;
+  workspaceBucket?: s3.IBucket;   // (7.582.00) a reached run's objects: retention-engineering-objects.ts
 }
 
 /**
@@ -804,7 +792,14 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     // A workspace's S3 import originals (plugins/_shared/raw_original.py `S3_IMPORT_SOURCE`).
     resources: [rawDataBucket.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}s3_import/*`)],
   }));
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
+  // (7.582.00) The worker's S3 listings, reads only, in a policy of their own, attached to this role alone: its inline
+  // policy, which keeps every delete, keeps its margin under CDK's split with the engineering runs' objects' delete.
+  const listings = new iam.ManagedPolicy(worker, 'RetentionListingsPolicy', {
+    description: 'The retention worker\'s S3 listings: the raw archive\'s versions, a workspace export\'s open uploads '
+      + 'and, with the engineering agents, a reached engineering run\'s objects\' versions',
+    roles: [role],
+  });
+  listings.addStatements(new iam.PolicyStatement({
     sid: 'ListRawArchiveVersions',
     actions: ['s3:ListBucketVersions'],
     resources: [rawDataBucket.bucketArn],
@@ -821,11 +816,12 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // ListBucket and ListBucketVersions only), so it is granted on the bucket unconditioned: it reaches the keys and
   // upload ids of the bucket's open uploads, no object data. The code lists one workspace's exports prefix only
   // (lambda/shared/ws_repo.py `ExportObjects.open_uploads`), and the abort is held to `ws/{one id}/exports/*` above.
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
+  listings.addStatements(new iam.PolicyStatement({
     sid: 'ListWorkspaceExportUploads',
     actions: ['s3:ListBucketMultipartUploads'],
     resources: [rawDataBucket.bucketArn],
   }));
+  grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf(worker));   // (7.582.00)
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the
   // function from its own role's policy would be a CloudFormation cycle).
   grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
@@ -858,6 +854,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       // The email inbox's sender rows an erasure by email deletes (lambda/jobs/retention/email_senders.py).
       EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
       ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
+      ...engineeringObjectEnvironment(props.engineering?.workspaceBucket),   // (7.582.00) its runs' objects
       ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
@@ -872,7 +869,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   });
   // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
   // would fail its first read: the walks' Query, the migration's guard GetItem).
-  fn.node.addDependency(walks, reads, migration, peopleFields);
+  fn.node.addDependency(walks, reads, migration, peopleFields, listings);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
 
   createHoldAlarmSchedules(worker, uniqueName, functionName);   // 7.534.00: the alarm at M3's hold's end

@@ -233305,6 +233305,311 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "0ed0a38e1"
       }
+    },
+    {
+      "id": "7.582.00",
+      "aliases": [
+        "7.582.0"
+      ],
+      "title": "The engineering bucket's erasure, part A (the owner's \"Build it first\", 2026-12-12; the Mac's answers of 2026-12-13 under the owner's \"decide as recommended\"; TENETS.md D5): an erasure by email delet…",
+      "source": {
+        "changelog": "7.582.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestAReachedRun::test_every_version_of_its_objects_goes_but_its_manifest",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestAReachedRun::test_another_persons_run_keeps_every_object",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestAReachedRun::test_a_run_naming_them_only_deep_in_its_rows_is_reached",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestAReachedRun::test_a_run_under_way_keeps_every_object_and_is_counted",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestTheChildrensSeeds::test_an_ended_childs_seeds_go_with_its_parents_objects",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestTheChildrensSeeds::test_a_child_under_way_keeps_its_seeds_and_holds_its_parent_for_a_rerun",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6106ecdf03ccae7393aa7ddd41f067f43da0f7044314d4ab9a6c76c9c8d7c7f7",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestTheChildrensSeeds::test_a_child_under_way_keeps_its_seeds"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestFailingClosed::test_without_the_bucket_a_reached_run_fails_the_job_and_keeps_its_values",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestFailingClosed::test_a_failed_delete_fails_the_job_and_a_rerun_finishes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestThePager::test_a_page_at_a_time_ends_with_the_kept_manifest_spread_over_pages",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestThePager::test_a_listing_that_answers_where_it_started_fails_named",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestThePager::test_a_carried_state_of_the_wrong_shape_is_refused['no']",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestACopyUnderDefaultsId::test_its_objects_go_and_its_workspaces_exports_are_swept",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestTheGrants::test_the_stacks_prefixes_are_the_ones_the_walk_deletes_under",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96f82560653c29b0438bf040c279cb6232cc2c994a176211504cb8a2abd55c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-engineering-objects.test.ts",
+          "name": "the engineering runs' objects (7.582.00) > lists versions only under a literal scope's runs or reports, and deletes versions only there",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a483b4c04fcc46f2c2e349c87cf3592af211f93c5f87d6a1c8f356e04fea575b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-engineering-objects.test.ts",
+          "name": "the engineering runs' objects (7.582.00) > adds the migration's default by its literal id, never an any-id pattern",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a483b4c04fcc46f2c2e349c87cf3592af211f93c5f87d6a1c8f356e04fea575b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-engineering-objects.test.ts",
+          "name": "the engineering runs' objects (7.582.00) > names the bucket to the worker with the engineering agents only",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a483b4c04fcc46f2c2e349c87cf3592af211f93c5f87d6a1c8f356e04fea575b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/retention-engineering-objects.test.ts",
+          "name": "the engineering runs' objects (7.582.00) > puts and reads nothing there",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a483b4c04fcc46f2c2e349c87cf3592af211f93c5f87d6a1c8f356e04fea575b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureEngineeringObjects.test.tsx",
+          "name": "an erasure's engineering run files > reads the count from the job row, absent or malformed reading as 0",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "db1554ac8955a61eae04085fff5814005bd1cad3f503ce6db49ed6b6899213d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureEngineeringObjects.test.tsx",
+          "name": "an erasure's engineering run files > shows the versions deleted",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "db1554ac8955a61eae04085fff5814005bd1cad3f503ce6db49ed6b6899213d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureEngineeringObjects.test.tsx",
+          "name": "an erasure's engineering run files > shows nothing at 0",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "db1554ac8955a61eae04085fff5814005bd1cad3f503ce6db49ed6b6899213d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestTheChildrensSeeds::test_an_ended_childs_seeds_go_through_its_parent_when_the_child_names_nobody_erased",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "af323f5f87a3168d9c2c9f44229018ee50990f8966f83b197039f86ee6d0cf75",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestTheJobsRecord::test_the_jobs_record_is_put_before_the_first_delete",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6106ecdf03ccae7393aa7ddd41f067f43da0f7044314d4ab9a6c76c9c8d7c7f7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestThePager::test_a_carried_state_of_the_run_and_its_childrens_seeds_is_kept",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6106ecdf03ccae7393aa7ddd41f067f43da0f7044314d4ab9a6c76c9c8d7c7f7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestThePager::test_keys_before_the_manifest_split_versions_and_a_marker_go_and_the_count_leaves_the_marker",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6106ecdf03ccae7393aa7ddd41f067f43da0f7044314d4ab9a6c76c9c8d7c7f7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestHandedOverEveryStep::test_one_row_and_one_version_a_page_resumes_every_stage_of_the_objects",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6106ecdf03ccae7393aa7ddd41f067f43da0f7044314d4ab9a6c76c9c8d7c7f7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestAForgedSeed::test_a_carried_seed_of_a_run_this_one_never_restarted_fails_the_job_and_keeps_it",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6106ecdf03ccae7393aa7ddd41f067f43da0f7044314d4ab9a6c76c9c8d7c7f7",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
+          "title": "erasure by email: the prioritization ballots > an engineering run's files are deleted and the row says how many (7.582.00)",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8fbaae5632731dcf1b13131fb23a6a5cdb1add49bac8bdfb46a2a8b25ef20158",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

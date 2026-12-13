@@ -54,7 +54,8 @@ describe('the engineering runs\' actors (7.499.00)', () => {
   });
 
   it('neither deletes nor puts there', () => {
-    const named = engineeringPolicy().filter((statement) => JSON.stringify(statement.Condition).includes('"lease_agent"'));
+    const named = engineeringPolicy().filter((statement) => JSON.stringify(statement.Condition ?? {})
+      .includes('"lease_agent"'));
     expect(named.flatMap(statementActions).sort(byCodeUnit)).toStrictEqual(['dynamodb:Query', 'dynamodb:UpdateItem']);
   });
 });

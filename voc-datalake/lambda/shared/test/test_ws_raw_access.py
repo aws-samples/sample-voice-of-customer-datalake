@@ -375,6 +375,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/jobs/radar_scan/handler.py': (3, {'Table': 1}),
     'lambda/jobs/retention/boards.py': (3, {'raw/': 1}),
     'lambda/jobs/retention/boards_rekey.py': (3, {'meta.client': 1, 'transact': 1}),
+    # 7.582.00: the erasure's version deletes of a reached engineering run's objects in voc-eng-workspace, the
+    # engineering agents' own bucket (no workspace layer reaches it; its keys are the engineering scope's).
+    'lambda/jobs/retention/engineering_objects.py': (3, {'delete_objects': 1}),
     'lambda/jobs/retention/handler.py': (3, {'Table': 3}),
     # 7.93.00 (3g-d2): the registries phase's two reads of the deployment's own rows on voc-projects seen as itself
     # (the marker is the deployment's, as is its project index; no workspace has either): the backfill's marker

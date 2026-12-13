@@ -108,7 +108,10 @@ describe('exact grants over the app', () => {
   });
 
   it('the retention Lambda: explicit version deletes and listing and a Deny on workspace import originals, in its own policy', () => {
-    const s3 = roleStatements('VocProcessingStack', 'RetentionWorkerRetentionRole')
+    // (7.582.00) Its S3 listings, reads only, are in a policy of their own (RetentionListingsPolicy), so its own policy,
+    // which keeps every delete, keeps its margin under CDK's split.
+    const s3 = [...roleStatements('VocProcessingStack', 'RetentionWorkerRetentionRole'),
+      ...policy('VocProcessingStack', 'RetentionWorkerRetentionListingsPolicy')]
       .filter((statement) => actionsOf(statement).some((action) => action.startsWith('s3:')))
       .map((statement) => [statement.Effect, [...actionsOf(statement)].sort(byCodeUnit)]);
     // (in any order: CDK packs a role's statements into its policy and an overflow policy by size)

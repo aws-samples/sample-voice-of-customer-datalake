@@ -125,6 +125,9 @@ describe('voc-retention worker', () => {
       .filter((dependsOn) => dependsOn.some((id) => id.startsWith('RetentionWorkerRetentionWalksPolicy')));
     expect(waits.map((dependsOn) => dependsOn.some((id) => id.startsWith('RetentionWorkerRetentionMigrationPolicy'))))
       .toStrictEqual([true]);
+    // (7.582.00) and for its S3 listings' policy (the raw archive's versions moved there from its own policy).
+    expect(waits.map((dependsOn) => dependsOn.some((id) => id.startsWith('RetentionWorkerRetentionListingsPolicy'))))
+      .toStrictEqual([true]);
   });
 
   it('holds exactly GetItem/Query/Scan/DeleteItem on feedback — never Put, Update or BatchWrite', () => {
@@ -413,13 +416,15 @@ describe('voc-retention worker', () => {
     const managed = retentionManaged(template);
     // Policies of its own (7.84.00: the reads policy too), never a CDK overflow (which would move the role's last
     // statements, deletes included).
+    // (7.582.00: the S3 listings in a policy of their own, reads only.)
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
-      'RetentionWorkerRetentionMigrationPolicy', 'RetentionWorkerRetentionPeopleFieldsPolicy',
-      'RetentionWorkerRetentionReadsPolicy', 'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionListingsPolicy', 'RetentionWorkerRetentionMigrationPolicy',
+      'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
+      'RetentionWorkerRetentionWalksPolicy']);
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
     expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
-      's3:GetObject']);
+      's3:GetObject', 's3:ListBucketMultipartUploads', 's3:ListBucketVersions']);
     expect(overflowPolicies(template)).toStrictEqual([]);
   });
 
@@ -722,7 +727,8 @@ describe('voc-retention with -c engineeringAgents=true (7.84.00, projects 3g3-b)
       .reduce((total, [, resource]) => total + resolvedSize(resource.Properties.PolicyDocument), 0);
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit),
       `the role's own policy needs ${inline} of 10240 characters`).toStrictEqual([
-      'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionMigrationPolicy',
+      'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionListingsPolicy',
+      'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
       'RetentionWorkerRetentionWalksPolicy']);
     expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))

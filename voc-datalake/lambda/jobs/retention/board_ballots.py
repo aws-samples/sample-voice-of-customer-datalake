@@ -99,6 +99,7 @@ from botocore.exceptions import ClientError
 from jobs.retention import person_fields, person_walks, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.directory import Directory, PersonPhase, resolve
+from jobs.retention.engineering_objects import EngineeringObjects
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.project_people import DEPLOYMENT
 from jobs.retention.runs import BOARD_BALLOTS_WALKED, email_without_source, job_scope, note_review_file
@@ -189,7 +190,8 @@ class BoardBallotEraser(PersonPhase):
     """One erasure's walk of the prioritization boards (the module docstring), one step at a time."""
 
     def __init__(self, run: dict[str, Any], tables: Mapping[str, Any], value: str, directory: Directory, *,
-                 clock: Callable[[], datetime] = workspaces.utc_now) -> None:
+                 clock: Callable[[], datetime] = workspaces.utc_now,
+                 objects: EngineeringObjects | None = None) -> None:
         # The phase's saved row of the address (directory.py), its cap read as the module holds it at each use.
         super().__init__(run, tables, value, directory, clock, prefix=SAVED_PREFIX, cap=lambda: MAX_SAVED,
                          error=_BAD_STATE)
@@ -199,6 +201,8 @@ class BoardBallotEraser(PersonPhase):
         self._labels: frozenset[str] = frozenset()
         self._usernames: frozenset[str] = frozenset()
         self._recorded = False
+        # (7.582.00) The engineering runs' object erasure, for the actors walk (engineering_actors.py).
+        self._objects = objects
 
     # ── The walk ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -275,7 +279,7 @@ class BoardBallotEraser(PersonPhase):
         walk's), the job's record put before the first change. None once the scope is done."""
         if person_walks.carries(carried):
             return person_walks.scope_step(self._run, self._tables, scope, carried, self._people, self._usernames,
-                                           self._started, self._clock)
+                                           self._started, self._clock, self._objects)
         moved = self._board_page(scope, _board_part(carried))
         if moved is not None:
             return moved

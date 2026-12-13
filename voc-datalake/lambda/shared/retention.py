@@ -248,6 +248,9 @@ PERSONA_COPIERS_COUNTER: Final = 'persona_copiers_cleared'
 # the erasure is run again once they end).
 ENGINEERING_ACTORS_COUNTER: Final = 'engineering_actors_cleared'
 ENGINEERING_RUNS_UNDER_WAY_COUNTER: Final = 'engineering_runs_under_way'
+# (7.582.00, TENETS.md D5) The objects in voc-eng-workspace an erasure by email deleted, every version of each, of the
+# ended engineering runs it reached (jobs/retention/engineering_objects.py).
+ENGINEERING_OBJECTS_COUNTER: Final = 'engineering_objects_erased'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -258,7 +261,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     BOARD_BALLOTS_NOT_ERASED_COUNTER, ASK_SENDER_COUNTER, WORKSPACE_RADAR_COUNTER,
                                     RADAR_PEOPLE_FIELDS_COUNTER, AGENT_PEOPLE_FIELDS_COUNTER,
                                     AGENTS_TURNED_OFF_COUNTER, EMAIL_SENDER_ROW_COUNTER, PERSONA_COPIERS_COUNTER,
-                                    ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
+                                    ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER,
+                                    ENGINEERING_OBJECTS_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

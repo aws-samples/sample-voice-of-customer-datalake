@@ -188,7 +188,7 @@ describe('engineeringWorkspace=<id>', () => {
 
   it("leaves no Allow spelling the default scope but voc-retention's erasure, which names both scopes", () => {
     // D5 (3g3-c part 3): M2 leaves the engineering rows it copied under `default` until its cleanup, so an erasure
-    // walks both scopes' partitions (retention-worker.ts `engineeringErasurePartitionsOf`); every other Allow names
+    // walks both scopes' partitions (migration-default.ts `engineeringErasurePartitionsOf`); every other Allow names
     // the id alone.
     const spelling = statements(scoped).filter(({ statement }) => statement.Effect === 'Allow'
       && OLD_SCOPE.test(JSON.stringify(statement)));

@@ -841,6 +841,7 @@
       "personaCopiers": "不再显示复制者的角色：{{n, number}}",
       "engineeringActors": "不再显示此人的工程运行记录：{{n, number}}",
       "engineeringRunsUnderWay": "因仍在进行而保持原样的工程运行（结束后请再次执行删除）：{{n, number}}",
+      "engineeringObjects": "已删除的工程运行文件（曾显示此人的运行，包括每个版本）：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
       "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}"
     },

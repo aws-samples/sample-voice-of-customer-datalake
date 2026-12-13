@@ -69,11 +69,33 @@ UpdateItem of those partitions of the same but ``status``, asking for nothing ba
 update may set those attributes on any row of a run's or a runs list's partition; the code sets only a value that was
 the person's sub, to the marker.
 
+The run's objects (7.582.00, the owner's "Build it first"; engineering_objects.py): an ended run is first read, never
+written (``mode`` ``detect``: its META, then its prefixes page by page, as a run under way's), until one value names
+the person; such a run is **reached**, and before any of its values is cleared every version of its person-bearing
+objects in voc-eng-workspace is deleted (``objects``: its own prefix but its manifest, its reports, its ended
+children's seeds, the children read from its ``CHILD#`` rows a page at a time; counted in
+``engineering_objects_erased``; the job's record put before the first delete), then its values are cleared as above
+(``clear``, from its META again). A child still under way keeps its seeds (it reads them): its parent is then left as
+it is, its values naming the person, and counted under way (``engineering_runs_under_way``), so the erasure is not
+complete and a rerun once the child ends reaches the parent and the seeds (a child that names the person too is counted
+on its own, so the count may be one more than the runs to stop). So a job that fails between leaves a run that still
+names the person, and a rerun finds it and finishes. A run read to its end naming nobody is left, read once. In a
+scope that is a workspace's id the walk first notes that workspace for the exports phase (exports.py
+``note_workspace``), which comes after this one: its exports may hold copies of those objects. Without the bucket
+configured the first reached run fails the job, named (``EngineeringBucketUnset``), never ending past its objects.
+
 The cursor (person_walks.py's ``engineering`` part): ``{scope, month, from, listed, runs, stage, at}``: the scope's index
 in ``walked_scopes()``, the month, its runs list's next page and whether it is listed, the listed runs still to walk by
 their list rows' sort keys (a page at most), the first one's stage (0: its META; ``n``: the ``n``-th prefix) and where
-that prefix's Query resumes, and (7.500.00) ``live``: true while a run under way is read past its META (a part
-carried from 7.499.00 has none); one of the wrong shape fails the job (ValueError).
+that prefix's Query resumes, (7.500.00) ``live``: true while a run under way is read past its META (a part
+carried from 7.499.00 has none), and (7.582.00) ``mode`` (``detect``, ``objects`` or ``clear``) with, in ``objects``,
+``objects`` (``{children, from, prefixes, after, held}``: whether every ``CHILD#`` page is read, where their Query
+resumes, the prefixes still to clear (the run's own, then a page of its children's seeds; only those, each checked, a
+child's seeds again against its ``CHILD#`` row before they go), S3's markers (``{key, version}``) the first one resumes
+at past a page of kept versions only (None: its start), and whether a child under way kept its seeds). A part
+carried without ``mode`` (from before
+7.582.00) at stage 0 is read as ``detect``, past it as ``clear``: its META was cleared already, so that one run's
+objects are not reached (once, across the deploy). One of the wrong shape fails the job (ValueError).
 """
 from __future__ import annotations
 
@@ -82,7 +104,7 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
 from typing import Any, Final
 
-from jobs.retention import engineering_lineage, person_fields, workspaces
+from jobs.retention import engineering_lineage, engineering_objects, exports, person_fields, workspaces
 from jobs.retention.engineering_lineage import (
     FIRST_MONTH,
     STORE_ENGINEERING,
@@ -95,9 +117,14 @@ from shared.agents_store import META_SK
 from shared.engineering_people import ENDED, PERSON_PREFIX
 from shared.ingest_tables import table_view
 from shared.project_walk import checked_key, merged, query_page, sort_key
-from shared.retention import ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER
+from shared.retention import (
+    ENGINEERING_ACTORS_COUNTER,
+    ENGINEERING_OBJECTS_COUNTER,
+    ENGINEERING_RUNS_UNDER_WAY_COUNTER,
+)
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
-from shared.ws_repo import WorkspaceScope
+from shared.workspace_ids import is_workspace_id
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
 __all__ = ['actors_start', 'actors_step']
 
@@ -124,6 +151,23 @@ _LISTED: Final = re.compile(r'\ARUN#[^#\x00-\x1f]{1,64}#([0-9A-HJKMNP-TV-Z]{26})
 _PART: Final = frozenset({'scope', 'month', 'from', 'listed', 'runs', 'stage', 'at'})
 #: (7.500.00) The part's mark of a run under way being read past its META (True only; a 7.499.00 part has none).
 _LIVE: Final = 'live'
+#: (7.582.00) What the walk does with the first listed run (the module docstring); its objects' state in ``objects``.
+_MODE: Final = 'mode'
+DETECT: Final = 'detect'
+OBJECTS: Final = 'objects'
+CLEAR: Final = 'clear'
+_MODES: Final = frozenset({DETECT, OBJECTS, CLEAR})
+#: A parent's row per child run (engineering/runtime/restart.py ``CHILD#<child>``).
+_CHILD: Final = re.compile(r'\ACHILD#([0-9A-HJKMNP-TV-Z]{26})\Z')
+
+
+class EngineeringBucketUnset(RuntimeError):
+    """A run the erasure reaches has objects in voc-eng-workspace, and this function was given no bucket
+    (``ENGINEERING_WORKSPACE_BUCKET``): the job fails before it clears the run, never ending past its objects."""
+
+    #: The failed job's next step (the handler shows a class's fixed text).
+    what_to_do = ('this deployment\'s erasure was not given the engineering agents\' bucket: an administrator deploys '
+                  'again with -c engineeringAgents=true, then runs the erasure again')
 _BAD_PART: Final = 'a carried engineering actors walk is not one'
 
 
@@ -151,21 +195,27 @@ def actors_start(tables: Mapping[str, Any], scope: WorkspaceScope | None) -> dic
 
 
 def _scope_start(index: int) -> dict[str, Any]:
-    return {'scope': index, 'month': FIRST_MONTH, 'from': None, 'listed': False, 'runs': [], 'stage': 0, 'at': None}
+    return {'scope': index, 'month': FIRST_MONTH, 'from': None, 'listed': False, 'runs': [], 'stage': 0, 'at': None,
+            _MODE: DETECT}
 
 
 def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: object,
                 people: Collection[str], started: Callable[[], None],
-                clock: Callable[[], datetime] = workspaces.utc_now) -> dict[str, Any] | None:
-    """One Query from ``carried``: of the first listed run (its META, or a page of one of its prefixes), of the month's
-    runs list, or none (the next month or scope); the part for the next step, None once every scope is walked. A part
-    of the wrong shape, or one carried in a workspace's scope, fails the job (ValueError)."""
+                clock: Callable[[], datetime] = workspaces.utc_now,
+                objects: engineering_objects.EngineeringObjects | None = None) -> dict[str, Any] | None:
+    """One step from ``carried``: of the first listed run (its META, a page of one of its prefixes, of its children or
+    of its objects), of the month's runs list, or none (the next month or scope); the part for the next step, None
+    once every scope is walked. ``objects`` deletes a reached run's objects (None: the bucket is not configured, and a
+    reached run fails the job). A part of the wrong shape, or one carried in a workspace's scope, fails the job
+    (ValueError)."""
     if scope is not None:
         raise ValueError(_BAD_PART)   # (a workspace's part never names the deployment's engineering runs)
     part = _checked(carried)
     view = table_view(scope, tables[STORE_ENGINEERING])   # (the deployment's: ``scope`` is None)
     walked = engineering_lineage.walked_scopes()[part['scope']]
     if part['runs']:
+        if part[_MODE] == OBJECTS:
+            return _objects_step(run, view, tables, walked, part, objects, started)
         return _run_step(run, view, walked, part, people, started)
     if not part['listed']:
         rows, following = query_page(view, runlist_partition(walked, part['month']), part['from'], Limit=PAGE,
@@ -178,49 +228,135 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
     return _scope_start(part['scope'] + 1) if part['scope'] + 1 < len(engineering_lineage.walked_scopes()) else None
 
 
+def _next_run(part: dict[str, Any]) -> dict[str, Any]:
+    """The part for the listed run after the first (read from its META, in ``detect``)."""
+    return {**{name: value for name, value in part.items() if name not in (_LIVE, OBJECTS)},
+            'runs': part['runs'][1:], 'stage': 0, 'at': None, _MODE: DETECT}
+
+
+def _reached(part: dict[str, Any], walked: str, run_id: str) -> dict[str, Any]:
+    """The part that deletes the first listed run's objects (its children read first)."""
+    return {**{name: value for name, value in part.items() if name != _LIVE}, 'stage': 0, 'at': None, _MODE: OBJECTS,
+            OBJECTS: {'children': False, 'from': None, 'prefixes': engineering_objects.run_prefixes(walked, run_id),
+                      'after': None, 'held': False}}
+
+
 def _run_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any], people: Collection[str],
               started: Callable[[], None]) -> dict[str, Any]:
-    """One Query of the first listed run: its META at stage 0 (a run under way left, with every row of it, and read
-    on until it names the person, counted then; an ended child run's list row with its META), else a page of its
-    ``stage``-th prefix; the part for the next step (the next run once its last prefix ends)."""
-    listed, *rest = part['runs']
-    partition = run_partition(walked, listed.rsplit('#', 1)[-1])
-    stage = part['stage']
-    following_run = {**{name: value for name, value in part.items() if name != _LIVE},
-                     'runs': rest, 'stage': 0, 'at': None}
+    """One Query of the first listed run: its META at stage 0, else a page of its ``stage``-th prefix. A run under
+    way is read on until it names the person, counted then; an ended run is read the same way (``detect``) until it
+    does, then its objects go (``_reached``), then its values are cleared from its META again (``clear``: an ended
+    child run's list row with its META); the part for the next step (the next run once it is done)."""
+    listed = part['runs'][0]
+    run_id = listed.rsplit('#', 1)[-1]
+    partition = run_partition(walked, run_id)
+    stage, mode = part['stage'], part[_MODE]
     if stage == 0:
-        rows, _ = query_page(view, partition, None, ConsistentRead=True, Limit=1,
-                             **merged(sort_key(SK_EQUALS, {':sk': META_SK}), _META_READ))
-        if not rows:
-            return following_run   # (listed, but no META: nothing of it to reach)
-        meta = rows[0]
-        if meta.get('status') not in ENDED:
-            # (7.500.00) Read, never written: counted once it names the person, its META first.
-            if _names(meta, META_PATHS, people):
-                workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
-                return following_run
-            return {**part, 'stage': 1, 'at': None, _LIVE: True}
-        # A child run's list row keeps the same ``parent`` (its start writes both): the same restarter there. It is
-        # cleared first, under the META's value as read: a job stopped between the two leaves the META naming the
-        # person, so a rerun reads it again and finishes (the list row's update then misses on its marker). Cleared
-        # the other way, a rerun would read the META's marker and never match the list row again.
-        list_row = {'pk': runlist_partition(walked, part['month']), 'sk': listed,
-                    PARENT: {'by': _value_at(meta, _PARENT_BY)}}
-        _clear(run, view, list_row, (_PARENT_BY,), people, started)
-        _clear(run, view, meta, META_PATHS, people, started)
-        return {**part, 'stage': 1, 'at': None}
+        return _meta_step(run, view, walked, part, people, started)
     rows, following = query_page(view, partition, part['at'], ConsistentRead=True, Limit=PAGE,
                                  **merged(sort_key(SK_BEGINS, {':sk': ROW_PREFIXES[stage - 1]}), _ROW_READ))
     if part.get(_LIVE):
         if any(_names(row, _ROW_PATHS, people) for row in rows):
             workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
-            return following_run
+            return _next_run(part)
+    elif mode == DETECT:
+        if any(_names(row, _ROW_PATHS, people) for row in rows):
+            return _reached(part, walked, run_id)
     else:
         for row in rows:
             _clear(run, view, row, _ROW_PATHS, people, started)
     if following is not None:
         return {**part, 'at': following}
-    return {**part, 'stage': stage + 1, 'at': None} if stage < len(ROW_PREFIXES) else following_run
+    # Past the last prefix: a run read to its end naming nobody is done (nothing to clear), as is one cleared.
+    return {**part, 'stage': stage + 1, 'at': None} if stage < len(ROW_PREFIXES) else _next_run(part)
+
+
+def _meta_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any], people: Collection[str],
+               started: Callable[[], None]) -> dict[str, Any]:
+    """The first listed run's META (``_run_step``'s stage 0): a run under way read on, an ended one read (``detect``)
+    or cleared (``clear``)."""
+    listed = part['runs'][0]
+    run_id = listed.rsplit('#', 1)[-1]
+    rows, _ = query_page(view, run_partition(walked, run_id), None, ConsistentRead=True, Limit=1,
+                         **merged(sort_key(SK_EQUALS, {':sk': META_SK}), _META_READ))
+    if not rows:
+        return _next_run(part)   # (listed, but no META: nothing of it to reach)
+    meta = rows[0]
+    if meta.get('status') not in ENDED:
+        # (7.500.00) Read, never written: counted once it names the person, its META first.
+        if _names(meta, META_PATHS, people):
+            workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
+            return _next_run(part)
+        return {**part, 'stage': 1, 'at': None, _LIVE: True, _MODE: DETECT}
+    if part[_MODE] == DETECT:
+        return _reached(part, walked, run_id) if _names(meta, META_PATHS, people) else {
+            **part, 'stage': 1, 'at': None}
+    # A child run's list row keeps the same ``parent`` (its start writes both): the same restarter there. It is
+    # cleared first, under the META's value as read: a job stopped between the two leaves the META naming the
+    # person, so a rerun reads it again and finishes (the list row's update then misses on its marker). Cleared
+    # the other way, a rerun would read the META's marker and never match the list row again.
+    list_row = {'pk': runlist_partition(walked, part['month']), 'sk': listed,
+                PARENT: {'by': _value_at(meta, _PARENT_BY)}}
+    _clear(run, view, list_row, (_PARENT_BY,), people, started)
+    _clear(run, view, meta, META_PATHS, people, started)
+    return {**part, 'stage': 1, 'at': None}
+
+
+def _objects_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked: str, part: dict[str, Any],
+                  objects: engineering_objects.EngineeringObjects | None,
+                  started: Callable[[], None]) -> dict[str, Any]:
+    """One step of a reached run's objects: a page of its first prefix (the job's record put before the first delete;
+    a child's seeds only once that child has ended), or, its prefixes done, a page of its ``CHILD#`` rows (their seeds
+    the next prefixes, a page at a time); then ``clear`` from its META, or, when a child under way kept its seeds, the
+    next run, the parent left naming the person and counted under way, so a rerun once the child ends reaches it."""
+    if objects is None:
+        raise EngineeringBucketUnset('a reached engineering run has objects and no bucket is configured')
+    state = dict(part[OBJECTS])
+    run_id = part['runs'][0].rsplit('#', 1)[-1]
+    if is_workspace_id(walked):
+        # Its exports may hold copies of these objects: noted (closed at once, swept in the exports phase) first.
+        exports.note_workspace(run, scope_from_message({WORKSPACE_FIELD: walked}), tables['aggregates'])
+    if state['prefixes']:
+        prefix, *rest = state['prefixes']
+        if prefix.endswith('/_seed/'):
+            child = prefix.split('/')[3]
+            if not _is_child(view, walked, run_id, child):
+                raise ValueError(_BAD_PART)   # (a carried seed of a run this one never restarted)
+            if not _ended(view, walked, child):
+                return {**part, OBJECTS: {**state, 'prefixes': rest, 'after': None, 'held': True}}   # (it reads them)
+        started()   # (the job's record before its first change, as every change of this phase)
+        deleted, after, more = objects.step(prefix, state['after'])
+        if deleted:
+            workspaces.count(run, ENGINEERING_OBJECTS_COUNTER, deleted)
+        if more:
+            return {**part, OBJECTS: {**state, 'after': after}}
+        return {**part, OBJECTS: {**state, 'prefixes': rest, 'after': None}}
+    if not state['children']:
+        rows, following = query_page(view, run_partition(walked, run_id), state['from'], ConsistentRead=True,
+                                     Limit=PAGE, **merged(sort_key(SK_BEGINS, {':sk': 'CHILD#'}), _LIST_READ))
+        children = [found.group(1) for row in rows if (found := _CHILD.fullmatch(str(row.get('sk') or '')))]
+        return {**part, OBJECTS: {**state, 'prefixes': [engineering_objects.seed_prefix(walked, child)
+                                                        for child in children],
+                                  'children': following is None, 'from': following}}
+    if state['held']:
+        workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
+        return _next_run(part)
+    return {**{name: value for name, value in part.items() if name != OBJECTS}, 'stage': 0, 'at': None, _MODE: CLEAR}
+
+
+def _is_child(view: Any, walked: str, run_id: str, child: str) -> bool:
+    """Whether the run ``run_id`` of scope ``walked`` has the ``CHILD#<child>`` row a restart writes (round 2: a carried
+    seed prefix is deleted only for a child the reached run itself names)."""
+    rows, _ = query_page(view, run_partition(walked, run_id), None, ConsistentRead=True, Limit=1,
+                         **merged(sort_key(SK_EQUALS, {':sk': f'CHILD#{child}'}), _LIST_READ))
+    return bool(rows)
+
+
+def _ended(view: Any, walked: str, run_id: str) -> bool:
+    """Whether the run ``run_id`` of scope ``walked`` has ended (its META's ``status``; a run without one has not)."""
+    rows, _ = query_page(view, run_partition(walked, run_id), None, ConsistentRead=True, Limit=1,
+                         **merged(sort_key(SK_EQUALS, {':sk': META_SK}), _META_READ))
+    return bool(rows) and rows[0].get('status') in ENDED
 
 
 def _value_at(row: Mapping[str, Any], path: tuple[str, ...]) -> object:
@@ -265,7 +401,11 @@ def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], paths: tuple[
 
 def _checked(carried: object) -> dict[str, Any]:
     """A carried part, checked (the module docstring's cursor); ValueError otherwise."""
-    if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE} != _PART:
+    if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE, _MODE, OBJECTS} != _PART:
+        raise ValueError(_BAD_PART)
+    mode = carried.get(_MODE, DETECT if carried['stage'] == 0 else CLEAR)   # (a part from before 7.582.00)
+    if mode not in _MODES or (mode == OBJECTS) != (OBJECTS in carried) or (
+            mode == OBJECTS and (_LIVE in carried or not carried['runs'])):
         raise ValueError(_BAD_PART)
     index, stage, runs = carried['scope'], carried['stage'], carried['runs']
     if _LIVE in carried and (carried[_LIVE] is not True or stage == 0 or not runs):
@@ -282,4 +422,20 @@ def _checked(carried: object) -> dict[str, Any]:
         raise ValueError(_BAD_PART)
     return {'scope': index, 'month': checked_month(carried['month'], _BAD_PART), 'from': checked_key(carried['from']),
             'listed': carried['listed'], 'runs': list(runs), 'stage': stage, 'at': checked_key(carried['at']),
-            **({_LIVE: True} if _LIVE in carried else {})}
+            **({_LIVE: True} if _LIVE in carried else {}), _MODE: mode,
+            **({OBJECTS: _checked_objects(carried[OBJECTS], engineering_lineage.walked_scopes()[index],
+                                          str(runs[0]).rsplit('#', 1)[-1])} if mode == OBJECTS else {})}
+
+
+def _checked_objects(carried: object, walked: str, run_id: str) -> dict[str, Any]:
+    """A carried objects state (``{children, from, prefixes, after, held}``, the module docstring), checked: each prefix
+    the reached run's own (``run_prefixes``) or a seed prefix of a run of the same scope (``seed_prefix`` of a run id),
+    which ``_objects_step`` deletes only once that run's ``CHILD#`` row under the reached run is read (security's round
+    1, commit's round 2): a carried state points the deletes at nothing but this run's own and its children's seeds."""
+    names = frozenset({'children', 'from', 'prefixes', 'after', 'held'})
+    if not isinstance(carried, Mapping) or frozenset(carried) != names or not isinstance(carried['children'], bool) \
+            or not isinstance(carried['held'], bool):
+        raise ValueError(_BAD_PART)
+    state = engineering_objects.checked_objects({'prefixes': carried['prefixes'], 'after': carried['after']},
+                                                _BAD_PART, scope=walked, run_id=run_id)
+    return {'children': carried['children'], 'from': checked_key(carried['from']), **state, 'held': carried['held']}

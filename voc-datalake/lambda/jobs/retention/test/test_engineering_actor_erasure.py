@@ -265,7 +265,7 @@ class TestWhereTheWalkGoes:
         statement or the actors walk's, the runs list's Query and a child's list row update among them."""
         dana = _account(engineering, ADDRESS, username='dana')
         _ended_by(engineering, RUN_ENDED, dana)
-        partitions = _ts_partitions(RETENTION_WORKER.read_text(encoding='utf-8'), 'runReads')
+        partitions = _ts_partitions('runReads')
         allowed = {'Query': _granted('ENGINEERING_ACTOR_READ_ATTRIBUTES'),
                    'UpdateItem': _granted('ENGINEERING_ACTOR_ATTRIBUTES')}
         lineage = set(engineering_lineage.RUN_ATTRIBUTES)

@@ -284,6 +284,9 @@ const OutcomeCountersSchema = z.object({
    *  lambda/jobs/retention/engineering_actors.py). */
   engineering_actors_cleared: count,
   engineering_runs_under_way: count,
+  /** 7.582.00 (TENETS.md D5): the versions of those runs' files in the engineering bucket that held data, deleted
+   *  (lambda/jobs/retention/engineering_objects.py). */
+  engineering_objects_erased: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,

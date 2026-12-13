@@ -162,6 +162,7 @@ export const SCRATCH_EXPIRATION_DAYS = 2;
  * `engineering/cache/`, a rebuildable copy of repository code, expire after ENGINEERING_CACHE_EXPIRATION_DAYS, their
  * noncurrent versions ENGINEERING_NONCURRENT_DAYS later. The runs' objects are in voc-eng-workspace and kept: they are
  * workspace artifacts, and an expiry of them waits for one that writes its `AUDIT#delete` row (TENETS.md D5; planned).
+ * Since 7.582.00 an erasure by email deletes a reached run's (retention-engineering-objects.ts).
  */
 export const ENGINEERING_CACHE_PREFIX = 'engineering/cache/';
 export const ENGINEERING_CACHE_EXPIRATION_DAYS = 30;

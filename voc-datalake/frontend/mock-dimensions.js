@@ -410,12 +410,15 @@ function erasurePhases(job) {
 
 /**
  * The mock's user directory for the ballots phase (7.170.00), by the sha256 of the address as typed: a verified
- * account whose two ballots the erasure erases, and an account that holds its address unverified (nothing is erased;
- * the deployment's job counts it). Any other address names nobody: the phase walks and finds nothing.
+ * account whose two ballots the erasure erases, an account that holds its address unverified (nothing is erased;
+ * the deployment's job counts it), and (7.582.00) a verified account that started an ended engineering run, whose
+ * files' twelve versions the deployment's job deletes in the same phase (jobs/retention/engineering_objects.py). Any
+ * other address names nobody: the phase walks and finds nothing.
  */
 const BALLOT_ACCOUNTS = new Map([
   ['avery.reviewer@example.com', { verified: true, ballots: 2 }],
   ['unverified.reviewer@example.com', { verified: false, ballots: 1 }],
+  ['devon.engineer@example.com', { verified: true, ballots: 0, engineeringObjects: 12 }],
 ].map(([address, account]) => [createHash('sha256').update(address).digest('hex'), account]));
 
 /** The ballots phase's counts: on the job row only once above 0, as the worker writes its optional counters. */
@@ -425,6 +428,10 @@ function runBallotsPhase(job) {
   if (account.verified) job.board_ballots_erased = account.ballots;
   // A workspace's own job reads a deployment account held unverified as no account (no count, complete).
   else if (!job.workspace_id) job.board_ballots_accounts_not_erased = 1;
+  // The engineering runs are the deployment's: its job alone reaches their files.
+  if (account.verified && account.engineeringObjects && !job.workspace_id) {
+    job.engineering_objects_erased = account.engineeringObjects;
+  }
 }
 
 /** Whether the ballots phase left an account holding the address unverified (the worker's `board_ballots_complete`):

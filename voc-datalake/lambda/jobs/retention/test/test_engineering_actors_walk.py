@@ -63,7 +63,7 @@ def _stepper(table: Any, started: list[int]):
 
     def step(part: dict[str, Any]) -> dict[str, Any] | None:
         return engineering_actors.actors_step(run, tables, None, part, {SUB}, lambda: started.append(1),
-                                              clock=lambda: NOW)
+                                              clock=lambda: NOW, objects=erasure.walk_objects())
     return run, step
 
 
@@ -117,7 +117,7 @@ def test_a_carried_part_of_the_wrong_shape_fails_the_job(engineering, carried):
 def test_the_valid_part_is_one(engineering):
     """(the shape the cases above break one check of at a time)"""
     _, step = _stepper(engineering['engineering'], [])
-    assert step(dict(VALID)) == {**VALID, 'stage': 2}
+    assert step(dict(VALID)) == {**VALID, 'stage': 2, 'mode': 'clear'}   # (a part from before 7.582.00 past META)
 
 
 def test_a_workspace_s_scope_starts_no_part_and_refuses_a_carried_one(engineering):

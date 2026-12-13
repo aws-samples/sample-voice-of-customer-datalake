@@ -54,3 +54,24 @@ export function migrationDefaultEnvironment(scope: IConstruct, engineering: bool
   const migration = migrationDefaultOf(scope);
   return migration === undefined || !engineering ? {} : { [MIGRATION_DEFAULT_ENV]: migration };
 }
+
+/** The partitions an erasure walks, under one engineering scope `workspace` (`default`, or with
+ *  -c engineeringWorkspace the default workspace's id: lib/utils/engineering-workspace.ts); with the flag the grants
+ *  hold both scopes' (`engineeringErasurePartitionsOf`). */
+const engineeringErasurePartitions = (workspace: string) => ({
+  issueClaims: [`ISSUE_RUN#${workspace}`],
+  runReads: [`WS#${workspace}#RUNLIST#*`, `WS#${workspace}#RUN#*`],
+  runUpdates: [`WS#${workspace}#RUN#*`],
+  agentMemory: [`WS#${workspace}#AMEM#*`],
+});
+/** The partitions an erasure walks under every scope it reads (D5; voc-retention's grants, lib/stacks/retention-worker.ts):
+ *  `erasureScopesOf` (lambda/jobs/retention/engineering_lineage.py `walked_scopes`), each list in that order. */
+export function engineeringErasurePartitionsOf(scope: IConstruct): ReturnType<typeof engineeringErasurePartitions> {
+  const each = erasureScopesOf(scope).map((workspace) => engineeringErasurePartitions(workspace));
+  return {
+    issueClaims: each.flatMap((partitions) => partitions.issueClaims),
+    runReads: each.flatMap((partitions) => partitions.runReads),
+    runUpdates: each.flatMap((partitions) => partitions.runUpdates),
+    agentMemory: each.flatMap((partitions) => partitions.agentMemory),
+  };
+}

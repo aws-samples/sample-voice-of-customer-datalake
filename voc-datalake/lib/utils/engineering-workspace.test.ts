@@ -237,7 +237,7 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
     const statements = statementsOf(template('scoped'));
     const allows = statements.filter(({ statement }) => statement.Effect === 'Allow');
     // D5 (3g3-c part 3): M2 leaves the engineering rows it copied under `default` until its cleanup, so an erasure
-    // walks both scopes (retention-worker.ts `engineeringErasurePartitionsOf`); every other Allow names the id alone.
+    // walks both scopes (migration-default.ts `engineeringErasurePartitionsOf`); every other Allow names the id alone.
     const spelling = allows.filter(({ statement }) => OLD_SCOPE.test(JSON.stringify(statement)));
     const erasure = (id: string) => id.startsWith('RetentionWorkerRetention');
     expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement))))

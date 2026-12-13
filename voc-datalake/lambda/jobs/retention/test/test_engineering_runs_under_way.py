@@ -159,7 +159,7 @@ def _step(table: Any, people: set[str]):
 
     def step(part: dict[str, Any]) -> dict[str, Any] | None:
         return engineering_actors.actors_step(run, {'engineering': table}, None, part, people, lambda: None,
-                                              clock=lambda: NOW)
+                                              clock=lambda: NOW, objects=erasure.walk_objects())
     return run, step
 
 
@@ -183,13 +183,13 @@ class TestTheCursor:
         _run, step = _step(engineering['engineering'], {SUB})
         old = {name: value for name, value in LIVE_PART.items() if name != 'live'}
 
-        assert step(old) == {**old, 'stage': 3}
+        assert step(old) == {**old, 'stage': 3, 'mode': 'clear'}   # (no ``mode``: from before 7.582.00)
 
     def test_a_carried_live_part_steps(self, engineering):
         """Its next prefix, still reading the run under way."""
         _run, step = _step(engineering['engineering'], {SUB})
 
-        assert step(dict(LIVE_PART)) == {**LIVE_PART, 'stage': 3}
+        assert step(dict(LIVE_PART)) == {**LIVE_PART, 'stage': 3, 'mode': 'clear'}
 
     @pytest.mark.parametrize('broken', [
         {'live': False},     # (only a run being read carries it, as True)

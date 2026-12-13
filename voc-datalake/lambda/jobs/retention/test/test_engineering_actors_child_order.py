@@ -39,7 +39,7 @@ class _Stopped(Exception):
 def _walk(table: Any, run: dict[str, Any]) -> None:
     def step(part: dict[str, Any]) -> dict[str, Any] | None:
         return engineering_actors.actors_step(run, {'engineering': table}, None, part, {SUB}, lambda: None,
-                                              clock=lambda: NOW)
+                                              clock=lambda: NOW, objects=erasure.walk_objects())
     walked(engineering_actors.actors_start({'engineering': table}, None), step, cap=400)
 
 

@@ -149,7 +149,9 @@ Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``RAW_DATA_BUCKET``, ``RADAR_TABL
 7.170.00), ``AGENTS_TABLE`` (every build since 7.451.00), ``EMAIL_SENDERS_TABLE`` (every build since 7.473.00:
 voc-watermarks, where the email inbox's sender rows are, named for the one use this worker has of it rather than
 ``WATERMARKS_TABLE``, which the ingestors and their tests set for their watermarks; without it the ``email_senders``
-phase does not apply); with -c engineeringAgents=true also ``ENGINEERING_TABLE``.
+phase does not apply); with -c engineeringAgents=true also ``ENGINEERING_TABLE`` and (7.582.00)
+``ENGINEERING_WORKSPACE_BUCKET``, voc-eng-workspace, whose reached runs' objects an erasure by email deletes
+(engineering_objects.py).
 """
 
 from __future__ import annotations
@@ -170,7 +172,9 @@ from jobs.retention import (
     board_ballots,
     boards,
     email_senders,
+    engineering_actors,
     engineering_lineage,
+    engineering_objects,
     exports,
     form_tests,
     item_walk,
@@ -260,6 +264,8 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope, scope
     for name in ('FEEDBACK_TABLE', 'AGGREGATES_TABLE', 'RAW_DATA_BUCKET', 'RADAR_TABLE', 'PROJECTS_TABLE',
                  'FEATURE_REQUESTS_TABLE', 'WORKSPACES_TABLE', 'PARTICIPANTS_TABLE', 'ENGINEERING_TABLE',
                  'AGENTS_TABLE', 'USER_POOL_ID', 'EMAIL_SENDERS_TABLE'))
+#: (7.582.00) voc-eng-workspace, with -c engineeringAgents=true: its reached runs' objects (engineering_objects.py).
+ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get(engineering_objects.BUCKET_ENV, '')
 
 JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
 STATUS_COMPLETED: Final = 'completed'
@@ -1192,8 +1198,12 @@ def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     (``board_ballots.py``: deleted), and in each scope it walks take them off Radar's rows that record who saved or
     started them (``person_fields.py``), step by step."""
     directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    # (7.582.00) The engineering runs' objects the actors walk reaches; none without the bucket (a reached run then
+    # fails the job, named: engineering_actors.py ``EngineeringBucketUnset``).
+    objects = engineering_objects.EngineeringObjects(walk.s3, ENGINEERING_WORKSPACE_BUCKET) \
+        if ENGINEERING_WORKSPACE_BUCKET else None
     eraser = board_ballots.BoardBallotEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), directory,
-                                             clock=walk.clock)
+                                             clock=walk.clock, objects=objects)
     return _step_walk(walk, PHASE_BOARD_BALLOTS, cursor, eraser.step)
 
 
@@ -1606,7 +1616,8 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         failure = type(e).__name__
         # An admin's next steps (7.93.00): the class's own fixed text, never the exception's message.
         what_to_do = type(e).what_to_do if isinstance(e, (registries.NeedsAnAdmin, MalformedMark,
-                                                          engineering_lineage.EngineeringCopiesUnreached)) else None
+                                                          engineering_lineage.EngineeringCopiesUnreached,
+                                                          engineering_actors.EngineeringBucketUnset)) else None
     except Exception as e:
         # Unexpected (round 2, R2-2): counted by the alarm too, its lineage owed, then raised as before.
         registries.emit(registries.FAILED_METRIC, type(e).__name__)

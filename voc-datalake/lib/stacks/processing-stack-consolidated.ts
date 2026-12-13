@@ -23,9 +23,10 @@ import { AGGREGATOR_FUNCTION_BASE_NAME, AGGREGATOR_STREAM_FAILURES_BASE_NAME, FE
 import { AgentRuntime } from './agent-runtime';
 import { createBriefingWorker } from './briefing-worker';
 import { addDailyRollups } from './daily-rollups';
-import { ENGINEERING_ROLE_NAME_TEMPLATE as ROLE_NAMES, engineeringAgentsEnabled } from './engineering-broker';
+import { ENGINEERING_ROLE_NAME_TEMPLATE as ROLE_NAMES } from './engineering-broker';
 import { addProcessingEngineering } from './processing-engineering';
 import { createRadarScanWorker } from './radar-scan-worker';
+import { retentionEngineeringOf } from './retention-engineering-objects';
 import { createRetentionWorker } from './retention-worker';
 import { WORKSPACE_HARD_DELETE_ENV, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { engineeringReachOf } from './workspace-delete-engineering';
@@ -335,8 +336,7 @@ export class VocProcessingStack extends VocStack {
       // voc-agents in every build (7.451.00, VBF-2 part b1: the people fields); engineering: 3g3-b, 7.84.00.
       workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, agentsTable: props.agentsTable,
       // The user pool in every build (7.170.00: an erasure by email resolves the prioritization ballots' person there).
-      rawDataBucket, userPool: props.userPool, engineering: engineeringAgentsEnabled(this) && props.engineeringTable ? {
-        engineeringTable: props.engineeringTable, agentsTable: props.agentsTable } : undefined,
+      rawDataBucket, userPool: props.userPool, engineering: retentionEngineeringOf(this, props),
     });
     // An erasure job's end reaches the admin who started it (jobs/retention/runs.py, docs/realtime.md): a publish
     // grant (the `jobs` managed policy) and the host only; nothing else on the only customer-data delete role changes (D5).

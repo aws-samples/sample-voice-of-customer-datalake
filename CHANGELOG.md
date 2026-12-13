@@ -18,6 +18,127 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.582.00] - 2026-12-13
+
+The engineering bucket's erasure, part A (the owner's "Build it first", 2026-12-12; the Mac's answers of 2026-12-13
+under the owner's "decide as recommended"; TENETS.md D5): an erasure by email deletes, in voc-eng-workspace, every
+version of the person-bearing objects of each ended engineering run that names the person, before it clears the run's
+values. Nothing changes without `-c engineeringAgents=true`. Part B (the runs that cite the person's erased reviews,
+and lifting M2's `ENGINEERING_OBJECTS_HELD`) follows.
+
+### Changed
+
+- **A reached run's objects go before its values** (`lambda/jobs/retention/engineering_actors.py`, the erasure by
+  email's walk of the engineering runs' actors, the deployment's job, every scope of `walked_scopes()`): an ended run
+  is first read, never written (`detect`: its META, then its prefixes page by page, as a run under way's), until one
+  value names one of the person's subs. Such a run's objects are deleted next (`objects`, the job's record put before
+  the first delete), then its values are cleared as since 7.499.00 (`clear`, from its META again). So a job that fails
+  between leaves a run that still names the person, and a rerun finds it and finishes. A child run still under way
+  keeps its seeds (it reads them): its parent is then left naming the person and counted under way
+  (`engineering_runs_under_way`, the erasure not complete), so a rerun once the child ends reaches both. A run read to its end naming nobody is left, read once (as before). A run
+  under way is left whole, its objects too, and counted, as before.
+- **What goes** (`lambda/jobs/retention/engineering_objects.py`): every version and delete marker under the run's
+  prefix (`ws/<scope>/runs/<run>/`: its transcripts, Kiro sessions, checkpoints, triage, review and tenets records,
+  findings, patches, gate records and seeds) but its `_manifest/` (the run's ids, numbers and keys, no text of its own:
+  kept, as the Mac's Q1 answer keeps the run's history and manifest), under its reports' prefix
+  (`ws/<scope>/reports/<run>/`), and each ended child run's `_seed/` (its parent's steering), the children from the
+  run's `CHILD#` rows a page at a time (no limit on a run's restarts). ListObjectVersions on one prefix a page (1,000
+  versions) a step, DeleteObjects by version id; a page that deleted lists from the same start again, one that
+  deleted nothing (a run prefix's kept manifest only) resumes at S3's own markers past it. Counted in
+  `engineering_objects_erased` (each version that held data). A carried state names only the reached run's own
+  prefixes or a seed prefix of the same scope, and a seed prefix goes only once the reached run's own `CHILD#` row for
+  that child is read again, so a hand-over cannot point the deletes anywhere else.
+- **Its workspace's exports:** in a scope that is a workspace's id (the migration's default, or the engineering
+  scope after M3's step 7) the walk first notes that workspace for the exports phase (`exports.note_workspace`), which
+  comes after it: its exports may hold copies of those objects.
+- **Fail closed:** without the bucket configured, the first reached run fails the job, named
+  (`EngineeringBucketUnset`, with what to do), before its values are cleared. A failed delete fails the job, named; a
+  rerun finishes (each delete is idempotent). A listing that answers where it started fails it too
+  (`ObjectsKeptChanging`).
+- **The grants** (`lib/stacks/retention-engineering-objects.ts`, with `-c engineeringAgents=true` only):
+  `ENGINEERING_WORKSPACE_BUCKET` on voc-retention; `s3:ListBucketVersions` of voc-eng-workspace only with a `prefix`
+  under `ws/<scope>/runs/*` or `ws/<scope>/reports/*`, and `s3:DeleteObjectVersion` of objects there, for each literal
+  scope of `erasureScopesOf` (`default`, the migration's default's id with `-c migrationDefault`, default's id with
+  `-c engineeringWorkspace`): never an any-id pattern (tenet 6), no Put (the bucket is create-only), no Get. The
+  delete is in the role's own inline policy, as every other delete of the worker's; the listing in a new managed
+  policy, `RetentionListingsPolicy`, reads only, beside the worker's two other S3 listings moved there from the
+  inline policy (the raw archive's versions, a workspace export's open uploads), so the inline policy keeps its
+  1,500-character margin under CDK's split. The two prefixes' cdk-nag IAM5 findings are acknowledged, each with its
+  reason.
+- **The web app:** the erasure job's details show the new count (`engineering_objects_erased`, nine languages).
+
+### Upgrade notes
+
+- A hand-over at an engineering run past its META from a build before this one carries no `mode`: it is read as
+  `clear`, so that one run's objects are not reached (its META was cleared already). A rerun of that erasure does not
+  find it; erase again by a later request only if the run still names the person. Once, across the deploy.
+
+### Load
+
+Per ended run that names the person: the reads of the detect pass up to the first match, again in the clear pass (a
+run naming nobody is read once, as before), a Query of its `CHILD#` rows a page at a time, per child seed one
+`CHILD#` and one META Query, and one
+ListObjectVersions and one DeleteObjects per 1,000 of its versions, each bound to the run's own prefixes. No Scan, no
+whole-bucket listing.
+
+### Not in it (part B, then named)
+
+- **A run that cites the person's erased reviews** (its META's `feedback.ids`) without naming them: part B, by the
+  erasure's own audit rows (`value_hash`), then M2's `engineering-objects --apply` held no longer.
+- A knowledge pack's `author` (an admin's Cognito sub, carried into later versions): a named gap (the Mac's Q2 (b));
+  a new pack version without it, then the old versions' objects deleted, is a follow-up on the owner's list.
+- GitHub logins and an issue's text are reached only through an erased feedback id (the Mac's Q3); the rest keeps
+  3g3-b-text's name.
+- Default's own erasure job after step 7: the actors walk is the deployment's job's only, as since 7.499.00.
+- A run an erasure from 7.499.00 until this one already cleared: its values name the erased marker, no longer the
+  person, so no erasure from now on reaches its objects (who it was is gone by design). Its objects stay until a
+  workspace's hard delete or an operator's targeted cleanup; named in D5.
+- An ended run held back by a live child (counted as under way) is not named in the job's details, so an admin
+  cannot tell which run to wait for, and `engineering_runs_complete` stays false until that child ends (it may be
+  another person's run). Counting or naming the holding run apart is a follow-up (the landing review).
+- A restart of a reached run that lands while the erasure walks it: its new child's seeds were not in the listed
+  children, and once the run's values are cleared no later erasure finds it, so those seeds stay until a workspace's
+  hard delete. Re-listing the children before the clear is a follow-up (the landing review).
+
+### Docs
+
+- TENETS.md's D5 row: the objects reached, and the gaps above. docs/multi-workspace.md: the 7.582.00 row.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_engineering_objects_erasure.py` (new): a reached run's every version goes but its
+  manifest, a delete marker too, counted by the versions that held data; another person's run keeps every object; a
+  run naming the person only in a signal is reached; a run under way keeps its objects and is counted; an ended child's
+  seeds go with its parent's, through the parent's `CHILD#` rows when the child names nobody erased, a child under
+  way keeps them; without the bucket the job fails named and the run keeps
+  its values; a failed delete fails the job and a rerun finishes; the pager ends with the kept manifest spread over
+  pages; a listing answering where it started fails named; a carried state of the wrong shape is refused; a copy
+  under default's id (before step 7) loses its objects and that workspace's exports are swept; the stack's prefixes
+  are the walk's (LOCKSTEP). Round 1's review: the job's record is put before the first delete; a child under way
+  holds its parent (counted, not cleared) and a rerun once it ends reaches both; a forged carried state (a scope's
+  whole runs, another run's prefix, another scope's seeds) is refused; keys before the manifest, a key's versions over
+  a page boundary and a delete marker all go, the marker not counted; one row and one version a page hands over at
+  every stage and ends with every object gone but the manifests.
+- `lib/stacks/retention-engineering-objects.test.ts` (new): the two statements and their prefixes; the migration's
+  default by its literal id, never an any-id pattern; the bucket named to the worker with the engineering agents only;
+  no Put or Get. `processing-stack-retention.test.ts`: the managed policies now name `RetentionListingsPolicy`, with
+  its two listings; `app-exact-grants.test.ts` reads the worker's S3 grants there too; `nag-suppressions.test.ts`:
+  162 -> 164 acknowledgements. The erasure's per-scope partitions moved, unchanged, from retention-worker.ts beside
+  `erasureScopesOf` (lib/utils/migration-default.ts `engineeringErasurePartitionsOf`), and the worker's engineering
+  props are built by `retentionEngineeringOf`, under the files' line cap; two tests' comments name the new place.
+- `frontend/src/components/SourcesManager/erasureEngineeringObjects.test.tsx` (new): the count read and shown.
+  `frontend/e2e/tests/erasure-board-ballots.spec.ts`: a third step, on the dev mock: an erasure by email of an account
+  that started an ended engineering run reads "Completed" with the files' count (`mock-dimensions.js`
+  `BALLOT_ACCOUNTS` gains that account; the e2e README's line).
+- The engineering erasure fixture (`test_engineering_erasure.py` `engineering`) gains voc-eng-workspace, versioned;
+  the walk's stepping tests (`test_engineering_actors_walk.py`, `test_engineering_runs_under_way.py`,
+  `test_engineering_actors_child_order.py`) pass it, and a part from before this build reads as `clear`.
+  `retention-engineering-actors.test.ts` reads a statement without a condition.
+- `lib/test-support/baseline.json` regenerated for the version.
+- Each change is red when cut (20 cuts: 16 in the Python, three in the CDK, one in the web app); the Python suites
+  the walk reaches (jobs/retention, shared, api, engineering: 45,503), the CDK suites (3,454), the web app's erasure,
+  API and i18n suites (2,047) and the ballots spec on the dev mock (3/3) green.
+
 ## [7.581.00] - 2026-12-13
 
 The route split's slice C1 (docs/multi-workspace.md, the cut-over's precondition (e4), and "The scheduled jobs"):

@@ -873,6 +873,7 @@
       "personaCopiers": "Personas que ya no indican quién las copió: {{n, number}}",
       "engineeringActors": "Registros de ejecuciones de ingeniería que ya no nombran a la persona: {{n, number}}",
       "engineeringRunsUnderWay": "Ejecuciones de ingeniería dejadas como estaban porque seguían en curso (vuelve a ejecutar el borrado cuando terminen): {{n, number}}",
+      "engineeringObjects": "Archivos de ejecuciones de ingeniería eliminados, cada versión (una ejecución que nombraba a la persona): {{n, number}}",
       "engineeringRows": "Filas de ejecuciones de ingeniería actualizadas: {{n, number}}",
       "unscopedRows": "Filas omitidas que no indican un espacio de trabajo: {{n, number}}"
     },

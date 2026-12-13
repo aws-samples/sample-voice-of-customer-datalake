@@ -8,6 +8,8 @@
  *    them) and its row reads "Completed" with "Prioritization ballots erased: 2", no follow-up.
  * 2. An erasure by email of the unverified account's address erases nothing: its row reads "Completed: check the
  *    account in Users", and its follow-up says the account holds the address unverified and what to do.
+ * 3. (7.582.00) An erasure by email of an account that started an ended engineering run, walked in the same phase:
+ *    its row reads "Completed" with how many versions of the run's files it deleted, and no follow-up.
  *
  * MOCK ONLY: on a deployment the erasure deletes a person's data for good. The mock keeps its jobs
  * for its process, so each run's rows are found by the address's hash.
@@ -25,6 +27,8 @@ import { dialogNamed } from '../lib/dialogs'
 const POLICIES = '/admin/access/policies'
 const VERIFIED = 'avery.reviewer@example.com'
 const UNVERIFIED = 'unverified.reviewer@example.com'
+/** (7.582.00) The mock's account that started an ended engineering run (mock-dimensions.js `BALLOT_ACCOUNTS`). */
+const ENGINEER = 'devon.engineer@example.com'
 const BASIS = 'Erasure request under Art. 17 (e2e)'
 /** The mock walks one phase a poll, every 2 s. */
 const JOB_DONE_MS = 45_000
@@ -80,6 +84,20 @@ test.describe('erasure by email: the prioritization ballots', () => {
       await expect(row.getByText(/^1 account holds this address unverified, so its prioritization ballots were not erased/))
         .toContainText('then submit this erasure again with the same address and legal basis')
       await expect(row.getByText(/Prioritization ballots erased/)).toHaveCount(0)
+    })
+  })
+
+  test("an engineering run's files are deleted and the row says how many (7.582.00)", async ({ page }, testInfo) => {
+    const role = roleOf(testInfo)
+    test.skip(role !== 'admin', 'Administration is the admin\'s')
+    await assertStep(page, role, 'erasure-board-ballots-03-engineering-files', async () => {
+      await eraseByEmail(page, ENGINEER)
+      const row = jobRow(page, ENGINEER)
+      await expect(row.getByText(
+        'Engineering run files deleted, every version of each (a run that named the person): 12'))
+        .toBeVisible({ timeout: JOB_DONE_MS })
+      await expect(row.getByText('Completed', { exact: true })).toBeVisible()
+      await expect(row.getByText('This erasure needs a follow-up')).toHaveCount(0)
     })
   })
 })
