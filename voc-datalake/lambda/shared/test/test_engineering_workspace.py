@@ -13,7 +13,7 @@ import pytest
 
 from shared import engineering_workspace, project_request_scope
 from shared.engineering_settings_rows import registry_entry, setting_key, setting_partition
-from shared.exceptions import ConflictError, NotFoundError, ServiceError
+from shared.exceptions import ApiError, ConflictError, NotFoundError, ServiceError
 from shared.workspace import NOT_FOUND
 from shared.ws_repo import WorkspaceScope
 
@@ -113,8 +113,10 @@ def test_with_the_seam_on_a_workspace_the_caller_may_not_enter_is_its_404_not_th
         raise NotFoundError(NOT_FOUND)
 
     monkeypatch.setattr(project_request_scope, 'project_scope', project_scope)
-    with pytest.raises(NotFoundError, match=NOT_FOUND):
+    with pytest.raises(ApiError) as refused:
         _passes('GET', '/agents/engineering/spend', WS_A)
+    assert isinstance(refused.value, NotFoundError), f'the 409, not the 404: {refused.value!r}'
+    assert str(refused.value) == NOT_FOUND, refused.value
 
 
 @pytest.mark.parametrize(('method', 'path', 'header'), [

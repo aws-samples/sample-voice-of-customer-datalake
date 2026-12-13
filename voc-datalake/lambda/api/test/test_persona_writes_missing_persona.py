@@ -14,7 +14,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 import projects
-from shared.exceptions import NotFoundError, ServiceError
+from shared.exceptions import ApiError, NotFoundError, ServiceError
 
 _CONDITION = ClientError({'Error': {'Code': 'ConditionalCheckFailedException', 'Message': 'no row'}}, 'UpdateItem')
 
@@ -32,8 +32,10 @@ def table():
 ], ids=['update', 'note'])
 def test_a_write_on_a_persona_the_project_does_not_hold_is_its_404(table, write):
     table.update_item.side_effect = _CONDITION
-    with pytest.raises(NotFoundError, match=r'^Persona not found$'):
+    with pytest.raises(ApiError) as refused:
         write()
+    assert isinstance(refused.value, NotFoundError), f'the 500, not the 404: {refused.value!r}'
+    assert str(refused.value) == 'Persona not found', refused.value
 
 
 @pytest.mark.parametrize('write', [
