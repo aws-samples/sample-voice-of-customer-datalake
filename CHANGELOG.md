@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.587.00] - 2026-12-13
+
+The owner's "Fix it first" (08:51 UTC 12-13; voc-mp-h's S2 found the gap, tenet 6 and D8): a workspace's voice session
+kept its evidence and transcript parts under the deployment's `scratch/voice/<session>/`, outside the workspace's
+prefix, so the workspace's hard delete did not reach them. Now they are under `ws/{ws}/scratch/voice/<session>/`, and
+the delete takes them, every version. The deployment's sessions, and default's before the move, keep the deployment's
+place (docs/voice-personas.md "Data and retention", docs/multi-workspace.md's 7.587.00).
+
+### Changed
+
+- **The start writes the scratch in the session's workspace** (`shared/voice_sessions.py` `scratch_prefix`, through
+  `ws_repo.s3_key`, never a hand-built key): the session row names the place (`evidence_prefix`, beside
+  `evidence_key`), and every reader reads it from the row (`prefix_of`: the transcript job's evidence and parts and its
+  delete of them). A row written before this names none and reads the deployment's place, where its files are.
+- **The relay takes the place back from its activate** (`lambda/stream/src/voice/store.ts`): the one update that turns
+  the row `live` also keeps `evidence_prefix` (`if_not_exists(evidence_prefix, :legacy)`), so `UPDATED_NEW` answers it
+  with no read of its own; the relay builds no key, only checks the answer is its own session's, in one of the two
+  places (`ws/<one workspace id>/scratch/voice/<session>/` or `scratch/voice/<session>/`), and refuses the session
+  otherwise. Its role may write `evidence_prefix` (`dynamodb:Attributes`), read the evidence and write the parts in both
+  places, the parts only with the tag below.
+- **Every voice scratch object is tagged `voc-scratch=voice`** (the evidence and each part) and expires after 2 days by a
+  tag rule (`voice-scratch-expiry`; a lifecycle prefix cannot name every workspace). The raw bucket's policy refuses
+  the tag anywhere else and a copy of a voice scratch object out (`DenyVoiceScratchTagOutsideIt`,
+  `DenyVoiceScratchCopiesOutsideIt`), so the rule never reaches `raw/` or `silver/` (D1). **Owed** (the landing
+  review): a bucket deny of every untagged write under either voice place, whoever asks. It would deploy with
+  VocCoreStack before the relay and the projects API that send the tag, failing live sessions' parts and new starts, so
+  it goes in a release after both are deployed, before `run --apply`. Until then the writers tag every object, and the
+  relay's own grant requires the tag. **The old `scratch/voice/` objects expire on their own**, by scratch/'s 2-day
+  prefix rule as before (current and noncurrent versions), so every session's scratch written before this is gone 2
+  days after its last write; nothing is moved.
+- **The projects API's grant** adds one workspace id's `ws/{id}/scratch/voice/*` to its workspace-objects statement,
+  beside `scratch/voice/*`; one IAM5 finding more there and two on the relay's role (nag count 162 -> 165).
+- **A workspace's export leaves its scratch out**, the whole `ws/{ws}/scratch/` (`shared/ws_repo.py`
+  `WorkspaceObjects`, beside its exports; voc-lead's 09:33): a live session's evidence (a copy of reviews the export
+  carries) and its transcript parts (not yet redacted), and a workflow's claim-checks, are working copies. A saved
+  session's transcript is the project's `persona_interview` document, exported as every document. The export's row
+  fields list `evidence_prefix`, not exported.
+- **The row's place is checked before any read or delete** (the landing review): `evidence_prefix` is one the relay's
+  role may write (its `dynamodb:Attributes`), and the transcript job deletes every version under it with the projects
+  role, which reaches every workspace's library, prototypes, avatars and product documents. `voice_sessions.prefix_of`
+  now accepts only the row's own two places, rebuilt from the row (its own workspace's
+  `ws/{ws}/scratch/voice/<session>/` from its `workspace_id`, or the deployment's `scratch/voice/<session>/`, an old
+  row's), its session id one key segment; anything else is refused, named (`ScratchPrefixRefused`), and the job reads
+  nothing there and deletes nothing: it closes the session failed and leaves its files to the scratch's expiry.
+- **The projects role may tag its evidence write** (the landing review's carry): a PutObject that sends `x-amz-tagging`
+  needs `s3:PutObjectTagging`, which the workspace-objects statement did not hold, so every tagged evidence write would
+  have been refused. One action added to that statement (with the flag only; its inline policy has no room for a
+  statement of its own): only the export and voice scratch tags change anything in this bucket, and the bucket policy
+  refuses each outside its own prefix.
+
+### Tests
+
+- `lambda/api/test/test_voice_routes_workspace.py`: a workspace's persona and product starts write the tagged evidence
+  under `ws/{ws}/scratch/voice/<session>/` and nothing under `scratch/voice/`; seam off, the deployment's place,
+  tagged. Red on ad7ff392c's code by what it asserts (its rows name no place; its evidence is under `scratch/voice/`).
+- `lambda/jobs/workspace_delete/test/test_voice_sessions.py`: the hard delete removes its sessions' evidence and parts,
+  every version, and leaves the other workspace's and the deployment's.
+- `lambda/stream/src/voice/store.test.ts`, `voice-session.test.ts`: activate's request (the self-keeping
+  `if_not_exists`, `UPDATED_NEW`), the workspace's prefix used for the evidence and every part, a row answering no
+  prefix, another session's, one outside the voice scratch or another workspace id's shape refused; the parts' tag.
+- `lambda/jobs/workspace_export/test/test_projects.py`, `test_objects.py`: a live session's scratch and a claim-check
+  are never listed nor read into the export, the filed transcript is exported. Red with the scratch not left out.
+- `lambda/shared/test/test_voice_transcripts.py` `TestTheRowsPrefix`: ten forged prefixes (another workspace's or
+  this one's library, the place's root, another workspace's or session's scratch, a dot segment, no trailing `/`, not a
+  string) are refused and the transcript job deletes nothing; the row's own places are taken. Red first: all ten were
+  taken by the old `prefix_of`.
+- `lib/stacks/voice-relay.test.ts` "may tag the evidence it writes": `s3:PutObjectTagging` on both voice places in the
+  projects role's statement, none without the flag; `core-buckets.test.ts`: no untagged-write deny yet (owed).
+- `lib/stacks/voice-relay.test.ts`, `lib/stacks/core-buckets.test.ts`, `lib/nag-suppressions.test.ts`: the relay's two
+  places and its tag condition, `evidence_prefix` among its attributes, the tag rule and the two denies.
+
+Load: unchanged: the same one put and one read a start, the same parts, the same session-row update (one attribute
+more). Not in this change, next: the erasure reaches the voice scratch (voc-lead's (a), its own commit).
+
 ## [7.586.00] - 2026-12-13
 
 The route split's slice C3 (docs/multi-workspace.md, the cut-over's precondition (e4), question 9): after the close,

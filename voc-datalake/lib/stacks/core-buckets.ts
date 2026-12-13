@@ -19,7 +19,9 @@
  * and, under one workspace's `ws/{ws}/` only, voc-workspace-delete (that workspace's hard delete, decision 17). The raw
  * bucket's workspace prefixes have no noncurrent rule either: a workspace delete removes every
  * version itself (RAW_BUCKET_WORKSPACE_PREFIXES); only `scratch/` expires, a workspace export's objects
- * (`ws/{ws}/exports/`), by their `voc-export=true` tag, which the bucket policy refuses anywhere else, and, with the
+ * (`ws/{ws}/exports/`), by their `voc-export=true` tag, which the bucket policy refuses anywhere else, a workspace's
+ * voice scratch (`ws/{ws}/scratch/voice/`), by its `voc-scratch=voice` tag, refused outside the two voice scratch
+ * prefixes (the deployment's `scratch/voice/` expires by prefix and by the tag alike), and, with the
  * engineering agents on, `engineering/cache/` (a rebuildable cache of repository code). The runs' objects are kept.
  *
  * Resources are created directly on the stack passed in (not inside a child
@@ -157,6 +159,20 @@ export const EXPORT_NONCURRENT_VERSION_DAYS = 1;
  * workflow's own delete leaves one): no workflow runs longer than 2 h.
  */
 export const SCRATCH_EXPIRATION_DAYS = 2;
+/**
+ * A tenant workspace's voice scratch, `ws/{ws}/scratch/voice/<session>/` (the owner's "Fix it first", 12-13): a voice
+ * session's evidence and transcript parts, under the workspace so its delete reaches them
+ * (lambda/shared/voice_sessions.py `scratch_prefix`). One workspace id per pattern.
+ */
+export const WORKSPACE_VOICE_SCRATCH_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/scratch/voice/`;
+/**
+ * The tag every voice scratch object carries (`voc-scratch=voice`, lambda/shared/voice_sessions.py `SCRATCH_TAGGING`,
+ * the relay's store.ts), and the one thing the voice scratch's lifecycle rule matches: a lifecycle prefix cannot name
+ * every workspace's `scratch/voice/`, so the rule filters on the tag, and the bucket policy refuses the tag on any key
+ * outside the two voice scratch prefixes (DenyVoiceScratchTagOutsideIt), so it never expires raw/ or silver/ (D1).
+ */
+export const VOICE_SCRATCH_TAG_KEY = 'voc-scratch';
+export const VOICE_SCRATCH_TAG_VALUE = 'voice';
 /**
  * Only with `-c engineeringAgents=true` (docs/autonomous-engineering.md): the connections' caches,
  * `engineering/cache/`, a rebuildable copy of repository code, expire after ENGINEERING_CACHE_EXPIRATION_DAYS, their
@@ -401,6 +417,52 @@ const EXPORT_COPY_SOURCES = [
   `*ws%2f${WORKSPACE_ID_PATTERN}%2fexports%2f*`,
 ];
 
+/**
+ * Deny every PutObject or PutObjectTagging that sets the voice scratch tag (VOICE_SCRATCH_TAG_KEY) on a key outside
+ * the two voice scratch prefixes (`scratch/voice/` and one workspace's `ws/{ws}/scratch/voice/`), for every
+ * principal, and every copy of a voice scratch object to a key outside them (a copy keeps its source's tags): the
+ * voice scratch's lifecycle rule matches that tag alone, so this keeps it from ever reaching raw/ or silver/ (D1).
+ * (Owed, a release after the writers: a deny of every write under them without the tag; the comment below.)
+ */
+function denyVoiceScratchTagOutsideIt(bucket: s3.Bucket): void {
+  const voiceScratch = [bucket.arnForObjects('scratch/voice/*'), bucket.arnForObjects(`${WORKSPACE_VOICE_SCRATCH_PREFIX}*`)];
+  bucket.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'DenyVoiceScratchTagOutsideIt',
+    effect: iam.Effect.DENY,
+    principals: [new iam.AnyPrincipal()],
+    actions: ['s3:PutObject', 's3:PutObjectTagging'],
+    notResources: voiceScratch,
+    conditions: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': VOICE_SCRATCH_TAG_KEY } },
+  }));
+  // Owed (7.587.00's landing review): a deny of every untagged write under them, whoever asks. It deploys with
+  // VocCoreStack, before VocProcessingStack's relay and VocApiStack's start send the tag, so it waits for a release
+  // after both, before `run --apply`. Until then the writers tag (the relay's own grant requires it).
+  bucket.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'DenyVoiceScratchCopiesOutsideIt',
+    effect: iam.Effect.DENY,
+    principals: [new iam.AnyPrincipal()],
+    actions: ['s3:PutObject'],
+    notResources: voiceScratch,
+    conditions: { StringLike: { 's3:x-amz-copy-source': VOICE_SCRATCH_COPY_SOURCES } },
+  }));
+}
+
+/** A copy source naming the voice scratch (the deployment's or one workspace's), its `/` as is or URL-encoded. */
+const VOICE_SCRATCH_COPY_SOURCES = [
+  '*scratch/voice/*', '*scratch%2Fvoice%2F*', '*scratch%2fvoice%2f*',
+];
+
+/** A voice session's scratch objects, by their tag: expired with the rest of scratch/ (SCRATCH_EXPIRATION_DAYS),
+ *  wherever the session's place is (the deployment's `scratch/voice/` or a workspace's `ws/{ws}/scratch/voice/`). */
+function voiceScratchExpiryRule(): s3.LifecycleRule {
+  return {
+    id: 'voice-scratch-expiry',
+    tagFilters: { [VOICE_SCRATCH_TAG_KEY]: VOICE_SCRATCH_TAG_VALUE },
+    expiration: cdk.Duration.days(SCRATCH_EXPIRATION_DAYS),
+    noncurrentVersionExpiration: cdk.Duration.days(SCRATCH_EXPIRATION_DAYS),
+  };
+}
+
 /** The raw bucket's one expiring rule outside scratch/: a workspace export's objects, by their tag. */
 function exportExpiryRule(): s3.LifecycleRule {
   return {
@@ -568,6 +630,7 @@ export function createCoreBuckets(
         noncurrentVersionExpiration: cdk.Duration.days(SCRATCH_EXPIRATION_DAYS),
       },
       exportExpiryRule(),
+      voiceScratchExpiryRule(),
       // The engineering agents' repository caches (only with -c engineeringAgents=true); their runs' objects are in
       // voc-eng-workspace, where nothing expires.
       ...engineeringExpiryRules(engineeringAgents),
@@ -587,6 +650,7 @@ export function createCoreBuckets(
 
   denyOverwritingRawWrites(rawDataBucket);
   denyExportTagOutsideExports(rawDataBucket);
+  denyVoiceScratchTagOutsideIt(rawDataBucket);
   if (engineeringCacheWriterRoleArn !== undefined) {
     denyCacheWritesButTheWriters(rawDataBucket, engineeringCacheWriterRoleArn, protection.autoDeleteObjects);
   }

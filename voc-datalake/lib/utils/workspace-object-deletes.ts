@@ -20,7 +20,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import {
   RAW_BUCKET_WORKSPACE_PREFIXES, WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DESIGN_PREFIX, WORKSPACE_LIBRARY_PREFIX,
-  WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_PROTOTYPE_OBJECTS,
+  WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_PROTOTYPE_OBJECTS, WORKSPACE_VOICE_SCRATCH_PREFIX,
 } from '../stacks/core-buckets';
 
 /**
@@ -28,11 +28,12 @@ import {
  * workspace's projects' product documents, `ws/{one id}/projects/*\/product_docs/*` (7.106.00), its persona
  * avatars, `ws/{one id}/avatars/*` (3h-S6), its design objects, `ws/{one id}/company-context/design/` (company
  * context per workspace, part 2b: a reference's read copies, deleted at its archive), and its prototypes,
- * `ws/{one id}/prototypes/*` (3h-S7, 7.355.00).
+ * `ws/{one id}/prototypes/*` (3h-S7, 7.355.00), and its voice sessions' scratch, `ws/{one id}/scratch/voice/`
+ * (the owner's "Fix it first", 12-13).
  */
 const TENANT_PREFIXES: readonly string[] = [
   WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DESIGN_PREFIX,
-  WORKSPACE_PROTOTYPE_OBJECTS,
+  WORKSPACE_PROTOTYPE_OBJECTS, WORKSPACE_VOICE_SCRATCH_PREFIX,
 ];
 
 /** What a role needs to delete every version of an object. */
@@ -64,10 +65,16 @@ export function grantWorkspaceVersionDeletes(bucket: s3.IBucket, grantee: iam.IG
 
 /**
  * Read, write and delete (every version) the objects under `objectGlobs`, in one statement, with the bucket key's
- * encrypt / decrypt: a workspace owner's full access to its own prefixes.
+ * encrypt / decrypt: a workspace owner's full access to its own prefixes. `tagging`: its writes may send a tag too
+ * (`s3:PutObjectTagging`, which a PutObject with `x-amz-tagging` needs): the projects API's voice evidence, tagged
+ * `voc-scratch=voice` for its expiry rule (7.587.00's landing review). In one statement, as the rest: the role's
+ * inline policy has no room for one of its own. A tag changes nothing outside the two the bucket's rules read, and the
+ * bucket policy refuses each of those outside its own prefix (core-buckets.ts `denyExportTagOutsideExports`,
+ * `denyVoiceScratchTagOutsideIt`).
  */
-export function grantWorkspaceObjects(bucket: s3.IBucket, grantee: iam.IGrantable, objectGlobs: readonly string[]): void {
-  grantee.grantPrincipal.addToPrincipalPolicy(
-    objectStatement(bucket, [...READ_WRITE_ACTIONS, ...VERSION_DELETE_ACTIONS], objectGlobs));
+export function grantWorkspaceObjects(bucket: s3.IBucket, grantee: iam.IGrantable, objectGlobs: readonly string[],
+  { tagging = false }: { readonly tagging?: boolean } = {}): void {
+  grantee.grantPrincipal.addToPrincipalPolicy(objectStatement(bucket,
+    [...READ_WRITE_ACTIONS, ...(tagging ? ['s3:PutObjectTagging'] : []), ...VERSION_DELETE_ACTIONS], objectGlobs));
   bucket.encryptionKey?.grantEncryptDecrypt(grantee);
 }

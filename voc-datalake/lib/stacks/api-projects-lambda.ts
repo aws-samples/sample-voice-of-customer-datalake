@@ -85,8 +85,9 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // statement (lib/utils/workspace-object-deletes.ts).
   // The Documents Library's objects (7.62.00): the deployment's library/ and one workspace id's ws/{id}/library/ (the
   // presigned PUT and GET, the extracted text, every version of a deleted item; lambda/shared/library_objects.py).
-  // With -c voicePersonas=true (7.69.00, api-voice-sessions.ts): a voice session's scratch files, and the relay's
-  // presign and stop grants; nothing without it.
+  // With -c voicePersonas=true (7.69.00, api-voice-sessions.ts): a voice session's scratch files (the deployment's and,
+  // since the owner's "Fix it first" of 12-13, one workspace id's ws/{id}/scratch/voice/*), and the relay's presign and
+  // stop grants; nothing without it.
   // A workspace's projects' product documents (7.106.00, 3h-S3b): one workspace id's ws/{id}/projects/*/product_docs/*,
   // as the deployment's projects/*/product_docs/* (the upload's presigned PUT, the twin's reading and text, the
   // delete; the twin shares this role).
@@ -101,7 +102,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   grantWorkspaceObjects(rawDataBucket, projectsRole, ['avatars/*', 'projects/*/product_docs/*', 'prototypes/*',
     'library/*', `${WORKSPACE_LIBRARY_PREFIX}*`, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS,
     WORKSPACE_PROTOTYPE_OBJECTS,
-    ...voice.objectGlobs]);
+    ...voice.objectGlobs], { tagging: voice.objectGlobs.length > 0 });
   // Signs the avatar and prototype URLs returned by GET /projects/{id}.
   // Explicit statement rather than secret.grantRead(): that adds a KMS
   // key-policy entry naming this role, and the key lives in CoreStack, so it

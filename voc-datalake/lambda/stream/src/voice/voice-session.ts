@@ -99,6 +99,8 @@ export class VoiceSession {
   private stream: SonicStream | undefined;
   private streams = 0;
   private activated = false;
+  /** The session's scratch prefix, as activate's update answered it from the row. */
+  private prefix: string | undefined;
   private startedAt = 0;
   private reported = { seconds: 0, cost: 0 };
   private meterWrites: Promise<void> = Promise.resolve();
@@ -178,10 +180,11 @@ export class VoiceSession {
     const { sessionId, scope } = this.ids;
     try {
       if (!SESSION_ID.test(sessionId) || !SCOPE_ID.test(scope)) return refused;
-      this.activated = await this.deps.store.activate(sessionId, new Date(this.deps.clock.now()));
-      if (!this.activated) return refused;
+      this.prefix = await this.deps.store.activate(sessionId, new Date(this.deps.clock.now()));
+      if (this.prefix === undefined) return refused;
+      this.activated = true;
       this.startedAt = this.deps.clock.now();
-      const input = parseSessionInput(await this.deps.store.loadInput(sessionId), sessionId, scope);
+      const input = parseSessionInput(await this.deps.store.loadInput(this.prefix), sessionId, scope);
       if (input === undefined) return refused;
       if (this.endRequested()) return undefined;
       this.begin(input);
@@ -365,7 +368,8 @@ export class VoiceSession {
     const { sessionId } = this.ids;
     const body = JSON.stringify({ version: 1, session_id: sessionId, part, turns });
     this.writes = this.writes.then(() => this.attempt('transcript_part', async () => {
-      await this.deps.store.writePart(sessionId, part, body);
+      // Only after activate answered the prefix (writeParts runs on a live session).
+      if (this.prefix !== undefined) await this.deps.store.writePart(this.prefix, part, body);
       await this.deps.store.recordParts(sessionId, part);
     }));
   }

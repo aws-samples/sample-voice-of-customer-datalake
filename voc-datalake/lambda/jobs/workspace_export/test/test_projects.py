@@ -28,6 +28,7 @@ from shared import document_share as ds
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.participants_keys import project_link_key
 from shared.project_keys import (
+    document_keys,
     document_revision_key,
     project_pk,
     project_registry_key,
@@ -37,6 +38,7 @@ from shared.project_keys import (
     version_counter_key,
 )
 from shared.project_writes import create_workspace_project
+from shared.voice_sessions import SCRATCH_TAGGING, evidence_key, scratch_prefix, transcript_key
 from shared.ws_repo import WorkspaceScope
 
 A, B = WorkspaceScope(WS), WorkspaceScope(OTHER)
@@ -230,6 +232,36 @@ def test_the_live_project_is_exported_with_only_its_allowlisted_fields(world, mo
                    'a later field', 'assist_prfaq_autofill', 'not classified yet', 'cdn.example',
                    'nested secret value', 'invite_token', 'category_scope'):
         assert secret not in every
+
+
+def test_a_live_sessions_scratch_is_never_exported_and_its_filed_transcript_is(world, monkeypatch):
+    """voc-lead's 09:33 (12-13): a workspace's scratch, ``ws/{ws}/scratch/``, is working copies (a live voice session's
+    evidence and its transcript parts, not yet redacted; a workflow's claim-checks): never listed into the export nor
+    read. A saved session's transcript is the project's ``persona_interview`` document, exported as every document."""
+    seed(world)
+    seed_projects(world, monkeypatch)
+    prefix = scratch_prefix('vs_live_000001', workspace=A)
+    scratch = {evidence_key(prefix): b'{"evidence": ["A review quoted for the relay."]}',
+               transcript_key(prefix, 1): b'{"turns": [{"text": "Words not yet redacted."}]}',
+               f'ws/{WS}/scratch/document_jobs/job_1/input.json': b'{"claim": "check"}'}
+    for key, body in scratch.items():
+        world.s3.seed(key, body, 'application/json')
+    filed = {**document_keys(LIVE, 'DOC#doc_voice', STAMP, workspace=A), 'document_id': 'doc_voice',
+             'document_type': 'persona_interview', 'synthetic': True, 'title': 'Interview with Mobile shopper',
+             'content': 'The filed transcript, redacted.'}
+    world.projects.put_item(Item=filed)
+    assert prefix == f'ws/{WS}/scratch/voice/vs_live_000001/'
+    assert SCRATCH_TAGGING == 'voc-scratch=voice'
+
+    files, _ = _export(world)
+
+    assert not [name for name in files if name.startswith('objects/scratch/')]
+    assert not [key for method, key in world.s3.calls if method == 'get_object' and key in scratch]
+    every = _every_byte(files)
+    assert 'A review quoted for the relay.' not in every
+    assert 'Words not yet redacted.' not in every
+    [document] = [row for row in _jsonl(files, 'projects_documents') if row['sk'] == 'DOC#doc_voice']
+    assert (document['document_type'], document['content']) == ('persona_interview', 'The filed transcript, redacted.')
 
 
 def test_the_deleted_project_is_skipped_never_exported_and_counted(world, monkeypatch, queried):

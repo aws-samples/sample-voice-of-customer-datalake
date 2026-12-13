@@ -21,24 +21,52 @@ function store(answer: Partial<StoreDeps> = {}) {
 
 describe('voice store: the session row', () => {
   it('activates a minted session once, until its row\'s connect_by with no skew of its own, in its own partition', async () => {
+    const run = store({ update: () => Promise.resolve({ evidence_prefix: `scratch/voice/${SESSION_ID}/` }) });
+    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toBe(`scratch/voice/${SESSION_ID}/`);
+  });
+
+  // The owner's "Fix it first" (12-13): the session's scratch place is the row's, written by the projects API (its one
+  // key builder), and comes back with the same update that activates it: no read of its own.
+  it('asks the activating update for the row\'s scratch prefix, today\'s place for a row written before it named one', async () => {
     const run = store();
-    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toBe(true);
+    run.update.mockResolvedValueOnce({ evidence_prefix: `scratch/voice/${SESSION_ID}/` });
+    await run.store.activate(SESSION_ID, NOW);
     // F5 (7.71.04): the projects API wrote the deadline (the URL's minute and 10 s for the clocks); now's second is compared.
     expect(run.update).toHaveBeenCalledExactlyOnceWith({
       ...SESSION_KEY,
-      UpdateExpression: 'SET #status = :live, connected_at = :now',
+      UpdateExpression: 'SET #status = :live, connected_at = :now, evidence_prefix = if_not_exists(evidence_prefix, :legacy)',
       ConditionExpression: '#status = :minted AND connect_by >= :epoch',
       ExpressionAttributeNames: { '#status': 'status' },
-      ExpressionAttributeValues: { ':live': 'live', ':minted': 'minted', ':now': '2026-11-21T12:00:00.000Z', ':epoch': 1_795_262_400 },
+      ExpressionAttributeValues: {
+        ':live': 'live', ':minted': 'minted', ':now': '2026-11-21T12:00:00.000Z', ':epoch': 1_795_262_400,
+        ':legacy': `scratch/voice/${SESSION_ID}/`,
+      },
+      ReturnValues: 'UPDATED_NEW',
     });
   });
 
-  it('answers false for a used, ended or expired session, writing nothing more, and lets any other failure through', async () => {
+  it('answers a workspace session\'s own prefix', async () => {
+    const prefix = `ws/ws_01JCACME0000000000000000A1/scratch/voice/${SESSION_ID}/`;
+    const run = store({ update: () => Promise.resolve({ evidence_prefix: prefix }) });
+    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toBe(prefix);
+  });
+
+  it.each([
+    ['no prefix', {}],
+    ['another session\'s', { evidence_prefix: 'scratch/voice/vs_another/' }],
+    ['a prefix outside the voice scratch', { evidence_prefix: `exports/${SESSION_ID}/` }],
+    ['a workspace prefix of another shape', { evidence_prefix: `ws/a/b/scratch/voice/${SESSION_ID}/` }],
+  ])('refuses a row answering %s', async (_case, answer) => {
+    const run = store({ update: () => Promise.resolve(answer) });
+    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toBeUndefined();
+  });
+
+  it('answers nothing for a used, ended or expired session, writing nothing more, and lets any other failure through', async () => {
     const refused = store();
     refused.update.mockRejectedValueOnce(named('ConditionalCheckFailedException'));
-    await expect(refused.store.activate(SESSION_ID, NOW)).resolves.toBe(false);
+    await expect(refused.store.activate(SESSION_ID, NOW)).resolves.toBeUndefined();
     // F3 (7.71.03): a row still minted past its `connect_by` is left to the projects API, which ends it (`disconnected`).
-    expect(refused.update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ UpdateExpression: 'SET #status = :live, connected_at = :now' }));
+    expect(refused.update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ConditionExpression: '#status = :minted AND connect_by >= :epoch' }));
     const failing = store({ update: () => Promise.reject(named('AccessDeniedException')) });
     await expect(failing.store.activate(SESSION_ID, NOW)).rejects.toThrow('AccessDeniedException');
   });
@@ -98,26 +126,28 @@ describe('voice store: the month and the live set', () => {
 });
 
 describe('voice store: the scratch objects', () => {
-  it('reads the session\'s evidence.json, signed for S3 with the path as sent', async () => {
+  const WORKSPACE_PREFIX = `ws/ws_01JCACME0000000000000000A1/scratch/voice/${SESSION_ID}/`;
+
+  it('reads the session\'s evidence.json under its prefix, signed for S3 with the path as sent', async () => {
     const run = store();
-    await expect(run.store.loadInput(SESSION_ID)).resolves.toStrictEqual({ version: 1 });
+    await expect(run.store.loadInput(WORKSPACE_PREFIX)).resolves.toStrictEqual({ version: 1 });
     expect(run.request).toHaveBeenCalledWith({
-      method: 'GET', url: `https://voc-raw.s3.us-west-2.amazonaws.com/scratch/voice/${SESSION_ID}/evidence.json`,
+      method: 'GET', url: `https://voc-raw.s3.us-west-2.amazonaws.com/${WORKSPACE_PREFIX}evidence.json`,
       service: 's3', region: 'us-west-2', timeoutMs: 10_000, uriEscapePath: false,
     });
   });
 
-  it('writes a transcript part once (If-None-Match), numbered in four digits', async () => {
+  it('writes a transcript part once (If-None-Match) under its prefix, numbered in four digits, tagged for the scratch expiry', async () => {
     const run = store();
-    await run.store.writePart(SESSION_ID, 7, '{}');
+    await run.store.writePart(WORKSPACE_PREFIX, 7, '{}');
     expect(run.request).toHaveBeenCalledWith(expect.objectContaining({
-      method: 'PUT', url: `https://voc-raw.s3.us-west-2.amazonaws.com/scratch/voice/${SESSION_ID}/transcript/part-0007.json`,
-      body: '{}', headers: { 'content-type': 'application/json', 'if-none-match': '*' },
+      method: 'PUT', url: `https://voc-raw.s3.us-west-2.amazonaws.com/${WORKSPACE_PREFIX}transcript/part-0007.json`,
+      body: '{}', headers: { 'content-type': 'application/json', 'if-none-match': '*', 'x-amz-tagging': 'voc-scratch=voice' },
     }));
   });
 
   it('fails with the status only when S3 refuses', async () => {
     const run = store({ request: () => Promise.resolve(new Response('<Error>secret</Error>', { status: 412 })) });
-    await expect(run.store.writePart(SESSION_ID, 1, '{}')).rejects.toThrow(new ObjectStoreError('PutObject', 412));
+    await expect(run.store.writePart(WORKSPACE_PREFIX, 1, '{}')).rejects.toThrow(new ObjectStoreError('PutObject', 412));
   });
 });

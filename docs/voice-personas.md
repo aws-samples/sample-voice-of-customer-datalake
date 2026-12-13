@@ -114,7 +114,9 @@ browser ──HTTPS──▶ projects API (/projects/{proxy+})  ── checks, e
    most 12 cited reviews and 8 fresh ones, the newest that match it (a session names no topic), each the stored text
    under its source's PII policy, screened for instructions to a model, never its author) and writes it with the
    persona's profile to
-   `scratch/voice/<session>/evidence.json`, writes the session row `VOICE#<session>` / `SESSION` (status `minted`) and
+   its session's scratch, `ws/<workspace>/scratch/voice/<session>/evidence.json` in a workspace (the deployment's
+   `scratch/voice/<session>/evidence.json` outside one, and for default before the move; the row's `evidence_prefix`
+   names the place, and the relay takes it back from its activate), tagged `voc-scratch=voice`, writes the session row `VOICE#<session>` / `SESSION` (status `minted`) and
    a pointer under the project, and answers a WebSocket URL presigned for **60 seconds**.
 2. **The URL** is `wss://bedrock-agentcore.<region>.amazonaws.com/runtimes/<runtime ARN>/ws?…`, signed with SigV4
    query auth (service `bedrock-agentcore`) by the projects Lambda's own role, as the AgentCore SDK's
@@ -241,8 +243,8 @@ a minute, the deployment's month and its streams, as a persona session does.
 |---|---|---|
 | The session row (status, meter, ids; never text) | voc-projects `VOICE#<session>` / `SESSION` | with its project: a project delete removes it, and so does its workspace's hard delete (a workspace's row only) |
 | The project's pointer to it | voc-projects `PROJECT#<id>` / `VOICE#<session>` | with its project |
-| The evidence (profile and review quotes) | raw bucket `scratch/voice/<session>/evidence.json` | deleted (every version) when the transcript is saved; `scratch/` expires after 2 days in any case |
-| The transcript parts (the person's words, not yet redacted) | raw bucket `scratch/voice/<session>/transcript/part-NNNN.json`, written once each | as the evidence |
+| The evidence (profile and review quotes) | raw bucket `ws/<workspace>/scratch/voice/<session>/evidence.json` in a workspace, `scratch/voice/<session>/evidence.json` for the deployment's (the row's `evidence_prefix`) | deleted (every version) when the transcript is saved; its workspace's hard delete removes it (every version); its `voc-scratch=voice` tag expires it after 2 days in any case (the writers tag every object; a bucket deny of an untagged write there is owed, after the writers deploy) |
+| The transcript parts (the person's words, not yet redacted) | the same session's `<scratch>/<session>/transcript/part-NNNN.json`, written once each, tagged | as the evidence |
 | The month's usage, the live set | voc-aggregates `VOICEUSE#DEPLOYMENT#<yyyy-mm>`, `VOICEUSE#LIVE` | the month's row 400 days |
 | A person's day and minute | voc-aggregates `VOICEDAY#<sub>#<date>`, `VOICERATE#<sub>#<minute>` | 2 days |
 | The transcript document | voc-projects, a project document | as every document |
@@ -303,8 +305,11 @@ person acting for themselves, consent, the budget and the limits. The relay then
 - `dynamodb:UpdateItem` on voc-projects held by `dynamodb:LeadingKeys` to `VOICE#*` and by `dynamodb:Attributes` to the
   session row's status and meter; on voc-aggregates to `VOICEUSE#*` and the month's and live set's attributes; no
   read, put, query, scan or delete, and never a `PROJECT#` row;
-- `s3:GetObject` on `scratch/voice/*/evidence.json` and `s3:PutObject` on `scratch/voice/*/transcript/*` only; no list,
-  no delete;
+- `s3:GetObject` on `…/scratch/voice/*/evidence.json` and `s3:PutObject` (with `s3:PutObjectTagging`, the
+  `voc-scratch=voice` tag required and no other) on `…/scratch/voice/*/transcript/*` only, under the deployment's
+  `scratch/voice/<session>/` and one workspace id's `ws/<id>/scratch/voice/<session>/`; no list, no delete; the session row's
+  `evidence_prefix` among its attributes (activate's `if_not_exists`, so `UPDATED_NEW` answers it; a prefix that is
+  not its own session's, in one of those two places, is refused);
 - `kms:Decrypt` and `kms:GenerateDataKey` on the stack's key, only through DynamoDB and S3; its runtime's own log groups;
 - nothing on the feedback table, SSM, Secrets Manager, Lambda, ECR, or `bedrock-agentcore:*`. Its trust is
   `bedrock-agentcore.amazonaws.com` for this account's AgentCore resources in this Region.

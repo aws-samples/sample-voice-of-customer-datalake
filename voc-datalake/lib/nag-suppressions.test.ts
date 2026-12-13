@@ -381,7 +381,11 @@ describe('cdk-nag acknowledgements', () => {
       // `ws/{one id}/raw/feature_requests/*`, a finding of VocApiStack's objects' acknowledgement.
       // 162 -> 164 (7.582.00): voc-retention's version deletes of a reached engineering run's objects, `ws/default/runs/*`
       // and `ws/default/reports/*` in voc-eng-workspace (retention-engineering-objects.ts), each a finding of its own.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 164, used: 164 });
+      // 164 -> 167 (the owner's "Fix it first", 12-13, the all-features shape's -c voicePersonas=true): a workspace's
+      // voice scratch, `ws/{one id}/scratch/voice/*`: the projects API's read, write and version delete (a finding of
+      // VocApiStack's objects' acknowledgement) and the relay's evidence read and transcript writes (two findings of
+      // its role's own acknowledgement, voice-relay.ts).
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 167, used: 167 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

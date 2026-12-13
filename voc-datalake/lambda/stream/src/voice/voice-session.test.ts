@@ -58,7 +58,7 @@ describe('VoiceSession start', () => {
   it('activates once, opens one stream and says ready with the voice, the limit and the minutes left', async () => {
     const run = await started();
     expect(run.channel.of('ready')).toStrictEqual([{ type: 'ready', voice_id: 'tiffany', session_seconds: 900, minutes_left: 250 }]);
-    expect(run.store.calls.slice(0, 2)).toStrictEqual([`activate:${SESSION_ID}`, `loadInput:${SESSION_ID}`]);
+    expect(run.store.calls.slice(0, 2)).toStrictEqual([`activate:${SESSION_ID}`, `loadInput:scratch/voice/${SESSION_ID}/`]);
     expect(run.transport.streams).toHaveLength(1);
   });
 
@@ -181,6 +181,18 @@ describe('VoiceSession conversation', () => {
       { role: 'user', text: 'Tell me about support.', at: '2026-11-21T12:00:00.000Z', interrupted: false, feedback_ids: [] },
     ] });
     expect(run.store.calls).toContain('recordParts:1');
+  });
+
+  // The owner's "Fix it first" (12-13): a workspace's session reads and writes under the prefix its row names.
+  it('reads its evidence and writes its parts under the scratch prefix activate answered', async () => {
+    const prefix = `ws/ws_01JCACME0000000000000000A1/scratch/voice/${SESSION_ID}/`;
+    const run = harness();
+    run.store.scratchPrefix = prefix;
+    void run.session.start();
+    await settle();
+    await personSays(run, 'Tell me about support.');
+    await personaSays(run, 'Support was kind.');
+    expect([run.store.calls[1], run.store.partPrefixes.get(1)]).toStrictEqual([`loadInput:${prefix}`, prefix]);
   });
 
   it('sends the live cost at most every five seconds', async () => {

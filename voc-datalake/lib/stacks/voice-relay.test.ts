@@ -166,7 +166,7 @@ describe('voice personas on: the relay', () => {
       ['TheSessionRow', ['dynamodb:UpdateItem']],
       ['TheVoiceUsage', ['dynamodb:UpdateItem']],
       ['ReadTheEvidence', ['s3:GetObject']],
-      ['WriteTheTranscript', ['s3:PutObject']],
+      ['WriteTheTranscript', ['s3:PutObject', 's3:PutObjectTagging']],
       ['', ['kms:Decrypt', 'kms:GenerateDataKey']],
       ['RuntimeLogs', ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents']],
     ]);
@@ -184,7 +184,8 @@ describe('voice personas on: the relay', () => {
     expect(session).toStrictEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['VOICE#*'] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', 'connected_at', 'ended_at',
-        'end_reason', 'seconds', 'tokens', 'cost_microusd', 'transcript_parts', 'streams', 'connect_by'] },
+        'end_reason', 'seconds', 'tokens', 'cost_microusd', 'transcript_parts', 'streams', 'connect_by',
+        'evidence_prefix'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
@@ -192,11 +193,23 @@ describe('voice personas on: the relay', () => {
     expect(text(usage)).toContain('"dynamodb:Attributes":["pk","sk","seconds","cost_microusd","live","updated_at"]');
   });
 
-  it('reads only a session\'s evidence and writes only its transcript parts in scratch/', () => {
+  it('reads only a session\'s evidence and writes only its transcript parts, in the deployment\'s scratch or a workspace\'s', () => {
     const s3 = statements.filter((statement) => text(statement.Action).includes('s3:'));
-    expect(s3.map((statement) => text(statement.Resource))).toStrictEqual([
-      expect.stringContaining('/scratch/voice/*/evidence.json"'), expect.stringContaining('/scratch/voice/*/transcript/*"')]);
+    const ws = `/ws/ws_${'?'.repeat(26)}/scratch/voice/*`;
+    expect(s3.map((statement) => [statement.Resource].flat().map((resource) => text(resource)))).toStrictEqual([
+      [expect.stringContaining('"/scratch/voice/*/evidence.json"'), expect.stringContaining(`"${ws}/evidence.json"`)],
+      [expect.stringContaining('"/scratch/voice/*/transcript/*"'), expect.stringContaining(`"${ws}/transcript/*"`)],
+    ]);
     expect(text(statements)).not.toMatch(/s3:(DeleteObject|ListBucket)|dynamodb:(GetItem|PutItem|Query|Scan|DeleteItem|BatchWriteItem)/);
+  });
+
+  it('writes a transcript part only with the voice scratch tag, and no other tag', () => {
+    const write = statements.find((statement) => statement.Sid === 'WriteTheTranscript');
+    expect(write?.Condition).toStrictEqual({
+      StringEquals: { 's3:RequestObjectTag/voc-scratch': 'voice' },
+      'ForAllValues:StringEquals': { 's3:RequestObjectTagKeys': ['voc-scratch'] },
+    });
+    expect(statements.find((statement) => statement.Sid === 'ReadTheEvidence')?.Condition).toBeUndefined();
   });
 
   it('never reaches the feedback table, SSM, secrets, Lambda, ECR or another project\'s rows', () => {
@@ -236,6 +249,20 @@ describe('voice personas on: the projects API and the SPA', () => {
     expect(voice.map((statement) => [statement.Action, statement.Resource])).toStrictEqual([[
       ['bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream', 'bedrock-agentcore:StopRuntimeSession'],
       [arn, `${arn}/runtime-endpoint/DEFAULT`]]]);
+  });
+
+  it('may tag the evidence it writes in either voice scratch place, in its workspace-objects statement', () => {
+    // (7.587.00's landing review) A PutObject that sends `x-amz-tagging` needs s3:PutObjectTagging: without it every
+    // voice start's tagged evidence write is refused. Only with the flag (the default shape's role holds none).
+    const tagging = (template: Template) => Object.entries(template.findResources('AWS::IAM::Policy'))
+      .filter(([id]) => id.startsWith('ProjectsLambdaRoleDefaultPolicy'))
+      .flatMap(([, resource]) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement)
+      .filter((statement) => [statement.Action].flat().includes('s3:PutObjectTagging'));
+    const [statement, ...others] = tagging(api);
+    expect(others).toStrictEqual([]);
+    expect(text(statement?.Resource)).toContain('/scratch/voice/*"');
+    expect(text(statement?.Resource)).toContain(`/ws/ws_${'?'.repeat(26)}/scratch/voice/*"`);
+    expect(tagging(synthApiTemplate({}))).toStrictEqual([]);
   });
 
   it('hands the projects API and its assist twin the voice settings in one variable', () => {

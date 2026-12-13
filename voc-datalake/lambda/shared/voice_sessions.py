@@ -11,8 +11,9 @@ The projects API (shared/voice_session_routes.py) decides everything about a ses
   (``VOICEUSE#DEPLOYMENT#<yyyy-mm>``); a free stream (at most ``max_concurrent`` live sessions, ``VOICEUSE#LIVE``); at
   most ``CREATES_PER_MINUTE`` starts a minute and ``DAILY_SESSIONS`` sessions a day per person (``VOICERATE#`` and
   ``VOICEDAY#`` rows, kept 2 days). Then the persona's evidence pack (shared/persona_grounding.py, read as the person:
-  their category and source access) and profile go to ``scratch/voice/<session>/evidence.json`` (scratch/ expires
-  after 2 days), the session row ``VOICE#<session>`` / ``SESSION`` is written (its own partition, so IAM can hold the
+  their category and source access) and profile go to ``<prefix>evidence.json``, the session's scratch prefix
+  (``scratch_prefix``: the deployment's ``scratch/voice/<session>/``, or ``ws/{ws}/scratch/voice/<session>/`` in a
+  workspace; tagged ``voc-scratch=voice``, which expires after 2 days), the session row ``VOICE#<session>`` / ``SESSION`` is written (its own partition, so IAM can hold the
   relay to it: ``dynamodb:LeadingKeys``) with a listing pointer under the project, and the browser gets a WebSocket URL
   presigned with this function's own credentials (SigV4 query auth, ``bedrock-agentcore``) for **60 seconds**, for
   this one session id and this one project, both signed. The browser never holds AWS credentials, and the relay
@@ -43,8 +44,11 @@ a session is answered only through its workspace's own pointer, and ``session_ro
 workspace, so a session is answered only in the workspace that started it. The workspace's hard delete deletes
 each row its projects' pointers name, only while the row names the workspace and the project
 (``release_workspace_session``, since 7.325.00; a workspace project's delete too). The
-month's budget, the live set, a person's day and minute counters and the scratch files stay the deployment's: one
-runtime and one bill, which N workspaces must never multiply. The relay is unchanged.
+month's budget, the live set and a person's day and minute counters stay the deployment's: one runtime and one bill,
+which N workspaces must never multiply. The scratch files are the workspace's since 7.587.00 (the owner's "Fix it
+first"): ``ws/{ws}/scratch/voice/<session>/``, named on the row (``evidence_prefix``), so the workspace's hard delete
+reaches them; the relay takes the place back from its activate and checks it, and every reader takes it from the row
+through ``prefix_of``, which accepts only the row's own places.
 """
 from __future__ import annotations
 
@@ -90,8 +94,8 @@ from shared.voice_subjects import (
     requested_questions,
     subject_of,
 )
-from shared.workspace_ids import WORKSPACE_FIELD
-from shared.ws_repo import WorkspaceScope, require_scope
+from shared.workspace_ids import WORKSPACE_FIELD, is_workspace_id
+from shared.ws_repo import WorkspaceScope, has_plain_segments, require_scope, s3_key, scope_from_message
 
 #: The one env var the deployment's voice settings come in (lib/utils/voice-personas.ts ``voiceApiEnvironment``).
 VOICE_PERSONAS_ENV: Final = 'VOICE_PERSONAS'
@@ -150,6 +154,13 @@ SESSION_PREFIX: Final = 'VOICE#'
 USAGE_SK: Final = 'USAGE'
 LIVE_KEY: Final[Mapping[str, str]] = {'pk': 'VOICEUSE#LIVE', 'sk': 'LIVE'}
 SCRATCH_PREFIX: Final = 'scratch/voice/'
+#: The tag every voice scratch object is written with: the raw bucket's voice-scratch expiry rule filters on it (S3's
+#: prefix filter cannot match ``ws/*/scratch/voice/``), the relay's grant requires it, and the bucket refuses it
+#: outside the voice prefixes (lib/stacks/core-buckets.ts; a deny of an untagged write there is owed, after the writers
+#: deploy).
+SCRATCH_TAG_KEY: Final = 'voc-scratch'
+SCRATCH_TAG_VALUE: Final = 'voice'
+SCRATCH_TAGGING: Final = f'{SCRATCH_TAG_KEY}={SCRATCH_TAG_VALUE}'
 REASON: Final = 'voice_interview'
 
 STATUS_MINTED: Final = 'minted'
@@ -299,16 +310,57 @@ def _rate_key(subject: str, now: datetime) -> dict[str, str]:
     return {'pk': f'VOICERATE#{subject}#{now:%Y%m%d%H%M}', 'sk': 'COUNT'}
 
 
-def scratch_prefix(session_id: str) -> str:
+def scratch_prefix(session_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """Where a session keeps its evidence and transcript parts: the deployment's ``scratch/voice/<session>/``, or in
+    ``workspace`` ``ws/{ws}/scratch/voice/<session>/`` through the workspace layer (``s3_key``), so the workspace's
+    delete reaches them (the owner's "Fix it first", 12-13). The start writes it into the session row
+    (``evidence_prefix``), and every reader takes it from there (:func:`prefix_of`)."""
+    if workspace is None:
+        return _deployment_scratch(session_id)
+    return s3_key(workspace, 'scratch', 'voice', session_id) + '/'
+
+
+def _deployment_scratch(session_id: str) -> str:
+    """The deployment's ``scratch/voice/<session>/``: a deployment's session's place, and every session's before the
+    row named one."""
     return f'{SCRATCH_PREFIX}{session_id}/'
 
 
-def evidence_key(session_id: str) -> str:
-    return f'{scratch_prefix(session_id)}evidence.json'
+class ScratchPrefixRefused(ValueError):
+    """A session row names a scratch prefix that is not its own (7.587.00's landing review): the relay's role may write
+    ``evidence_prefix``, and a delete under it runs with the projects role, which reaches every workspace's library,
+    prototypes, avatars and product documents. Refused, never read or deleted under."""
 
 
-def transcript_key(session_id: str, part: int) -> str:
-    return f'{scratch_prefix(session_id)}transcript/part-{part:04d}.json'
+def prefix_of(row: Mapping[str, Any]) -> str:
+    """A session row's scratch prefix, rebuilt from the row and checked against the one it names: its own workspace's
+    ``ws/{ws}/scratch/voice/<session>/`` (``workspace_id``, the start's own write) or the deployment's
+    ``scratch/voice/<session>/`` (a row written before it named one, whose files are there; the relay's activate
+    answers it for such a row). ``evidence_prefix`` is one the relay's role may write, so any other value is refused
+    (``ScratchPrefixRefused``): the code holds the transcript job's reads and its delete to the session's own files,
+    which IAM does not (7.587.00's landing review)."""
+    sid = row.get('session_id')
+    # One key segment (the start's ``uuid.uuid4()``): the relay's role cannot write it, but the prefix rebuilt from it
+    # must stay one folder.
+    if not isinstance(sid, str) or '/' in sid or not has_plain_segments(sid):
+        raise ScratchPrefixRefused('A voice session row names no session id that is one key segment')
+    named = row.get('evidence_prefix')
+    deployment = _deployment_scratch(sid)
+    if named is None or named == '':
+        return deployment
+    ws = row.get(WORKSPACE_FIELD)
+    own = scratch_prefix(sid, workspace=scope_from_message(row)) if isinstance(ws, str) and is_workspace_id(ws) else None
+    if named in (deployment, own):
+        return str(named)
+    raise ScratchPrefixRefused('A voice session row names a scratch prefix that is not its own')
+
+
+def evidence_key(prefix: str) -> str:
+    return f'{prefix}evidence.json'
+
+
+def transcript_key(prefix: str, part: int) -> str:
+    return f'{prefix}transcript/part-{part:04d}.json'
 
 
 # ── The presigned URL ────────────────────────────────────────────────────────────────────────────────────────────
@@ -576,7 +628,8 @@ def _subject_attributes(persona: Mapping[str, Any] | None, start: _Start) -> dic
 
 def _write_scratch_and_rows(stores: Stores, config: VoiceConfig, project_id: str, persona: Mapping[str, Any] | None,
                             start: _Start, scope: CategoryScope, *, workspace: WorkspaceScope | None) -> None:
-    """The evidence file (the deployment's scratch prefix, by session), the session row in its own partition naming
+    """The evidence file (``workspace``'s scratch prefix, or the deployment's, by session; tagged for the scratch
+    expiry), the session row in its own partition naming its prefix and
     ``workspace`` (no ``workspace_id`` for the deployment's, as before), the pointer in ``workspace``'s project and
     the deployment's month."""
     sid, now = start.session_id, start.now
@@ -593,15 +646,16 @@ def _write_scratch_and_rows(stores: Stores, config: VoiceConfig, project_id: str
         'session_cost_cap_microusd': _session_cost_cap(start.session_seconds),
         'monthly_cost_cap_microusd': _monthly_cost_cap(config),
     }
-    stores.s3.put_object(Bucket=stores.bucket, Key=evidence_key(sid), ContentType='application/json',
-                         Body=json.dumps(plain(evidence)).encode('utf-8'))
+    prefix = scratch_prefix(sid, workspace=workspace)
+    stores.s3.put_object(Bucket=stores.bucket, Key=evidence_key(prefix), ContentType='application/json',
+                         Body=json.dumps(plain(evidence)).encode('utf-8'), Tagging=SCRATCH_TAGGING)
     at = now.isoformat()
     stores.projects.put_item(Item={
         **session_key(sid), 'session_id': sid, 'project_id': project_id, **in_workspace, **subject,
         'starter_sub': start.subject, 'status': STATUS_MINTED, 'created_at': at, 'consent_at': at, 'reason': REASON,
         'connect_by': _connect_by(now), 'voice_id': start.voice_id, 'model_id': config.model_id,
         'language': start.language, 'session_seconds': start.session_seconds,
-        'monthly_seconds': config.monthly_minutes * 60, 'usage_key': usage['pk'], 'evidence_key': evidence_key(sid),
+        'monthly_seconds': config.monthly_minutes * 60, 'usage_key': usage['pk'], 'evidence_prefix': prefix, 'evidence_key': evidence_key(prefix),
         'seconds': 0, 'transcript_parts': 0, 'streams': 0,
     }, ConditionExpression='attribute_not_exists(pk)')
     stores.projects.put_item(Item={

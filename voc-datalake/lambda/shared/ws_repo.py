@@ -1284,6 +1284,18 @@ def exports_prefix(scope: WorkspaceScope) -> str:
     return f'{s3_prefix(scope)}{EXPORTS_FOLDER}/'
 
 
+#: A workspace's working copies, ``ws/{ws}/scratch/`` (a voice session's evidence and its transcript parts before
+#: they are redacted and filed, shared/voice_sessions.py ``scratch_prefix``; the owner's "Fix it first", 12-13): never
+#: exported (voc-lead's 09:33: its parts are not yet redacted, its evidence a copy of reviews the export carries, a
+#: filed transcript the workspace's own document), and expired after 2 days.
+SCRATCH_FOLDER: Final = 'scratch'
+
+
+def _left_out_prefixes(scope: WorkspaceScope) -> tuple[str, str]:
+    """What a workspace's export never lists or reads: its exports and its scratch."""
+    return exports_prefix(scope), f'{s3_prefix(scope)}{SCRATCH_FOLDER}/'
+
+
 def _open_uploads(s3: Any, bucket: str, prefix: str, checked: Callable[[object], str]) -> list[tuple[str, str]]:
     """Every multipart upload still open under ``prefix``, ``(key, upload id)`` (each key ``checked``: a key outside
     the caller's keys refuses the whole listing), across ListMultipartUploads' pages."""
@@ -1432,10 +1444,10 @@ class OpenedObject:
 
 class WorkspaceObjects:
     """The workspace's own objects in one bucket, read-only: every current object under ``s3_prefix`` except its
-    exports (``exports_prefix``: the export's own zips and work objects are never read back into an export). Lists
-    with ``Prefix`` ``ws/{ws}/`` only (the export job's ``s3:ListBucket`` holds that ``s3:prefix``), and reads a key
-    only under it, outside the exports, with no empty, ``.`` or ``..`` segment (``OutOfScopeError`` before the
-    call). Never writes, tags or deletes."""
+    exports (``exports_prefix``: the export's own zips and work objects are never read back into an export) and its
+    scratch (``SCRATCH_FOLDER``: working copies, never exported). Lists with ``Prefix`` ``ws/{ws}/`` only (the export
+    job's ``s3:ListBucket`` holds that ``s3:prefix``), and reads a key only under it, outside those two, with no
+    empty, ``.`` or ``..`` segment (``OutOfScopeError`` before the call). Never writes, tags or deletes."""
 
     def __init__(self, scope: WorkspaceScope, s3: Any, bucket: str) -> None:
         if not bucket:
@@ -1446,8 +1458,8 @@ class WorkspaceObjects:
 
     def list_page(self, start_after: str | None) -> ObjectPage:
         """One page (``_LIST_OBJECTS_PAGE``) of the workspace's current objects in key order, after ``start_after``
-        (a key under the workspace, or None from the first), without its exports. A listed key outside the workspace
-        is refused."""
+        (a key under the workspace, or None from the first), without its exports and its scratch. A listed key outside
+        the workspace is refused."""
         prefix = s3_prefix(self.scope)
         request: dict[str, Any] = {'Bucket': self._bucket, 'Prefix': prefix, 'MaxKeys': _LIST_OBJECTS_PAGE}
         if start_after is not None:
@@ -1458,14 +1470,14 @@ class WorkspaceObjects:
         listed = [(str(entry['Key']), int(entry.get('Size') or 0)) for entry in response.get('Contents') or []]
         if any(not key.startswith(prefix) for key, _ in listed):
             raise OutOfScopeError('a listed key outside the workspace')
-        exports = exports_prefix(self.scope)
-        objects = [ListedObject(key, size) for key, size in listed if not key.startswith(exports)]
+        left_out = _left_out_prefixes(self.scope)
+        objects = [ListedObject(key, size) for key, size in listed if not key.startswith(left_out)]
         following = listed[-1][0] if listed and response.get('IsTruncated') else None
         return ObjectPage(objects, following)
 
     def _checked(self, key: object) -> str:
         prefix = s3_prefix(self.scope)
-        if (not isinstance(key, str) or not key.startswith(prefix) or key.startswith(exports_prefix(self.scope))
+        if (not isinstance(key, str) or not key.startswith(prefix) or key.startswith(_left_out_prefixes(self.scope))
                 or not has_plain_segments(key[len(prefix):])):
             raise OutOfScopeError("a key outside the workspace's own objects")
         return key

@@ -24,6 +24,9 @@ import {
   WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
   WORKSPACE_MEMORY_IMPORTS_PREFIX,
+  VOICE_SCRATCH_TAG_KEY,
+  VOICE_SCRATCH_TAG_VALUE,
+  WORKSPACE_VOICE_SCRATCH_PREFIX,
 } from './core-buckets';
 import { DESIGN_ICONS_PREFIX, LOGO_PREVIEW_PREFIX } from './design-capture';
 import { DEFAULT_ENGINEERING_SCOPE } from '../utils/engineering-workspace';
@@ -173,6 +176,21 @@ describe('VocCoreStack bucket versioning', () => {
     ExpirationInDays: EXPORT_EXPIRATION_DAYS, NoncurrentVersionExpiration: { NoncurrentDays: EXPORT_NONCURRENT_VERSION_DAYS },
   };
 
+  // A voice session's scratch, the deployment's or a workspace's (the owner's "Fix it first", 12-13), matched by its
+  // tag alone: the bucket policy refuses that tag outside the two voice scratch prefixes (DenyVoiceScratchTagOutsideIt,
+  // below), so the rule never reaches raw/ or silver/ (D1); the writers tag every object (a deny of an untagged write
+  // there is owed, after the writers deploy).
+  const VOICE_SCRATCH_RULE = {
+    Id: 'voice-scratch-expiry', Status: 'Enabled', TagFilters: [{ Key: VOICE_SCRATCH_TAG_KEY, Value: 'voice' }],
+    ExpirationInDays: SCRATCH_EXPIRATION_DAYS, NoncurrentVersionExpiration: { NoncurrentDays: SCRATCH_EXPIRATION_DAYS },
+  };
+  const TAG_RULE_IDS = [EXPORT_RULE.Id, VOICE_SCRATCH_RULE.Id];
+
+  it('pins the voice scratch window: 2 days, scratch/\'s, under the deployment\'s place and a workspace\'s', () => {
+    expect([VOICE_SCRATCH_TAG_KEY, VOICE_SCRATCH_TAG_VALUE, SCRATCH_EXPIRATION_DAYS]).toStrictEqual(['voc-scratch', 'voice', 2]);
+    expect(WORKSPACE_VOICE_SCRATCH_PREFIX).toBe(`ws/${ONE_WORKSPACE}/scratch/voice/`);
+  });
+
   it('pins the export windows: 10 days for an export (its link window is 7), 1 day for its old version', () => {
     expect([EXPORT_TAG_KEY, EXPORT_EXPIRATION_DAYS, EXPORT_NONCURRENT_VERSION_DAYS]).toStrictEqual(['voc-export', 10, 1]);
     expect(WORKSPACE_EXPORTS_PREFIX).toBe(`ws/${ONE_WORKSPACE}/exports/`);
@@ -185,16 +203,17 @@ describe('VocCoreStack bucket versioning', () => {
       { Id: 'remove-expired-delete-markers', Status: 'Enabled', ExpiredObjectDeleteMarker: true },
       SCRATCH_RULE,
       EXPORT_RULE,
+      VOICE_SCRATCH_RULE,
     ]);
     expect(RAW_BUCKET_WORKSPACE_PREFIXES).toStrictEqual(
       ['avatars/', 'company-context/', 'engineering/', 'library/', 'memory-imports/', 'projects/', 'prototypes/',
         'scratch/']);
   });
 
-  it('every expiring rule is a prefix rule or the export tag rule, never a tag rule of any other tag', () => {
+  it('every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag', () => {
     const rules = versionedBucket('RawDataBucket').Properties.LifecycleConfiguration.Rules;
     const tagged = rules.filter((rule) => 'TagFilters' in rule);
-    expect(tagged).toStrictEqual([EXPORT_RULE]);
+    expect(tagged).toStrictEqual([EXPORT_RULE, VOICE_SCRATCH_RULE]);
     expect(tagged.every((rule) => !('Prefix' in rule))).toBe(true);
   });
 
@@ -203,9 +222,9 @@ describe('VocCoreStack bucket versioning', () => {
     const expiring = rules.filter((rule) => 'NoncurrentVersionExpiration' in rule || 'ExpirationInDays' in rule
       || 'ExpirationDate' in rule || 'Transitions' in rule || 'NoncurrentVersionTransitions' in rule);
     // A lifecycle prefix is literal: a workspace layer (`ws/{ws}/raw/`) is reached by any rule on `ws/` or below it.
-    // The export tag rule has no prefix: the bucket policy keeps its tag off every append-only layer (below).
+    // The two tag rules have no prefix: the bucket policy keeps their tags off every append-only layer (below).
     const literal = layer.split('*')[0] ?? layer;
-    for (const rule of expiring.filter((candidate) => candidate['Id'] !== EXPORT_RULE.Id)) {
+    for (const rule of expiring.filter((candidate) => !TAG_RULE_IDS.includes(String(candidate['Id'])))) {
       const prefix = z.string().parse(rule['Prefix']);
       expect(prefix.startsWith(literal) || literal.startsWith(prefix), String(rule['Id'])).toBe(false);
     }
@@ -223,7 +242,7 @@ describe('VocCoreStack bucket versioning', () => {
   it('never expires current raw-data versions outside scratch/ and the tagged exports (raw customer data is kept forever)', () => {
     const rules = versionedBucket('RawDataBucket').Properties.LifecycleConfiguration.Rules;
     expect(rules.filter((rule) => 'ExpirationInDays' in rule || 'ExpirationDate' in rule))
-      .toStrictEqual([SCRATCH_RULE, EXPORT_RULE]);
+      .toStrictEqual([SCRATCH_RULE, EXPORT_RULE, VOICE_SCRATCH_RULE]);
   });
 });
 
@@ -406,16 +425,18 @@ describe('VocCoreStack raw bucket policy', () => {
     expect(covered.filter((resource) => !resources.includes(resource))).toStrictEqual([]);
   });
 
-  /** The raw bucket policy's one DenyExportTagOutsideExports statement. */
-  function exportTagDeny(): z.infer<typeof StatementSchema> {
+  /** The raw bucket policy's statement `sid`, exactly one. */
+  function rawStatement(sid: string): z.infer<typeof StatementSchema> {
     const policies = Object.values(synthCoreTemplate().findResources('AWS::S3::BucketPolicy'))
       .map((resource) => PolicySchema.parse(resource).Properties)
       .filter((policy) => policy.Bucket.Ref.startsWith('RawDataBucket'));
-    const statements = itemAt(policies, 0).PolicyDocument.Statement
-      .filter((statement) => statement.Sid === 'DenyExportTagOutsideExports');
+    const statements = itemAt(policies, 0).PolicyDocument.Statement.filter((statement) => statement.Sid === sid);
     expect(statements).toHaveLength(1);
     return itemAt(statements, 0);
   }
+
+  /** The raw bucket policy's one DenyExportTagOutsideExports statement. */
+  const exportTagDeny = (): z.infer<typeof StatementSchema> => rawStatement('DenyExportTagOutsideExports');
 
   it('denies the export tag on any key outside a workspace\'s exports, to everyone', () => {
     const statement = exportTagDeny();
@@ -453,6 +474,40 @@ describe('VocCoreStack raw bucket policy', () => {
     expect(statement).not.toHaveProperty('Resource');
   });
 
+  const VOICE_PLACES = ['/scratch/voice/*', `/ws/${ONE_WORKSPACE}/scratch/voice/*`];
+  const placesOf = (resources: unknown): string[] => VOICE_PLACES.filter((place) => JSON.stringify(resources).includes(`"${place}"`));
+
+  it('denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone', () => {
+    const statement = rawStatement('DenyVoiceScratchTagOutsideIt');
+    expect({ ...statement, NotResource: undefined }).toStrictEqual({
+      Sid: 'DenyVoiceScratchTagOutsideIt', Effect: 'Deny', Principal: { AWS: '*' },
+      Action: ['s3:PutObject', 's3:PutObjectTagging'],
+      Condition: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': VOICE_SCRATCH_TAG_KEY } },
+      NotResource: undefined,
+    });
+    expect(placesOf(statement['NotResource'])).toStrictEqual(VOICE_PLACES);
+    expect(JSON.stringify(statement['NotResource'])).not.toContain('/ws/*/');
+  });
+
+  it('does not yet deny an untagged write in the voice scratch (owed: it deploys before the writers that tag)', () => {
+    // (7.587.00's landing review) VocCoreStack deploys before the relay and the projects API that send the tag, so the
+    // every-principal deny waits for a release after them, before `run --apply`; this test goes with it then.
+    const sids = Object.values(synthCoreTemplate().findResources('AWS::S3::BucketPolicy'))
+      .flatMap((resource) => PolicySchema.parse(resource).Properties.PolicyDocument.Statement)
+      .map((statement) => statement.Sid);
+    expect(sids).not.toContain('DenyVoiceScratchWithoutItsTag');
+  });
+
+  it('denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag)', () => {
+    const statement = rawStatement('DenyVoiceScratchCopiesOutsideIt');
+    expect({ ...statement, NotResource: undefined }).toStrictEqual({
+      Sid: 'DenyVoiceScratchCopiesOutsideIt', Effect: 'Deny', Principal: { AWS: '*' }, Action: 's3:PutObject',
+      Condition: { StringLike: { 's3:x-amz-copy-source': ['*scratch/voice/*', '*scratch%2Fvoice%2F*', '*scratch%2fvoice%2f*'] } },
+      NotResource: undefined,
+    });
+    expect(placesOf(statement['NotResource'])).toStrictEqual(VOICE_PLACES);
+  });
+
   it('covers exactly the append-only layers: raw/ (bronze) and silver/ (Silver history), at the root and per workspace', () => {
     expect(APPEND_ONLY_PREFIXES).toStrictEqual(['raw/', 'silver/', `ws/${ONE_WORKSPACE}/raw/`, `ws/${ONE_WORKSPACE}/silver/`]);
     expect([WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX])
@@ -483,6 +538,8 @@ describe('raw bucket prefixes in lib/stacks', () => {
     ['DESIGN_ICONS_PREFIX', DESIGN_ICONS_PREFIX],
     // A utils/ constant the stacks import (7.69.00, voice-relay.ts), which the scan of lib/stacks cannot see.
     ['VOICE_SCRATCH_PREFIX', VOICE_SCRATCH_PREFIX],
+    // A workspace's voice scratch (the owner's "Fix it first", 12-13): voice-relay.ts, built from WORKSPACE_ID_PATTERN.
+    ['WORKSPACE_VOICE_SCRATCH_PREFIX', WORKSPACE_VOICE_SCRATCH_PREFIX],
   ]);
   for (const source of sources) {
     for (const match of source.matchAll(/const ([A-Z][A-Z0-9_]*) = '([^']*)'/g)) {

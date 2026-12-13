@@ -75,20 +75,26 @@ export class FakeStore implements VoiceStore {
   /** The session row's usage write waits for it (a spec's race of a minute's meter with the end). */
   usageGate: Promise<void> = Promise.resolve();
 
-  async activate(sessionId: string): Promise<boolean> {
+  /** The scratch prefix activate answers (the deployment's place by default; a spec sets a workspace's). */
+  scratchPrefix: string | undefined = undefined;
+  /** Each part's prefix, by part. */
+  readonly partPrefixes = new Map<number, string>();
+
+  async activate(sessionId: string): Promise<string | undefined> {
     this.calls.push(`activate:${sessionId}`);
     await this.gate;
-    return this.activation;
+    return this.activation ? this.scratchPrefix ?? `scratch/voice/${sessionId}/` : undefined;
   }
 
-  loadInput(sessionId: string): Promise<unknown> {
-    this.calls.push(`loadInput:${sessionId}`);
+  loadInput(prefix: string): Promise<unknown> {
+    this.calls.push(`loadInput:${prefix}`);
     return Promise.resolve(this.input);
   }
 
-  writePart(_sessionId: string, part: number, body: string): Promise<void> {
+  writePart(prefix: string, part: number, body: string): Promise<void> {
     const parsed: unknown = JSON.parse(body);
     this.parts.set(part, parsed);
+    this.partPrefixes.set(part, prefix);
     return Promise.resolve();
   }
 

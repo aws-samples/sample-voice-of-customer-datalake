@@ -572,11 +572,13 @@ def test_the_layer_reads_only_the_workspaces_own_objects():
     reader = WorkspaceObjects(WorkspaceScope(WS), s3, 'raw-bucket')
     s3.seed(f'{PREFIX}raw/a.json', b'a')
     s3.seed(f'{PREFIX}exports/ex_1/workspace-export.zip', b'PK')
+    # The workspace's scratch (a live voice session's evidence; voc-lead's 09:33, 12-13): never listed nor read.
+    s3.seed(f'{PREFIX}scratch/voice/vs_1/evidence.json', b'{}')
     s3.seed(f'ws/{OTHER}/raw/b.json', b'b')
     page = reader.list_page(None)
     assert ([listed.key for listed in page.objects], page.following) == ([f'{PREFIX}raw/a.json'], None)
-    for key in (f'{PREFIX}exports/ex_1/workspace-export.zip', f'ws/{OTHER}/raw/b.json', f'{PREFIX}raw/../x',
-                f'{PREFIX}raw//x', 'raw/a.json'):
+    for key in (f'{PREFIX}exports/ex_1/workspace-export.zip', f'{PREFIX}scratch/voice/vs_1/evidence.json',
+                f'ws/{OTHER}/raw/b.json', f'{PREFIX}raw/../x', f'{PREFIX}raw//x', 'raw/a.json'):
         with pytest.raises(OutOfScopeError):
             reader.open(key)
     with pytest.raises(OutOfScopeError):

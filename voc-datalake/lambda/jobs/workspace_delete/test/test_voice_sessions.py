@@ -13,6 +13,7 @@ from botocore.exceptions import ClientError
 
 from jobs.workspace_delete import handler, sweeps
 from jobs.workspace_delete.test.conftest import (
+    BUCKET,
     OTHER,
     WS,
     Budget,
@@ -27,7 +28,15 @@ from jobs.workspace_delete.test.conftest import (
 )
 from shared import workspace_deletes
 from shared.project_keys import project_pk
-from shared.voice_sessions import SESSION_PREFIX, pointer_key, session_key
+from shared.voice_sessions import (
+    SCRATCH_TAGGING,
+    SESSION_PREFIX,
+    evidence_key,
+    pointer_key,
+    scratch_prefix,
+    session_key,
+    transcript_key,
+)
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
 SCOPE: Final = WorkspaceScope(WS)
@@ -105,6 +114,40 @@ def test_the_delete_removes_every_session_row_of_its_projects_and_no_other(world
     assert len(_pointers(world, project_pk(project_id_of(OTHER), workspace=WorkspaceScope(OTHER)))) == 1
     assert len(_pointers(world, project_pk(DEPLOYMENT_PROJECT, workspace=None))) == 1
     assert _counts(world) == (4, 0)
+
+
+def _scratch(world: World, ws: str | None, session_id: str) -> list[str]:
+    """A session's scratch as its start and its relay write it (its evidence and a transcript part, each written twice:
+    two versions, tagged), at the place the start names (shared/voice_sessions.py ``scratch_prefix``); its keys."""
+    prefix = scratch_prefix(session_id, workspace=WorkspaceScope(ws) if ws is not None else None)
+    keys = [evidence_key(prefix), transcript_key(prefix, 1)]
+    for key in keys:
+        for body in (b'one', b'two'):
+            world.s3.put_object(Bucket=BUCKET, Key=key, Body=body, Tagging=SCRATCH_TAGGING)
+    return keys
+
+
+def _versions(world: World, key: str) -> int:
+    """Every version and delete marker of exactly ``key``."""
+    page = world.s3.list_object_versions(Bucket=BUCKET, Prefix=key)
+    return sum(1 for entry in page.get('Versions', []) + page.get('DeleteMarkers', []) if entry['Key'] == key)
+
+
+def test_the_delete_removes_its_sessions_scratch_every_version_and_no_other(world, sessions):
+    """The owner's "Fix it first" (12-13): a workspace's session keeps its evidence and transcript under
+    ``ws/{ws}/scratch/voice/<session>/``, so its hard delete takes them, every version; the other workspace's and the
+    deployment's (``scratch/voice/<session>/``) stay. Red before: the scratch was the deployment's for every session,
+    outside ``ws/{ws}/``, and outlived the delete until its 2 days."""
+    mine = [key for project in (project_id_of(WS), SECOND) for status in ('live', 'ended')
+            for key in _scratch(world, WS, f'vs_{project}_{status}')]
+    kept = _scratch(world, OTHER, 'vs_other_live') + _scratch(world, None, 'vs_deployment_live')
+    assert all(key.startswith(f'ws/{WS}/scratch/voice/') for key in mine)
+    assert kept[2].startswith('scratch/voice/vs_deployment_live/')
+
+    assert run_to_the_end(world, sessions['event'])[-1] == {'status': 'completed', 'workspace_id': WS}
+
+    assert [_versions(world, key) for key in mine] == [0] * len(mine)
+    assert [_versions(world, key) for key in kept] == [2] * len(kept)
 
 
 def test_a_delete_stopped_after_the_session_rows_before_their_pointers_resumes_and_finishes(world, sessions):

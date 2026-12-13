@@ -11,8 +11,10 @@
  * - ended: `status`, `ended_at`, `end_reason`, only while `live` (the projects API may have ended it first).
  * voc-aggregates, `VOICEUSE#…` rows only, UpdateItem alone: the month's seconds and cost (`ADD`, the new totals back),
  * and leaving the deployment's live set (`VOICEUSE#LIVE`).
- * The raw bucket, under `scratch/voice/<session id>/` (expired after 2 days): GetObject of `evidence.json`, PutObject
- * of `transcript/part-NNNN.json`, write-once (`If-None-Match: *`). No delete, no list, no other key.
+ * The raw bucket, under the session's scratch prefix, which activate's update answers from the row (the deployment's
+ * `scratch/voice/<session id>/`, or `ws/<workspace id>/scratch/voice/<session id>/` in a workspace, so its delete
+ * reaches it; tagged `voc-scratch=voice`, expired after 2 days): GetObject of `evidence.json`, PutObject of
+ * `transcript/part-NNNN.json`, write-once (`If-None-Match: *`). No delete, no list, no other key.
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, UpdateCommand, type UpdateCommandInput } from '@aws-sdk/lib-dynamodb';
@@ -20,6 +22,7 @@ import { DynamoDBDocumentClient, UpdateCommand, type UpdateCommandInput } from '
 import { signedRequest, type SignedRequest } from '../lib/sigv4.js';
 import type { VoiceEndReason } from './protocol.js';
 import type { TokenTotals } from './sonic-events.js';
+import { WORKSPACE_ID } from '../lib/workspace-id.js';
 
 const SESSION_SK = 'SESSION';
 const USAGE_SK = 'USAGE';
@@ -44,10 +47,11 @@ export interface VoiceStore {
    *  the relay's (shared/voice_sessions.py `CONNECT_SKEW_SECONDS`), which the projects API also reads to end a row still
    *  `minted`, so a URL the relay still takes is never ended under it. AgentCore itself took a URL 65.8 s after it was
    *  signed with `X-Amz-Expires=60` (the b- deployment, 2026-11-23): this check is the one that holds. */
-  activate(sessionId: string, now: Date): Promise<boolean>;
-  /** The session's input (session-input.ts), as JSON. */
-  loadInput(sessionId: string): Promise<unknown>;
-  writePart(sessionId: string, part: number, body: string): Promise<void>;
+  activate(sessionId: string, now: Date): Promise<string | undefined>;
+  /** The session's input (session-input.ts), as JSON, from its scratch prefix (`activate`'s answer). */
+  loadInput(prefix: string): Promise<unknown>;
+  /** A transcript part, under the session's scratch prefix, tagged for the voice scratch's expiry. */
+  writePart(prefix: string, part: number, body: string): Promise<void>;
   recordParts(sessionId: string, parts: number): Promise<void>;
   recordUsage(sessionId: string, usage: SessionUsage): Promise<void>;
   /** Add to the month's usage; the month's seconds and cost after it. */
@@ -103,7 +107,23 @@ export function awsStoreDeps(region: string): StoreDeps {
   };
 }
 
-const prefix = (sessionId: string): string => `scratch/voice/${sessionId}`;
+/** The voice scratch tag (shared/voice_sessions.py `SCRATCH_TAGGING`): the raw bucket's voice-scratch expiry rule
+ *  filters on it, and the relay's grant requires it on every write. */
+const SCRATCH_TAGGING = 'voc-scratch=voice';
+
+/** Where a session's files were before its row named a place (shared/voice_sessions.py `scratch_prefix` without a
+ *  workspace): a row written before the owner's "Fix it first" (12-13) has its files there. */
+const legacyPrefix = (sessionId: string): string => `scratch/voice/${sessionId}/`;
+
+/** Whether `prefix` is one of the two places a session's scratch may be, its own session's: the deployment's
+ *  `scratch/voice/<session>/` or a workspace's `ws/<workspace id>/scratch/voice/<session>/`. The projects API is the
+ *  one builder (shared/ws_repo.py `s3_key`); the relay only checks. */
+function isScratchPrefix(prefix: unknown, sessionId: string): prefix is string {
+  if (typeof prefix !== 'string') return false;
+  if (prefix === legacyPrefix(sessionId)) return true;
+  const [ws, workspace, ...rest] = prefix.split('/');
+  return ws === 'ws' && workspace !== undefined && WORKSPACE_ID.test(workspace) && rest.join('/') === legacyPrefix(sessionId);
+}
 
 export function createVoiceStore(config: StoreConfig, deps: StoreDeps): VoiceStore {
   const session = (sessionId: string) => ({ TableName: config.projectsTable, Key: { pk: `VOICE#${sessionId}`, sk: SESSION_SK } });
@@ -123,6 +143,16 @@ export function createVoiceStore(config: StoreConfig, deps: StoreDeps): VoiceSto
       throw error;
     }
   };
+  /** A conditional update of the session row that answers its returned attributes: null when its condition did not
+   *  hold. */
+  const answeredOrNull = async (input: UpdateCommandInput): Promise<Record<string, unknown> | null> => {
+    try {
+      return await deps.update(input) ?? {};
+    } catch (error) {
+      if (conditionFailed(error)) return null;
+      throw error;
+    }
+  };
   /** An update of the session row that never makes it again: on a row that is gone, `SessionGoneError`. */
   const existing = async (input: UpdateCommandInput): Promise<void> => {
     try {
@@ -133,27 +163,34 @@ export function createVoiceStore(config: StoreConfig, deps: StoreDeps): VoiceSto
     }
   };
   return {
-    activate(sessionId, now) {
-      // The row's own deadline, as written: the relay adds no skew of its own.
-      return conditional({
+    async activate(sessionId, now) {
+      // The row's own deadline, as written: the relay adds no skew of its own. The same update answers the row's
+      // scratch prefix (a self-keeping `if_not_exists`, so `UPDATED_NEW` returns it), with today's place for a row
+      // written before it named one: no read of its own.
+      const attributes = await answeredOrNull({
         ...session(sessionId),
-        UpdateExpression: 'SET #status = :live, connected_at = :now',
+        UpdateExpression: 'SET #status = :live, connected_at = :now, evidence_prefix = if_not_exists(evidence_prefix, :legacy)',
         ConditionExpression: '#status = :minted AND connect_by >= :epoch',
         ExpressionAttributeNames: { '#status': 'status' },
         ExpressionAttributeValues: {
           ':live': 'live', ':minted': 'minted', ':now': now.toISOString(), ':epoch': Math.floor(now.getTime() / 1000),
+          ':legacy': legacyPrefix(sessionId),
         },
+        ReturnValues: 'UPDATED_NEW',
       });
+      const prefix = attributes?.evidence_prefix;
+      return isScratchPrefix(prefix, sessionId) ? prefix : undefined;
     },
-    async loadInput(sessionId) {
-      const response = await s3('GetObject', { method: 'GET', url: objectUrl(`${prefix(sessionId)}/evidence.json`) });
+    async loadInput(prefix) {
+      const response = await s3('GetObject', { method: 'GET', url: objectUrl(`${prefix}evidence.json`) });
       const parsed: unknown = JSON.parse(await response.text());
       return parsed;
     },
-    async writePart(sessionId, part, body) {
-      const key = `${prefix(sessionId)}/transcript/part-${String(part).padStart(4, '0')}.json`;
+    async writePart(prefix, part, body) {
+      const key = `${prefix}transcript/part-${String(part).padStart(4, '0')}.json`;
       await s3('PutObject', {
-        method: 'PUT', url: objectUrl(key), body, headers: { 'content-type': 'application/json', 'if-none-match': '*' },
+        method: 'PUT', url: objectUrl(key), body,
+        headers: { 'content-type': 'application/json', 'if-none-match': '*', 'x-amz-tagging': SCRATCH_TAGGING },
       });
     },
     recordParts: (sessionId, parts) => existing({

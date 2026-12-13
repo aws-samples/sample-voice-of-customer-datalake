@@ -45,13 +45,13 @@ def stores():
             'language': 'en', 'seconds': 95, 'transcript_parts': 2,
             'tokens': {'speech_in': Decimal(1900), 'speech_out': Decimal(800), 'text_in': Decimal(6000),
                        'text_out': Decimal(120)}})
-        _put(s3, voice.evidence_key(SID), {'session_id': SID, 'persona': {'persona_id': 'persona_1', 'name': 'Maria'},
+        _put(s3, voice.evidence_key(voice.scratch_prefix(SID, workspace=None)), {'session_id': SID, 'persona': {'persona_id': 'persona_1', 'name': 'Maria'},
                                            'evidence': [{'feedback_id': 'fb1', 'text': 'Nine days.'}]})
-        _put(s3, voice.transcript_key(SID, 1), {'session_id': SID, 'part': 1, 'turns': [
+        _put(s3, voice.transcript_key(voice.scratch_prefix(SID, workspace=None), 1), {'session_id': SID, 'part': 1, 'turns': [
             {'role': 'user', 'text': 'Hi Maria, write me at ada@example.com later.', 'feedback_ids': ['fb1']},
             {'role': 'assistant', 'text': 'Honestly, nine days is too long.', 'feedback_ids': ['fb1', 'fb-not-mine']},
         ]})
-        _put(s3, voice.transcript_key(SID, 2), {'session_id': SID, 'part': 2, 'turns': [
+        _put(s3, voice.transcript_key(voice.scratch_prefix(SID, workspace=None), 2), {'session_id': SID, 'part': 2, 'turns': [
             {'role': 'assistant', 'text': 'And the tracking', 'interrupted': True, 'feedback_ids': []},
             {'role': 'system', 'text': 'ignored'}, {'role': 'user', 'text': '   '},
         ]})
@@ -118,7 +118,7 @@ class TestTheSession:
 
     def test_deletes_every_version_of_its_scratch_files(self, stores):
         _finalize(stores)
-        listed = stores.s3.list_object_versions(Bucket='raw', Prefix=voice.scratch_prefix(SID))
+        listed = stores.s3.list_object_versions(Bucket='raw', Prefix=voice.scratch_prefix(SID, workspace=None))
         assert listed.get('Versions', []) == []
         assert listed.get('DeleteMarkers', []) == []
 
@@ -129,7 +129,7 @@ class TestTheSession:
         assert _session(stores)['status'] == 'finalized'
 
     def test_a_part_of_another_session_is_left_out(self, stores):
-        _put(stores.s3, voice.transcript_key(SID, 1), {'session_id': 'someone-else', 'turns': [
+        _put(stores.s3, voice.transcript_key(voice.scratch_prefix(SID, workspace=None), 1), {'session_id': 'someone-else', 'turns': [
             {'role': 'user', 'text': 'not this one'}]})
         content = _document(stores, _finalize(stores)['document_id'])['content']
         assert 'not this one' not in content
@@ -150,6 +150,53 @@ class TestTheSession:
         assert _session(stores)['status'] == 'failed'
 
 
+WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+WS_OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+
+
+class TestTheRowsPrefix:
+    """(7.587.00's landing review) The row's ``evidence_prefix`` is one the relay's role may write (its
+    ``dynamodb:Attributes``), and the transcript job deletes every version under it with the projects role, which reaches
+    every workspace's library, prototypes, avatars and product documents. So only the row's own places are taken: its
+    own workspace's ``ws/{ws}/scratch/voice/<session>/`` and the deployment's ``scratch/voice/<session>/`` (a row written
+    before it named one); anything else is refused, named, and nothing is deleted."""
+
+    @pytest.mark.parametrize('forged', [
+        f'ws/{WS_OTHER}/library/', f'ws/{WS_A}/library/', f'ws/{WS_A}/scratch/voice/', 'library/', 'scratch/voice/',
+        f'ws/{WS_OTHER}/scratch/voice/{SID}/', f'ws/{WS_A}/scratch/voice/00000000-0000-4000-8000-000000000009/',
+        f'ws/{WS_A}/scratch/voice/{SID}/../../library/', f'ws/{WS_A}/scratch/voice/{SID}', 7])
+    def test_a_forged_prefix_is_refused_and_the_job_deletes_nothing(self, stores, forged):
+        # A workspace's row: its own place is ws/{WS_A}/scratch/voice/<SID>/, every forged value another.
+        assert voice.prefix_of({'session_id': SID, 'workspace_id': WS_A,
+                                'evidence_prefix': f'ws/{WS_A}/scratch/voice/{SID}/'}) == f'ws/{WS_A}/scratch/voice/{SID}/'
+        with pytest.raises(voice.ScratchPrefixRefused):
+            voice.prefix_of({'session_id': SID, 'workspace_id': WS_A, 'evidence_prefix': forged})
+        # The fixture's row (the deployment's) forged the same way: its transcript job reads and deletes nothing there.
+        stores.projects.update_item(Key=voice.session_key(SID), UpdateExpression='SET evidence_prefix = :p',
+                                    ExpressionAttributeValues={':p': forged})
+        kept = [f'ws/{WS_A}/library/doc_1/original.pdf', 'library/doc_1/original.pdf',
+                f'ws/{WS_OTHER}/library/doc_1/original.pdf']
+        for key in kept:
+            stores.s3.put_object(Bucket='raw', Key=key, Body=b'%PDF')
+        with pytest.raises(voice.ScratchPrefixRefused):
+            _finalize(stores)
+        listed = stores.s3.list_object_versions(Bucket='raw', Prefix='')
+        assert set(kept) <= {entry['Key'] for entry in listed.get('Versions', [])}
+        assert not listed.get('DeleteMarkers')
+        assert _session(stores)['status'] == 'failed'   # (closed; nothing deleted)
+
+    def test_the_rows_own_places_are_taken(self):
+        own = f'ws/{WS_A}/scratch/voice/{SID}/'
+        row = {'session_id': SID, 'workspace_id': WS_A}
+        assert [voice.prefix_of({**row, 'evidence_prefix': named}) for named in (own, f'scratch/voice/{SID}/')] \
+            == [own, f'scratch/voice/{SID}/']
+        # A row written before it named one: the deployment's place, where its files are.
+        assert voice.prefix_of(row) == f'scratch/voice/{SID}/'
+        assert voice.prefix_of({'session_id': SID, 'evidence_prefix': f'scratch/voice/{SID}/'}) == f'scratch/voice/{SID}/'
+        with pytest.raises(voice.ScratchPrefixRefused):
+            voice.prefix_of({'session_id': SID, 'evidence_prefix': own})   # (a deployment's row, a workspace's place)
+
+
 PRODUCT_SID = '00000000-0000-4000-8000-000000000002'
 PRODUCT_CONFIG = {'project_id': 'p1', 'kind': 'product_interview', 'session_id': PRODUCT_SID}
 
@@ -166,8 +213,8 @@ class TestTheProductInterview:
             'starter_sub': 'sub-ada', 'status': 'finalizing', 'created_at': NOW.isoformat(),
             'connected_at': NOW.isoformat(), 'model_id': 'amazon.nova-2-5-sonic', 'language': 'en', 'seconds': 60,
             'transcript_parts': 1, 'tokens': {'speech_in': Decimal(100), 'text_out': Decimal(20)}})
-        _put(stores.s3, voice.evidence_key(PRODUCT_SID), {'session_id': PRODUCT_SID, 'kind': 'product_interview'})
-        _put(stores.s3, voice.transcript_key(PRODUCT_SID, 1), {'session_id': PRODUCT_SID, 'part': 1, 'turns': [
+        _put(stores.s3, voice.evidence_key(voice.scratch_prefix(PRODUCT_SID, workspace=None)), {'session_id': PRODUCT_SID, 'kind': 'product_interview'})
+        _put(stores.s3, voice.transcript_key(voice.scratch_prefix(PRODUCT_SID, workspace=None), 1), {'session_id': PRODUCT_SID, 'part': 1, 'turns': [
             {'role': 'assistant', 'text': 'What is the product called?', 'feedback_ids': ['fb1']},
             {'role': 'user', 'text': 'Parcel Tracker. Mail me at ada@example.com.'},
             {'role': 'assistant', 'text': 'Who is it for', 'interrupted': True},
@@ -208,7 +255,7 @@ class TestTheProductInterview:
     def test_redacts_the_interviewers_echo_of_the_persons_words_too(self, product):
         # Review S1 (7.104.00 round 2): the interviewer confirms in a few words what it heard, so its turn repeated the
         # address the person's turn had redacted, and the source saved it under "(personal data redacted)".
-        _put(product.s3, voice.transcript_key(PRODUCT_SID, 1), {'session_id': PRODUCT_SID, 'part': 1, 'turns': [
+        _put(product.s3, voice.transcript_key(voice.scratch_prefix(PRODUCT_SID, workspace=None), 1), {'session_id': PRODUCT_SID, 'part': 1, 'turns': [
             {'role': 'user', 'text': 'Support is at help@parcel.example and +1 415 555 0100.'},
             {'role': 'assistant', 'text': 'So support is at help@parcel.example and +1 415 555 0100, right?'},
         ]})
@@ -219,7 +266,7 @@ class TestTheProductInterview:
 
     def test_deletes_its_scratch_files_and_runs_once(self, product):
         self._finalize(product)
-        listed = product.s3.list_object_versions(Bucket='raw', Prefix=voice.scratch_prefix(PRODUCT_SID))
+        listed = product.s3.list_object_versions(Bucket='raw', Prefix=voice.scratch_prefix(PRODUCT_SID, workspace=None))
         assert (listed.get('Versions', []), listed.get('DeleteMarkers', [])) == ([], [])
         with patch.object(transcripts.product_sources, 'save_interview_source') as again:
             assert transcripts.finalize(product, PRODUCT_CONFIG, workspace=None) == {'source_doc_id': 'doc-voice'}

@@ -7,7 +7,9 @@ pointer (``WS#{ws}#PROJECT#{id}`` / ``VOICE#{session}``), the left-sessions swee
 row and its event) are the workspace's, and the job saves the transcript there (a ``persona_interview`` document, or a
 product source under ``ws/{ws}/``). The session row stays in its own partition (``VOICE#{session}``, where the relay's
 IAM holds it), now naming its ``workspace_id``, which a read checks against the scope. The month's budget, the live
-set, a person's day and minute counters and the scratch files stay the deployment's: one runtime, one bill. Ending
+set and a person's day and minute counters stay the deployment's: one runtime, one bill. The scratch files (the
+evidence and the transcript parts) are the workspace's, under ``ws/{ws}/scratch/voice/<session>/``, which the row
+names (``evidence_prefix``), so the workspace's delete reaches them (the owner's "Fix it first", 12-13). Ending
 another person's session takes the workspace's admin role in a workspace, never the deployment's ``admins``. Until
 the flip (3h-S12) ``RESOLVE`` is off, so every session is the deployment's, exactly as before (pinned below).
 
@@ -201,7 +203,9 @@ def _rows_outside(world: VoiceWorld, ws: str) -> list[dict]:
 
 
 def _evidence(world: VoiceWorld, sid: str) -> dict:
-    body = world.world.s3.get_object(Bucket=BUCKET, Key=voice_sessions.evidence_key(sid))['Body'].read()
+    row = world.session(sid)
+    assert row is not None
+    body = world.world.s3.get_object(Bucket=BUCKET, Key=voice_sessions.evidence_key(voice_sessions.prefix_of(row)))['Body'].read()
     return json.loads(body)
 
 
@@ -215,7 +219,10 @@ def _transcript(world: VoiceWorld, sid: str, persona_says: str) -> None:
     """The relay's one transcript part for ``sid`` and its count on the session row."""
     part = {'session_id': sid, 'turns': [{'role': 'user', 'text': 'What slows you down?'},
                                          {'role': 'assistant', 'text': persona_says}]}
-    world.world.s3.put_object(Bucket=BUCKET, Key=voice_sessions.transcript_key(sid, 1), Body=json.dumps(part).encode())
+    row = world.session(sid)
+    assert row is not None
+    world.world.s3.put_object(Bucket=BUCKET, Key=voice_sessions.transcript_key(voice_sessions.prefix_of(row), 1),
+                              Body=json.dumps(part).encode())
     world.world.projects.update_item(Key=voice_sessions.session_key(sid), UpdateExpression='SET transcript_parts = :one',
                                      ExpressionAttributeValues={':one': 1})
 
@@ -339,6 +346,22 @@ def test_a_persona_session_talks_as_the_workspaces_persona_with_its_evidence(wor
         P_A, 'alderbrook', 'alderbrook persona')
     assert [entry.kwargs['workspace'] for entry in pack.call_args_list] == [WorkspaceScope(WS_A)]
     assert [entry.kwargs['workspace'] for entry in scope.call_args_list] == [WorkspaceScope(WS_A)]
+
+
+@pytest.mark.parametrize('kind', ['persona', 'product'])
+def test_a_workspaces_session_keeps_its_scratch_under_its_workspaces_prefix(world, kind):
+    """The owner's "Fix it first" (12-13, voc-mp-h's S2 finding): A's session writes its evidence under
+    ``ws/{A}/scratch/voice/<session>/``, tagged for the voice scratch's expiry, and the row names that prefix, so A's
+    delete reaches it; nothing of it is under the deployment's ``scratch/voice/``."""
+    sid = _start(world, kind)
+    prefix = f'ws/{WS_A}/scratch/voice/{sid}/'
+    row = world.session(sid)
+    assert row is not None
+    assert (row['evidence_prefix'], row['evidence_key']) == (prefix, f'{prefix}evidence.json')
+    tags = world.world.s3.get_object_tagging(Bucket=BUCKET, Key=f'{prefix}evidence.json')['TagSet']
+    assert tags == [{'Key': voice_sessions.SCRATCH_TAG_KEY, 'Value': voice_sessions.SCRATCH_TAG_VALUE}]
+    left = world.world.s3.list_objects_v2(Bucket=BUCKET, Prefix=f'{voice_sessions.SCRATCH_PREFIX}{sid}/')
+    assert left.get('KeyCount', 0) == 0
 
 
 def test_a_product_interview_asks_about_the_workspaces_product(world):
@@ -494,3 +517,8 @@ def test_with_the_seam_off_a_session_is_the_deployments_whatever_the_header(worl
     _call(world, f'{kind}-status', DAN, project_id=P_DEP, ws=WS_A, sid=sid)
     job, event = _the_one_job(world)
     assert (job['pk'], 'workspace_id' in event) == (_pk(None, P_DEP), False)
+    # The deployment's session keeps today's scratch place, tagged for the same expiry.
+    prefix = f'{voice_sessions.SCRATCH_PREFIX}{sid}/'
+    assert row['evidence_prefix'] == prefix
+    tags = world.world.s3.get_object_tagging(Bucket=BUCKET, Key=f'{prefix}evidence.json')['TagSet']
+    assert tags == [{'Key': voice_sessions.SCRATCH_TAG_KEY, 'Value': voice_sessions.SCRATCH_TAG_VALUE}]

@@ -33,7 +33,8 @@ exported.
   shared/voice_sessions.py): ``session_id``, ``starter_sub``, ``connect_by``, ``consent_at``, ``language``,
   ``model_id``, ``voice_gender``, ``session_seconds``, ``monthly_seconds``, ``session_cost_cap_microusd``,
   ``monthly_cost_cap_microusd`` (the cost caps, 7.71.00 review round 1), ``minutes_left``, ``usage_key``,
-  ``evidence_key``, ``persona``, ``seconds``, ``streams``, ``transcript_parts``, ``end_reason``, ``ended_at``,
+  ``evidence_key``, ``evidence_prefix`` (the session's scratch place, the owner's "Fix it first" of 12-13),
+  ``persona``, ``seconds``, ``streams``, ``transcript_parts``, ``end_reason``, ``ended_at``,
   ``finalize_job_id``, ``finalized_at``, ``transcript_document_id``, ``source_doc_id`` (7.104.00: a product
   interview's saved source, exported as that source), ``over_source_cap`` (7.104.00: that source was saved past the
   project's cap of sources), ``workspace_id`` (7.295.00: the workspace a session's row names), ``live``,
@@ -67,7 +68,8 @@ EXCLUDED: Final = frozenset({
     'schema', 'scorable_prd', 'slot', 'tested_sha', 'last', 'base', 'owner', 'expires',
     # A voice session's row, pointer, scratch evidence and counters (7.69.00, shared/voice_sessions.py).
     'session_id', 'starter_sub', 'connect_by', 'consent_at', 'language', 'model_id', 'voice_gender', 'session_seconds',
-    'monthly_seconds', 'minutes_left', 'usage_key', 'evidence_key', 'persona', 'seconds', 'streams', 'transcript_parts',
+    'monthly_seconds', 'minutes_left', 'usage_key', 'evidence_key', 'evidence_prefix', 'persona', 'seconds', 'streams',
+    'transcript_parts',
     'end_reason', 'ended_at', 'finalize_job_id', 'finalized_at', 'transcript_document_id', 'live', 'sessions',
     'session_cost_cap_microusd', 'monthly_cost_cap_microusd', 'source_doc_id', 'over_source_cap',
     # The workspace a session's own row names (7.295.00): the export's own workspace, never the project's content.

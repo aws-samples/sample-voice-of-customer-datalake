@@ -7,15 +7,22 @@
  *   projects API signs a browser's 60-second URL with its own credentials (SigV4 query auth), and AgentCore checks
  *   this grant when the browser connects. The browser never holds AWS credentials.
  * - `bedrock-agentcore:StopRuntimeSession` on the same two: End and the API's own stop of a session.
- * - `scratch/voice/*` in the raw bucket (lib/utils/workspace-object-deletes.ts, with the role's other prefixes): the
- *   evidence the relay reads, and the transcript parts it reads and deletes, every version, once the transcript is a
- *   document. The month's usage, the day's count and the live set are voc-aggregates rows the role already writes.
+ * - A session's scratch in the raw bucket, the deployment's `scratch/voice/*` or one workspace id's
+ *   `ws/{id}/scratch/voice/*` (the owner's "Fix it first", 12-13: a workspace's hard delete reaches it;
+ *   lib/utils/workspace-object-deletes.ts, with the role's other prefixes): the evidence it writes for the relay, and
+ *   the transcript parts it reads and deletes, every version, once the transcript is a document. Its evidence write
+ *   carries the `voc-scratch=voice` tag, so the tag's expiry rule holds it: the workspace-objects statement holds
+ *   `s3:PutObjectTagging` too with the flag (a tagged PutObject needs it), and the bucket refuses the tag outside the
+ *   voice places (core-buckets.ts `denyVoiceScratchTagOutsideIt`; a deny of an untagged write there is owed, a release
+ *   after the writers). The month's usage, the day's count and the live set are voc-aggregates rows the role already
+ *   writes.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 
 import { VOICE_SCRATCH_PREFIX, voiceApiEnvironment, voicePersonasEnabled, voiceSettings } from '../utils/voice-personas';
 import type { ApiStackContext } from './api-context';
+import { WORKSPACE_VOICE_SCRATCH_PREFIX } from './core-buckets';
 
 export interface VoiceSessionGrants {
   /** The voice settings' env (lambda/shared/voice_sessions.py); empty without the flag. */
@@ -36,7 +43,10 @@ export function grantVoiceSessions(ctx: ApiStackContext, role: iam.Role): VoiceS
     actions: ['bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream', 'bedrock-agentcore:StopRuntimeSession'],
     resources: [runtimeArn, `${runtimeArn}/runtime-endpoint/DEFAULT`],
   }));
-  return { environment: voiceApiEnvironment(ctx.stack, settings, runtimeArn), objectGlobs: [`${VOICE_SCRATCH_PREFIX}*`] };
+  return {
+    environment: voiceApiEnvironment(ctx.stack, settings, runtimeArn),
+    objectGlobs: [`${VOICE_SCRATCH_PREFIX}*`, `${WORKSPACE_VOICE_SCRATCH_PREFIX}*`],
+  };
 }
 
 /** config.json's `features.voice`: the SPA offers Talk on a persona only with it (frontend/src/runtimeConfig.ts). */

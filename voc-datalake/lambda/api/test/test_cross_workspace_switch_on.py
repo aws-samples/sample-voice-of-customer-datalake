@@ -164,15 +164,12 @@ _LIBRARY_JOB: dict[str, Getter] = {'job_id': _child('job', 2)}
 _PERSONA_SESSION = {**_PERSONA, 'session_id': lambda place: voice_session(place, 'persona')}
 _PRODUCT_SESSION = {**_P, 'session_id': lambda place: voice_session(place, 'product')}
 #: What a voice session's start writes that is no workspace's (shared/voice_sessions.py): its count rows (the
-#: deployment's month, one runtime and one bill; a person's sessions today and this minute) and the relay's scratch,
-#: where A's evidence goes (the ends write none of these: only the live set, below, and A's session row).
+#: deployment's month, one runtime and one bill; a person's sessions today and this minute). The relay's scratch,
+#: A's evidence, is A's own since 7.587.00 (``ws/{A}/scratch/voice/``; the ends write only the live set and A's row).
 _VOICE_COUNTS = {('VOICEUSE#DEPLOYMENT#', 'USAGE'): "the deployment's month of voice: one runtime, one bill",
                  ('VOICEDAY#', 'COUNT'): "a person's sessions today (the product writes the caller's own; the "
                                          "check sees only that it holds no other place's)",
-                 ('VOICERATE#', 'COUNT'): "a person's sessions this minute (as the day's count)",
-                 ('scratch/voice/', ''): "the relay's scratch, the whole prefix (each session's under its own id, "
-                                         "whose key holds its place's word): A's evidence for the relay, outside A's "
-                                         "prefix by design, at least about four days (the lifecycle, not tested)"}
+                 ('VOICERATE#', 'COUNT'): "a person's sessions this minute (as the day's count)"}
 #: The runtime's live streams: one set the whole deployment shares (its concurrency cap), holding every place's
 #: session ids by design.
 _VOICE_LIVE = {('VOICEUSE#LIVE', 'LIVE'): "the voice runtime's live streams: one set and one cap for every place"}
@@ -591,15 +588,7 @@ ID_FIELDS_NOT_SENT = {
 
 #: The gaps the proof found and left open, each with what it is and where it goes: held by a test, so a route here
 #: stays named until its gap is closed (and the entry goes with it).
-OPEN_GAPS: dict[tuple[str, str], str] = {
-    ('voice_session_routes.py', 'POST /projects/<project_id>/personas/<persona_id>/voice-sessions'): (
-        "the relay's evidence (A's persona's profile and cited reviews) is written under scratch/voice/, outside A's "
-        "prefix, for at least about four days, and a delete of workspace A does not reach it: against tenet D8 (a "
-        "workspace's data stays in that workspace) and tenet 6's isolation; D5 holds only for copies inside the "
-        "workspace. For voc-lead to file."),
-    ('voice_session_routes.py', 'POST /projects/<project_id>/product-interview/voice-sessions'): (
-        "as the persona's start: the product's evidence (its name, its context)"),
-}
+OPEN_GAPS: dict[tuple[str, str], str] = {}   # (the voice evidence outside A: closed by 7.587.00)
 
 
 #: The switch-on worlds, by file.
@@ -1230,7 +1219,7 @@ def test_a_voice_start_inside_a_gives_the_relay_a_s_evidence_alone(kind, caller,
         status, body = _send(world, case, route, ws=WS_A, ids=case.ids['A'], caller=caller)
         assert status == 201, body
         s3 = boto3.client('s3', region_name='us-east-1')
-        prefix = f"scratch/voice/{body['session_id']}/"
+        prefix = f"ws/{WS_A}/scratch/voice/{body['session_id']}/"
         listed = s3.list_objects_v2(Bucket=RAW_BUCKET, Prefix=prefix).get('Contents', [])
         keys = [item.get('Key', '') for item in listed]
         assert f'{prefix}evidence.json' in keys, keys
@@ -1301,7 +1290,7 @@ def test_the_evidence_reader_does_read_a_cited_review_held_in_a(lambda_context):
                                        day='2025-01-15'))  # outside every fresh window: it comes in as cited only
         status, body = _send(world, case, route, ws=WS_A, ids=case.ids['A'], caller=ADA)
         assert status == 201, body
-        key = f"scratch/voice/{body['session_id']}/evidence.json"
+        key = f"ws/{WS_A}/scratch/voice/{body['session_id']}/evidence.json"
         evidence = boto3.client('s3', region_name='us-east-1').get_object(
             Bucket=RAW_BUCKET, Key=key)['Body'].read().decode()
     assert f"{PLACES['A'].word} riders cite this too" in evidence, evidence[:500]

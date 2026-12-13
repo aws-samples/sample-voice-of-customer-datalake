@@ -22,9 +22,10 @@
  * - `dynamodb:UpdateItem` on voc-projects, held by `dynamodb:LeadingKeys` to `VOICE#*` (a session's own partition,
  *   never a project's) and by `dynamodb:Attributes` to the session row's status and meter: no read, put or delete;
  * - `dynamodb:UpdateItem` on voc-aggregates, held to `VOICEUSE#*` (the month's minutes and the live set);
- * - `s3:GetObject` on a session's `scratch/voice/<session>/evidence.json` and `s3:PutObject` on its
- *   `scratch/voice/<session>/transcript/` parts in the raw bucket
- *   (the scratch prefix expires after 2 days): no list, no delete, nothing outside them;
+ * - `s3:GetObject` on a session's `evidence.json` and `s3:PutObject` (with `s3:PutObjectTagging`, the
+ *   `voc-scratch=voice` tag required and no other) on its `transcript/` parts, under the deployment's
+ *   `scratch/voice/<session>/` or a workspace's `ws/{ws}/scratch/voice/<session>/` in the raw bucket (the place its
+ *   row names; the tag's rule expires both after 2 days): no list, no delete, nothing outside them;
  * - the stack key's Decrypt and GenerateDataKey, only through DynamoDB and S3; its runtime's own log groups.
  * Nothing on the feedback table, SSM, Secrets Manager, Lambda, ECR or `bedrock-agentcore:*`.
  */
@@ -46,6 +47,7 @@ import { agentCoreTrust, grantRuntimeLogs } from '../utils/agentcore-trust';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { agentCoreName, DeploymentNaming } from '../utils/naming';
 import { VOICE_SCRATCH_PREFIX, type VoiceSettings, voiceModelArn, voiceSettings } from '../utils/voice-personas';
+import { VOICE_SCRATCH_TAG_KEY, VOICE_SCRATCH_TAG_VALUE, WORKSPACE_VOICE_SCRATCH_PREFIX } from './core-buckets';
 import { grantKeyThrough } from './engineering-bus';
 
 /** The stream package, whose `src/voice/` the relay is (it shares the persona prompt and the citation rule). */
@@ -68,6 +70,8 @@ const VOICE_SCOPE_HEADER = 'X-Amzn-Bedrock-AgentCore-Runtime-Custom-Voc-Scope';
 const VOICE_SESSION_ATTRIBUTES = [
   'pk', 'sk', 'status', 'connected_at', 'ended_at', 'end_reason', 'seconds', 'tokens', 'cost_microusd',
   'transcript_parts', 'streams', 'connect_by',
+  // Activate's self-keeping `if_not_exists`, so its UPDATED_NEW answers the row's scratch prefix (store.ts).
+  'evidence_prefix',
 ] as const;
 /** The month's usage row and the live set's attributes it may write. */
 const VOICE_USAGE_ATTRIBUTES = ['pk', 'sk', 'seconds', 'cost_microusd', 'live', 'updated_at'] as const;
@@ -159,18 +163,29 @@ class VoiceRelay extends Construct {
     }));
     role.addToPolicy(keyScopedUpdate('TheSessionRow', props.projectsTable, 'VOICE#*', VOICE_SESSION_ATTRIBUTES));
     role.addToPolicy(keyScopedUpdate('TheVoiceUsage', props.aggregatesTable, 'VOICEUSE#*', VOICE_USAGE_ATTRIBUTES));
-    const evidence = props.rawDataBucket.arnForObjects(`${VOICE_SCRATCH_PREFIX}*/evidence.json`);
-    const transcript = props.rawDataBucket.arnForObjects(`${VOICE_SCRATCH_PREFIX}*/transcript/*`);
-    role.addToPolicy(new iam.PolicyStatement({ sid: 'ReadTheEvidence', actions: ['s3:GetObject'], resources: [evidence] }));
-    role.addToPolicy(new iam.PolicyStatement({ sid: 'WriteTheTranscript', actions: ['s3:PutObject'], resources: [transcript] }));
+    // A session's scratch is the deployment's `scratch/voice/<session>/` or a workspace's
+    // `ws/{ws}/scratch/voice/<session>/` (the row names it; the owner's "Fix it first", 12-13).
+    const evidence = [props.rawDataBucket.arnForObjects(`${VOICE_SCRATCH_PREFIX}*/evidence.json`),
+      props.rawDataBucket.arnForObjects(`${WORKSPACE_VOICE_SCRATCH_PREFIX}*/evidence.json`)];
+    const transcript = [props.rawDataBucket.arnForObjects(`${VOICE_SCRATCH_PREFIX}*/transcript/*`),
+      props.rawDataBucket.arnForObjects(`${WORKSPACE_VOICE_SCRATCH_PREFIX}*/transcript/*`)];
+    role.addToPolicy(new iam.PolicyStatement({ sid: 'ReadTheEvidence', actions: ['s3:GetObject'], resources: evidence }));
+    // Every part carries the voice scratch tag (its expiry rule's filter), and nothing else: an untagged part is refused.
+    role.addToPolicy(new iam.PolicyStatement({
+      sid: 'WriteTheTranscript', actions: ['s3:PutObject', 's3:PutObjectTagging'], resources: transcript,
+      conditions: {
+        StringEquals: { [`s3:RequestObjectTag/${VOICE_SCRATCH_TAG_KEY}`]: VOICE_SCRATCH_TAG_VALUE },
+        'ForAllValues:StringEquals': { 's3:RequestObjectTagKeys': [VOICE_SCRATCH_TAG_KEY] },
+      },
+    }));
     grantKeyThrough(role, props.kmsKey, ['dynamodb', 's3']);
     const logs = grantRuntimeLogs(role, `${runtimeName}-*`);
     acknowledgeNag(role, [{
       id: 'AwsSolutions-IAM5',
       reason: 'Every session has its own id: the scratch keys and the session and usage partitions are named by it '
-        + '(the DynamoDB statements are held by dynamodb:LeadingKeys and dynamodb:Attributes); the log groups are the '
-        + 'one runtime\'s own, which the service names by its generated id',
-      findings: [evidence, transcript, ...logs].map(resourceFinding),
+        + '(the DynamoDB statements are held by dynamodb:LeadingKeys and dynamodb:Attributes), and a workspace\'s by its '
+        + 'id; the log groups are the one runtime\'s own, which the service names by its generated id',
+      findings: [...evidence, ...transcript, ...logs].map(resourceFinding),
     }]);
     return role;
   }

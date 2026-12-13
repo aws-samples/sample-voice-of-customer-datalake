@@ -1,8 +1,9 @@
 """A voice session's transcript, saved as a project document (7.69.00; docs/voice-personas.md → The transcript).
 
 The projects assist twin runs it (``assist_voice_finalize``, started by End or by the starter's next read of an ended
-session, shared/voice_sessions.py): it reads the session's transcript parts the relay wrote under
-``scratch/voice/<session>/transcript/`` and the evidence the projects API wrote beside them, and files one
+session, shared/voice_sessions.py): it reads the session's transcript parts the relay wrote under the session's
+scratch prefix (the row's ``evidence_prefix``: ``scratch/voice/<session>/``, or ``ws/{ws}/scratch/voice/<session>/``
+in a workspace) and the evidence the projects API wrote beside them, and files one
 ``persona_interview`` document in the project:
 
 * **synthetic, never evidence** (TENETS.md tenet 2): the row is ``synthetic: true``, its content opens with that
@@ -128,11 +129,14 @@ def _turn(value: object, allowed: frozenset[str]) -> Turn | None:
                 feedback_ids=cited if value['role'] == 'assistant' else ())
 
 
-def read_turns(stores: Stores, session_id: str, parts: int, allowed: frozenset[str]) -> list[Turn]:
-    """The session's turns, part by part in order (each part names its session; another session's is skipped)."""
+def read_turns(stores: Stores, row: Mapping[str, Any], allowed: frozenset[str]) -> list[Turn]:
+    """The session's turns, part by part in order, from the row's scratch prefix (each part names its session;
+    another session's is skipped)."""
+    session_id, parts = str(row['session_id']), int(row.get('transcript_parts') or 0)
+    prefix = voice_sessions.prefix_of(row)
     turns: list[Turn] = []
     for part in range(1, min(parts, MAX_PARTS) + 1):
-        document = _json_object(stores, voice_sessions.transcript_key(session_id, part))
+        document = _json_object(stores, voice_sessions.transcript_key(prefix, part))
         if document.get('session_id') != session_id:
             continue
         for value in document.get('turns') or []:
@@ -243,7 +247,15 @@ def _close(stores: Stores, row: Mapping[str, Any], status: str, saved_id: str | 
     """The scratch files gone and the row's outcome: its status, what it saved, and (``over_cap``) that a product
     interview was saved past the project's cap of sources."""
     sid = str(row['session_id'])
-    refused = delete_every_version(stores.s3, stores.bucket, voice_sessions.scratch_prefix(sid))
+    try:
+        prefix = voice_sessions.prefix_of(row)
+    except voice_sessions.ScratchPrefixRefused:
+        # (7.587.00's landing review) Never a delete under a prefix that is not the session's own: the row is closed,
+        # its files left to the scratch's expiry.
+        logger.warning('A voice session row names a scratch prefix that is not its own; nothing deleted',
+                       extra={'session_id': sid})
+        prefix = None
+    refused = delete_every_version(stores.s3, stores.bucket, prefix) if prefix is not None else 0
     if refused:
         logger.warning('Some voice session files could not be deleted; scratch/ expires them', extra={
             'session_id': sid, 'refused': refused})
@@ -275,7 +287,7 @@ def _save_product_interview(stores: Stores, row: Mapping[str, Any], *,
     whose start found room: the interview is kept rather than lost)."""
     sid = str(row['session_id'])
     project_id = str(row['project_id'])
-    turns = _redacted(read_turns(stores, sid, int(row.get('transcript_parts') or 0), frozenset()),
+    turns = _redacted(read_turns(stores, row, frozenset()),
                       str(row.get('language') or 'en'), every_turn=True)
     _log_usage(row)
     if not turns:
@@ -326,12 +338,12 @@ def finalize(stores: Stores, config: Mapping[str, Any], *, workspace: WorkspaceS
     if subject.is_product:
         return _finalize_product(stores, row, workspace=workspace)
     try:
-        evidence = _json_object(stores, voice_sessions.evidence_key(str(row['session_id'])))
+        evidence = _json_object(stores, voice_sessions.evidence_key(voice_sessions.prefix_of(row)))
         pack = listed if isinstance(listed := evidence.get('evidence'), list) else []
         allowed = frozenset(str(item.get('feedback_id')) for item in pack if isinstance(item, Mapping))
         persona = profile if isinstance(profile := evidence.get('persona'), Mapping) else {}
         name = str(persona.get('name') or '')
-        turns = _redacted(read_turns(stores, str(row['session_id']), int(row.get('transcript_parts') or 0), allowed),
+        turns = _redacted(read_turns(stores, row, allowed),
                           str(row.get('language') or 'en'))
         _log_usage(row)
         document = _document(stores, row, name, turns, summarize, workspace=workspace) if turns else None
