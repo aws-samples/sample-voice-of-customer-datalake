@@ -19,7 +19,7 @@
  */
 import type { IConstruct } from 'constructs';
 
-import { ENGINEERING_WORKSPACE_CONTEXT_KEY, WORKSPACE_ID, engineeringWorkspaceOf } from './engineering-workspace';
+import { ENGINEERING_WORKSPACE_CONTEXT_KEY, engineeringWorkspaceOf, workspaceIdContextOf } from './engineering-workspace';
 import { WORKSPACE_HARD_DELETE_CONTEXT, workspaceHardDeleteEnabled } from './workspace-hard-delete';
 
 /** The context key. */
@@ -30,12 +30,8 @@ export const DISCARD_ENGINEERING_ENV = 'DISCARD_ENGINEERING_WORKSPACE';
 /** The id `-c discardWorkspace` names, or undefined without it; a value that is not a workspace id, or the flag with
  *  -c engineeringWorkspace or without the hard delete, throws, saying what to do. */
 export function discardWorkspaceOf(scope: IConstruct): string | undefined {
-  const raw: unknown = scope.node.tryGetContext(DISCARD_WORKSPACE_CONTEXT_KEY);
-  if (raw === undefined || raw === null || raw === '') return undefined;
-  if (typeof raw !== 'string' || !WORKSPACE_ID.test(raw)) {
-    throw new Error(`Invalid -c ${DISCARD_WORKSPACE_CONTEXT_KEY}=${JSON.stringify(raw)}: expected the migration's ` +
-      "default workspace's id (ws_ and 26 Crockford base32 characters, the first 0-7), or leave it out.");
-  }
+  const raw = workspaceIdContextOf(scope, DISCARD_WORKSPACE_CONTEXT_KEY);
+  if (raw === undefined) return undefined;
   // The id as the stack reads it (the -c, or the deployment's record in cdk.context.json).
   if (engineeringWorkspaceOf(scope) !== undefined) {
     throw new Error(`-c ${DISCARD_WORKSPACE_CONTEXT_KEY} is for a discard before the cut-over, and ` +

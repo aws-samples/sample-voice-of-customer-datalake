@@ -17,7 +17,8 @@
 import type { IConstruct } from 'constructs';
 
 import {
-  DEFAULT_ENGINEERING_SCOPE, ENGINEERING_WORKSPACE_CONTEXT_KEY, WORKSPACE_ID, engineeringScopeOf, engineeringWorkspaceOf,
+  DEFAULT_ENGINEERING_SCOPE, ENGINEERING_WORKSPACE_CONTEXT_KEY, engineeringScopeOf, engineeringWorkspaceOf,
+  workspaceIdContextOf,
 } from './engineering-workspace';
 
 /** The context key. */
@@ -29,12 +30,8 @@ const MIGRATION_DEFAULT_ENV = 'MIGRATION_DEFAULT_WORKSPACE';
 /** The id `-c migrationDefault` names, or undefined without it; a value that is not a workspace id, or the flag beside
  *  -c engineeringWorkspace, throws, saying what to do. */
 export function migrationDefaultOf(scope: IConstruct): string | undefined {
-  const raw: unknown = scope.node.tryGetContext(MIGRATION_DEFAULT_CONTEXT_KEY);
-  if (raw === undefined || raw === null || raw === '') return undefined;
-  if (typeof raw !== 'string' || !WORKSPACE_ID.test(raw)) {
-    throw new Error(`Invalid -c ${MIGRATION_DEFAULT_CONTEXT_KEY}=${JSON.stringify(raw)}: expected the migration's ` +
-      "default workspace's id (ws_ and 26 Crockford base32 characters, the first 0-7), or leave it out.");
-  }
+  const raw = workspaceIdContextOf(scope, MIGRATION_DEFAULT_CONTEXT_KEY);
+  if (raw === undefined) return undefined;
   if (engineeringWorkspaceOf(scope) !== undefined) {
     throw new Error(`-c ${MIGRATION_DEFAULT_CONTEXT_KEY} is for the time before the cut-over's step 7, and ` +
       `-c ${ENGINEERING_WORKSPACE_CONTEXT_KEY} takes its place at that deploy: drop -c ${MIGRATION_DEFAULT_CONTEXT_KEY}.`);

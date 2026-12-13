@@ -290,6 +290,11 @@
       "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_TOKEN_PARAMETER_PREFIX",
       "kind": "read-never-set",
       "reason": "ENGINEERING_TOKEN_PARAMETER_PREFIX is read with os.environ.get(..., '') (7.509.00, 3g3-c part 4): set only with the engineering agents (-c engineeringWorkspace), beside voc-agents' handle; without that handle the engineering_agents sweep reaches nothing, and with it but no path the sweep fails rather than leave the credentials behind (sweeps.py engineering_agents_reachable)."
+    },
+    {
+      "key": "VocProcessingStack/RetentionWorkerRetention*::MIGRATION_DEFAULT_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "jobs/retention/engineering_lineage.py reads MIGRATION_DEFAULT_WORKSPACE as none when it is unset, by design: only a deploy with -c migrationDefault=<default's id> sets it (7.580.00, lib/utils/migration-default.ts), for the time between create-default and M3's step 7; outside a migration it is never set."
     }
   ]
 }

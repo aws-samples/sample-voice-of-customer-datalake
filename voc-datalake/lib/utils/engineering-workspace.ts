@@ -154,3 +154,15 @@ export function applyEngineeringWorkspaceEnv(scope: IConstruct,
   if (workspace === undefined) return;
   cdk.Aspects.of(scope).add(new EngineeringWorkspaceEnvAspect(workspace));
 }
+
+/** The workspace id a context flag names, or undefined without it; a value that is not a workspace id throws, naming
+ *  the flag (`-c discardWorkspace`, `-c migrationDefault`: each the migration's default workspace's id). */
+export function workspaceIdContextOf(scope: IConstruct, key: string): string | undefined {
+  const raw: unknown = scope.node.tryGetContext(key);
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  if (typeof raw !== 'string' || !WORKSPACE_ID.test(raw)) {
+    throw new Error(`Invalid -c ${key}=${JSON.stringify(raw)}: expected the migration's ` +
+      "default workspace's id (ws_ and 26 Crockford base32 characters, the first 0-7), or leave it out.");
+  }
+  return raw;
+}

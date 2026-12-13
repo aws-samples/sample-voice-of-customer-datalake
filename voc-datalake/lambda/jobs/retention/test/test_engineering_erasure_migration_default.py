@@ -144,6 +144,12 @@ UNREACHED: Final = ('Run failed (EngineeringCopiesUnreached): '
                     + engineering_lineage.EngineeringCopiesUnreached.what_to_do)
 
 
+def _failed_before_deleting(aws, result) -> None:
+    """The job failed, named (its audit row's error the missing reach), before it deleted anything."""
+    assert (result['status'], result['deleted_items'], aws['feedback'].scan()['Count']) == ('failed', 0, 2)
+    assert _audit_errors(aws) == {UNREACHED}
+
+
 @pytest.mark.usefixtures('engineering')
 class TestWhileADefaultMigratesWithoutTheFlag:
     """The flag missing, or dropped by a later deploy (3g3-c slice 2b's review): from create-default on M2 may copy the
@@ -156,8 +162,7 @@ class TestWhileADefaultMigratesWithoutTheFlag:
 
         result = _erase(aws, worker_context)
 
-        assert (result['status'], result['deleted_items'], aws['feedback'].scan()['Count']) == ('failed', 0, 2)
-        assert _audit_errors(aws) == {UNREACHED}
+        _failed_before_deleting(aws, result)
 
     @pytest.mark.parametrize('named', ['default', 'another'])
     def test_with_the_flag_naming_default_it_completes_and_another_id_fails(self, aws, worker_context, named):
@@ -218,8 +223,7 @@ class TestWhileADefaultMigratesWithoutTheFlag:
         with patch.object(engineering_lineage, 'MIGRATION_DEFAULT', engineering_lineage.migration_default()):
             result = _erase(aws, worker_context)
 
-        assert (result['status'], result['deleted_items'], aws['feedback'].scan()['Count']) == ('failed', 0, 2)
-        assert _audit_errors(aws) == {UNREACHED}
+        _failed_before_deleting(aws, result)
 
     def test_a_window_that_deletes_nothing_never_reaches_them_and_completes(self, aws, worker_context):
         _profiles(aws, {'id': 'web', 'retention_days': 30})
