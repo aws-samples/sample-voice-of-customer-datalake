@@ -10,9 +10,10 @@ The route then gates on shared/agents_gate.py ``require_agents_admin``: in a wor
 themselves (the deployment's ``admins`` group and a delegated caller grant nothing there).
 
 ``refuse_engineering_not_moved``: a middleware of the agents API, after the shared app-client check. With the seam
-on, a request naming a workspace on an engineering route that has not moved yet (``MOVED`` lists those that have) answers 409 ``not_per_workspace_yet``
-before any route runs, from its header alone, so nothing acts on the deployment's engineering rows from inside a
-workspace. Off, it changes nothing.
+on, a request naming a workspace on an engineering route that has not moved yet (``MOVED`` lists those that have)
+answers 409 ``not_per_workspace_yet`` before any route runs, once the workspace is resolved (a workspace the caller may
+not enter answers the one 404 of every switched route instead), so nothing acts on the deployment's engineering rows
+from inside a workspace. Off, it changes nothing.
 """
 from __future__ import annotations
 
@@ -49,14 +50,23 @@ def engineering_scope(event: Mapping[str, Any], *,
 
 
 def refuse_engineering_not_moved(app: Any, next_middleware: Any) -> Any:
+    """The agents API's middleware: ``refuse_if_not_moved``, then the request goes on unchanged."""
+    refuse_if_not_moved(app.current_event)
+    return next_middleware(app)
+
+
+def refuse_if_not_moved(event: Any) -> None:
     """409 ``not_per_workspace_yet`` for an engineering route not in ``MOVED`` when the seam is on and the request
-    names a workspace (where the module is on: off, its routes answer their own 404); every other request goes on
-    unchanged."""
-    event = app.current_event
+    names a workspace (where the module is on: off, its routes answer their own 404), once the workspace is resolved:
+    a workspace the caller may not enter answers the one 404 of every switched route, never the 409 (from the
+    membership cache, ``fresh=False``: only a request about to be refused resolves here; while M3's freeze stands,
+    a write into the workspace the cut-over's mark names may meet the resolve's retryable 503 first, still a refusal).
+    It resolves only to refuse and grants no scope (cross_workspace_closure.py ``REFUSALS_ONLY``); every other
+    request, nothing resolved."""
     method = event.http_method.upper()
     # (the router takes a path with trailing slashes as the route's: `^<route>/*$`, so the check reads it the same way)
     path = (event.path or '').rstrip('/') or '/'
     if (project_request_scope.RESOLVE and engineering_agents_on() and method != 'OPTIONS' and _FAMILY.fullmatch(path)
             and (method, path) not in MOVED and deployment_freeze.names_a_workspace(event.raw_event)):
+        project_request_scope.project_scope(event.raw_event, fresh=False)
         raise ConflictError(NOT_MOVED, code=NOT_MOVED_CODE)
-    return next_middleware(app)

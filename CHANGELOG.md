@@ -18,6 +18,128 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.583.00] - 2026-12-13
+
+Item 1 of the owner's workspace-bounds proof: the cross-workspace route test with the projects seam on
+(`PROJECTS_RESOLVE=true`, which `-c workspacesNative=true` sets on every Lambda), as a deployment born on workspaces
+serves the routes (docs/multi-workspace.md, phase 3h). Every route the seam-off suite lists as pending is now in exactly one switch-on table: the 146
+routes the scan finds resolving the workspace each have a two-workspace case (S1 projects_handler.py 73, among them
+the retired whole-board save, which answers its 405 there; S2 the eight routers under its middleware 49; S3 settings,
+ballots and the engineering settings 24), and the 148 others are named with their reason, each with a check of what
+it answers and changes (NOT_YET_SWITCHED 85, BY_DESIGN_SWITCHED 20, NOT_BUILT 43). No leak of another workspace's or
+the deployment's ids or text was found in the 146, within the limits below. The checks found two faults, fixed
+here, and a gap left open (Owed). The persona fix changes what every deployment answers today; the engineering fix
+acts only once the switch is on (RESOLVE is off in every deployment).
+
+### Fixed
+
+- **A write to a persona the project does not hold answers 404, not 500** (`lambda/api/projects.py`): updating a
+  persona, adding a note to it or deleting it answered 500 for a persona the project does not hold (another
+  workspace's id, or one that exists nowhere, alike); now the read's 404 "Persona not found". Update and note map
+  the write's failed existence condition; delete reads the persona first, strongly (an unreadable read goes on as
+  before; a persona deleted between that read and the transaction still answers the 500). The company library's
+  persona routes already answered their own 404 first (`require_persona`); for them the fix covers only a persona
+  gone between that check and the write. Found by the one-id check; not a leak (another place's persona and an
+  unknown one were answered alike).
+- **An engineering route not per workspace yet resolves the workspace before its 409**
+  (`lambda/shared/engineering_workspace.py`, the agents API's middleware `refuse_engineering_not_moved`, its check
+  now `refuse_if_not_moved`): with the seam on, it answered a request naming any workspace its 409
+  `not_per_workspace_yet` before resolving it, the same for B as for a workspace that exists nowhere: no data
+  shown, but a caller refused as if a member of a workspace they are not in, where every switched route answers the
+  one 404. It now resolves first (`project_scope`, `fresh=False`: the 30 s membership cache), so a workspace the
+  caller may not enter answers the one 404 (the same body for B and a made-up one; a deployment admin in no
+  workspace too), and a member of the workspace named still gets the 409 (during the cut-over's freeze, a write
+  into the workspace being moved into may meet the resolve's retryable 503 first: still a refusal). A request
+  naming no workspace, a preflight, a moved route and any other path resolve nothing, as before. Found by the
+  NOT_YET_SWITCHED check, for 84 routes.
+
+### Tests
+
+`lambda/api/test/test_cross_workspace_switch_on.py` (new), with its tables (`cross_workspace_switch_on_tables.py`)
+and worlds (`cross_workspace_switch_on_worlds.py`, `cross_workspace_switch_on_s3_worlds.py`): each switched case
+through the seam-off suite's checks. Naming B answers the one 404, byte for byte a made-up workspace's, nothing
+changed, and after working in A too (as A's admin in and out of the deployment's admins group, and A's editor); B's
+ids and the deployment's inside A are answered exactly as unknown ones, whole and one at a time, those three and
+the member of both A and B (after working in B too); without the header, the projects API's 409
+`workspace_required` (the other routes: the deployment's own rows, an admins' route refused to anyone else); A's
+own requests answer, write and hand to their workers nothing of B's or the deployment's (as A's admins and the
+member of both); B's ids work inside B; and 17 reads answer A's own rows, each in the field holding them
+(`test_with_the_seam_on_a_read_answers_a_s_own_rows`). `lambda/api/test/test_cross_workspace_switch_on_reasons.py`
+(new): NOT_YET_SWITCHED naming B and a made-up workspace answers the one 404, inside A its refusal with its code,
+nothing changed; BY_DESIGN_SWITCHED and NOT_BUILT answer nothing of B's and change no row of B's, naming B and
+inside A, five of them pinned to an answer that reached A's rows (the public form's config and page, the reviewer
+routes as a reviewer signed in through the board's pool). `lambda/api/test/test_cross_workspace_routes.py`,
+`cross_workspace_worlds.py`, `cross_workspace_closure.py`: the shared checks the switch-on suite uses (the one-id
+check, shared rows, an S3 prefix exception, the minted-value mask, the scan's refusals-only entry); the seam-off
+suite checks what it did.
+
+The fixes' regression tests, red on the code before: `lambda/api/test/test_persona_writes_missing_persona.py` (4
+red: an update, a note and a delete of a persona the project does not hold; 7 passed with the fix);
+`lambda/shared/test/test_engineering_workspace.py` (9 red, 26 passed with the fix: the refusal resolves once, from
+the cache, before the 409; the resolve's 404 and its fault's 500 go out as they are; nothing resolved otherwise,
+the module and the seam off too; the helper's one resolve dropped and followed at once by the raise);
+`lambda/api/test/test_engineering_settings_workspace.py`
+`test_a_route_not_moved_yet_resolves_the_workspace_before_its_409` (7 red: a non-member naming B and a made-up
+workspace, and a deployment admin in no workspace naming A, the one 404 each), its 409 test now sent by members of
+the workspace named; and the NOT_YET_SWITCHED reason check, red for all 84 engineering routes.
+`test_the_engineering_refusal_hides_exactly_the_routes_the_scan_reaches_it_from` holds the scan's entry: it hides
+exactly the 54 agents_handler.py routes the scan reaches the middleware from, none of another file.
+
+Recorded on S3's tree (3a05c2eb0): the switch-on suite, its reason checks and the seam-off suite 7384 passed;
+lambda/shared tests matching engineering or workflow 634, lambda/api tests matching engineering, workflow or agents
+1710, lambda/engineering 7371 passed (7 skipped). On S1's and S2's: every lambda/api test matching persona or
+delete 2253 and 2913 passed.
+
+### Changed
+
+- `projects_handler.py`: the retired `PUT /projects/prioritization`'s message as `RETIRED_SCORES_PUT` (the same
+  answer). Promote's reason in the switch-on tables: 400 `shared_in_every_workspace`, not `not_per_workspace_yet`.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.583.00 seeded (a fix), four regression tests registered by their
+  author for an evaluator to judge: the persona update's and the delete's (`test_persona_writes_missing_persona.py`;
+  the note shares the update's test function, one entry per function), the middleware's workspace the caller may
+  not enter (`test_engineering_workspace.py`), and the route's resolve before the 409 on `POST
+  /agents/engineering/runs` (`test_engineering_settings_workspace.py`).
+- `docs/multi-workspace.md`: its release row.
+
+### Tenet check
+
+- **Tenet 6 (tenant isolation) and D8 ("a workspace's data stays in that workspace"):** advanced for the 146
+  switched routes, each held to its workspace by the checks above; the engineering fix answers a non-member the one
+  404, with no admin bypass. The 148 others are named with their reason, and their checks show what each answers
+  and changes, not that a route which reached rows would keep to A (beyond the five pinned). One D8 gap found and
+  left open (Owed).
+- **Tenet 7 and Scale:** one membership read, from the 30 s cache, only on an engineering request about to be
+  refused, once the switch is on; no route, key, table or grant.
+- **D5:** not widened; the voice evidence outside A is beyond a workspace delete's reach (Owed). **Tenets 1 to 5,
+  D1 to D4, D6, D7:** untouched (a persona write that failed with a 500 now answers 404, writing nothing).
+- **What it is not:** not the switch (RESOLVE stays off). Not a check of numbers, flags or response headers; of an
+  S3 object's content (seen by its key, ETag and time, but the voice evidence, read); or of ids two places share
+  (each place has its own). Six ids a route hands to a worker unread (merge's two documents, research's and the
+  generator's persona and document selections) are proved handed on as an unknown id is; their workers' own tests
+  show each reads in its payload's workspace, but none sends another place's id.
+
+### Owed
+
+- **The voice evidence outside A** (the suite's `OPEN_GAPS`): a voice start in A writes A's evidence (a persona's
+  profile and cited reviews, the product's name and context) under `scratch/voice/<session>/`, outside A's prefix,
+  kept up to about four days (expired after 2 days, its noncurrent version 2 days later), and a delete of A does not reach it: against D8 and tenet 6. The owner chose to
+  fix it before M3's migration may run: a following slice writes it under `ws/{A}/scratch/voice/`, where A's delete
+  and the erasure reach it.
+- **Voice usage** (`GET /projects/voice/usage`): answered to the deployment's admins group alone, its counts every
+  workspace's (kept so for now); answering each workspace its own month (the usage rows scoped by workspace) is on
+  the owner's list.
+- **Still writing or acting outside A with the switch on** (for the owner's list): POST /projects claims its id in
+  the deployment's keyspace (stamped with A); a share's `DOCSHARE#` routing row and a new vote's `VOTE#` routing row
+  (each stamped with A); a voice session's `VOICE#` row (stamped with A); the voice starts' count rows and the live
+  set (every place's, by design); the deletes' rows in the deployment's `AUDIT#delete` partition, each naming its
+  workspace (a project, a persona, a document, a product source, a comment, a library persona); and the reason
+  tables' routes: NOT_BUILT's 43 (not built for a workspace yet), BY_DESIGN_SWITCHED's 20 (deployment-wide or
+  routed by a row), NOT_YET_SWITCHED's 85 (refused in a workspace, the deployment's outside one).
+- **pins/addressed** stores any revision id unchecked (`forwarded_unchecked`): the named follow-up.
+
 ## [7.582.00] - 2026-12-13
 
 The engineering bucket's erasure, part A (the owner's "Build it first", 2026-12-12; the Mac's answers of 2026-12-13

@@ -55,6 +55,7 @@ import json
 import re
 import textwrap
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import AbstractContextManager
 from dataclasses import replace
 from functools import cache
 from typing import Any
@@ -764,6 +765,10 @@ def test_a_route_the_inventory_cannot_read_is_caught(source, found):
 
 
 _PLACEHOLDER = re.compile(r'\{([a-z_]+)\}')
+#: A body or query key that is a field's name (words, in snake_case or camelCase): any other key is an id or a
+#: literal, checked as a value is. A key of letters alone passes as a name, so every id a world seeds holds a digit
+#: or a dash (the switch-on world's ``d_bramblewood1``, the seam-off worlds' ``job-a1``).
+_FIELD_NAME = re.compile(r'[a-z]+(?:_[a-z]+|[A-Z][a-z]+)*')
 
 
 def _placeholder(value: Any) -> str | None:
@@ -773,9 +778,11 @@ def _placeholder(value: Any) -> str | None:
 
 
 def _leaves(value: Any) -> list[str]:
-    """Every value in a body or query that could be an id, at any depth: strings, and numbers as text."""
+    """Every value in a body or query that could be an id, at any depth: strings, and numbers as text; and every key
+    that is not a field's name (a map keyed by ids, the board's ``scores``: its keys are placeholders, or literals)."""
     if isinstance(value, dict):
-        return [leaf for v in value.values() for leaf in _leaves(v)]
+        keys = [key for key in value if not (isinstance(key, str) and _FIELD_NAME.fullmatch(key))]
+        return [*keys, *(leaf for v in value.values() for leaf in _leaves(v))]
     if isinstance(value, list):
         return [leaf for v in value for leaf in _leaves(v)]
     if isinstance(value, int | float) and not isinstance(value, bool):
@@ -806,12 +813,25 @@ def case_problems(route: str, case: RouteCase) -> list[str]:
         problems.append('known_gap only on a route with deployment_ids, with its reason')
     if case.echoes_its_ids and (not named or not case.echoes_its_ids.strip()):
         problems.append('echoes_its_ids only on a request that carries ids, with its reason')
-    problems += [f'outside_a {key!r} names no prefix or has no reason' for key, why in case.outside_a.items()
-                 if len(key[0]) < 4 or (not key[1] and key[0].endswith('#')) or 'WS#' in key[0] or not why.strip()]
+    problems += [f'{name} {key!r} names no prefix or has no reason'
+                 for name, rows in (('outside_a', case.outside_a), ('shared_rows', case.shared_rows))
+                 for key, why in rows.items()
+                 if len(key[0]) < 4 or (not key[1] and key[0].endswith('#')) or 'WS#' in key[0] or not why.strip()
+                 or (key[0].endswith('/') and (key[0].count('/') < 2 or key[0].startswith(('ws/', '/'))
+                                               or '/ws/' in key[0]))]
+    # A shared row is lifted out of the foreign-data check too: it names one row, its sort key always.
+    problems += [f'shared_rows {key!r} names no sort key' for key in case.shared_rows if not key[1]]
     if (case.ok_status >= 400) != bool(case.refusal) or (case.refusal and '.' not in case.refusal):
         problems.append('a refusing case (ok_status 400 or more) names its refusal (module.NAME), and only it')
     if case.refusal_code and not case.refusal:
         problems.append('refusal_code only beside the refusal it is the code of')
+    if case.refusal_without_a_workspace and (case.status_without_a_workspace is None
+                                             or '.' not in case.refusal_without_a_workspace):
+        problems.append('refusal_without_a_workspace (module.NAME) only beside status_without_a_workspace')
+    if case.refusal_code_without_a_workspace and not case.refusal_without_a_workspace:
+        problems.append('refusal_code_without_a_workspace only beside the refusal it is the code of')
+    problems += [f'forwarded_unchecked {name!r} is not an id of the request, or has no reason'
+                 for name, why in case.forwarded_unchecked.items() if name not in named or not why.strip()]
     return problems
 
 
@@ -848,18 +868,46 @@ _ROLE_IDS = {'A': {'sub': 'a'}, 'B': {'sub': f'{B_MARK}-b'}, UNKNOWN: {'sub': 'u
     (RouteCase(ids=_ROLE_IDS, outside_a={('PLAN#', ''): 'every row of a plan'}), 'outside_a'),
     (RouteCase(ids=_ROLE_IDS, outside_a={('WS#', 'META'): 'every workspace'}), 'outside_a'),
     (RouteCase(ids=_ROLE_IDS, outside_a={('USERCTX#', 'onboarding'): ' '}), 'outside_a'),
+    (RouteCase(ids=_ROLE_IDS, shared_rows={('LIVE#', ''): 'every live row'}), 'shared_rows'),
+    (RouteCase(ids=_ROLE_IDS, outside_a={('ws/', ''): 'every workspace object'}), 'outside_a'),
+    (RouteCase(ids=_ROLE_IDS, outside_a={(f'ws/{WS_B}/', ''): "B's objects"}), 'outside_a'),
+    (RouteCase(ids=_ROLE_IDS, outside_a={('raw/', ''): 'a whole bucket area'}), 'outside_a'),
+    (RouteCase(ids=_ROLE_IDS, shared_rows={('VOICEUSE#LIVE', ''): 'the live row'}), 'names no sort key'),
     (RouteCase(ids=_ROLE_IDS, ok_status=409), 'names its refusal'),
     (RouteCase(ids=_ROLE_IDS, refusal='shared.agents_store.NOT_ON'), 'names its refusal'),
     (RouteCase(ids=_ROLE_IDS, ok_status=400, refusal='NOT_ON'), 'names its refusal'),
     (RouteCase(ids=_ROLE_IDS, refusal_code='runs_not_in_workspace'), 'refusal_code only'),
+    (RouteCase(ids=_ROLE_IDS, body={'scores': {'row-a1': {'impact': 4}}}, literals={'4': 'a score'}),
+     "'row-a1' is neither"),
+    (RouteCase(ids=_ROLE_IDS, body={'scores': {'{row_id}': {'impact': 4}}}, literals={'4': 'a score'}),
+     'ids must name'),
+    (RouteCase(ids=_ROLE_IDS, without_a_workspace='kept', refusal_without_a_workspace='shared.x.REFUSED'),
+     'refusal_without_a_workspace'),
+    (RouteCase(ids=_ROLE_IDS, without_a_workspace='kept', status_without_a_workspace=409,
+               refusal_code_without_a_workspace='workspace_required'), 'refusal_code_without_a_workspace only'),
+    (RouteCase(ids=_ROLE_IDS, without_a_workspace='kept', status_without_a_workspace=409,
+               refusal_without_a_workspace='REFUSED'), 'refusal_without_a_workspace'),
+    (RouteCase(ids=_ROLE_IDS, forwarded_unchecked={'row_id': 'handed on'}), 'forwarded_unchecked'),
+    (RouteCase(ids=_ROLE_IDS, forwarded_unchecked={'sub': ' '}), 'forwarded_unchecked'),
 ], ids=['an-id-as-a-literal', 'a-number', 'a-placeholder-not-in-ids', 'ids-and-no-ids', 'path-ids-missing',
         'a-shared-name-that-is-no-path-parameter', 'a-shared-value-with-no-reason', 'deployment-ids-naming-more',
         'deployment-ids-on-a-route-not-kept', 'a-gap-without-deployment-ids', 'a-gap-without-a-reason',
         'an-echo-without-a-reason', 'outside-a-everything', 'outside-a-every-sort-key',
-        'outside-a-every-workspace', 'outside-a-without-a-reason', 'a-refusal-unnamed', 'a-refusal-on-a-success',
-        'a-refusal-with-no-module', 'a-code-with-no-refusal'])
+        'outside-a-every-workspace', 'outside-a-without-a-reason', 'shared-rows-every-row',
+        'outside-a-every-workspace-object', 'outside-a-b-s-objects', 'outside-a-a-whole-bucket-area',
+        'shared-rows-without-a-sort-key', 'a-refusal-unnamed', 'a-refusal-on-a-success',
+        'a-refusal-with-no-module', 'a-code-with-no-refusal', 'an-id-as-a-key', 'a-key-placeholder-not-in-ids',
+        'a-no-workspace-refusal-without-its-status', 'a-no-workspace-code-without-its-refusal',
+        'a-no-workspace-refusal-with-no-module', 'a-forwarded-id-not-sent', 'a-forwarded-id-without-a-reason'])
 def test_a_case_that_does_not_name_its_ids_is_caught(case, problem):
     assert [p for p in case_problems(_ROLE_ROUTE, case) if problem in p] != []
+
+
+def test_a_placeholder_key_is_filled_and_counts_as_an_id():
+    case = RouteCase(ids={side: {'sub': f's-{side}', 'row_id': f'r-{side}'} for side in ('A', 'B', UNKNOWN)},
+                     body={'scores': {'{row_id}': {'impact': 4}}, 'note': 'x'}, literals={'4': 'a score', 'x': 'a note'})
+    assert case_problems(_ROLE_ROUTE, case) == []
+    assert _filled(case.body, {'row_id': 'r-A'}) == {'scores': {'r-A': {'impact': 4}}, 'note': 'x'}
 
 
 # ── The generated checks ─────────────────────────────────────────────────────
@@ -872,9 +920,9 @@ def _path(route: str, ids: dict[str, str]) -> str:
 
 
 def _filled(value: Any, ids: dict[str, str]) -> Any:
-    """``value`` with every ``'{name}'`` replaced by ``ids[name]``."""
+    """``value`` with every ``'{name}'`` replaced by ``ids[name]``, a key written as one too."""
     if isinstance(value, dict):
-        return {key: _filled(v, ids) for key, v in value.items()}
+        return {(ids[name] if (name := _placeholder(key)) else key): _filled(v, ids) for key, v in value.items()}
     if isinstance(value, list):
         return [_filled(v, ids) for v in value]
     name = _placeholder(value)
@@ -906,16 +954,44 @@ def _holds_a(body: Any) -> bool:
     return A_MARK in text or WS_A.casefold() in text
 
 
-def _holds_b(body: Any) -> bool:
-    """Whether an answer holds anything of B's: a value seeded there, or B's id."""
+def _holds_b(body: Any, also: Iterable[str] = ()) -> bool:
+    """Whether an answer holds anything of B's: a value seeded there, B's id, or one of ``also`` (the world's values
+    of B's that carry no mark: ``World.b_values``)."""
     text = json.dumps(body).casefold()
-    return B_MARK in text or WS_B.casefold() in text
+    return B_MARK in text or WS_B.casefold() in text or any(value.casefold() in text for value in also)
+
+
+def _foreign(world: World, value: Any, sent: Iterable[str] = ()) -> str:
+    """Whose data ``value`` holds that is not A's: ``'B'`` (``_holds_b``, B's ``b_values`` too), ``'the deployment'``
+    (its mark or its ``deployment_values``), or '' for neither; ``sent`` are values the request itself carried (an id
+    it was sent, read as its own), never counted."""
+    sent = set(sent)
+    if _holds_b(value, world.b_values - sent):
+        return 'B'
+    text = json.dumps(value).casefold()
+    if (world.deployment_mark and world.deployment_mark.casefold() in text) or any(
+            item.casefold() in text for item in world.deployment_values - sent):
+        return 'the deployment'
+    return ''
+
+
+def _fixed_foreign(world: World, value: Any, sent: Iterable[str]) -> str:
+    """Whose fixed-shape id (``World.b_values``, ``deployment_values``) ``value`` holds, read as it is (before the
+    request's own ids are read as ``{name}``, which could cut one that holds a sent id after a ``_``), but for the ids
+    the request itself sent; '' for none."""
+    text = json.dumps(value).casefold() if not isinstance(value, str) else value.casefold()
+    sent = set(sent)
+    for whose, values in (('B', world.b_values), ('the deployment', world.deployment_values)):
+        if any(item.casefold() in text for item in values - sent):
+            return whose
+    return ''
 
 
 def _refused(world: World, case: RouteCase, route: str, *, ws: str | None, ids: dict[str, str],
              caller: dict) -> tuple[int, Any]:
-    """Send the request, prove it changed nothing and answered nothing of B's; return its answer (for a case that
-    ``echoes_its_ids``, with the ids this request sent read as their ``{name}``: ``_unechoed``)."""
+    """Send the request, prove it changed nothing and answered nothing of B's or the deployment's (``_foreign``);
+    return its answer (for a case that ``echoes_its_ids``, with the ids this request sent read as their ``{name}``:
+    ``_unechoed``)."""
     before = table_snapshot()
     since = {name: len(double.mock_calls) for name, double in world.doubles.items()}
     status, body = _send(world, case, route, ws=ws, ids=ids, caller=caller)
@@ -923,7 +999,8 @@ def _refused(world: World, case: RouteCase, route: str, *, ws: str | None, ids: 
     assert _external_writes(world, since) == [], f'{route} made a write on a refused request'
     if case.echoes_its_ids:
         body = _unechoed(body, ids)
-    assert not _holds_b(body), f'{route} answered with B data: {body}'
+    whose = _foreign(world, body, ids.values())
+    assert not whose, f"{route} answered {whose}'s data: {body}"
     return status, body
 
 
@@ -974,6 +1051,71 @@ def check_other_workspace_ids(world: World, case: RouteCase, route: str, caller:
     _check_still_echoes(world, case, route, ws=WS_A, ids=case.ids['B'], caller=caller)
 
 
+def check_one_id_from(worlds: Callable[[], AbstractContextManager[World]], case: RouteCase, route: str, name: str,
+                      source: dict[str, str], caller: dict = ADA) -> None:
+    """Check 2, one id at a time: A in the header, A's ids but ``name``, which is ``source``'s (B's, or the
+    deployment's), does exactly what the same request with that id unknown does, each in a world of its own: the same
+    status, answer, rows changed and calls to the doubles, with the id sent read as ``{name}`` and what a request mints
+    anew (``_MINTED``: a job's id, a time) read alike; the unknown request is sent twice and must do the same both
+    times. The request answers no 5xx and no row, answer or call holds anything of B's or the deployment's but the id
+    it was sent (``_lands_in_a``). Unless the case says the route hands ``name`` on unread (``forwarded_unchecked``),
+    A's own id does otherwise than the unknown one, so the swap is seen to matter."""
+    mixed = {**case.ids['A'], name: source[name]}
+    unknown = {**case.ids['A'], name: case.ids[UNKNOWN][name]}
+    with worlds() as world:
+        got = _one_run(world, case, route, mixed, name, caller, lands=True)
+    runs = []
+    for _ in range(2):
+        with worlds() as world:
+            runs.append(_one_run(world, case, route, unknown, name, caller))
+    assert got[0] < 500, f'{route} with one id swapped failed: {got[:2]}'
+    assert runs[0][0] < 500, f'{route} with the id unknown failed: {runs[0][:2]}'
+    assert runs[0] == runs[1], f'{route}: the same request did otherwise twice, beyond what it mints: {runs}'
+    assert got == runs[0], f"{route} tells another place's {name} from an unknown one inside A: {got} / {runs[0]}"
+    if name not in case.forwarded_unchecked:
+        with worlds() as world:
+            own = _one_run(world, case, route, dict(case.ids['A']), name, caller)
+        assert own != runs[0], (
+            f"{route} does with A's own {name} what it does with an unknown one: the swap proves nothing (if the "
+            'route hands it on unread, say so in forwarded_unchecked)')
+
+
+#: What a request mints anew each time, read alike in two runs of it, and nothing else: a time (an S3 object's too,
+#: with a space), a UUID, a job's id
+#: (``job_`` and 16 hex), a product source's id (16 hex standing alone), an S3 object's ETag (32 hex in quotes) and a
+#: TTL (a ten-digit epoch). A world's own ids (a pin's, a thread's, a project's: each with its prefix) are none of
+#: these, so an answer naming another of them is a difference.
+_MINTED = re.compile(r'\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?'
+                     r'|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+                     r'|\bjob_[0-9a-f]{16}\b|(?<![0-9A-Za-z_])[0-9a-f]{16}(?![0-9A-Za-z_])'
+                     r'|\\?"[0-9a-f]{32}\\?"|(?<!\d)1[5-9]\d{8}(?!\d)')
+
+
+def _minted_read(value: Any) -> str:
+    """``value`` as text, each thing ``_MINTED`` matches read as ``<minted>``."""
+    return _MINTED.sub('<minted>', value if isinstance(value, str) else json.dumps(value, sort_keys=True))
+
+
+def _one_run(world: World, case: RouteCase, route: str, ids: dict[str, str], name: str, caller: dict, *,
+             lands: bool = False) -> tuple[int, str, list[str], list[str]]:
+    """One request inside A, as what it did: its status, its answer, the rows it added, changed or removed (sorted)
+    and its calls to the doubles, each with ``ids[name]`` read as ``{name}`` and what it mints read alike
+    (``_minted_read``); through ``_lands_in_a`` (``lands``) for the request whose id is another place's."""
+    before = table_snapshot()
+    since = {double: len(mock.mock_calls) for double, mock in world.doubles.items()}
+    if lands:
+        status, body = _lands_in_a(world, case, route, ids=ids, caller=caller)
+    else:
+        status, body = _send(world, case, route, ws=WS_A, ids=ids, caller=caller)
+    after = table_snapshot()
+    own = {name: ids[name]}
+    rows = sorted(_minted_read(_unechoed(row, own)) for table in set(before) | set(after)
+                  for row in set(before.get(table, [])) ^ set(after.get(table, [])))
+    calls = [_minted_read(_unechoed(str(call), own)) for double, mock in world.doubles.items()
+             for call in mock.mock_calls[since[double]:]]
+    return status, _minted_read(_unechoed(body, own)), rows, calls
+
+
 def _workspace_rows() -> dict[str, list[str]]:
     """Every row of every table that names workspace A or B (its key or a value): what a request outside any workspace
     must leave as it was."""
@@ -981,14 +1123,27 @@ def _workspace_rows() -> dict[str, list[str]]:
 
 
 def check_missing_header(world: World, case: RouteCase, route: str, caller: dict = ADA) -> None:
-    """Check 3: no header -> the 400 of shared/workspace.py, nothing changed; for a route that keeps the deployment's
-    row without a workspace, its normal status (403 for a caller outside the deployment's ``admins`` when the case
-    says the route is theirs without a workspace), no row of A or B changed, nothing of A's or B's answered; for one
-    that refuses a workspace's ids there (``deployment_ids``), that request names the deployment's own row, and A's
-    ids are refused exactly as unknown ones, nothing changed."""
+    """Check 3: no header -> the 400 of shared/workspace.py, nothing changed; for a route refused without a workspace
+    (``refusal_without_a_workspace``), exactly that refusal and its code for the deployment's ids, A's, B's and
+    unknown ones alike, nothing of any place changed and nothing of A's, B's or the deployment's answered; for a
+    route that keeps the deployment's row without a workspace, its normal status (403 for a caller outside the
+    deployment's ``admins`` when the case says the route is theirs without a workspace), no row of A or B changed,
+    nothing of A's or B's answered; for one that refuses a workspace's ids there (``deployment_ids``), that request
+    names the deployment's own row, and A's ids are refused exactly as unknown ones, nothing changed."""
     if not case.without_a_workspace:
         answer = _refused(world, case, route, ws=None, ids=case.ids.get('A', {}), caller=caller)
         assert answer == (400, {'success': False, 'error': MISSING_HEADER}), f'{route}: {answer}'
+        return
+    if case.refusal_without_a_workspace:
+        refusal = {'success': False, 'error': _refusal_text(case.refusal_without_a_workspace),
+                   **({'code': case.refusal_code_without_a_workspace} if case.refusal_code_without_a_workspace
+                      else {})}
+        assert not case.ids or case.deployment_ids is not None, f"{route}: send the deployment's ids too"
+        sets = [case.deployment_ids, *(case.ids[side] for side in ('A', 'B', UNKNOWN))] if case.ids else [{}]
+        for ids in sets:
+            answer = _refused(world, case, route, ws=None, ids=ids or {}, caller=caller)
+            assert answer == (case.status_without_a_workspace, refusal), (
+                f'{route} without a workspace, with {ids}: {answer}')
         return
     before = _workspace_rows()
     ids = case.deployment_ids if case.deployment_ids is not None else case.ids.get('A', {})
@@ -1016,23 +1171,23 @@ def check_missing_header(world: World, case: RouteCase, route: str, caller: dict
                 _check_still_echoes(world, case, route, ws=None, ids=case.ids['A'], caller=caller)
 
 
-def check_inside_a(world: World, case: RouteCase, route: str) -> None:
-    """Check 4: the same request inside A works, holds nothing of B's (nor of the deployment's, in a world that marks
-    its rows: ``World.deployment_mark``), every row or object it adds, changes or removes is A's (``_names_a``) or
-    one the case says is no workspace's (``outside_a``), no call to a double names B, and a payload the case names
-    (``payload_names_a``) carries A on. A route that refuses inside a workspace what it does for the deployment
-    (``ok_status`` 400 or more) must also refuse it as a refusal does: nothing changed, no external write."""
+def check_inside_a(world: World, case: RouteCase, route: str, caller: dict = ADA) -> None:
+    """Check 4: the same request inside A, as ``caller`` (A's admin by default), works; its answer, every row or object
+    it adds, changes or removes and every call to a double hold nothing of B's or the deployment's (``_lands_in_a``:
+    their marks, ``World.b_values`` and ``deployment_values``), every change is A's (``_names_a``) or one the case
+    says is no workspace's (``outside_a``), and a payload the case names (``payload_names_a``) carries A on. A route
+    that refuses inside a workspace what it does for the deployment (``ok_status`` 400 or more) must also refuse it
+    as a refusal does: nothing changed, no external write. A row the case names in ``shared_rows`` (every place's,
+    by design) may change, by entries holding nothing of another place's alone."""
     if case.ok_status >= 400:
-        status, body = _refused(world, case, route, ws=WS_A, ids=case.ids.get('A', {}), caller=ADA)
+        status, body = _refused(world, case, route, ws=WS_A, ids=case.ids.get('A', {}), caller=caller)
         refusal = {'success': False, 'error': _refusal_text(case.refusal),
                    **({'code': case.refusal_code} if case.refusal_code else {})}
         assert (status, body) == (case.ok_status, refusal), f'{route} inside A is not its refusal: {status} {body}'
         return
     since = {name: len(double.mock_calls) for name, double in world.doubles.items()}
-    status, body = _lands_in_a(world, case, route, ids=case.ids.get('A', {}))
+    status, body = _lands_in_a(world, case, route, ids=case.ids.get('A', {}), caller=caller)
     assert status == case.ok_status, f'{route} inside A: {status} {body}'
-    if world.deployment_mark:
-        assert world.deployment_mark not in json.dumps(body), f"{route} answered A with the deployment's data: {body}"
     if case.differs_from_the_deployment:
         deployment_status, deployment = _send(world, case, route, ws=None, ids=case.ids.get('A', {}), caller=ADA)
         expected = case.ok_status if case.status_without_a_workspace is None else case.status_without_a_workspace
@@ -1053,30 +1208,43 @@ def _refusal_text(refusal: str) -> str:
 
 def _lands_in_a(world: World, case: RouteCase, route: str, *, ids: dict[str, str],
                 caller: dict = ADA) -> tuple[int, Any]:
-    """Send ``ids`` inside A as ``caller`` (A's admin); prove the answer holds nothing of B's (but the request's own
-    ids, for a case that ``echoes_its_ids`` or ``accepts_any_id``), every change is A's or ``outside_a``'s, and no
-    call to a double holds anything of B's."""
+    """Send ``ids`` inside A as ``caller`` (A's admin); prove the answer, every row it adds, changes or removes (an
+    excepted audit row too: it names A) and every call to a double hold nothing of B's or the deployment's
+    (``_foreign``) but the ids the request itself sent (read as their own in each), and every change is A's or
+    ``outside_a``'s. A row the case names in ``shared_rows`` may change, by entries that hold nothing of another
+    place's (``_shared_delta``). An S3 object is seen by its key, ETag and time (``table_snapshot``), not its
+    content. Checks 2 (``accepts_any_id``), 4 and the one-id check go through here."""
     before = table_snapshot()
     since = {name: len(double.mock_calls) for name, double in world.doubles.items()}
     status, body = _send(world, case, route, ws=WS_A, ids=ids, caller=caller)
-    shown = _unechoed(body, ids) if case.echoes_its_ids or case.accepts_any_id else body
-    assert not _holds_b(shown), f'{route} answered A with B data: {body}'
+    whose = _foreign(world, _unechoed(body, ids)) or _fixed_foreign(world, body, ids.values())
+    assert not whose, f"{route} answered A with {whose}'s data: {body}"
     after = table_snapshot()
-    outside = {name: sorted(row for row in set(before.get(name, [])) ^ set(after.get(name, []))
-                            if not _names_a(row) and not _excepted(row, case.outside_a))
-               for name in set(before) | set(after)}
+    changed = {name: set(before.get(name, [])) ^ set(after.get(name, [])) for name in set(before) | set(after)}
+    outside = {name: sorted(row for row in rows if not _names_a(row) and not _excepted(row, case.outside_a)
+                            and not _shared(row, case.shared_rows))
+               for name, rows in changed.items()}
     assert {name: rows for name, rows in outside.items() if rows} == {}, (
         f"{route} inside A changed rows that are not A's (name each that is no workspace's in outside_a)")
-    calls = [_unechoed(str(call), ids) for name, double in world.doubles.items()
-             for call in double.mock_calls[since[name]:]]
-    assert not any(_holds_b(call) for call in calls), f'{route} inside A called a double naming B: {calls}'
+    foreign_rows = sorted(row for rows in changed.values() for row in rows if not _shared(row, case.shared_rows)
+                          and (_foreign(world, _unechoed(row, ids)) or _fixed_foreign(world, row, ids.values())))
+    # A shared row (every place's entries, by design) may change only by entries that hold nothing of another
+    # place's: A's own added, changed or removed; never B's or the deployment's.
+    moved = [entry for entry in _shared_delta(before, after, case.shared_rows)
+             if _foreign(world, _unechoed(entry, ids)) or _fixed_foreign(world, entry, ids.values())]
+    assert moved == [], f"{route} inside A changed another place's entry of a shared row: {moved}"
+    assert foreign_rows == [], f"{route} inside A wrote a row holding another place's data: {foreign_rows}"
+    foreign_calls = [call for name, double in world.doubles.items() for call in double.mock_calls[since[name]:]
+                     if _foreign(world, _unechoed(str(call), ids)) or _fixed_foreign(world, str(call), ids.values())]
+    assert foreign_calls == [], f"{route} inside A called a double with another place's data: {foreign_calls}"
     return status, body
 
 
 def _payload(call: Any) -> dict:
-    """The JSON payload of a double's call (``Payload=`` of an invoke, or its second argument), {} when none."""
+    """The JSON payload of a double's call (``Payload=`` of an invoke, ``input=`` of a state machine's start, or its
+    second argument), {} when none."""
     _name, args, kwargs = call
-    raw = kwargs.get('Payload', args[1] if len(args) > 1 else None)
+    raw = kwargs.get('Payload', kwargs.get('input', args[1] if len(args) > 1 else None))
     if isinstance(raw, bytes | str):
         try:
             loaded = json.loads(raw)
@@ -1120,10 +1288,43 @@ _WORKSPACE_STAMPS = ('workspace_id', 'workspace')
 
 def _excepted(row: str, outside_a: dict[tuple[str, str], str]) -> bool:
     """Whether a row is one the case names as no workspace's: its ``pk`` and ``sk`` start with a pair of
-    ``outside_a``; a pair with no ``sk`` prefix names one whole ``pk`` (every row of it, that ``pk`` only)."""
-    pk, sk, _item = _key(row)
-    return any((pk == pk_prefix if not sk_prefix else pk.startswith(pk_prefix) and sk.startswith(sk_prefix))
+    ``outside_a``; a pair with no ``sk`` prefix names one whole ``pk`` (every row of it, that ``pk`` only), but a
+    ``pk`` ending ``/``, which names the S3 objects under that prefix (objects only, never a table's rows)."""
+    pk, sk, item = _key(row)
+    return any((pk.startswith(pk_prefix) if pk_prefix.endswith('/') and item is None else pk == pk_prefix)
+               if not sk_prefix else pk.startswith(pk_prefix) and sk.startswith(sk_prefix)
                for pk_prefix, sk_prefix in outside_a)
+
+
+def _shared(row: str, shared_rows: dict[tuple[str, str], str]) -> bool:
+    """Whether a row is the one a ``shared_rows`` entry names: its whole key, ``pk`` and ``sk`` alike."""
+    pk, sk, _item = _key(row)
+    return (pk, sk) in shared_rows
+
+
+def _flat(value: Any, path: str = '') -> set[str]:
+    """Every leaf of a ``table_snapshot`` row's item as ``path=value`` (a map's keys in its paths), for a diff."""
+    if isinstance(value, dict):
+        return {leaf for key, item in value.items() for leaf in _flat(item, f'{path}/{key}')}
+    if isinstance(value, list):
+        return {leaf for index, item in enumerate(value) for leaf in _flat(item, f'{path}/{index}')}
+    return {f'{path}={value}'}
+
+
+def _shared_delta(before: dict[str, list[str]], after: dict[str, list[str]],
+                  shared_rows: dict[tuple[str, str], str]) -> list[str]:
+    """The entries (``_flat`` leaves) a request added to or removed from the rows ``shared_rows`` names."""
+    def items(snapshot: dict[str, list[str]]) -> dict[tuple[str, str, str], set[str]]:
+        found: dict[tuple[str, str, str], set[str]] = {}
+        for table, rows in snapshot.items():
+            for row in rows:
+                if _shared(row, shared_rows):
+                    pk, sk, item = _key(row)
+                    found[(table, pk, sk)] = _flat(item)
+        return found
+
+    old, new = items(before), items(after)
+    return sorted(leaf for key in set(old) | set(new) for leaf in old.get(key, set()) ^ new.get(key, set()))
 
 
 def _row(pk: str, sk: str, **values: str) -> str:
@@ -1157,6 +1358,30 @@ def test_a_row_is_as_by_its_key_or_stamp_only(row, names_a):
 
 
 @pytest.mark.parametrize(('row', 'excepted'), [
+    ('scratch/voice/sess-1/evidence.json "etag" 2026', True),
+    ('scratch/voicex/sess-1/evidence.json "etag" 2026', False),
+    ('scratch/voice "etag" 2026', False),
+    (f'ws/{WS_A}/scratch/voice/sess-1 "etag" 2026', False),
+    ('{"pk": {"S": "scratch/voice/x"}, "sk": {"S": "x"}}', False),
+], ids=['an-object-under-the-prefix', 'a-sibling-prefix', 'the-prefix-without-its-slash', 'a-workspace-object',
+        'a-table-row-whose-pk-starts-so'])
+def test_a_prefix_ending_with_a_slash_names_the_objects_under_it(row, excepted):
+    assert _excepted(row, {('scratch/voice/', ''): 'the relay\'s scratch'}) is excepted
+
+
+def test_a_shared_row_is_named_by_its_whole_key_and_its_delta_read_by_entry():
+    shared = {('VOICEUSE#LIVE', 'LIVE'): 'the live set'}
+    assert _shared(_row('VOICEUSE#LIVE', 'LIVE'), shared)
+    assert not _shared(_row('VOICEUSE#LIVEX', 'LIVE'), shared)
+    assert not _shared(_row('VOICEUSE#LIVE', 'LIVEX'), shared)
+    before = {'aggregates': [json.dumps({'pk': {'S': 'VOICEUSE#LIVE'}, 'sk': {'S': 'LIVE'},
+                                         'live': {'M': {'sess-b': {'N': '9'}}}})]}
+    after = {'aggregates': [json.dumps({'pk': {'S': 'VOICEUSE#LIVE'}, 'sk': {'S': 'LIVE'},
+                                        'live': {'M': {'sess-a': {'N': '9'}}}})]}
+    assert _shared_delta(before, after, shared) == ['/live/M/sess-a/N=9', '/live/M/sess-b/N=9']
+
+
+@pytest.mark.parametrize(('row', 'excepted'), [
     (_row('PLAN#p', 'STEP#1'), True),
     (_row('PLAN#p', 'META'), False),
     (_row('MCPGTOKEN', 'CREATOR#sub#TOKEN#t'), True),
@@ -1172,16 +1397,16 @@ def test_an_exception_names_only_its_rows(row, excepted):
     assert _excepted(row, outside_a) is excepted
 
 
-def check_b_ids_inside_b(world: World, case: RouteCase, route: str) -> None:
-    """Check 5: B's ids work inside B, for B's admin: they name B's real rows, so check 2 refused real ones. When a
-    refusal answers as a success does (``refused_status == ok_status``), the status proves nothing, so B's ids must
-    also be seen to name a row: the request changes something, or answers otherwise than an unknown id."""
+def check_b_ids_inside_b(world: World, case: RouteCase, route: str, caller: dict = BEA) -> None:
+    """Check 5: B's ids work inside B, for B's admin (``caller``): they name B's real rows, so check 2 refused real
+    ones. When a refusal answers as a success does (``refused_status == ok_status``), the status proves nothing, so
+    B's ids must also be seen to name a row: the request changes something, or answers otherwise than an unknown id."""
     before = table_snapshot()
-    status, body = _send(world, case, route, ws=WS_B, ids=case.ids['B'], caller=BEA)
+    status, body = _send(world, case, route, ws=WS_B, ids=case.ids['B'], caller=caller)
     assert status == case.ok_status, f'{route} inside B: {status} {body}'
     if case.refused_status != case.ok_status or case.accepts_any_id or table_snapshot() != before:
         return
-    _status, unknown = _send(world, case, route, ws=WS_B, ids=case.ids[UNKNOWN], caller=BEA)
+    _status, unknown = _send(world, case, route, ws=WS_B, ids=case.ids[UNKNOWN], caller=caller)
     if case.echoes_its_ids:
         body, unknown = _unechoed(body, case.ids['B']), _unechoed(unknown, case.ids[UNKNOWN])
     assert body != unknown, (
@@ -1334,7 +1559,7 @@ def test_a_route_that_answers_b_rows_is_caught(lambda_context):
 
     with WORLDS[_MEMBERS[0]](lambda_context) as world, \
             patch.object(workspaces_handler, 'list_members', list_b), \
-            pytest.raises(AssertionError, match='answered A with B data'):
+            pytest.raises(AssertionError, match="answered A with B's data"):
         check_inside_a(world, _FIRST_PAGE, _MEMBERS[1])
 
 
@@ -1586,7 +1811,7 @@ def test_a_run_inside_a_whose_payload_leaves_a_is_caught(stand_in, lambda_contex
     case = CASES[('scrapers_handler.py', _RUN)]
     with WORLDS['scrapers_handler.py'](lambda_context) as world, \
             patch.object(scrapers_handler, 'workspace_payload', stand_in), \
-            pytest.raises(AssertionError, match=r'carried another place on|a double naming B'):
+            pytest.raises(AssertionError, match=r"carried another place on|a double with another place's data"):
         check_inside_a(world, case, _RUN)
 
 
@@ -1615,7 +1840,8 @@ def test_a_deployment_job_taken_inside_a_workspace_is_caught(route, lambda_conte
 
     with WORLDS['manual_import_handler.py'](lambda_context) as world, \
             patch.object(manual_import_handler, '_require_job', deployment_jobs_too), \
-            pytest.raises(AssertionError, match=r"changed a table|made a write|tells the deployment's ids"):
+            pytest.raises(AssertionError,
+                          match=r"changed a table|made a write|tells the deployment's ids|answered the deployment's data"):
         check_other_workspace_ids(world, CASES[('manual_import_handler.py', route)], route, ADA)
 
 

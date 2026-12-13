@@ -71,6 +71,12 @@ class World:
     #: A word every deployment row of the world holds (its names, its texts), and no workspace's: check 4 expects an
     #: answer inside A to hold none of it ('' in a world whose deployment rows are not all marked yet).
     deployment_mark: str = ''
+    #: B's values that no mark can be written into (ids of a fixed shape: a project id, a pin's, a thread's): an
+    #: answer, a changed row or a double's call inside A that holds one holds something of B's, as one holding
+    #: ``B_MARK`` does.
+    b_values: frozenset[str] = frozenset()
+    #: The deployment's, likewise: read beside ``deployment_mark`` wherever it is.
+    deployment_values: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -142,6 +148,22 @@ class RouteCase:
     #: The refusal's machine-readable ``code`` beside its message, for one that answers with one (agents_handler.py
     #: ``RUNS_NOT_IN_WORKSPACE_CODE``, 7.80.00); check 4 then expects exactly both. Only with ``refusal``.
     refusal_code: str = ''
+    #: For a route refused without a workspace (``status_without_a_workspace``): that refusal's message, as
+    #: ``module.NAME``, and its ``code``; check 3 then expects exactly them, and no row of any place (the deployment's
+    #: too) changed and nothing of the deployment's answered, so no other answer of that status passes for it.
+    refusal_without_a_workspace: str = ''
+    refusal_code_without_a_workspace: str = ''
+    #: The rows every place writes into by design, each by its whole key (``pk`` and ``sk``), with why:
+    #: a set the whole deployment shares (the voice runtime's live streams, one cap for every place), which holds
+    #: every place's ids. A request inside A (checks 2, 4 and the one-id check) may change them, by entries that hold
+    #: nothing of another place's alone (``_shared_delta``); the case names each, with its sort key, so no other row
+    #: is excused. (Stricter than the product: the voice start drops every place's expired live entries, which this
+    #: reads as another place's change; the world's sessions are live for the whole run.)
+    shared_rows: dict[tuple[str, str], str] = field(default_factory=dict)
+    #: The ids a route hands on without reading them (to a worker, or into a stored reference), each with why that is
+    #: no one's data: the one-id check then expects it to answer as for an unknown id without asking that A's own id
+    #: answer otherwise (for every other id it does, so a swap that changes nothing proves nothing).
+    forwarded_unchecked: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

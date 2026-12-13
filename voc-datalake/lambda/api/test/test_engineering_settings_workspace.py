@@ -22,7 +22,7 @@ from shared import project_request_scope, request_workspace
 from shared.agents_engineering_setup_routes import read_setup
 from shared.engineering_workspace import NOT_MOVED_CODE
 from shared.test.agents_fixtures import AgentsEnv
-from shared.workspace import MembershipCache
+from shared.workspace import NOT_FOUND, MembershipCache
 from shared.ws_repo import WorkspaceScope, agent_registry_pk, engineering_settings_pk
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -159,8 +159,22 @@ NOT_MOVED_ROUTES = [('GET', '/agents/engineering/spend'), ('GET', '/agents/engin
 @pytest.mark.parametrize(('method', 'path'), NOT_MOVED_ROUTES, ids=[f'{m} {p}' for m, p in NOT_MOVED_ROUTES])
 def test_a_route_not_moved_yet_answers_409_inside_a_workspace_before_it_runs(env: AgentsEnv, lambda_context: Any,
                                                                              method: str, path: str) -> None:
-    status, answer = call(lambda_context, method, path, claims=ADMIN, headers={'X-Workspace-Id': WS_A}, body={})
-    assert (status, answer.get('code')) == (409, NOT_MOVED_CODE)
+    """A member of the workspace named gets the 409, and nothing is written (Wendy, A's admin; Bea in B)."""
+    for claims, ws in ((WENDY, WS_A), (BEA, WS_B)):
+        status, answer = call(lambda_context, method, path, claims=claims, headers={'X-Workspace-Id': ws}, body={})
+        assert (status, answer.get('code')) == (409, NOT_MOVED_CODE), (claims['sub'], answer)
+    assert _rows(env) == []
+
+
+@pytest.mark.parametrize(('method', 'path'), NOT_MOVED_ROUTES, ids=[f'{m} {p}' for m, p in NOT_MOVED_ROUTES])
+def test_a_route_not_moved_yet_resolves_the_workspace_before_its_409(env: AgentsEnv, lambda_context: Any,
+                                                                     method: str, path: str) -> None:
+    """Naming a workspace the caller is not in (B, for A's admin, and one that exists nowhere; and A for someone in
+    the deployment's admins group who is in no workspace) answers the one 404, the same body each time, not the 409:
+    the middleware resolves before it refuses, as every switched route does. Nothing is written."""
+    answers = [call(lambda_context, method, path, claims=claims, headers={'X-Workspace-Id': ws}, body={})
+               for claims, ws in ((WENDY, WS_B), (WENDY, WS_UNKNOWN), (ADMIN, WS_A))]
+    assert answers == [(404, {'success': False, 'error': NOT_FOUND})] * 3, answers
     assert _rows(env) == []
 
 

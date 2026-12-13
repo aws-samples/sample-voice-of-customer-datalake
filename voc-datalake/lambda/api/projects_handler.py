@@ -4674,6 +4674,10 @@ def _ballot_transact_items(table, update_kwargs: dict, row_id: str, now: str) ->
     ]
 
 
+#: The retired whole-map save's answer, the same in every place (the two-workspace suite expects exactly it).
+RETIRED_SCORES_PUT: Final = "PUT /projects/prioritization is no longer supported; PATCH the caller's own scores instead"
+
+
 @app.put("/projects/prioritization")
 @tracer.capture_method
 def api_put_prioritization_scores():
@@ -4709,11 +4713,7 @@ def api_put_prioritization_scores():
         # resolver answers it too when CORS is configured. A header that claims to
         # enumerate what works has to include it.
         headers={'Allow': 'GET, PATCH, OPTIONS'},
-        body=json.dumps({
-            'success': False,
-            'error': 'PUT /projects/prioritization is no longer supported; '
-                     "PATCH the caller's own scores instead",
-        }),
+        body=json.dumps({'success': False, 'error': RETIRED_SCORES_PUT}),
     )
 
 

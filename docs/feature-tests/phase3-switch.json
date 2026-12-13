@@ -233610,6 +233610,63 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.583.00",
+      "aliases": [
+        "7.583.0"
+      ],
+      "title": "Item 1 of the owner's workspace-bounds proof: the cross-workspace route test with the projects seam on (PROJECTS_RESOLVE=true, which -c workspacesNative=true sets on every Lambda), as a deployment bo…",
+      "source": {
+        "changelog": "7.583.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_writes_missing_persona.py::test_a_delete_of_a_persona_the_project_does_not_hold_is_its_404_and_deletes_nothing",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a78c38821565fb3e9bb7df95db0a3e867d55221aeede42e00f278a59711c1c1d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_workspace.py::test_with_the_seam_on_a_workspace_the_caller_may_not_enter_is_its_404_not_the_409",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "96a4314fbacecd3c6e9fa0cb762127a0701ad7bd53ef93382adaeaba3f0a6e0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_a_route_not_moved_yet_resolves_the_workspace_before_its_409[POST /agents/engineering/runs]",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5659eba50a6e8c011b52612d13d65e1ce009cc4ec8bcad7b21ba834af6c10992",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_writes_missing_persona.py::test_a_write_on_a_persona_the_project_does_not_hold_is_its_404[update]",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a78c38821565fb3e9bb7df95db0a3e867d55221aeede42e00f278a59711c1c1d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

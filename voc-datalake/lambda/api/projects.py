@@ -885,6 +885,13 @@ def _fenced_json(raw: str | None, failure_message: str) -> dict:
     return parsed
 
 
+def _refuse_a_missing_persona(error: Exception) -> None:
+    """A persona write whose row condition (``attribute_exists``) failed: the persona is not the project's, so the
+    read's 404 (``_stored_persona``), never the 500 of a failed write. Any other error is left to the caller."""
+    if isinstance(error, ClientError) and _is_conditional_failure(error):
+        raise NotFoundError('Persona not found') from error
+
+
 def _stored_persona(project_id: str, persona_id: str, workspace: WorkspaceScope | None) -> dict:
     """The persona record (in the project's scope), or a 404."""
     response = projects_table.get_item(
@@ -3964,6 +3971,7 @@ def update_persona(project_id: str, persona_id: str, body: dict, *, workspace: W
     try:
         projects_table.update_item(**update_params)
     except Exception as e:
+        _refuse_a_missing_persona(e)
         logger.exception(f"Failed to update persona: {e}")
         raise ServiceError('Failed to update persona') from e
     return {'success': True}
@@ -4004,6 +4012,7 @@ def add_persona_note(project_id: str, persona_id: str, body: dict, *, workspace:
             }
         )
     except Exception as e:
+        _refuse_a_missing_persona(e)
         logger.exception(f"Failed to add persona note: {e}")
         raise ServiceError('Failed to add note') from e
     return {'success': True, 'note': new_note}
@@ -4172,14 +4181,19 @@ def _only_the_counter_refused(error: Exception) -> bool:
 
 
 def _persona_name(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> str | None:
-    """The persona's name (a fictional archetype), read before a delete; None when unreadable."""
+    """The persona's name (a fictional archetype), read before a delete; None when unreadable (the delete goes on, its
+    transaction decides). A read that finds no persona is the persona's 404, so the delete writes nothing."""
     try:
         response = projects_table.get_item(
             Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
-            ProjectionExpression='#name', ExpressionAttributeNames={'#name': 'name'},
+            # sk too: every row has one, so a persona without a name still reads as there; strongly, so one written
+            # a moment ago is never refused as missing (the 404 below stops the delete).
+            ProjectionExpression='#name, sk', ExpressionAttributeNames={'#name': 'name'}, ConsistentRead=True,
         )
     except ClientError:
         return None
+    if isinstance(response, dict) and not response.get('Item'):
+        raise NotFoundError('Persona not found')
     item = response.get('Item') if isinstance(response, dict) else None
     name = item.get('name') if isinstance(item, dict) else None
     return name if isinstance(name, str) and name else None
@@ -4207,7 +4221,8 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
     at zero or above.
 
     Its avatar objects go (every version, under the scope's avatar prefix), the delete is recorded, and the documents
-    that were written from it gain a ``deleted_sources`` entry.
+    that were written from it gain a ``deleted_sources`` entry. A persona the project does not hold is its 404
+    ("Persona not found", as the read answers), before any write.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
