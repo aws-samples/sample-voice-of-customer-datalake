@@ -439,15 +439,16 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # the row whose deletion it records in default's registry.
     'scripts/workspaces/migration_routes.py': 1,
     # S1c-b: the memory and agents families' calls that took the default, the deployment's as before.
-    # +1: the engineering heartbeat's workflow read.
-    'lambda/agents/heartbeat/engineering.py': 4,  # 3g3-r2a/r2b: the writers' workspace is a required keyword
+    # (lambda/agents/heartbeat/engineering.py: 0 since 7.590.00, 3g3-c slice 3: its reads and writes are the
+    # engineering agents' scope's, runs_workspace.)
     # +3: the heartbeat's run, workflow and agents reads.
     # +1 (S1c-c's readers, 7.294.00): an agent's prompt labels the deployment's categories (`get_raw_categories_config`).
-    'lambda/agents/heartbeat/handler.py': 2,  # (3g3-r2b: each pass in its own scope; the engineering agents')
+    # (0 since 7.590.00, 3g3-c slice 3: the engineering agents' skips are their pass's scope's.)
     # +8: the conductor store's run keys.
     # +3: the agents API's helpers that take no request context (an agent, a run, the agents list).
     # +1 (S1c-c): the default agents' seed reads the deployment's categories (once per deployment, marked).
-    'lambda/api/agents_handler.py': 4,
+    # (-3, 7.590.00: the run requests' agents and Run now's run read are the engineering scope's)
+    'lambda/api/agents_handler.py': 1,
     # +4: the briefing's agent list and memory reads (`count_status`; `query_status` and `list_personal`, marked:
     # their `scope` is the memory scope, not a workspace).
     # +1 (S1c-c's readers, 7.294.00): the briefing's to-dos hide the deployment's restricted category names (`hidden_names_for`).
@@ -456,13 +457,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # key moved into shared/agents_store.py's write_last_run_status (a jscpd/clones_struct dedupe).
     # +4: the default agents' and workflows' seed (the list, the create, the workflow's create and archive).
     'lambda/shared/agent_seed.py': 4,
-    # +2: the engineering registry's revision and workflow reads.
-    'lambda/shared/agents_engineering_registry_routes.py': 2,
-    # +9: the agents store's own key builds where its function takes no workspace (agent keys 7, run keys 2).
-    'lambda/shared/agents_store.py': 2,
-    # +1: an engineering run's revision read.
-    'lambda/shared/engineering_agent_runs.py': 6,  # 3g3-r2a: required keyword; the engineering runs are the
-    # deployment's (3g3-c keys them under their own scope, in voc-engineering)
+    # (lambda/shared/agents_engineering_registry_routes.py: 0 since 7.590.00, the engineering agents' scope.)
+    # (lambda/shared/agents_store.py: 0 since 7.590.00, mark_engineering_running taking the scope.)
+    # (lambda/shared/engineering_agent_runs.py: 0 since 7.590.00, 3g3-c slice 3: the engineering agents' runs are
+    # their scope's, runs_workspace.)
     # +1: prompt recall (`retrieve`, marked: its `scope` is the category scope, not a workspace).
     'lambda/shared/grounding.py': 1,
     # (company context per workspace: onboarding's objectives signal reads the row the my-context route writes, the

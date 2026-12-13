@@ -18,7 +18,7 @@ from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.project_keys import AGENT_RUNS_STORE, require_deployment
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-__all__ = ['run_scope', 'runs_in', 'runs_workspace']
+__all__ = ['run_scope', 'runs_in', 'runs_in_scope', 'runs_workspace']
 
 #: The engineering scope's value before the cut-over (shared/engineering_scope.py), which names no workspace.
 DEPLOYMENT_SCOPE: Final = 'default'
@@ -35,6 +35,13 @@ def runs_workspace() -> WorkspaceScope | None:
     if ENGINEERING_SCOPE == DEPLOYMENT_SCOPE:
         return None
     return scope_from_message({WORKSPACE_FIELD: ENGINEERING_SCOPE})
+
+
+def runs_in_scope(ws: str | None) -> bool:
+    """Whether ``ws`` (None: the deployment's) is the engineering agents' scope (``runs_workspace``: the deployment's
+    before the cut-over's step 7 deploy, the engineering scope's workspace after; 3g3-c slice 3)."""
+    own = runs_workspace()
+    return (own.ws if own is not None else None) == ws
 
 
 def run_scope(workspace: WorkspaceScope | None) -> WorkspaceScope | None:

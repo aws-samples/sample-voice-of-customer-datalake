@@ -82,6 +82,16 @@ ROUTES_RESOLVER_MIDDLEWARE = 'middleware'
 #: 3h-S12): not followed, so the routes behind one stay in cross_workspace_pending.py while it is off. The suite holds
 #: each flag off (test_cross_workspace_routes.py ``test_every_seam_the_scan_skips_is_off``); the flip removes the entry.
 SEAMS_OFF: dict[FunctionKey, str] = {('shared.project_request_scope', 'project_scope'): 'RESOLVE'}
+#: Helpers whose resolve is reached only once a deployment setting no native deployment has is set, each with that
+#: setting: not followed, so their routes keep the tables' places. shared/engineering_gate.py
+#: ``require_engineering_admin`` (3g3-c slice 3): it resolves the header (``engineering_scope``) only once the
+#: engineering scope is a workspace's id (``-c engineeringWorkspace``, M3's step 7 on a migrated deployment), to check
+#: the request names that workspace; before then, and in every native deployment, the middleware refuses every header
+#: first. Pinned by test_cross_workspace_routes.py ``test_a_scoped_only_helper_resolves_only_once_its_scope_is_set``.
+SCOPED_ONLY: dict[FunctionKey, str] = {
+    ('shared.engineering_gate', 'require_engineering_admin'):
+        'resolves only once the engineering scope is a workspace id (-c engineeringWorkspace, M3 step 7)',
+}
 #: Helpers that resolve a request's workspace only to REFUSE it, and grant no scope (each returns None or raises):
 #: the routes that call one act on the deployment either way, so they stay where they are (pending, or the
 #: deployment's). shared/project_request_scope.py ``refuse_deployment_write_in_workspace``: before the flip, a
@@ -184,7 +194,7 @@ def routes_reaching_the_resolver(lambda_dir: Path,
              for name, module in modules.items() for fn_name, fn in module.functions.items()}
     resolvers = {RESOLVER}
     while more := ({key for key, callees in calls.items() if callees & resolvers} - resolvers - SEAMS_OFF.keys()
-                   - REFUSALS_ONLY.keys()):
+                   - REFUSALS_ONLY.keys() - SCOPED_ONLY.keys()):
         resolvers |= more
     # Routes are read from every function at any depth (async ones and methods too); one that is not a module
     # function reaches the resolver when it calls one itself.

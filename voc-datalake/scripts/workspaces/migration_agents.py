@@ -18,11 +18,15 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions, every sto
   ends with it, as turning an agent off ends it, kept in ``migration_paused``. The step's report counts them
   (``agents_disabled``). Taken by voc-eval3 and voc-lead (2026-12-07) over refusing the step until the operator turns
   them off.
+- **The engineering agents and flows move with the others** (3g3-c Option A's rest, slice 3a): an engineering
+  agent (``engineering`` settings: a connection id, a language, a feedback type, each scope-free, resolved under the
+  engineering scope's own connections, which E3 copies) and an engineering flow (``voc-workflow/2``) are default's
+  after the cut-over, copied as any agent or workflow (an enabled one off, turned back on by M3's opening, once the
+  step 7 deploy makes the scope default's id). Their seed markers (``AGENTSEED#<slug>``) stay the deployment's.
 - **Refused before any write** (``agents_item``, in the dry run too): an id not shaped like one (``malformed_id``: the
   delete drops such a registry row and reaches nothing), a row form the family does not have (``unknown_agent_row``),
-  a listing index other than its own (``unknown_listing_index``), an engineering agent or flow (``engineering_agent``,
-  ``engineering_flow``: the deployment's until 3g3-c, which a workspace refuses), and an agent with a live run
-  (``active_run``: quiescence waits for runs; this is the step's own check).
+  a listing index other than its own (``unknown_listing_index``), and an agent with a live run (``active_run``:
+  quiescence waits for runs; this is the step's own check).
 - **An owner who will not be default's member stops the step** (``owners_are_members``, the step's page guard): an
   agent's runs act as its ``owner_sub``, who must be one of the workspace's members (agents_handler.py
   ``OWNER_NOT_A_MEMBER``): one read per distinct owner on the page, before anything of it is written.
@@ -40,8 +44,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # share
 import migration_copy as copier
 
 from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
-from shared.agents_store import is_engineering_agent
-from shared.workflow_schema import SCHEMA_V2, decode_definition
 
 FAMILY: Final = 'agents'
 AGENT_PREFIX: Final = 'AGENT#'
@@ -59,8 +61,6 @@ PARTITIONS: Final[Mapping[str, tuple[re.Pattern[str], str, str, str]]] = {
 MALFORMED_ID: Final = 'malformed_id'
 UNKNOWN_AGENT_ROW: Final = 'unknown_agent_row'
 UNKNOWN_LISTING_INDEX: Final = 'unknown_listing_index'
-ENGINEERING_AGENT: Final = 'engineering_agent'
-ENGINEERING_FLOW: Final = 'engineering_flow'
 ACTIVE_RUN: Final = 'active_run'
 OWNER_NOT_MEMBER: Final = 'owner_not_member'
 #: Kept on a copy whose source was on, for 3g3-r to turn it back on; the step's report counts the copies holding it
@@ -106,14 +106,8 @@ def agents_item(item: dict[str, Any]) -> dict[str, Any]:
             raise Refused(UNKNOWN_LISTING_INDEX)
     else:
         raise Refused(UNKNOWN_AGENT_ROW)
-    if head == WORKFLOW_PREFIX:
-        if (decode_definition(item.get('definition')) or {}).get('schema') == SCHEMA_V2:
-            raise Refused(ENGINEERING_FLOW)
+    if head == WORKFLOW_PREFIX or sk != META_SK:
         return item
-    if sk != META_SK:
-        return item
-    if is_engineering_agent(item):
-        raise Refused(ENGINEERING_AGENT)
     if item.get('active_run_id'):
         raise Refused(ACTIVE_RUN)
     if item.get('enabled') is True:

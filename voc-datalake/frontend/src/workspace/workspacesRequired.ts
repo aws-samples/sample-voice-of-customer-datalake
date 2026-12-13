@@ -15,13 +15,14 @@
  * @module workspace/workspacesRequired
  */
 import { create } from 'zustand'
-import type { RequestScope } from '../api/baseUrl'
+import type { HeaderScope, RequestScope } from '../api/baseUrl'
 import { apiErrorCode } from '../lib/errors'
 
 /** The 409's code (`WORKSPACE_REQUIRED_CODE`, lambda/shared/project_request_scope.py). */
 const WORKSPACE_REQUIRED_CODE = 'workspace_required'
 
-const useRequiredStore = create<{ required: boolean, moved: boolean }>(() => ({ required: false, moved: false }))
+const useRequiredStore = create<{ required: boolean, moved: boolean, engineering: string | null }>(
+  () => ({ required: false, moved: false, engineering: null }))
 
 /** Whether a workspace is required here; re-renders when it changes. */
 export function useWorkspacesRequired(): boolean {
@@ -66,6 +67,23 @@ export function useDeploymentMoved(): boolean {
  *  load once seen (tests reset it). */
 export function setDeploymentMoved(moved: boolean): void {
   useRequiredStore.setState({ moved })
+}
+
+/**
+ * The scope of the engineering agents' calls (3g3-c slice 3b; api/client.ts names it on every call of their family):
+ * the engineering scope's workspace once `GET /me/workspaces` says it is one (`engineering_workspace`: default's, from
+ * M3's step 7 deploy, sent to a member of it), else the deployment's (no `X-Workspace-Id`), since before then the
+ * engineering agents are the deployment's and a workspace's header meets the routes' 409 `not_per_workspace_yet`.
+ * Read at each call.
+ */
+export function engineeringCallScope(): HeaderScope {
+  const id = useRequiredStore.getState().engineering
+  return id === null ? 'deployment' : { workspaceId: id }
+}
+
+/** Sets the engineering agents' workspace as `GET /me/workspaces` said it (api/workspacesApi.ts; null: none). */
+export function setEngineeringWorkspace(id: string | null): void {
+  useRequiredStore.setState({ engineering: id })
 }
 
 /** A failed query or mutation: its 409 `workspace_required` says a workspace is required; anything else says nothing. */

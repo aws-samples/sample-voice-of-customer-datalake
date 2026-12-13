@@ -173,12 +173,20 @@ describe('global MCP endpoint IAM', () => {
     });
   });
 
-  it('reads only the status of a workspace\'s META, for a workspace credential (3h-S9), and names its table', () => {
-    // and the freeze row, the cut-over's mark and the default slug's guard, for a token made outside any workspace
-    // (the route split, slice D: read as the Python APIs read the move)
+  it('reads only a workspace META\'s status and a member row\'s role there, and names its table', () => {
+    // the status for a workspace credential (3h-S9); a MEMBER# row's role for an engineering tool's minter in the
+    // engineering scope's workspace (3g3-c slice 3, lambda/shared/request_workspace.py current_role_by_status: a
+    // status-only grant made every such re-check AccessDenied); and the freeze row, the cut-over's mark and the default
+    // slug's guard, for a token made outside any workspace (the route split, slice D: read as the Python APIs read it)
     const reads = onTable(statements(), 'Workspaces').map(({ actions, condition }) => ({ actions, condition }));
-    const statusRead = { actions: ['dynamodb:GetItem'], condition: WORKSPACE_STATUS_READ_CONDITION };
-    expect(reads).toStrictEqual([statusRead, ...FREEZE_REFUSAL_READS]);
+    const roleAndStatusRead = {
+      actions: ['dynamodb:GetItem'],
+      condition: {
+        ...WORKSPACE_STATUS_READ_CONDITION,
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'role', 'status'] },
+      },
+    };
+    expect(reads).toStrictEqual([roleAndStatusRead, ...FREEZE_REFUSAL_READS]);
     expect(Object.keys(serviceEnvironment(apiTemplate(), 'voc-mcp-global-api'))).toContain('WORKSPACES_TABLE');
   });
 

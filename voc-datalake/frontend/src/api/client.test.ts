@@ -86,7 +86,7 @@ import * as runtimeConfig from '../runtimeConfig'
 import { useConfigStore } from '../store/configStore'
 import { SESSION_EXPIRED_PATH, resetSessionExpiryForTests } from '../services/sessionExpiry'
 import { setCurrentWorkspace } from '../workspace/currentWorkspace'
-import { setDeploymentMoved } from '../workspace/workspacesRequired'
+import { setDeploymentMoved, setEngineeringWorkspace } from '../workspace/workspacesRequired'
 import { ACME } from '../test/workspaceFixtures'
 
 const EMPTY_PAGE = { count: 0, items: [] }
@@ -344,6 +344,48 @@ describe('the request scope: a deployment-wide call names no workspace', () => {
   })
 })
 
+// 3g3-c slice 3b: the engineering family's calls name the engineering agents' workspace once the API names it, and
+// none before (the deployment's), whatever the page asked; the per-workspace settings and setup pages keep theirs.
+describe("the engineering agents' calls name their own workspace", () => {
+  const DEFAULTS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+  afterEach(() => {
+    setCurrentWorkspace(null)
+    setEngineeringWorkspace(null)
+  })
+
+  it.each(['/agents/engineering/runs', '/agents/engineering', '/agents/engineering/R1/steer?x=1', '/workflows/templates',
+    '/workflows/wf_0123456789ab/expanded'])("sends %s without a header while the agents are the deployment's",
+    async (endpoint) => {
+      setCurrentWorkspace(ACME)
+      mockJsonOnce({})
+      await fetchApi(endpoint)
+      expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
+    })
+
+  it("names the engineering agents' workspace once the API says it, on the 401 retry too", async () => {
+    setCurrentWorkspace(ACME)
+    setEngineeringWorkspace(DEFAULTS)
+    mockJsonOnce({})
+    queueUnauthorizedThenOk()
+    await fetchApi('/agents/engineering/runs')
+    await fetchApi('/agents/engineering/runs', { method: 'POST', body: '{}' }, 'deployment')
+    expect([requestHeaders(0), requestHeaders(1), requestHeaders(2)].map((h) => h['X-Workspace-Id']))
+      .toStrictEqual([DEFAULTS, DEFAULTS, DEFAULTS])
+  })
+
+  it('leaves the settings and setup pages, and every other call, as their caller asked', async () => {
+    setCurrentWorkspace(ACME)
+    setEngineeringWorkspace(DEFAULTS)
+    ;[0, 1, 2, 3].forEach(() => { mockJsonOnce({}) })
+    await fetchApi('/agents/engineering/settings')
+    await fetchApi('/agents/engineering/setup?step=1')
+    await fetchApi('/agents/engineeringx')
+    await fetchApi('/workflows/wf_0123456789ab')
+    expect([0, 1, 2, 3].map((index) => requestHeaders(index)['X-Workspace-Id']))
+      .toStrictEqual([ACME.id, ACME.id, ACME.id, ACME.id])
+  })
+})
+
 describe('the deployment-only operator calls name no workspace, inside one too', () => {
   // The API refuses these with X-Workspace-Id (400): enable and disable of the schedule every workspace's tick fans
   // out from, and the S3 import's Run now, which stays deployment-only (docs/multi-workspace.md, 7.04.00). The S3
@@ -484,14 +526,26 @@ describe("the agents and workflows calls name no workspace, inside one too (7.80
     // After the move the deployment's agents and workflows are default's: a call naming no workspace is the 409
     // workspace_required ("open a workspace first"), so each names the one the app is in.
     afterEach(() => setDeploymentMoved(false))
+    // (the expanded view is the engineering family's: below)
+    const notEngineering = calls.filter(([name]) => name !== 'workflows: expanded')
 
-    it.each(calls)('%s', async (_name, call) => {
+    it.each(notEngineering)('%s', async (_name, call) => {
       setCurrentWorkspace(ACME)
       setDeploymentMoved(true)
       mockJsonOnce({})
       await call().catch(answerShapeIgnored)
       expect(fetchMock()).toHaveBeenCalledTimes(1)
       expect(requestHeaders(0)['X-Workspace-Id']).toBe(ACME.id)
+    })
+
+    // 3g3-c slice 3b: a workflow's expanded view is the engineering family's (lambda/shared/engineering_workspace.py
+    // `_FAMILY`): the engineering agents' scope, moved or not, which a workspace's header there would meet 409.
+    it("workflows: expanded names the engineering agents' scope, not the current workspace", async () => {
+      setCurrentWorkspace(ACME)
+      setDeploymentMoved(true)
+      mockJsonOnce({})
+      await workflowsApi.expanded(WORKFLOW).catch(answerShapeIgnored)
+      expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
     })
   })
 })

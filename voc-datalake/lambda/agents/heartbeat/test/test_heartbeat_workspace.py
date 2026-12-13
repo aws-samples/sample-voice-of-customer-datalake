@@ -106,20 +106,87 @@ class TestATickWithTheEngineeringScopeSet:
             env.sfn.start_execution.assert_not_called()
 
 
-    def test_an_engineering_agent_in_the_workspace_is_skipped_named_and_never_started(self):
-        """3g3-r2d: the engineering agents are the deployment's; one found in default's workspace is skipped there,
-        named, its engineering flow never readied or started."""
-        with _tick_env() as (env, _membership), patch.object(hb.engineering, 'ready') as readied:
+    def test_an_engineering_agent_in_the_workspace_is_readied_there(self):
+        """3g3-c slice 3a: once the engineering scope is default's id the engineering agents are default's (M2's
+        copies): one in default's workspace is readied in its pass, its skip recorded on its own row there."""
+        with _tick_env() as (env, _membership), patch.object(hb.engineering, 'ready', return_value=None) as readied:
             agent = _agent(env, SCOPE)
             store.set_agent_attributes(env.agents, agent['agent_id'], {'engineering': {'feedback_type': 'bug'}},
                                        workspace=SCOPE)
             _review(env, 'a', at=NOW - timedelta(minutes=5), workspace=SCOPE)
-            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {hb.ENGINEERING_NOT_IN_WORKSPACE: 1}
+            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {'not_set_up': 1}
             stored = store.get_agent(env.agents, agent['agent_id'], workspace=SCOPE)
             assert stored is not None
-            assert stored['last_skip_reason'] == hb.ENGINEERING_NOT_IN_WORKSPACE
+            assert stored['last_skip_reason'] == 'not_set_up'
+            readied.assert_called_once()
+            env.sfn.start_execution.assert_not_called()
+
+    def test_the_deployments_original_is_never_readied_or_written(self):
+        """In the deployment's pass after the step 7 deploy, an engineering agent is M2's original (M4's cleanup
+        removes it): never readied, and nothing of it is written (its row as it was)."""
+        with _tick_env() as (env, _membership), patch.object(hb.engineering, 'ready') as readied:
+            agent = _agent(env, None)
+            store.set_agent_attributes(env.agents, agent['agent_id'], {'engineering': {'feedback_type': 'bug'}},
+                                       workspace=None)
+            before = store.get_agent(env.agents, agent['agent_id'], workspace=None)
+            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {hb.ENGINEERING_IN_DEFAULT: 1}
+            assert store.get_agent(env.agents, agent['agent_id'], workspace=None) == before
             readied.assert_not_called()
             env.sfn.start_execution.assert_not_called()
+
+
+class TestTheEngineeringAgentsIssuesInDefault:
+    """3g3-c slice 3: the engineering agents' issue triggers read their pass's own scope once it is default's."""
+
+    def test_the_issue_read_names_the_passs_own_channel_partition(self):
+        from agents.heartbeat import issues
+        from shared.feedback_partitions import channel_partition
+
+        table = MagicMock()
+        table.query.return_value = {'Items': []}
+        list(issues.issue_items(table, NOW - timedelta(days=1), workspace=SCOPE))
+        list(issues.issue_items(table, NOW - timedelta(days=1)))
+        keys = [str(call.kwargs['KeyConditionExpression'].get_expression()['values'][0].get_expression()['values'][1])
+                for call in table.query.call_args_list]
+        assert keys == [channel_partition(SCOPE, issues.ISSUE_CHANNEL), channel_partition(None, issues.ISSUE_CHANNEL)]
+
+    def test_defaults_pass_builds_the_triage_gate_and_the_deployments_does_not(self):
+        seen: dict[Any, frozenset[str]] = {}
+
+        def process(_table, _agent, ctx):
+            seen[None if ctx.workspace is None else ctx.workspace.ws] = ctx.triage_connections
+            return 'not_due'
+
+        with _tick_env() as (env, _membership), \
+                patch.object(hb.issues, 'triage_connections', return_value=frozenset({'conn_1'})), \
+                patch.object(hb, 'process_agent', side_effect=process):
+            _agent(env, SCOPE)
+            engineering = _agent(env, None)
+            store.set_agent_attributes(env.agents, engineering['agent_id'], {'engineering': {'feedback_type': 'bug'}},
+                                       workspace=None)
+            hb.run_heartbeat(_context(), now=NOW)
+        assert seen[SCOPE.ws] == frozenset({'conn_1'})
+        assert seen.get(None, frozenset()) == frozenset()
+
+
+class TestTheHeartbeatsWiringInDefault:
+    """Default's pass hands its own scope to the issue read and to a disabled engineering agent's lock heal."""
+
+    def test_the_issue_trigger_reads_the_passs_scope(self):
+        ctx = MagicMock(workspace=SCOPE, triage_connections=frozenset({'conn_1'}))
+        with patch.object(hb.issues, 'find_issue', return_value=None) as found:
+            assert hb._issue_due({}, {}, ctx, MagicMock(), MagicMock()) is None
+        assert (found.call_args.kwargs['workspace'], found.call_args.kwargs['triage_watched']) == (
+            SCOPE, frozenset({'conn_1'}))
+
+    def test_a_disabled_engineering_agents_lock_is_healed_in_defaults_pass(self):
+        with _tick_env() as (env, _membership), patch.object(hb, '_heal_lock', return_value=False) as healed:
+            agent = _agent(env, SCOPE)
+            store.set_agent_attributes(env.agents, agent['agent_id'], {
+                'engineering': {'feedback_type': 'bug'}, 'enabled': False, 'active_run_id': 'ar_0123456789abcd'},
+                workspace=SCOPE)
+            hb.run_heartbeat(_context(), now=NOW)
+        assert [call.args[3] for call in healed.call_args_list] == [SCOPE]
 
 
 class TestATickWithoutTheSetting:

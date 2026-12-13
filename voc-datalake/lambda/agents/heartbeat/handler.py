@@ -50,7 +50,7 @@ from agents.heartbeat import engineering, issues
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
 from shared import workflow_schema
-from shared.agent_runs_scope import runs_workspace
+from shared.agent_runs_scope import runs_in_scope, runs_workspace
 from shared.api import get_raw_categories_config
 from shared.aws import get_dynamodb_resource
 from shared.exceptions import ApiError
@@ -386,7 +386,7 @@ def _issue_due(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Contex
                prepared: engineering.Ready) -> dict[str, Any] | None:
     """A ``github_issue`` trigger's detail when an issue may start the agent's run (``issues.find_issue``)."""
     found = issues.find_issue(ctx.feedback_table, prepared.agents_table, agent, trigger, prepared.connection, ctx.now,
-                              ctx.triage_connections)
+                              workspace=ctx.workspace, triage_watched=ctx.triage_connections)
     if found is None:
         return None
     decision.issue = found
@@ -445,13 +445,14 @@ def _engineering_tick(table: Any, agent: Mapping[str, Any], ctx: Context) -> str
     voc-engineering-start (``engineering.start``)."""
     prepared = engineering.ready(table, agent)
     if prepared is None:
-        return store.record_skip(table, agent, 'not_set_up', workspace=None)
+        return store.record_skip(table, agent, 'not_set_up', workspace=ctx.workspace)
     decision = evaluate(agent, ctx, prepared)
     if decision.trigger is None:
         if decision.skip:
             # (the threshold's baselines move on, so it waits for new reviews rather than firing every tick)
             store.set_agent_attributes(table, agent['agent_id'], {**decision.agent_sets,
-                                                                  'last_skip_reason': decision.skip}, workspace=None)
+                                                                  'last_skip_reason': decision.skip},
+                                       workspace=ctx.workspace)
             return decision.skip
         return 'not_due'
     if ctx.remaining_ms() < engineering.TIME_NEEDED_MS:
@@ -474,6 +475,29 @@ def _engineering_tick(table: Any, agent: Mapping[str, Any], ctx: Context) -> str
         extra_agent_sets={**decision.agent_sets, 'last_skip_reason': None}), ctx.now)
 
 
+#: The deployment's pass meeting an engineering agent once the engineering agents are default's (3g3-c slice 3a):
+#: M2's original, which nothing changes.
+ENGINEERING_IN_DEFAULT: Final = 'engineering_in_default'
+
+
+def _engineering_agents_here(workspace: WorkspaceScope | None) -> bool:
+    """Whether the pass's scope is the engineering agents' (``runs_workspace``: None before the step 7 deploy,
+    default's after)."""
+    return runs_in_scope(workspace.ws if workspace is not None else None)
+
+
+def _engineering_elsewhere(table: Any, agent: Mapping[str, Any], workspace: WorkspaceScope | None) -> str | None:
+    """The outcome of an engineering agent met outside its scope (``_engineering_agents_here``), else None: the
+    engineering agents run in their scope only (3g3-c slice 3a). In a workspace pass the skip is recorded; in the
+    deployment's pass after the step 7 deploy (M2's original, which M4's cleanup removes) nothing is written: the
+    deployment's old keys are no longer anyone's to change."""
+    if not store.is_engineering_agent(agent) or _engineering_agents_here(workspace):
+        return None
+    if workspace is None:
+        return ENGINEERING_IN_DEFAULT
+    return store.record_skip(table, agent, ENGINEERING_NOT_IN_WORKSPACE, workspace=workspace)
+
+
 #: A workspace agent whose runs would act as someone no longer one of its members (3g3-r2b: as Run now refuses).
 OWNER_NOT_A_MEMBER: Final = 'owner_not_member'
 
@@ -481,10 +505,9 @@ OWNER_NOT_A_MEMBER: Final = 'owner_not_member'
 def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     """One agent's tick, in the pass's scope (``ctx.workspace``); the outcome (``started`` or a skip reason)."""
     workspace = ctx.workspace
-    if workspace is not None and store.is_engineering_agent(agent):
-        # (3g3-r2d) the engineering agents are the deployment's (their runs start on its keys, shared/
-        # engineering_agent_runs.py): one in the run scope's workspace is never healed, woken or started there.
-        return store.record_skip(table, agent, ENGINEERING_NOT_IN_WORKSPACE, workspace=workspace)
+    elsewhere = _engineering_elsewhere(table, agent, workspace)
+    if elsewhere is not None:
+        return elsewhere
     if _heal_lock(table, agent, ctx.now, workspace):
         return 'active_run'
     skipped = _recorded_skip(table, agent, ctx)
@@ -557,14 +580,14 @@ def _eligible(agent: Mapping[str, Any]) -> bool:
         and agent.get('status') != store.AGENT_STATUS_ARCHIVED and store.is_agent_id(agent.get('agent_id'))
 
 
-def _heal_disabled(table: Any, agent: Mapping[str, Any], now: datetime) -> None:
+def _heal_disabled(table: Any, agent: Mapping[str, Any], now: datetime, workspace: WorkspaceScope | None) -> None:
     """A disabled, paused or archived engineering agent's run still ends when its engineering run does (nothing else
     ends it: the agents' interpreter never runs it). Best effort: logged, never stopping the others' wakes."""
     if not (store.is_engineering_agent(agent) and isinstance(agent.get('active_run_id'), str)
             and store.is_agent_id(agent.get('agent_id'))):
         return
     try:
-        _heal_lock(table, agent, now)
+        _heal_lock(table, agent, now, workspace)
     except (ApiError, ClientError, BotoCoreError):
         logger.exception('Engineering agent run lock not healed', extra={'agent_id': agent.get('agent_id')})
 
@@ -647,19 +670,21 @@ MOVED_TO_DEFAULT: Final = 'moved_to_default'
 def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceScope | None,
                 outcomes: dict[str, int], *, moved: bool) -> None:
     """One scope's pass of the tick: its agents (one listing Query), its categories, each eligible agent's tick in
-    it. ``moved``: the engineering scope is default's workspace, so the deployment's pass wakes its engineering agents
-    only (they stay the deployment's), and counts its general agents ``moved_to_default`` (their runs are default's
-    copies', never run twice)."""
+    it. ``moved``: the engineering scope is default's workspace, so the deployment's pass wakes none of its agents:
+    its general agents count ``moved_to_default`` (their runs are default's copies', never run twice) and its
+    engineering agents ``engineering_in_default`` (3g3-c slice 3: default's pass runs them, its triage gate and its
+    disabled agents' lock heal with it)."""
     aggregates = _table(AGGREGATES_TABLE)
     agents = store.list_agents(table, workspace=workspace)
     ctx = Context(_table(FEEDBACK_TABLE), aggregates, list(get_raw_categories_config(aggregates, workspace=workspace)),
                   now, remaining_ms=context.get_remaining_time_in_millis,
-                  triage_connections=issues.triage_connections(agents) if workspace is None else frozenset(),
+                  triage_connections=(issues.triage_connections(agents) if _engineering_agents_here(workspace)
+                                      else frozenset()),
                   workspace=workspace)
     for agent in agents:
         if not _eligible(agent):
-            if workspace is None:
-                _heal_disabled(table, agent, now)
+            if _engineering_agents_here(workspace):
+                _heal_disabled(table, agent, now, workspace)
             continue
         if moved and workspace is None and not store.is_engineering_agent(agent):
             outcomes[MOVED_TO_DEFAULT] = outcomes.get(MOVED_TO_DEFAULT, 0) + 1

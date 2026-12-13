@@ -44,9 +44,11 @@ Own role: GetItem/UpdateItem on the projects table's ``MCPGTOKEN`` partition,
 PutItem on the jobs table's ``MCPAUDIT#…`` partitions, AdminGetUser +
 AdminListGroupsForUser on the user pool, InvokeFunction on exactly the
 domain functions in ``shared.mcp_global_tools.DOMAIN_FUNCTION_ENV``, and on
-voc-workspaces a workspace ``META``'s status (a workspace credential) and the
-move into default's rows: M3's freeze row, the cut-over's mark and the
-``default`` slug's guard (a token made outside any workspace; ``_deployment_moved``).
+voc-workspaces a workspace ``META``'s status (a workspace credential) and a
+``MEMBER#`` row's role (an engineering tool's minter in the engineering scope's
+workspace, ``_minter_still_admin``), and the move into default's rows: M3's
+freeze row, the cut-over's mark and the ``default`` slug's guard (a token made
+outside any workspace; ``_deployment_moved``).
 """
 
 from __future__ import annotations
@@ -62,7 +64,7 @@ from typing import Any, Final
 from aws_lambda_powertools import Logger, Metrics, Tracer
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import deployment_freeze
+from shared import deployment_freeze, deployment_freeze_routes
 from shared import mcp_global_prompts as mpp
 from shared import mcp_global_tokens as gt
 from shared import mcp_protocol as mp
@@ -73,6 +75,7 @@ from shared.deployment_freeze import (
     DEPLOYMENT_MOVING_RETRY_AFTER_SECONDS,
 )
 from shared.e2e_tag import with_test_run_tag
+from shared.exceptions import ConfigurationError
 from shared.invocation_cost import measure_invocation_cost
 from shared.mcp_credentials import CredentialBackendUnavailable, authenticate_oauth, looks_like_jwt
 from shared.mcp_delegate import (
@@ -97,6 +100,7 @@ from shared.mcp_global_tools import (
 )
 from shared.mcp_tokens import parse_token, secret_matches
 from shared.project_access import ADMIN_GROUP, MCP_OP_CLAIM
+from shared.request_workspace import current_role_by_status
 from shared.tables import configured_table, get_jobs_table, get_projects_table, get_workspaces_table
 from shared.tracing import deferred_xray_provider
 from shared.warm_init import warm_at_init
@@ -423,7 +427,21 @@ def _audit(row: Mapping[str, Any], *, tool: str, project_id: str | None, outcome
 
 
 # ── Tool gating ─────────────────────────────────────────────────────────────
-def _minter_still_admin(row: Mapping[str, Any]) -> bool:
+def _minter_still_admin(row: Mapping[str, Any], tool: GlobalTool | None = None) -> bool:
+    """Whether the token's minter is an administrator now: in the directory's ``admins`` group; for an engineering
+    tool on a token made in the engineering scope's own workspace (default's, 3g3-c slice 3), one of that workspace's
+    admins now instead (shared/request_workspace.py ``current_role_by_status``, strongly consistent: the member row's
+    role and the workspace's status, all the role may read there), since the deployment's group grants nothing there
+    (TENETS.md tenet 6)."""
+    if tool is not None and _engineering_in_its_scope(tool, row):
+        minter = row.get('created_by')
+        if not isinstance(minter, str) or not minter:
+            return False
+        try:
+            return current_role_by_status(str(gt.token_workspace(row)), minter) == WORKSPACE_ADMIN
+        except (ClientError, BotoCoreError, ConfigurationError):
+            logger.exception('Admin re-check failed; refusing the engineering tool')
+            return False
     pool = os.environ.get('USER_POOL_ID', '')
     username = row.get('created_by_username')
     if not pool or not isinstance(username, str) or not username:
@@ -436,15 +454,39 @@ def _minter_still_admin(row: Mapping[str, Any]) -> bool:
     return any(g.get('GroupName') == ADMIN_GROUP for g in groups.get('Groups', []) if isinstance(g, dict))
 
 
+#: A workspace member's admin role (shared/workspace.py ``is_workspace_admin``).
+WORKSPACE_ADMIN: Final = 'admin'
+
 #: The tools a token minted inside a workspace is never offered (7.80.00): it sends that workspace's X-Workspace-Id
 #: to the agents API too, where a delegated caller writes nothing and no run starts (shared/agents_gate.py,
 #: agents_handler.py ``RUNS_NOT_IN_WORKSPACE``), so ``agents_run`` would always be refused. Its ``agents_list`` is the
-#: workspace's own agents; the engineering tools stay (their routes are the deployment's and read no header while
-#: the projects seam is off; with it on they answer 409 not_per_workspace_yet inside a workspace, shared/
-#: engineering_workspace.py, so the flip adds them here or moves them first: docs/multi-workspace.md, 3g3-c).
+#: workspace's own agents. The engineering tools: ``engineering_offered``.
 NOT_OFFERED_TO_A_WORKSPACE_TOKEN: Final = frozenset({'agents_run'})
 REFUSED_INSIDE_A_WORKSPACE: Final = ('{tool} is not available to a token made inside a workspace: agent runs are not '
                                     'open in a workspace yet, so no token can start one there')
+#: An engineering tool for a token made in another workspace than the engineering agents' (3g3-c slice 3b).
+ENGINEERING_NOT_IN_THIS_WORKSPACE: Final = ("{tool} is not available to a token made in this workspace: the "
+                                            'engineering agents are not in it')
+
+
+def _engineering_in_its_scope(tool: GlobalTool, row: Mapping[str, Any]) -> bool:
+    """An engineering tool on a token made in the engineering scope's own workspace once that scope is one (3g3-c
+    slice 3): its minter is that workspace's admin now (``_minter_still_admin``), whatever the directory's group said
+    at its mint (``minted_by_admin``), since the group grants nothing there (TENETS.md tenet 6)."""
+    own = deployment_freeze_routes.engineering_workspace()
+    return bool(tool.engineering_op) and own is not None and gt.token_workspace(row) == own
+
+
+def engineering_offered(tool: GlobalTool, row: Mapping[str, Any]) -> bool:
+    """Whether an engineering tool (``engineering_op``) reaches its routes for this token (3g3-c slice 3b): a token
+    minted in no workspace (after the move refused first anyway, ``REFUSED_AFTER_THE_MOVE``), or in the engineering
+    scope's own once that scope is default's id (shared/deployment_freeze_routes.py ``engineering_workspace``: the
+    step 7 deploy). Another workspace's token sends its header, which the engineering routes answer 409 (with the
+    projects seam on, and after the move), so it is neither offered nor allowed. Every other tool: True."""
+    if not tool.engineering_op:
+        return True
+    own, workspace = deployment_freeze_routes.engineering_workspace(), gt.token_workspace(row)
+    return workspace is None if own is None else workspace == own
 #: A token made outside any workspace once the deployment has moved into default (the route split, slice D; the
 #: owner's question 13, 2026-12-10 23:23): what it would read are the deployment's old keys, no longer current, so
 #: every call is refused, with what to do instead. Its tools/list still answers (nothing of the data is read).
@@ -524,8 +566,11 @@ def _may_offer(tool: GlobalTool, row: Mapping[str, Any]) -> bool:
         return False
     if tool.name in NOT_OFFERED_TO_A_WORKSPACE_TOKEN and gt.token_workspace(row) is not None:
         return False
+    if not engineering_offered(tool, row):
+        return False
     if tool.admin_only:
-        return bool(row.get('minted_by_admin')) and gt.pinned_project(row) is None
+        minted = row.get('minted_by_admin') or _engineering_in_its_scope(tool, row)
+        return bool(minted) and gt.pinned_project(row) is None
     return not (tool.workspace_wide and gt.pinned_project(row) is not None)
 
 
@@ -578,10 +623,13 @@ def _check_allowed(call: ToolCall, row: Mapping[str, Any]) -> None:
         raise ToolDenied(f'{tool.name} reaches beyond one project; this token is scoped to one project')
     if tool.name in NOT_OFFERED_TO_A_WORKSPACE_TOKEN and gt.token_workspace(row) is not None:
         raise ToolDenied(REFUSED_INSIDE_A_WORKSPACE.format(tool=tool.name))
+    if not engineering_offered(tool, row):
+        raise ToolDenied(ENGINEERING_NOT_IN_THIS_WORKSPACE.format(tool=tool.name))
     if tool.admin_only:
         if gt.pinned_project(row) is not None:
             raise ToolDenied(f'{tool.name} is not available to a project-scoped token')
-        if not row.get('minted_by_admin') or not _minter_still_admin(row):
+        minted = row.get('minted_by_admin') or _engineering_in_its_scope(tool, row)
+        if not minted or not _minter_still_admin(row, tool):
             raise ToolDenied(f'{tool.name} needs a token minted by an administrator who is still an administrator')
     if tool.engineering_op and tool.write and not _admit_engineering_act(row):
         raise ToolDenied(f'{tool.name}: at most {ENGINEERING_ACTS_PER_HOUR} steering messages and run requests an '

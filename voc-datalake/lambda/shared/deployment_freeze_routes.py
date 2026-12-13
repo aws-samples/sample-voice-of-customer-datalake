@@ -176,8 +176,9 @@ EXEMPT: Final[dict[str, dict[str, Exemption]]] = {
                        'status only, the same 200 for a known token and an unknown one', 'POST /unsubscribe'),
 }
 
-_ENGINEERING: Final = ('the engineering agents read no header outside settings and setup: their rows, runs, '
-                       'connections and GitHub Apps are the deployment\'s')
+_ENGINEERING: Final = ('the engineering agents\' rows, runs, connections and GitHub Apps are the deployment\'s while '
+                       'their scope is default, and their routes read no header outside settings and setup; from M3\'s '
+                       'step 7 deploy they are the default workspace\'s (3g3-c slice 3: opened_in)')
 _SHARED_STORES: Final = ('the participants and their asks are the deployment\'s until their own slices '
                          '(refuse_deployment_write_in_workspace lets default through)')
 #: The feedback boards act in the request's workspace since 7.455.00 (B2a), the insights' enrichment since 7.493.00
@@ -419,7 +420,8 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
 }
 
 _ENGINEERING_MOVED: Final = ("the engineering agents' rows under their literal scope, which M2 copies into default; "
-                             f'the routes read no header (until {_ENGINEERING_OWNER} opens them in a workspace)')
+                             f'refused with any header while the scope is default, and acting in default with its own '
+                             f'from the step 7 deploy ({_ENGINEERING_OWNER} slice 3: opened_in)')
 _ENGINEERING_SETUP: Final = ("a GitHub App's single-use setup state (CONNECTIONS#default#SETUP, it expires), the first "
                              "step of the engineering agents' moved connect flow, refused with it")
 #: The sentences of ``moved_into_default`` (shared/deployment_freeze.py), by group: what is true and what to do.
@@ -429,6 +431,10 @@ MEMBERS_MOVED_MESSAGE: Final = ('This deployment has moved into its default work
                                 "roles in the workspace's Members settings.")
 ENGINEERING_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and the engineering agents '
                                     'are not open there yet: they come back in a later release.')
+#: Once the engineering scope is default's id (3g3-c slice 3a): the engineering agents are default's, so a request
+#: naming no workspace, or another one, is pointed there.
+ENGINEERING_IN_DEFAULT_MESSAGE: Final = ('This deployment has moved into its default workspace, and the engineering '
+                                         'agents are there now: open them in the default workspace.')
 
 #: The governed write routes refused after the move whatever the header says (409 ``moved_into_default``): their
 #: rows moved into default and the route ignores the header. A subset of ``DEPLOYMENT_EVEN_WITH_A_HEADER``.
@@ -506,6 +512,29 @@ _MOVED_EVEN: Final = {route: placement for routes in MOVED_EVEN_WITH_A_HEADER.va
                       for route, placement in routes.items()}
 
 
+#: The engineering agents' routes moved even with a header (``ENGINEERING_MOVED_MESSAGE``'s group).
+_ENGINEERING_KEYS: Final = frozenset(route for route, placement in _MOVED_EVEN.items()
+                                     if placement.message == ENGINEERING_MOVED_MESSAGE)
+
+
+def engineering_workspace() -> str | None:
+    """The engineering scope when it is a workspace's id (default's, from M3's step 7 deploy: -c
+    engineeringWorkspace), else None while it is the literal ``default``: the id of shared/agent_runs_scope.py
+    ``runs_workspace``, the one reader (read at each call: a test patches agent_runs_scope's)."""
+    from shared.agent_runs_scope import runs_workspace  # (imported here: that module imports the stores' keys)
+
+    own = runs_workspace()
+    return own.ws if own is not None else None
+
+
+def opened_in(route: str, workspace: str | None) -> bool:
+    """Whether an engineering route moved even with a header acts in ``workspace`` after the move (3g3-c slice 3a):
+    only once the engineering scope is a workspace's id, and only that workspace's own header. Every other request of
+    the route keeps its 409 (``moved_message``)."""
+    own = engineering_workspace()
+    return own is not None and workspace == own and route in _ENGINEERING_KEYS
+
+
 def class_of(route: str) -> str:
     """``route``'s class after the move: ``ROUTE_SHARED``, ``ROUTE_MOVED_EVEN``, or ``ROUTE_MOVED`` for every other
     (the fail-safe default; ``MOVED_HONOURING_THE_HEADER`` names the ones the freeze refuses with a header)."""
@@ -515,7 +544,10 @@ def class_of(route: str) -> str:
 
 
 def moved_message(route: str) -> str | None:
-    """The 409's sentence for a route moved even with a header (its group's), else None (the class's own)."""
+    """The 409's sentence for a route moved even with a header (its group's; the engineering agents' points to
+    default once the scope is its id), else None (the class's own)."""
+    if route in _ENGINEERING_KEYS and engineering_workspace() is not None:
+        return ENGINEERING_IN_DEFAULT_MESSAGE
     placement = _MOVED_EVEN.get(route)
     return (placement.message or None) if placement is not None else None
 

@@ -16,7 +16,14 @@ import pytest
 from agents_handler_fixtures import ADMIN, api, call
 
 import agents_handler
-from shared import agent_runs_scope, engineering_templates, request_workspace, workflow_schema
+from shared import (
+    agent_runs_scope,
+    deployment_freeze_routes,
+    engineering_scope,
+    engineering_templates,
+    request_workspace,
+    workflow_schema,
+)
 from shared import agents_store as store
 from shared.test.agents_fixtures import CATEGORIES, AgentsEnv, agent_body
 from shared.workspace import MembershipCache
@@ -212,7 +219,10 @@ class TestRunsInTheEngineeringScopesWorkspace:
 
     @pytest.fixture(autouse=True)
     def scope_is_a(self) -> Iterator[None]:
-        with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS_A):
+        # (both readers, as -c engineeringWorkspace sets the one variable they read: 3g3-c slice 3a's gate reads
+        # shared/engineering_scope.py's)
+        with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS_A), \
+                patch.object(engineering_scope, 'ENGINEERING_SCOPE', WS_A):
             yield
 
     def test_run_now_starts_a_run_in_the_workspaces_own_keys(self, env, lambda_context):
@@ -345,19 +355,47 @@ class TestRunsInTheEngineeringScopesWorkspace:
         assert rows[original['pk'], original['sk']] == original
         assert rows[f"WS#{WS_A}#AGENT#{agent['agent_id']}", f'RUN#{run_id}']['status'] == 'cancelled'
 
-    def test_an_engineering_agent_there_is_refused_its_run_and_enable_before_any_write(self, env, lambda_context):
-        """The engineering agents are the deployment's (their runs start on its keys): one in the workspace (a row no
-        route writes) is never started or turned on there."""
+    def test_an_engineering_agent_there_is_its_scopes_own_and_gated_as_its_routes(self, env, lambda_context):
+        """3g3-c slice 3a: in the engineering scope's own workspace an engineering agent (M2's copy) is no longer
+        refused as another workspace's. Its Run now is gated as every engineering route there (shared/
+        engineering_gate.py): with the projects seam off here the header cannot be resolved, so it fails closed, 409
+        pointing to default; its enable meets the engineering module's own check (off here). Nothing is written."""
         agent = _create(lambda_context)
         env.agents.update_item(Key=store.agent_key(agent['agent_id'], workspace=A), UpdateExpression='SET engineering = :e',
                                ExpressionAttributeValues={':e': {'feedback_type': 'bug'}})
         before = _rows(env)
         status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/run")
-        assert (status, answer['error']) == (400, agents_handler.ENGINEERING_NOT_IN_WORKSPACE)
+        assert (status, answer['code'], answer['error']) == (
+            409, 'moved_into_default', deployment_freeze_routes.ENGINEERING_IN_DEFAULT_MESSAGE)
         status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/enable")
-        assert (status, answer['error']) == (400, agents_handler.ENGINEERING_NOT_IN_WORKSPACE)
+        assert (status, answer['error']) == (
+            400, 'an engineering agent needs the engineering agents module (-c engineeringAgents=true)')
         assert _rows(env) == before
         env.sfn.start_execution.assert_not_called()
+
+    @pytest.mark.parametrize('owner', [None, 'sub-gone'], ids=['ownerless', 'not-a-member'])
+    @pytest.mark.parametrize(('method', 'path', 'body'), [('POST', '/enable', None), ('PUT', '', {'enabled': True})],
+                             ids=['enable', 'update'])
+    def test_an_engineering_agent_with_no_current_owner_is_turned_on_by_defaults_admin(
+            self, env, lambda_context, owner: str | None, method: str, path: str, body: dict | None):
+        """7.590.00's landing review: an M2-copied engineering agent whose owner an erasure cleared, or who is no member
+        of default, is turned on by one of default's admins, who it then runs as (``_run_as``; the heartbeat re-checks
+        that owner against default's admins). Its owner cannot be chosen (400 ``RUNS_AS_ENABLER``), so the owner check
+        of another agent's turning on (409 ``agent_owner_left``) would leave it off for good."""
+        agent = _create(lambda_context)
+        key = store.agent_key(agent['agent_id'], workspace=A)
+        env.agents.update_item(Key=key, UpdateExpression='SET engineering = :e, enabled = :f',
+                               ExpressionAttributeValues={':e': {'feedback_type': 'bug'}, ':f': False})
+        if owner is None:   # (as the erasure leaves it: owner_sub and owner_username REMOVEd, the agent off)
+            env.agents.update_item(Key=key, UpdateExpression='REMOVE owner_sub, owner_username')
+        else:
+            env.agents.update_item(Key=key, UpdateExpression='SET owner_sub = :o', ExpressionAttributeValues={':o': owner})
+        with patch.object(agents_handler, '_check_engineering'), \
+                patch.object(agents_handler, '_not_ready', return_value=None):
+            status, answer = _in_a(lambda_context, method, f"/agents/{agent['agent_id']}{path}", body=body)
+        stored = store.get_agent(env.agents, agent['agent_id'], workspace=A) or {}
+        assert (status, answer.get('code'), stored.get('enabled'), stored.get('owner_sub')) == (
+            200, None, True, 'sub-wendy')
 
     def test_another_workspace_keeps_its_refusal(self, env, lambda_context):
         bea = {'sub': 'sub-bea', 'cognito:username': 'bea', 'cognito:groups': 'users'}

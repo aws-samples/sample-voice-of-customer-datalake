@@ -220,7 +220,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 7.47.00: an engineering agent's run status, one GetItem of voc-engineering's run META (the engineering agents'
     # own table, the deployment's like every agents module's until agents move per workspace: 3g3).
     # S1c-b: +1 accessor call, the engineering heartbeat's workflow read.
-    'lambda/agents/heartbeat/engineering.py': (3, {'Table': 1, 'project accessor(workspace=None)': 1}),
+    'lambda/agents/heartbeat/engineering.py': (3, {'Table': 1}),  # (7.590.00: its workflow read is their scope's)
     # S1c-b: +3 accessor calls, the heartbeat's run, workflow and agents reads. 3h-M3s-5: one `_table` opens its
     # tables (Table 2 -> 1), the migration's freeze row's among them.
     'lambda/agents/heartbeat/handler.py': (3, {'DATE#': 1, 'Table': 1}),  # 3g3-r2b: each pass in its own scope
@@ -244,8 +244,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # `deployment_project_live`, the one GetItem of the deployment's PROJECT#{id} META a PRD run checks, projected to
     # whether it is being deleted; deployment-only by design, which is what it checks)
     # S1c-b: +3 accessor calls, the helpers that take no request context (an agent, a run, the agents list).
-    'lambda/api/agents_handler.py': (3, {'Table': 5, 'get_aggregates_table': 1, 'get_projects_table': 1,
-                                          'project accessor(workspace=None)': 3}),
+    'lambda/api/agents_handler.py': (3, {'Table': 5, 'get_aggregates_table': 1, 'get_projects_table': 1}),  # (7.590.00)
     'lambda/api/ballots_handler.py': (2, {'get_aggregates_table': 1, 'get_projects_table': 2, 'meta.client': 1, 'transact': 1}),
     'lambda/api/chat_handler.py': (3, {'Table': 1}),
     # Both paths since the Data Explorer learned workspaces: its object calls name keys under the request's root
@@ -432,7 +431,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 7.52.00: the Registry's read of the month's spend ledger by role (voc-engineering, the engineering agents'
     # fixed scope, as GET /agents/engineering/spend reads it): the deployment's, like the engineering agents (phase 3).
     # S1c-b: +2 accessor calls, the engineering registry's revision and workflow reads.
-    'lambda/shared/agents_engineering_registry_routes.py': (3, {'Table': 1, 'project accessor(workspace=None)': 2}),
+    'lambda/shared/agents_engineering_registry_routes.py': (3, {'Table': 1}),  # (7.590.00: their scope's)
     # 7.60.00: a fine-grained token connection's save reads the connection's live runs (voc-engineering's run registry, as
     # the connections' own store does in agents_handler.py): the deployment's, like every connection (phase 3).
     'lambda/shared/agents_engineering_token_routes.py': (3, {'Table': 1}),
@@ -461,8 +460,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/document_history.py': (3, {'batch': 1}),
     'lambda/shared/earliest_date.py': (2, {'METRIC#': 1}),
     'lambda/shared/engagement_config.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
-    # S1c-b: +1 accessor call, an engineering run's revision read.
-    'lambda/shared/engineering_agent_runs.py': (3, {'project accessor(workspace=None)': 1}),
+    # (lambda/shared/engineering_agent_runs.py: no raw access since 7.590.00, its revision read the agents' scope's.)
     'lambda/shared/feature_boards_limits.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/feature_boards_store.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/feature_requests_enrich.py': (3, {'get_aggregates_table': 1}),

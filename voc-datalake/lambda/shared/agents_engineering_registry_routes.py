@@ -82,12 +82,14 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import agents_store as store
 from shared import engineering_templates, flow_expand
+from shared.agent_runs_scope import runs_workspace
 from shared.agents_gate import FAILED_WORKSPACE, require_agents_admin
 from shared.agents_store import require_agents_table as _agents_table
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX, CONNECTIONS_PARTITION, revision_reader
 from shared.engineering_agents import ENGINEERING_TABLE_ENV, engineering_agents_on
 from shared.engineering_agents import engineering_client_and_table as _engineering_client
 from shared.engineering_agents import require_engineering_on as _engineering_on
+from shared.engineering_gate import require_engineering_admin
 from shared.exceptions import (
     ConflictError,
     NotFoundError,
@@ -95,7 +97,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.logging import logger, tracer
-from shared.project_gate import caller_from_event, require_admin_caller
+from shared.project_gate import caller_from_event
 from shared.request_body import json_object_body
 from shared.request_workspace import request_workspace
 from shared.route_answers import json_response as _json
@@ -226,7 +228,7 @@ def get_engineering_registry():
     """``?connection=<id>&month=YYYY-MM`` → ``{month, connection, cards}``: every role's card for the scope (the
     shared skills by default; the scorecards are a connection's), then the cards made from a skill."""
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.registry.library import with_skills
     from engineering.registry.views import RegistryViews
 
@@ -247,7 +249,7 @@ def get_engineering_registry_card(card: str):
     """A role's card (``{card, versions: [], events: []}``) or a card made from a skill with its versions, newest
     first, and who made each; 404 for neither."""
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.registry.cards import CARD_ID
     from engineering.registry.library import with_skills
     from engineering.registry.views import RegistryViews
@@ -279,7 +281,7 @@ def put_engineering_role_model(role: str):
     this deployment does not grant and price (engineering/model_choices.py)."""
     _engineering_on()
     caller = caller_from_event(app.current_event.raw_event)
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)   # (3g3-c slice 3: default's admins once its own)
     from engineering.model_choices import check
     from engineering.runtime.harness.model_choice import ModelChoiceError
     from engineering.settings import save_role_model
@@ -313,7 +315,7 @@ def create_engineering_registry_card():
     card's next version; 409 when that moved)."""
     _engineering_on()
     caller = caller_from_event(app.current_event.raw_event)
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.connectors.identity import WORKSPACE
     from engineering.registry.cards import (
         CHANGED,
@@ -375,7 +377,7 @@ def get_engineering_gates():
     owner's briefs without their text (``GET …/gates/briefs/<id>``), and with a connection each pack's tools'
     versions as the connection's newest gate record holds them, and when (``recorded``; None without one)."""
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.registry.views import gates_view
 
     connection = _connection()
@@ -388,7 +390,7 @@ def get_engineering_gates():
 def get_engineering_gate_brief(brief_id: str):
     """One owner's brief with its text (``{id, path, packs, digest, bytes, text}``); 404 for no such brief."""
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.registry.views import brief_view
 
     found = brief_view(engineering_templates.bundle()['gates'], brief_id)
@@ -404,7 +406,7 @@ def get_engineering_template_source(kind: str, template_id: str):
     role's SKILL.md (``skill``) or agent.yaml (``card``), a flow's YAML (``flow``) or an owner's gate brief (``brief``,
     no template version); 400 for another kind, 404 for no such template."""
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.registry.views import SOURCE_KINDS, template_source
 
     if kind not in SOURCE_KINDS:
@@ -421,7 +423,7 @@ def get_engineering_library_tools():
     """The skills library without its text (7.56.00, Skills → Library): ``{skills: [{name, description, source,
     license, adapted, path, digest, bytes, roles, references: [{path, digest, bytes}]}]}``."""
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.registry.library import library_view
 
     return library_view(engineering_templates.bundle())
@@ -433,7 +435,7 @@ def get_engineering_library_skill(name: str):
     """One library skill's SKILL.md, or with ``?reference=references/<file>.md`` one of its reference files:
     ``{name, reference, path, text, digest, bytes}``; 400 for a malformed name or reference, 404 for none."""
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.orchestration.bundle import REFERENCE_PATH
     from engineering.registry.library import SKILL_NAME, library_file
 
@@ -453,7 +455,7 @@ def get_engineering_library_skill(name: str):
 def get_engineering_assertions():
     """The closed vocabulary of step assertions, for the editor's assertions field."""
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.registry.views import assertions_view
 
     return assertions_view()
@@ -465,16 +467,17 @@ def get_expanded_workflow(workflow_id: str):
     """``?revision=<n>`` (the current one by default) → the flat flow a run of that revision would follow:
     ``{workflow_id, revision, definition, expansion, calls, steps}``; 409 ``{error, node_id}`` when a call cannot be
     expanded, 400 for an agents workflow."""
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     table = _agents_table()
-    workflow = store.get_workflow(table, workflow_id, workspace=None) if store.is_workflow_id(workflow_id) else None
+    workflow = (store.get_workflow(table, workflow_id, workspace=runs_workspace())   # (the engineering agents' scope)
+                if store.is_workflow_id(workflow_id) else None)
     if workflow is None:
         raise NotFoundError('Workflow not found')
     raw = query_text(app.current_event, 'revision')
     if raw is not None and not (_DIGITS.fullmatch(raw) and int(raw) >= 1):
         raise ValidationError(f'revision is a whole number from 1 to {store.MAX_REVISION}')
     revision = int(raw) if raw is not None else int(store.plain(workflow.get('revision')) or 1)
-    found = store.get_revision(table, workflow_id, revision, workspace=None)
+    found = store.get_revision(table, workflow_id, revision, workspace=runs_workspace())
     if found is None:
         raise NotFoundError('Workflow revision not found')
     definition = found.get('definition') or {}

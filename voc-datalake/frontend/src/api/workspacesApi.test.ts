@@ -9,6 +9,7 @@ vi.mock('./client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiC
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { readMyWorkspaces, workspacesApi } from './workspacesApi'
 import { ACME, JUNIPER } from '../test/workspaceFixtures'
+import { engineeringCallScope, setEngineeringWorkspace } from '../workspace/workspacesRequired'
 
 beforeEach(() => resetFetchApi())
 
@@ -32,6 +33,18 @@ describe('workspacesApi', () => {
   it('lists GET /me/workspaces', async () => {
     routeFetchApi({ 'GET /me/workspaces': () => ({ workspaces: [ACME] }) })
     await expect(workspacesApi.list()).resolves.toStrictEqual([ACME])
+  })
+
+  // 3g3-c slice 3b: the engineering agents' workspace, when the API names it (to a member of it), is what their calls
+  // name (api/client.ts); any other answer, an older server's too, names none.
+  it.each([
+    [{ engineering_workspace: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9' }, { workspaceId: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9' }],
+    [{}, 'deployment'], [{ engineering_workspace: 'default' }, 'deployment'], [{ engineering_workspace: 7 }, 'deployment'],
+  ])("reads %j as the engineering agents' scope", async (extra, scope) => {
+    setEngineeringWorkspace('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+    routeFetchApi({ 'GET /me/workspaces': () => ({ workspaces: [ACME], ...extra }) })
+    await workspacesApi.list()
+    expect(engineeringCallScope()).toStrictEqual(scope)
   })
 
   it('reads GET /me/workspaces/current as the workspace, without platform_admin', async () => {

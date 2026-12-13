@@ -144,7 +144,7 @@ from shared import (
 )
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
-from shared.agent_runs_scope import runs_in
+from shared.agent_runs_scope import runs_in, runs_in_scope, runs_workspace
 from shared.agents_gate import FAILED_WORKSPACE, require_agents_admin
 from shared.agents_store import require_agents_table as _agents_table
 from shared.api import api_handler, create_api_resolver, validate_int
@@ -154,6 +154,7 @@ from shared.category_gate import read_categories_config, scope_for_caller
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_agents_on
 from shared.engineering_agents import require_engineering_on as _engineering_on
+from shared.engineering_gate import require_engineering_admin
 from shared.engineering_workspace import engineering_scope, refuse_engineering_not_moved
 from shared.exceptions import (
     ApiError,
@@ -169,7 +170,7 @@ from shared.logging import logger, tracer
 from shared.plan_canonical import FINGERPRINT_RE
 from shared.plan_schema import ADMIN_ONLY_PACKS, PACKS, is_plan_id, validate_plan
 from shared.project_access import Caller
-from shared.project_gate import acts_as_admin, caller_from_event, require_admin_caller
+from shared.project_gate import acts_as_admin, caller_from_event
 from shared.request_body import json_object_body
 from shared.request_workspace import is_current_member, request_workspace
 from shared.route_answers import json_response as _json
@@ -244,6 +245,43 @@ RUNS_NOT_IN_WORKSPACE: Final = ("an automation inside a workspace is kept and ed
 RUNS_NOT_IN_WORKSPACE_CODE: Final = 'runs_not_in_workspace'
 ENGINEERING_NOT_IN_WORKSPACE: Final = ("an engineering agent or flow is the deployment's: set it up on the Agents page "
                                        'outside a workspace')
+#: A feature agent's PRD run once the engineering agents are default's (3g3-c slice 3; a follow-up opens it).
+PRD_RUNS_NOT_IN_DEFAULT_YET: Final = ('a run on a PRD is not open in the default workspace yet: run the agent on an '
+                                      'issue, or wait for a later release')
+#: The same once the engineering agents are default's (3g3-c slice 3a: the step 7 deploy).
+ENGINEERING_ONLY_IN_DEFAULT: Final = ("an engineering agent or flow is the default workspace's: set it up on the "
+                                      'Agents page there')
+
+
+def _engineering_here(context: WorkspaceContext | None) -> bool:
+    """Whether the request's scope is the engineering agents' (3g3-c slice 3a, shared/agent_runs_scope.py
+    ``runs_workspace``): the deployment's while their scope is ``default``, default's workspace once it is its id."""
+    return runs_in_scope(context.ws if context is not None else None)
+
+
+def _engineering_elsewhere() -> str:
+    """Why an engineering agent or flow is refused where it is not ``_engineering_here``."""
+    return ENGINEERING_NOT_IN_WORKSPACE if runs_workspace() is None else ENGINEERING_ONLY_IN_DEFAULT
+
+
+def _engineering_agent(agent_id: str) -> dict:
+    """An engineering agent's row, read in the engineering agents' scope (``runs_workspace``), whatever the request
+    names; 404 as ``_stored_agent`` (a malformed id, none, or an archived one)."""
+    if not store.is_agent_id(agent_id):
+        raise NotFoundError(AGENT_NOT_FOUND)
+    agent = store.get_agent(_agents_table(), agent_id, workspace=runs_workspace())
+    if agent is None or agent.get('status') == store.AGENT_STATUS_ARCHIVED:
+        raise NotFoundError(AGENT_NOT_FOUND)
+    return agent
+
+
+def _engineering_workflow(workflow_id: object) -> dict | None:
+    """An engineering agent's workflow, read in the engineering agents' scope (``runs_workspace``), whatever the
+    request names: their flows are M2's copies in default once the scope is its id. None as ``_find_workflow``."""
+    if not store.is_workflow_id(workflow_id):
+        return None
+    workflow = store.get_workflow(_agents_table(), str(workflow_id), workspace=runs_workspace())
+    return None if workflow is None or store.is_archived_workflow(workflow) else workflow
 
 
 def _agents_workspace(*, write: bool = False) -> WorkspaceContext | None:
@@ -276,10 +314,11 @@ OWNER_LEFT_CODE: Final = 'agent_owner_left'
 
 
 def _refuse_engineering_in_workspace(agent: Mapping[str, Any], context: WorkspaceContext | None) -> None:
-    """400 before any write for an engineering agent in a workspace: the engineering agents are the deployment's
-    (their runs start on its keys, engineering_agent_runs.py), so one there is never started or turned on."""
-    if context is not None and store.is_engineering_agent(agent):
-        raise ValidationError(ENGINEERING_NOT_IN_WORKSPACE)
+    """400 before any write for an engineering agent outside the engineering agents' scope (``_engineering_here``:
+    the deployment's, default's once 3g3-c's step 7 deploy makes it theirs; their runs start on that scope's keys,
+    engineering_agent_runs.py), so one elsewhere is never started or turned on."""
+    if not _engineering_here(context) and store.is_engineering_agent(agent):
+        raise ValidationError(_engineering_elsewhere())
 
 
 def _start_checks(agent: Mapping[str, Any], context: WorkspaceContext | None) -> None:
@@ -336,8 +375,9 @@ def _stored_agent(agent_id: str, *, include_archived: bool = False, context: Wor
 
 def _lists_engineering(agent: Mapping[str, Any], caller: Caller, context: WorkspaceContext | None = None) -> bool:
     """An engineering agent is an administrator's alone (acting for themselves), and only where the module is on;
-    and the deployment's only (a workspace holds none until 3g3-c)."""
-    return not store.is_engineering_agent(agent) or (context is None and acts_as_admin(caller)
+    and only in the engineering agents' scope (``_engineering_here``: the deployment's, default's once 3g3-c's step 7
+    makes them its own)."""
+    return not store.is_engineering_agent(agent) or (_engineering_here(context) and _admin(caller, context)
                                                     and engineering_agents_on())
 
 
@@ -459,7 +499,7 @@ def _check_engineering(fields: dict[str, Any], *, enabling: bool) -> None:
         return
     if row is None or settings['language'] is None:
         raise ValidationError(NOT_SET_UP)
-    workflow = _find_workflow(fields.get('workflow_id'))
+    workflow = _engineering_workflow(fields.get('workflow_id'))
     if workflow is None or eng_runs.stored_flow(workflow).budget_usd is None:
         raise ValidationError(NOT_SET_UP)
 
@@ -531,8 +571,8 @@ def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext
     not name is the stored one, or the creator's on a create)."""
     if context is None:
         return
-    if fields.get('engineering') is not None:
-        raise ValidationError(ENGINEERING_NOT_IN_WORKSPACE)
+    if fields.get('engineering') is not None and not _engineering_here(context):
+        raise ValidationError(_engineering_elsewhere())
     owner = fields.get('owner_sub')
     if 'owner_sub' in body and owner is not None and not is_current_member(context.ws, owner):
         raise ValidationError(OWNER_NOT_A_MEMBER)
@@ -634,8 +674,9 @@ def update_agent(agent_id: str):
         fields['owner_sub'] = existing.get('owner_sub')
     if body.get('enabled') is True:
         fields.update(_owner_when_turned_on(fields, caller))
-    if fields['enabled'] is True and existing.get('enabled') is not True:
-        _start_checks({**existing, **fields}, context)   # (3g3-r2d: an owner who left is not turned on)
+    if fields['enabled'] is True and existing.get('enabled') is not True and not engineering:
+        # (3g3-r2d: an owner who left is not turned on; an engineering agent runs as its enabler instead, below)
+        _start_checks({**existing, **fields}, context)
     if engineering and fields['enabled'] and existing.get('enabled') is not True:
         refused = _not_ready({**existing, **fields, 'enabled': False}, caller)
         if refused is not None:
@@ -680,10 +721,13 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
         _refuse_runs_in_workspace(context)
         _refuse_engineering_in_workspace(agent, context)
     change: dict[str, Any] = {'enabled': enabled, **(_owner_when_turned_on(agent, caller) if enabled else {})}
-    if enabled and agent.get('enabled') is not True:
+    if enabled and agent.get('enabled') is not True and not store.is_engineering_agent(agent):
         # (3g3-r2d) in the run scope's workspace an owner who left is refused (409 OWNER_LEFT), as at a run's start,
         # never kept: an agent with no owner takes its enabler (7.462.00), any other has its owner chosen again. Only
         # when it turns the agent on (3g3-r2e), as ``update_agent`` checks: one already on is the same write either way.
+        # Not an engineering agent (7.590.00): its owner cannot be chosen (RUNS_AS_ENABLER), it runs as its enabler
+        # (``_run_as``, below) and the heartbeat re-checks that owner against the scope's admins, so the check would
+        # leave one whose owner an erasure cleared, or who is not in default, off for good.
         _start_checks({**agent, **change}, context)
     if enabled and store.is_engineering_agent(agent):
         fields = store.normalize_agent({}, _categories(context), base=agent)
@@ -799,6 +843,10 @@ def _require_deployment_prd(prd: Mapping[str, str]) -> None:
     from shared.company_personas import is_company_container
     from shared.project_writes import deployment_project_live
 
+    if runs_workspace() is not None:
+        # 3g3-c slice 3: in default the PRD's project is default's, and this check reads the deployment's (whose
+        # original would let a run start on a stale copy until M4's cleanup): refused until a follow-up reads it there.
+        raise ConflictError(PRD_RUNS_NOT_IN_DEFAULT_YET)
     project_id = prd['project_id']
     if is_company_container(project_id):
         raise NotFoundError(PRD_PROJECT_NOT_FOUND)
@@ -833,7 +881,7 @@ def _run_engineering_agent(table: Any, agent: dict, caller: Caller, body: Mappin
     a trigger starts an issue once, ever). The start's refusal is 409 in its words, a start known not written 503; one
     that may have been written is 503 naming its engineering run (open it, never start another). ``body``: a confirmed
     run request's (7.53.00), else the request's own."""
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     _engineering_on()
     function = os.environ.get(eng_runs.START_FUNCTION_ENV, '')
     if not function:
@@ -852,7 +900,7 @@ def _run_engineering_agent(table: Any, agent: dict, caller: Caller, body: Mappin
     if prd is not None:
         _require_deployment_prd(prd)
     started = eng_runs.start_agent_run(
-        table, agent, _find_workflow(agent.get('workflow_id')), row,
+        table, agent, _engineering_workflow(agent.get('workflow_id')), row,
         eng_runs.AgentStart(trigger=store.TRIGGER_MANUAL, requested_by=caller.subject, actor=caller.subject,
                             sentence=sentence, prd=prd,
                             claim=False, stage=stage,
@@ -869,7 +917,7 @@ def _run_engineering_agent(table: Any, agent: dict, caller: Caller, body: Mappin
                            'the run monitor before you start another', 'run_id': run['engineering_run_id']})
     if answer.outcome != 'started':
         raise _start_failure(answer)
-    current = store.get_run(table, agent['agent_id'], run['run_id'], workspace=None) or run
+    current = store.get_run(table, agent['agent_id'], run['run_id'], workspace=runs_workspace()) or run
     return _json(202, {'run': store.run_view(current)})
 
 
@@ -1094,9 +1142,10 @@ def _uses(caller: Caller, workflow_id: str, context: WorkspaceContext | None = N
 
 
 def _refuse_engineering_flow_in_workspace(definition: Mapping[str, Any], context: WorkspaceContext | None) -> None:
-    """409 for an engineering flow (voc-workflow/2) in a workspace's library: the deployment's until 3g3-c."""
-    if context is not None and definition.get('schema') == workflow_schema.SCHEMA_V2:
-        raise ConflictError(ENGINEERING_NOT_IN_WORKSPACE)
+    """409 for an engineering flow (voc-workflow/2) outside the engineering agents' scope (``_engineering_here``: the
+    deployment's library, default's once 3g3-c's step 7 makes them its own)."""
+    if not _engineering_here(context) and definition.get('schema') == workflow_schema.SCHEMA_V2:
+        raise ConflictError(_engineering_elsewhere())
 
 
 def _create_from(raw: object, derived_from: str | None, context: WorkspaceContext | None = None) -> Response:
@@ -1173,9 +1222,9 @@ def validate_workflow():
     agents_flow = definition is not None and definition['schema'] == workflow_schema.SCHEMA
     response['warnings'] = workflow_methodology.methodology_warnings(definition) if definition and agents_flow else []
     workflow_id = body.get('workflow_id')
-    if definition is not None and not agents_flow and context is not None:
-        response['valid'], response['errors'] = False, [{'message': ENGINEERING_NOT_IN_WORKSPACE}]
-    elif definition is not None and not agents_flow and acts_as_admin(caller):
+    if definition is not None and not agents_flow and not _engineering_here(context):
+        response['valid'], response['errors'] = False, [{'message': _engineering_elsewhere()}]
+    elif definition is not None and not agents_flow and _admin(caller, context):
         # (7.52.00: what its save would be refused for beyond its rules: its calls expanded, its Registry cards)
         issues = _save_issues(definition, workflow_id if store.is_workflow_id(workflow_id) else None)
         if issues:
@@ -1204,7 +1253,7 @@ def list_workflow_templates():
     ``/workflows/<workflow_id>``, which would otherwise take the path."""
     if not engineering_agents_on():
         raise NotFoundError(ENGINEERING_TEMPLATES_NOT_FOUND)
-    require_admin_caller(_caller())
+    require_engineering_admin(app.current_event.raw_event)
     items = engineering_templates.list_templates()
     return {'items': items, 'count': len(items)}
 
@@ -1595,7 +1644,7 @@ _SKILL_ERRORS = {'invalid': ValidationError, 'not_found': NotFoundError, 'forbid
 def _skill_views() -> Any:
     """The skills' reads: 404 while the module is off, then 403 for anyone but an administrator."""
     _engineering_on()
-    require_admin_caller(_caller())
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.skills.views import SkillViews
     from shared.aws import get_dynamodb_client
 
@@ -1667,7 +1716,7 @@ def _skill_actions() -> Any:
     administrator acting for themselves (a delegated credential included)."""
     _engineering_on()
     caller = _caller()
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.knowledge.store import Actor
     from engineering.skills.actions import SkillActions
     from engineering.skills.store import SkillStore
@@ -1775,12 +1824,7 @@ app.include_router(agents_engineering_knowledge_routes.app)
 def _engineering_caller(op: str | None = None) -> Caller:
     """An administrator acting for themselves, or, for ``op``, the global MCP server's engineering tool of that one
     operation (7.53.00: never an admin, ``project_access.delegated_op_allowed``); 403 for anyone else."""
-    caller = _caller()
-    if op is not None and caller.delegated and not caller.agent_id and project_access.delegated_op_allowed(
-            project_access.claims_from_event(app.current_event.raw_event), op):
-        return caller
-    require_admin_caller(caller)
-    return caller
+    return require_engineering_admin(app.current_event.raw_event, op=op)
 
 
 def _engineering_tables(run_id: str, op: str | None = None) -> tuple[str, str]:
@@ -1842,7 +1886,7 @@ def _acting_monitor(run_id: str) -> tuple[Any, Caller]:
     caller gets 404, then anyone but an administrator 403, then a bad or unknown run id 404."""
     monitor = _monitor(run_id)
     caller = _caller()
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     if not monitor.run_exists(run_id):
         raise NotFoundError(ENGINEERING_RUN_NOT_FOUND)
     return monitor, caller
@@ -1906,7 +1950,7 @@ def get_engineering_spend():
     table = os.environ.get('ENGINEERING_TABLE', '')
     if not (engineering_agents_on() and table):
         raise NotFoundError('The engineering agents are not on in this deployment')
-    require_admin_caller(_caller())
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.spend import check_query, month_of, month_spend
 
     flow = _query('workflow') or ''
@@ -2060,10 +2104,10 @@ def _readiness_subject(caller: Caller, ports: Any) -> Any:
     if connection and not CONNECTION.fullmatch(connection):
         raise ValidationError('connection is a connection id')
     if automation is not None:
-        agent = _stored_agent(automation)
+        agent = _engineering_agent(automation)
         if not store.is_engineering_agent(agent):
             raise ValidationError('automation names an engineering agent')
-        subject = agent_subject(agent, _find_workflow(agent.get('workflow_id')), caller.subject, caller.username,
+        subject = agent_subject(agent, _engineering_workflow(agent.get('workflow_id')), caller.subject, caller.username,
                                 read_revision=eng_runs.revision_reader(_agents_table()))
     else:
         template = next((item for item in engineering_templates.list_templates()
@@ -2087,7 +2131,7 @@ def get_engineering_readiness():
     check fails. Administrators acting for themselves only (403 otherwise), 404 while the module is off."""
     _engineering_on()
     caller = _caller()
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     ports = _readiness_ports()
     return _readiness(_readiness_subject(caller, ports), ports=ports).view()
 
@@ -2096,7 +2140,7 @@ def _not_ready(agent: Mapping[str, Any], caller: Caller) -> Response | None:
     """Enable's gate (owner decision): 409 ``{error, checks}`` naming the required checks that fail, else None."""
     from engineering.readiness_aws import agent_subject
 
-    report = _readiness(agent_subject(agent, _find_workflow(agent.get('workflow_id')), caller.subject,
+    report = _readiness(agent_subject(agent, _engineering_workflow(agent.get('workflow_id')), caller.subject,
                                       caller.username, read_revision=eng_runs.revision_reader(_agents_table())),
                         required_only=True)
     if report.ready:
@@ -2148,7 +2192,8 @@ def _requested(act: Any) -> Any:
 
 def _automation(agent_id: object) -> dict:
     """An enabled, set-up engineering automation (404 for anything else: what a request may name)."""
-    agent = store.get_agent(_agents_table(), str(agent_id), workspace=None) if store.is_agent_id(agent_id) else None
+    agent = (store.get_agent(_agents_table(), str(agent_id), workspace=runs_workspace())
+             if store.is_agent_id(agent_id) else None)
     if (agent is None or agent.get('status') == store.AGENT_STATUS_ARCHIVED or not store.is_engineering_agent(agent)
             or not agent.get('enabled')):
         raise NotFoundError(NOT_AN_AUTOMATION)
@@ -2196,7 +2241,7 @@ def list_engineering_requestable_automations():
     may name (the MCP tool engineering_run_request without an agent, or an administrator)."""
     _run_requests('run_request')
     table = _agents_table()
-    agents = [agent for agent in store.list_agents(table, workspace=None)
+    agents = [agent for agent in store.list_agents(table, workspace=runs_workspace())
               if store.is_engineering_agent(agent) and agent.get('enabled')
               and agent.get('status') != store.AGENT_STATUS_ARCHIVED]
     agents.sort(key=agent_seed.list_order)
@@ -2303,7 +2348,7 @@ def _connection_store() -> tuple[Any, Caller]:
     """The connections' store and its caller: 404 while the module is off, then 403 for anyone but an administrator."""
     _engineering_on()
     caller = _caller()
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.connectors.connections import (
         PARAMETER_KEY_ENV,
         PARAMETER_PREFIX_ENV,
@@ -2811,7 +2856,7 @@ def _stored_flow(workflow_id: str) -> eng_runs.StoredFlow:
     """The stored engineering flow (its budget, definition and revision: ``eng_runs.stored_flow``), its calls expanded
     (7.52.00, shared/flow_expand.py): 400 for an id that names no saved workflow or an agents workflow, 409 for a
     stored budget off its rule or a call that cannot be expanded."""
-    return eng_runs.stored_flow(_find_workflow(workflow_id), eng_runs.revision_reader(_agents_table()))
+    return eng_runs.stored_flow(_engineering_workflow(workflow_id), eng_runs.revision_reader(_agents_table()))
 
 
 class _MayHaveStarted(ServiceUnavailableError):
@@ -2859,7 +2904,7 @@ def start_engineering_run():
     the run is written when this answers, and its coordinator's launch is under way (the start function hands it on)."""
     _engineering_on()
     caller = _caller()
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     function = os.environ.get(eng_runs.START_FUNCTION_ENV, '')
     if not function:
         raise ServiceUnavailableError('runs cannot be started from here: the deployment names no start function')

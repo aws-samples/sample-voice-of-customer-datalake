@@ -9,8 +9,10 @@
  * 3. The header's workspace menu switches to Juniper Trail Co.: a full page load to `/workspace/juniper/dashboard`,
  *    whose calls carry juniper's id and never acme's.
  * 4. An unknown slug shows "Workspace not found" with the caller's own workspaces, and the app does not render.
+ * 4a. (3g3-c slice 3) Inside acme before any move, the engineering family's calls go with no workspace (their scope the
+ *    deployment's, as before M3's step 7 deploy), settings and setup with acme's.
  * 5. A deployment moved into default (the mock's `moved: true`): from `/agents` the picker, never the app; inside acme
- *    every agents call names acme; Data sources offers no Deployment scope; Source policies keeps the retention
+ *    the engineering family's calls with no workspace still, every other agents call naming acme; Data sources offers no Deployment scope; Source policies keeps the retention
  *    windows, with their own Save, and the erasure panels, its profiles default's; Users sends people to the
  *    workspace's Members, with no Invite.
  *
@@ -37,8 +39,29 @@ const TEXT = {
   juniper: 'Juniper Trail Co.',
 } as const
 
-/** The issues source's path (api/issuesSourceApi.ts ISSUES_SOURCE_PATH), the one agents call sent without a workspace. */
+/** The issues source's path (api/issuesSourceApi.ts ISSUES_SOURCE_PATH), one of the engineering family's calls. */
 const ISSUES_SOURCE_PATH = '/agents/engineering/issues-source'
+/** The engineering family (3g3-c slice 3; LOCKSTEP: src/api/client.ts `ENGINEERING_PATH`): its calls go with the
+ *  engineering agents' workspace, none while their scope is the deployment's (the mock's), but the per-workspace
+ *  settings and setup (`PER_WORKSPACE_PATH`), which keep the page's workspace. */
+const ENGINEERING_PATH =
+  /^\/agents\/engineering(?:[/?]|$)|^\/workflows\/templates(?:[/?]|$)|^\/workflows\/[^/?]+\/expanded(?:\?|$)/
+const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)(?:[/?]|$)/
+
+/** `requests` split by slice 3's rule: the engineering family's (but settings and setup), and every other one. */
+function byFamily(requests: readonly Request[]): { engineering: Request[]; others: Request[] } {
+  const engineering = requests.filter((request) => {
+    const path = new URL(request.url()).pathname
+    return ENGINEERING_PATH.test(path) && !PER_WORKSPACE_PATH.test(path)
+  })
+  return { engineering, others: requests.filter((request) => !engineering.includes(request)) }
+}
+
+/** Each of `requests` as `path: workspace id` (a failed step's message says which call went with which). */
+function headersOf(requests: readonly Request[]): string {
+  return requests.map((request) => `${new URL(request.url()).pathname}: ${
+    request.headers()['x-workspace-id'] ?? '(none)'}`).join(', ')
+}
 
 interface MockWorkspace { id: string; slug: string; name: string }
 
@@ -130,6 +153,24 @@ test.describe('workspaces', () => {
     })
   })
 
+  test('inside acme before any move, the engineering calls go with no workspace, setup with acme', async ({ page }, testInfo) => {
+    await assertStep(page, roleOf(testInfo), 'workspaces-09-engineering-calls', async () => {
+      // 3g3-c slice 3 (voc-eval's 04:36): the web app names the engineering agents' workspace on their calls
+      // (requestScope), none while their scope is the deployment's, as it is before any move, whatever page asks;
+      // the per-workspace settings and setup keep the page's workspace. (The other agents calls name the workspace
+      // only once the deployment has moved, slice E's rule: the step after the move holds them.)
+      const requests = apiRequests(page, '/workspace/acme/')
+      await page.goto(site('/workspace/acme/agents'), { waitUntil: 'domcontentloaded' })
+      await settle(page, 500)
+      const engineeringCalls = requests.filter((request) => ENGINEERING_PATH.test(new URL(request.url()).pathname))
+      const { engineering, others: perWorkspace } = byFamily(engineeringCalls)
+      expect([engineering.length > 0, perWorkspace.length > 0]).toStrictEqual([true, true])
+      expect(workspaceIds(engineering), headersOf(engineering)).toStrictEqual(['(none)'])
+      expect(workspaceIds(perWorkspace), headersOf(perWorkspace)).toStrictEqual([workspaces['acme']?.id])
+      expect(engineering.map((request) => new URL(request.url()).pathname)).toContain(ISSUES_SOURCE_PATH)
+    })
+  })
+
   test('an unknown slug shows the not-found page with the caller\'s own workspaces', async ({ page }, testInfo) => {
     await assertStep(page, roleOf(testInfo), 'workspaces-04-not-found', async () => {
       await page.goto(site('/workspace/globex/dashboard'), { waitUntil: 'domcontentloaded' })
@@ -141,7 +182,8 @@ test.describe('workspaces', () => {
 
   // 5. Once the deployment has moved into default (the route split, slice E; the mock's `moved: true`:
   // `GET /me/workspaces` says `deployment_moved` with `workspaces_required`): no page opens outside a workspace, the
-  // agents' calls name the workspace (a headerless agents write is the move's 409 there), and Data sources offers no
+  // agents' calls name the workspace but the engineering family's (their scope the deployment's until M3's step 7
+  // deploy; a headerless agents write elsewhere is the move's 409), and Data sources offers no
   // Deployment scope.
   test.describe('a deployment moved into default', () => {
     test.beforeAll(async () => {
@@ -154,7 +196,7 @@ test.describe('workspaces', () => {
       await apiCall('admin', 'PUT', '/__mock/workspaces', { enabled: true })
     })
 
-    test('from /agents the picker shows, never the app; inside acme every agents call names acme', async ({ page }, testInfo) => {
+    test('from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme', async ({ page }, testInfo) => {
       await assertStep(page, roleOf(testInfo), 'workspaces-05-moved-agents', async () => {
         await page.goto(site('/agents'), { waitUntil: 'domcontentloaded' })
         await expect(page.getByRole('heading', { name: TEXT.picker })).toBeVisible()
@@ -163,14 +205,14 @@ test.describe('workspaces', () => {
         await page.getByRole('link', { name: new RegExp(TEXT.acme) }).click()
         await page.waitForURL(/\/workspace\/acme\/agents$/)
         await settle(page, 500)
-        // The issues source goes without a workspace still (issuesSourceApi.ts; named in CHANGELOG 7.569.00 "Not in
-        // it"), so it is left out; every other agents call names acme.
-        const agents = requests.filter((request) => {
-          const path = new URL(request.url()).pathname
-          return path.startsWith('/agents') && path !== ISSUES_SOURCE_PATH
-        })
-        expect(agents.length).toBeGreaterThan(0)
-        expect(workspaceIds(agents)).toStrictEqual([workspaces['acme']?.id])
+        // 3g3-c slice 3: the engineering family's calls go with the engineering agents' workspace, none while their
+        // scope is the deployment's (the mock's, as before M3's step 7 deploy), whatever page asks; every other agents
+        // call names acme.
+        const agents = requests.filter((request) => new URL(request.url()).pathname.startsWith('/agents'))
+        const { engineering, others } = byFamily(agents)
+        expect([engineering.length > 0, others.length > 0]).toStrictEqual([true, true])
+        expect(workspaceIds(engineering), headersOf(engineering)).toStrictEqual(['(none)'])
+        expect(workspaceIds(others), headersOf(others)).toStrictEqual([workspaces['acme']?.id])
       })
     })
 

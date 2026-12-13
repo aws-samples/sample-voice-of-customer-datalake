@@ -45,6 +45,24 @@ def test_my_workspaces_under_the_freeze_says_nothing_of_a_move(table, lambda_con
     assert _get(table, lambda_context, '/me/workspaces', SAM) == (200, {'workspaces': []})
 
 
+@pytest.mark.parametrize(('scope', 'member', 'named'), [
+    (MARKED, True, MARKED), (MARKED, False, None), ('default', True, None),
+], ids=['scope-and-member', 'not-a-member', 'scope-still-default'])
+def test_my_workspaces_names_the_engineering_agents_workspace_to_its_member(table, lambda_context, freeze, scope,
+                                                                            member, named):
+    """3g3-c slice 3b: once the engineering scope is a workspace's id (M3's step 7 deploy), a member of it is told
+    which (the web app names it on the engineering calls, api/client.ts); anyone else, and before, nothing."""
+    from shared import agent_runs_scope
+
+    freeze(False, mark=MARKED)
+    if member:
+        table.put_item(Item={'pk': 'USER#sub-sam', 'sk': f'WS#{MARKED}', 'name': 'Default', 'slug': 'default',
+                             'role': 'admin'})
+    with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', scope):
+        status, answer = _get(table, lambda_context, '/me/workspaces', SAM)
+    assert (status, answer.get('engineering_workspace')) == (200, named)
+
+
 def _enable(api_gateway_event, lambda_context) -> tuple[dict, dict, MagicMock, MagicMock]:
     from integrations_handler import lambda_handler
 

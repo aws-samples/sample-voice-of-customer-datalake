@@ -14,8 +14,9 @@ existing authenticated Agents API, never a new endpoint, each tool calling ONE r
   automation that waits in Agents → Runs until an administrator confirms it in the app (D53-3: a run pushes code);
   without ``agent_id``, ``GET /agents/engineering/requests/automations``, the automations a request may name.
 
-Who gets them: only a write token minted by an administrator who still is one, re-checked in Cognito on every call
-(``admin_only`` and ``needs_write_token``), never a project-pinned one. The call is still not an admin: it carries
+Who gets them: only a write token minted by an administrator who still is one, re-checked on every call (in Cognito;
+in default, once the engineering agents are its, as one of its admins: 3g3-c slice 3) (``admin_only`` and
+``needs_write_token``), never a project-pinned one. The call is still not an admin: it carries
 ``voc:mcp_op`` set to its one operation (``engineering_op``), and each route admits it for that operation
 alone (``project_access.delegated_op_allowed``), recording ``via: mcp:<token>`` and the minter. No tool
 reaches a signal, a go, a restart, a Stop, an approval, the registry, the connections, the dial, or a request's confirm

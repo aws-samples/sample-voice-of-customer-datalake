@@ -16,8 +16,8 @@ from botocore.exceptions import ClientError
 from jobs.retention import handler, voice_scratch
 from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, put_feedback
 from jobs.retention.test.test_workspace_erasure import put_workspace_feedback
-from shared.retention import VOICE_SCRATCH_COUNTER
 from shared import voice_sessions
+from shared.retention import VOICE_SCRATCH_COUNTER
 from shared.ws_repo import WorkspaceScope
 
 WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'

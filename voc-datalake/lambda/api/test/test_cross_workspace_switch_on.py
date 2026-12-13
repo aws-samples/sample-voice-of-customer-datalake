@@ -632,13 +632,23 @@ def _included_routers(handler: str) -> list[str]:
     return found
 
 
+def _reaching(*, without: tuple[str, str] | None = None) -> frozenset[tuple[str, str]]:
+    """The scan with the seam followed (``without``: one entry of cross_workspace_closure.py ``REFUSALS_ONLY`` or
+    ``SCOPED_ONLY`` followed after all)."""
+    with patch.dict(closure.SEAMS_OFF, {}, clear=True), patch.dict(closure.REFUSALS_ONLY), \
+            patch.dict(closure.SCOPED_ONLY):
+        if without is not None:
+            (closure.REFUSALS_ONLY if without in closure.REFUSALS_ONLY else closure.SCOPED_ONLY).pop(without)
+        return frozenset(closure.routes_reaching_the_resolver(API_DIR.parent, INSTANCE_RESOLVER_FILES))
+
+
 @cache
 def resolving_with_the_seam_on() -> frozenset[tuple[str, str]]:
     """Every route that resolves the workspace first with the seam on and is not workspace-scoped today: the
-    cross-module scan with the seam followed, plus the routes of each router an including handler takes under its
-    resolving middleware (but its own-scope paths)."""
-    with patch.dict(closure.SEAMS_OFF, {}, clear=True):
-        reaching = closure.routes_reaching_the_resolver(API_DIR.parent, INSTANCE_RESOLVER_FILES)
+    cross-module scan with the seam followed (``_reaching``; cross_workspace_closure.py's ``SCOPED_ONLY`` not
+    followed: reached only once a setting no native deployment has is set), plus the routes of each router an
+    including handler takes under its resolving middleware (but its own-scope paths)."""
+    reaching = _reaching()
     routes = set(inventory())
     taken = set()
     for handler, own_scope in INCLUDING_HANDLERS.items():
@@ -659,15 +669,22 @@ def test_the_engineering_refusal_hides_exactly_the_routes_the_scan_reaches_it_fr
     other 36 are in routers the scan does not follow it into) and the 6 plans routes, outside its family (it neither
     resolves nor refuses them), none of another file. So the entry hides those routes and no other (each held by its
     own table's check: test_cross_workspace_switch_on_reasons.py)."""
-    entry = ('shared.engineering_workspace', 'refuse_if_not_moved')
-    with patch.dict(closure.SEAMS_OFF, {}, clear=True):
-        reaching = closure.routes_reaching_the_resolver(API_DIR.parent, INSTANCE_RESOLVER_FILES)
-        with patch.dict(closure.REFUSALS_ONLY):
-            del closure.REFUSALS_ONLY[entry]
-            followed = closure.routes_reaching_the_resolver(API_DIR.parent, INSTANCE_RESOLVER_FILES)
+    reaching, followed = _reaching(), _reaching(without=('shared.engineering_workspace', 'refuse_if_not_moved'))
     guarded = {key for key in (*NOT_YET_SWITCHED, *NOT_BUILT) if key[0] == 'agents_handler.py'}
     assert len(guarded) == 54
     assert sorted(followed - reaching) == sorted(guarded)
+    assert reaching <= followed
+
+
+def test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan():
+    """With the seam followed, the scan following cross_workspace_closure.py ``SCOPED_ONLY``'s engineering gate after
+    all counts exactly the 84 engineering routes of NOT_YET_SWITCHED as acting in the workspace, and nothing else: so
+    the entry hides those routes and no other (with the scope unset, as in every native deployment and this suite's
+    worlds, each held by test_cross_workspace_switch_on_reasons.py's NOT_YET_SWITCHED check)."""
+    reaching, followed = _reaching(), _reaching(without=('shared.engineering_gate', 'require_engineering_admin'))
+    engineering = {key for key in NOT_YET_SWITCHED if key[0] != 'feature_requests_routes.py'}
+    assert len(engineering) == 84
+    assert sorted(followed - reaching) == sorted(engineering)
     assert reaching <= followed
 
 

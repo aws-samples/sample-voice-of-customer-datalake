@@ -67,11 +67,12 @@ from shared.workspace import (
     stored_context,
     stored_role,
 )
+from shared.workspace_ids import ACTIVE, WORKSPACE_FIELD
 from shared.workspace_routing import Unroutable, route_workspace_slug
-from shared.ws_repo import WorkspaceScope, scope_of
+from shared.ws_repo import WorkspaceScope, scope_from_message, scope_of, workspace_status
 
 __all__ = ['BOARD_WORKSPACE_HEADER', 'board_page_workspace', 'current_context', 'current_members', 'current_role',
-           'is_current_member', 'names_a_board_page', 'names_a_workspace',
+           'current_role_by_status', 'is_current_member', 'names_a_board_page', 'names_a_workspace',
            'request_workspace', 'require_settings_admin', 'require_workspace_writer', 'route_scope', 'route_workspace']
 
 #: This warm container's resolved memberships (30 s, shared/workspace.py).
@@ -172,6 +173,18 @@ def current_role(ws: str, sub: str) -> str | None:
     table = _workspaces_table()
     role = stored_role(table, ws, sub)
     return role if role is not None and is_active(table, ws) else None
+
+
+def current_role_by_status(ws: str, sub: str) -> str | None:
+    """``current_role``'s answer for a reader held to a member row's role and a workspace's status alone (IAM's
+    ``pk``, ``sk``, ``role``, ``status``: lib/utils/workspace-resolution-grants.ts ``grantWorkspaceRoleAndStatusReads``,
+    the MCP endpoint's): the ``MEMBER#`` row as ``stored_role`` reads it, then the ``META``'s status alone
+    (shared/ws_repo.py ``workspace_status``), never its name or slug. Read strongly consistent."""
+    table = _workspaces_table()
+    role = stored_role(table, ws, sub)
+    if role is None:
+        return None
+    return role if workspace_status(table, scope_from_message({WORKSPACE_FIELD: ws})) == ACTIVE else None
 
 
 def current_context(ws: str, sub: str) -> WorkspaceContext | None:

@@ -6,9 +6,9 @@ resume history ``LOG#…``, a workflow's ``WORKFLOW#{id}`` / ``CURRENT`` (``gsi1
 revisions. Each moves under default's prefix (its listing index's partition too); each partition is registered in
 default's ``WS#{d}#AGENT_REGISTRY`` before its rows, the registry default's hard delete and export read. An agent's
 runs are another family (``agent_runs``, a blocker until 3g3-r). No run starts in a workspace yet, so an agent turned
-on is copied off, its being on kept for 3g3-r (``migration_enabled``). An id not shaped like one, a row form the
-family does not have, an engineering agent or flow, a live run, or an owner who will not be default's member refuses
-the step. The script is loaded by path."""
+on is copied off, its being on kept for 3g3-r (``migration_enabled``). The engineering agents and flows move with
+the others (3g3-c slice 3a). An id not shaped like one, a row form the family does not have, a live run, or an owner
+who will not be default's member refuses the step. The script is loaded by path."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -165,10 +165,6 @@ def test_default_s_hard_delete_reaches_every_copied_row(script, deployment):
     ({'pk': f'WORKFLOW#{WORKFLOW}', 'sk': 'OTHER'}, 'unknown_agent_row'),
     ({'pk': f'AGENT#{AGENT}', 'sk': 'LOG#2026-12-02#1', 'gsi1pk': 'AGENTS'}, 'unknown_listing_index'),
     ({'pk': 'AGENT#ag_0123456789ad', 'sk': 'META', 'gsi1pk': 'WORKFLOWS'}, 'unknown_listing_index'),
-    ({'pk': 'AGENT#ag_0123456789ad', 'sk': 'META', 'gsi1pk': 'AGENTS', 'engineering': {'repository': 'o/r'}},
-     'engineering_agent'),
-    ({'pk': 'WORKFLOW#wf_0123456789ac', 'sk': 'CURRENT', 'gsi1pk': 'WORKFLOWS',
-      'definition': '{"schema": "voc-workflow/2", "steps": []}'}, 'engineering_flow'),
     ({'pk': 'AGENT#ag_0123456789ad', 'sk': 'META', 'gsi1pk': 'AGENTS', 'active_run_id': 'ar_0123456789abcd'},
      'active_run'),
     ({'pk': 'AGENT#ag_0123456789ad', 'sk': 'META', 'gsi1pk': 'AGENTS', 'owner_sub': 'sub-gone'}, 'owner_not_member'),
@@ -179,6 +175,26 @@ def test_a_row_the_copy_cannot_take_refuses_the_step_before_any_write(script, de
     report = _run(script, deployment.store, apply=apply)
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'agents'), report
     assert _copies(deployment) == {}
+
+
+def test_an_engineering_agent_and_its_flow_move_like_any_other(script, deployment):
+    """3g3-c Option A makes them default's (slice 3a): the agent copied with its engineering settings as they are (its
+    connection an id the engineering scope resolves), turned off as any enabled agent; the flow as any workflow."""
+    engineering = {'connection': 'conn_0123456789ab', 'language': 'python', 'feedback_type': 'bug'}
+    deployment.tables[TABLE].put_item(Item={
+        'pk': 'AGENT#ag_0123456789ad', 'sk': 'META', 'agent_id': 'ag_0123456789ad', 'name': 'Bug fixer',
+        'gsi1pk': 'AGENTS', 'gsi1sk': 'Bug fixer', 'owner_sub': OWNER, 'engineering': engineering, 'enabled': True})
+    deployment.tables[TABLE].put_item(Item={
+        'pk': 'WORKFLOW#wf_0123456789ac', 'sk': 'CURRENT', 'workflow_id': 'wf_0123456789ac', 'gsi1pk': 'WORKFLOWS',
+        'definition': '{"schema": "voc-workflow/2", "steps": []}'})
+
+    copied(_run(script, deployment.store))
+
+    ws, copies = deployment.ws, _copies(deployment)
+    agent = copies[f'WS#{ws}#AGENT#ag_0123456789ad', 'META']
+    flow = copies[f'WS#{ws}#WORKFLOW#wf_0123456789ac', 'CURRENT']
+    assert (agent['engineering'], agent['enabled'], agent['migration_enabled']) == (engineering, False, True)
+    assert flow['definition'] == '{"schema": "voc-workflow/2", "steps": []}'
 
 
 def test_the_copies_are_defaults_rows_to_m1(script, deployment):

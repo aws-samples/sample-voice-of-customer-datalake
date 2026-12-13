@@ -13,7 +13,8 @@ themselves (the deployment's ``admins`` group and a delegated caller grant nothi
 on, a request naming a workspace on an engineering route that has not moved yet (``MOVED`` lists those that have)
 answers 409 ``not_per_workspace_yet`` before any route runs, once the workspace is resolved (a workspace the caller may
 not enter answers the one 404 of every switched route instead), so nothing acts on the deployment's engineering rows
-from inside a workspace. Off, it changes nothing.
+from inside a workspace; once the engineering scope is a workspace's id (default's, 3g3-c slice 3a), that workspace's
+own header goes on, since the rows are its own. Off, it changes nothing.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
-from shared import deployment_freeze, project_request_scope
+from shared import deployment_freeze, deployment_freeze_routes, project_request_scope
 from shared.engineering_agents import engineering_agents_on
 from shared.exceptions import ConflictError
 from shared.workspace import WorkspaceContext
@@ -57,16 +58,17 @@ def refuse_engineering_not_moved(app: Any, next_middleware: Any) -> Any:
 
 def refuse_if_not_moved(event: Any) -> None:
     """409 ``not_per_workspace_yet`` for an engineering route not in ``MOVED`` when the seam is on and the request
-    names a workspace (where the module is on: off, its routes answer their own 404), once the workspace is resolved:
-    a workspace the caller may not enter answers the one 404 of every switched route, never the 409 (from the
-    membership cache, ``fresh=False``: only a request about to be refused resolves here; while M3's freeze stands,
-    a write into the workspace the cut-over's mark names may meet the resolve's retryable 503 first, still a refusal).
-    It resolves only to refuse and grants no scope (cross_workspace_closure.py ``REFUSALS_ONLY``); every other
-    request, nothing resolved."""
+    names a workspace other than the engineering scope's own (where the module is on: off, its routes answer their own
+    404), once the workspace is resolved: a workspace the caller may not enter answers the one 404 of every switched
+    route, never the 409 (from the membership cache, ``fresh=False``: only a request about to be refused resolves
+    here; while M3's freeze stands, a write into the workspace the cut-over's mark names may meet the resolve's
+    retryable 503 first, still a refusal). It resolves only to refuse and grants no scope (cross_workspace_closure.py
+    ``REFUSALS_ONLY``); every other request, nothing resolved."""
     method = event.http_method.upper()
     # (the router takes a path with trailing slashes as the route's: `^<route>/*$`, so the check reads it the same way)
     path = (event.path or '').rstrip('/') or '/'
     if (project_request_scope.RESOLVE and engineering_agents_on() and method != 'OPTIONS' and _FAMILY.fullmatch(path)
-            and (method, path) not in MOVED and deployment_freeze.names_a_workspace(event.raw_event)):
+            and (method, path) not in MOVED and deployment_freeze.names_a_workspace(event.raw_event)
+            and deployment_freeze.named_workspace(event.raw_event) != deployment_freeze_routes.engineering_workspace()):
         project_request_scope.project_scope(event.raw_event, fresh=False)
         raise ConflictError(NOT_MOVED, code=NOT_MOVED_CODE)

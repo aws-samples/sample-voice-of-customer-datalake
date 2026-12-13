@@ -48,6 +48,7 @@ from shared.feedback_partitions import channel_partition
 from shared.feedback_types import FEEDBACK_TYPE_KEY
 from shared.github_metrics import GITHUB_SOURCE
 from shared.indexes import FEEDBACK_BY_CHANNEL_INDEX
+from shared.ws_repo import WorkspaceScope
 
 #: The GitHub issue items' channel (plugins/_shared/github_mapping.py ``issue_item``).
 ISSUE_CHANNEL: Final = 'issue'
@@ -60,11 +61,13 @@ _PAGE: Final = 200
 _FIELDS: Final = 'feedback_id, source_platform, category, subcategory, #dims, issue_attributes'
 
 
-def issue_items(feedback_table: Any, since: datetime) -> Iterator[dict[str, Any]]:
-    """The deployment's GitHub issue items first ingested after ``since``, newest first, at most ``MAX_ISSUE_ITEMS``."""
+def issue_items(feedback_table: Any, since: datetime, *,
+                workspace: WorkspaceScope | None = None) -> Iterator[dict[str, Any]]:
+    """The GitHub issue items of ``workspace``'s channel partition (None: the deployment's; the engineering agents'
+    pass's scope, 3g3-c slice 3) first ingested after ``since``, newest first, at most ``MAX_ISSUE_ITEMS``."""
     kwargs: dict[str, Any] = {
         'IndexName': FEEDBACK_BY_CHANNEL_INDEX, 'ScanIndexForward': False, 'Limit': _PAGE,
-        'KeyConditionExpression': Key('gsi5pk').eq(channel_partition(None, ISSUE_CHANNEL))
+        'KeyConditionExpression': Key('gsi5pk').eq(channel_partition(workspace, ISSUE_CHANNEL))
         & Key('gsi1sk').gt(store.iso(since)),
         'ProjectionExpression': _FIELDS, 'ExpressionAttributeNames': {'#dims': 'dimensions'},
     }
@@ -133,8 +136,8 @@ def _triaged_as(agents_table: Any, ref: IssueRef, kind: str) -> bool:
 
 
 def find_issue(feedback_table: Any, agents_table: Any, agent: Mapping[str, Any], trigger: Mapping[str, Any],
-               connection: Mapping[str, Any], now: datetime,
-               triage_watched: frozenset[str] = frozenset()) -> IssueRef | None:
+               connection: Mapping[str, Any], now: datetime, triage_watched: frozenset[str] = frozenset(), *,
+               workspace: WorkspaceScope | None = None) -> IssueRef | None:
     """The oldest issue that may start the agent's run at its trigger's stage and has started none of that stage
     yet; None when there is none. ``triage_watched``: the connections an enabled Issue triage agent watches
     (``triage_connections``), where an act trigger's ``requires_triage`` reads the trusted triage row."""
@@ -148,7 +151,7 @@ def find_issue(feedback_table: Any, agents_table: Any, agent: Mapping[str, Any],
     any_kind = stage == store.ISSUE_STAGE_TRIAGE or by_triage
     days = int(store.plain(trigger.get('lookback_days')) or store.DEFAULT_ISSUE_LOOKBACK_DAYS)
     found: list[IssueRef] = []
-    for item in issue_items(feedback_table, now - timedelta(days=days)):
+    for item in issue_items(feedback_table, now - timedelta(days=days), workspace=workspace):
         number = matching(item, repository=repository,
                           feedback_type=None if any_kind else str(settings.get('feedback_type')),
                           scope=agent.get('scope') or {}, trigger=trigger,

@@ -20,8 +20,9 @@
  *    on exactly the ten domain functions it delegates to (metrics, settings, memory,
  *    projects, agents, engagement for the feedback boards, radar, feedback edit,
  *    integrations for the read-only source status, and the feedback forms for a form's
- *    Results, 7.63.00); on voc-workspaces a workspace META's status (a workspace credential)
- *    and the move into default's rows, M3's freeze row, the cut-over's mark and the default
+ *    Results, 7.63.00); on voc-workspaces a workspace META's status (a workspace credential),
+ *    a MEMBER# row's role (an engineering tool's minter in the engineering scope's workspace,
+ *    3g3-c slice 3), and the move into default's rows, M3's freeze row, the cut-over's mark and the default
  *    slug's guard (a token made outside any workspace, the route split's slice D). No feedback,
  *    aggregates, memory or agents table grant — data comes through the
  *    domain functions, which apply their own rules.
@@ -52,7 +53,7 @@ import { snapStartFunctionProps, snapStartInvokeTarget } from '../utils/snapstar
 import { workerRole } from '../utils/worker-lambda';
 import {
   grantFreezeRefusalReads, grantWorkspaceAttributeRead, grantWorkspaceMembershipReads,
-  grantWorkspaceStatusRead,
+  grantWorkspaceRoleAndStatusReads,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { PROJECT_CLAIM_READ_ATTRIBUTES } from './core-product-doc-extractor';
@@ -184,8 +185,10 @@ export class GlobalMcp extends Construct {
     const { projectsTable, jobsTable, kmsKey, userPool, domainFunctions, workspacesTable } = this.props;
     const role = this.role('GlobalEndpointRole');
     role.addToPolicy(leadingKeys(projectsTable, ['GetItem', 'UpdateItem'], 'StringEquals', GLOBAL_TOKEN_PARTITION));
-    // A workspace credential acts only while its workspace is active (3h-S9): the status of its `META`, nothing else.
-    grantWorkspaceStatusRead(role, workspacesTable);
+    // A workspace credential acts only while its workspace is active (3h-S9): the status of its `META`; and an
+    // engineering tool's minter in the engineering scope's workspace is one of its admins now (3g3-c slice 3,
+    // lambda/shared/request_workspace.py current_role_by_status): a `MEMBER#` row's role. Nothing else of the table.
+    grantWorkspaceRoleAndStatusReads(workspacesTable, role);
     // A token made outside any workspace is held back by the move into default (the route split, slice D), read as
     // the Python APIs read it (shared/deployment_freeze.py FREEZE): the freeze row, and the cut-over's mark and the
     // default slug's guard, each one row's GetItem (the freeze row per warm container per 30 s; the mark with it

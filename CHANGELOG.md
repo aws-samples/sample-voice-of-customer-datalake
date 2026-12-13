@@ -18,6 +18,174 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.590.00] - 2026-12-13
+
+3g3-c Option A's rest, slice 3: the engineering agents in default after the move (docs/multi-workspace.md, 3g3-c; the
+route split's "until 3g3-c"). Nothing changes while the engineering scope is the literal `default` but three things
+that were wrong already: an engineering call from the web app or MCP inside a workspace no longer sends that
+workspace's header (with the projects seam on it answered 409 `not_per_workspace_yet`), M2's `agents` step copies the
+engineering agents and flows instead of refusing them, and a token minted in a workspace is no longer offered the
+engineering tools; and the global MCP role may read a workspace member row's `role` (below). Once M3's step 7
+deploy makes the scope default's id (`-c engineeringWorkspace`), the engineering
+agents act in default, for default's admins.
+
+### Fixed at the merge with 7.583.00 (the route test) and from the landing review
+
+- **The engineering MCP tools in default** (`api/mcp_global_handler.py` `_minter_still_admin`,
+  `shared/request_workspace.py` `current_role_by_status`, `lib/stacks/global-mcp.ts`): once the scope is default's id,
+  every engineering MCP tool in default was refused. The minter's re-check read the `MEMBER#` row's role and the
+  `META`'s name and slug, which the MCP role may not read (its voc-workspaces grant: `pk`, `sk`, `status`), and the
+  AccessDenied read as "not an admin". The re-check now reads the `MEMBER#` row's role and the `META`'s status alone,
+  and the role's voc-workspaces read is `pk`, `sk`, `role` and `status`, held to `WS#*` GetItem with a projection
+  (a member row's role is its one new attribute; never a name, slug or email). It is granted in every deployment,
+  though only the engineering scope's own workspace is ever read; and the tools are listed to any token made in
+  default (an editor's too), each call then refused but for default's admins.
+- **7.583.00's resolve before the 409, joined with this slice's own-scope exception**
+  (`shared/engineering_workspace.py` `refuse_if_not_moved`): a request naming the engineering scope's own workspace
+  goes on unchanged (the gate resolves it); any other named workspace is resolved (`fresh=False`), then answered the
+  409, so a workspace the caller may not enter is the one 404.
+- **An engineering agent in default with no current owner is turned on by one of default's admins**
+  (`api/agents_handler.py`, Enable and an update turning it on): an M2-copied one whose owner an erasure
+  cleared, or who is not in default, met the owner check of another agent's turning on (409
+  `agent_owner_left`), and its owner cannot be chosen (400, it runs as its enabler), so it stayed off for good.
+  An engineering agent skips that check: it runs as the admin who turns it on (`_run_as`), whom the heartbeat
+  re-checks against default's admins. `test_agents_workspace.py`: both kinds, both paths, red first.
+- **Tenet 6's row** names the MCP role's `MEMBER#` role read on voc-workspaces, which only the code holds to
+  the engineering scope's own workspace (holding the grant to it is a follow-up).
+
+### Changed
+
+- **Who acts on them** (`shared/engineering_gate.py` `require_engineering_admin`, every engineering route's gate:
+  `api/agents_handler.py` and the `agents_engineering_*_routes.py` modules): while the scope is `default`, the
+  deployment's administrators acting for themselves, as before. Once it is default's id, the request names default
+  (its header resolved through the projects seam, `engineering_scope`) and the caller is one of default's admins acting
+  for themselves (`require_agents_admin`), as the settings and setup routes already gate; the deployment's `admins`
+  group grants nothing there (TENETS.md tenet 6). A request naming no workspace or another one is the 409
+  `moved_into_default` pointing to default; with the seam off the header cannot be resolved, so it fails closed. The
+  global MCP server's engineering tools keep their one-operation pass, once the scope is default's id only with
+  default's own header; on a token made in the engineering scope's workspace MCP decides by that workspace's admin
+  role alone, re-checked on every call (`api/mcp_global_handler.py` `_engineering_in_its_scope`,
+  `_minter_still_admin`: a failed read refuses), never the directory's group, neither at the mint
+  (`minted_by_admin`) nor after. The roles' models route (`PUT /agents/engineering/registry/<role>/model`, shared
+  after the move) goes through the same gate: its setting steers every engineering run.
+- **The routes act there after the move** (`shared/deployment_freeze_routes.py` `opened_in`, `shared/api.py`): an
+  engineering route moved even with a header goes on with the engineering scope's own header once that scope is
+  default's id; no header, or another workspace's, keeps its 409 with a sentence that points to default
+  (`ENGINEERING_IN_DEFAULT_MESSAGE`); under the freeze every request is refused, as every write of default's.
+  `refuse_engineering_not_moved` (`shared/engineering_workspace.py`) lets the scope's own header through.
+- **Their rows and runs are in their scope** (`shared/agent_runs_scope.py` `runs_workspace`: the deployment's before
+  the step 7 deploy, default's after; M2 copies them there): the launcher (`shared/engineering_agent_runs.py`: the
+  flow's revisions, the run row, its events, its end), the run store's engineering update (`mark_engineering_running`
+  takes the scope), the heartbeat's engineering path (`agents/heartbeat/engineering.py`: the flow, the skips, a run
+  never written), the Agents API's engineering paths (`_engineering_workflow`; the run requests' agents) and the
+  registry's expanded flow read and write there.
+  - The heartbeat runs an engineering agent only in that scope's pass: its triage gate, its issue trigger (the
+    pass's own channel partition, `agents/heartbeat/issues.py`) and a disabled agent's lock heal go with it; in the
+    deployment's pass after the step 7 deploy it meets M2's original and writes nothing (`engineering_in_default`).
+  - The owner a run acts as is re-checked there as an account that exists, is enabled and is the same person
+    (`plan_identity.is_current_account`) and one of default's admins (`request_workspace.current_role`, strongly
+    consistent; a failed read fails the tick closed), against the directory's `admins` before.
+  - A feature agent's PRD run in default is refused, 409 (`PRD_RUNS_NOT_IN_DEFAULT_YET`): its project check reads the
+    deployment's project, whose original would let it start on a stale copy until M4's cleanup.
+  - The Agents API keeps, lists, validates and runs an engineering agent or flow in that scope only
+    (`_engineering_here`), for its admins; elsewhere refused as before, the sentence pointing to default once it
+    holds them (`ENGINEERING_ONLY_IN_DEFAULT`).
+- **M2's `agents` step copies the engineering agents and flows** (`scripts/workspaces/migration_agents.py`): the two
+  refusals (`engineering_agent`, `engineering_flow`) are gone, so a deployment with the seeded engineering agents can
+  finish M2. An engineering agent is copied as any agent (an enabled one off, turned back on by M3's opening, once the
+  scope is default's id); its connection is an id the engineering scope resolves (E3's copies). Their seed markers
+  stay the deployment's.
+- **The clients name the engineering agents' workspace** (3b):
+  - the web app: `GET /me/workspaces` says `engineering_workspace` to a member of it once the scope is a workspace's
+    id (`api/workspaces_handler.py`); every engineering call (`/agents/engineering/*`, the workflow templates, a
+    workflow's expanded view) names it, and none before, whatever its page asked (`api/client.ts` `requestScope`,
+    `workspace/workspacesRequired.ts` `engineeringCallScope`); the per-workspace settings and setup pages keep their
+    caller's scope. So a workflow's expanded view, which slice E sent with the current workspace once moved, follows
+    the engineering family too (with the projects seam on, a workspace's header there answered 409);
+  - the chat stream: an engineering call names `ENGINEERING_WORKSPACE` once it is a workspace's id
+    (`assistant/tools/internal-api.ts` `namedWorkspace`), header-less before, as slice D left it; settings and setup
+    keep the caller's own workspace, as in the web app;
+  - MCP: the engineering tools are offered and allowed to a token made in the engineering agents' scope only
+    (`api/mcp_global_handler.py` `engineering_offered`: one made in no workspace while the scope is `default`, one
+    made in default's workspace once it is its id); any other token is refused naming why
+    (`ENGINEERING_NOT_IN_THIS_WORKSPACE`).
+
+### Load
+
+No new route, table or key family. Per engineering request once the scope is default's id, the seam's one membership
+read (the settings routes' own; strongly consistent on a write). Per engineering run start in default, one strongly
+consistent read of the owner's member row and default's `META` instead of the directory's three Cognito calls. `GET
+/me/workspaces`: no new read.
+
+### Not in it
+
+- **A feature agent's PRD run in default:** refused until a follow-up reads its project in default (above).
+- The engineering bucket's objects (slice 2b's owner question, train 56).
+
+### Docs
+
+- docs/multi-workspace.md: the route split's "until 3g3-c" lines, 3g3-c's slice 3, the 7.590.00 row.
+
+### Tests
+
+- `shared/test/test_engineering_gate.py` (new): both scopes, default's admins in default, the deployment's group there,
+  anywhere else pointed to default, the MCP operation in both (in default only with default's header), fresh on a
+  write.
+- `shared/test/test_engineering_routes_in_default.py` (new): the middleware and the seam with the scope's header,
+  another or none, under the freeze, another family; the engineering routes are exactly their group.
+- `api/test/test_engineering_agents_scope.py` (new): where they are, a save, a flow, the listing, their flow, their
+  runs' start (each row) and end and revisions, the owner in default (default's role, the account still checked, a
+  failed read closed) and before, the store's scope, a PRD run in default refused, readiness through its own reader,
+  Run now's answer, the roles' models route through the gate. Each default check compares the whole scope
+  (`== WorkspaceScope(DEFAULT)`), so a scope back on `None` fails at the assertion, never as an AttributeError; the
+  end before step 7 runs over the agents table (the run read back ended on the deployment's keys, no row under a
+  workspace's). Each of the eight red at its own assertion on a break of its rule, green 3/3.
+- `agents/heartbeat/test/test_heartbeat_workspace.py`: an engineering agent in default is readied there; the
+  deployment's original is never readied or written (replacing 3g3-r2d's skip); the issue read names the pass's own
+  channel partition, and default's pass builds the triage gate, hands its scope to the issue read and heals a
+  disabled engineering agent's lock on default's keys.
+- `api/test/test_agents_workspace.py`: an engineering agent in the scope's workspace is gated as its routes (replacing
+  3g3-r2d's refusal); its scope fixture patches both readers of the scope.
+- `shared/test/test_migrate_copy_agents.py`: an engineering agent and its flow are copied like any other.
+- `api/test/test_mcp_global_handler_mutation.py`: the engineering tools follow the engineering scope; in default
+  the minter is re-checked as default's admin, and a call is decided by that role alone (no mint-time flag), an editor
+  and a failed read refused.
+- `api/test/test_route_split_server.py`: `GET /me/workspaces` names the engineering workspace to its member only.
+- `lambda/stream/src/assistant/tools/internal-api.test.ts`, `frontend/src/api/client.test.ts`,
+  `frontend/src/api/workspacesApi.test.ts`: the clients' headers (slice E's moved case for the expanded view now
+  follows the engineering family).
+- `frontend/e2e/tests/workspaces.spec.ts` (the evaluators' pre-judge, voc-eval's 04:36 of 12-13), on the dev mock:
+  `workspaces-09-engineering-calls` (new): inside acme before any move, the engineering family's calls go with no
+  workspace (the issues source among them) and setup with acme's; `workspaces-05-moved-agents` takes the same rule
+  once moved (it was red on this slice: it expected every agents call to name acme). With the web app's `requestScope`
+  cut, workspaces-09 is red (its engineering calls name acme; the serial spec stops there). Step 05's title says the
+  new rule (its 7.569.00 entry names the old title: renamed, for the evaluators). What happens only after
+  M3's step 7 deploy stays live-only (the exemption).
+- `lib/test-support/baseline.json` regenerated for the version.
+- At the merge with 7.583.00:
+  - `api/test/cross_workspace_closure.py` `SCOPED_ONLY`: the gate's resolve, reached only once the engineering scope
+    is a workspace's id (which no native deployment sets), is not followed by the cross-module scan, so with the seam
+    on the 84 engineering routes keep their place in the switch-on tables (NOT_YET_SWITCHED). Held by
+    `api/test/test_cross_workspace_routes.py` `test_a_scoped_only_helper_resolves_only_once_its_scope_is_set` (red
+    with the gate resolving before its unset-scope return) and `api/test/test_cross_workspace_switch_on.py`
+    `test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan` (following it adds exactly the 84,
+    none of another file).
+  - `shared/test/test_engineering_routes_in_default.py`: the two seam tests send a caller who may enter the workspace
+    named; another header is resolved once before its 409, the scope's own resolves nothing.
+  - `shared/test/test_engineering_gate.py` `test_with_two_workspaces_the_scopes_own_header_acts_for_its_admins_alone`:
+    over moto's voc-workspaces and the real resolver, default's admin naming default goes on, another workspace's
+    admin naming default gets the one 404, naming its own gets `moved_into_default`, and no header does too (red with
+    the gate not checking the workspace, or with the scope never a workspace's).
+  - `api/test/test_mcp_global_handler_mutation.py` `test_in_default_the_re_check_reads_only_what_the_endpoints_role_may`
+    (each GetItem's projection held to the role's grant; red with the old re-check) and
+    `lib/stacks/api-stack-mcp-global.test.ts` (the role's voc-workspaces read pinned to `pk`, `sk`, `role`, `status`;
+    red with the status-only grant).
+- Slice 3's own, before the merge: each change is red when cut (43 cuts: 37 in the Python, six in the TypeScript);
+  the Python suites (38,734), the CDK suites (3,435), the web app's (15,716) and the stream's touched suite green.
+- On the merged tree (this release): the Python suites lambda/shared/test 19,292 and lambda/api/test 21,507 passed,
+  the switch-on suite, its reason checks and the seam-off suite 7,386, the MCP stack's CDK test 23; the fix's five
+  tests above each red first.
+
 ## [7.589.00] - 2026-12-13
 
 The engineering bucket's erasure, part B (the owner's "Build it first"; the Mac's answer Q3 of 2026-12-13: an issue's

@@ -16,7 +16,9 @@ import { fetchApi } from './client'
 import { put } from './requestKit'
 import { isWorkspaceSlug } from '../workspace/workspacePath'
 import type { CurrentWorkspace } from '../workspace/currentWorkspace'
-import { isDeploymentMoved, setDeploymentMoved, setWorkspacesRequired } from '../workspace/workspacesRequired'
+import {
+  isDeploymentMoved, setDeploymentMoved, setEngineeringWorkspace, setWorkspacesRequired,
+} from '../workspace/workspacesRequired'
 import { PLAYBOOK_ROLES } from './onboardingApi'
 import type { PlaybookRole } from './onboardingApi'
 
@@ -74,6 +76,9 @@ const CurrentSchema = z.object({ workspace: ServerWorkspaceSchema })
 const RequiredSchema = z.object({ workspaces_required: z.literal(true) })
 /** `GET /me/workspaces` once the deployment has moved into default (the route split's slice A); else: not moved. */
 const MovedSchema = z.object({ deployment_moved: z.literal(true) })
+/** `GET /me/workspaces` once the engineering agents are a workspace's (3g3-c slice 3b): its id (`ws_` and 26 base32
+ *  characters, the first 0-7); else, or anything else: none. */
+const EngineeringSchema = z.object({ engineering_workspace: z.string().regex(/^ws_[0-7][0-9A-HJKMNP-TV-Z]{25}$/) })
 
 /** The rows of a `GET /me/workspaces` answer this build can read, in the server's order (by name). */
 export function readMyWorkspaces(raw: unknown): CurrentWorkspace[] {
@@ -97,6 +102,8 @@ export const workspacesApi = {
     // Kept once said, for the page load: the server leaves the flag out both before the move and when it cannot read
     // the mark, so an answer without it never undoes a move this page already saw (a move is not undone mid-load).
     if (MovedSchema.safeParse(raw).success) setDeploymentMoved(true)
+    const engineering = EngineeringSchema.safeParse(raw)
+    setEngineeringWorkspace(engineering.success ? engineering.data.engineering_workspace : null)
     // A moved deployment requires a workspace whatever a later answer leaves out (the server sends both together).
     setWorkspacesRequired(RequiredSchema.safeParse(raw).success || isDeploymentMoved())
     return readMyWorkspaces(raw)

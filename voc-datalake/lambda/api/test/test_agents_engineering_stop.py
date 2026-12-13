@@ -50,7 +50,7 @@ def _agent_run(env: Any, engineering: Any, lambda_context: Any) -> tuple[str, st
         trigger='manual', requested_by='a', workflow_revision=1,
         run_fields={'kind': 'engineering', 'engineering_run_id': RUN}), now=datetime(2026, 11, 17, 4, 21, tzinfo=UTC))
     assert run is not None
-    store.mark_engineering_running(env.agents, agent['agent_id'], run['run_id'])
+    store.mark_engineering_running(env.agents, agent['agent_id'], run['run_id'], workspace=None)
     engineering.client.put_item(TableName=TABLE, Item={
         'pk': {'S': f'WS#default#RUN#{RUN}'}, 'sk': {'S': 'RUNLOG#2026-11-17T04:21:45Z#active#ab12cd34'},
         'kind': {'S': 'run_status'}, 'status': {'S': 'active'}, 'actor': {'S': 'admin-sub'},

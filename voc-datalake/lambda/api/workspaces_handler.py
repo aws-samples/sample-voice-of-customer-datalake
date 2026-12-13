@@ -148,7 +148,7 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler import Response, content_types
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import deployment_freeze, project_request_scope
+from shared import deployment_freeze, deployment_freeze_routes, project_request_scope
 from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin, require_admin
 from shared.aws import (
     get_cognito_idp_client,
@@ -292,9 +292,14 @@ def my_workspaces() -> dict:
     # route split's 409 workspace_required), so a deployment before either answers as before (absent reads as no). A
     # mark that cannot be read says nothing (the writes themselves fail closed).
     moved = deployment_freeze.deployment_moved() is True
+    # 3g3-c slice 3b: the engineering agents' workspace (default's, from M3's step 7 deploy), to a member of it, so the
+    # web app names it on their calls (api/client.ts); absent before, or for anyone else.
+    engineering = deployment_freeze_routes.engineering_workspace()
+    named = engineering if any(row.get('id') == engineering for row in workspaces) else None
     required = project_request_scope.RESOLVE or moved
     return {'workspaces': workspaces, **({'workspaces_required': True} if required else {}),
-            **({'deployment_moved': True} if moved else {})}
+            **({'deployment_moved': True} if moved else {}),
+            **({'engineering_workspace': named} if named is not None else {})}
 
 
 def _workspace(event: dict, public_error: str, *, fresh: bool = False) -> WorkspaceContext:

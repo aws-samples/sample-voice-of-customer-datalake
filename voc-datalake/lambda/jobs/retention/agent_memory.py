@@ -52,7 +52,8 @@ account it skipped as unverified is logged for the operators (the job id alone) 
 ``agent_memory_complete: true`` with that account's memory left; the deployment's own erasure of the address owns that
 case, and says it.
 
-Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` names default's id, each person is erased in every
+Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` (or, while a default migrates, 7.580.00's
+``MIGRATION_DEFAULT_WORKSPACE``) names default's id, each person is erased in every
 scope the lineage pass walks (``erasure_scopes``: ``default``, whose rows M2 leaves until its cleanup, then the id;
 ``default`` alone without the setting, byte for byte as before), one person a step.
 

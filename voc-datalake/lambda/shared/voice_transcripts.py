@@ -118,7 +118,7 @@ def _evidence_pack(stores: Stores, row: Mapping[str, Any]) -> dict[str, Any]:
     key = voice_sessions.evidence_key(voice_sessions.prefix_of(row))
     try:
         body = stores.s3.get_object(Bucket=stores.bucket, Key=key)['Body'].read(MAX_PART_BYTES + 1)
-    except Exception as missing:  # noqa: BLE001 - only S3's not-found answers end the interview
+    except Exception as missing:  # (only S3's not-found answers end the interview)
         code = str(getattr(missing, 'response', {}).get('Error', {}).get('Code', ''))
         if code not in _GONE_CODES:
             raise

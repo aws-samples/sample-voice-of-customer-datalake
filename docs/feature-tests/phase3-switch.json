@@ -234597,6 +234597,643 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.590.00",
+      "aliases": [
+        "7.590.0"
+      ],
+      "title": "3g3-c Option A's rest, slice 3: the engineering agents in default after the move (docs/multi-workspace.md, 3g3-c; the route split's \"until 3g3-c\"). Nothing changes while the engineering scope is the literal `default` but three things that were wrong already: an engineering call from the web app or MCP inside a workspace no longer sends that workspace's header (with the projects seam on it answered 409 `not_per_workspace_yet`), M2's `agents` step copies the engineering agents and flows instead of refusing them, and a token minted in a workspace is no longer offered the engineering tools. Once M3's step 7 deploy makes the scope default's id (`-c engineeringWorkspace`), the engineering agents act in default, for default's admins.",
+      "source": {
+        "changelog": "7.590.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestWhileTheScopeIsTheLiteralDefault::test_the_deployments_admin_passes_and_anyone_else_is_refused",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestWhileTheScopeIsTheLiteralDefault::test_the_header_is_not_read",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestWhileTheScopeIsTheLiteralDefault::test_the_mcp_operation_passes_for_its_own_operation_only",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestOnceTheScopeIsDefaultsId::test_defaults_admin_passes_in_default[POST-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestOnceTheScopeIsDefaultsId::test_another_role_in_default_is_refused",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestOnceTheScopeIsDefaultsId::test_the_deployments_admin_group_grants_nothing_in_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestOnceTheScopeIsDefaultsId::test_a_request_anywhere_else_is_pointed_to_default[no-workspace]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestOnceTheScopeIsDefaultsId::test_the_mcp_operation_still_passes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestOnceTheScopeIsDefaultsId::test_a_delegated_caller_without_its_operation_is_refused_in_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "14ef486bd313415ae29d9a3dd8148e47e8369909ebda98d9be80e10945357561",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_after_the_move_defaults_header_acts_in_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "890cc01c8a0d15baa018667b77cf1af2f474eac38c43e7f67c676a3c533148c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_any_other_request_is_pointed_to_default[no-header]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "890cc01c8a0d15baa018667b77cf1af2f474eac38c43e7f67c676a3c533148c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_under_the_freeze_defaults_header_is_refused_too",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "890cc01c8a0d15baa018667b77cf1af2f474eac38c43e7f67c676a3c533148c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_another_family_moved_even_keeps_its_409",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "890cc01c8a0d15baa018667b77cf1af2f474eac38c43e7f67c676a3c533148c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestOnceTheScopeIsDefaultsId::test_the_seam_lets_the_scopes_own_header_through_and_refuses_another",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "890cc01c8a0d15baa018667b77cf1af2f474eac38c43e7f67c676a3c533148c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestWhileTheScopeIsTheLiteralDefault::test_defaults_header_is_still_moved",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "890cc01c8a0d15baa018667b77cf1af2f474eac38c43e7f67c676a3c533148c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::TestWhileTheScopeIsTheLiteralDefault::test_the_seam_refuses_every_workspaces_header",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "890cc01c8a0d15baa018667b77cf1af2f474eac38c43e7f67c676a3c533148c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_routes_in_default.py::test_the_engineering_routes_are_every_moved_even_one_of_their_group",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "890cc01c8a0d15baa018667b77cf1af2f474eac38c43e7f67c676a3c533148c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhereTheyAre::test_before_the_step_7_deploy_the_deployment_holds_them",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhereTheyAre::test_after_it_default_holds_them_and_nothing_else_does",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhereTheyAre::test_a_save_elsewhere_is_refused_naming_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhereTheyAre::test_an_engineering_flow_is_kept_in_defaults_library_only",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhereTheyAre::test_one_is_listed_to_defaults_admin_there",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhereTheyAre::test_their_flow_is_read_in_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestTheirRuns::test_an_ended_run_is_finished_on_defaults_keys",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestTheirRuns::test_before_the_step_7_deploy_on_the_deployments",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestTheirRuns::test_their_flows_revisions_are_read_in_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhoARunActsAs::test_in_default_the_owner_is_one_of_its_admins_now[admin-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhoARunActsAs::test_before_the_step_7_deploy_the_directory_says",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::test_the_store_marks_a_run_running_on_its_scopes_keys",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "489e77c0695d7564c2f33d88b2e37cd3c67d4b57c8a814cd13016cd33b157994",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_an_engineering_agent_in_the_workspace_is_readied_there",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9b6ee1d41288b38fe332ab360d1e6b1884b492eda084ecd6661f980ce9d584d7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_the_deployments_original_is_never_readied_or_written",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9b6ee1d41288b38fe332ab360d1e6b1884b492eda084ecd6661f980ce9d584d7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_an_engineering_agent_there_is_its_scopes_own_and_gated_as_its_routes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a5b8ad6ccf02b7f27f7f6216cb40aff075467d36c49109eafb70cd5f501e3b90",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_an_engineering_agent_and_its_flow_move_like_any_other",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c42fd2279ef095384036a095e90356295b112fdc1675991df66b33a18cf765ea",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py::TestToolGating::test_the_engineering_tools_follow_the_engineering_scope[engineering_run_get]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "950cc8ca2e4d8c6f2e06c95310ec7c5e858e1d2e6a906f265584e7181637bb3d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py::TestToolGating::test_another_tool_is_never_held_to_the_engineering_scope",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "950cc8ca2e4d8c6f2e06c95310ec7c5e858e1d2e6a906f265584e7181637bb3d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_split_server.py::test_my_workspaces_names_the_engineering_agents_workspace_to_its_member[scope-and-member]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "07d04c2ca0ed95a39e4d2382e8b57a96aa732fab26b404a85f603a8e07afd3fb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_engineering_gate_checks_each_path",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b047b04a86838fd76d8dfa4a4fe481f3488045c6264692deadd441b8de09436c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/client.test.ts",
+          "name": "the engineering agents' calls name their own workspace > names the engineering agents' workspace once the API says it, on the 401 retry too",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6321c0b9cd5bebd82aa4f2321fb4082cee7dd43b3040556813d220cd919c864",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/client.test.ts",
+          "name": "the engineering agents' calls name their own workspace > leaves the settings and setup pages, and every other call, as their caller asked",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6321c0b9cd5bebd82aa4f2321fb4082cee7dd43b3040556813d220cd919c864",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts",
+          "name": "buildProxyEvent > never gives the scope to another agents call, or to another function",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cef54c7ab456a4e7d99155f766e8054925d8fc85b17985f87036d287ce775b77",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhoARunActsAs::test_in_default_a_gone_or_disabled_account_runs_nothing",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13eee4e7867349028cc1f1208928122518563c99e0ef2da91d900f1b804dae72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::TestWhoARunActsAs::test_in_default_a_membership_read_that_fails_fails_the_tick_closed",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13eee4e7867349028cc1f1208928122518563c99e0ef2da91d900f1b804dae72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::test_a_prd_run_in_default_is_refused_until_its_project_is_read_there",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13eee4e7867349028cc1f1208928122518563c99e0ef2da91d900f1b804dae72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::test_a_start_in_default_writes_every_row_on_defaults_keys[started]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13eee4e7867349028cc1f1208928122518563c99e0ef2da91d900f1b804dae72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::test_readiness_reads_its_engineering_agent_in_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13eee4e7867349028cc1f1208928122518563c99e0ef2da91d900f1b804dae72",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py::TestToolGating::test_in_default_the_minter_is_one_of_defaults_admins_now[admin-True]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e6100fe7bf04795128bc704e980e19c987802d96f789cd34c8380570846386bc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheEngineeringAgentsIssuesInDefault::test_the_issue_read_names_the_passs_own_channel_partition",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "51424908f00776793f974e1b5044437ff3f3b6cb482b28cc226ea894ed369fff",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheEngineeringAgentsIssuesInDefault::test_defaults_pass_builds_the_triage_gate_and_the_deployments_does_not",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "51424908f00776793f974e1b5044437ff3f3b6cb482b28cc226ea894ed369fff",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_handler_mutation.py::TestToolGating::test_in_default_the_call_is_decided_by_defaults_admin_role_alone[admin-None]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "770f1b1ea1690f46791f3357a5eb6c95743bd9ab52ca0d6a0c4b49a96cec9e48",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_gate.py::TestOnceTheScopeIsDefaultsId::test_the_mcp_operation_with_another_workspaces_header_is_refused",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3044c8f9dbcec695af911b32f9e69f14cf5be42d01be3d7ccc7db28742b330f9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::test_readiness_through_its_route_reads_the_agent_in_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e57503e810bf90073a1564d3398f646ceaf5188874e72f1ca1b36f03cbd0112a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::test_run_nows_answer_reads_the_run_in_default",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e57503e810bf90073a1564d3398f646ceaf5188874e72f1ca1b36f03cbd0112a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_agents_scope.py::test_the_roles_models_route_is_gated_as_every_engineering_write",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e57503e810bf90073a1564d3398f646ceaf5188874e72f1ca1b36f03cbd0112a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheHeartbeatsWiringInDefault::test_the_issue_trigger_reads_the_passs_scope",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c60cfdf69742063e1f58eda1a85e72b0e6be5bd3e8889fb43834baab68502e1b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheHeartbeatsWiringInDefault::test_a_disabled_engineering_agents_lock_is_healed_in_defaults_pass",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c60cfdf69742063e1f58eda1a85e72b0e6be5bd3e8889fb43834baab68502e1b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts",
+          "name": "buildProxyEvent > keeps the engineering settings and setup on the caller's workspace, as the web app does",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f6587abfe18c182125a1f1d22ba1bd0e05e7758b977ee1209c375522393b83b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_cross_workspace_routes.py::test_a_scoped_only_helper_resolves_only_once_its_scope_is_set",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e67ab7089e416975275c3e9fc082509f2c73348d2b9217bcc473e84557078816",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_cross_workspace_switch_on.py::test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "36c5eb4131bb2d41abc649238da0a65089b28a8005840bdd56f38658447c4390",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspaces.spec.ts",
+          "title": "workspaces > inside acme before any move, the engineering calls go with no workspace, setup with acme",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bc193d3972d9cbf9d669d57ac89feb3c5de8007d907b3554f180aa4df518857",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspaces.spec.ts",
+          "title": "workspaces > a deployment moved into default > from /agents the picker shows, never the app; inside acme the engineering calls go with no workspace, every other agents call names acme",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cb308d3c10992501cffb2dfd6251a8ddeeb6d418b96f6ce524e38f4c96c3cd24",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/3g3c",
+          "replaces": "voc-datalake/frontend/e2e/tests/workspaces.spec.ts::workspaces > a deployment moved into default > from /agents the picker shows, never the app; inside acme every agents call names acme"
+        }
+      ],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The after-the-move rules only: the engineering agents act in default only after a real migration's M3 step 7 deploy (-c engineeringWorkspace naming default's id) with -c engineeringAgents=true, and no dev mock or e2e fixture runs M2, M3's cut-over or the engineering agents (AgentCore sessions, IAM-auth function URLs), as for 3g3-c's earlier slices (7.577.00 and 7.578.00 on origin, slice 2b carried as 7.580.00). The browser's rule before M3's step 7 deploy, whether or not the deployment has moved into default (the engineering calls with no workspace, settings and setup with the page's), is the e2e layer's own: workspaces-09-engineering-calls and workspaces-05-moved-agents, on the dev mock. The unit layer pins each rule over the real handlers, gate, heartbeat and clients; the live verdict is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/3g3c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

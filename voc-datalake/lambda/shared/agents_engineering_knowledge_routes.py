@@ -57,6 +57,7 @@ from shared.agents_store import get_agents_table
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_client_and_table as _client_and_table
 from shared.engineering_agents import require_engineering_on
+from shared.engineering_gate import require_engineering_admin
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.exceptions import (
     AuthorizationError,
@@ -67,7 +68,7 @@ from shared.exceptions import (
 )
 from shared.logging import logger, tracer
 from shared.project_access import Caller
-from shared.project_gate import caller_from_event, require_admin_caller
+from shared.project_gate import caller_from_event
 from shared.request_body import json_object_body
 from shared.route_answers import json_response as _json
 
@@ -98,7 +99,7 @@ def _admin() -> Caller:
     """404 while the engineering agents are off, then 403 for anyone but an administrator acting for themselves."""
     require_engineering_on()
     caller = caller_from_event(app.current_event.raw_event)
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     return caller
 
 

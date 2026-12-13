@@ -41,6 +41,7 @@ from typing import Any, Final, Literal
 from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError, EndpointConnectionError
 
 from shared import flow_expand, workflow_schema
+from shared.agent_runs_scope import runs_workspace
 from shared.dynamo_values import plain
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
@@ -135,7 +136,7 @@ def revision_reader(table: Any) -> flow_expand.ReadRevision:
     from shared import agents_store as store
 
     def read(workflow_id: str, revision: int) -> Mapping[str, Any] | None:
-        found = store.get_revision(table, workflow_id, revision, workspace=None)
+        found = store.get_revision(table, workflow_id, revision, workspace=runs_workspace())
         definition = None if found is None else found.get('definition')
         return definition if isinstance(definition, Mapping) else None
     return read
@@ -558,7 +559,7 @@ def start_agent_run(table: Any, agent: Mapping[str, Any], workflow: Mapping[str,
         trigger=start.trigger, requested_by=start.requested_by, workflow_revision=flow.revision,
         trigger_detail=start.trigger_detail, counts_against_daily_cap=start.counts_against_daily_cap,
         daily_cap=start.daily_cap, extra_agent_sets=start.extra_agent_sets, run_fields=fields, run_id=run_id,
-        issue_claim=claim if start.claim else None)
+        issue_claim=claim if start.claim else None, workspace=runs_workspace())
     run = store.start_run(table, agent, request, now=now)
     if run is None:
         return AgentRunStarted(None)
@@ -566,14 +567,16 @@ def start_agent_run(table: Any, agent: Mapping[str, Any], workflow: Mapping[str,
         store.claim_issue_if_free(table, claim)   # (a rerun keeps an earlier claim; a first run takes it)
     answer = invoke_start(client, function, payload)
     if answer.outcome in ('started', 'uncertain'):
-        store.mark_engineering_running(table, agent['agent_id'], run_id)
+        store.mark_engineering_running(table, agent['agent_id'], run_id, workspace=runs_workspace())
         store.append_event(table, agent['agent_id'], run_id, 'decision',
-                           f'Engineering run {engineering_run_id} started ({start.trigger})', now=now, role='system', workspace=None)
+                           f'Engineering run {engineering_run_id} started ({start.trigger})', now=now, role='system',
+                           workspace=runs_workspace())
     else:
         reason = answer.message or _FAILED_START.get(answer.outcome, 'The engineering run was refused.')
-        store.finish_run(table, agent['agent_id'], run_id, store.RUN_FAILED, now=now, error=reason, workspace=None)
+        store.finish_run(table, agent['agent_id'], run_id, store.RUN_FAILED, now=now, error=reason,
+                         workspace=runs_workspace())
         store.append_event(table, agent['agent_id'], run_id, 'decision', f'Engineering run not started: {reason}',
-                           now=now, role='system', workspace=None)
+                           now=now, role='system', workspace=runs_workspace())
     return AgentRunStarted(run, answer)
 
 
@@ -592,9 +595,11 @@ def end_agent_run(table: Any, agent_id: str, run_id: str, status: str, *, now: A
     if status not in AGENT_RUN_ENDS:
         raise ValueError(f'not an engineering run end: {status}')
     error = None if status == 'done' else f'The engineering run ended {status}'
-    if store.finish_run(table, agent_id, run_id, AGENT_RUN_ENDS[status], now=now, error=error, workspace=None) is None:
+    if store.finish_run(table, agent_id, run_id, AGENT_RUN_ENDS[status], now=now, error=error,
+                        workspace=runs_workspace()) is None:
         return False
-    store.append_event(table, agent_id, run_id, 'decision', f'Engineering run {status}', now=now, role='system', workspace=None)
+    store.append_event(table, agent_id, run_id, 'decision', f'Engineering run {status}', now=now, role='system',
+                       workspace=runs_workspace())
     return True
 
 

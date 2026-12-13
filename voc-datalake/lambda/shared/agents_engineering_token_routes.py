@@ -30,9 +30,10 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 from shared.agents_store import require_agents_table as _agents_table
 from shared.aws import get_dynamodb_resource, get_ssm_client
 from shared.engineering_agents import require_engineering_on as _engineering_on
+from shared.engineering_gate import require_engineering_admin
 from shared.exceptions import ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
-from shared.project_gate import caller_from_event, require_admin_caller
+from shared.project_gate import caller_from_event
 from shared.request_body import json_object_body
 from shared.route_answers import json_response as _json
 
@@ -49,7 +50,7 @@ def _store() -> tuple[Any, Any, Any]:
     anyone but an administrator acting for themselves."""
     _engineering_on()
     caller = caller_from_event(app.current_event.raw_event)
-    require_admin_caller(caller)
+    require_engineering_admin(app.current_event.raw_event)
     from engineering.connectors.connections import (
         PARAMETER_KEY_ENV,
         PARAMETER_PREFIX_ENV,

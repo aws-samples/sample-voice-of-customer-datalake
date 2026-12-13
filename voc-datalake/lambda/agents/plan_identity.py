@@ -103,6 +103,17 @@ def _groups(username: str) -> set[str]:
     return {g['GroupName'] for g in page.get('Groups', []) if isinstance(g, dict) and isinstance(g.get('GroupName'), str)}
 
 
+def is_current_account(sub: str, username: str) -> bool:
+    """Whether ``username`` is, in Cognito now, an enabled account of ``sub`` (``is_current_admin``'s account half),
+    for an engineering agent's owner whose admin role is default's workspace's (3g3-c slice 3). False for an account
+    that is gone, disabled or another person's; :class:`DirectoryUnavailable` when Cognito cannot answer (closed)."""
+    try:
+        _require_current(username, sub)
+    except ApproverRefused:
+        return False
+    return True
+
+
 def is_current_admin(sub: str, username: str) -> bool:
     """Whether ``username`` is, in Cognito now, an enabled account of ``sub`` in ``admins``: the same re-check a plan's
     approver gets, for an engineering agent's owner before each start (agents/heartbeat/engineering.py, 7.47.00).

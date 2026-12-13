@@ -1510,15 +1510,17 @@ def attach_execution(table: Any, agent_id: str, run_id: str, execution_arn: str,
                 'attribute_exists(pk)', workspace=workspace)
 
 
-def mark_engineering_running(table: Any, agent_id: str, run_id: str) -> dict | None:
+def mark_engineering_running(table: Any, agent_id: str, run_id: str, *,
+                             workspace: WorkspaceScope | None) -> dict | None:
     """An engineering agent's queued run once its start wrote (or may have written) its engineering run: ``running``
     until the heartbeat reads that run ended (agents/heartbeat/engineering.py), and (7.71.03) the agent's own
-    ``last_run_status`` with it (``record_last_run_running``). None when it is no longer queued."""
+    ``last_run_status`` with it (``record_last_run_running``). None when it is no longer queued. ``workspace``: the
+    engineering agents' scope (shared/agent_runs_scope.py ``runs_workspace``, 3g3-c slice 3a)."""
     run = _run_update(table, agent_id, run_id, 'SET #st = :running', {'#st': 'status'},
                       {':running': RUN_RUNNING, ':queued': RUN_QUEUED}, 'attribute_exists(pk) AND #st = :queued',
-                      workspace=None)
+                      workspace=workspace)
     if run is not None:
-        record_last_run_running(table, agent_id, run_id, workspace=None)
+        record_last_run_running(table, agent_id, run_id, workspace=workspace)
     return run
 
 

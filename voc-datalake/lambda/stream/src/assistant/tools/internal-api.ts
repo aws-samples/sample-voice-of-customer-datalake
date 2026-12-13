@@ -19,6 +19,7 @@
  */
 import { InvokeCommand, LambdaClient, type InvocationResponse } from '@aws-sdk/client-lambda';
 import { z } from 'zod';
+import { runsWorkspace } from '../plan/agent-runs-scope.js';
 import type { CallerClaims } from '../types.js';
 import { AssistantToolError, type ServerRefusal } from './errors.js';
 import { isRecord } from '../../lib/is-record.js';
@@ -189,7 +190,7 @@ function queryParameters(query: ApiCall['query']): Record<string, string> | null
  * Accept-Encoding (this module decodes plain JSON).
  */
 function proxyHeaders(call: ApiCall, claims: CallerClaims, moved: boolean): Record<string, string> {
-  const workspace = deploymentScoped(call, moved) ? undefined : claims['voc:workspace'];
+  const workspace = namedWorkspace(call, claims, moved);
   return {
     'Content-Type': 'application/json',
     ...(typeof workspace === 'string' ? { 'X-Workspace-Id': workspace } : {}),
@@ -203,8 +204,11 @@ const USER_ACCESS_PATH = /^\/users\/[^/]+\/category-access$/;
 /** The engineering family's routes on the agents API (`/agents/engineering/*`, the workflow templates and a
  *  workflow's expanded view; LOCKSTEP with lambda/shared/engineering_workspace.py `_FAMILY`, the same full match):
  *  with the projects' switch on a header there answers 409 `not_per_workspace_yet`
- *  (lambda/shared/engineering_workspace.py), so they go without one, moved or not, until 3g3-c. */
+ *  (lambda/shared/engineering_workspace.py), so they go without one, moved or not, while the engineering scope is
+ *  `default`; once it is default's id they name it ({@link namedWorkspace}, 3g3-c slice 3b). */
 const ENGINEERING_PATH = /^\/agents\/engineering(?:\/|$)|^\/workflows\/templates$|^\/workflows\/[^/]+\/expanded$/;
+/** The engineering pages per workspace: settings and setup (LOCKSTEP with frontend/src/api/client.ts). */
+const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)$/;
 
 /**
  * Whether a call goes without the workspace header (7.80.00, docs/multi-workspace.md 3g3-a): the agents API's calls
@@ -220,6 +224,22 @@ export function deploymentScoped(call: ApiCall, moved: boolean = false): boolean
   if (call.fn !== 'agents') return false;
   if (ENGINEERING_PATH.test(call.path)) return true;
   return !moved && !call.path.startsWith('/agents/plans');
+}
+
+/**
+ * The workspace a call names (3g3-c slice 3b): for the engineering family ({@link ENGINEERING_PATH}) the engineering
+ * scope's, once `ENGINEERING_WORKSPACE` names one (`runsWorkspace`: default's id, from M3's step 7 deploy), never the
+ * caller's, since those routes act there and answer any other request 409 (lambda/shared/deployment_freeze_routes.py
+ * `opened_in`, engineering_workspace.py); none for a deployment-scoped call ({@link deploymentScoped}, the engineering
+ * family's while the scope is `default`); else the caller's own.
+ */
+function namedWorkspace(call: ApiCall, claims: CallerClaims, moved: boolean): string | undefined {
+  // The engineering pages per workspace (lambda/shared/engineering_workspace.py `MOVED`: settings and setup) act in
+  // the workspace a request names: the caller's own, as the web app's requestScope keeps them.
+  if (call.fn === 'agents' && PER_WORKSPACE_PATH.test(call.path)) return claims['voc:workspace'];
+  if (call.fn === 'agents' && ENGINEERING_PATH.test(call.path)) return runsWorkspace();
+  if (deploymentScoped(call, moved)) return undefined;
+  return claims['voc:workspace'];
 }
 
 /** The synthetic REST proxy event, exported for the shape tests (`moved`: the deployment has moved into default). */

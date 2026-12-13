@@ -66,8 +66,13 @@ PARTICIPANTS_GATE = 'require_participants_reader'
 # `require_admin_caller` on the deployment's library and the workspace's admin acting for themselves on a workspace's
 # (pinned below).
 LIBRARY_GATE = 'require_library_admin'
+# `require_engineering_admin` (``shared.engineering_gate``, 3g3-c slice 3a): the engineering routes' gate, the MCP tool's
+# one operation, then `require_admin_caller` while the engineering scope is `default` and default's admin acting for
+# themselves (`require_agents_admin` in default's resolved context) once it is default's id (pinned below).
+ENGINEERING_GATE = 'require_engineering_admin'
 GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_board_admin', 'require_settings_admin',
-                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE, LIBRARY_GATE})
+                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE, LIBRARY_GATE,
+                             ENGINEERING_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING_METHODS = frozenset({'post', 'put', 'patch', 'delete'})
 # Top-level statements whose `.value` call runs unconditionally: `f()`, `x = f()`, `x: T = f()`, `return f()`.
@@ -1460,6 +1465,24 @@ def _assert_two_branch_gate(module: str, gate: str, deployment_gate: str, worksp
     assert isinstance(branch[0], ast.Expr)
     assert _called_name(branch[0].value) == 'require_workspace_admin'
     assert any(isinstance(stmt, ast.If) and _raises_authorization_error(stmt.body) for stmt in branch[1:])
+
+
+def test_the_engineering_gate_checks_each_path():
+    """`require_engineering_admin`: the MCP tool's pass returns only after `delegated_op_allowed`; while the scope is
+    `default` (`own is None`) `require_admin_caller`, then return; else a context that is not default's raises, and the
+    last call is `require_agents_admin`, which refuses a delegated caller and anyone but the workspace's admin."""
+    functions = _module_functions(ast.parse((SHARED_DIR / 'engineering_gate.py').read_text(encoding='utf-8')))
+    body = functions[ENGINEERING_GATE].body[1:]   # after its docstring
+    branches = [stmt for stmt in body if isinstance(stmt, ast.If)]
+    assert 'delegated_op_allowed' in ast.unparse(branches[0].test)
+    assert ast.unparse(branches[1].test) == 'own is None'
+    assert [_called_name(stmt.value) for stmt in branches[1].body if isinstance(stmt, ast.Expr)] == [
+        'require_admin_caller']
+    assert isinstance(branches[1].body[-1], ast.Return)
+    assert ast.unparse(branches[2].test) == 'context is None or context.ws != own'
+    assert isinstance(branches[2].body[0], ast.Raise)
+    last_call = [stmt for stmt in body if isinstance(stmt, ast.Expr)][-1]
+    assert _called_name(last_call.value) == AGENTS_GATE
 
 
 def test_the_boards_two_path_gate_checks_each_path():

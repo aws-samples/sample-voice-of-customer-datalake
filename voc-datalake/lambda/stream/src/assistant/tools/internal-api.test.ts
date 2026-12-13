@@ -124,6 +124,51 @@ describe('buildProxyEvent', () => {
     expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
   });
 
+  // 3g3-c slice 3b: an engineering call names the engineering scope's workspace once the step 7 deploy sets it (the
+  // routes act there after the move), never the caller's; before, it goes without the header as every agents call.
+  it.each([['/agents/engineering'], ['/agents/engineering/runs'], ['/agents/engineering/ER0123/steer'], ['/workflows/templates'], ['/workflows/wf_0123456789ab/expanded']])(
+    "sends an engineering call to %s with the engineering scope's workspace once it is one", (path) => {
+      vi.stubEnv('ENGINEERING_WORKSPACE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9');
+      const event = buildProxyEvent({ fn: 'agents', method: 'GET', path, resource: '/agents/{proxy+}' },
+        { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+      vi.unstubAllEnvs();
+      expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json',
+        'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9' });
+    });
+
+  it.each([[undefined], ['default'], ['']])('sends an engineering call without the header while the scope is %s', (scope) => {
+    vi.stubEnv('ENGINEERING_WORKSPACE', scope);
+    const event = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/engineering/runs',
+      resource: '/agents/{proxy+}' }, { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    vi.unstubAllEnvs();
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
+  });
+
+  it("keeps the engineering settings and setup on the caller's workspace, as the web app does", () => {
+    vi.stubEnv('ENGINEERING_WORKSPACE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9');
+    const claims = { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' };
+    const settings = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/engineering/settings',
+      resource: '/agents/{proxy+}' }, claims);
+    const setup = buildProxyEvent({ fn: 'agents', method: 'PUT', path: '/agents/engineering/setup',
+      resource: '/agents/{proxy+}' }, claims);
+    vi.unstubAllEnvs();
+    expect([settings.headers, setup.headers]).toStrictEqual([
+      { 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' },
+      { 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' }]);
+  });
+
+  it('never gives the scope to another agents call, or to another function', () => {
+    vi.stubEnv('ENGINEERING_WORKSPACE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9');
+    const claims = { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' };
+    const agents = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/engineeringx', resource: '/agents/{proxy+}' },
+      claims);
+    const projects = buildProxyEvent({ ...JOBS_CALL, path: '/agents/engineering/runs' }, claims);
+    vi.unstubAllEnvs();
+    expect(agents.headers).toStrictEqual({ 'Content-Type': 'application/json' });
+    expect(projects.headers).toStrictEqual({ 'Content-Type': 'application/json',
+      'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+  });
+
   it("keeps the workspace header on a plan's call", () => {
     const event = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/plans/pl_0123456789ab', resource: '/agents/{proxy+}' },
       { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });

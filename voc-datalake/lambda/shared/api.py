@@ -412,9 +412,11 @@ def _refuse_deployment_writes_while_frozen(app: APIGatewayRestResolver, next_mid
     if deployment_freeze_routes.always_refused(route) or workspace is None:
         # The freeze's refusal, then after the move (a mark row, no freeze) the route's class, on one read: a moved
         # write naming no workspace and a route that ignores the header answer a non-retryable 409, a shared route
-        # goes on; with a header only a route moved even with one is refused (route split, slice A).
+        # goes on; with a header only a route moved even with one is refused (route split, slice A), but an
+        # engineering route with the engineering scope's own header once that scope is default's id (3g3-c slice 3a).
         route_class = deployment_freeze_routes.class_of(route)
-        if workspace is not None and route_class != deployment_freeze.ROUTE_MOVED_EVEN:
+        if workspace is not None and (route_class != deployment_freeze.ROUTE_MOVED_EVEN
+                                      or deployment_freeze_routes.opened_in(route, workspace)):
             route_class = deployment_freeze.ROUTE_SHARED
         deployment_freeze.refuse_after_the_move(route_class, message=deployment_freeze_routes.moved_message(route))
         return next_middleware(app)

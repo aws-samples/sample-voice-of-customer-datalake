@@ -33,9 +33,9 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.engineering_agents import engineering_agents_on
+from shared.engineering_gate import require_engineering_admin
 from shared.exceptions import NotFoundError, ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
-from shared.project_gate import caller_from_event, require_admin_caller
 
 __all__ = ['app']
 
@@ -53,7 +53,7 @@ def _bucket() -> str:
     bucket = os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
     if not (engineering_agents_on() and bucket):
         raise NotFoundError(NOT_FOUND)
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    require_engineering_admin(app.current_event.raw_event)
     return bucket
 
 
