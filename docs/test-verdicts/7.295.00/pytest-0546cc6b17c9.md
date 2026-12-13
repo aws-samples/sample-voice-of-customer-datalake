@@ -1,12 +1,12 @@
 ---
 item: 7.295.00
 test: voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_the_transcript_job_saves_the_persona_interview_in_the_workspace
-digest: 728209b4c7dd617c1eab8ed96fdab53140271dea49e985af58ee1adc1eefa019
+digest: 9059af6c3b539d4c057a6b7c3018efa01e3fede1098ee0bd2d91e8fede85e89f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-h/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A persona interview's transcript document is saved as a child of the deployment'
 diff --git a/voc-datalake/lambda/shared/voice_transcripts.py b/voc-datalake/lambda/shared/voice_transcripts.py
 --- a/voc-datalake/lambda/shared/voice_transcripts.py
 +++ b/voc-datalake/lambda/shared/voice_transcripts.py
-@@ -226,7 +226,7 @@
+@@ -260,7 +260,7 @@
          }
  
      return create_counted_project_child(stores.projects, project_id, 'doc', build, now=stores.now(),
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/lambda/shared/voice_transcripts.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py F            [100%]
-voc-datalake/lambda/api/test/test_voice_routes_workspace.py:406: in test_the_transcript_job_saves_the_persona_interview_in_the_workspace
+voc-datalake/lambda/api/test/test_voice_routes_workspace.py:429: in test_the_transcript_job_saves_the_persona_interview_in_the_workspace
 E   AssertionError: assert {'status': 'failed'} == {'status': 'completed'}
 E     
 E     Differing items:
 E     {'status': 'failed'} != {'status': 'completed'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_the_transcript_job_saves_the_persona_interview_in_the_workspace
-========================= 1 failed, 1 warning in 1.10s =========================
+========================= 1 failed, 1 warning in 1.00s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `voice_transcripts.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
 - **Judged** by voc-eval/222 on voc-lead's carry of voc-mp-h's 3h-S3c slices as 7.295.00 (tree 1b1d6f80, at 5ab4a9878), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.295.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

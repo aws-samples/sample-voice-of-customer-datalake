@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts::the workspace header once the deployment has moved into default > goes as before the move when it is not known (an unknown move, the default)
-digest: 4e51b08c6f74c13888501bc52b358a862f576389cb6a0b296f0413c779b16f7d
+digest: f6587abfe18c182125a1f1d22ba1bd0e05e7758b977ee1209c375522393b83b4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -34,43 +34,55 @@ staged), the gate's own pinned command. The author's tree was not edited.
 deploymentScoped now assumes moved when it is not told, so an agents call is no longer deployment-scoped by default. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts b/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
-@@ -1,1 +1,1 @@
+@@ -219,7 +219,7 @@
+  * workspace header (outside a workspace they would answer the move's 409), but the engineering family's
+  * ({@link ENGINEERING_PATH}); a user's category access stays the deployment's row (docs (e4), owed on its own).
+  */
 -export function deploymentScoped(call: ApiCall, moved: boolean = false): boolean {
 +export function deploymentScoped(call: ApiCall, moved: boolean = true): boolean { // voc-eval2 break
+   if (call.fn === 'users') return USER_ACCESS_PATH.test(call.path);
+   if (call.fn !== 'agents') return false;
+   if (ENGINEERING_PATH.test(call.path)) return true;
 ```
 
 ## Red
 
 ```
-   → expected [ …(2) ] to strictly equal [ …(2) ]
+     × goes as before the move when it is not known (an unknown move, the default) 6ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 101 skipped (102)
  FAIL  src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > goes as before the move when it is not known (an unknown move, the default)
 AssertionError: expected [ …(2) ] to strictly equal [ …(2) ]
 - Expected
 + Received
+-   true,
++   false,
+ ❯ src/assistant/tools/internal-api.test.ts:490:76
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After the file was copied back and compared byte-identical:
 
 ```
-✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > goes as before the move when it is not known (an unknown move, the default) 1ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
+✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > goes as before the move when it is not known (an unknown move, the default) 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
 ```
 
 ```
 ✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > goes as before the move when it is not known (an unknown move, the default) 2ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
 ```
 
 ```
-✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > goes as before the move when it is not known (an unknown move, the default) 1ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
+✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > goes as before the move when it is not known (an unknown move, the default) 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
 ```
 
 ## Reasons
@@ -83,3 +95,4 @@ Tests  1 passed | 91 skipped (92)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

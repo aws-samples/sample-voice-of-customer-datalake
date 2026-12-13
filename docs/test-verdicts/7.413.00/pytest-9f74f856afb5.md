@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_a_workspaces_own_scan_writes_no_run_row[workspace-tick]
-digest: d8225481d5814c10fe8f5a9b9ca429013c0bfed038e39fd0340e12b699c67360
+digest: 4bcf7df8d43acc914825e87127ea674a67f17ecc52de61ba0980e7f76a5476ab
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ _________ test_a_workspaces_own_scan_writes_no_run_row[workspace-tick] _________
     assert _rows(_aggregates()) == []
 E   assert [{'pk': 'MIGR...+00:00', ...}] == []
 E     
-E     Left contains one more item: {'pk': 'MIGRATION#job_runs', 'sk': "radar_scan#<MagicMock name='mock.aws_request_id' id='258702102177376'>#64ea697601c31336", 'job': 'radar_scan', 'started_at': '2026-12-13T12:00:00.313070+00:00', ...}
+E     Left contains one more item: {'pk': 'MIGRATION#job_runs', 'sk': "radar_scan#<MagicMock name='mock.aws_request_id' id='264925608847280'>#eb4b5da6b861389c", 'job': 'radar_scan', 'started_at': '2026-12-13T12:00:00.320583+00:00', ...}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_a_workspaces_own_scan_writes_no_run_row[workspace-tick]
 ============================== 1 failed in 0.43s ===============================
@@ -68,11 +68,11 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_a_workspaces_own_scan_writes_no_run_row[workspace-tick]
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -90,5 +90,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_record
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.413.00, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

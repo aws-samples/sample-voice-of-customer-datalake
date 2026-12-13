@@ -1,12 +1,12 @@
 ---
 item: 7.557.00
 test: voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
-digest: e819d15a8c72bda6345c43fe579c5c9fe49170839c3d19bda960207c2cbd8f14
+digest: f0d94ce0ea9b4c108445c251d832c8b235d001f84c3b2a5fd3833cab3db2bca7
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -50,11 +50,11 @@ _ test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_
     assert _outside(rows) == before
 E   AssertionError: assert [{'table': 'r...'), ...}, ...] == [{'table': 'r...00000a'}, ...]
 E     
-E     At index 5 diff: {'table': 'requests', 'pk': 'RATE#brd_0000000a#*#2026-12-11', 'sk': 'COUNT', 'requests': Decimal('1'), 'ttl': Decimal('1797163200')} != {'table': 'requests', 'pk': 'SLUG#brd-0000000a', 'sk': 'BOARD', 'board_id': 'brd_0000000a'}
+E     At index 5 diff: {'table': 'requests', 'pk': 'RATE#brd_0000000a#*#2026-12-13', 'sk': 'COUNT', 'requests': Decimal('1'), 'ttl': Decimal('1797336000')} != {'table': 'requests', 'pk': 'SLUG#brd-0000000a', 'sk': 'BOARD', 'board_id': 'brd_0000000a'}
 E     Left contains 2 more items, first extra item: {'table': 'requests', 'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SLUG#brd-0000000b', 'sk': 'BOARD', 'board_id': 'brd_0000000b'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
-============================== 1 failed in 0.93s ===============================
+============================== 1 failed in 1.12s ===============================
 ```
 
 ## Green
@@ -63,15 +63,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspace.py::test_an_admitted_visitor_files_and_plus_ones_on_a_workspaces_open_board_in_it_alone
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 1.27s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ## Reasons
@@ -82,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_feature_boards_public_workspa
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

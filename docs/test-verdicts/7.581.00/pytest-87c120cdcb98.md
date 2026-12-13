@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_once_moved_the_tick_starts_each_workspaces_scan_then_skips_the_deployments
-digest: cd52ac45421527742488abc7646b75401d3737dc2c747e4db0a8d2ed334232ed
+digest: 60cb5c7cda04939195c9dddf196e9124692f8de5ea25c44d1ad1e6e5964dc422
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -52,24 +52,24 @@ E
 E     At index 0 diff: {'status': 'skipped', 'reason': 'deployment_frozen'} != {'status': 'skipped', 'reason': 'deployment_moved'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_once_moved_the_tick_starts_each_workspaces_scan_then_skips_the_deployments
-============================== 1 failed in 0.94s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_once_moved_the_tick_starts_each_workspaces_scan_then_skips_the_deployments
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

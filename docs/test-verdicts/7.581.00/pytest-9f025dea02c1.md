@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_without_the_freeze_the_tick_fans_out_then_runs_as_before
-digest: ae700f2f0e19b7a6c471ea02781dae0a9405f43a9023a761ee357ebe28a7e7ce
+digest: fa77d18aa62e2e46f6e8fc5061cbbdc492cbfb4629ec1b56ff731d78ec28a9e3
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The tick is put back to reading the freeze alone, so the mark is not read when t
 ```diff
 --- a/voc-datalake/plugins/_shared/base_ingestor.py
 +++ b/voc-datalake/plugins/_shared/base_ingestor.py
-@@ -182,1 +182,1 @@
+@@ -186,1 +186,1 @@
 -    return deployment_branch_closed(_workspaces_table(), read_freeze=deployment_frozen)
 +    return deployment_frozen(_workspaces_table())  # voc-eval2 break
 ```
@@ -53,24 +53,24 @@ E     At index 2 diff: call.run(None) != call.get_item(Key={'pk': 'MIGRATION#mar
 E     Right contains one more item: call.run(None)
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_without_the_freeze_the_tick_fans_out_then_runs_as_before
-============================== 1 failed in 0.26s ===============================
+============================== 1 failed in 0.11s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_without_the_freeze_the_tick_fans_out_then_runs_as_before
-============================== 1 passed in 0.20s ===============================
+============================== 1 passed in 0.09s ===============================
 ```
 
 ```
-============================== 1 passed in 0.21s ===============================
+============================== 1 passed in 0.09s ===============================
 ```
 
 ```
-============================== 1 passed in 0.20s ===============================
+============================== 1 passed in 0.09s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py:
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

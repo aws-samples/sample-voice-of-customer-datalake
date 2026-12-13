@@ -1,12 +1,12 @@
 ---
 item: 7.509.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
-digest: 3f26ba0002be7c80cacfcb827f99b765761ae718ee1c157f1b39091a3a650160
+digest: 87083a88fcdd802a169e5563ad043ade1c10b87fa1fb27edb8f818d45222b6bf
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 54ab55a5497343599c21fa03e3a821c7a916a453
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ engineering_job loses its AS_DEPLOYMENT_OF clause: a run carried as the deployme
 diff --git a/voc-datalake/lambda/jobs/retention/engineering_lineage.py b/voc-datalake/lambda/jobs/retention/engineering_lineage.py
 --- a/voc-datalake/lambda/jobs/retention/engineering_lineage.py
 +++ b/voc-datalake/lambda/jobs/retention/engineering_lineage.py
-@@ -159,7 +159,7 @@
+@@ -209,7 +209,7 @@
      or the engineering scope's own workspace's (default's, once ``ENGINEERING_WORKSPACE`` names it: its feedback is
      what the agents read from then on). Never any other workspace's (D8)."""
      named = run.get(WORKSPACE_FIELD)
@@ -50,31 +50,39 @@ diff --git a/voc-datalake/lambda/jobs/retention/engineering_lineage.py b/voc-dat
 ## Red
 
 ```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py F [100%]
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:402: in test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
 E   AssertionError: assert False
-E    +  where False = <function has_work at 0xfa9364417110>({'mode': 'erase', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'as_deployment_of': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
-E    +    where <function has_work at 0xfa9364417110> = engineering_lineage.has_work
-FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
-============================== 1 failed in 0.19s ===============================
+E    +  where False = <function has_work at 0xef5e4f40e1f0>({'mode': 'erase', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'as_deployment_of': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
+E    +    where <function has_work at 0xef5e4f40e1f0> = engineering_lineage.has_work
+FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
+========================= 1 failed, 1 warning in 0.30s =========================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `engineering_lineage.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
-============================== 1 passed in 0.17s ===============================
-```
-
-```
-============================== 1 passed in 0.16s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.25s =========================
 ```
 
 ```
-============================== 1 passed in 0.16s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.25s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.25s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.509.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree 54ab55a5 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.509.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval2: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

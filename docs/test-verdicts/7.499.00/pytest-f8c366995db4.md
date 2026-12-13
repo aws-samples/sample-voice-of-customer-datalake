@@ -1,12 +1,12 @@
 ---
 item: 7.499.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py::test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun
-digest: 02bd2fd2cd6753564783a01db89b1efff51b0ac95339e1896dbc7274ae12b81e
+digest: b315e8a1f1797c359eeeba996561c28e957a3b08387d94ff81b0b515b5e4b41c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 8df117e84
-tree: 54ab55a5497343599c21fa03e3a821c7a916a453
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -30,23 +30,16 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-the child's META is cleared before its runs-list row: a stop between them leaves the list row for good (the rerun reads META's marker and never matches)
+the child's META is cleared before its runs-list row: a stop between them leaves the list row for good (the rerun reads META's marker and never matches) (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: The child's META is cleared before its runs-list row, so a stop between the two leaves the list row naming the person for good (the rerun reads the META's marker and never matches), breaking the list-row-first order.)
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/engineering_actors.py b/voc-datalake/lambda/jobs/retention/engineering_actors.py
 --- a/voc-datalake/lambda/jobs/retention/engineering_actors.py
 +++ b/voc-datalake/lambda/jobs/retention/engineering_actors.py
-@@ -206,8 +206,8 @@
-         # the other way, a rerun would read the META's marker and never match the list row again.
-         list_row = {'pk': runlist_partition(walked, part['month']), 'sk': listed,
-                     PARENT: {'by': _value_at(meta, _PARENT_BY)}}
--        _clear(run, view, list_row, (_PARENT_BY,), people, started)
--        _clear(run, view, meta, META_PATHS, people, started)
-+        _clear(run, view, meta, META_PATHS, people, started)  # voc-eval break
-+        _clear(run, view, list_row, (_PARENT_BY,), people, started)  # voc-eval break
-         return {**part, 'stage': 1, 'at': None}
-     rows, following = query_page(view, partition, part['at'], ConsistentRead=True, Limit=PAGE,
-                                  **merged(sort_key(SK_BEGINS, {':sk': ROW_PREFIXES[stage - 1]}), _ROW_READ))
+@@ -342,2 +342,2 @@
+-    _clear(run, view, list_row, (_PARENT_BY,), people, started)
+-    _clear(run, view, meta, META_PATHS, people, started)
++    _clear(run, view, meta, META_PATHS, people, started)  # voc-eval2 break
++    _clear(run, view, list_row, (_PARENT_BY,), people, started)  # voc-eval2 break
 ```
 
 ## Red
@@ -60,7 +53,7 @@ E
 E     At index 1 diff: 'b6a3e0c2-4f1d-4b8e-9c2a-7d5e1f0a3b9c' != 'erased:person'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py::test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
@@ -69,15 +62,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py::test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 1.06s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ## Reasons
@@ -92,5 +85,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_actors
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 54ab55a5 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.499.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

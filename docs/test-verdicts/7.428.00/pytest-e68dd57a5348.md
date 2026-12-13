@@ -1,12 +1,12 @@
 ---
 item: 7.428.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_a_paused_agent_copied_off_ends_its_pause_kept_for_the_runs_slice
-digest: 48c260e968869a376605b10f7963d447b47e07d020fa47311b78f13bfe515405
+digest: c42fd2279ef095384036a095e90356295b112fdc1675991df66b33a18cf765ea
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_agents.py b/voc-datalake/scripts/workspaces/migration_agents.py
-index 847b0053b..c0050a914 100644
 --- a/voc-datalake/scripts/workspaces/migration_agents.py
 +++ b/voc-datalake/scripts/workspaces/migration_agents.py
-@@ -130,7 +130,7 @@ def _copied_off(item: Mapping[str, Any]) -> dict[str, Any]:
+@@ -124,7 +124,7 @@
      copied.update({'enabled': False, MIGRATION_ENABLED: True})
      if item.get('paused') is True:
          copied['paused'] = False
@@ -48,69 +47,43 @@ index 847b0053b..c0050a914 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____ test_a_paused_agent_copied_off_ends_its_pause_kept_for_the_runs_slice _____
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_agents.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py:120: in test_a_paused_agent_copied_off_ends_its_pause_kept_for_the_runs_slice
-    assert meta['migration_paused'] == {'at': '2026-12-02T09:00:00+00:00', 'by': 'ada'}
 E   AssertionError: assert {'by': 'ada'} == {'at': '2026-..., 'by': 'ada'}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Right contains 1 more item:
 E     {'at': '2026-12-02T09:00:00+00:00'}
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,522+0000","service":"test-shared","workspace_id":"ws_01M9JFJY071693A4A25N79X9RV"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_a_paused_agent_copied_off_ends_its_pause_kept_for_the_runs_slice
-============================== 1 failed in 0.73s ===============================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_agents.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-
-============================== 1 passed in 0.70s ===============================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-
-============================== 1 passed in 0.68s ===============================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-
-============================== 1 passed in 0.72s ===============================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -118,3 +91,4 @@ A paused agent is always an enabled one (shared/agents_store.py): copied off, it
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval3: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

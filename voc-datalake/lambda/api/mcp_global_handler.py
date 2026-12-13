@@ -104,6 +104,7 @@ from shared.request_workspace import current_role_by_status
 from shared.tables import configured_table, get_jobs_table, get_projects_table, get_workspaces_table
 from shared.tracing import deferred_xray_provider
 from shared.warm_init import warm_at_init
+from shared.workspace import WORKSPACE_ADMIN
 from shared.ws_repo import WorkspaceStatusCheck
 
 logger = Logger()
@@ -453,9 +454,6 @@ def _minter_still_admin(row: Mapping[str, Any], tool: GlobalTool | None = None) 
         return False
     return any(g.get('GroupName') == ADMIN_GROUP for g in groups.get('Groups', []) if isinstance(g, dict))
 
-
-#: A workspace member's admin role (shared/workspace.py ``is_workspace_admin``).
-WORKSPACE_ADMIN: Final = 'admin'
 
 #: The tools a token minted inside a workspace is never offered (7.80.00): it sends that workspace's X-Workspace-Id
 #: to the agents API too, where a delegated caller writes nothing and no run starts (shared/agents_gate.py,

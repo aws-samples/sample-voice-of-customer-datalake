@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py::test_the_tick_is_recorded_live_while_it_runs
-digest: da995b4e8b5db599568dbbb00a50e9404eacc070c804fdbfe4187997bce93724
+digest: 89fdce881e732020dfd405378e0be4ad5b1c0090d44f28af09feb6cba41dc396
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The agents' heartbeat records and ends its row before the tick runs.
 diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lambda/agents/heartbeat/handler.py
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -706,4 +706,5 @@
+@@ -731,4 +731,5 @@
      # lands. Without ``AGGREGATES_TABLE`` the tick fails before it reads an agent.
      aggregates = _table(AGGREGATES_TABLE) if AGGREGATES_TABLE else None
      with recorded_run(aggregates, 'agent_heartbeat', context, datetime.now(UTC)):
@@ -56,7 +56,7 @@ E
 E     At index 0 diff: [('agent_heartbeat#req-scheduled-1', True)] != [('agent_heartbeat#req-scheduled-1', False)]
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py::test_the_tick_is_recorded_live_while_it_runs
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.83s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py::test_the_tick_is_recorded_live_while_it_runs
-============================== 1 passed in 0.48s ===============================
-```
-
-```
-============================== 1 passed in 0.48s ===============================
-```
-
-```
 ============================== 1 passed in 0.49s ===============================
+```
+
+```
+============================== 1 passed in 0.69s ===============================
+```
+
+```
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -86,5 +86,5 @@ PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_record
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.405.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.405.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

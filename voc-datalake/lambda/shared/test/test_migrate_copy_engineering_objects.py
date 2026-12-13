@@ -52,20 +52,25 @@ def script():
                               'migration_engineering_objects'))
 
 
-@pytest.fixture
-def deployment(script) -> Iterator[SimpleNamespace]:
-    """The shared deployment with an engineering workspace bucket in moto, and the store's bucket reads and copies
-    wired to it (as store_for wires them)."""
+def _with_bucket(script, found: SimpleNamespace, *, other: bool) -> SimpleNamespace:
+    """``found``'s deployment with an engineering workspace bucket in moto holding ``OBJECTS`` (and ``OTHER``), the
+    store's bucket reads and copies wired to it (as store_for wires them)."""
     import boto3
 
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket=BUCKET)
+    for key, (body, content_type) in OBJECTS.items():
+        s3.put_object(Bucket=BUCKET, Key=key, Body=body, **({'ContentType': content_type} if content_type else {}))
+    for key, body in (OTHER if other else {}).items():
+        s3.put_object(Bucket=BUCKET, Key=key, Body=body)
+    return SimpleNamespace(**{**vars(found), 'store': _wired(script, found.store, s3)}, s3=s3)
+
+
+@pytest.fixture
+def deployment(script) -> Iterator[SimpleNamespace]:
+    """The shared deployment with the engineering workspace bucket (``_with_bucket``)."""
     for found in copy_deployment_with_retention(script, ()):   # (7.589.00: voc-retention walks default's id)
-        s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=BUCKET)
-        for key, (body, content_type) in OBJECTS.items():
-            s3.put_object(Bucket=BUCKET, Key=key, Body=body, **({'ContentType': content_type} if content_type else {}))
-        for key, body in OTHER.items():
-            s3.put_object(Bucket=BUCKET, Key=key, Body=body)
-        yield SimpleNamespace(**{**vars(found), 'store': _wired(script, found.store, s3)}, s3=s3)
+        yield _with_bucket(script, found, other=True)
 
 
 @pytest.mark.parametrize('apply', [True, False])
@@ -74,14 +79,8 @@ def test_until_voc_retention_walks_defaults_id_it_is_refused_and_copies_nothing(
     """7.589.00 (the hold lifted): as the engineering rows' steps, refused erasure_not_ready, a dry run too, while
     voc-retention's -c migrationDefault is unset or names another id, nothing copied; with it naming default's id the
     copy goes on (every test below)."""
-    import boto3
-
     for found in copy_deployment_with_retention(script, (), migration_default=named):
-        s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=BUCKET)
-        for key, (body, content_type) in OBJECTS.items():
-            s3.put_object(Bucket=BUCKET, Key=key, Body=body, **({'ContentType': content_type} if content_type else {}))
-        deployment = SimpleNamespace(**{**vars(found), 'store': _wired(script, found.store, s3)}, s3=s3)
+        deployment = _with_bucket(script, found, other=False)
         before = _keys(deployment)
 
         report = _run(script, deployment.store, apply=apply)

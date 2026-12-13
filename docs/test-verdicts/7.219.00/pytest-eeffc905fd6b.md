@@ -1,12 +1,12 @@
 ---
 item: 7.219.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-digest: e697476c5c55033ce78235d0f4cfc60f0db290c0190113da6d731517f57d19b5
+digest: f86d1b6ef0771cc3aa68fd663e111d70d1c07c477061323eefc977c1bddf0296
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -51,12 +51,12 @@ diff --git a/voc-datalake/lambda/shared/company_context.py b/voc-datalake/lambda
 
 ```
 ___________________ test_the_literal_nones_match_the_ratchet ___________________
-<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:812: in test_the_literal_nones_match_the_ratchet
+<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:810: in test_the_literal_nones_match_the_ratchet
     assert not differ, f'literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {differ}'
 E   AssertionError: literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 E   assert not {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-============================== 1 failed in 8.99s ===============================
+============================== 1 failed in 11.46s ==============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-============================== 1 passed in 8.90s ===============================
+============================== 1 passed in 8.89s ===============================
 ```
 
 ```
-============================== 1 passed in 9.76s ===============================
+============================== 1 passed in 8.93s ===============================
 ```
 
 ```
-============================== 1 passed in 8.76s ===============================
+============================== 1 passed in 8.87s ===============================
 ```
 
 ## Reasons
@@ -112,4 +112,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.219.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.219.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.219.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

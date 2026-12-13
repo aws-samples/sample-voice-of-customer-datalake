@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_target_decided_before_an_interruption_is_never_decided_twice
-digest: c19715434baea7cd2ff9b97030f93a3fa1f5c9b9bbbd116bf609944c0955128e
+digest: f8bcd2fa067365ae669c66f047b12845e259c20d2ef9fd4b4563f2081501f68d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ A decided target's message is not marked before the email comes back. In the scr
 ```diff
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -480,3 +480,3 @@
+@@ -519,3 +519,3 @@
 -        for target in decided:
 -            try:
 -                target.state.mark_message(prepared.item_id)
@@ -64,14 +64,14 @@ A decided target's message is not marked before the email comes back. In the scr
 
 ```
 _____ test_a_target_decided_before_an_interruption_is_never_decided_twice ______
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:212: in test_a_target_decided_before_an_interruption_is_never_decided_twice
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:214: in test_a_target_decided_before_an_interruption_is_never_decided_twice
     assert [m.get('workspace_id', '') for m in queued(aws)] == ['']
 E   AssertionError: assert ['', 'ws_01JC...X2Y4A5B6C7D8'] == ['']
 E     
 E     Left contains one more item: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_target_decided_before_an_interruption_is_never_decided_twice
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
@@ -80,15 +80,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_target_decided_before_an_interruption_is_never_decided_twice
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ## Reasons
@@ -100,4 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

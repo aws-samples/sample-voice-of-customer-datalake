@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_operators_page_cap_reaches_the_object_steps
-digest: efa7faaf35a20f98ae618c199812e2776128b2d73f1a244630ba047edd8687c5
+digest: 0febf7f00cb70067cf61febab317b7c4914fefa9697bb3b159e132967fb04945
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The engineering objects step is not given the operator's page cap.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -4451,7 +4451,7 @@
+@@ -4450,7 +4450,7 @@
                      ENGINEERING_OBJECTS: engineering_objects_step, MEMORY_IMPORTS: memory_imports_step,
                      IMPORT_PROCESSED: import_processed_step, DELTA_GONE: delta_gone_step}
  #: The steps that walk pages, given the operator's ``--max-pages``.
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py F [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py:278: in test_the_operators_page_cap_reaches_the_object_steps
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py:281: in test_the_operators_page_cap_reaches_the_object_steps
 E   AssertionError: assert {'engineering...s', 'objects'} <= frozenset({'a...ations', ...})
 E     
 E     Extra items in the left set:
 E     'engineering-objects'
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_operators_page_cap_reaches_the_object_steps
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.415.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 57 (at 8df117e84, staged tree 94f71b76): 7.580.00 (3g3-c slice 2b) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

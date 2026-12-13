@@ -30,8 +30,8 @@ Administrators only, acting for themselves (403 for anyone else, a delegated cre
 shared/engineering_scope.py), like the agents (phase 3 of docs/multi-workspace.md).
 
 **MCP for runs (7.53.00).** Three of these routes also admit the global MCP server's engineering tools
-(shared/mcp_global_tools_engineering.py), each for its one operation (``_engineering_caller``, through
-``project_access.delegated_op_allowed``): the runs list (``runs_list``), the retrospective (``run_analysis``)
+(shared/mcp_global_tools_engineering.py), each for its one operation (``require_engineering_admin``'s ``op``,
+through ``project_access.delegated_op_allowed``): the runs list (``runs_list``), the retrospective (``run_analysis``)
 and the steering (``run_steer``). The principal is never an admin (a write token whose minter is still an
 administrator, re-checked by the MCP Lambda on every call); its steering is logged with ``via: mcp:<token>`` and the
 minter, and the conversation records it as the minter's, marked as sent over MCP (``MCP_STEER_MARK``). Every other
@@ -117,13 +117,6 @@ def _caller() -> Caller:
     return caller_from_event(app.current_event.raw_event)
 
 
-def _engineering_caller(op: str | None = None) -> Caller:
-    """An administrator acting for themselves, or, for ``op``, the global MCP server's engineering tool of that one
-    operation (never an admin: see the module's header); 403 for anyone else."""
-    return require_engineering_admin(app.current_event.raw_event, op=op)
-
-
-
 def _query(name: str) -> str | None:
     params = app.current_event.query_string_parameters or {}
     value = params.get(name)
@@ -138,7 +131,7 @@ def _tables(op: str | None = None) -> tuple[str, str]:
     table, bucket = os.environ.get('ENGINEERING_TABLE', ''), os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
     if not (engineering_agents_on() and table and bucket):
         raise NotFoundError(RUN_NOT_FOUND)
-    _engineering_caller(op)
+    require_engineering_admin(app.current_event.raw_event, op=op)
     return table, bucket
 
 

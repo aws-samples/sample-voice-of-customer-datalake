@@ -207,6 +207,10 @@
     {
       "key": "FREEZE_READ_ATTRIBUTES|TABLE_KEY::lambda/jobs/workspace_export/pages.py,lambda/shared/migration_freeze.py",
       "reason": "the migration's freeze row's read projection (shared/migration_freeze.py, held to its IAM grant by a LOCKSTEP test) and the export's page keys (jobs/workspace_export/pages.py): the same two key names by coincidence of two contracts whose rules move apart (3h-M3s-1)"
+    },
+    {
+      "key": "DEPLOYMENT_VOICE_PLACE|SCRATCH_PREFIX::*",
+      "reason": "the deployment's voice scratch place: jobs/retention/voice_scratch.py keeps its own copy so the retention worker does not import shared/voice_sessions.py's graph (persona grounding, product sources, SigV4) at its cold start; held equal by test_voice_scratch_erasure.py's test_the_places (LOCKSTEP), train 58's landing review"
     }
   ]
 }

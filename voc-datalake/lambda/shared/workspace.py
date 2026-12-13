@@ -88,6 +88,8 @@ from shared.ws_repo import scope_of
 # WORKSPACE_HEADER, the request header that names the workspace (HTTP header names are case-insensitive), has its one
 # home in shared/deployment_freeze.py, which the resolver's own middleware imports without this module.
 ROLES: Final = frozenset({'viewer', 'editor', 'admin'})
+#: A workspace member's admin role (``is_workspace_admin``), as a re-check of a stored role compares it.
+WORKSPACE_ADMIN: Final = 'admin'
 #: On a ``USER#{sub}`` / ``WS#{ws}`` row the migration's member pass wrote (M2c): True until M3 opens default, and
 #: until then ``list_my_workspaces`` leaves the row out.
 MIGRATION_PENDING: Final = 'migration_pending'

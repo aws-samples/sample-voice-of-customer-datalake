@@ -72,7 +72,7 @@ Permissions:
   (the automations that run it, read as the agents are, and the flows that call it) is answered with it, and the
   save of a flow other automations run needs ``confirm_shared: true`` (409 ``shared_flow`` with them otherwise).
 - MCP for runs (7.53.00, docs/mcp.md): the global MCP server's five engineering tools reach five operations, and only
-  those, each admitted for itself (``_engineering_caller``, ``project_access.delegated_op_allowed``) for a
+  those, each admitted for itself (shared/engineering_gate.py ``require_engineering_admin``'s ``op``) for a
   write token whose minter is still an administrator, never as an admin: the runs list, a run's overview
   (``GET /agents/engineering/<run_id>``), its retrospective and its steering (shared/agents_engineering_run_routes.py),
   and a request for a Run now (``POST /agents/engineering/requests``, engineering/run_requests.py: a row that waits
@@ -1821,19 +1821,13 @@ def get_engineering_scorecards(role: str):
 app.include_router(agents_engineering_knowledge_routes.app)
 
 
-def _engineering_caller(op: str | None = None) -> Caller:
-    """An administrator acting for themselves, or, for ``op``, the global MCP server's engineering tool of that one
-    operation (7.53.00: never an admin, ``project_access.delegated_op_allowed``); 403 for anyone else."""
-    return require_engineering_admin(app.current_event.raw_event, op=op)
-
-
 def _engineering_tables(run_id: str, op: str | None = None) -> tuple[str, str]:
     """The engineering table and bucket, for an administrator (or ``op``'s MCP tool; 403 for anyone else; 404 for a
     bad run id and while the module is off)."""
     table, bucket = os.environ.get('ENGINEERING_TABLE', ''), os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
     if not (engineering_agents_on() and table and bucket):
         raise NotFoundError(ENGINEERING_RUN_NOT_FOUND)
-    _engineering_caller(op)
+    require_engineering_admin(app.current_event.raw_event, op=op)
     # Imported here: the package ships only in a deployment with the engineering agents on.
     from engineering.workspace.layout import ID
 
@@ -2170,7 +2164,7 @@ def _run_requests(op: str | None = None) -> tuple[Any, Caller]:
     table = os.environ.get('ENGINEERING_TABLE', '')
     if not (engineering_agents_on() and table):
         raise NotFoundError(REQUEST_NOT_FOUND)
-    caller = _engineering_caller(op)
+    caller = require_engineering_admin(app.current_event.raw_event, op=op)
     from engineering.run_requests import RunRequests  # (the package ships only with the module)
     from shared.aws import get_dynamodb_client
 

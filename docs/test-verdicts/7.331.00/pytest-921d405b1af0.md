@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_deferral_is_counted_on_its_own_counters
-digest: c19715434baea7cd2ff9b97030f93a3fa1f5c9b9bbbd116bf609944c0955128e
+digest: f8bcd2fa067365ae669c66f047b12845e259c20d2ef9fd4b4563f2081501f68d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ A deferral is counted on the deployment's counters whatever target deferred. (Re
 ```diff
 --- a/voc-datalake/lambda/email_intake/handler.py
 +++ b/voc-datalake/lambda/email_intake/handler.py
-@@ -153,1 +153,1 @@
+@@ -180,1 +180,1 @@
 -    for state in error.states or (ctx.state,):
 +    for state in ((*error.states, ctx.state) if error.states else (ctx.state,)):
 ```
@@ -60,15 +60,15 @@ A deferral is counted on the deployment's counters whatever target deferred. (Re
 
 ```
 __________ test_a_workspaces_deferral_is_counted_on_its_own_counters ___________
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:189: in test_a_workspaces_deferral_is_counted_on_its_own_counters
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:191: in test_a_workspaces_deferral_is_counted_on_its_own_counters
     assert 'Item' not in aws['aggregates'].get_item(Key=inbox.stats_key(DAY))
-E   AssertionError: assert 'Item' not in {'Item': {'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02', 'deferred': Decimal('1'), 'ttl': Decimal('1804766400')}, 'Re...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}
-E    +  where {'Item': {'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02', 'deferred': Decimal('1'), 'ttl': Decimal('1804766400')}, 'Re...i, 11 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02'})
+E   AssertionError: assert 'Item' not in {'Item': {'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02', 'deferred': Decimal('1'), 'ttl': Decimal('1804939200')}, 'Re...n, 13 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}
+E    +  where {'Item': {'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02', 'deferred': Decimal('1'), 'ttl': Decimal('1804939200')}, 'Re...n, 13 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02'})
 E    +    where get_item = dynamodb.Table(name='test-aggregates').get_item
-E    +    and   {'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02'} = <function stats_key at 0xee9383420b40>('2026-03-02')
-E    +      where <function stats_key at 0xee9383420b40> = inbox.stats_key
+E    +    and   {'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02'} = <function stats_key at 0xeb11e84b8bf0>('2026-03-02')
+E    +      where <function stats_key at 0xeb11e84b8bf0> = inbox.stats_key
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_deferral_is_counted_on_its_own_counters
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
@@ -77,15 +77,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_deferral_is_counted_on_its_own_counters
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -97,4 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

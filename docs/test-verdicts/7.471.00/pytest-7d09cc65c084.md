@@ -1,12 +1,12 @@
 ---
 item: 7.471.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheReadsInAScope::test_daily_counts_read_the_workspace_s_counter_only
-digest: 03aaee075d9e914c178798b64ff7bb1b9439f9d922f23638a610816309c806f1
+digest: fae16f7f8d761833b8caad05731593f2ee02a73a3c7e4877dac3eea264c23fa8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -48,33 +48,41 @@ diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lamb
 ## Red
 
 ```
+collected 1 item
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py F  [100%]
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:216: in test_daily_counts_read_the_workspace_s_counter_only
 E   AssertionError: assert {'2026-10-04': 9} == {'2026-10-04': 3}
 E     
 E     Differing items:
 E     {'2026-10-04': 9} != {'2026-10-04': 3}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheReadsInAScope::test_daily_counts_read_the_workspace_s_counter_only
-============================== 1 failed in 0.55s ===============================
+FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheReadsInAScope::test_daily_counts_read_the_workspace_s_counter_only
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheReadsInAScope::test_daily_counts_read_the_workspace_s_counter_only
-============================== 1 passed in 0.84s ===============================
-```
-
-```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -83,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_worksp
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.471.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.471.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval2: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

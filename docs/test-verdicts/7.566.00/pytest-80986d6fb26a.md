@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-digest: eae67028a5f70632d6b041c4b494cdd52004e6a4a8520f576b6bd7c4763e0bf5
+digest: 3529cb201bfdc0e528bc5320c85dee9885a339cc8dc9bc8343e594372f0c852c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -33,21 +33,14 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The resolver's middleware asks only the freeze for a write naming no workspace: after the close (no freeze) nothing refuses it. In the scratch tree:
+The resolver's middleware asks only the freeze for a write naming no workspace: after the close (no freeze) nothing refuses it. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In api.py the resolver's middleware asks only the freeze for a write naming no workspace, so after the move (no freeze) a moved route is not refused.) In the scratch tree:
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/api.py b/voc-datalake/lambda/shared/api.py
 --- a/voc-datalake/lambda/shared/api.py
 +++ b/voc-datalake/lambda/shared/api.py
-@@ -416,7 +416,7 @@
-         route_class = deployment_freeze_routes.class_of(route)
-         if workspace is not None and route_class != deployment_freeze.ROUTE_MOVED_EVEN:
-             route_class = deployment_freeze.ROUTE_SHARED
+@@ -421,1 +421,1 @@
 -        deployment_freeze.refuse_after_the_move(route_class, message=deployment_freeze_routes.moved_message(route))
-+        deployment_freeze.refuse_while_frozen()
-         return next_middleware(app)
-     deployment_freeze.refuse_while_frozen(workspace)
-     with deployment_freeze.deployment_write_pending():
++        deployment_freeze.refuse_while_frozen()  # voc-eval2 break
 ```
 
 ## Red
@@ -61,7 +54,7 @@ E
 E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-============================== 1 failed in 1.65s ===============================
+============================== 1 failed in 1.41s ===============================
 ```
 
 ## Green
@@ -70,15 +63,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_moved_write_naming_no_workspace_is_refused_409_and_writes_nothing
-============================== 1 passed in 1.54s ===============================
+============================== 1 passed in 1.34s ===============================
 ```
 
 ```
-============================== 1 passed in 1.27s ===============================
+============================== 1 passed in 1.28s ===============================
 ```
 
 ```
-============================== 1 passed in 1.65s ===============================
+============================== 1 passed in 1.83s ===============================
 ```
 
 ## Reasons
@@ -91,4 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.566.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

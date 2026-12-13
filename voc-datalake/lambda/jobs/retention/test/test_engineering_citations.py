@@ -61,8 +61,50 @@ COMPLETE: Final = 'engineering_runs_complete'
 
 
 def _status(engineering, run_id: str, status: str) -> None:
-    engineering['engineering'].update_item(Key={'pk': f'WS#default#RUN#{run_id}', 'sk': 'META'},
-                                           UpdateExpression='SET #s = :s', ExpressionAttributeNames={'#s': 'status'},
+    _set_status(engineering, {'pk': f'WS#default#RUN#{run_id}', 'sk': 'META'}, status)
+
+
+def _citing_run(aws, engineering, ids: list[str], *, run_id: str = RUN_CITES, status: str | None = None) -> dict:
+    """An ended run of the engineering scope citing ``ids`` (or one ``status`` instead), its objects put once each:
+    the objects, by name (test_engineering_objects_erasure.py ``_run_objects``)."""
+    _run_row(engineering, run_id, STARTED, ids)
+    if status is not None:
+        _status(engineering, run_id, status)
+    objects = _run_objects(run_id)
+    _put(aws, objects, versions=1)
+    return objects
+
+
+def _run_state(aws, engineering, objects: dict, run_id: str = RUN_CITES) -> tuple[str, list[str] | str]:
+    """Where a citing run stands, for its test to assert on: ``kept`` (every object still there), ``reached`` (its
+    manifest alone), else what is left; and its META's cited ids as stored (a list), or what stands there instead
+    (no feedback, no ids, or another value), so no missing or empty value reads as an empty list."""
+    left = _left(aws)
+    where = ('kept' if set(left) == set(objects.values()) else 'reached' if left == {objects['manifest']: 1}
+             else repr(sorted(left)))
+    feedback = _meta(engineering, run_id).get('feedback')
+    ids = feedback.get('ids', '(no ids)') if isinstance(feedback, dict) else '(no feedback)'
+    return where, list(ids) if isinstance(ids, list) else repr(ids)
+
+
+def _erased_then(aws, context, engineering, objects: dict, *args: str,
+                 **kwargs: str) -> tuple[str, str, list[str] | str]:
+    """An erasure by email (``_erase``'s arguments) and then where the citing run stands (``_run_state``), for its test
+    to assert on in one line: ``(the job's status, kept | reached | what is left, the run's cited ids)``."""
+    status = str(_erase(aws, context, *args, **kwargs).get('status'))
+    return (status, *_run_state(aws, engineering, objects))
+
+
+def _another_then_the_rerun(aws, context, engineering, objects: dict) -> list[tuple[str, str, list[str] | str]]:
+    """Another person's erasure, then the address's rerun, each followed by where the citing run stands
+    (``_erased_then``): what a run left for the rerun should show, kept by the first and reached by the second."""
+    return [_erased_then(aws, context, engineering, objects, OTHER_ADDRESS, job_id=OTHER_JOB),
+            _erased_then(aws, context, engineering, objects, job_id=SECOND_JOB)]
+
+
+def _set_status(engineering, key: dict[str, str], status: str) -> None:
+    """A run's META (by its key) set to ``status``."""
+    engineering['engineering'].update_item(Key=key, UpdateExpression='SET #s = :s', ExpressionAttributeNames={'#s': 'status'},
                                            ExpressionAttributeValues={':s': status})
 
 
@@ -76,9 +118,7 @@ class TestARunCitingThePersonsReviews:
         """It names nobody erased; it cites a review this erasure deletes: reached, its objects gone but its manifest,
         then the lineage pass marks its META."""
         _reviews(aws)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs', 'fb_other'])
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs', 'fb_other'])
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
@@ -91,9 +131,7 @@ class TestARunCitingThePersonsReviews:
         this person's, so the run citing it alone is not reached by this person's erasure."""
         _reviews(aws)
         assert _erase(aws, worker_context, OTHER_ADDRESS, job_id=OTHER_JOB)['status'] == 'completed'
-        _run_row(engineering, RUN_OTHER, STARTED, ['fb_other'])
-        objects = _run_objects(RUN_OTHER)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_other'], run_id=RUN_OTHER)
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
@@ -105,9 +143,7 @@ class TestARunCitingThePersonsReviews:
         by the first job's audit row (the same value_hash) and reaches the run the first left (written here after)."""
         _reviews(aws)
         _erase(aws, worker_context)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs'])
 
         assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
 
@@ -118,10 +154,7 @@ class TestARunCitingThePersonsReviews:
         """Left as it is while under way: every object kept, counted under way (the erasure not complete) and its ids
         left by the lineage pass, so the rerun once it ends still finds it by them."""
         _reviews(aws)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
-        _status(engineering, RUN_CITES, 'running')
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs'], status='running')
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
@@ -131,10 +164,8 @@ class TestARunCitingThePersonsReviews:
         assert 'erased_evidence' not in _meta(engineering, RUN_CITES)
 
         _status(engineering, RUN_CITES, 'done')
-        assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
-
-        assert _left(aws) == {objects['manifest']: 1}
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == []
+        assert _erased_then(aws, worker_context, engineering, objects, job_id=SECOND_JOB) == (
+            'completed', 'reached', [])
         assert _job(aws, SECOND_JOB).get(COMPLETE) is True
 
     def test_a_run_under_way_keeps_its_ids_through_another_persons_erasure(self, aws, engineering, worker_context):
@@ -142,33 +173,21 @@ class TestARunCitingThePersonsReviews:
         person's id (no job of the address has completed the engineering runs), so the rerun once the run ends still
         finds it by it (the second GO review's finding)."""
         _reviews(aws)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
-        _status(engineering, RUN_CITES, 'running')
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs'], status='running')
         assert _erase(aws, worker_context)['status'] == 'completed'
         assert _job(aws).get(COMPLETE) is False
         _status(engineering, RUN_CITES, 'done')
 
-        assert _erase(aws, worker_context, OTHER_ADDRESS, job_id=OTHER_JOB)['status'] == 'completed'
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == ['fb_theirs']
-        assert set(_left(aws)) == set(objects.values())
-
-        assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
-
-        assert _left(aws) == {objects['manifest']: 1}
+        assert _another_then_the_rerun(aws, worker_context, engineering, objects) == [
+            ('completed', 'kept', ['fb_theirs']), ('completed', 'reached', [])]
         assert _job(aws, SECOND_JOB).get(COMPLETE) is True
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == []
 
     def test_a_workspace_job_of_the_address_settles_nothing(self, aws, engineering, worker_context):
         """A workspace's own erasure of the address walks the ballots, never the engineering runs: its row's
         ``engineering_runs_complete`` (true) does not settle the address, so the run the deployment's job left under way
         keeps its ids through that job and another person's (the fourth GO review's finding)."""
         _reviews(aws)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
-        _status(engineering, RUN_CITES, 'running')
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs'], status='running')
         assert _erase(aws, worker_context)['status'] == 'completed'
         _status(engineering, RUN_CITES, 'done')
         theirs = aws['aggregates'].query(KeyConditionExpression='pk = :pk',
@@ -193,60 +212,43 @@ class TestARunCitingThePersonsReviews:
         _reviews(aws)
         assert _erase(aws, worker_context)['status'] == 'completed'
         put_feedback(aws, 'fb_later', metadata={'email': ADDRESS})
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_later'])
-        _status(engineering, RUN_CITES, 'running')
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_later'], status='running')
 
         assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
         assert _erase(aws, worker_context, OTHER_ADDRESS, job_id=OTHER_JOB)['status'] == 'completed'
 
         assert _meta(engineering, RUN_CITES)['feedback']['ids'] == ['fb_later']
         _status(engineering, RUN_CITES, 'done')
-        assert _erase(aws, worker_context, job_id=THIRD_JOB)['status'] == 'completed'
-        assert _left(aws) == {objects['manifest']: 1}
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == []
+        assert _erased_then(aws, worker_context, engineering, objects, job_id=THIRD_JOB) == (
+            'completed', 'reached', [])
 
     def test_an_erasure_by_email_of_one_source_keeps_the_ids_for_the_whole_one(self, aws, engineering,
                                                                                worker_context):
         """One limited to a source deletes the review but walks no engineering run: the run keeps its id, and the
         address's erasure of every source reaches it and then takes it (the fifth GO review's finding)."""
         _reviews(aws)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs'])
         one_source = erasure_job(aws, OTHER_JOB, 'email', ADDRESS, legal_basis='GDPR art. 17', source='web',
                                  started_by_sub='sub-admin')
 
         assert handler.handle_event(one_source, worker_context)['status'] == 'completed'
 
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == ['fb_theirs']
-        assert set(_left(aws)) == set(objects.values())
-        assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
-        assert _left(aws) == {objects['manifest']: 1}
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == []
+        assert _run_state(aws, engineering, objects) == ('kept', ['fb_theirs'])
+        assert _erased_then(aws, worker_context, engineering, objects, job_id=SECOND_JOB) == (
+            'completed', 'reached', [])
 
     def test_a_job_that_failed_before_its_walk_leaves_the_ids_for_the_rerun(self, aws, engineering, worker_context):
         """The first job deleted the review (its tombstone written) and failed before it walked the engineering runs:
         another person's erasure between leaves the run's id (the first job's address has walked no run), and the
         rerun reaches the run and then takes the id (the third GO review's finding)."""
         _reviews(aws)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs'])
         with patch.object(engineering_actors, 'actors_start', side_effect=RuntimeError('stopped before the walk')):
             assert _erase(aws, worker_context)['status'] == 'failed'
         assert aws['aggregates'].get_item(Key={'pk': 'AUDIT#tombstone#web', 'sk': 'fb_theirs'}).get('Item')
 
-        assert _erase(aws, worker_context, OTHER_ADDRESS, job_id=OTHER_JOB)['status'] == 'completed'
-
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == ['fb_theirs']
-        assert set(_left(aws)) == set(objects.values())
-
-        assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
-
-        assert _left(aws) == {objects['manifest']: 1}
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == []
+        assert _another_then_the_rerun(aws, worker_context, engineering, objects) == [
+            ('completed', 'kept', ['fb_theirs']), ('completed', 'reached', [])]
 
     def test_a_cited_parent_whose_child_is_under_way_keeps_its_ids_for_the_rerun(self, aws, engineering,
                                                                                  worker_context):
@@ -262,9 +264,7 @@ class TestARunCitingThePersonsReviews:
                                                ExpressionAttributeValues={':f': {'ids': ['fb_theirs'], 'count': 1}})
         _restarted(store, RUN_PARENT, oscar, STARTED + 120)
         child = {'pk': f'WS#{ENGINEERING_WORKSPACE}#RUN#{_child_of(RUN_PARENT)}', 'sk': 'META'}
-        engineering['engineering'].update_item(Key=child, UpdateExpression='SET #s = :s',
-                                               ExpressionAttributeNames={'#s': 'status'},
-                                               ExpressionAttributeValues={':s': 'active'})
+        _set_status(engineering, child, 'active')
         seed = f'{engineering_objects.seed_prefix(ENGINEERING_WORKSPACE, _child_of(RUN_PARENT))}parent-task/seed.json'
         _put(aws, {'seed': seed}, versions=1)
 
@@ -273,9 +273,7 @@ class TestARunCitingThePersonsReviews:
         assert seed in _left(aws)
         assert (_job(aws).get(HELD), _job(aws).get(UNDER_WAY), _job(aws).get(COMPLETE)) == (1, None, False)
         assert _meta(engineering, RUN_PARENT)['feedback']['ids'] == ['fb_theirs']
-        engineering['engineering'].update_item(Key=child, UpdateExpression='SET #s = :s',
-                                               ExpressionAttributeNames={'#s': 'status'},
-                                               ExpressionAttributeValues={':s': 'done'})
+        _set_status(engineering, child, 'done')
 
         assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
 
@@ -288,9 +286,7 @@ class TestARunCitingThePersonsReviews:
         """No account: the ballots phase walks the engineering runs alone (no board), reaches the citing run, and the
         phase and the engineering walk read as done."""
         _reviews(aws)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs'])
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
@@ -304,14 +300,10 @@ class TestARunCitingThePersonsReviews:
         the deployment's job walks the runs for it all the same, so the run citing one loses its objects and the job
         reads complete only after that walk (the sixth GO review's finding)."""
         put_feedback(aws, 'fb_quoted', metadata={'email': QUOTED_ADDRESS})
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_quoted'])
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_quoted'])
 
-        assert _erase(aws, worker_context, QUOTED_ADDRESS)['status'] == 'completed'
-
-        assert _left(aws) == {objects['manifest']: 1}
-        assert _meta(engineering, RUN_CITES)['feedback']['ids'] == []
+        assert _erased_then(aws, worker_context, engineering, objects, QUOTED_ADDRESS) == (
+            'completed', 'reached', [])
         assert _job(aws).get(COMPLETE) is True
 
     def test_an_address_with_an_account_reaches_a_run_that_only_cites_its_review(self, aws, engineering,
@@ -319,9 +311,7 @@ class TestARunCitingThePersonsReviews:
         """The verified account's walk matches people and citations both: a run naming nobody, citing the review."""
         _account(engineering, ADDRESS, username='dana')
         _reviews(aws)
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_theirs'])
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_theirs'])
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
@@ -405,8 +395,16 @@ def test_a_workspace_jobs_cursor_never_walks_the_engineering_runs():
 
 
 def test_the_email_field_is_the_boards_one():
-    """engineering_lineage.py's erasure by email is the field boards.py erases by (its own constant: no import)."""
-    assert engineering_lineage._EMAIL_FIELD == boards.ERASE_FIELD
+    """engineering_lineage.py's erasure by email is the field boards.py erases by (runs.py's constant, its one home)."""
+    assert engineering_lineage.EMAIL_FIELD == boards.ERASE_FIELD
+
+
+def _lineage(aws) -> engineering_lineage.EngineeringLineage:
+    """A lineage pass of an erasure, over voc-aggregates alone (its cap's read)."""
+    return engineering_lineage.EngineeringLineage(
+        {'run_id': 'r_now', 'mode': 'erase'},
+        {engineering_lineage.STORE_ENGINEERING: None, engineering_lineage.STORE_AGENTS: None,
+         'aggregates': aws['aggregates']})
 
 
 def _read_at_the_cap(read: Any) -> Any:
@@ -500,17 +498,11 @@ class TestTheRulesPartBAdds:
         named."""
         for n in range(2):
             aws['aggregates'].put_item(Item={'pk': AUDIT_PK, 'sk': f'2026-11-2{n}#x', 'run_id': f'r_{n}'})
-        lineage = engineering_lineage.EngineeringLineage(
-            {'run_id': 'r_now', 'mode': 'erase'},
-            {engineering_lineage.STORE_ENGINEERING: None, engineering_lineage.STORE_AGENTS: None,
-             'aggregates': aws['aggregates']})
+        lineage = _lineage(aws)
 
         with patch.object(engineering_lineage, 'MAX_AUDIT_ROWS', 2):
             assert _read_at_the_cap(lambda: lineage._unsettled({'r_0'})) == set()   # (r_0's row: no such walk)
-        lineage = engineering_lineage.EngineeringLineage(
-            {'run_id': 'r_now', 'mode': 'erase'},
-            {engineering_lineage.STORE_ENGINEERING: None, engineering_lineage.STORE_AGENTS: None,
-             'aggregates': aws['aggregates']})
+        lineage = _lineage(aws)
         with patch.object(engineering_lineage, 'MAX_AUDIT_ROWS', 1), \
                 pytest.raises(RuntimeError, match='reads the walks of'):
             lineage._unsettled({'r_0'})
@@ -530,9 +522,7 @@ class TestTheRulesPartBAdds:
         names anyone it could clear)."""
         aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'fb_x', 'source': 'web', 'mode': 'erase',
                                          'run_id': 'r_now'})
-        _run_row(engineering, RUN_CITES, STARTED, ['fb_x'])
-        objects = _run_objects(RUN_CITES)
-        _put(aws, objects, versions=1)
+        objects = _citing_run(aws, engineering, ['fb_x'])
         run = {'run_id': 'r_now', 'value_hash': 'h', 'erased_sources': ['web']}
         tables = {'engineering': engineering['engineering'], 'aggregates': aws['aggregates']}
         parts = walked(engineering_actors.actors_start(tables, None),

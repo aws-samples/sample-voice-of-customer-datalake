@@ -1,12 +1,12 @@
 ---
 item: 7.580.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7
-digest: 18bc5002bd1344e30b75a581150ec7c9c284bbf21c2b63f739886f648058c789
+digest: e9d89225fea72f7bbd7995978c250b0e10c83cc0d057aad3d3df8e84c5e40e38
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ agent_memory.erasure_scopes returns ERASURE_SCOPES again, not walked_scopes(): t
 diff --git a/voc-datalake/lambda/jobs/retention/agent_memory.py b/voc-datalake/lambda/jobs/retention/agent_memory.py
 --- a/voc-datalake/lambda/jobs/retention/agent_memory.py
 +++ b/voc-datalake/lambda/jobs/retention/agent_memory.py
-@@ -170,4 +170,4 @@
+@@ -171,4 +171,4 @@
      """The scopes the memory's erasure walks: the lineage pass's (engineering_lineage.py ``walked_scopes``, the
      migration's default before M3's step 7 included, read at each call), so the two phases and the grants name the same
      ones."""
@@ -47,40 +47,33 @@ diff --git a/voc-datalake/lambda/jobs/retention/agent_memory.py b/voc-datalake/l
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py F [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py:64: in test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7
+_______ test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7 ________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py:64: in test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7
+    assert agent_memory.erasure_scopes() == ('default', DEFAULTS_ID)
 E   AssertionError: assert ('default',) == ('default', '...X2Y4A5B6C7D8')
 E     
 E     Right contains one more item: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7
-========================= 1 failed, 1 warning in 0.56s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7
+============================== 1 failed in 0.65s ===============================
 ```
 
 ## Green
 
-After `agent_memory.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py . [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+============================== 1 passed in 0.60s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.59s ===============================
+```
 
 ## Reasons
 
@@ -91,4 +84,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 57 as 7.580.00 (at 8df117e84, tree 54ab55a5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-e's c96f93058 and its fix b8691bb4e (as 7.601.00, a working number): this break or its refit to the fix's lines; the Red here is this run's.
-- **Judged again** by voc-eval/248 on voc-lead's train 57 at 8df117e84, staged tree 94f71b76 (voc-mp-e's helper split: `migrate_scripts.py` back as it was, the engineering steps' additions in `migrate_scripts_retention.py`), after the first record above, on the same break. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.580.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.

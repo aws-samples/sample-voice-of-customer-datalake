@@ -1,12 +1,12 @@
 ---
 item: 7.465.00
 test: voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::test_a_mark_naming_no_workspace_refuses_once_writes_open_never_the_deployments
-digest: 5abf206e665983b93e7d71ffc1f1c97a156a4fb7bba7d622938884e08f8e3c0d
+digest: 0e43d45908a8b855fdd35d9f4586b571946a9823154522983fc73c56eaf9803d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-lead/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -40,21 +40,23 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A mark row naming no workspace is served deployment-wide. In the scratch tree:
+A mark row naming no workspace is served deployment-wide. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In workspace_routing.py's route_marked a mark naming no workspace id is read as not moved, so the delivery is served deployment-wide instead of refused.) In the scratch tree:
 
 ```diff
---- a/voc-datalake/plugins/_shared/base_webhook.py
-+++ b/voc-datalake/plugins/_shared/base_webhook.py
-@@ -190,1 +190,1 @@
--        return (True, None) if deployment_moved(table) else (False, None)
-+        return False, None
+--- a/voc-datalake/lambda/shared/workspace_routing.py
++++ b/voc-datalake/lambda/shared/workspace_routing.py
+@@ -292,1 +292,3 @@
+-    return route_workspace_id(workspaces, mark.get(MIGRATED_TO))
++    if not is_workspace_id(mark.get(MIGRATED_TO)):
++        return None  # voc-eval2 break
++    return route_workspace_id(workspaces, mark.get(MIGRATED_TO))
 ```
 
 ## Red
 
 ```
 _ test_a_mark_naming_no_workspace_refuses_once_writes_open_never_the_deployments _
-<scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_marked.py:53: in test_a_mark_naming_no_workspace_refuses_once_writes_open_never_the_deployments
+<scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_marked.py:67: in test_a_mark_naming_no_workspace_refuses_once_writes_open_never_the_deployments
     assert base_webhook._marked_delivery() == (True, None)
 E   assert (False, None) == (True, None)
 E     
@@ -89,4 +91,4 @@ PASSED <scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

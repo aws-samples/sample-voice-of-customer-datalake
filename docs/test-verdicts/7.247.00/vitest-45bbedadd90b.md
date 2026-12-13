@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts::createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job
-digest: 4e51b08c6f74c13888501bc52b358a862f576389cb6a0b296f0413c779b16f7d
+digest: f6587abfe18c182125a1f1d22ba1bd0e05e7758b977ee1209c375522393b83b4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The manual import API may be read on any path, a parse job too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts b/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
-@@ -259,7 +259,7 @@
+@@ -290,7 +290,7 @@
  };
  
  function assertAllowed(call: ApiCall): void {
@@ -50,32 +50,40 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts b/vo
 ## Red
 
 ```
+     × lets the manual import API be read only for its import history, never a parse job 9ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 101 skipped (102)
  FAIL  src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job
 AssertionError: promise resolved "{ runs: [] }" instead of rejecting
 - Expected
 + Received
+- Error {
+-   "message": "rejected promise",
++ {
++   "runs": [],
+ ❯ src/assistant/tools/internal-api.test.ts:254:49
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After the file was copied back and compared byte-identical:
 
 ```
 ✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
-```
-
-```
-✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
 ```
 
 ```
 ✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
+```
+
+```
+✓ src/assistant/tools/internal-api.test.ts > createInternalApiInvoker > lets the manual import API be read only for its import history, never a parse job 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
 ```
 
 ## Reasons
@@ -90,3 +98,4 @@ Tests  1 passed | 91 skipped (92)
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e, run on its staged tree b3d007bc): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.247.00, taken for voc-eval/248 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

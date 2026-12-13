@@ -336,17 +336,43 @@ _AS_BEFORE = 'the deployment as before: its own row, no workspace\'s (shared/req
 PROBLEM_KEY = 'technical_support:response_time:slow replies'
 
 
-def _domain_resolution(stack: ExitStack) -> MagicMock:
-    """Moto and the domain APIs' shared resolution (shared/request_workspace.py) over the two seeded workspaces, for a
-    world entered in ``stack``; the Cognito double of the live check (nobody is elevated)."""
+def resolution_base(stack: ExitStack, environ: dict[str, str] | None = None) -> MagicMock:
+    """Moto, the domain APIs' resolution's environment (and ``environ``), a fresh membership cache and the Cognito
+    double of the live check (nobody is elevated), for a world entered in ``stack``: the seam-off suite's and the
+    switch-on suite's (cross_workspace_switch_on_s3_worlds.py) worlds alike."""
     from shared import platform_admin_gate, request_workspace
     from shared.workspace import MembershipCache
 
     cognito = live_cognito(groups=('users',), sub='sub-ada')
     stack.enter_context(mock_aws())
-    stack.enter_context(patch.dict('os.environ', {'WORKSPACES_TABLE': 'workspaces', 'USER_POOL_ID': 'us-east-1_pool'}))
+    stack.enter_context(patch.dict('os.environ', {'WORKSPACES_TABLE': 'workspaces', 'USER_POOL_ID': 'us-east-1_pool',
+                                                  **(environ or {})}))
     stack.enter_context(patch.object(request_workspace, '_MEMBERSHIPS', MembershipCache()))
     stack.enter_context(patch.object(platform_admin_gate, 'get_cognito_idp_client', return_value=cognito))
+    return cognito
+
+
+def agents_tables(stack: ExitStack, agents_handler: Any, aggregates: Any, environ: dict[str, str]) -> None:
+    """The agents API's tables for a world entered in ``stack``: voc-agents through the store's own resource (named by
+    ``environ`` with the rest of the world's environment), the aggregates through the handler's getter, and the
+    store's caches emptied before and after."""
+    from shared import agent_seed, agents_store
+
+    stack.enter_context(patch.dict('os.environ', environ))
+    stack.enter_context(patch.object(agents_store, 'get_dynamodb_resource',
+                                     return_value=boto3.resource('dynamodb', region_name='us-east-1')))
+    stack.enter_context(patch.object(agents_handler, 'get_aggregates_table', return_value=aggregates))
+    agents_store._table_cache.clear()
+    agent_seed._settled.clear()
+    stack.callback(agents_store._table_cache.clear)
+
+
+def _domain_resolution(stack: ExitStack) -> MagicMock:
+    """Moto and the domain APIs' shared resolution (shared/request_workspace.py) over the two seeded workspaces, for a
+    world entered in ``stack``; the Cognito double of the live check (nobody is elevated)."""
+    from shared import request_workspace
+
+    cognito = resolution_base(stack)
     workspaces = pk_sk_table('workspaces')
     stack.enter_context(patch.object(request_workspace, 'cached_table', return_value=workspaces))
     _seed_workspace(workspaces, WS_A, 'Acme Outfitters', 'acme', {'sub-ada': 'admin', 'sub-vic': 'viewer'})
@@ -937,13 +963,12 @@ def agents_world(lambda_context: Any) -> Generator[World]:
     """The agents Lambda over two seeded workspaces (since 7.80.00 each with its own agent, workflows and runs, and
     the deployment's copies under A's ids), and a plan's approval (7.29.00)."""
     import agents_handler
-    from shared import agent_seed, agents_store
+    from shared import agents_store
     from shared.test.agents_fixtures import CATEGORIES, STATE_MACHINE_ARN
     from shared.ws_repo import WorkspaceScope
 
     with ExitStack() as stack:
         cognito = _domain_resolution(stack)
-        resource = boto3.resource('dynamodb', region_name='us-east-1')
         agents = pk_sk_table('agents', gsi1_index=agents_store.AGENTS_INDEX)
         for scope, ids, mark, owner in ((None, _AGENT_IDS['A'], 'before workspaces', 'sub-ada'),
                                         (WorkspaceScope(WS_A), _AGENT_IDS['A'], A_MARK, 'sub-ada'),
@@ -953,14 +978,9 @@ def agents_world(lambda_context: Any) -> Generator[World]:
         aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': CATEGORIES})
         sfn = MagicMock(name='stepfunctions')
         sfn.start_execution.side_effect = lambda **kw: {'executionArn': f"{STATE_MACHINE_ARN}:{kw['name']}"}
-        stack.enter_context(patch.dict('os.environ', {agents_store.AGENTS_TABLE_ENV: 'agents',
-                                                      agents_store.STATE_MACHINE_ENV: STATE_MACHINE_ARN}))
-        stack.enter_context(patch.object(agents_store, 'get_dynamodb_resource', return_value=resource))
+        agents_tables(stack, agents_handler, aggregates, {agents_store.AGENTS_TABLE_ENV: 'agents',
+                                                         agents_store.STATE_MACHINE_ENV: STATE_MACHINE_ARN})
         stack.enter_context(patch.object(agents_store, 'stepfunctions_client', return_value=sfn))
-        stack.enter_context(patch.object(agents_handler, 'get_aggregates_table', return_value=aggregates))
-        agents_store._table_cache.clear()
-        agent_seed._settled.clear()
-        stack.callback(agents_store._table_cache.clear)
         yield World(call=_caller(agents_handler, lambda_context), doubles={'cognito': cognito, 'stepfunctions': sfn})
 
 

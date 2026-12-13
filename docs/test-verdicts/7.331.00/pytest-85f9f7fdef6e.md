@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_deployment_alias_never_routes_to_a_workspace_even_if_claimed
-digest: c19715434baea7cd2ff9b97030f93a3fa1f5c9b9bbbd116bf609944c0955128e
+digest: f8bcd2fa067365ae669c66f047b12845e259c20d2ef9fd4b4563f2081501f68d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ The deployment's aliases are routed by their claim like any local part. In the s
 ```diff
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -412,3 +412,2 @@
+@@ -423,3 +423,2 @@
 -        if local in ALIASES:
 -            deployment = True
 -            continue
@@ -63,11 +63,11 @@ The deployment's aliases are routed by their claim like any local part. In the s
 
 ```
 _____ test_a_deployment_alias_never_routes_to_a_workspace_even_if_claimed ______
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:163: in test_a_deployment_alias_never_routes_to_a_workspace_even_if_claimed
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:165: in test_a_deployment_alias_never_routes_to_a_workspace_even_if_claimed
     assert 'workspace_id' not in message
 E   assert 'workspace_id' not in {'id': 'em_02ef8598611a6cf417a0d1067030b147', 'source_platform': 'email_intake', 'text': 'Hello,\n\nThe checkout fails...my card. It says "card declined"\nalthough the card works everywhere else.', 'created_at': '2026-03-02T09:00:00Z', ...}
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_deployment_alias_never_routes_to_a_workspace_even_if_claimed
-============================== 1 failed in 1.46s ===============================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
@@ -76,15 +76,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_deployment_alias_never_routes_to_a_workspace_even_if_claimed
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ## Reasons
@@ -96,4 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

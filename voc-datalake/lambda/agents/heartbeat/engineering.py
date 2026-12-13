@@ -40,6 +40,7 @@ from shared.exceptions import ConfigurationError, ConflictError, ValidationError
 from shared.logging import logger
 from shared.request_workspace import current_role
 from shared.timestamps import parse_iso
+from shared.workspace import WORKSPACE_ADMIN
 
 #: How long a queued run may wait for its engineering run's ``META`` (the start answers in at most 30 s).
 START_GRACE: Final = timedelta(minutes=15)
@@ -48,8 +49,6 @@ ENDS: Final[Mapping[str, str]] = eng_runs.AGENT_RUN_ENDS
 LIVE: Final = frozenset({'active', 'needs_human'})
 #: What a start needs of the invocation: the start's own wait (25 s) and the broker's resolve, with a margin.
 TIME_NEEDED_MS: Final = 60_000
-#: A workspace member's admin role (shared/workspace.py ``is_workspace_admin``).
-WORKSPACE_ADMIN: Final = 'admin'
 
 
 class DirectoryUnavailable(Exception):

@@ -825,7 +825,12 @@ def test_with_the_seam_on_one_id_of_another_place_inside_a_is_an_unknown_one(fil
                                                                             lambda_context):
     """A's own ids but one, B's or the deployment's (A's document into B's project, B's member onto A's project, A's
     row onto the deployment's project): exactly as if that id existed nowhere."""
-    case = SWITCHED_CASES[(file, route)]
+    _one_id_from(SWITCHED_CASES[(file, route)], file, route, name, source, caller, lambda_context)
+
+
+def _one_id_from(case: RouteCase, file: str, route: str, name: str, source: str, caller: dict,
+                 lambda_context: Any) -> None:
+    """The one-id check of a case or a variant: A's own ids but ``name``, B's or the deployment's (``source``)."""
     ids = case.ids['B'] if source == 'B' else case.deployment_ids
     assert ids is not None
     check_one_id_from(partial(SWITCHED_WORLDS[file], lambda_context), case, route, name, ids, caller)
@@ -990,10 +995,7 @@ def test_with_the_seam_on_a_variant_with_the_ids_of_b_is_refused_as_unknown_ones
 @pytest.mark.parametrize(('file', 'route', 'label', 'name', 'source'), _VARIANT_ONE_ID)
 def test_with_the_seam_on_a_variant_with_one_id_of_another_place_is_an_unknown_one(file, route, label, name, source,
                                                                                   caller, lambda_context):
-    case = SWITCHED_VARIANTS[(file, route, label)]
-    ids = case.ids['B'] if source == 'B' else case.deployment_ids
-    assert ids is not None
-    check_one_id_from(partial(SWITCHED_WORLDS[file], lambda_context), case, route, name, ids, caller)
+    _one_id_from(SWITCHED_VARIANTS[(file, route, label)], file, route, name, source, caller, lambda_context)
 
 
 @_CALLERS_ONE
@@ -1130,23 +1132,18 @@ def test_the_one_id_check_reads_alike_only_what_a_request_mints():
             return _OWN
         return 202, {'success': True, 'job_id': f'job_{uuid.uuid4().hex[:16]}', 'at': datetime.now(UTC).isoformat()}
 
-    def counter() -> Callable[..., tuple[int, Any]]:
-        runs = iter(range(100))
+    def by_run(answer: Callable[[int], tuple[int, Any]]) -> Callable[[], Callable[..., tuple[int, Any]]]:
+        """A world's answer: A's own for A's document, else ``answer`` of the run's number (each world counts anew)."""
+        def world() -> Callable[..., tuple[int, Any]]:
+            runs = iter(range(100))
 
-        def says(path: str, **_: Any) -> tuple[int, Any]:
-            if path.endswith(PLACES['A'].child('d')):
-                return _OWN
-            return 404, {'success': False, 'error': f'Document not found (try {next(runs)})'}
-        return says
+            def says(path: str, **_: Any) -> tuple[int, Any]:
+                return _OWN if path.endswith(PLACES['A'].child('d')) else answer(next(runs))
+            return says
+        return world
 
-    def reshapes() -> Callable[..., tuple[int, Any]]:
-        runs = iter(range(100))
-
-        def says(path: str, **_: Any) -> tuple[int, Any]:
-            if path.endswith(PLACES['A'].child('d')):
-                return _OWN
-            return (200, {'success': True}) if next(runs) % 2 else (200, {'success': True, 'extra': [1]})
-        return says
+    counter = by_run(lambda run: (404, {'success': False, 'error': f'Document not found (try {run})'}))
+    reshapes = by_run(lambda run: (200, {'success': True}) if run % 2 else (200, {'success': True, 'extra': [1]}))
 
     def names(path: str, **_: Any) -> tuple[int, Any]:
         if path.endswith(PLACES['A'].child('d')):

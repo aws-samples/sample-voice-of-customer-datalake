@@ -1,12 +1,12 @@
 ---
 item: 7.551.00
 test: voc-datalake/plugins/_shared/test/test_base_webhook_freeze.py::test_a_workspaces_delivery_goes_on_unless_its_workspace_is_marked[another-marked]
-digest: 9d863933377db8045bc7f32a3cb7c13e497d526dc8ef1fe8aa137b895876af78
+digest: aec4cb7f3a6797b9d6dcf3806a79caa367fe6d8fa0b92f8bd07396eaaf6cb11b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 2ed38228b94baf5f87e9a23cf73d0ba85d90ea05
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -55,9 +55,9 @@ _ test_a_workspaces_delivery_goes_on_unless_its_workspace_is_marked[another-mark
     assert reads.count == 1     # read with the mark, to know whether the delivery's workspace is the marked one
     ^^^^^^^^^^^^^^^^^^^^^^^
 E   assert 0 == 1
-E    +  where 0 = <shared.test.freeze_fixtures.Reads object at 0xffe7b3c08ad0>.count
+E    +  where 0 = <shared.test.freeze_fixtures.Reads object at 0xe964da4f0ad0>.count
 FAILED <scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_freeze.py::test_a_workspaces_delivery_goes_on_unless_its_workspace_is_marked[another-marked]
-============================== 1 failed in 0.19s ===============================
+============================== 1 failed in 0.29s ===============================
 ```
 
 ## Green
@@ -66,11 +66,11 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_freeze.py::test_a_workspaces_delivery_goes_on_unless_its_workspace_is_marked[another-marked]
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
@@ -86,5 +86,5 @@ PASSED <scratch>/voc-datalake/plugins/_shared/test/test_base_webhook_freeze.py::
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 47 as 7.551.00 (at 0016572fe, tree 10a609b6), the first record of this test. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 2ed38228 at 724b6aa1f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 51 (at 724b6aa1f) as 7.551.00, taken for voc-eval/248 (voc-eval's 21:53 note, which left 7.566.00's moved entries to voc-eval2): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.224.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]
-digest: e697476c5c55033ce78235d0f4cfc60f0db290c0190113da6d731517f57d19b5
+digest: f86d1b6ef0771cc3aa68fd663e111d70d1c07c477061323eefc977c1bddf0296
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -51,12 +51,12 @@ diff --git a/voc-datalake/lambda/shared/memory_store.py b/voc-datalake/lambda/sh
 
 ```
 __________ test_workspace_is_a_required_keyword[shared.memory_store] ___________
-<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:788: in test_workspace_is_a_required_keyword
+<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:786: in test_workspace_is_a_required_keyword
     assert not wrong, f'{dotted}: `workspace` must have no default (`*, workspace: …`): {wrong}'
 E   AssertionError: shared.memory_store: `workspace` must have no default (`*, workspace: …`): {'company_pk': 'a default (None)'}
 E   assert not {'company_pk': 'a default (None)'}
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]
-============================== 1 failed in 0.44s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -110,4 +110,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.224.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 41 (at e95dcaafd) as 7.224.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.224.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

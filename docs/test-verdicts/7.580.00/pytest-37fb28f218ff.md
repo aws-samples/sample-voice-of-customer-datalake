@@ -1,12 +1,12 @@
 ---
 item: 7.580.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3
-digest: 18bc5002bd1344e30b75a581150ec7c9c284bbf21c2b63f739886f648058c789
+digest: e9d89225fea72f7bbd7995978c250b0e10c83cc0d057aad3d3df8e84c5e40e38
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The Agents API's create path no longer refuses an engineering flow in a workspac
 diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api/agents_handler.py
 --- a/voc-datalake/lambda/api/agents_handler.py
 +++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -1105,7 +1105,7 @@
+@@ -1154,7 +1154,7 @@
      definition = _valid_definition(raw)
      if isinstance(definition, Response):
          return definition
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py F [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py:83: in test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3
+____ test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3 _____
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py:85: in test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3
+    assert '_refuse_engineering_flow_in_workspace(definition, context)' in agents
 E   assert '_refuse_engineering_flow_in_workspace(definition, context)' in '"""Agents API Lambda - Handles /agents/* and /workflows/*.\n\nAutonomous agents (crews that go from reviews to a prot..._handler(event: dict, context: Any) -> dict:\n    """Main Lambda handler."""\n    return app.resolve(event, context)\n'
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3
-========================= 1 failed, 1 warning in 0.54s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3
+============================== 1 failed in 0.96s ===============================
 ```
 
 ## Green
 
-After `agents_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py . [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py::test_engineering_flows_stay_out_of_a_workspaces_library_until_slice_3
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+============================== 1 passed in 0.61s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.61s ===============================
+```
 
 ## Reasons
 
@@ -91,4 +84,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_engineering_tie.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 57 as 7.580.00 (at 8df117e84, tree 54ab55a5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-e's c96f93058 and its fix b8691bb4e (as 7.601.00, a working number): this break or its refit to the fix's lines; the Red here is this run's.
-- **Judged again** by voc-eval/248 on voc-lead's train 57 at 8df117e84, staged tree 94f71b76 (voc-mp-e's helper split: `migrate_scripts.py` back as it was, the engineering steps' additions in `migrate_scripts_retention.py`), after the first record above, on the same break. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.580.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.

@@ -1,12 +1,12 @@
 ---
 item: 7.371.00
 test: voc-datalake/lib/stacks/core-stack.test.ts::the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket
-digest: b6e43a9453ab05ceba8315f1f96f5d409746be8774e6f09017ca3f7081ffd735
+digest: 1e22019107b33ca181f4affe9c75e40ae26addd5927a1dcda572d1f887d2709e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ diff --git a/voc-datalake/lib/stacks/core-stack.ts b/voc-datalake/lib/stacks/cor
 AssertionError: expected [ …(9) ] to strictly equal [ …(6) ]
 - Expected
 + Received
-    1475|     expect(statements[0]?.Resource).toStrictEqual(['', `ws/ws_${'?'.re…
+    1476|     expect(statements[0]?.Resource).toStrictEqual(['', `ws/ws_${'?'.re…
 ```
 
 ## Green
@@ -66,19 +66,19 @@ AssertionError: expected [ …(9) ] to strictly equal [ …(6) ]
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 718ms
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 632ms
 Test Files  1 passed (1)
 Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 739ms
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 635ms
 Test Files  1 passed (1)
 Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 842ms
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 637ms
 Test Files  1 passed (1)
 Tests  1 passed | 56 skipped (57)
 ```
@@ -89,3 +89,4 @@ The synthesized core stack's CompanyLogoReadPolicy must hold exactly s3:GetObjec
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split: a later carry (voc-mp-g's S7 stack) moved this test's digest and rewrote the lines its earlier Break named (the pin form lookup grant now in lib/utils/workspace-resolution-grants.ts; the logo keys written out per scope). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (train 47's (A): M3-2's conftest moved its digest, and the carry that took it was reverted): the Break above, applied again, and its Red and Green are that run's, in a scratch tree equal to 688a5a0a4.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.371.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

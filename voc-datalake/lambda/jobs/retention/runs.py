@@ -133,7 +133,7 @@ _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, _HOLDING_MORE, DEPLOYMENT
                          AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED,
                          WORKSPACE_LINEAGE_PASSED)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
-_EMAIL_FIELD: Final = 'email'
+EMAIL_FIELD: Final = 'email'
 # ``workspace_id``: the one workspace a job named and walked (its row's, checked by the handler's
 # ``_named_workspace``); ``job_workspace_id`` and ``as_deployment_of`` (7.469.00): a default's job run as the
 # deployment's scope past the mark, its row default's (D4: the audit row says whose job it was).
@@ -230,7 +230,7 @@ def deployment_fields(run: Mapping[str, Any]) -> dict[str, Any]:
 def email_without_source(run: Mapping[str, Any]) -> bool:
     """An erasure by email that is not limited to a source, the deployment's or a workspace's own: the runs that walk
     the projects (project_people.py) and the participants (participants.py)."""
-    return run.get('mode') == MODE_ERASE and run.get('field') == _EMAIL_FIELD and not run.get('source')
+    return run.get('mode') == MODE_ERASE and run.get('field') == EMAIL_FIELD and not run.get('source')
 
 
 def participant_fields(run: Mapping[str, Any]) -> dict[str, Any]:

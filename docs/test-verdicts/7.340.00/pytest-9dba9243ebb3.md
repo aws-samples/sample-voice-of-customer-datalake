@@ -1,12 +1,12 @@
 ---
 item: 7.340.00
 test: voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel
-digest: 2f2b51b12b459ab40ac7db1e5687da36d0e99eba1edc03c24d0d82ec93ccf214
+digest: 52a1aeeb2de5f244942d3152a151c8e8a7029dc217219120513af27ea3baa3f4
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -46,61 +46,47 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The deployment's channel is read from the headers again, not from where the email was delivered.
+The deployment's channel is read from the headers again, not from where the email was delivered. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In intake.py the deployment's channel is read from the headers again instead of the envelope's recipients, so a Bcc'd deployment alias no longer names the channel.)
 
 ```diff
-diff --git a/voc-datalake/lambda/email_intake/intake.py b/voc-datalake/lambda/email_intake/intake.py
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -345,8 +345,7 @@
-     summaries = _summaries(ctx, parsed.subject, content.attachments)
-     section = compose.attachments_section(content.attachments, summaries)
-     # (a workspace's email: its own address is its channel; the deployment's: the aliases it was delivered to, E3)
+@@ -359,2 +359,1 @@
 -    delivered = (ctx.delivered_locals if ctx.delivered_locals is not None
 -                 else mime.recipient_aliases(parsed.message, ctx.inbox_domain))
-+    delivered = mime.recipient_aliases(parsed.message, ctx.inbox_domain)
-     aliases = [ctx.inbox_local] if ctx.routed is not None else [a for a in delivered if a not in ctx.workspace_locals]
-     channel, feedback_type = compose.channel_and_type(aliases, text_cleanup.subject_tags(parsed.subject))
-     attachments_key = _archive(ctx, key, prepared.item_id)
++    delivered = mime.recipient_aliases(parsed.message, ctx.inbox_domain)  # voc-eval2 break
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/email_intake/test/test_envelope_routing.py F         [100%]
-voc-datalake/lambda/email_intake/test/test_envelope_routing.py:84: in test_a_bccd_deployment_alias_names_the_deployments_channel
+__________ test_a_bccd_deployment_alias_names_the_deployments_channel __________
+<scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:84: in test_a_bccd_deployment_alias_names_the_deployments_channel
+    assert message['source_channel'] == 'bugs'
 E   AssertionError: assert 'feedback' == 'bugs'
 E     
 E     - bugs
 E     + feedback
-FAILED voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel
-========================= 1 failed, 1 warning in 0.45s =========================
+FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
 
-After `intake.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+============================== 1 passed in 0.36s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.37s ===============================
+```
 
 ## Reasons
 
@@ -112,3 +98,5 @@ voc-datalake/lambda/email_intake/test/test_envelope_routing.py .         [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.340.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.340.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.340.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.

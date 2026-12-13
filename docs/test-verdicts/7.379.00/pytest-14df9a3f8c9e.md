@@ -1,12 +1,12 @@
 ---
 item: 7.379.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
-digest: 527b85231bc063356e097297e9e23fc7f700879de12d10281b3e38796f0afc7a
+digest: 8d969ddd37061050b9af4ab26d0ea00eb1d8d7f362dfad1f8c8f09e575dd0f23
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The tick wakes the agents while the freeze is set. (Refitted at train 57, 7.581.
 ```diff
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -592,1 +592,1 @@
+@@ -615,1 +615,1 @@
 -    closed = _deployment_frozen()
 +    closed = _deployment_frozen() and None  # voc-eval2 break
 ```
@@ -56,7 +56,7 @@ E     Right contains 1 more item:
 E     {'skipped': 'deployment_frozen'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
-============================== 1 failed in 0.37s ===============================
+============================== 1 failed in 0.59s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ## Reasons
@@ -89,5 +89,5 @@ PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.379.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.379.00, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

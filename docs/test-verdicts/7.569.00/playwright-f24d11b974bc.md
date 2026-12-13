@@ -1,12 +1,12 @@
 ---
 item: 7.569.00
 test: voc-datalake/frontend/e2e/tests/workspaces.spec.ts::workspaces > a deployment moved into default > Data sources offers no Deployment scope, ?scope=deployment showing acme's own
-digest: 608725e310a3826673fe597178f0db51881117c18489d79e71e439ee29684284
+digest: f1e4e475a212ec47d3f66e603014f50f40a213f1b0c2e1e42da9f766095182ce
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: b9d92a780
-tree: ed61c83016b772862198cd7fb51afa997b4d374f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -45,9 +45,9 @@ A platform administrator is still offered the Deployment scope after the move (`
 ## Red
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:177:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own
-  1) [admin] › tests/workspaces.spec.ts:177:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own 
-    Error: workspaces-06-moved-sources: <out>/screens/admin-dark-workspaces-06-moved-sources.png
+[1/1] [admin] › tests/workspaces.spec.ts:219:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own
+  1) [admin] › tests/workspaces.spec.ts:219:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own 
+    Error: workspaces-06-moved-sources: <e2e-out>/screens/admin-dark-workspaces-06-moved-sources.png
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
     + Received  + 3
@@ -58,35 +58,32 @@ A platform administrator is still offered the Deployment scope after the move (`
       118 | }
       119 |
       120 | export function site(pathname: string): string {
-    Error Context: <out>/artifacts/workspaces-workspaces-a-de-8c40e-ployment-showing-acme-s-own-admin/error-context.md
-    Error Context: <out>/artifacts/workspaces-workspaces-a-de-8c40e-ployment-showing-acme-s-own-admin/error-context.md
-    Error Context: <out>/artifacts/workspaces-workspaces-a-de-8c40e-ployment-showing-acme-s-own-admin/error-context.md
+    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-8c40e-ployment-showing-acme-s-own-admin/error-context.md
+    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-8c40e-ployment-showing-acme-s-own-admin/error-context.md
+    Error Context: <e2e-out>/artifacts/workspaces-workspaces-a-de-8c40e-ployment-showing-acme-s-own-admin/error-context.md
   1 failed
-    [admin] › tests/workspaces.spec.ts:177:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own 
+    [admin] › tests/workspaces.spec.ts:219:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own 
 ```
 
 The spec's own assertion failed, shown above.
-
-The spec's step runs through its helper `assertStep`, which gathers the step's failures and expects none. The one gathered is a `toHaveCount`, and this step's only one is line 185's `expect(getByRole('radio', { name: 'Deployment' })).toHaveCount(0)`: the Deployment scope was offered again. The notice and its link before it passed.
-
 
 ## Green
 
 Three runs on the tree as it is (the break restored from a byte copy, compared equal), each on a fresh mock and Vite, with no retry:
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:177:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own
+[1/1] [admin] › tests/workspaces.spec.ts:219:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own
+  1 passed (3.4s)
+```
+
+```
+[1/1] [admin] › tests/workspaces.spec.ts:219:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own
   1 passed (3.3s)
 ```
 
 ```
-[1/1] [admin] › tests/workspaces.spec.ts:177:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own
-  1 passed (3.3s)
-```
-
-```
-[1/1] [admin] › tests/workspaces.spec.ts:177:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own
-  1 passed (3.3s)
+[1/1] [admin] › tests/workspaces.spec.ts:219:5 › workspaces › a deployment moved into default › Data sources offers no Deployment scope, ?scope=deployment showing acme's own
+  1 passed (3.4s)
 ```
 
 ## Reasons

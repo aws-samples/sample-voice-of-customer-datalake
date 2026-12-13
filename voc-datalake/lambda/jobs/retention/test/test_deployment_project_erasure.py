@@ -815,4 +815,4 @@ class TestRound3:
         assert workspaces.named({'workspace_id': WS}) == WS
 
     def test_the_email_field_is_the_boards_erase_field(self):
-        assert runs._EMAIL_FIELD == boards.ERASE_FIELD
+        assert runs.EMAIL_FIELD == boards.ERASE_FIELD

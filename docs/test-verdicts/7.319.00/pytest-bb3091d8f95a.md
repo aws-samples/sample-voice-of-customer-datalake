@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_an_address_another_workspace_holds_is_refused_and_nothing_is_written
-digest: cf881d8b6055d2236cba0712adbf9b261e9e6a1c0be2ff51f201efaa8ebf1c87
+digest: 529c541135b5821e83cd54a888b1c2b4bd7a36b75bce6363910640655ecf526d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 7bbe541a2
-tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ The claim is written unconditionally, over another workspace's.
 diff --git a/voc-datalake/lambda/shared/workspace_routing.py b/voc-datalake/lambda/shared/workspace_routing.py
 --- a/voc-datalake/lambda/shared/workspace_routing.py
 +++ b/voc-datalake/lambda/shared/workspace_routing.py
-@@ -207,9 +207,7 @@
+@@ -212,9 +212,7 @@
      read from the failed condition, no extra read). The row names its workspace and nothing else (who turned the
      address on is its settings row's ``updated_by``)."""
      try:
@@ -75,7 +75,7 @@ __ test_an_address_another_workspace_holds_is_refused_and_nothing_is_written ___
     assert status == 409
 E   assert 200 == 409
 FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_an_address_another_workspace_holds_is_refused_and_nothing_is_written
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 1.02s ===============================
 ```
 
 ## Green
@@ -84,15 +84,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_an_address_another_workspace_holds_is_refused_and_nothing_is_written
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 1.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 1.28s ===============================
 ```
 
 ## Reasons
@@ -109,5 +109,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.319.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

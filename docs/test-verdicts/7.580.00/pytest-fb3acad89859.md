@@ -1,12 +1,12 @@
 ---
 item: 7.580.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_persons_memory_m2_copied_is_erased
-digest: 00af5b3b682dbb695facd49f171749bc9d9579a000846d5cd5f7e92bc4f12c64
+digest: 7b98a8e341cc181d72793952664a27eafc0451b0d5087a890dc37e5c5a914ed3
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ agent_memory.erasure_scopes returns ERASURE_SCOPES again, not walked_scopes(): t
 diff --git a/voc-datalake/lambda/jobs/retention/agent_memory.py b/voc-datalake/lambda/jobs/retention/agent_memory.py
 --- a/voc-datalake/lambda/jobs/retention/agent_memory.py
 +++ b/voc-datalake/lambda/jobs/retention/agent_memory.py
-@@ -170,4 +170,4 @@
+@@ -171,4 +171,4 @@
      """The scopes the memory's erasure walks: the lineage pass's (engineering_lineage.py ``walked_scopes``, the
      migration's default before M3's step 7 included, read at each call), so the two phases and the grants name the same
      ones."""
@@ -47,40 +47,32 @@ diff --git a/voc-datalake/lambda/jobs/retention/agent_memory.py b/voc-datalake/l
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py:81: in test_the_persons_memory_m2_copied_is_erased
 E   AssertionError: assert [{'pk': 'WS#w...al('1'), ...}] == []
 E     
-E     Left contains 4 more items, first extra item: {'pk': 'WS#ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA#AMEM#PERSON#a90f51d4-1f09-407d-8260-a2d3c409835d', 'sk': 'CONF#amem_ec6e4017c224895c#7c93574aaf857620ff7b112e', 'source': 'person:a90f51d4-1f09-407d-8260-a2d3c409835d', 'comment_url': '', ...}
+E     Left contains 4 more items, first extra item: {'pk': 'WS#ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA#AMEM#PERSON#9b7877ec-8646-4ac6-bd35-5d4ea1f8ab12', 'sk': 'CONF#amem_4285451fc3524dae#847d91b839b45223aac7c25d', 'source': 'person:9b7877ec-8646-4ac6-bd35-5d4ea1f8ab12', 'comment_url': '', ...}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_persons_memory_m2_copied_is_erased
-========================= 1 failed, 1 warning in 0.60s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_persons_memory_m2_copied_is_erased
+============================== 1 failed in 0.67s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `agent_memory.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py . [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py . [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_persons_memory_m2_copied_is_erased
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+============================== 1 passed in 0.57s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.63s ===============================
+```
 
 ## Reasons
 
@@ -91,4 +83,5 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_defau
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 57 as 7.580.00 (at 8df117e84, tree 54ab55a5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-e's c96f93058 and its fix b8691bb4e (as 7.601.00, a working number): this break or its refit to the fix's lines; the Red here is this run's.
-- **Judged again** by voc-eval/248 on voc-lead's train 57 at 8df117e84, staged tree 94f71b76 (voc-mp-e's helper split: `migrate_scripts.py` back as it was, the engineering steps' additions in `migrate_scripts_retention.py`), after the first record above, on the same break. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.580.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.

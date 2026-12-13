@@ -1,12 +1,12 @@
 ---
 item: 7.340.00
 test: voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_ses_notification_names_its_object_and_its_envelope
-digest: 2f2b51b12b459ab40ac7db1e5687da36d0e99eba1edc03c24d0d82ec93ccf214
+digest: 52a1aeeb2de5f244942d3152a151c8e8a7029dc217219120513af27ea3baa3f4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ SES's notification names no envelope. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/email_intake/handler.py
 +++ b/voc-datalake/lambda/email_intake/handler.py
-@@ -87,1 +87,1 @@
+@@ -108,1 +108,1 @@
 -    return [(bucket, key, _envelope(receipt))]
 +    return [(bucket, key, None)]
 ```
@@ -67,7 +67,7 @@ E
 E     At index 0 diff: ('test-inbound-bucket', 'inbound/abc123', None) != ('test-inbound-bucket', 'inbound/abc123', ('acme@voc.example.com', 'feedback@voc.example.com'))
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_ses_notification_names_its_object_and_its_envelope
-============================== 1 failed in 0.11s ===============================
+============================== 1 failed in 0.12s ===============================
 ```
 
 ## Green
@@ -80,11 +80,11 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:
 ```
 
 ```
-============================== 1 passed in 0.26s ===============================
+============================== 1 passed in 0.09s ===============================
 ```
 
 ```
-============================== 1 passed in 0.08s ===============================
+============================== 1 passed in 0.09s ===============================
 ```
 
 ## Reasons
@@ -95,4 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:
 - **not_tautology**: the expected owners, channels, outcomes and tuples are the test's literals or messages and objects read back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree efe02c90 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

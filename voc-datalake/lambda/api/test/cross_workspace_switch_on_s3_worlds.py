@@ -24,11 +24,21 @@ from cross_workspace_switch_on_worlds import (
     _meta,
     _seed_board,
 )
-from cross_workspace_worlds import A_MARK, B_MARK, UNKNOWN, WS_A, WS_B, World, _caller, _config_rows, _seed_workspace
-from moto import mock_aws
+from cross_workspace_worlds import (
+    A_MARK,
+    B_MARK,
+    UNKNOWN,
+    WS_A,
+    WS_B,
+    World,
+    _caller,
+    _config_rows,
+    _seed_workspace,
+    agents_tables,
+    resolution_base,
+)
 from moto_helpers import pk_sk_table
 
-from shared.test.cognito_doubles import live_cognito
 from shared.ws_repo import WorkspaceScope
 
 _SIDES = ('A', 'B', 'deployment', UNKNOWN)
@@ -72,17 +82,11 @@ def _world(call: Callable[..., tuple[int, Any]], doubles: dict[str, MagicMock]) 
 def _places(stack: ExitStack) -> tuple[Any, MagicMock]:
     """Moto, the projects seam on, and the places' workspaces with every member (the domain APIs' resolution reads
     them); the Cognito double of the live check (nobody is elevated)."""
-    from shared import platform_admin_gate, project_request_scope, request_workspace, tables
-    from shared.workspace import MembershipCache
+    from shared import project_request_scope, request_workspace, tables
 
-    cognito = live_cognito(groups=('users',), sub='sub-ada')
-    stack.enter_context(mock_aws())
-    stack.enter_context(patch.dict('os.environ', {'WORKSPACES_TABLE': 'workspaces', 'USER_POOL_ID': 'us-east-1_pool',
-                                                  'AGGREGATES_TABLE': 'aggregates', 'PROJECTS_TABLE': 'projects',
-                                                  'RAW_DATA_BUCKET': RAW_BUCKET}))
+    cognito = resolution_base(stack, {'AGGREGATES_TABLE': 'aggregates', 'PROJECTS_TABLE': 'projects',
+                                      'RAW_DATA_BUCKET': RAW_BUCKET})
     stack.enter_context(patch.object(project_request_scope, 'RESOLVE', True))
-    stack.enter_context(patch.object(request_workspace, '_MEMBERSHIPS', MembershipCache()))
-    stack.enter_context(patch.object(platform_admin_gate, 'get_cognito_idp_client', return_value=cognito))
     # (shared/tables.py's process cache: a table opened here is bound to this moto, so the cache is the world's own)
     stack.enter_context(patch.object(tables, '_cache', {}))
     workspaces = pk_sk_table('workspaces')
@@ -254,23 +258,16 @@ def engineering_seam_world(lambda_context: Any) -> Generator[World]:
     """The engineering agents' settings and setup routes (agents_handler.py and its setup router) on the projects
     seam over the places, the engineering agents on (S3)."""
     import agents_handler
-    from shared import agent_seed, agents_store
+    from shared import agents_store
 
     with ExitStack() as stack:
         _workspaces, cognito = _places(stack)
-        resource = boto3.resource('dynamodb', region_name='us-east-1')
         agents = pk_sk_table('agents', gsi1_index=agents_store.AGENTS_INDEX)
         for side in ('A', 'B', 'deployment'):
             _seed_engineering(agents, PLACES[side])
         aggregates = pk_sk_table('aggregates')
-        stack.enter_context(patch.dict('os.environ', {agents_store.AGENTS_TABLE_ENV: 'agents',
-                                                      'ENGINEERING_AGENTS': 'on',
-                                                      'ENGINEERING_TABLE': 'engineering'}))
-        stack.enter_context(patch.object(agents_store, 'get_dynamodb_resource', return_value=resource))
-        stack.enter_context(patch.object(agents_handler, 'get_aggregates_table', return_value=aggregates))
-        agents_store._table_cache.clear()
-        agent_seed._settled.clear()
-        stack.callback(agents_store._table_cache.clear)
+        agents_tables(stack, agents_handler, aggregates, {agents_store.AGENTS_TABLE_ENV: 'agents',
+                                                         'ENGINEERING_AGENTS': 'on', 'ENGINEERING_TABLE': 'engineering'})
         yield _world(_caller(agents_handler, lambda_context), {'cognito': cognito})
 
 

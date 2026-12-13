@@ -1,12 +1,12 @@
 ---
 item: 7.552.00
 test: voc-datalake/lib/stacks/core-stack.test.ts::DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl)
-digest: b6e43a9453ab05ceba8315f1f96f5d409746be8774e6f09017ca3f7081ffd735
+digest: 1e22019107b33ca181f4affe9c75e40ae26addd5927a1dcda572d1f887d2709e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 0016572fe
-tree: 10a609b63fa153e73ed4d3721965ff7a1d40c5fb
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -50,39 +50,34 @@ diff --git a/voc-datalake/lib/stacks/core-stack.ts b/voc-datalake/lib/stacks/cor
 ## Red
 
 ```
-     × does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl) 732ms
- Test Files  1 failed (1)
-      Tests  1 failed | 56 skipped (57)
+   → a deploy without the flag must leave the table as it was: expected { AttributeName: 'ttl', Enabled: true } to be undefined
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl)
 AssertionError: a deploy without the flag must leave the table as it was: expected { AttributeName: 'ttl', Enabled: true } to be undefined
 - Expected:
 + Received:
- ❯ lib/stacks/core-stack.test.ts:1413:96
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `core-stack.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl) 979ms
- Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
-```
-
-```
- ✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl) 928ms
- Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
+✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl) 809ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
 ```
 
 ```
- ✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl) 919ms
- Test Files  1 passed (1)
-      Tests  1 passed | 56 skipped (57)
+✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl) 826ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
+```
+
+```
+✓ lib/stacks/core-stack.test.ts > DynamoDB TTL on the tables that expire rows > does not expire Projects rows by default: the TTL waits for the owner's go (enableProjectsTtl) 808ms
+Test Files  1 passed (1)
+Tests  1 passed | 56 skipped (57)
 ```
 
 ## Reasons
@@ -94,3 +89,5 @@ After `core-stack.ts` was copied back and compared byte-identical to the staged 
 - **Fails on the break.** With the break (the Projects table expires rows unless the flag is explicitly false, so a deploy without the flag turns the TTL on), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.552.00, taken for voc-eval/248 (voc-eval's 19:13 split (agreed 19:13), which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry edited this test's file or its chain, which moved its digest.

@@ -6,6 +6,11 @@
       "reason": "Set only with -c migrationDefault=<the migration's default's id> (lib/utils/migration-default.ts migrationDefaultEnvironment), between M2's engineering copy and M3's step 7 (3g3-c slice 2b): no audited synth names an id (the all-features shape turns flags on, it names no workspace). Unset, engineering_lineage.walked_scopes walks the engineering scope alone, as outside the migration; test_engineering_erasure_migration_default.py proves both."
     },
     {
+      "key": "VocApiStack/*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "Set only with -c engineeringWorkspace=<default's id> at M3's step 7 deploy (3g3-c): no audited synth names an id (the all-features shape turns flags on, it names no workspace). Every API function that reaches lambda/shared/engineering_scope.py reads it at import; unset, the engineering scope is the literal default (the deployment's), as on every deployment before the move; test_engineering_routes_in_default.py and test_engineering_gate.py prove both."
+    },
+    {
       "key": "VocProcessingStack/CostRollupWorkerCostRollup*::SYSTEM_*",
       "kind": "read-never-set",
       "reason": "The cost rollup imports shared/system_logs.py and system_log_sources.py for their query, poll and group listing, but builds its LogSources from SYSTEM_LOG_GROUP_PATTERN alone (lambda/jobs/cost_rollup/handler.py lambda_log_groups); LogSources.from_env, which reads the extra, workflow and API groups, is the logs API's and never runs there."

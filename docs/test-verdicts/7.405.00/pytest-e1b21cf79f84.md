@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_sweep_is_recorded_live_while_it_runs_and_ended_after
-digest: 537fc9444020fed54d20186373c44b6eb3ceb222095b4b075c13045a1e47bab9
+digest: bcc82cd487575d536a4d0d4e01224ae2147911effd8cb5cfa2020203f7b43d73
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-k/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E
 E     At index 0 diff: [[('memory_retention#req-scheduled-1', True)]] != [[('memory_retention#req-scheduled-1', False)]]
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_sweep_is_recorded_live_while_it_runs_and_ended_after
-============================== 1 failed in 0.27s ===============================
+============================== 1 failed in 0.25s ===============================
 ```
 
 ## Green
@@ -74,11 +74,11 @@ PASSED <scratch>/voc-datalake/lambda/memory/test/test_workers_recorded.py::test_
 ```
 
 ```
-============================== 1 passed in 0.22s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
-============================== 1 passed in 0.22s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ## Reasons
@@ -91,5 +91,5 @@ PASSED <scratch>/voc-datalake/lambda/memory/test/test_workers_recorded.py::test_
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.405.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.405.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 11802946 at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.405.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

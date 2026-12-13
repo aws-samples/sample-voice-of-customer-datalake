@@ -1,0 +1,96 @@
+---
+item: 7.587.00
+test: voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_a_workspaces_session_keeps_its_scratch_under_its_workspaces_prefix[persona]
+digest: 9059af6c3b539d4c057a6b7c3018efa01e3fede1098ee0bd2d91e8fede85e89f
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-g/author
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The owner's "Fix it first" (08:51 UTC 12-13; voc-mp-h's S2 found the gap, tenet 6 and D8): a workspace's voice session kept its evidence and transcript parts under the deployment's scratch/voice/<ses…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_a_workspaces_session_keeps_its_scratch_under_its_workspaces_prefix[persona]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 58's tip with its staged landing fix, nothing overlaid (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at ad1817090.
+
+## Break
+
+The start writes the evidence without the voc-scratch=voice tag.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/voice_sessions.py b/voc-datalake/lambda/shared/voice_sessions.py
+--- a/voc-datalake/lambda/shared/voice_sessions.py
++++ b/voc-datalake/lambda/shared/voice_sessions.py
+@@ -648,7 +648,7 @@
+     }
+     prefix = scratch_prefix(sid, workspace=workspace)
+     stores.s3.put_object(Bucket=stores.bucket, Key=evidence_key(prefix), ContentType='application/json',
+-                         Body=json.dumps(plain(evidence)).encode('utf-8'), Tagging=SCRATCH_TAGGING)
++                         Body=json.dumps(plain(evidence)).encode('utf-8'))  # voc-eval break
+     at = now.isoformat()
+     stores.projects.put_item(Item={
+         **session_key(sid), 'session_id': sid, 'project_id': project_id, **in_workspace, **subject,
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_voice_routes_workspace.py F            [100%]
+voc-datalake/lambda/api/test/test_voice_routes_workspace.py:362: in test_a_workspaces_session_keeps_its_scratch_under_its_workspaces_prefix
+E   AssertionError: assert [] == [{'Key': 'voc...ue': 'voice'}]
+E     
+E     Right contains one more item: {'Key': 'voc-scratch', 'Value': 'voice'}
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_a_workspaces_session_keeps_its_scratch_under_its_workspaces_prefix[persona]
+========================= 1 failed, 1 warning in 0.98s =========================
+```
+
+## Green
+
+After `voice_sessions.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.93s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.93s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A workspaces session keeps its scratch under its workspaces prefix.
+- **Real path.** The real voice routes, stores and jobs (lambda/shared/voice_sessions.py, voice_transcripts.py, ws_repo.py, the workspace export and delete jobs) run over moto's tables and versioned bucket; only the clock and the model are stand-ins.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (the start writes the evidence without the voc-scratch=voice tag), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 58 as 7.587.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-g's patches on ad7ff392c (d2aec24a, 3eaad675; as 7.607.00), on this same break or its refit.

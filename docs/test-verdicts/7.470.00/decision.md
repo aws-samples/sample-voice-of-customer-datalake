@@ -2,9 +2,9 @@
 item: 7.470.00
 change: voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_an_engineering_agent_there_is_refused_its_run_and_enable_before_any_write: no test TestRunsInTheEngineeringScopesWorkspace::test_an_engineering_agent_there_is_refused_its_run_and_enable_before_any_write in voc-datalake/lambda/api/test/test_agents_workspace.py
 proposed_by: voc-mp-e/3g3c
-reviewer: 
-sha: 
-tree: 
+reviewer: voc-eval/248
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 ---
 
 ## Reasons

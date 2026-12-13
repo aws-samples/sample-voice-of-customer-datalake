@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from shared import product_sources, usage_meter, voice_sessions, voice_subjects
+from shared.aws import is_missing_s3_object
 from shared.converse import converse
 from shared.dynamo_values import as_count
 from shared.exceptions import NotFoundError, ValidationError
@@ -106,11 +107,6 @@ class EvidenceGone(RuntimeError):
     go (the owner's "Fix it first", 12-13)."""
 
 
-#: S3's answers for an object that is not there, the only read errors that mean the evidence is gone (the projects
-#: role holds s3:ListBucket, lib/utils/workspace-object-deletes.ts, so a missing object is NoSuchKey, not AccessDenied).
-_GONE_CODES: Final = frozenset({'NoSuchKey', '404', 'NotFound'})
-
-
 def _evidence_pack(stores: Stores, row: Mapping[str, Any]) -> dict[str, Any]:
     """A persona interview's evidence pack; ``EvidenceGone`` when it is not there (or not a pack). Any other read
     error raises as it is, before the session is closed, so a passing fault (S3 throttled, a network error) leaves
@@ -118,9 +114,10 @@ def _evidence_pack(stores: Stores, row: Mapping[str, Any]) -> dict[str, Any]:
     key = voice_sessions.evidence_key(voice_sessions.prefix_of(row))
     try:
         body = stores.s3.get_object(Bucket=stores.bucket, Key=key)['Body'].read(MAX_PART_BYTES + 1)
-    except Exception as missing:  # (only S3's not-found answers end the interview)
-        code = str(getattr(missing, 'response', {}).get('Error', {}).get('Code', ''))
-        if code not in _GONE_CODES:
+    except Exception as missing:
+        # (only S3's not-found answers end the interview: the projects role holds s3:ListBucket,
+        # lib/utils/workspace-object-deletes.ts, so a missing object is NoSuchKey, not AccessDenied)
+        if not is_missing_s3_object(missing):
             raise
         raise EvidenceGone('The voice session\'s evidence is gone: its transcript is not filed') from missing
     try:

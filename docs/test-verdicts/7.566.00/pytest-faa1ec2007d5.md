@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_shared_route_goes_on_without_a_header
-digest: eae67028a5f70632d6b041c4b494cdd52004e6a4a8520f576b6bd7c4763e0bf5
+digest: 3529cb201bfdc0e528bc5320c85dee9885a339cc8dc9bc8343e594372f0c852c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 8df117e84
-tree: 94f71b765b60ff9e8fad610299875966d171cd1f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -39,7 +39,7 @@ The move's refusal no longer lets a shared route through: after the move every c
 diff --git a/voc-datalake/lambda/shared/deployment_freeze.py b/voc-datalake/lambda/shared/deployment_freeze.py
 --- a/voc-datalake/lambda/shared/deployment_freeze.py
 +++ b/voc-datalake/lambda/shared/deployment_freeze.py
-@@ -558,7 +558,7 @@
+@@ -559,7 +559,7 @@
      once moved ``MovedIntoDefault`` for ``ROUTE_MOVED_EVEN``, else ``WorkspaceRequired`` (with ``message`` when
      given; any class but these three reads as moved, the safe side); the retryable 503 when the mark could not be
      read (logged by its error's type, counted as ``DeploymentFreezeUnreadable``)."""
@@ -59,7 +59,7 @@ _________________ test_a_shared_route_goes_on_without_a_header _________________
 E   AssertionError: {'success': False, 'error': 'This deployment has moved into its default workspace: open a workspace first.', 'code': 'workspace_required'}
 E   assert 409 == 200
 FAILED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_shared_route_goes_on_without_a_header
-============================== 1 failed in 0.83s ===============================
+============================== 1 failed in 1.18s ===============================
 ```
 
 ## Green
@@ -68,15 +68,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.py::test_a_shared_route_goes_on_without_a_header
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 1.34s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ## Reasons
@@ -89,4 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_split_after_the_close.p
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 55 (at 1538fac19): 7.576.00 (7.575.00's fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.566.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 94f71b76 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

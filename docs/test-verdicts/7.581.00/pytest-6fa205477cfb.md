@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_a_mark_that_cannot_be_read_fails_the_tick_and_starts_none
-digest: 527b85231bc063356e097297e9e23fc7f700879de12d10281b3e38796f0afc7a
+digest: 8d969ddd37061050b9af4ab26d0ea00eb1d8d7f362dfad1f8c8f09e575dd0f23
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A mark read that fails is read as open, falling back to the freeze alone, instea
 ```diff
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -695,1 +695,4 @@
+@@ -720,1 +720,4 @@
 -    return deployment_branch_closed(_table(WORKSPACES_TABLE), read_freeze=deployment_frozen)
 +    try:  # voc-eval2 break
 +        return deployment_branch_closed(_table(WORKSPACES_TABLE), read_freeze=deployment_frozen)
@@ -53,24 +53,24 @@ ________ test_a_mark_that_cannot_be_read_fails_the_tick_and_starts_none ________
          ^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ClientError
 FAILED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_a_mark_that_cannot_be_read_fails_the_tick_and_starts_none
-============================== 1 failed in 0.87s ===============================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_a_mark_that_cannot_be_read_fails_the_tick_and_starts_none
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
-============================== 1 passed in 1.49s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

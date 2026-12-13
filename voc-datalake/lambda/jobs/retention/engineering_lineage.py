@@ -108,6 +108,7 @@ from jobs.retention.lineage import MARK_FIELD, TombstonesUnreadable, erased_mark
 from jobs.retention.runs import (
     AS_DEPLOYMENT_OF,
     AUDIT_PK,
+    EMAIL_FIELD,
     ENGINEERING_RUNS_COMPLETE,
     LINEAGE_ALL,
     LINEAGE_WORKSPACES,
@@ -183,10 +184,6 @@ def scope_workspace() -> WorkspaceScope | None:
     return scope_from_message({WORKSPACE_FIELD: last}) if is_workspace_id(last) else None
 
 
-#: The field of an erasure by email (boards.py ``ERASE_FIELD``; a test holds them equal).
-_EMAIL_FIELD: Final = 'email'
-
-
 def _walk_complete(row: Mapping[str, Any]) -> bool | None:
     """(7.589.00) Whether a job, as its audit row (or this run) says, completed the engineering runs' walk for the
     person; None for a job with no such walk, whose ids go as before 7.589.00 and which settles no other job's: one
@@ -198,7 +195,7 @@ def _walk_complete(row: Mapping[str, Any]) -> bool | None:
     after it); else its ``engineering_runs_complete``. A row without that flag has no walk to wait for (None): one
     from before 7.526.00 (the actors walk, from 7.499.00, shared ``board_ballots_complete`` until then, and nothing
     before), or a job whose ballots phase did not run (no user pool: retention-worker.ts always sets it)."""
-    if row.get('field') != _EMAIL_FIELD or (row.get(WORKSPACE_FIELD) and not row.get(AS_DEPLOYMENT_OF)):
+    if row.get('field') != EMAIL_FIELD or (row.get(WORKSPACE_FIELD) and not row.get(AS_DEPLOYMENT_OF)):
         return None
     if row.get('source'):
         return False
@@ -325,12 +322,13 @@ def audited_sources(aggregates_table: Any) -> list[str]:
 
 #: The most sources a cursor carries (each a source id: far fewer exist).
 MAX_CARRIED_SOURCES: Final = 1_000
-_SOURCE: Final = re.compile(r'\A[^\x00-\x1f]{1,200}\Z')
+#: A carried source id or run id (no control character, at most 200): this cursor's and engineering_citations.py's.
+CARRIED_ITEM: Final = re.compile(r'\A[^\x00-\x1f]{1,200}\Z')
 
 
 def _checked_sources(carried: object) -> list[str]:
     """A carried list of sources (ValueError when it is not one: a malformed run state)."""
-    return workspaces.checked_strings(carried, cap=MAX_CARRIED_SOURCES, pattern=_SOURCE, error=_BAD_CURSOR)
+    return workspaces.checked_strings(carried, cap=MAX_CARRIED_SOURCES, pattern=CARRIED_ITEM, error=_BAD_CURSOR)
 
 
 def next_month(month: str) -> str:

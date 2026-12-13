@@ -42,8 +42,9 @@ from shared.retention import VOICE_SCRATCH_COUNTER
 from shared.s3_versions import delete_every_version
 from shared.ws_repo import WorkspaceScope, s3_key
 
-#: The deployment's voice scratch (shared/voice_sessions.py ``SCRATCH_PREFIX``, LOCKSTEP; not imported: that module
-#: reads the voice settings at import, which this worker has none of).
+#: The deployment's voice scratch (shared/voice_sessions.py ``SCRATCH_PREFIX``, LOCKSTEP, its test
+#: test_voice_scratch_erasure.py ``test_the_places``; not imported, so the retention worker does not load
+#: voice_sessions.py's import graph at its cold start).
 DEPLOYMENT_VOICE_PLACE: Final = 'scratch/voice/'
 #: The worker's switch (lib/stacks/retention-voice-scratch.ts): set only with -c voicePersonas=true, whose grants it
 #: names; without it no step lists a place.

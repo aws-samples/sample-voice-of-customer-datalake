@@ -220,7 +220,7 @@ const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)(?:[/?]|$)
  * agents' ({@link engineeringCallScope}: their workspace once the API names it, the deployment's before), whatever its
  * caller asked, but the per-workspace settings and setup pages; every other request as asked.
  */
-export function requestScope(endpoint: string, asked: HeaderScope): HeaderScope {
+function requestScope(endpoint: string, asked: HeaderScope): HeaderScope {
   return ENGINEERING_PATH.test(endpoint) && !PER_WORKSPACE_PATH.test(endpoint) ? engineeringCallScope() : asked
 }
 

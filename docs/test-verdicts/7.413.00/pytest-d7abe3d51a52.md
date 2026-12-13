@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
-digest: d8225481d5814c10fe8f5a9b9ca429013c0bfed038e39fd0340e12b699c67360
+digest: 4bcf7df8d43acc914825e87127ea674a67f17ecc52de61ba0980e7f76a5476ab
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 0ed0a38e1
-tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E
 E     At index 0 diff: {} != {'radar_scan': 1}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 0.62s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -88,5 +88,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_record
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.413.00, taken for voc-eval3/1 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

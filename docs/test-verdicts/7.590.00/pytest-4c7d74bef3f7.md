@@ -1,0 +1,101 @@
+---
+item: 7.590.00
+test: voc-datalake/lambda/shared/test/test_engineering_gate.py::TestWhileTheScopeIsTheLiteralDefault::test_the_header_is_not_read
+digest: 0f5099f486986d754f6320b5d750986860993e62b37cb2d0443a17a69c24736c
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-e/3g3c
+sha: ad1817090
+tree: 2f3f88774a5a5b7d445ebcc94decbb8d3e8bf17c
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3g3-c Option A's rest, slice 3: the engineering agents in default after the move (docs/multi-workspace.md, 3g3-c; the route split's "until 3g3-c"). Nothing changes while the engineering scope is the literal `default` but three things that were wrong already: an engineering call from the web app or MCP inside a workspace no longer sends that workspace's header (with the projects seam on it answered 409 `not_per_workspace_yet`), M2's `agents` step copies the engineering agents and flows instead of refusing them, and a token minted in a workspace is no longer offered the engineering tools. Once M3's step 7 deploy makes the scope default's id (`-c engineeringWorkspace`), the engineering agents act in default, for default's admins.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_engineering_gate.py::TestWhileTheScopeIsTheLiteralDefault::test_the_header_is_not_read
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 58's tip, nothing overlaid (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at ad1817090.
+
+## Break
+
+The gate resolves the request's workspace before it returns on an unset scope.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/engineering_gate.py b/voc-datalake/lambda/shared/engineering_gate.py
+--- a/voc-datalake/lambda/shared/engineering_gate.py
++++ b/voc-datalake/lambda/shared/engineering_gate.py
+@@ -43,11 +43,11 @@
+     if op is not None and caller.delegated and not caller.agent_id and delegated_op_allowed(
+             claims_from_event(event), op) and (own is None or deployment_freeze.named_workspace(event) == own):
+         return caller
++    method = str(event.get('httpMethod') or '').upper()
++    context, _scope = engineering_scope(event, fresh=method not in _READS)  # voc-eval break
+     if own is None:
+         require_admin_caller(caller)
+         return caller
+-    method = str(event.get('httpMethod') or '').upper()
+-    context, _scope = engineering_scope(event, fresh=method not in _READS)
+     if context is None or context.ws != own:
+         raise ConflictError(deployment_freeze_routes.ENGINEERING_IN_DEFAULT_MESSAGE,
+                             code=deployment_freeze.MOVED_INTO_DEFAULT_CODE)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_engineering_gate.py F               [100%]
+voc-datalake/lambda/shared/test/test_engineering_gate.py:65: in test_the_header_is_not_read
+E   assert [True] == []
+E     
+E     Left contains one more item: True
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_engineering_gate.py::TestWhileTheScopeIsTheLiteralDefault::test_the_header_is_not_read
+========================= 1 failed, 1 warning in 0.34s =========================
+```
+
+## Green
+
+After `engineering_gate.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_engineering_gate.py .               [100%]
+========================= 1 passed, 1 warning in 0.31s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_engineering_gate.py .               [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_engineering_gate.py .               [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The header is not read.
+- **Real path.** The real engineering gate, routes, Agents API, heartbeat, MCP handler and run store (lambda/shared/engineering_gate.py, api/agents_handler.py, agents/heartbeat, api/mcp_global_handler.py) run over moto's tables with the projects seam's own resolver; only the clock, the directory and the code host are stand-ins.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (the gate resolves the request's workspace before it returns on an unset scope), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 58 as 7.590.00 (at ad1817090, tree 2f3f8877), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 7699e38e3, 9bf2da5b5 and 4af849ce8 (as 7.602.00, then 7.590.00), on this same break.

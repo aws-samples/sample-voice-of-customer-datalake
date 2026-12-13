@@ -1,12 +1,12 @@
 ---
 item: 7.235.00
 test: voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_project_link_answers_its_view_to_an_administrator_only
-digest: 14c00cd29947b904692c1b74f0c4eb63398823bfc34dd1f55b89eb5163525576
+digest: ce1e13d1537c24ed9d100727491723a8559e1c4000c21031e823578635cfd91d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A project link answers its view of the linked people to anyone.
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -146,7 +146,7 @@
+@@ -157,7 +157,7 @@
      # (the owner's privacy fix: the project's view names every linked person's email, a read of the deployment's
      # participants, so only an administrator is answered it; anyone else, what their own input did, never who was
      # already a person: the email probes)
@@ -60,11 +60,11 @@ E     Left contains 4 more items:
 E     {'created': 1,
 E      'lists': [],
 E      'people': [{'company': '',
-E                  'created_at': '2026-12-11T12:00:00.734803+00:00',...
+E                  'created_at': '2026-12-13T12:00:00.862420+00:00',...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_project_link_answers_its_view_to_an_administrator_only
-============================== 1 failed in 0.75s ===============================
+============================== 1 failed in 1.15s ===============================
 ```
 
 ## Green
@@ -73,15 +73,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_project_link_answers_its_view_to_an_administrator_only
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-============================== 1 passed in 1.01s ===============================
+============================== 1 passed in 0.91s ===============================
 ```
 
 ## Reasons
@@ -98,4 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_participants_read_gate.py::te
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

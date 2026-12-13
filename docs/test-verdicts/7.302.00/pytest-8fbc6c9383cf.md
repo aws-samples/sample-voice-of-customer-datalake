@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
-digest: 91e40b44b852a1f6e27f5e5e286f6bf222d10c18aa288418a1ef4133f25eba93
+digest: b047b04a86838fd76d8dfa4a4fe481f3488045c6264692deadd441b8de09436c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -42,48 +42,59 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The gate's branch is chosen by the scope's membership instead of its workspace. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalake/lambda/shared/company_personas_routes.py
 --- a/voc-datalake/lambda/shared/company_personas_routes.py
 +++ b/voc-datalake/lambda/shared/company_personas_routes.py
-@@ -105,3 +105,3 @@
+@@ -103,7 +103,7 @@
+     """403 unless the library's admin acting for themselves (never a delegated credential or an agent): the
+     deployment's ``admins`` on its library, only the workspace's admin role on a workspace's (a two-path gate, pinned by
      test_route_admin_gates.py)."""
 -    if request_scope().workspace is None:
--        require_admin_caller(request_caller())
 +    if request_scope().membership is None:
-+        require_admin_caller(request_caller())
+         require_admin_caller(request_caller())
+     else:
+         _require_workspace_library_admin()
 ```
 
 ## Red
 
 ```
-_______ test_the_company_persona_librarys_two_path_gate_checks_each_path _______
-<scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py:1492: in test_the_company_persona_librarys_two_path_gate_checks_each_path
-    assert ast.unparse(body[0].test) == 'request_scope().workspace is None'
+collected 1 item
+voc-datalake/lambda/api/test/test_route_admin_gates.py F                 [100%]
+voc-datalake/lambda/api/test/test_route_admin_gates.py:1515: in test_the_company_persona_librarys_two_path_gate_checks_each_path
 E   AssertionError: assert 'request_scop...rship is None' == 'request_scop...space is None'
 E     
 E     - request_scope().workspace is None
 E     ?                 ^^ -  ---
 E     + request_scope().membership is None
 E     ?                 ^^^^^  ++
-FAILED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
-============================== 1 failed in 0.71s ===============================
+FAILED voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `company_personas_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path
-============================== 1 passed in 0.49s ===============================
-```
-
-```
-============================== 1 passed in 0.49s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_admin_gates.py .                 [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_route_admin_gates.py .                 [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_route_admin_gates.py .                 [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_route_admin_gates.py::test_th
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval2: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

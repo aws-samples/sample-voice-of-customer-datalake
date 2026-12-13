@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-digest: 3f26ba0002be7c80cacfcb827f99b765761ae718ee1c157f1b39091a3a650160
+digest: 87083a88fcdd802a169e5563ad043ade1c10b87fa1fb27edb8f818d45222b6bf
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 8df117e84
-tree: 54ab55a5497343599c21fa03e3a821c7a916a453
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/agent_memory.py b/voc-datalake/lambda/jobs/retention/agent_memory.py
-index f1448e580..b051d5c00 100644
 --- a/voc-datalake/lambda/jobs/retention/agent_memory.py
 +++ b/voc-datalake/lambda/jobs/retention/agent_memory.py
-@@ -157,7 +157,7 @@
+@@ -158,7 +158,7 @@
          whether the deployment's memory held the person is not its admins' to learn). A step cut short is finished by
          the next: each erasure reads what is left."""
          deleted = 0
@@ -49,32 +48,40 @@ index f1448e580..b051d5c00 100644
 ## Red
 
 ```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py F [100%]
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:137: in test_the_persons_memory_m2_left_under_default_is_erased
 E   AssertionError: assert [{'pk': 'WS#d...al('1'), ...}] == []
 E     
-E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#a676436e-c149-4e4c-98a7-5464bfc6ceac', 'sk': 'CONF#amem_337e5cff06f61765#55ac4a506f6f0ae250ad8cdb', 'source': 'person:a676436e-c149-4e4c-98a7-5464bfc6ceac', 'comment_url': '', ...}
+E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#e97946c8-f718-4e0c-8d30-ee5f3c3939b6', 'sk': 'CONF#amem_85e3f3c03b6c5e99#9f40cfb5a85040d15d2783bb', 'source': 'person:e97946c8-f718-4e0c-8d30-ee5f3c3939b6', 'comment_url': '', ...}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-============================== 1 failed in 0.70s ===============================
+FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `agent_memory.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-============================== 1 passed in 0.54s ===============================
-```
-
-```
-============================== 1 passed in 0.55s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.65s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +96,4 @@ With the scope set, an erasure reaches the person's agent memory M2 left under `
 - **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 54ab55a5 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.424.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval2: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

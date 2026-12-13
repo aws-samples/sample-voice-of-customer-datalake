@@ -1,12 +1,12 @@
 ---
 item: 7.574.00
 test: voc-datalake/lambda/stream/src/assistant/tools/internal-api.test.ts::the workspace header once the deployment has moved into default > reads the invoker's move on each call
-digest: 4e51b08c6f74c13888501bc52b358a862f576389cb6a0b296f0413c779b16f7d
+digest: f6587abfe18c182125a1f1d22ba1bd0e05e7758b977ee1209c375522393b83b4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: b9d92a780
-tree: 045d780aac5427655dd56c08b290cf6c5fd4979c
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -34,43 +34,56 @@ staged), the gate's own pinned command. The author's tree was not edited.
 The invoker never reads its move reader, so an agents call goes without the header. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts b/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/internal-api.ts
-@@ -1,1 +1,1 @@
+@@ -405,7 +405,7 @@
+ ): ApiInvoker {
+   return async (call, claims) => {
+     assertAllowed(call);
 -    return invokeDomainRoute(client, functionNames, call, claims, await moved());
 +    return invokeDomainRoute(client, functionNames, call, claims, false); // voc-eval2 break
+   };
+ }
+ 
 ```
 
 ## Red
 
 ```
-   → expected [ +0, …(1) ] to strictly equal [ 1, { …(2) } ]
+     × reads the invoker's move on each call 8ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 101 skipped (102)
  FAIL  src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > reads the invoker's move on each call
 AssertionError: expected [ +0, …(1) ] to strictly equal [ 1, { …(2) } ]
 - Expected
 + Received
+-   1,
++   0,
+-     "X-Workspace-Id": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8",
+ ❯ src/assistant/tools/internal-api.test.ts:510:90
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After the file was copied back and compared byte-identical:
 
 ```
 ✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > reads the invoker's move on each call 3ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
-```
-
-```
-✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > reads the invoker's move on each call 3ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
 ```
 
 ```
 ✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > reads the invoker's move on each call 3ms
-Test Files  1 passed (1)
-Tests  1 passed | 91 skipped (92)
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
+```
+
+```
+✓ src/assistant/tools/internal-api.test.ts > the workspace header once the deployment has moved into default > reads the invoker's move on each call 3ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 101 skipped (102)
 ```
 
 ## Reasons
@@ -83,3 +96,4 @@ Tests  1 passed | 91 skipped (92)
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

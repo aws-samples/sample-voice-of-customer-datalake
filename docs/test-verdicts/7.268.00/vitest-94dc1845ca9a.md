@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lib/stacks/api-stack-mcp-global.test.ts::MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin
-digest: 9e6a952f3733e7ce66afe1aebc97d98a90210340ef23de56d1a6f834d5afae3a
+digest: 0b3e5f6ae0ce42879303726c068c4e6f09ff9eeb725bdaacc3e19365549f51d8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The token API's role is not granted a workspace project's META for the pin.
 diff --git a/voc-datalake/lib/stacks/global-mcp.ts b/voc-datalake/lib/stacks/global-mcp.ts
 --- a/voc-datalake/lib/stacks/global-mcp.ts
 +++ b/voc-datalake/lib/stacks/global-mcp.ts
-@@ -218,7 +218,6 @@
+@@ -236,7 +236,6 @@
      // The pin check reads one project's META through the shared access gate: the deployment's, or (3h-S9) the
      // workspace's the credential is made in, and, for the named refusal, the workspace's the pin's project lives in.
      role.addToPolicy(leadingKeys(projectsTable, ['GetItem'], 'StringLike', 'PROJECT#*'));
@@ -49,35 +49,40 @@ diff --git a/voc-datalake/lib/stacks/global-mcp.ts b/voc-datalake/lib/stacks/glo
 ## Red
 
 ```
-   → expected { …(3) } to strictly equal { …(4) }
+     × writes only the global token partition, and reads project META and claims only to check a pin 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 22 skipped (23)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin
 AssertionError: expected { …(3) } to strictly equal { …(4) }
 - Expected
 + Received
-    219|     expect(byPartition).toStrictEqual({
+-   "{\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"WS#ws_??????????????????????????#PROJECT#*\"]}}": [
+-     "dynamodb:GetItem",
+-   ],
+ ❯ lib/stacks/api-stack-mcp-global.test.ts:227:25
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After the file was copied back and compared byte-identical:
 
 ```
 ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 22 skipped (23)
-```
-
-```
-✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 22 skipped (23)
+ Test Files  1 passed (1)
+      Tests  1 passed | 22 skipped (23)
 ```
 
 ```
 ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 22 skipped (23)
+ Test Files  1 passed (1)
+      Tests  1 passed | 22 skipped (23)
+```
+
+```
+✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 22 skipped (23)
 ```
 
 ## Reasons
@@ -97,3 +102,4 @@ Tests  1 passed | 22 skipped (23)
 - **Judged again** by voc-eval2/1 on tree 045d780a at b9d92a780 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at b9d92a780 as 7.268.00, taken for voc-eval3/1 (voc-lead's 12:11, which gave voc-eval2 7.574.00's moved entries): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 2dbe9b42 at 0cee5f603 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5): train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

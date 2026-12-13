@@ -1,12 +1,12 @@
 ---
 item: 7.566.00
 test: voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_after_the_close_with_the_route_split_the_old_address_still_lands_in_default
-digest: 2ae6982c509b8645dd1da061beecd0da011bb29962bc71c2fef97fefdc1b9211
+digest: ac1d70c3c375393b838d76c9622f495afcad592347bcc446516e324a514aa6a0
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 724b6aa1f
-tree: 7d183828b86a2a0fa07884386bc1ae0c3f499742
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -33,62 +33,49 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The webhook handler applies the route split's refusal once the freeze cache knows the move, so a delivery on the deployment's address (routed into default) is refused 409 moved_into_default. In the scratch tree:
+The webhook handler applies the route split's refusal once the freeze cache knows the move, so a delivery on the deployment's address (routed into default) is refused 409 moved_into_default. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In base_webhook.py the webhook applies the route split's moved_into_default refusal to a delivery on the deployment's address that the mark routed into default, once the move is known, instead of letting it land in default.) In the scratch tree:
 
 ```diff
-diff --git a/voc-datalake/plugins/_shared/base_webhook.py b/voc-datalake/plugins/_shared/base_webhook.py
 --- a/voc-datalake/plugins/_shared/base_webhook.py
 +++ b/voc-datalake/plugins/_shared/base_webhook.py
-@@ -376,6 +376,10 @@
-         if self.refused or (on_workspace_path(event) and self.routed is None):
-             return {"statusCode": 401, "body": json.dumps({"error": "Invalid signature"})}
-         refused = refusal(None if self.routed is None else self.routed.ws)
-+        if refused is None:
-+            from shared.deployment_freeze import WorkspaceRequired
-+            from shared.deployment_freeze import deployment_moved as moved_now
-+            refused = WorkspaceRequired('moved_into_default') if moved_now() else None  # type: ignore[assignment]
-         if refused is not None:
-             return self._deployment_moving(client_ip, refused)
- 
+@@ -378,1 +378,4 @@
+-        refused = refusal(None if self.routed is None else self.routed.ws)
++        refused = refusal(None if self.routed is None else self.routed.ws)
++        if refused is None and self.routed is not None and not on_workspace_path(event):  # voc-eval2 break
++            from shared.deployment_freeze import MovedIntoDefault, deployment_moved
++            refused = MovedIntoDefault() if deployment_moved() else None  # type: ignore[assignment]
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py F [100%]
-voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py:483: in test_after_the_close_with_the_route_split_the_old_address_still_lands_in_default
+_ test_after_the_close_with_the_route_split_the_old_address_still_lands_in_default _
+<scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py:483: in test_after_the_close_with_the_route_split_the_old_address_still_lands_in_default
+    assert (status, body.get('items_processed')) == (200, 1)
 E   assert (409, None) == (200, 1)
 E     
 E     At index 0 diff: 409 != 200
 E     Use -v to get more diff
-FAILED voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_after_the_close_with_the_route_split_the_old_address_still_lands_in_default
-========================= 1 failed, 1 warning in 0.33s =========================
+FAILED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_after_the_close_with_the_route_split_the_old_address_still_lands_in_default
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
 
-After `base_webhook.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
-```
-
-```
-collected 1 item
-voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+PASSED <scratch>/voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_after_the_close_with_the_route_split_the_old_address_still_lands_in_default
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -98,4 +85,5 @@ voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py 
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval/248 on voc-lead's train 51 (at 724b6aa1f) as 7.566.00, for its own evaluator, voc-eval2, who is not running, on voc-lead's 23:10 ask: base_webhook.py changed with train 51, which moved its digest. The Break is the earlier verdict's own, applied in a scratch tree equal to 724b6aa1f with voc-lead's landing fix copied in (the `tree` above is voc-mp-work's staged tree), every file under test checked equal to voc-mp-work's. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.566.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.

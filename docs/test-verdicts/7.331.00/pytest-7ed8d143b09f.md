@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_the_deployments_channel_is_never_a_workspaces_address
-digest: c19715434baea7cd2ff9b97030f93a3fa1f5c9b9bbbd116bf609944c0955128e
+digest: f8bcd2fa067365ae669c66f047b12845e259c20d2ef9fd4b4563f2081501f68d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e6183324
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -46,62 +46,48 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The deployment's channel is taken from every delivered alias, the workspaces' addresses included.
+The deployment's channel is taken from every delivered alias, the workspaces' addresses included. (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: In intake.py the deployment's channel is chosen from every delivered alias, workspace addresses included, so a workspace's claimed address can become the deployment's channel.)
 
 ```diff
-diff --git a/voc-datalake/lambda/email_intake/intake.py b/voc-datalake/lambda/email_intake/intake.py
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -347,7 +347,7 @@
-     # (a workspace's email: its own address is its channel; the deployment's: the aliases it was delivered to, E3)
-     delivered = (ctx.delivered_locals if ctx.delivered_locals is not None
-                  else mime.recipient_aliases(parsed.message, ctx.inbox_domain))
--    aliases = [ctx.inbox_local] if ctx.routed is not None else [a for a in delivered if a not in ctx.workspace_locals]
-+    aliases = [ctx.inbox_local] if ctx.routed is not None else list(delivered)
-     channel, feedback_type = compose.channel_and_type(aliases, text_cleanup.subject_tags(parsed.subject))
-     attachments_key = _archive(ctx, key, prepared.item_id)
-     item = compose.EmailItem(
+@@ -361,1 +361,1 @@
+-    aliases = [ctx.inbox_local] if ctx.inbox_local else [a for a in delivered if a not in ctx.workspace_locals]
++    aliases = [ctx.inbox_local] if ctx.inbox_local else list(delivered)  # voc-eval2 break
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py F        [100%]
-voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:232: in test_the_deployments_channel_is_never_a_workspaces_address
+__________ test_the_deployments_channel_is_never_a_workspaces_address __________
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:234: in test_the_deployments_channel_is_never_a_workspaces_address
+    assert channels == {'': 'someone', WS_A: 'acme'}
 E   AssertionError: assert {'': 'acme', ...C7D8': 'acme'} == {'': 'someone...C7D8': 'acme'}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'': 'acme'} != {'': 'someone'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_the_deployments_channel_is_never_a_workspaces_address
-========================= 1 failed, 1 warning in 0.46s =========================
+FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_the_deployments_channel_is_never_a_workspaces_address
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
 
-After `intake.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py .        [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py .        [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_the_deployments_channel_is_never_a_workspaces_address
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py .        [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+============================== 1 passed in 0.39s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.40s ===============================
+```
 
 ## Reasons
 
@@ -112,6 +98,7 @@ voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py .        [100%]
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 7408e547 at 0999139bb (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.331.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.331.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.331.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.

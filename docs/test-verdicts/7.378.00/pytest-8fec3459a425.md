@@ -1,12 +1,12 @@
 ---
 item: 7.378.00
 test: voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_the_freeze_is_read_from_voc_workspaces
-digest: b3696efac94e2f59a0dfd936df56a34a4d4b64f993ea131f1d1362613df26c8e
+digest: 37d5b3ad56005b5ed191a2368b0ef4120c1bb69fac191bd4719aa0b9ef79588d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ E
 E     - workspaces
 E     + aggregates
 FAILED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_the_freeze_is_read_from_voc_workspaces
-============================== 1 failed in 0.24s ===============================
+============================== 1 failed in 0.25s ===============================
 ```
 
 ## Green
@@ -60,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_the_freeze_is_read_from_voc_workspaces
-============================== 1 passed in 0.21s ===============================
+============================== 1 passed in 0.22s ===============================
 ```
 
 ```
-============================== 1 passed in 0.21s ===============================
+============================== 1 passed in 0.22s ===============================
 ```
 
 ```
-============================== 1 passed in 0.21s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ## Reasons
@@ -81,5 +81,5 @@ PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.378.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.378.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 8bd0371c at 0ed0a38e1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 0ed0a38e1 as 7.378.00, taken for voc-eval/248 (voc-lead's 03:56, which gave voc-eval2 the entries C1's files move): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

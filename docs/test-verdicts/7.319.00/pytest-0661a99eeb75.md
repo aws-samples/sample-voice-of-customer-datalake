@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_reserved_slug_is_refused
-digest: cf881d8b6055d2236cba0712adbf9b261e9e6a1c0be2ff51f201efaa8ebf1c87
+digest: 529c541135b5821e83cd54a888b1c2b4bd7a36b75bce6363910640655ecf526d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 7bbe541a2
-tree: 4f6aa2cb36c470314b848f34248af0b4ae202b96
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ A reserved local part is no longer refused.
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2590,7 +2590,7 @@
+@@ -2591,7 +2591,7 @@
          raise ConflictError('The email inbox is not deployed here, so no address can be turned on.',
                              code='inbox_not_deployed')
      address = inbox.workspace_address(slug, INBOUND_EMAIL_DOMAIN)
@@ -73,7 +73,7 @@ _______________________ test_a_reserved_slug_is_refused ________________________
     assert status == 409
 E   assert 200 == 409
 FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_reserved_slug_is_refused
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 1.34s ===============================
 ```
 
 ## Green
@@ -82,15 +82,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_reserved_slug_is_refused
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 1.10s ===============================
 ```
 
 ## Reasons
@@ -107,5 +107,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.319.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree 4f6aa2cb at 7bbe541a2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 7bbe541a2) as 7.319.00, taken for voc-eval (the Mac's 09:21: train 47's last records): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

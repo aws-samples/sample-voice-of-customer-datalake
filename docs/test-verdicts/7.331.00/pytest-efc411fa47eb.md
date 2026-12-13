@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_at_most_five_workspaces_are_decided_for_one_email
-digest: c19715434baea7cd2ff9b97030f93a3fa1f5c9b9bbbd116bf609944c0955128e
+digest: f8bcd2fa067365ae669c66f047b12845e259c20d2ef9fd4b4563f2081501f68d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -51,7 +51,7 @@ Every workspace an email names is decided, past the cap of five. In the scratch 
 ```diff
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -421,1 +421,1 @@
+@@ -432,1 +432,1 @@
 -            if len(contexts) < MAX_WORKSPACES_PER_EMAIL:
 +            if True:
 ```
@@ -60,12 +60,12 @@ Every workspace an email names is decided, past the cap of five. In the scratch 
 
 ```
 ____________ test_at_most_five_workspaces_are_decided_for_one_email ____________
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:125: in test_at_most_five_workspaces_are_decided_for_one_email
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:120: in test_at_most_five_workspaces_are_decided_for_one_email
     assert len(contexts) == MAX_WORKSPACES_PER_EMAIL
 E   AssertionError: assert 7 == 5
-E    +  where 7 = len([IntakeContext(s3=<botocore.client.S3 object at 0xee0fc5236660>, sqs=<botocore.client.SQS object at 0xee0fc4b16a50>, b...spaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7E5')), inbox_local='team5', workspace_locals=(), delivered_locals=None), ...])
+E    +  where 7 = len([IntakeContext(s3=<botocore.client.S3 object at 0xe763148e74d0>, sqs=<botocore.client.SQS object at 0xe763141870e0>, b..._01JC3Q8ZK6V7W9X2Y4A5B6C7E5')), inbox_local='team5', workspace_locals=(), delivered_locals=None, move_read=False), ...])
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_at_most_five_workspaces_are_decided_for_one_email
-============================== 1 failed in 0.39s ===============================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
@@ -74,15 +74,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_at_most_five_workspaces_are_decided_for_one_email
+============================== 1 passed in 0.33s ===============================
+```
+
+```
+============================== 1 passed in 0.33s ===============================
+```
+
+```
 ============================== 1 passed in 0.54s ===============================
-```
-
-```
-============================== 1 passed in 0.35s ===============================
-```
-
-```
-============================== 1 passed in 0.35s ===============================
 ```
 
 ## Reasons
@@ -94,4 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

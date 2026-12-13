@@ -1,12 +1,12 @@
 ---
 item: 7.581.00
 test: voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_once_moved_the_tick_queues_nobody
-digest: b3696efac94e2f59a0dfd936df56a34a4d4b64f993ea131f1d1362613df26c8e
+digest: 37d5b3ad56005b5ed191a2368b0ef4120c1bb69fac191bd4719aa0b9ef79588d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 0ed0a38e1
-tree: 11802946e7cd315e53cf9590c7c39af2622ad15f
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -54,24 +54,24 @@ E     Differing items:
 E     {'skipped': 'deployment_frozen'} != {'skipped': 'deployment_moved'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_once_moved_the_tick_queues_nobody
-============================== 1 failed in 0.72s ===============================
+============================== 1 failed in 0.24s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_once_moved_the_tick_queues_nobody
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.21s ===============================
 ```
 
 ```
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.22s ===============================
 ```
 
 ```
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.21s ===============================
 ```
 
 ## Reasons
@@ -84,3 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test
   the product lines above.
 - **stable_3x**: three green runs alone on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

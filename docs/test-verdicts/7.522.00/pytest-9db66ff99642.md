@@ -1,12 +1,12 @@
 ---
 item: 7.522.00
 test: voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_deployment_trigger_for_an_archived_file_reads_and_imports_nothing[folder]
-digest: c8586c3481562c5ce38d24928d3f60d4a641defa5282db4a51846a56e44b0656
+digest: 72eb52a964a877c4b75f99d7854a30fa5e544477f960af1f10cac2e80036f611
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -50,38 +50,29 @@ diff --git a/voc-datalake/plugins/s3_import/ingestor/handler.py b/voc-datalake/p
 ## Red
 
 ```
-collected 1 item
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py F    [100%]
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py:256: in test_a_deployment_trigger_for_an_archived_file_reads_and_imports_nothing
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py:239: in _skips_unread
 E   AssertionError: add_metric(name='ImportArchiveSkipped', unit='Count', value=1) call not found
-FAILED voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_deployment_trigger_for_an_archived_file_reads_and_imports_nothing[folder]
-========================= 1 failed, 1 warning in 0.46s =========================
+FAILED <scratch>/voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_deployment_trigger_for_an_archived_file_reads_and_imports_nothing[folder]
+============================== 1 failed in 0.42s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+PASSED <scratch>/voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_a_deployment_trigger_for_an_archived_file_reads_and_imports_nothing[folder]
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +85,5 @@ voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.522.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.522.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.522.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.522.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.

@@ -370,21 +370,7 @@ def _objects_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], wal
         # Its exports may hold copies of these objects: noted (closed at once, swept in the exports phase) first.
         exports.note_workspace(run, scope_from_message({WORKSPACE_FIELD: walked}), tables['aggregates'])
     if state['prefixes']:
-        prefix, *rest = state['prefixes']
-        if prefix.endswith('/_seed/'):
-            child = prefix.split('/')[3]
-            if not _is_child(view, walked, run_id, child):
-                raise ValueError(_BAD_PART)   # (a carried seed of a run this one never restarted)
-            if not _ended(view, walked, child):
-                runs.note_holding_run(run, child)   # (named on the job's row: the run an admin waits for)
-                return {**part, REACHED_OBJECTS: {**state, 'prefixes': rest, 'after': None, 'held': True}}   # (it reads them)
-        started()   # (the job's record before its first change, as every change of this phase)
-        deleted, after, more = objects.step(prefix, state['after'])
-        if deleted:
-            workspaces.count(run, ENGINEERING_OBJECTS_COUNTER, deleted)
-        if more:
-            return {**part, REACHED_OBJECTS: {**state, 'after': after}}
-        return {**part, REACHED_OBJECTS: {**state, 'prefixes': rest, 'after': None}}
+        return _prefix_step(run, view, walked, run_id, part, state, objects, started)
     if not state['children']:
         rows, following = query_page(view, run_partition(walked, run_id), state['from'], ConsistentRead=True,
                                      Limit=PAGE, **merged(sort_key(SK_BEGINS, {':sk': 'CHILD#'}), _LIST_READ))
@@ -406,6 +392,28 @@ def _objects_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], wal
         return _next_run(part)   # (reached by a citation alone: no value of it names anyone to clear)
     return {**{name: value for name, value in part.items() if name != REACHED_OBJECTS}, 'stage': 0, 'at': None,
             _MODE: CLEAR}
+
+
+def _prefix_step(run: dict[str, Any], view: Any, walked: str, run_id: str, part: dict[str, Any],
+                 state: dict[str, Any], objects: engineering_objects.EngineeringObjects,
+                 started: Callable[[], None]) -> dict[str, Any]:
+    """A page of a reached run's first prefix (``_objects_step``): a child's seeds only once that child has ended, the
+    child named on the job's row while it has not; the job's record put before the first delete."""
+    prefix, *rest = state['prefixes']
+    if prefix.endswith('/_seed/'):
+        child = prefix.split('/')[3]
+        if not _is_child(view, walked, run_id, child):
+            raise ValueError(_BAD_PART)   # (a carried seed of a run this one never restarted)
+        if not _ended(view, walked, child):
+            runs.note_holding_run(run, child)   # (named on the job's row: the run an admin waits for)
+            return {**part, REACHED_OBJECTS: {**state, 'prefixes': rest, 'after': None, 'held': True}}   # (it reads them)
+    started()   # (the job's record before its first change, as every change of this phase)
+    deleted, after, more = objects.step(prefix, state['after'])
+    if deleted:
+        workspaces.count(run, ENGINEERING_OBJECTS_COUNTER, deleted)
+    if more:
+        return {**part, REACHED_OBJECTS: {**state, 'after': after}}
+    return {**part, REACHED_OBJECTS: {**state, 'prefixes': rest, 'after': None}}
 
 
 def _is_child(view: Any, walked: str, run_id: str, child: str) -> bool:

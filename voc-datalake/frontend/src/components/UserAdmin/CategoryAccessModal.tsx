@@ -63,7 +63,7 @@ function grantKey(target: AccessTarget, place: AccessPlace) {
 }
 
 /** The request's `X-Workspace-Id`: none for the deployment's row, else the place's own workspace, named. */
-function requestScope(place: AccessPlace): HeaderScope {
+function placeScope(place: AccessPlace): HeaderScope {
   return place.scope === 'deployment' ? 'deployment' : { workspaceId: place.workspaceId }
 }
 
@@ -157,7 +157,7 @@ function AccessForm({ target, place, grant, onClose, onSaved }: Readonly<{
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(grant.categories))
   const [sourceGrant, setSourceGrant] = useState<SourceGrant>(grant.sourceGrant)
   const save = useMutation({
-    mutationFn: (scope: CategoryScope) => categoryAccessApi.saveUserGrant(target.id, scope, sourceGrant, requestScope(place)),
+    mutationFn: (scope: CategoryScope) => categoryAccessApi.saveUserGrant(target.id, scope, sourceGrant, placeScope(place)),
     onSuccess: (saved) => {
       queryClient.setQueryData(grantKey(target, place), saved)
       // Only matters when an admin edits their own row, but it is cheap and
@@ -239,7 +239,7 @@ function AccessBody({ target, place, onClose, onSaved }: Readonly<{
   const { t } = useTranslation('components')
   const { data: grant, isLoading, isError } = useQuery({
     queryKey: grantKey(target, place),
-    queryFn: () => categoryAccessApi.getUserGrant(target.id, requestScope(place)),
+    queryFn: () => categoryAccessApi.getUserGrant(target.id, placeScope(place)),
   })
   if (isLoading) {
     return <div className="dialog-body flex justify-center py-6"><Loader2 className="animate-spin text-accent" size={24} aria-hidden="true" /></div>

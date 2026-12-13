@@ -68,6 +68,24 @@ it, nothing personal stays reachable. The fix: the re-read resets `held` and dro
 
 Load: one more `CHILD#` page read per reached run with children; nothing else.
 
+### Fixed at train 58's landing (the whole tree's validate)
+
+The slices of this train met in one tree; their gates had each seen its own. No behaviour changes but where named.
+- One home for each duplicated constant: runs.py's `EMAIL_FIELD` (engineering_lineage.py imports it), shared/aws.py's
+  `is_missing_s3_object` for voice_transcripts.py's not-found answers (7.588.00's landing fix, the same codes),
+  shared/workspace.py's `WORKSPACE_ADMIN` (the heartbeat and the MCP handler), engineering_lineage.py's
+  `CARRIED_ITEM` (engineering_citations.py uses it); voice_scratch.py keeps its own copy of the deployment's voice
+  place, held to voice_sessions.py's by its LOCKSTEP test, so the retention worker does not load that module's
+  imports.
+- The two `_engineering_caller` wrappers gone: each call site calls engineering_gate.py's gate itself; client.ts's
+  `requestScope` unexported, the category access modal's own helper named `placeScope`; engineering_actors.py's
+  `_objects_step` split at its first prefix's page (`_prefix_step`, the same statements).
+- The allowlists: `ENGINEERING_WORKSPACE` read and never set in the API functions that reach
+  shared/engineering_scope.py (set only by M3's step 7 deploy, -c engineeringWorkspace); a stale clone entry gone.
+- Tests: the copied blocks of the engineering erasure's and the route test's files shared as helpers; the eight
+  route tests that assert through a checking helper counted by check_tests_assert.py (with its own test); two
+  tests read the email constant's one home.
+
 ## [7.590.00] - 2026-12-13
 
 3g3-c Option A's rest, slice 3: the engineering agents in default after the move (docs/multi-workspace.md, 3g3-c; the

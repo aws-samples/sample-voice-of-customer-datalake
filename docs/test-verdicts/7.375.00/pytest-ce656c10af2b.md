@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_workspaces_then_fails[freeze]
-digest: ffe63a005010d6eda8a8afead4839b7ffaaca3523c650dd82b29e32b658a899d
+digest: cc34c336180fe7bfa141ec0faec4c72e21e5eded6cbb5bc4dedbd7d7aec40577
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-lead-3h/b4wland
-sha: 0ed0a38e1
-tree: 8bd0371ccd1b2d2b7e3ab17291ca82a846992dc3
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -49,12 +49,12 @@ _ test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_worksp
                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ClientError
 FAILED <scratch>/voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_workspaces_then_fails[freeze]
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_workspaces_then_fails[freeze]
@@ -62,7 +62,7 @@ PASSED <scratch>/voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_fr
 ```
 
 ```
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
@@ -79,3 +79,4 @@ PASSED <scratch>/voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_fr
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.375.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **The `[freeze]` case** (train 57, voc-eval2/1): C1 parametrized this test over its two unreadable reads; the whole-function entry is retired (`retire-*.md` beside it), and this case holds 7.375.00's own rule, the unreadable freeze, on 7.375.00's own break. Its `[mark]` case is covered by C1's own 7.581.00 tests.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

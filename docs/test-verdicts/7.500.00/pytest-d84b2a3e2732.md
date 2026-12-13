@@ -1,12 +1,12 @@
 ---
 item: 7.500.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestTheCursor::test_a_run_under_way_read_one_row_a_page_resumes_and_counts_once
-digest: 6cda515dde0f651652f2d1de1cfbcfcac368a68ad52b92a86f85061bb7ac922f
+digest: 93a06e00147a757dd813e02c9e9668a3e913884ad787554ede1a8c520eceab03
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 8df117e84
-tree: 54ab55a5497343599c21fa03e3a821c7a916a453
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -30,31 +30,28 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-a run under way found naming the person past its META is counted twice
+a run under way found naming the person past its META is counted twice (Refitted at train 58, on the landing fix's tree 87e705c5, where the code under the old break moved: A run under way found naming the person past its META (on a prefix page) is counted twice, breaking the rule that it is counted once.)
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/engineering_actors.py b/voc-datalake/lambda/jobs/retention/engineering_actors.py
 --- a/voc-datalake/lambda/jobs/retention/engineering_actors.py
 +++ b/voc-datalake/lambda/jobs/retention/engineering_actors.py
-@@ -213,7 +213,7 @@
-                                  **merged(sort_key(SK_BEGINS, {':sk': ROW_PREFIXES[stage - 1]}), _ROW_READ))
-     if part.get(_LIVE):
-         if any(_names(row, _ROW_PATHS, people) for row in rows):
+@@ -286,3 +286,3 @@
 -            workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
-+            workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER, 2)  # voc-eval break
-             return following_run
-     else:
-         for row in rows:
+-            return _next_run(part)
+-    elif mode == DETECT:
++            workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER, 2)  # voc-eval2 break
++            return _next_run(part)
++    elif mode == DETECT:
 ```
 
 ## Red
 
 ```
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <built-in method get of dict object at 0xfb420bf9b540>('engineering_runs_under_way')
-E    +    where <built-in method get of dict object at 0xfb420bf9b540> = {'engineering_runs_under_way': 2}.get
+E    +  where 2 = <built-in method get of dict object at 0xf00090b93280>('engineering_runs_under_way')
+E    +    where <built-in method get of dict object at 0xf00090b93280> = {'engineering_runs_under_way': 2}.get
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestTheCursor::test_a_run_under_way_read_one_row_a_page_resumes_and_counts_once
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 0.49s ===============================
 ```
 
 (The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
@@ -69,11 +66,11 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_u
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -88,5 +85,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_runs_u
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 54ab55a5 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.500.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

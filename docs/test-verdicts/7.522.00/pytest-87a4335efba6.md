@@ -1,12 +1,12 @@
 ---
 item: 7.522.00
 test: voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_an_archived_file_beside_a_staged_one_skips_only_the_archived
-digest: c8586c3481562c5ce38d24928d3f60d4a641defa5282db4a51846a56e44b0656
+digest: 72eb52a964a877c4b75f99d7854a30fa5e544477f960af1f10cac2e80036f611
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,32 @@ diff --git a/voc-datalake/plugins/s3_import/ingestor/handler.py b/voc-datalake/p
 ## Red
 
 ```
-collected 1 item
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py F    [100%]
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py:275: in test_an_archived_file_beside_a_staged_one_skips_only_the_archived
 E   AssertionError: assert [{'file': 're...rocessed': 2}] == [{'file': 're...rocessed': 0}]
 E     
 E     At index 1 diff: {'file': 'processed/reviews/may.csv', 'items_processed': 2} != {'file': 'processed/reviews/may.csv', 'items_processed': 0}
 E     Use -v to get more diff
-FAILED voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_an_archived_file_beside_a_staged_one_skips_only_the_archived
-========================= 1 failed, 1 warning in 0.42s =========================
+FAILED <scratch>/voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_an_archived_file_beside_a_staged_one_skips_only_the_archived
+============================== 1 failed in 0.41s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
-```
-
-```
-collected 1 item
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+PASSED <scratch>/voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py::TestATriggerNeverImportsAnArchivedFile::test_an_archived_file_beside_a_staged_one_skips_only_the_archived
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+============================== 1 passed in 0.38s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.38s ===============================
+```
 
 ## Reasons
 
@@ -95,6 +87,7 @@ voc-datalake/plugins/s3_import/ingestor/test_s3_import_reprocess.py .    [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 38 as 7.522.00 (at ecf475a6b, tree 7b539b1b), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 39 (at b00a9ee68) as 7.522.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.522.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.522.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at ad1817090 as 7.522.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.

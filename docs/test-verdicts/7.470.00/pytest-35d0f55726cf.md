@@ -1,12 +1,12 @@
 ---
 item: 7.470.00
 test: voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_a_run_whose_owner_left_the_workspace_starts_nothing
-digest: 70d4d2b188dd02549856d4e19fea159a2563742f705a6eadbf4a9a53e0376176
+digest: 23725fb0cc8ff3bf37e55b7b7bf3c3e6d3aa4e5f2a710aacb7e9c6ae63cdaeda
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: ad1817090
+tree: 87e705c50b340f4664233ffac52dda7db33f68ae
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api/agents_handler.py
-index 71ebe1e65..09d98d8b0 100644
 --- a/voc-datalake/lambda/api/agents_handler.py
 +++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -751,7 +751,7 @@ def run_agent(agent_id: str):
+@@ -795,7 +795,7 @@
      _refuse_ownerless_run(agent)
      if store.is_engineering_agent(agent):
          return _run_engineering_agent(table, agent, caller)
@@ -44,7 +43,7 @@ index 71ebe1e65..09d98d8b0 100644
      workflow = _find_workflow(agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID, context=context)
      if workflow is None:
          raise ConflictError("The agent's workflow no longer exists; choose another workflow")
-@@ -762,6 +762,7 @@ def run_agent(agent_id: str):
+@@ -806,6 +806,7 @@
      ), now=now)
      if run is None:
          raise _run_refused(agent_id, RUN_IN_PROGRESS, context=context)
@@ -56,84 +55,42 @@ index 71ebe1e65..09d98d8b0 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ TestRunsInTheEngineeringScopesWorkspace.test_a_run_whose_owner_left_the_workspace_starts_nothing _
-voc-datalake/lambda/api/test/test_agents_workspace.py:284: in test_a_run_whose_owner_left_the_workspace_starts_nothing
-    assert _rows(env) == before
-E   AssertionError: assert [{'pk': 'WS#w...b', ...}, ...] == [{'pk': 'WS#w...al('1'), ...}]
+collected 1 item
+voc-datalake/lambda/api/test/test_agents_workspace.py F                  [100%]
+voc-datalake/lambda/api/test/test_agents_workspace.py:294: in test_a_run_whose_owner_left_the_workspace_starts_nothing
+E   AssertionError: assert [{'pk': 'WS#w...6', ...}, ...] == [{'pk': 'WS#w...al('1'), ...}]
 E     
-E     At index 0 diff: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_b39506deabaf', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', 'agent_id': 'ag_b39506deabaf', 'name': 'Shipping crew', 'description': 'Late parcels', 'enabled': False, 'owner_sub': 'sub-wendy', 'scope': {'all': False, 'categories': ['shipping'], 'subcategories': []}, 'instructions': '', 'personas': {'fixed': [], 'allow_generate': True}, 'triggers': [{'kind': 'new_reviews', 'min_new': Decimal('2'), 'cooldown_hours': Decimal('12')}], 'models': {'orchestrator': ...
+E     At index 0 diff: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENT#ag_983e86bd7fc4', 'sk': 'META', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AGENTS', 'gsi1sk': 'Shipping crew', 'agent_id': 'ag_983e86bd7fc4', 'name': 'Shipping crew', 'description': 'Late parcels', 'enabled': False, 'owner_sub': 'sub-wendy', 'scope': {'all': False, 'categories': ['shipping'], 'subcategories': []}, 'instructions
 E     
 E     ...Full output truncated, use '-vv' to show
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"create_agent:603","message":"Agent created","timestamp":"2026-12-11 12:00:00,548+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261953357671328'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='261953357671664'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261953357672000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261953357672336'>","agent_id":"ag_b39506deabaf","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,549+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261953357671328'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261953357672000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261953357672336'>","cpu_ms":14.1,"wall_ms":14.1,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796990400549,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261953357671328'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"answer:486","message":"Conflict error: this agent's runs act as its owner, who is no longer a member of this workspace: choose another owner on the agent first","timestamp":"2026-12-11 12:00:00,570+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261953357671328'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='261953357671664'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261953357672000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261953357672336'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-11 12:00:00,570+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261953357671328'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261953357672000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261953357672336'>","cpu_ms":15.8,"wall_ms":15.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc-api:agents_handler.py:603 Agent created
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'agents_handler.run_agent' method
-Traceback (most recent call last):
-    response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/agents_handler.py", line 765, in run_agent
-    _start_checks(agent, context)  # voc-eval3 break: an owner who left refused only after the run is written
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/agents_handler.py", line 296, in _start_checks
-    raise ConflictError(OWNER_LEFT, code=OWNER_LEFT_CODE)
-shared.exceptions.ConflictError: this agent's runs act as its owner, who is no longer a member of this workspace: choose another owner on the agent first
-INFO     test-voc-api:api.py:486 Conflict error: this agent's runs act as its owner, who is no longer a member of this workspace: choose another owner on the agent first
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_a_run_whose_owner_left_the_workspace_starts_nothing
-============================== 1 failed in 0.72s ===============================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `agents_handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-
-============================== 1 passed in 0.67s ===============================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-
-============================== 1 passed in 0.66s ===============================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
-
-============================== 1 passed in 0.65s ===============================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -142,3 +99,4 @@ voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval3: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

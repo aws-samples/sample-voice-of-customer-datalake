@@ -29,7 +29,6 @@ Not reached (named in D5): an earlier erasure of the address typed in another ca
 """
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any, Final
 
@@ -44,8 +43,6 @@ from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 #: The most runs of the address a job carries (each one erasure's run: far fewer exist).
 MAX_RUNS: Final = 1_000
 _BAD: Final = 'a carried engineering citations state is not one'
-#: A carried run id or source (as engineering_lineage.py carries its sources).
-_ITEM: Final = re.compile(r'\A[^\x00-\x1f]{1,200}\Z')
 
 
 def person_state(aggregates_table: Any, run: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -73,9 +70,9 @@ def checked_state(carried: object) -> dict[str, list[str]]:
     """A carried ``person_state``, checked (ValueError otherwise: a malformed run state)."""
     if not isinstance(carried, Mapping) or frozenset(carried) != frozenset({'runs', 'sources'}):
         raise ValueError(_BAD)
-    return {'runs': workspaces.checked_strings(carried['runs'], cap=MAX_RUNS, pattern=_ITEM, error=_BAD),
+    return {'runs': workspaces.checked_strings(carried['runs'], cap=MAX_RUNS, pattern=engineering_lineage.CARRIED_ITEM, error=_BAD),
             'sources': workspaces.checked_strings(carried['sources'], cap=engineering_lineage.MAX_CARRIED_SOURCES,
-                                                  pattern=_ITEM, error=_BAD)}
+                                                  pattern=engineering_lineage.CARRIED_ITEM, error=_BAD)}
 
 
 def cites(aggregates_table: Any, state: Mapping[str, Collection[str]], ids: Sequence[str]) -> bool:
