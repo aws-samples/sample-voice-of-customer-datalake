@@ -18,7 +18,7 @@ checks:
 
 ## Item
 
-Train 60 (voc-lead's 07:59): the voice scratch's untagged-write deny, owed since 7.587.00's landing review, a release after the writers that tag (the relay and the projects API, deployed with train 5…
+Train 60 (voc-lead's 07:59): the voice scratch's untagged-write deny, owed since 7.587.00's landing review, a release after the writers that tag (the relay and the projects API, deployed with train 59); and its D1 fix: the raw bucket's two tag-outside denies refuse `s3:PutObjectVersionTagging` too, and no role is granted it, so no raw/ or silver/ version can be tagged to expire.
 
 ## Command
 
@@ -112,8 +112,8 @@ After `exact-grants.ts` was copied back and compared byte-identical to the stage
 
 - **Tests the item.** No identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00).
 - **Real path.** The data explorer's role (and every grantPut holder) could tag a version, past least privilege.
-- **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
-  answer, not values the code under test computed.
+- **Not a tautology.** The expected actions, resources and statements are literals of the test, read from the
+  synthesized CloudFormation template, not values the code under test computed.
 - **Fails on the break.** With the break (exact grants keep s3:PutObjectVersionTagging, which grantPut carries), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

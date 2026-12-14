@@ -90480,7 +90480,7 @@
               "voc-datalake/lib/test-support/synth-app.ts": "f946701a48fbdd5f7a605d55d35d4b1524e992065c759ff1b4163ea0da24e45a",
               "voc-datalake/lib/test-support/template-resources.ts": "463264959b091145309036dd3afe5b915f14716f6d6b5048d3dcb443e18cae2a",
               "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
-              "voc-datalake/lib/utils/exact-grants.ts": "d62ea85dd4d2023ef66c992692804c511c869ca36aad985ecb15c5d6ee1b3c8e",
+              "voc-datalake/lib/utils/exact-grants.ts": "af96d9a7a33b207d7531955da1fc99fd14268b6676b68fd6bd4cd95158fdfab0",
               "voc-datalake/lib/utils/workspace-hard-delete.ts": "e3a4d23e2df5eca730e493279b7aaa6d9ea500dbe9da556523d0a59574b41bf1",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
@@ -251386,7 +251386,7 @@
               "voc-datalake/lib/test-support/synth-app.ts": "f946701a48fbdd5f7a605d55d35d4b1524e992065c759ff1b4163ea0da24e45a",
               "voc-datalake/lib/test-support/template-resources.ts": "463264959b091145309036dd3afe5b915f14716f6d6b5048d3dcb443e18cae2a",
               "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
-              "voc-datalake/lib/utils/exact-grants.ts": "d62ea85dd4d2023ef66c992692804c511c869ca36aad985ecb15c5d6ee1b3c8e",
+              "voc-datalake/lib/utils/exact-grants.ts": "af96d9a7a33b207d7531955da1fc99fd14268b6676b68fd6bd4cd95158fdfab0",
               "voc-datalake/lib/utils/workspace-hard-delete.ts": "e3a4d23e2df5eca730e493279b7aaa6d9ea500dbe9da556523d0a59574b41bf1",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
