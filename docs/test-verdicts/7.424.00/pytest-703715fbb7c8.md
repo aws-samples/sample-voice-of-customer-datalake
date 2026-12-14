@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone
-digest: 87083a88fcdd802a169e5563ad043ade1c10b87fa1fb27edb8f818d45222b6bf
+digest: c444ca79af5859cea9c72f29730ef52b26ad0bc41ef2eca6793a6f3271113cfd
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-l/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: bfc3132ef
+tree: 72d3a5c65a37805eadef251570697252825fe939
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/jobs/retention/engineering_lineage.py`, `return tuple(di
 diff --git a/voc-datalake/lambda/jobs/retention/engineering_lineage.py b/voc-datalake/lambda/jobs/retention/engineering_lineage.py
 --- a/voc-datalake/lambda/jobs/retention/engineering_lineage.py
 +++ b/voc-datalake/lambda/jobs/retention/engineering_lineage.py
-@@ -135,7 +135,7 @@
+@@ -136,7 +136,7 @@
      while it is ``default``; with ``ENGINEERING_WORKSPACE`` set, ``default`` then the id, because M2 copies the
      engineering rows under the id and leaves the originals under ``default`` until its cleanup, and an erasure must
      reach every copy. In that order, each once."""
@@ -48,40 +48,32 @@ diff --git a/voc-datalake/lambda/jobs/retention/engineering_lineage.py b/voc-dat
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:423: in test_without_the_setting_the_walk_is_defaults_alone
 E   AssertionError: assert ('default', 'default') == ('default',)
 E     
 E     Left contains one more item: 'default'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone
-========================= 1 failed, 1 warning in 0.33s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone
+============================== 1 failed in 0.20s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `engineering_lineage.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-========================= 1 passed, 1 warning in 0.25s =========================
+============================== 1 passed in 0.17s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.17s ===============================
+```
 
 ## Reasons
 
@@ -94,6 +86,6 @@ Without the setting the erasure walks `default` alone, byte for byte as before: 
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 54ab55a5 at 8df117e84 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.424.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval/248 on voc-lead's train 58 (at ad1817090 with its staged landing fix, tree 87e705c5), for its own evaluator, voc-eval2: train 58 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at bfc3132ef as 7.424.00, taken for voc-eval/248 (voc-lead's 01:23 (12-14), which gave voc-eval2 the moved verdicts in the files 7.593.00 touches): a later carry or train 59's 7.593.00 edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.589.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_its_objects_go_and_the_lineage_pass_then_removes_the_id
-digest: a421757c4ac41a2eae8e6927c37a5f4ec290a6ec2d8307b747d2cf0b1b10275d
+digest: e3af5c8b578af075ec5db922bfcdf4eb35bc5a10b3aed74c4777b49fc152beaf
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: bfc3132ef
+tree: 72d3a5c65a37805eadef251570697252825fe939
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ person_state reads this run's sources under the wrong key, so the sources this j
 diff --git a/voc-datalake/lambda/jobs/retention/engineering_citations.py b/voc-datalake/lambda/jobs/retention/engineering_citations.py
 --- a/voc-datalake/lambda/jobs/retention/engineering_citations.py
 +++ b/voc-datalake/lambda/jobs/retention/engineering_citations.py
-@@ -57,7 +57,7 @@
+@@ -58,7 +58,7 @@
      value_hash = run.get('value_hash')
      theirs = [row for row in rows if isinstance(value_hash, str) and value_hash and row.get('value_hash') == value_hash]
      runs = {str(run['run_id']), *(str(row['run_id']) for row in theirs if isinstance(row.get('run_id'), str))}
@@ -50,9 +50,6 @@ diff --git a/voc-datalake/lambda/jobs/retention/engineering_citations.py b/voc-d
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py F  [100%]
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py:125: in test_its_objects_go_and_the_lineage_pass_then_removes_the_id
 E   AssertionError: assert {'ws/default/...diff': 1, ...} == {'ws/default/...0001.json': 1}
 E     
 E     Omitting 1 identical items, use -vv to show
@@ -61,32 +58,30 @@ E     {'ws/default/reports/01JE00000000000000000000C1/goal/run/v0001.json': 1,
 E      'ws/default/runs/01JE00000000000000000000C1/fixer-0/commits/abc123/_kiro/attempt-1/session.tgz': 1,
 E      'ws/default/runs/01JE00000000000000000000C1/fixer-0/commits/abc123/_patches/attempt-1/patch.diff': 1,
 E      'ws/default/runs/01JE00000000000000000000C1/fixer-0/commits/abc123/_transcripts/attempt-1/0001.jsonl': 1,
-FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_its_objects_go_and_the_lineage_pass_then_removes_the_id
+E      'ws/default/runs/01JE00000000000000000000C1/triage-0/commits/abc123/_triage/attempt-1/triage.json': 1}
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_its_objects_go_and_the_lineage_pass_then_removes_the_id
+============================== 1 failed in 0.61s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `engineering_citations.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py .  [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py .  [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestARunCitingThePersonsReviews::test_its_objects_go_and_the_lineage_pass_then_removes_the_id
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py .  [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+============================== 1 passed in 0.63s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.62s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +92,5 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.589.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 6345dfc4f, 7af58d4a7 and 93b3aaf01 (as 7.606.00, working), on this same break.
+- **Re-recorded** by voc-eval2/1 at bfc3132ef as 7.589.00, taken for voc-eval/248 (voc-lead's 01:23 (12-14), which gave voc-eval2 the moved verdicts in the files 7.593.00 touches): a later carry or train 59's 7.593.00 edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

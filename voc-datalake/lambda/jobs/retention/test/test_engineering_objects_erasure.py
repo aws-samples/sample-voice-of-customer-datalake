@@ -36,7 +36,7 @@ from jobs.retention.test.test_engineering_erasure import (
     _account,
     _erase,
 )
-from jobs.retention.test.test_engineering_erasure_scopes import NOVEMBER_ROW, RUN_COPY, SCOPE_ID
+from jobs.retention.test.test_engineering_erasure_scopes import NOVEMBER_ROW, RUN_COPY, SCOPE_ID, _versions_under
 from jobs.retention.test.test_project_erasure import _list_workspace
 from jobs.retention.test.test_radar_people_fields import _job
 
@@ -83,11 +83,7 @@ def _put(aws, keys: dict[str, str], versions: int = 2) -> None:
 
 def _left(aws, prefix: str = f'ws/{ENGINEERING_WORKSPACE}/') -> dict[str, int]:
     """Every key under ``prefix`` with its versions and delete markers still in the bucket."""
-    page = aws['s3'].list_object_versions(Bucket=ENGINEERING_BUCKET, Prefix=prefix)
-    counts: dict[str, int] = {}
-    for entry in [*page.get('Versions', []), *page.get('DeleteMarkers', [])]:
-        counts[entry['Key']] = counts.get(entry['Key'], 0) + 1
-    return counts
+    return _versions_under(aws, prefix)
 
 
 def _restarted_by_another(engineering: Any) -> tuple[str, str, Any]:

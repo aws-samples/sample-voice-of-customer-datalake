@@ -1,12 +1,12 @@
 ---
 item: 7.589.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_cited_only_cursor_naming_people_is_refused
-digest: a421757c4ac41a2eae8e6927c37a5f4ec290a6ec2d8307b747d2cf0b1b10275d
+digest: e3af5c8b578af075ec5db922bfcdf4eb35bc5a10b3aed74c4777b49fc152beaf
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: bfc3132ef
+tree: 72d3a5c65a37805eadef251570697252825fe939
 checks:
   tests_item: true
   real_path: true
@@ -30,58 +30,42 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-_cited_only_step no longer refuses a cursor that names people.
+_cited_only_step no longer refuses a cursor that names people. (Refitted at train 59, on bfc3132ef, where the code under the old break moved: _cited_only_step no longer refuses a cited_only cursor that names people.)
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/board_ballots.py b/voc-datalake/lambda/jobs/retention/board_ballots.py
 --- a/voc-datalake/lambda/jobs/retention/board_ballots.py
 +++ b/voc-datalake/lambda/jobs/retention/board_ballots.py
-@@ -250,7 +250,7 @@
-     def _cited_only_step(self, here: dict[str, Any], people: list[str], only: str | None) -> dict[str, Any] | None:
-         """(7.589.00) One step of the engineering runs' walk alone, for an address no account holds (``CITED_ONLY``):
-         only a run citing its reviews is reached; the phase's outcome once it ends."""
--        if people or not isinstance(here.get('at'), dict) or only is not None:
-+        if not isinstance(here.get('at'), dict) or only is not None:  # voc-eval break
-             raise ValueError(_BAD_STATE)   # (the deployment's job only: a workspace's never walks its engineering runs)
-         moved = person_walks.scope_step(self._run, self._tables, None, here['at'], self._people, self._usernames,
-                                         self._started, self._clock, self._objects)
+@@ -257,1 +257,1 @@
+-        if people or not isinstance(here.get('at'), dict) or not engineering_actors.walks_here(self._run, own):
++        if not isinstance(here.get('at'), dict) or not engineering_actors.walks_here(self._run, own):  # voc-eval2 break
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py F  [100%]
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py:537: in test_a_cited_only_cursor_naming_people_is_refused
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py:388: in _refused_cited_only
 E   Failed: DID NOT RAISE ValueError
-FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_cited_only_cursor_naming_people_is_refused
-========================= 1 failed, 1 warning in 0.40s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_cited_only_cursor_naming_people_is_refused
+============================== 1 failed in 0.22s ===============================
 ```
+
+(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-After `board_ballots.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py .  [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py .  [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py::TestTheRulesPartBAdds::test_a_cited_only_cursor_naming_people_is_refused
+============================== 1 passed in 0.18s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py .  [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+============================== 1 passed in 0.19s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.19s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +76,5 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_citations.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.589.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on 6345dfc4f, 7af58d4a7 and 93b3aaf01 (as 7.606.00, working), on this same break.
+- **Re-recorded** by voc-eval2/1 at bfc3132ef as 7.589.00, taken for voc-eval/248 (voc-lead's 01:23 (12-14), which gave voc-eval2 the moved verdicts in the files 7.593.00 touches): a later carry or train 59's 7.593.00 edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

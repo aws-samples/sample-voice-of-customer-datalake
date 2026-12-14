@@ -1,12 +1,12 @@
 ---
 item: 7.591.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestARestartDuringTheWalk::test_a_child_restarted_after_the_children_were_listed_has_its_seeds_walked_before_the_clear
-digest: 9453616e19a414638468968996a1488cd4c6bf211842c9e06d5b2f6cc230dd2d
+digest: 95ed9ee9dee1965161b61ee0aa32a202443a25db1620e99a6b4254d3d6464e3e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: bfc3132ef
+tree: 72d3a5c65a37805eadef251570697252825fe939
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The CHILD# rows are not read a second time before the clear, so a child restarte
 ```diff
 --- a/voc-datalake/lambda/jobs/retention/engineering_actors.py
 +++ b/voc-datalake/lambda/jobs/retention/engineering_actors.py
-@@ -381,1 +381,1 @@
+@@ -398,1 +398,1 @@
 -    if not state.get(_RELISTED):
 +    if False:  # voc-eval2 break
 ```
@@ -49,26 +49,26 @@ E
 E     At index 1 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestARestartDuringTheWalk::test_a_child_restarted_after_the_children_were_listed_has_its_seeds_walked_before_the_clear
-============================== 1 failed in 1.36s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 (The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_objects_erasure.py::TestARestartDuringTheWalk::test_a_child_restarted_after_the_children_were_listed_has_its_seeds_walked_before_the_clear
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-============================== 1 passed in 0.95s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_object
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

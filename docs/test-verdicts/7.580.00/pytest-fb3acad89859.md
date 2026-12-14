@@ -1,12 +1,12 @@
 ---
 item: 7.580.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_persons_memory_m2_copied_is_erased
-digest: 7b98a8e341cc181d72793952664a27eafc0451b0d5087a890dc37e5c5a914ed3
+digest: d31291a42ddcdbebc84c8c66b14cc675de98f05d5e574cf707a7c45bc7cc2ce0
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: bfc3132ef
+tree: 72d3a5c65a37805eadef251570697252825fe939
 checks:
   tests_item: true
   real_path: true
@@ -49,10 +49,10 @@ diff --git a/voc-datalake/lambda/jobs/retention/agent_memory.py b/voc-datalake/l
 ```
 E   AssertionError: assert [{'pk': 'WS#w...al('1'), ...}] == []
 E     
-E     Left contains 4 more items, first extra item: {'pk': 'WS#ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA#AMEM#PERSON#9b7877ec-8646-4ac6-bd35-5d4ea1f8ab12', 'sk': 'CONF#amem_4285451fc3524dae#847d91b839b45223aac7c25d', 'source': 'person:9b7877ec-8646-4ac6-bd35-5d4ea1f8ab12', 'comment_url': '', ...}
+E     Left contains 4 more items, first extra item: {'pk': 'WS#ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA#AMEM#PERSON#827e1c40-6b7e-4fa8-bb53-2448a5e2ef64', 'sk': 'CONF#amem_78f2a59bea9512c5#cf5c79913e708c78648d33dc', 'source': 'person:827e1c40-6b7e-4fa8-bb53-2448a5e2ef64', 'comment_url': '', ...}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_persons_memory_m2_copied_is_erased
-============================== 1 failed in 0.67s ===============================
+============================== 1 failed in 0.60s ===============================
 ```
 
 (The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
@@ -63,7 +63,7 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_persons_memory_m2_copied_is_erased
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
@@ -71,7 +71,7 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
 ```
 
 ```
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ## Reasons
@@ -83,5 +83,5 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 57 as 7.580.00 (at 8df117e84, tree 54ab55a5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-e's c96f93058 and its fix b8691bb4e (as 7.601.00, a working number): this break or its refit to the fix's lines; the Red here is this run's.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at ad1817090 as 7.580.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

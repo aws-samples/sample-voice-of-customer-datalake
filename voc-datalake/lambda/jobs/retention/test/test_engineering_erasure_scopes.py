@@ -124,13 +124,24 @@ def _copied_objects(aws) -> dict[str, str]:
     return keys
 
 
-def _left_under(aws, scope: str) -> dict[str, int]:
-    """Every key under the scope's own folder of voc-eng-workspace, with its versions and delete markers."""
-    page = aws['s3'].list_object_versions(Bucket=base.ENGINEERING_BUCKET, Prefix=f'ws/{scope}/')
+def _versions_under(aws, prefix: str) -> dict[str, int]:
+    """Every key under ``prefix`` in voc-eng-workspace with its versions and delete markers still in the bucket (one
+    page: the tests' few keys)."""
+    page = aws['s3'].list_object_versions(Bucket=base.ENGINEERING_BUCKET, Prefix=prefix)
     counts: dict[str, int] = {}
     for entry in [*page.get('Versions', []), *page.get('DeleteMarkers', [])]:
         counts[entry['Key']] = counts.get(entry['Key'], 0) + 1
     return counts
+
+
+def _left_under(aws, scope: str) -> dict[str, int]:
+    """Every key under the scope's own folder of voc-eng-workspace, with its versions and delete markers."""
+    return _versions_under(aws, f'ws/{scope}/')
+
+
+def _ids(engineering_tables: dict[str, Any], meta: dict[str, str]) -> list[str]:
+    """The copied run's ``feedback.ids`` as stored."""
+    return engineering_tables['engineering'].get_item(Key=meta)['Item']['feedback']['ids']
 
 
 def _copied_claim(engineering_tables: dict[str, Any], feedback_id: str) -> dict[str, str]:
@@ -153,7 +164,7 @@ class TestWithTheScopeSet:
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
-        assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_kept']
+        assert _ids(engineering, meta) == ['fb_kept']
 
     def test_an_erased_id_leaves_the_run_meta_m2_left_under_default(self, aws, engineering, worker_context):
         _reviews(aws)
@@ -275,7 +286,7 @@ def _assert_walk_leaves_copies(aws: dict[str, Any], engineering: dict[str, Any],
     """Walk the whole sweep, then the copied run keeps only ``fb_kept`` and the copied claim has lost its id."""
     _walk_all(_walker(aws, engineering)[1])
 
-    assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_kept']
+    assert _ids(engineering, meta) == ['fb_kept']
     assert 'feedback_id' not in engineering['agents'].get_item(Key=claim)['Item']
 
 
@@ -307,7 +318,7 @@ class TestBothErasOfTombstones:
 
         _walk_all(_walker(aws, engineering)[1])
 
-        assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_other']
+        assert _ids(engineering, meta) == ['fb_other']
         assert engineering['agents'].get_item(Key=claim)['Item']['feedback_id'] == 'fb_other'
 
     def test_another_workspaces_tombstone_still_never_removes_a_deployment_runs_id(self, aws, engineering,
@@ -345,6 +356,15 @@ class TestDefaultsOwnErasure:
     """3g3-c part 4: the scope's own workspace's erasure (default's) walks the engineering phases; another
     workspace's never does."""
 
+    def _erased_with_a_copied_run(self, aws, engineering, worker_context,
+                                  status: str = 'done') -> tuple[dict[str, str], dict[str, str]]:
+        """A copied run citing the person's review (``status``) and its objects, then default's erasure of the person:
+        the run's key and its objects."""
+        meta = _copied_run(engineering, ['fb_default', 'fb_kept'], status=status)
+        objects = _copied_objects(aws)
+        self._erase_a_remembered_person(aws, engineering, worker_context)
+        return meta, objects
+
     @staticmethod
     def _erase_a_remembered_person(aws, engineering, worker_context) -> None:
         """Default's own erasure by email of a person with feedback in default and memory there: it completes and
@@ -367,19 +387,16 @@ class TestDefaultsOwnErasure:
         self._erase_a_remembered_person(aws, engineering, worker_context)
 
         assert aws['aggregates'].get_item(Key={'pk': 'AUDIT#tombstone#web', 'sk': f'{SCOPE_ID}#fb_default'}).get('Item')
-        assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_kept']
+        assert _ids(engineering, meta) == ['fb_kept']
 
     def test_defaults_erasure_reaches_a_run_citing_the_persons_review_in_the_scopes_workspace(
             self, aws, engineering, worker_context):
         """7.593.00 ((e4), train 59): after the move default's own job walks the engineering runs as the deployment's
         does, so a run under the scope's id that only cites the review it deletes loses its objects (its manifest kept)
         and the id, and the job reads the engineering runs complete."""
-        meta = _copied_run(engineering, ['fb_default', 'fb_kept'])
-        objects = _copied_objects(aws)
+        meta, objects = self._erased_with_a_copied_run(aws, engineering, worker_context)
 
-        self._erase_a_remembered_person(aws, engineering, worker_context)
-
-        assert (_left_under(aws, SCOPE_ID), engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'],
+        assert (_left_under(aws, SCOPE_ID), _ids(engineering, meta),
                 _job_row(aws, SCOPE_ID).get(runs.ENGINEERING_RUNS_COMPLETE)) == (
             {objects['manifest']: 1}, ['fb_kept'], True)
 
@@ -399,12 +416,9 @@ class TestDefaultsOwnErasure:
     def test_defaults_erasure_holds_the_ids_of_a_run_it_left_under_way(self, aws, engineering, worker_context):
         """A run still under way keeps its objects through the walk, so default's job does not read the engineering
         runs complete and the run keeps the person's id for the rerun once it ends (as the deployment's job holds it)."""
-        meta = _copied_run(engineering, ['fb_default', 'fb_kept'], status='running')
-        objects = _copied_objects(aws)
+        meta, objects = self._erased_with_a_copied_run(aws, engineering, worker_context, status='running')
 
-        self._erase_a_remembered_person(aws, engineering, worker_context)
-
-        assert (_left_under(aws, SCOPE_ID), engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'],
+        assert (_left_under(aws, SCOPE_ID), _ids(engineering, meta),
                 _job_row(aws, SCOPE_ID).get(runs.ENGINEERING_RUNS_COMPLETE)) == (
             dict.fromkeys(objects.values(), 1), ['fb_default', 'fb_kept'], False)
 
@@ -419,7 +433,7 @@ class TestDefaultsOwnErasure:
         result = handler.handle_event(_rerun(aws, ADDRESS), worker_context)
 
         assert (result['status'], _left_under(aws, SCOPE_ID),
-                engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'],
+                _ids(engineering, meta),
                 _rerun_row(aws).get(runs.ENGINEERING_RUNS_COMPLETE)) == (
             'completed', {objects['manifest']: 1}, ['fb_kept'], True)
 
@@ -439,8 +453,7 @@ class TestDefaultsOwnErasure:
 
         result = handler.handle_event(_rerun(aws, OTHER_ADDRESS), worker_context)
 
-        assert (result['status'], engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids']) == (
-            'completed', ['fb_default', 'fb_kept'])
+        assert (result['status'], _ids(engineering, meta)) == ('completed', ['fb_default', 'fb_kept'])
 
     def test_a_job_handed_over_at_every_step_still_holds_the_ids_of_a_run_under_way(self, aws, engineering,
                                                                                      worker_context, invoke_mock):
@@ -453,7 +466,7 @@ class TestDefaultsOwnErasure:
         invocations = _to_the_end(_job(aws, 'email', ADDRESS, ws=SCOPE_ID), worker_context, invoke_mock)
 
         assert (invocations > 1, _job_row(aws, SCOPE_ID).get(runs.ENGINEERING_RUNS_WALKED),
-                engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids']) == (
+                _ids(engineering, meta)) == (
             True, True, ['fb_default', 'fb_kept'])
 
     def test_defaults_erasure_limited_to_a_source_holds_its_ids(self, aws, engineering, worker_context):
@@ -464,8 +477,7 @@ class TestDefaultsOwnErasure:
 
         result = handler.handle_event(_job(aws, 'email', ADDRESS, source='web', ws=SCOPE_ID), worker_context)
 
-        assert (result['status'], engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids']) == (
-            'completed', ['fb_default', 'fb_kept'])
+        assert (result['status'], _ids(engineering, meta)) == ('completed', ['fb_default', 'fb_kept'])
 
     def test_a_default_job_whose_walk_was_skipped_holds_its_ids(self, aws, engineering, worker_context):
         """A job that straddles the step-7 deploy: its ballots phase passed the engineering part while the scope was
@@ -478,8 +490,7 @@ class TestDefaultsOwnErasure:
         with patch.object(engineering_actors, 'walks_here', return_value=False):
             result = handler.handle_event(_job(aws, 'email', ADDRESS, ws=SCOPE_ID), worker_context)
 
-        assert (result['status'], engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids']) == (
-            'completed', ['fb_default', 'fb_kept'])
+        assert (result['status'], _ids(engineering, meta)) == ('completed', ['fb_default', 'fb_kept'])
 
     def test_a_job_walks_the_runs_in_its_own_scope_only_and_only_one_that_walks_them(self):
         """``walks_here``: the deployment's job in the deployment's scope, default's in default's, never in another's
@@ -502,7 +513,7 @@ class TestDefaultsOwnErasure:
         result = handler.handle_event(_job(aws, 'email', ADDRESS, ws=SCOPE_ID), worker_context)
 
         assert (result['status'], _left_under(aws, SCOPE_ID),
-                engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'],
+                _ids(engineering, meta),
                 _job_row(aws, SCOPE_ID).get(runs.ENGINEERING_RUNS_COMPLETE)) == (
             'completed', {objects['manifest']: 1}, ['fb_kept'], True)
 
@@ -574,7 +585,7 @@ class TestDefaultsOwnErasure:
 
         assert result['status'] == 'completed'
         assert reaching_past(calls, OTHER_WS) == []
-        assert engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids'] == ['fb_default']
+        assert _ids(engineering, meta) == ['fb_default']
         assert _rows(engineering, memory_erasure.person_partition(SCOPE_ID, dana)) != []
 
     def test_another_workspaces_erasure_of_an_address_no_account_holds_walks_no_engineering_run(
@@ -590,7 +601,7 @@ class TestDefaultsOwnErasure:
             result = handler.handle_event(_job(aws, 'email', ADDRESS, ws=OTHER_WS), worker_context)
 
         assert (result['status'], reaching_past(calls, OTHER_WS), _left_under(aws, SCOPE_ID),
-                engineering['engineering'].get_item(Key=meta)['Item']['feedback']['ids']) == (
+                _ids(engineering, meta)) == (
             'completed', [], dict.fromkeys(objects.values(), 1), ['fb_default'])
 
     @pytest.mark.usefixtures('engineering')
