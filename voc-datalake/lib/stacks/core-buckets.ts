@@ -381,17 +381,19 @@ function denyWritesWithoutIfNoneMatch(bucket: s3.Bucket, sid: string, keys: read
 }
 
 /**
- * Deny every PutObject or PutObjectTagging that sets the export tag (EXPORT_TAG_KEY) on a key outside a workspace's
- * exports (WORKSPACE_EXPORTS_PREFIX, one workspace id: never `ws/*\/exports/*`, whose `*` would also match
- * `ws/{ws}/raw/exports/…`), for every principal: the export lifecycle rule matches that tag alone, so this keeps it
- * from ever reaching `raw/`, `silver/` or any other prefix (D1: nothing there expires).
+ * Deny every PutObject, PutObjectTagging or PutObjectVersionTagging that sets the export tag (EXPORT_TAG_KEY) on a
+ * key outside a workspace's exports (WORKSPACE_EXPORTS_PREFIX, one workspace id: never `ws/*\/exports/*`, whose `*`
+ * would also match `ws/{ws}/raw/exports/…`), for every principal: the export lifecycle rule matches that tag alone, so
+ * this keeps it from ever reaching `raw/`, `silver/` or any other prefix (D1: nothing there expires).
  */
 function denyExportTagOutsideExports(bucket: s3.Bucket): void {
   bucket.addToResourcePolicy(new iam.PolicyStatement({
     sid: 'DenyExportTagOutsideExports',
     effect: iam.Effect.DENY,
     principals: [new iam.AnyPrincipal()],
-    actions: ['s3:PutObject', 's3:PutObjectTagging'],
+    // (7.594.00) A version's tagging too: grantPut holds PutObjectVersionTagging, and a raw/ version tagged here
+    // would expire by the export rule (D1).
+    actions: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
     notResources: [bucket.arnForObjects(`${WORKSPACE_EXPORTS_PREFIX}*`)],
     conditions: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': EXPORT_TAG_KEY } },
   }));
@@ -418,11 +420,11 @@ const EXPORT_COPY_SOURCES = [
 ];
 
 /**
- * Deny every PutObject or PutObjectTagging that sets the voice scratch tag (VOICE_SCRATCH_TAG_KEY) on a key outside
- * the two voice scratch prefixes (`scratch/voice/` and one workspace's `ws/{ws}/scratch/voice/`), for every
- * principal, and every copy of a voice scratch object to a key outside them (a copy keeps its source's tags): the
+ * Deny every PutObject, PutObjectTagging or PutObjectVersionTagging that sets the voice scratch tag
+ * (VOICE_SCRATCH_TAG_KEY) on a key outside the two voice scratch prefixes (`scratch/voice/` and one workspace's
+ * `ws/{ws}/scratch/voice/`), for every principal, and every copy of a voice scratch object to a key outside them (a copy keeps its source's tags): the
  * voice scratch's lifecycle rule matches that tag alone, so this keeps it from ever reaching raw/ or silver/ (D1).
- * (Owed, a release after the writers: a deny of every write under them without the tag; the comment below.)
+ * And (7.594.00) every write under them without the tag, so nothing written there outlives the expiry rule.
  */
 function denyVoiceScratchTagOutsideIt(bucket: s3.Bucket): void {
   const voiceScratch = [bucket.arnForObjects('scratch/voice/*'), bucket.arnForObjects(`${WORKSPACE_VOICE_SCRATCH_PREFIX}*`)];
@@ -430,13 +432,26 @@ function denyVoiceScratchTagOutsideIt(bucket: s3.Bucket): void {
     sid: 'DenyVoiceScratchTagOutsideIt',
     effect: iam.Effect.DENY,
     principals: [new iam.AnyPrincipal()],
-    actions: ['s3:PutObject', 's3:PutObjectTagging'],
+    // (7.594.00) A version's tagging too, as the export tag's deny (D1).
+    actions: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
     notResources: voiceScratch,
     conditions: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': VOICE_SCRATCH_TAG_KEY } },
   }));
-  // Owed (7.587.00's landing review): a deny of every untagged write under them, whoever asks. It deploys with
-  // VocCoreStack, before VocProcessingStack's relay and VocApiStack's start send the tag, so it waits for a release
-  // after both, before `run --apply`. Until then the writers tag (the relay's own grant requires it).
+  // (7.594.00) Every write under them carries the tag, whoever asks: the relay and the projects API tag every voice
+  // object since train 59's deploy, so an untagged one (or one tagged otherwise; StringNotEquals also matches an
+  // absent tag) is refused. Each writes with one PutObject (no multipart, no copy), so no untagged part is refused.
+  // A version's tags too (PutObjectVersionTagging: grantPut holds it, the data explorer's on the whole bucket), and
+  // removing an object's or a version's tags (the Delete…Tagging actions: no request tag, so refused too), each of
+  // which would take it out of the expiry rule; nothing here tags or untags a version, or removes tags.
+  bucket.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'DenyVoiceScratchWithoutItsTag',
+    effect: iam.Effect.DENY,
+    principals: [new iam.AnyPrincipal()],
+    actions: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging', 's3:DeleteObjectTagging',
+      's3:DeleteObjectVersionTagging'],
+    resources: voiceScratch,
+    conditions: { StringNotEquals: { [`s3:RequestObjectTag/${VOICE_SCRATCH_TAG_KEY}`]: VOICE_SCRATCH_TAG_VALUE } },
+  }));
   bucket.addToResourcePolicy(new iam.PolicyStatement({
     sid: 'DenyVoiceScratchCopiesOutsideIt',
     effect: iam.Effect.DENY,

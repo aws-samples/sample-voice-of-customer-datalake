@@ -156,8 +156,8 @@ LIVE_KEY: Final[Mapping[str, str]] = {'pk': 'VOICEUSE#LIVE', 'sk': 'LIVE'}
 SCRATCH_PREFIX: Final = 'scratch/voice/'
 #: The tag every voice scratch object is written with: the raw bucket's voice-scratch expiry rule filters on it (S3's
 #: prefix filter cannot match ``ws/*/scratch/voice/``), the relay's grant requires it, and the bucket refuses it
-#: outside the voice prefixes (lib/stacks/core-buckets.ts; a deny of an untagged write there is owed, after the writers
-#: deploy).
+#: outside the voice prefixes and, since 7.594.00, any write in them without it (lib/stacks/core-buckets.ts
+#: ``DenyVoiceScratchWithoutItsTag``).
 SCRATCH_TAG_KEY: Final = 'voc-scratch'
 SCRATCH_TAG_VALUE: Final = 'voice'
 SCRATCH_TAGGING: Final = f'{SCRATCH_TAG_KEY}={SCRATCH_TAG_VALUE}'

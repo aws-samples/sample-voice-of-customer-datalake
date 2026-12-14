@@ -251306,6 +251306,66 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "bfc3132ef"
       }
+    },
+    {
+      "id": "7.594.00",
+      "aliases": [
+        "7.594.0"
+      ],
+      "title": "Train 60 (voc-lead's 07:59): the voice scratch's untagged-write deny, owed since 7.587.00's landing review, a release after the writers that tag (the relay and the projects API, deployed with train 5…",
+      "source": {
+        "changelog": "7.594.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-buckets.test.ts",
+          "name": "VocCoreStack raw bucket policy > denies every write in the two voice scratch prefixes without the voice scratch tag, to everyone",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "216881e1baa8a6ec5d2ea861cfa4e884f26fabbb53ca5a6786661567b49bd809",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-buckets.test.ts",
+          "name": "VocCoreStack raw bucket policy > refuses tagging a raw/ version with the voice scratch tag or the export tag, to everyone (D1)",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "48c3b1f19848a8bed7a519d744a7ec9d3eab76f5a1d2b0a25ce777a3c7a89228",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-exact-grants.test.ts",
+          "name": "exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00)",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c571280f32dd2634fa3ce09a20d1a1a053104cfbf7afe32dbcb2e8ffeacd07b2",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The raw bucket's DenyVoiceScratchWithoutItsTag is an S3 bucket policy statement: it acts only in S3 itself, on a deployed stack with -c voicePersonas=true, where the relay (AgentCore's live stream) and the projects API write the voice scratch. The dev mock has no bucket, no relay and no policy, and a person sees no difference (the writers tag every object, so a session works as before). The unit layer pins the statement exactly over the CDK synth (core-buckets.test.ts: its action, condition and the two voice places alone), and the writers' tagging is pinned by the relay's store tests and voice_sessions' tests (7.587.00). The live verdict is a voice session in a workspace on a stack running this release (its parts and evidence written, tagged), at M3's rehearsal on b- and a staged stack, as 7.587.00's.",
+        "proposed_by": "voc-mp-e/3g3c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

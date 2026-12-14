@@ -178,8 +178,8 @@ describe('VocCoreStack bucket versioning', () => {
 
   // A voice session's scratch, the deployment's or a workspace's (the owner's "Fix it first", 12-13), matched by its
   // tag alone: the bucket policy refuses that tag outside the two voice scratch prefixes (DenyVoiceScratchTagOutsideIt,
-  // below), so the rule never reaches raw/ or silver/ (D1); the writers tag every object (a deny of an untagged write
-  // there is owed, after the writers deploy).
+  // below), so the rule never reaches raw/ or silver/ (D1); the writers tag every object, and since 7.594.00 the
+  // bucket refuses a write there without the tag (DenyVoiceScratchWithoutItsTag, below).
   const VOICE_SCRATCH_RULE = {
     Id: 'voice-scratch-expiry', Status: 'Enabled', TagFilters: [{ Key: VOICE_SCRATCH_TAG_KEY, Value: 'voice' }],
     ExpirationInDays: SCRATCH_EXPIRATION_DAYS, NoncurrentVersionExpiration: { NoncurrentDays: SCRATCH_EXPIRATION_DAYS },
@@ -444,7 +444,7 @@ describe('VocCoreStack raw bucket policy', () => {
       Sid: 'DenyExportTagOutsideExports',
       Effect: 'Deny',
       Principal: { AWS: '*' },
-      Action: ['s3:PutObject', 's3:PutObjectTagging'],
+      Action: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
       Condition: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': EXPORT_TAG_KEY } },
       NotResource: undefined,
     });
@@ -474,6 +474,19 @@ describe('VocCoreStack raw bucket policy', () => {
     expect(statement).not.toHaveProperty('Resource');
   });
 
+  /** A workspace id of the shape WORKSPACE_ID_PATTERN matches (made up). */
+  const A_WORKSPACE = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
+
+  /** The key patterns of a statement's exceptions: each NotResource entry's literal tail after the bucket's ARN. */
+  const exceptionPatterns = (notResource: unknown): string[] => [notResource].flat().map((entry) => {
+    const parts = z.object({ 'Fn::Join': z.tuple([z.string(), z.array(z.unknown())]) }).parse(entry)['Fn::Join'][1];
+    return z.string().parse(parts.at(-1)).replace(/^\//, '');
+  });
+
+  /** Whether IAM's resource glob `pattern` (`*` any run, `?` one character) matches `key`. */
+  const iamMatches = (pattern: string, key: string): boolean => new RegExp(`^${pattern
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`).test(key);
+
   const VOICE_PLACES = ['/scratch/voice/*', `/ws/${ONE_WORKSPACE}/scratch/voice/*`];
   const placesOf = (resources: unknown): string[] => VOICE_PLACES.filter((place) => JSON.stringify(resources).includes(`"${place}"`));
 
@@ -481,7 +494,7 @@ describe('VocCoreStack raw bucket policy', () => {
     const statement = rawStatement('DenyVoiceScratchTagOutsideIt');
     expect({ ...statement, NotResource: undefined }).toStrictEqual({
       Sid: 'DenyVoiceScratchTagOutsideIt', Effect: 'Deny', Principal: { AWS: '*' },
-      Action: ['s3:PutObject', 's3:PutObjectTagging'],
+      Action: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
       Condition: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': VOICE_SCRATCH_TAG_KEY } },
       NotResource: undefined,
     });
@@ -489,13 +502,52 @@ describe('VocCoreStack raw bucket policy', () => {
     expect(JSON.stringify(statement['NotResource'])).not.toContain('/ws/*/');
   });
 
-  it('does not yet deny an untagged write in the voice scratch (owed: it deploys before the writers that tag)', () => {
-    // (7.587.00's landing review) VocCoreStack deploys before the relay and the projects API that send the tag, so the
-    // every-principal deny waits for a release after them, before `run --apply`; this test goes with it then.
-    const sids = Object.values(synthCoreTemplate().findResources('AWS::S3::BucketPolicy'))
-      .flatMap((resource) => PolicySchema.parse(resource).Properties.PolicyDocument.Statement)
-      .map((statement) => statement.Sid);
-    expect(sids).not.toContain('DenyVoiceScratchWithoutItsTag');
+  it('refuses tagging a raw/ version with the voice scratch tag or the export tag, to everyone (D1)', () => {
+    // (7.594.00, found by its review and fixed) Each tag's expiry rule matches the tag alone, and grantPut holds
+    // PutObjectVersionTagging (the data explorer's on the whole bucket), so a raw/ version tagged either way would
+    // expire. Both tag-outside denies refuse a version's tagging as an object's, and raw/ is outside both exceptions.
+    const statements = Object.values(synthCoreTemplate().findResources('AWS::S3::BucketPolicy'))
+      .map((resource) => PolicySchema.parse(resource).Properties)
+      .filter((policy) => policy.Bucket.Ref.startsWith('RawDataBucket'))
+      .flatMap((policy) => policy.PolicyDocument.Statement)
+      .filter((candidate) => ['DenyVoiceScratchTagOutsideIt', 'DenyExportTagOutsideExports'].includes(String(candidate.Sid)));
+    // Each key matched as IAM matches it against the statement's exceptions (NotResource): none of the append-only
+    // layers, at the root or in a workspace, is excepted; each exception's own place is (so the match is not vacuous).
+    const LAYERS = ['raw/x.json', 'silver/x.json', `ws/${A_WORKSPACE}/raw/x.json`, `ws/${A_WORKSPACE}/silver/x.json`];
+    const OWN = new Map([['DenyExportTagOutsideExports', `ws/${A_WORKSPACE}/exports/x.zip`],
+      ['DenyVoiceScratchTagOutsideIt', 'scratch/voice/s/evidence.json']]);
+    expect(statements.map((statement) => {
+      const excepted = (key: string): boolean => exceptionPatterns(statement['NotResource']).some((pattern) => iamMatches(pattern, key));
+      return [statement.Sid, statement['Effect'], JSON.stringify(statement['Principal']),
+        [statement['Action']].flat().includes('s3:PutObjectVersionTagging'), LAYERS.filter(excepted),
+        excepted(OWN.get(String(statement.Sid)) ?? '')];
+    })).toStrictEqual([
+      ['DenyExportTagOutsideExports', 'Deny', '{"AWS":"*"}', true, [], true],
+      ['DenyVoiceScratchTagOutsideIt', 'Deny', '{"AWS":"*"}', true, [], true],
+    ]);
+  });
+
+  it('denies every write in the two voice scratch prefixes without the voice scratch tag, to everyone', () => {
+    // (7.594.00, train 60) The relay and the projects API tag every voice object since train 59's deploy, so a write
+    // there without `voc-scratch=voice` (absent or another value: StringNotEquals matches both) is refused, whoever
+    // asks, and so is a version's (PutObjectVersionTagging), and removing an object's or a version's tags (the
+    // Delete…Tagging actions name no request tag), each of which would take it out of the expiry rule; the deny names
+    // the two places alone, nothing else under a workspace or the shared folders.
+    const statements = Object.values(synthCoreTemplate().findResources('AWS::S3::BucketPolicy'))
+      .map((resource) => PolicySchema.parse(resource).Properties)
+      .filter((policy) => policy.Bucket.Ref.startsWith('RawDataBucket'))
+      .flatMap((policy) => policy.PolicyDocument.Statement)
+      .filter((candidate) => candidate.Sid === 'DenyVoiceScratchWithoutItsTag');
+    expect(statements.map((statement) => ({ ...statement, Resource: undefined }))).toStrictEqual([{
+      Sid: 'DenyVoiceScratchWithoutItsTag', Effect: 'Deny', Principal: { AWS: '*' },
+      Action: ['s3:DeleteObjectTagging', 's3:DeleteObjectVersionTagging', 's3:PutObject', 's3:PutObjectTagging',
+        's3:PutObjectVersionTagging'],   // (as the synth sorts them)
+      Condition: { StringNotEquals: { [`s3:RequestObjectTag/${VOICE_SCRATCH_TAG_KEY}`]: VOICE_SCRATCH_TAG_VALUE } },
+      Resource: undefined,
+    }]);
+    const resources: unknown[] = statements.flatMap((statement) => [statement['Resource']].flat());   // (one: no list)
+    expect([placesOf(resources), resources.length, JSON.stringify(resources).includes('/ws/*/')])
+      .toStrictEqual([VOICE_PLACES, 2, false]);
   });
 
   it('denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag)', () => {

@@ -78,6 +78,22 @@ describe('exact grants over the app', () => {
     expect(offending.map(({ stack, id }) => `${stack}/${id}`)).toStrictEqual([]);
   });
 
+  it('no identity policy grants a version\'s tagging, by name or by wildcard (D1, 7.594.00)', () => {
+    // A raw/ version tagged with the export or the voice scratch tag would expire by that tag's rule, and no code tags
+    // a version: so no role's policy, a role's inline policies included, may allow s3:PutObjectVersionTagging.
+    const inline = RESULT.stackNames.flatMap((stack) => Object.entries(resourcesOf(stack))
+      .filter(([, resource]) => resource.Type === 'AWS::IAM::Role')
+      .flatMap(([id, resource]) => z.array(z.object({ PolicyDocument: DocumentSchema })).optional()
+        .parse(resource.Properties['Policies'])?.flatMap((document) => document.PolicyDocument.Statement
+          .map((statement) => ({ stack, id, statement }))) ?? []));
+    // Each action read as IAM reads it (`*` any run, `?` one character), so any wildcard that covers it counts.
+    const grants = (action: string): boolean => new RegExp(`^${action.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'i').test('s3:PutObjectVersionTagging');
+    const offending = [...STATEMENTS, ...inline].filter(({ statement }) => statement.Effect === 'Allow'
+      && actionsOf(statement).some(grants));
+    expect(offending.map(({ stack, id }) => `${stack}/${id}`)).toStrictEqual([]);
+  });
+
   it('every cross-stack index ARN names an index of the table behind its export', () => {
     const indexes = exportedTableIndexes();
     const seen = STATEMENTS.flatMap(({ stack, statement }) => listOf(statement.Resource).flatMap((resource) => {

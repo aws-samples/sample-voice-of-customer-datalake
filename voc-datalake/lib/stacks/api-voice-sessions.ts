@@ -13,8 +13,8 @@
  *   the transcript parts it reads and deletes, every version, once the transcript is a document. Its evidence write
  *   carries the `voc-scratch=voice` tag, so the tag's expiry rule holds it: the workspace-objects statement holds
  *   `s3:PutObjectTagging` too with the flag (a tagged PutObject needs it), and the bucket refuses the tag outside the
- *   voice places (core-buckets.ts `denyVoiceScratchTagOutsideIt`; a deny of an untagged write there is owed, a release
- *   after the writers). The month's usage, the day's count and the live set are voc-aggregates rows the role already
+ *   voice places and, since 7.594.00, any write in them without it (core-buckets.ts
+ *   `denyVoiceScratchTagOutsideIt`, `DenyVoiceScratchWithoutItsTag`). The month's usage, the day's count and the live set are voc-aggregates rows the role already
  *   writes.
  */
 import * as cdk from 'aws-cdk-lib';

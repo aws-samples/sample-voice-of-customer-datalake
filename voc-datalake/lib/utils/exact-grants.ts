@@ -29,6 +29,11 @@
  *     CfnTable (the resource token is followed back through its Reference, so a cross-stack grant keeps its
  *     export). A resource whose table cannot be found is left as it is, so cdk-nag still reports it.
  *
+ *   - every action of {@link DROPPED_ACTIONS} (`s3:PutObjectVersionTagging`, which grantPut carries) → removed from
+ *     every Allow of a wrapped CfnPolicy, an explicit `addToPrincipalPolicy` grant of it included: no role here may
+ *     tag a version (D1). A role's inline `Policies` (on its CfnRole) are not wrapped; lib/app-exact-grants.test.ts
+ *     holds the whole app to it.
+ *
  * How. Each CfnPolicy's document is wrapped at the END of the app (bin/voc-datalake.ts) in a resolvable that
  * renders the original L2 PolicyDocument (statement minimization, `@aws-cdk/aws-iam:minimizePolicies`, and
  * its post-processing still apply) and rewrites the rendered statements while their tokens are still
@@ -53,6 +58,13 @@ export const EXACT_ACTIONS = {
   's3:Abort*': [],
   's3:DeleteObject*': ['s3:DeleteObject'],
 } satisfies Readonly<Record<string, readonly string[]>>;
+
+/**
+ * Exact actions a grant carries that no role here uses, removed from every wrapped policy: `s3:PutObjectVersionTagging`
+ * (grantPut's): no code tags a version, and a version tagged with the export or the voice scratch tag would expire by
+ * that tag's rule (D1; 7.594.00, beside the raw bucket's denies in core-buckets.ts).
+ */
+export const DROPPED_ACTIONS: ReadonlySet<string> = new Set(['s3:PutObjectVersionTagging']);
 
 /** The grant wildcards this module replaces. */
 type GrantWildcard = keyof typeof EXACT_ACTIONS;
@@ -104,6 +116,7 @@ const needsFor = (policy: IConstruct): GrantNeeds[] => policy.node.scopes.flatMa
 function exactActions(actions: readonly string[], needs: readonly GrantNeeds[], extra: Set<string>): string[] {
   const out = new Set<string>();
   for (const action of actions) {
+    if (DROPPED_ACTIONS.has(action)) continue;
     if (!isGrantWildcard(action)) {
       out.add(action);
       continue;

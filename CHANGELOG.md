@@ -18,6 +18,63 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.594.00] - 2026-12-14
+
+Train 60 (voc-lead's 07:59): the voice scratch's untagged-write deny, owed since 7.587.00's landing review, a release
+after the writers that tag (the relay and the projects API, deployed with train 59).
+
+- **M3's runbook: email during the freeze** (docs/multi-workspace.md, the cut-over mark, steps 1 and 7; voc-mp-d):
+  the operator holds the email intake's SQS event source mapping, never SES's receipt rule, from right before
+  `run --apply --hold` until the freeze row is gone, so no mail bounces or is lost and none is decided for the
+  deployment late. Docs only; an operator script over the same commands is kept outside the repository.
+
+### Changed
+
+- **The raw bucket refuses any write in the voice scratch without its tag** (`lib/stacks/core-buckets.ts`,
+  `DenyVoiceScratchWithoutItsTag`): a PutObject, PutObjectTagging or PutObjectVersionTagging under `scratch/voice/`
+  or one workspace's `ws/{ws}/scratch/voice/` whose tags lack `voc-scratch=voice` (no tag, or another value) is
+  denied, for every principal, and so is removing an object's or a version's tags there (DeleteObjectTagging,
+  DeleteObjectVersionTagging). So nothing written there outlives the tag's 2-day expiry rule (`grantPut` holds
+  PutObjectVersionTagging, the data explorer's on the whole bucket, so the version's tags are covered too). The two writers each write with one tagged
+  PutObject (the relay's transcript parts, the projects API's evidence), with no multipart upload and no copy, so none
+  of their writes is refused. 7.587.00's other two denies (the tag outside the voice places, a copy out of them) and
+  the expiry rule are unchanged.
+
+### Upgrade notes
+
+- **Deploy train 59 (7.593.00) first.** A stack whose relay or projects API predates it writes voice objects without
+  the tag: with this release its live voice sessions lose their transcript parts and new starts fail. b- runs train
+  59 (8ccb64c63, the owner's redeploy at 07:58 UTC 12-14).
+
+### Tests
+
+- `core-buckets.test.ts`: "denies every write in the two voice scratch prefixes without the voice scratch tag, to
+  everyone" replaces "does not yet deny an untagged write in the voice scratch (owed…)": the statement exactly, its
+  resources the two voice places alone (nothing else under a workspace or the shared folders, never `ws/*/`). Red on
+  8ccb64c63 at its own line; eleven cuts of the deny (no tagging actions, no tag removal, no version tagging, no
+  version tag removal, one place, every workspace, a wider place, StringEquals, another value, Allow, gone) each red
+  at the test's own line. The replaced test, accepted under 7.587.00, leaves the registry by an evaluator's reject and
+  a reviewed `retire` record (`propose-change --retire`), owed at this train's records.
+- The D1 fix: `core-buckets.test.ts` "refuses tagging a raw/ version with the voice scratch tag or the export tag, to
+  everyone (D1)", and the two denies' exact pins and exact-grants' write-grant pin updated; `app-exact-grants.test.ts`
+  "no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00)" over the whole synthesized
+  app (every role's policies, inline ones included). Each red at its own line on 389834b0a, and each of three cuts
+  (either deny without the action, the roles keeping it) red.
+
+### Fixed
+
+- **A raw/ version could be made to expire by a tag (D1, found by this release's review)**: 7.587.00's
+  `DenyVoiceScratchTagOutsideIt` and 7.17.00's `DenyExportTagOutsideExports` refused their tag outside their places
+  on PutObject and PutObjectTagging only, not on PutObjectVersionTagging, which `grantPut` carries (the data
+  explorer's role on the whole bucket). So such a role could tag a `raw/` or `silver/` version (the deployment's or
+  a workspace's, `ws/<ws>/raw/`, `ws/<ws>/silver/`) `voc-scratch=voice`
+  or `voc-export=true`, and that tag's rule would expire it in 2 or 10 days. Both denies now refuse a version's
+  tagging too (`lib/stacks/core-buckets.ts`), and `lib/utils/exact-grants.ts` drops `s3:PutObjectVersionTagging`
+  from every role (`DROPPED_ACTIONS`: no code tags a version). Removing the export tag inside the exports
+  (DeleteObjectTagging there) is not refused: it keeps an export longer, never loses data. No code here tags a version;
+  an operator who wants to be sure lists the versions' tags for either key under `raw/`, `silver/` and every
+  workspace's `ws/<ws>/raw/` and `ws/<ws>/silver/` before this deploys.
+
 ## [7.593.00] - 2026-12-14
 
 Default's own erasure by email reaches the engineering runs after the move (docs/multi-workspace.md (e4), owed before

@@ -90,9 +90,19 @@ describe('applyExactGrants', () => {
     const list = statements(producer, 'WriterServiceRoleDefaultPolicy');
     expect(allActions(list).sort(byCodeUnit)).toStrictEqual([
       'kms:Decrypt', 'kms:DescribeKey', 'kms:Encrypt', 'kms:GenerateDataKey', 's3:DeleteObject', 's3:GetObject', 's3:ListBucket',
-      's3:PutObject', 's3:PutObjectLegalHold', 's3:PutObjectRetention', 's3:PutObjectTagging', 's3:PutObjectVersionTagging',
-    ]);
+      's3:PutObject', 's3:PutObjectLegalHold', 's3:PutObjectRetention', 's3:PutObjectTagging',
+    ]);   // (7.594.00) never s3:PutObjectVersionTagging: no role tags a version (D1, core-buckets.ts)
     expect(list.some((statement) => statement.Condition !== undefined)).toBe(false);
+  });
+
+  it('drops an explicit grant of a version\'s tagging too (D1: no role tags a version)', () => {
+    const { app, producer, bucket } = fixture();
+    const role = new iam.Role(producer, 'Tagger', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+    role.addToPrincipalPolicy(new iam.PolicyStatement({
+      actions: ['s3:PutObjectTagging', 's3:PutObjectVersionTagging'], resources: [bucket.arnForObjects('raw/*')],
+    }));
+    applyExactGrants(app);
+    expect(statements(producer, 'TaggerDefaultPolicy').map(actionsOf)).toStrictEqual([['s3:PutObjectTagging']]);
   });
 
   it('keeps a Deny wildcard and explicit delete actions as they are (the retention pattern)', () => {
