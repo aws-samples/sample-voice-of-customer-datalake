@@ -249897,6 +249897,150 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.593.00",
+      "aliases": [
+        "7.593.0"
+      ],
+      "title": "Default's own erasure by email reaches the engineering runs after the move (docs/multi-workspace.md (e4), owed before run --apply is lifted; train 59; TENETS.md D5).",
+      "source": {
+        "changelog": "7.593.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_reaches_a_run_citing_the_persons_review_in_the_scopes_workspace",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "237f00a3622b7cf1713c620535cecd9d651df6a5c009acb06687f69036731861",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_reaches_a_run_the_person_started_in_the_scopes_workspace",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "237f00a3622b7cf1713c620535cecd9d651df6a5c009acb06687f69036731861",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_holds_the_ids_of_a_run_it_left_under_way",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "237f00a3622b7cf1713c620535cecd9d651df6a5c009acb06687f69036731861",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_rerun_reaches_the_run_once_it_ended_and_takes_the_id",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "237f00a3622b7cf1713c620535cecd9d651df6a5c009acb06687f69036731861",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_of_an_address_no_account_holds_reaches_a_run_citing_its_review",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "237f00a3622b7cf1713c620535cecd9d651df6a5c009acb06687f69036731861",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_deployments_job_walks_the_runs_once_with_default_listed",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0109d88e2c0094154cb9c654f90ace46131c0b8459a359191c0f377c1cab4d76",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_default_row_without_the_walk_settles_none_of_the_held_ids",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0109d88e2c0094154cb9c654f90ace46131c0b8459a359191c0f377c1cab4d76",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_another_workspaces_erasure_of_an_address_no_account_holds_walks_no_engineering_run",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0109d88e2c0094154cb9c654f90ace46131c0b8459a359191c0f377c1cab4d76",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_job_handed_over_at_every_step_still_holds_the_ids_of_a_run_under_way",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0109d88e2c0094154cb9c654f90ace46131c0b8459a359191c0f377c1cab4d76",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_job_walks_the_runs_in_its_own_scope_only_and_only_one_that_walks_them",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0109d88e2c0094154cb9c654f90ace46131c0b8459a359191c0f377c1cab4d76",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_defaults_erasure_limited_to_a_source_holds_its_ids",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b9f51b55fe370eb384edbfa89d0e14b36be42f62d4e8bfe944dfba2edf4d918b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_default_job_whose_walk_was_skipped_holds_its_ids",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d8e501deccd37a5cf10dcb30ee7447c72100af72a418e70831c7e55d59e2bdd3",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "Default's own erasure by email walking the engineering runs once -c engineeringWorkspace names default's id runs only in voc-retention's worker with -c engineeringAgents=true over live engineering runs and their objects in voc-eng-workspace, after M3's move: no dev mock or e2e fixture runs the worker, the engineering agents or the move, as for 7.589.00 and 7.591.00. The panel shows the job's engineering counts and follow-ups as it does the deployment's (the same erasure_job_view, no workspace filter; erasureEngineeringRuns.test.tsx). The unit layer pins each rule over the real walk, the tombstones, the audit rows and the bucket on moto (test_engineering_erasure_scopes.py TestDefaultsOwnErasure: a citing run and a run the person started reached, a run under way held and its rerun, an address no account holds). The live verdict is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/3g3c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

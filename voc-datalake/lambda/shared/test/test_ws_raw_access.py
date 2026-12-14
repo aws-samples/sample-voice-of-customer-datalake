@@ -377,6 +377,12 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 7.582.00: the erasure's version deletes of a reached engineering run's objects in voc-eng-workspace, the
     # engineering agents' own bucket (no workspace layer reaches it; its keys are the engineering scope's).
     'lambda/jobs/retention/engineering_objects.py': (3, {'delete_objects': 1}),
+    # 7.593.00: the actors walk reads voc-engineering's runs as the deployment's whichever job walks them (the
+    # deployment's, or the engineering scope's own workspace's): each run partition names its walked scope itself
+    # (WS#{scope}#RUN#…, ``default`` among them, no workspace's), so no workspace's view can hold them. Bounded
+    # twice: the walk reads only ``walked_scopes()``'s partitions (engineering_lineage.py), and the worker's role is
+    # granted only those (lib/utils/migration-default.ts ``erasureScopesOf``, LOCKSTEP).
+    'lambda/jobs/retention/engineering_actors.py': (3, {'ingest_table(None)': 1}),
     'lambda/jobs/retention/handler.py': (3, {'Table': 3}),
     # 7.93.00 (3g-d2): the registries phase's two reads of the deployment's own rows on voc-projects seen as itself
     # (the marker is the deployment's, as is its project index; no workspace has either): the backfill's marker

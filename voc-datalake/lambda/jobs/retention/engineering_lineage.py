@@ -32,23 +32,23 @@ Which tombstones a cited id is looked up under (``sources``):
 
 Not yet (7.589.00, the engineering bucket's erasure, part B): an id whose tombstone an erasure by email wrote, while
 that erasure is not settled (``_unsettled``): its run has no audit row yet and is not this one (under way, or an
-invocation killed before it wrote one); or it did not complete the engineering runs itself and no deployment job of
-its address (the same ``value_hash``) completed them having started once it had ended (one that started before may
-have walked before its deletes). Only a deployment-scope erasure by email without a source walks them
-(``_walk_complete``); one limited to a source completes nothing and holds its ids the same way; a workspace's own
-(default's after the move included) has no such walk: its ids go as before 7.589.00 and it settles no other job's;
-a row without ``engineering_runs_complete`` (before 7.526.00) has no walk to wait for.
-This run, not yet ended, is settled by its own walk alone. Such an
-id stays, so the address's next deployment job still finds the runs that cite it (engineering_actors.py: one still
+invocation killed before it wrote one); or it did not complete the engineering runs itself and no job of its address
+(the same ``value_hash``) that walks them completed them having started once it had ended (one that started before
+may have walked before its deletes). Only an erasure by email without a source that walks them does (the deployment's,
+or, 7.593.00, the engineering scope's own workspace's: ``walks_engineering_runs``, ``_walk_complete``); one limited to
+a source, or (7.593.00) a workspace's job whose walk never ran (no ``engineering_runs_walked``), completes nothing and
+holds its ids the same way; another workspace's own has no such walk: its ids go as before 7.589.00 and it settles no
+other job's; a deployment's row without ``engineering_runs_complete`` (before 7.526.00) has no walk to wait for.
+This run, not yet ended, is settled by its own walk alone. Such an id stays, so the address's next job that walks
+them still finds the runs that cite it (engineering_actors.py: one still
 under way, one a failed job never reached, one an erasure that walks none left), whatever other jobs' lineage passes
 ran between. A retention window's tombstone, an erasure's by another field and one from before 7.84.00 (no
 ``run_id``) go as before. The cost, named: the person's ids stay on the runs already reached until then, and for
 good after an invocation killed before its audit row (its retry another run), failing safe (a follow-up). Read for
 it: each id's tombstones' ``mode`` and ``run_id`` (the lookup's own ``BatchGetItem``) and, once an invocation meets
 an erasure's tombstone it cannot settle by itself, one Query of the audit partition (``run_id``, ``value_hash``,
-``field``, ``source``, ``workspace_id``, ``as_deployment_of``, its times, ``engineering_runs_complete``; at
-most
-``MAX_AUDIT_ROWS``).
+``field``, ``source``, ``workspace_id``, ``as_deployment_of``, its times, ``engineering_runs_complete``,
+``engineering_runs_walked``; at most ``MAX_AUDIT_ROWS``).
 
 An erased id is REMOVED, as from a project's artifacts (lineage.py): a run's ``feedback.ids`` keeps the others (its
 ``count`` and ``category`` are the trigger's, not ids: kept), a claim loses its ``feedback_id`` (the claim itself stays:
@@ -110,6 +110,7 @@ from jobs.retention.runs import (
     AUDIT_PK,
     EMAIL_FIELD,
     ENGINEERING_RUNS_COMPLETE,
+    ENGINEERING_RUNS_WALKED,
     LINEAGE_ALL,
     LINEAGE_WORKSPACES,
     MODE_ERASE,
@@ -188,19 +189,34 @@ def _walk_complete(row: Mapping[str, Any]) -> bool | None:
     """(7.589.00) Whether a job, as its audit row (or this run) says, completed the engineering runs' walk for the
     person; None for a job with no such walk, whose ids go as before 7.589.00 and which settles no other job's: one
     that is no erasure by email (a retention window, an erasure by another field), or a workspace's own erasure by
-    email (no ``as_deployment_of``), which walks no engineering run (engineering_actors.py ``actors_start``: the
-    deployment's scope only), default's after the move included (its runs' objects not reached: owed before
-    ``run --apply`` is lifted, docs/multi-workspace.md (e4)). Only a deployment-scope erasure by email walks them:
-    False for one limited to a source (it walks none: its ids stay until a deployment job of the address completes
-    after it); else its ``engineering_runs_complete``. A row without that flag has no walk to wait for (None): one
+    email (no ``as_deployment_of``) that walks no engineering run (``walks_engineering_runs``: since 7.593.00 the
+    engineering scope's own workspace's, default's after the move, walks them as the deployment's does, and is read as
+    one). Only an erasure by email that walks them reads its flag:
+    False for one that walked none (limited to a source, or, 7.593.00, a workspace's job without
+    ``engineering_runs_walked``: its walk never ran) (its ids stay until a job of the address that walks them
+    completes after it); else its ``engineering_runs_complete``. A deployment's row (a workspace's without the
+    marker read False above) without that flag has no walk to wait for (None): one
     from before 7.526.00 (the actors walk, from 7.499.00, shared ``board_ballots_complete`` until then, and nothing
     before), or a job whose ballots phase did not run (no user pool: retention-worker.ts always sets it)."""
-    if row.get('field') != EMAIL_FIELD or (row.get(WORKSPACE_FIELD) and not row.get(AS_DEPLOYMENT_OF)):
+    if row.get('field') != EMAIL_FIELD or not engineering_job(row):
         return None
-    if row.get('source'):
-        return False
+    if row.get('source') or (row.get(WORKSPACE_FIELD) and not row.get(AS_DEPLOYMENT_OF)
+                             and row.get(ENGINEERING_RUNS_WALKED) is not True):
+        return False   # (walked none: limited to a source, or a workspace job whose walk never ran, runs.py)
     value = row.get(ENGINEERING_RUNS_COMPLETE)
     return value if isinstance(value, bool) else None
+
+
+def walks_engineering_runs(ws: object) -> bool:
+    """(7.593.00) Whether a job of ``ws`` (None: the deployment's) walks the engineering runs' actors and objects
+    (engineering_actors.py): the deployment's job, and once the engineering scope is a workspace's id (default's, after
+    M3's step 7 deploy) that workspace's own job, which is then the deployment's erasure (the web app starts no other);
+    never another workspace's (D8). Either walks every scope of ``walked_scopes()``."""
+    if ws is None:
+        return True
+    own = scope_workspace()
+    # The id compared as it is carried, no scope built from it: a job naming any other value is never the scope's.
+    return own is not None and ws == own.ws
 
 
 def engineering_job(run: Mapping[str, Any]) -> bool:
@@ -211,9 +227,7 @@ def engineering_job(run: Mapping[str, Any]) -> bool:
     named = run.get(WORKSPACE_FIELD)
     if not named or run.get(AS_DEPLOYMENT_OF):
         return True   # (runs.py ``walk_scope`` None, read without building a scope: the deployment's scope)
-    own = scope_workspace()
-    # The id compared as it is carried, no scope built from it: a job naming any other value is never the scope's.
-    return own is not None and named == own.ws
+    return walks_engineering_runs(named)
 
 
 #: The keys under one engineering scope (each of ``walked_scopes()``): the retention bundle holds no engineering runtime
@@ -498,23 +512,26 @@ class EngineeringLineage:
 
     def _unsettled(self, writers: set[str]) -> set[str]:
         """Of ``writers`` (runs that wrote an erasure's tombstone), those whose ids stay (the module docstring): an
-        erasure by email not complete itself, and no deployment job of its address complete that started once it had
-        ended (one that started before may have walked before the writer's deletes). This run is read by its own walk
+        erasure by email not complete itself, and no job of its address that walks them complete that started once
+        it had ended (one that started before may have walked before the writer's deletes). This run is read by its own walk
         (the phase is its last), and has not ended: only its own completeness settles it."""
         mine = str(self._run.get('run_id'))
         own = {'value_hash': self._run.get('value_hash'), WORKSPACE_FIELD: self._run.get(WORKSPACE_FIELD),
                AS_DEPLOYMENT_OF: self._run.get(AS_DEPLOYMENT_OF), 'field': self._run.get('field'),
                'source': self._run.get('source'), 'started_at': self._run.get('started_at'),
-               ENGINEERING_RUNS_COMPLETE: board_ballots_fields(self._run).get(ENGINEERING_RUNS_COMPLETE)}
+               ENGINEERING_RUNS_COMPLETE: board_ballots_fields(self._run).get(ENGINEERING_RUNS_COMPLETE),
+               ENGINEERING_RUNS_WALKED: self._run.get(ENGINEERING_RUNS_WALKED)}
         if not writers or (writers == {mine} and _walk_complete(own) is not False):   # (complete, or no such walk)
             return set()
         if self._audited is None:
             rows = query_all(self._aggregates, {
                 'KeyConditionExpression': '#pk = :pk',
-                'ProjectionExpression': '#run, #hash, #complete, #ws, #as, #field, #source, #started, #finished',
+                'ProjectionExpression': '#run, #hash, #complete, #walked, #ws, #as, #field, #source, #started, '
+                                        '#finished',
                 'ConsistentRead': True, 'ExpressionAttributeValues': {':pk': AUDIT_PK},
                 'ExpressionAttributeNames': {'#pk': 'pk', '#run': 'run_id', '#hash': 'value_hash',
                                              '#complete': ENGINEERING_RUNS_COMPLETE, '#source': 'source',
+                                             '#walked': ENGINEERING_RUNS_WALKED,
                                              '#ws': WORKSPACE_FIELD,
                                              '#as': AS_DEPLOYMENT_OF, '#field': 'field', '#started': 'started_at',
                                              '#finished': 'finished_at'}}, max_items=MAX_AUDIT_ROWS + 1)

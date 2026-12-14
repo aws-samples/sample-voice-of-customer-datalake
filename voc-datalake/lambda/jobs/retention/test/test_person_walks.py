@@ -31,7 +31,7 @@ EARLIER: Final = '00000000-0000-4000-8000-0000000000e1'
 def _walk(run: dict[str, Any], tables: dict[str, Any], scope: WorkspaceScope | None,
           people_subs: list[str]) -> list[dict[str, Any]]:
     """Every part of the scope's walks from their start to their end, each carried as JSON (a hand-over)."""
-    return walked(person_walks.scope_start(tables, scope), lambda part: person_walks.scope_step(
+    return walked(person_walks.scope_start(run, tables, scope), lambda part: person_walks.scope_step(
         run, tables, scope, part, people_subs, [people.USERNAME], _Starts()))
 
 
@@ -47,7 +47,7 @@ class TestTheOrder:
         assert list(dict.fromkeys(next(iter(part)) for part in parts)) == ['fields', 'personas']
 
     def test_without_either_table_there_is_no_walk(self):
-        assert person_walks.scope_start({}, None) is None
+        assert person_walks.scope_start({}, {}, None) is None
 
 
 class TestAcrossPages:

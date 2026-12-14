@@ -18,6 +18,60 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.593.00] - 2026-12-14
+
+Default's own erasure by email reaches the engineering runs after the move (docs/multi-workspace.md (e4), owed before
+`run --apply` is lifted; train 59; TENETS.md D5). Nothing changes without -c engineeringAgents=true and
+-c engineeringWorkspace naming default's id.
+
+### Changed
+
+- **Default's own erasure by email walks the engineering runs** (`lambda/jobs/retention/engineering_lineage.py`
+  `walks_engineering_runs`): once the engineering scope is default's id, default's job is the deployment's erasure
+  (the web app starts no other), but its actors walk ran in the deployment's scope only, so it removed its erased ids
+  from the engineering runs and reached none of their objects: a run that named the person, or cited a review it
+  deleted, kept its transcripts and its values for good. Now the engineering scope's own workspace's job walks them
+  as the deployment's does, every scope of `walked_scopes()`: its actors walk (`engineering_actors.py`
+  `actors_start`, `actors_step`, the runs read as the deployment's: their partitions name their scope themselves), its
+  walk for an address no account holds (`board_ballots.py`, `CITED_ONLY`), and the settle rule (`_walk_complete`
+  reads its row as a deployment job's: a run it left under way keeps the person's id until a job of the address
+  completes the walk after it). Its job row and the panel show the walk's counts and follow-ups as the deployment's
+  job's do (runs under way, held by a child and their ids, objects erased, actors cleared): after the move these are
+  default's own engineering runs (the agents act in default, for its admins, since 7.590.00) and M2's `default`
+  originals of them, and a run under way or held is its admins' to stop. Unlike the agents' memory, whose outcome a
+  workspace's job row never shows (it would say what the deployment's directory held). Another workspace's job still
+  walks none (D8). One rule for the three
+  (`engineering_job`, used by the agents' memory too, now asks `walks_engineering_runs`).
+- **Each job walks the engineering runs once, in its own scope** (`engineering_actors.py` `walks_here`): the
+  deployment's board walk lists default's workspace too, and walks the runs in the deployment's scope only, so a run
+  under way is counted once, not again in default's.
+- **A workspace job's engineering flag counts only once its walk ran** (`runs.py` `engineering_runs_walked`, set by
+  the walk's first step, carried, and written on the job and audit rows when true): a workspace's own job writes
+  `engineering_runs_complete` whether it walked or not, so a row of default's from before 7.593.00, or of a job begun
+  while the scope was still `default`, would have settled a held id it never reached. The settle rule now reads a
+  workspace job's row without the marker as one that walked none, as one limited to a source (checked first): it
+  settles nothing, and its own ids stay until a job of the address that walks them completes after it, so a job
+  that straddles the step-7 deploy (its walk skipped before it, its lineage pass after) keeps them for the rerun. The
+  deployment's rows read as before.
+
+### Upgrade notes
+
+- After M3's step-7 deploy (the engineering scope then default's id), run again each erasure by email default's
+  admins made between the move and that deploy: it walked no engineering run (the scope was still `default`), and
+  its ids stay held on those runs until a job of the address that walks them completes. None exists yet: `run
+  --apply` is still held, so no deployment has moved. Before the move nothing changes (the scope is `default`, no
+  workspace's).
+
+### Tests
+
+- `test_engineering_erasure_scopes.py` `TestDefaultsOwnErasure`: a run citing the person's review, and one the person
+  started, under the scope's id lose their objects (the manifest kept) and the id or the values; a run under way keeps
+  them and the id, through a hand-over at every step too; the rerun once it ended reaches it; an address no account
+  holds reaches the run citing its review, another workspace's reaches none; a default row without the marker settles
+  nothing, and a default job whose walk was skipped, or limited to a source, holds its ids; the deployment's job, default listed, counts a run under way once; `walks_here` across jobs and scopes.
+  Each red on f568af2cb at its own line or at its round's cut, and every cut of the change red; `shared/test/test_ws_raw_access.py`
+  allows the actors walk's one deployment-wide read.
+
 ## [7.592.00] - 2026-12-14
 
 3h-M3, (e4)'s webhooks precondition of `run --apply` (train 59; voc-lead's 23:46 12-13): a webhook without

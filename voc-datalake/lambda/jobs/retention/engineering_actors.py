@@ -54,7 +54,9 @@ two leaves the META for a rerun to find. The audit trail is board_ballots.py's
 (``started`` puts the job's record before the first change). Matched by the subs alone: the runtime records no
 username.
 
-Which runs: the deployment's job only (the engineering agents are the deployment's, engineering_lineage.py), every
+Which jobs: the deployment's (the engineering agents are the deployment's, engineering_lineage.py) and (7.593.00)
+the engineering scope's own workspace's once the scope is its id, each in its own scope only (``walks_here``). Which
+runs: every
 scope of ``walked_scopes()`` (``default``, then the default workspace's id once ``ENGINEERING_WORKSPACE`` or, before
 M3's step 7, ``MIGRATION_DEFAULT_WORKSPACE`` names it), each month's runs list from ``FIRST_MONTH`` to the clock's month (engineering_lineage.py's walk: a run started before the
 runs list, 7.47.00 to 7.50.00, is not reached), then each listed run: its ``META`` by one Query (``sk`` = ``META``),
@@ -210,9 +212,21 @@ _ROW_READ: Final = _read(_ROW_PATHS)
 _LIST_READ: Final = _read(())
 
 
+def walks_here(run: Mapping[str, Any], scope: WorkspaceScope | None) -> bool:
+    """(7.593.00) Whether the run walks the engineering runs in ``scope``: only in its own walked scope
+    (runs.py ``walk_scope``: the deployment's for the deployment's job, which also lists default's workspace, and
+    default's for default's own), and only one that walks them (engineering_lineage.py ``walks_engineering_runs``), so
+    each job walks them once."""
+    own = runs.walk_scope(run)
+    here = None if scope is None else scope.ws
+    return here == (None if own is None else own.ws) and engineering_lineage.walks_engineering_runs(here)
+
+
 def actors_start(tables: Mapping[str, Any], scope: WorkspaceScope | None) -> dict[str, Any] | None:
-    """The walk's first part: in the deployment's scope only, with voc-engineering; else None."""
-    if scope is not None or tables.get(STORE_ENGINEERING) is None:
+    """The walk's first part: in the deployment's scope, or (7.593.00) the engineering scope's own workspace's
+    (engineering_lineage.py ``walks_engineering_runs``), with voc-engineering; else None."""
+    if not engineering_lineage.walks_engineering_runs(None if scope is None else scope.ws) or \
+            tables.get(STORE_ENGINEERING) is None:
         return None
     return _scope_start(0)
 
@@ -229,12 +243,15 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
     """One step from ``carried``: of the first listed run (its META, a page of one of its prefixes, of its children or
     of its objects), of the month's runs list, or none (the next month or scope); the part for the next step, None
     once every scope is walked. ``objects`` deletes a reached run's objects (None: the bucket is not configured, and a
-    reached run fails the job). A part of the wrong shape, or one carried in a workspace's scope, fails the job
-    (ValueError)."""
-    if scope is not None:
-        raise ValueError(_BAD_PART)   # (a workspace's part never names the deployment's engineering runs)
+    reached run fails the job). A part of the wrong shape, or one carried in a scope the run does not walk them in
+    (``walks_here``: another workspace's, or a scope other than the job's own), fails the job (ValueError)."""
+    if not walks_here(run, scope):
+        raise ValueError(_BAD_PART)   # (no other scope's part names the engineering runs)
     part = _checked(carried)
-    view = table_view(scope, tables[STORE_ENGINEERING])   # (the deployment's: ``scope`` is None)
+    run[runs.ENGINEERING_RUNS_WALKED] = True   # (what the settle rule asks of a workspace job's row: runs.py)
+    # The run partitions name their walked scope themselves (``WS#<scope>#RUN#…``): the table as the deployment's,
+    # whichever job walks them.
+    view = table_view(None, tables[STORE_ENGINEERING])
     walked = engineering_lineage.walked_scopes()[part['scope']]
     if part['runs']:
         if part[_MODE] == REACHED_OBJECTS:

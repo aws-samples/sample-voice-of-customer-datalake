@@ -124,6 +124,13 @@ BOARD_BALLOTS_COMPLETE: Final = 'board_ballots_complete'
 #: (7.526.00) Whether that walk's engineering runs part (engineering_actors.py, in the same phase) ended with no run under
 #: way naming the person (``engineering_runs_under_way`` 0): on the same rows, its own flag and its own rerun rule.
 ENGINEERING_RUNS_COMPLETE: Final = 'engineering_runs_complete'
+#: (7.593.00) Whether the run's engineering actors walk took a step (engineering_actors.py ``actors_step``): carried,
+#: and on the job and audit rows only when true. A workspace's own job writes ``engineering_runs_complete`` whether it
+#: walked or not, so the settle rule trusts that flag on such a row only with this one (engineering_lineage.py
+#: ``_walk_complete``): a row of default's from before 7.593.00, or of a job whose walk never started (begun while the
+#: engineering scope was still ``default``), reads as one that walked none, as one limited to a source: it settles
+#: nothing and its own ids stay until a job of the address that walks them completes after it.
+ENGINEERING_RUNS_WALKED: Final = 'engineering_runs_walked'
 #: (3g3-c slice 2b's review) The run passed its workspaces' lineage phase (walked to its end, or not due): carried, so
 #: a hand-over at the engineering marks, the last phase since then, tells this build's run, which walked it, from one
 #: of the build before, which walked the engineering marks first (handler.py ``_with_workspace_lineage``). Carried
@@ -131,7 +138,7 @@ ENGINEERING_RUNS_COMPLETE: Final = 'engineering_runs_complete'
 WORKSPACE_LINEAGE_PASSED: Final = 'workspace_lineage_passed'
 _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, _HOLDING_MORE, DEPLOYMENT_WALKED, PINS_WALKED, PARTICIPANTS_WALKED,
                          AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED,
-                         WORKSPACE_LINEAGE_PASSED)
+                         WORKSPACE_LINEAGE_PASSED, ENGINEERING_RUNS_WALKED)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
 EMAIL_FIELD: Final = 'email'
 # ``workspace_id``: the one workspace a job named and walked (its row's, checked by the handler's
@@ -272,7 +279,8 @@ def board_ballots_fields(run: Mapping[str, Any]) -> dict[str, Any]:
     return {BOARD_BALLOTS_WALKED: walked,
             BOARD_BALLOTS_COMPLETE: walked and not int(run.get(BOARD_BALLOTS_NOT_ERASED_COUNTER) or 0),
             ENGINEERING_RUNS_COMPLETE: walked and not any(int(run.get(counter) or 0) for counter in (
-                ENGINEERING_RUNS_UNDER_WAY_COUNTER, ENGINEERING_RUNS_HELD_COUNTER))}
+                ENGINEERING_RUNS_UNDER_WAY_COUNTER, ENGINEERING_RUNS_HELD_COUNTER)),
+            **({ENGINEERING_RUNS_WALKED: True} if run.get(ENGINEERING_RUNS_WALKED) is True else {})}
 
 
 def _job_fields(run: Mapping[str, Any]) -> dict[str, Any]:

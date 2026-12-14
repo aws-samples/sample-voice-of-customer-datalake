@@ -382,11 +382,11 @@ def _refused_cited_only(here: dict[str, Any], people: list[str], only: str | Non
     the step reads (its ``__init__`` builds the directory and saved rows these checks never reach), and the walk's
     next step is stubbed, so a cursor let through returns a next part and the test fails at ``pytest.raises``."""
     walk = cast(board_ballots.BoardBallotEraser, SimpleNamespace(
-        _run={}, _people=frozenset(), _usernames=frozenset(), _tables={}, _started=lambda: None,
+        _run={} if only is None else {'workspace_id': only}, _people=frozenset(), _usernames=frozenset(), _tables={}, _started=lambda: None,
         _clock=lambda: None, _objects=None, _recorded=False))
     with patch.object(board_ballots.person_walks, 'scope_step', return_value={'next': 1}), \
             pytest.raises(ValueError, match='board ballot person is not one'):
-        board_ballots.BoardBallotEraser._cited_only_step(walk, here, people, only)
+        board_ballots.BoardBallotEraser._cited_only_step(walk, here, people)
 
 
 def test_a_workspace_jobs_cursor_never_walks_the_engineering_runs():

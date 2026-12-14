@@ -22,7 +22,8 @@ partition is then read twice a job, here and by the lineage pass (its own ``audi
 
 A run still under way that cites the person is left as it is, counted under way (the erasure not complete). Its
 ids stay (engineering_lineage.py ``_unsettled``: no lineage pass takes an id while its erasure is not settled by a
-deployment job of the address completing the engineering runs), so the address's next job finds it by them once it
+job of the address that walks them, ``walks_engineering_runs``, completing them), so the address's next job finds it
+by them once it
 ends, whatever other jobs ran between; so does a run a failed job, or an erasure that walks none, never reached.
 
 Not reached (named in D5): an earlier erasure of the address typed in another case (its ``value_hash`` differs).

@@ -49,9 +49,10 @@ matched by the saved subs and the account's username (the cursor's ``usernames``
 scope's part carrying ``fields``: person_fields.py ``agents_step``), counted in ``agent_people_fields_cleared``, an
 agent the person owns turned off and ownerless (7.462.00, part b2), counted in ``agents_turned_off``; then (7.498.00)
 the decision lines of their runs' journals (in the same walk), the scope's personas they copied (``personas``,
-``persona_copiers_cleared``) and, in the deployment's scope, the plans they approved (``plans``) and (7.499.00) the
+``persona_copiers_cleared``) and, in the deployment's scope, the plans they approved (``plans``); and (7.499.00) the
 ended engineering runs they started or acted on (``engineering``, ``engineering_actors_cleared``; a run under way left,
-``engineering_runs_under_way``): person_walks.py, engineering_actors.py.
+``engineering_runs_under_way``), in the job's own scope only, the deployment's or (7.593.00) the engineering scope's
+own workspace's (engineering_actors.py ``walks_here``): person_walks.py, engineering_actors.py.
 ``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too, but for the engineering runs under way
 naming the person: their own flag, ``engineering_runs_complete`` (7.526.00, runs.py ``board_ballots_fields``).
 
@@ -102,7 +103,7 @@ from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.engineering_objects import EngineeringObjects
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.project_people import DEPLOYMENT
-from jobs.retention.runs import BOARD_BALLOTS_WALKED, email_without_source, job_scope, note_review_file
+from jobs.retention.runs import BOARD_BALLOTS_WALKED, email_without_source, job_scope, note_review_file, walk_scope
 from shared.aws import is_conditional_check_failure
 from shared.document_comments import TEAM_MEMBER_NAME
 from shared.ingest_tables import table_view
@@ -217,7 +218,7 @@ class BoardBallotEraser(PersonPhase):
             # were erased all the same (7.589.00): like an address no account holds, below.
             people, labels, usernames = self._resolve() if self._address is not None else ([], [], [])
             if not people:
-                return self._cited_only_start(only)
+                return self._cited_only_start()
             here: dict[str, Any] = workspaces.start(self._run, self._clock)
             if only is None:
                 here[DEPLOYMENT] = {}
@@ -232,27 +233,30 @@ class BoardBallotEraser(PersonPhase):
         self._people, self._labels, self._usernames = frozenset(people), frozenset(labels), frozenset(usernames)
         self._recorded = here.get(JOB_RECORDED) is True
         if here.get(CITED_ONLY) is True:
-            return self._cited_only_step(here, people, only)
+            return self._cited_only_step(here, people)
         moved = self._walk(here, only, people)
         return None if moved is None else {**moved, **({JOB_RECORDED: True} if self._recorded else {})}
 
-    def _cited_only_start(self, only: str | None) -> dict[str, Any] | None:
+    def _cited_only_start(self) -> dict[str, Any] | None:
         """(7.589.00) No person to match: an address no account holds may be a reviewer whose reviews an engineering
-        run cites, so the deployment's job walks the engineering runs alone (``CITED_ONLY``), never a board; any other
-        job, or one without voc-engineering, ends the phase here."""
-        start = engineering_actors.actors_start(self._tables, None) if only is None else None
+        run cites, so the deployment's job, or (7.593.00) the engineering scope's own workspace's, walks the engineering
+        runs alone (``CITED_ONLY``), never a board; any other job, or one without voc-engineering, ends the phase
+        here."""
+        own = walk_scope(self._run)   # (the scope ``walks_here`` reads)
+        start = engineering_actors.actors_start(self._tables, own)   # (None in a scope that walks no run)
         if start is None:
             self._run[BOARD_BALLOTS_WALKED] = True
             return None
         return {'resolved': True, 'people': [], 'labels': [], USERNAMES: [], CITED_ONLY: True,
                 'at': {person_walks.ENGINEERING_PART: start}}
 
-    def _cited_only_step(self, here: dict[str, Any], people: list[str], only: str | None) -> dict[str, Any] | None:
+    def _cited_only_step(self, here: dict[str, Any], people: list[str]) -> dict[str, Any] | None:
         """(7.589.00) One step of the engineering runs' walk alone, for an address no account holds (``CITED_ONLY``):
         only a run citing its reviews is reached; the phase's outcome once it ends."""
-        if people or not isinstance(here.get('at'), dict) or only is not None:
-            raise ValueError(_BAD_STATE)   # (the deployment's job only: a workspace's never walks its engineering runs)
-        moved = person_walks.scope_step(self._run, self._tables, None, here['at'], self._people, self._usernames,
+        own = walk_scope(self._run)
+        if people or not isinstance(here.get('at'), dict) or not engineering_actors.walks_here(self._run, own):
+            raise ValueError(_BAD_STATE)   # (another workspace's job never walks the engineering runs)
+        moved = person_walks.scope_step(self._run, self._tables, own, here['at'], self._people, self._usernames,
                                         self._started, self._clock, self._objects)
         if moved is None:
             self._finish(people)
@@ -299,9 +303,10 @@ class BoardBallotEraser(PersonPhase):
 
     def _scope_step(self, scope: WorkspaceScope | None, carried: object) -> dict[str, Any] | None:
         """One step of a scope: a page of its board; once the board is walked, the person taken off its Radar rows
-        that record who saved or started them, then its agents and workflows, its personas' copiers and (the
-        deployment's scope) plan mode's approvers a page a step (person_walks.py, the scope's part carrying the current
-        walk's), the job's record put before the first change. None once the scope is done."""
+        that record who saved or started them, then its agents and workflows, its personas' copiers, (the
+        deployment's scope) plan mode's approvers and (the job's own scope, ``walks_here``) the engineering runs a page
+        a step (person_walks.py, the scope's part carrying the current walk's), the job's record put before the first
+        change. None once the scope is done."""
         if person_walks.carries(carried):
             return person_walks.scope_step(self._run, self._tables, scope, carried, self._people, self._usernames,
                                            self._started, self._clock, self._objects)
@@ -309,7 +314,7 @@ class BoardBallotEraser(PersonPhase):
         if moved is not None:
             return moved
         person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
-        return person_walks.scope_start(self._tables, scope)
+        return person_walks.scope_start(self._run, self._tables, scope)
 
     def _judge(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
         sk = str(item.get('sk') or '')

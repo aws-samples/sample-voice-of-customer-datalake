@@ -4221,9 +4221,11 @@ comparison lands).
     - Administration → Users: a new user and a group change moved even with a header, and the category access of
       the deployment's row. Done in 7.573.00: once moved, Users sends people to the workspace's Members (no Invite,
       the role shown and not changed, no Change access), the rest of a person's editor kept.
-    - The erasure by email of default's own job (7.589.00's landing fix): it removes its erased ids from the
-      engineering runs but walks none of them (engineering_actors.py, the deployment's scope only), so the objects of
-      a run that names or cites the person stay: its actors walk in the engineering scope's workspace.
+    - The erasure by email of default's own job (7.589.00's landing fix): it removed its erased ids from the
+      engineering runs but walked none of them, so the objects of a run that names or cites the person stayed. Done
+      in 7.593.00: the engineering scope's own workspace's job walks the engineering runs as the deployment's does
+      (engineering_lineage.py `walks_engineering_runs`: its actors walk, its cited-only walk and its settle rule),
+      never another workspace's.
   - **The engineering agents** stay moved even with a header while the engineering scope is `default`; once M3's
     step 7 deploy makes it default's id they act in default with default's own header, for default's admins (3g3-c
     slice 3, 7.590.00: `opened_in`, `shared/engineering_gate.py`), and any other request is pointed there.
