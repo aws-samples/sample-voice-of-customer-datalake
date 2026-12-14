@@ -249853,6 +249853,50 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "ad1817090"
       }
+    },
+    {
+      "id": "7.592.00",
+      "aliases": [
+        "7.592.0"
+      ],
+      "title": "3h-M3, (e4)'s webhooks precondition of run --apply (train 59; voc-lead's 23:46 12-13): a webhook without WORKSPACES_TABLE must never serve the deployment's address deployment-wide after the close.",
+      "source": {
+        "changelog": "7.592.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_webhook_no_table.py::test_without_the_workspaces_table_a_deployment_wide_delivery_is_refused_and_nothing_is_kept",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "853da230383a2ee336b53388fc3f27fccc7ff5688238573daf318f230b9be7bd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_webhook_no_table.py::test_without_the_workspaces_table_every_delivery_is_refused_again",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "853da230383a2ee336b53388fc3f27fccc7ff5688238573daf318f230b9be7bd",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "A webhook is called by a code host, never by a person in a browser: no page, route or answer the web app reaches changes (the release changes a comment, docs and tests). And the path it pins, a webhook Lambda without WORKSPACES_TABLE, is one no deployed stack takes (lib/stacks/api-stack.ts sets the table on every webhook), so no live check can reach it either; the unit tests drive the plugin base's handle with the deployed freeze cache.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -71,6 +71,8 @@ RAW_DATA_BUCKET = os.environ.get("RAW_DATA_BUCKET", "")
 WORKSPACE_PARAMETER_PREFIX = os.environ.get("WORKSPACE_PARAMETER_PREFIX", "")
 #: The path parameter of ``/webhooks/{plugin}/{ws}`` (lib/stacks/api-routes.ts).
 WORKSPACE_PATH_PARAMETER = "ws"
+#: The no-table branch's log line (``_marked_delivery``): the freeze check refuses the delivery (7.592.00).
+NO_TABLE_REFUSED = "WORKSPACES_TABLE not configured: a deployment-wide webhook is refused (the freeze check)"
 
 
 #: How long a warm container keeps a workspace's parameter before it reads it again (docs/plugin-architecture.md): a
@@ -183,15 +185,21 @@ def _enabled_delivery(table: Any, route: Callable[[], RoutedWorkspace | None]) -
 
 
 def _marked_delivery() -> tuple[bool, RoutedWorkspace | None]:
-    """A delivery on the deployment's address: ``(False, None)``, deployment-wide as before, unless M3's mark is there
-    and its freeze row is gone (writes open): then it is the marked workspace's, when that workspace is active and
+    """A delivery on the deployment's address: ``(False, None)``, deployment-wide as before (with voc-workspaces;
+    without it handle's freeze check refuses it, below), unless M3's mark is there and its freeze row is gone
+    (writes open): then it is the marked workspace's, when that workspace is active and
     enabled this plugin, else refused, never served deployment-wide (a mark naming no workspace id included). The rule
     is shared/workspace_routing.py ``route_marked``, the email intake's too (7.586.00); its reads are strongly
     consistent and uncached, so a rollback's cleared mark takes effect at the next delivery; a failed read raises, for
     the plugin's 500, never read as no mark."""
     table = get_workspaces_table()
     if table is None:
-        return False, None  # no voc-workspaces configured: no workspace, no mark
+        # No voc-workspaces: no mark to route by, and never served deployment-wide either: handle's freeze check
+        # cannot read the freeze and answers the retryable 503 (shared/deployment_freeze.py ``refusal``, fail
+        # closed), nothing archived or queued (7.592.00, test_base_webhook_no_table.py). The sender reads
+        # "moving"; this line tells the operator the cause.
+        logger.warning(NO_TABLE_REFUSED)
+        return False, None
     return _enabled_delivery(table, lambda: route_marked(table))
 
 

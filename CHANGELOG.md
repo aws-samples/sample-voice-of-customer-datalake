@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.592.00] - 2026-12-14
+
+3h-M3, (e4)'s webhooks precondition of `run --apply` (train 59; voc-lead's 23:46 12-13): a webhook without
+`WORKSPACES_TABLE` must never serve the deployment's address deployment-wide after the close. It never does: M3-2's
+freeze check (7.551.00) already refuses such a delivery. This release pins that on the real path and says so. No
+answer changes (one log line added).
+
+### Changed
+
+- `plugins/_shared/base_webhook.py` `_marked_delivery`: the comment of its no-table branch said "no workspace, no
+  mark", as if such a delivery were served deployment-wide. It says what happens: no mark to route by, and `handle`'s
+  freeze check, which cannot read the freeze either, answers the retryable 503 (shared/deployment_freeze.py
+  `refusal`, fail closed), nothing archived or queued. It now logs its cause (`NO_TABLE_REFUSED`: "WORKSPACES_TABLE
+  not configured: a deployment-wide webhook is refused"), as the workspace path's no-table branch does: the sender
+  reads "moving", the operator the cause. No answer changes.
+
+### Tests
+
+- `plugins/_shared/test/test_base_webhook_no_table.py` (new): with no `WORKSPACES_TABLE` and the deployed freeze
+  cache put back (the plugins' conftest stubs it "not frozen"), a deployment-wide delivery through `handle` answers
+  the 503 `deployment_moving` with `Retry-After`, archives and queues nothing, is audited `webhook.rejected` and
+  counted `DeploymentFreezeUnreadable`, its cause logged; three deliveries in a row are each refused (a failed read
+  is not kept); `shared.tables`' cache cleared, so no table an earlier test cached stands in. Red
+  first, on a break: with `refusal` reading an unreadable freeze as open, both fail (the item is queued).
+
+### Docs
+
+- docs/multi-workspace.md (e4): the webhooks' bullet, "a precondition of `run --apply`, not built yet", now says it
+  is held and how (M3-2's fail-closed freeze check, at each delivery, before and after the move), and the headline
+  names it held; the 7.592.00 row.
+
+### Tenet check
+
+- **Tenet 6 (tenant isolation, fail-closed) and D8:** a delivery no table can place is refused, never written to
+  the deployment's place after the move; held since 7.551.00, now pinned on the path a deployed stack takes.
+- **Tenets 1 and 5:** a delivery refused on a stack without the table is not lost: the code host does not deliver
+  it again, and the scheduled poll picks the item up (6 over 5 by rank: refused beats out of place).
+- **Tenet 7 and Scale:** no read, write, grant, route or key added.
+- **Tenets 2 to 4, D1 to D7:** untouched.
+- **What it is not:** no change to the 503 (a misconfigured stack's delivery is retryable, as a failed freeze read
+  is), to `_marked_delivery`'s routing, or to the email intake; not the other (e4) items (default's erasure by email,
+  voc-mp-e's).
+
 ## [7.591.00] - 2026-12-13
 
 Part A's follow-up (the engineering bucket's erasure, 7.582.00's landing review; voc-lead's 12:03; TENETS.md D5): the

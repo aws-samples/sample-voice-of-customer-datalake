@@ -243,6 +243,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.589.00 | The engineering bucket's erasure, part B (TENETS.md D5; nothing changes without `-c engineeringAgents=true`): **an erasure by email also reaches the ended engineering runs that cite the person's erased reviews** (their tombstones written by an erasure of the same address, the audit rows' `value_hash`; `engineering_citations.py`), for an address no account holds too, and **M2's `engineering-objects` is held no longer**, gated as the rows' steps (`erasure_not_ready` until voc-retention walks default's id). A run under way that only cites the person is counted under way, and its ids stay until a job of the address is complete, so a rerun reaches it once it ends. Not in it: an earlier erasure typed in another case. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.589.00. |
 | 7.590.00 | 3g3-c Option A's rest, slice 3 (nothing changes while the engineering scope is `default` but the clients' header and M2's copy of the engineering agents): **the engineering agents in default after the move.** Once M3's step 7 deploy makes the scope default's id, every engineering route acts in default for default's admins (`shared/engineering_gate.py`: the request names default, its header resolved through the seam; the deployment's `admins` group grants nothing there), the routes moved even with a header go on with default's own (`opened_in`), and their rows and runs are default's (`runs_workspace`: the launcher, the heartbeat, the Agents API's engineering paths, the owner a run acts as checked against default's admins). M2's `agents` step copies the engineering agents and flows. The web app, the stream and MCP name the engineering agents' workspace on their calls (none before). Not in it: a PRD run in default (refused until a follow-up reads its project there). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.590.00. |
 | 7.591.00 | Part A's follow-up (7.582.00's landing review; voc-lead's 12:03): **an ended engineering run held back by a live child run** (it reads the run's seeds) is counted apart, `engineering_runs_held_by_child`, its holding children named on the job's and audit rows (`engineering_runs_holding`, at most 50 ids, `more` past them) and in the panel's follow-up of its own, the runs an admin waits for or stops; `engineering_runs_complete` stays false while any is held. **A restart that lands during the walk** leaves no seeds: the run's `CHILD#` rows are read again just before it is cleared, and a new child's seeds go first (`engineering_actors.py` `relisted`). With voc-eval's test points and part A's validate findings. Load: one more `CHILD#` page read per reached run. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.591.00. |
+| 7.592.00 | 3h-M3, **(e4)'s webhooks precondition, held** (train 59; no answer changes: one log line, tests and words): a webhook without `WORKSPACES_TABLE` cannot tell the move, and never serves the deployment's address deployment-wide, before the move or after it: `_marked_delivery` routes it nowhere and `handle`'s freeze check fails closed on the freeze it cannot read (the retryable 503, nothing archived or queued, counted `DeploymentFreezeUnreadable`), as since M3-2 (7.551.00). Pinned on the real freeze path (`plugins/_shared/test/test_base_webhook_no_table.py`, red when an unreadable freeze is read as open); `_marked_delivery`'s words and (e4)'s bullet say so. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3963,7 +3964,7 @@ comparison lands).
   (7.585.00) and C3 (7.586.00), are built: all five** (the split in five, each
   its own release; the answers to its questions change table lines, not the design). **All five
   land before `run --apply` is lifted, D and E included, and with them C's one precondition (the webhooks
-  without `WORKSPACES_TABLE`, below)** (slice B, 7.567.00): after the move the stream's and the web
+  without `WORKSPACES_TABLE`, held, 7.592.00, below)** (slice B, 7.567.00): after the move the stream's and the web
   app's sentences still send a person "outside a workspace", where the move's 409 answers, a dead end until they do:
   - **A, built (7.566.00): the moved state and the Python APIs.** Moved means a mark row and no freeze
     (`shared/migration_mark.py` `deployment_moved`'s definition; a malformed mark counts), read through the freeze's
@@ -4153,12 +4154,17 @@ comparison lands).
       (`INTAKE_MAX_CONCURRENCY`).
     - Named, not in C: the queue consumers' backstop metric; the retention window (not a skip, above); the
       engineering schedules (3g3-c).
-    - **A precondition of `run --apply`, not built yet** (voc-lead, 12-13): the webhooks' branch without
-      `WORKSPACES_TABLE` (`plugins/_shared/base_webhook.py` `_marked_delivery`) cannot tell the move and still
-      serves the deployment's address deployment-wide after the close, so a delivery lands in the deployment's
-      place, which default no longer reads: data out of place, the rule the scheduled jobs are held to. Before the
-      lift it fails closed without the table, as the email intake does (C3). Every deployed stack sets the table,
-      so this closes a path a misconfigured stack would take.
+    - **A precondition of `run --apply`, held (7.592.00)** (voc-lead, 12-13): a webhook without
+      `WORKSPACES_TABLE` cannot tell the move, and must never serve the deployment's address deployment-wide after
+      the close (a delivery would land in the deployment's place, which default no longer reads: data out of
+      place, the rule the scheduled jobs are held to). It never does, and has not since M3-2 (7.551.00):
+      `_marked_delivery` (`plugins/_shared/base_webhook.py`) routes such a delivery nowhere, and `handle`'s
+      freeze check, which cannot read the freeze either, fails closed with the retryable 503 before anything is
+      archived or queued, counted (`DeploymentFreezeUnreadable`) and its cause logged (the sender reads "moving"),
+      before the move and after it, at each delivery (a failed read is not kept). 7.592.00 pins it on the real
+      freeze path
+      (`test_base_webhook_no_table.py`; the plugins' suite otherwise stubs the freeze as "not frozen"). Every
+      deployed stack sets the table on every webhook (`lib/stacks/api-stack.ts`).
   - **D, built: the chat stream, the assistant, the plan-step Lambda and MCP's tokens**, by A's rule.
     - The stream's freeze reader (lambda/stream/src/assistant/runtime/deployment-freeze.ts) reads the mark with no
       freeze too, by `deployment_freeze.py`'s rule (sticky once moved, a malformed mark moved to no workspace, a
