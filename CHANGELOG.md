@@ -31,11 +31,11 @@ after the writers that tag (the relay and the projects API, deployed with train 
 ### Changed
 
 - **The raw bucket refuses any write in the voice scratch without its tag** (`lib/stacks/core-buckets.ts`,
-  `DenyVoiceScratchWithoutItsTag`): a PutObject, PutObjectTagging or PutObjectVersionTagging under `scratch/voice/`
-  or one workspace's `ws/{ws}/scratch/voice/` whose tags lack `voc-scratch=voice` (no tag, or another value) is
-  denied, for every principal, and so is removing an object's or a version's tags there (DeleteObjectTagging,
-  DeleteObjectVersionTagging). So nothing written there outlives the tag's 2-day expiry rule (`grantPut` holds
-  PutObjectVersionTagging, the data explorer's on the whole bucket, so the version's tags are covered too). The two writers each write with one tagged
+  `DenyVoiceScratchWithoutItsTag`): a PutObject or PutObjectTagging under `scratch/voice/` or one workspace's
+  `ws/{ws}/scratch/voice/` whose tags lack `voc-scratch=voice` (no tag, or another value) is denied, for every
+  principal, and so is removing an object's tags there (`DenyVoiceScratchTagRemoval`: DeleteObjectTagging, with no
+  condition); a version's tagging or tag removal is denied in the whole bucket (`DenyVersionTagging`, the D1 fix
+  below). So nothing written there outlives the tag's 2-day expiry rule. The two writers each write with one tagged
   PutObject (the relay's transcript parts, the projects API's evidence), with no multipart upload and no copy, so none
   of their writes is refused. 7.587.00's other two denies (the tag outside the voice places, a copy out of them) and
   the expiry rule are unchanged.
@@ -51,15 +51,21 @@ after the writers that tag (the relay and the projects API, deployed with train 
 - `core-buckets.test.ts`: "denies every write in the two voice scratch prefixes without the voice scratch tag, to
   everyone" replaces "does not yet deny an untagged write in the voice scratch (owed…)": the statement exactly, its
   resources the two voice places alone (nothing else under a workspace or the shared folders, never `ws/*/`). Red on
-  8ccb64c63 at its own line; eleven cuts of the deny (no tagging actions, no tag removal, no version tagging, no
+  8ccb64c63 at its own line; eleven cuts of the deny as first written (before the deploy fix: no tagging actions, no tag removal, no version tagging, no
   version tag removal, one place, every workspace, a wider place, StringEquals, another value, Allow, gone) each red
   at the test's own line. The replaced test, accepted under 7.587.00, leaves the registry by an evaluator's reject and
-  a reviewed `retire` record (`propose-change --retire`), owed at this train's records.
+  a reviewed `retire` record (`propose-change --retire`), owed at this train's records. At the deploy fix (below)
+  its pin reads the deny's two statements: the tagged-write deny on PutObject and PutObjectTagging, and
+  `DenyVoiceScratchTagRemoval`; a version's tagging is the D1 test's (`DenyVersionTagging`).
 - The D1 fix: `core-buckets.test.ts` "refuses tagging a raw/ version with the voice scratch tag or the export tag, to
   everyone (D1)", and the two denies' exact pins and exact-grants' write-grant pin updated; `app-exact-grants.test.ts`
   "no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00)" over the whole synthesized
   app (every role's policies, inline ones included). Each red at its own line on 389834b0a, and each of three cuts
-  (either deny without the action, the roles keeping it) red.
+  (either deny without the action, the roles keeping it) red. At the deploy fix the D1 test reads
+  `DenyVersionTagging` (every key, no condition) and the two tag-outside denies' exceptions (no layer excepted),
+  and their pins hold PutObject and PutObjectTagging.
+- The deploy fix: `core-buckets.test.ts` "puts a request-tag condition only on PutObject and PutObjectTagging, in
+  every VocCoreStack bucket policy (S3 refused one on tag removal)", red on 0a0f971a3's policy.
 
 ### Fixed
 
@@ -68,12 +74,27 @@ after the writers that tag (the relay and the projects API, deployed with train 
   on PutObject and PutObjectTagging only, not on PutObjectVersionTagging, which `grantPut` carries (the data
   explorer's role on the whole bucket). So such a role could tag a `raw/` or `silver/` version (the deployment's or
   a workspace's, `ws/<ws>/raw/`, `ws/<ws>/silver/`) `voc-scratch=voice`
-  or `voc-export=true`, and that tag's rule would expire it in 2 or 10 days. Both denies now refuse a version's
-  tagging too (`lib/stacks/core-buckets.ts`), and `lib/utils/exact-grants.ts` drops `s3:PutObjectVersionTagging`
+  or `voc-export=true`, and that tag's rule would expire it in 2 or 10 days. A version's tagging and its removal
+  (PutObjectVersionTagging, DeleteObjectVersionTagging) are now refused in the whole bucket, for every principal
+  (`lib/stacks/core-buckets.ts`, `DenyVersionTagging`), and `lib/utils/exact-grants.ts` drops `s3:PutObjectVersionTagging`
   from every role (`DROPPED_ACTIONS`: no code tags a version). Removing the export tag inside the exports
   (DeleteObjectTagging there) is not refused: it keeps an export longer, never loses data. No code here tags a version;
   an operator who wants to be sure lists the versions' tags for either key under `raw/`, `silver/` and every
   workspace's `ws/<ws>/raw/` and `ws/<ws>/silver/` before this deploys.
+- **The deploy fix: S3 refused this release's raw bucket policy** (b-'s first deploy of 7.594.00, at VocCoreStack,
+  rolled back cleanly: "Conditions do not apply to combination of actions and resources in statement", S3 400).
+  `DenyVoiceScratchWithoutItsTag` put DeleteObjectTagging and DeleteObjectVersionTagging under its
+  `s3:RequestObjectTag/voc-scratch` condition, which those actions do not take. Each request-tag condition now sits
+  only on PutObject and PutObjectTagging (the shapes train 59 deployed); removing an object's tags in the voice scratch
+  is denied in `DenyVoiceScratchTagRemoval`, with no condition, and a version's tagging or tag removal in
+  `DenyVersionTagging`, on the whole bucket, with no condition (nothing in the app tags, untags or removes a version's
+  tags: exact-grants drops the grant). What each deny refuses is the same as before, or more (a version's tagging is
+  now refused whatever its tags). `core-buckets.test.ts` "puts a request-tag condition only on PutObject and
+  PutObjectTagging, in every VocCoreStack bucket policy (S3 refused one on tag removal)" holds their statements
+  to the two actions deployed under such a condition, red on the refused policy (five statement-action pairs: the
+  two Delete…Tagging ones S3 refused, and PutObjectVersionTagging in three statements, which S3 takes but no
+  deploy has shown); the D1 test reads `DenyVersionTagging` (every key, no condition) and
+  the tag-outside denies' exceptions, and the voice deny's pin reads its two statements.
 
 ## [7.593.00] - 2026-12-14
 

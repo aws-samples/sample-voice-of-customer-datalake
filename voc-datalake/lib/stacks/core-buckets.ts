@@ -381,7 +381,7 @@ function denyWritesWithoutIfNoneMatch(bucket: s3.Bucket, sid: string, keys: read
 }
 
 /**
- * Deny every PutObject, PutObjectTagging or PutObjectVersionTagging that sets the export tag (EXPORT_TAG_KEY) on a
+ * Deny every PutObject or PutObjectTagging that sets the export tag (EXPORT_TAG_KEY) on a
  * key outside a workspace's exports (WORKSPACE_EXPORTS_PREFIX, one workspace id: never `ws/*\/exports/*`, whose `*`
  * would also match `ws/{ws}/raw/exports/…`), for every principal: the export lifecycle rule matches that tag alone, so
  * this keeps it from ever reaching `raw/`, `silver/` or any other prefix (D1: nothing there expires).
@@ -391,9 +391,8 @@ function denyExportTagOutsideExports(bucket: s3.Bucket): void {
     sid: 'DenyExportTagOutsideExports',
     effect: iam.Effect.DENY,
     principals: [new iam.AnyPrincipal()],
-    // (7.594.00) A version's tagging too: grantPut holds PutObjectVersionTagging, and a raw/ version tagged here
-    // would expire by the export rule (D1).
-    actions: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
+    // (A version's tagging is denied everywhere in the bucket, DenyVersionTagging: no condition key to match.)
+    actions: ['s3:PutObject', 's3:PutObjectTagging'],
     notResources: [bucket.arnForObjects(`${WORKSPACE_EXPORTS_PREFIX}*`)],
     conditions: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': EXPORT_TAG_KEY } },
   }));
@@ -420,7 +419,7 @@ const EXPORT_COPY_SOURCES = [
 ];
 
 /**
- * Deny every PutObject, PutObjectTagging or PutObjectVersionTagging that sets the voice scratch tag
+ * Deny every PutObject or PutObjectTagging that sets the voice scratch tag
  * (VOICE_SCRATCH_TAG_KEY) on a key outside the two voice scratch prefixes (`scratch/voice/` and one workspace's
  * `ws/{ws}/scratch/voice/`), for every principal, and every copy of a voice scratch object to a key outside them (a copy keeps its source's tags): the
  * voice scratch's lifecycle rule matches that tag alone, so this keeps it from ever reaching raw/ or silver/ (D1).
@@ -432,25 +431,31 @@ function denyVoiceScratchTagOutsideIt(bucket: s3.Bucket): void {
     sid: 'DenyVoiceScratchTagOutsideIt',
     effect: iam.Effect.DENY,
     principals: [new iam.AnyPrincipal()],
-    // (7.594.00) A version's tagging too, as the export tag's deny (D1).
-    actions: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
+    actions: ['s3:PutObject', 's3:PutObjectTagging'],
     notResources: voiceScratch,
     conditions: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': VOICE_SCRATCH_TAG_KEY } },
   }));
   // (7.594.00) Every write under them carries the tag, whoever asks: the relay and the projects API tag every voice
   // object since train 59's deploy, so an untagged one (or one tagged otherwise; StringNotEquals also matches an
   // absent tag) is refused. Each writes with one PutObject (no multipart, no copy), so no untagged part is refused.
-  // A version's tags too (PutObjectVersionTagging: grantPut holds it, the data explorer's on the whole bucket), and
-  // removing an object's or a version's tags (the Delete…Tagging actions: no request tag, so refused too), each of
-  // which would take it out of the expiry rule; nothing here tags or untags a version, or removes tags.
+  // The condition names a request tag, so it stays on PutObject and PutObjectTagging (the actions deployed under it):
+  // 7.594.00's first b- deploy (rolled back) had DeleteObjectTagging and DeleteObjectVersionTagging here too, and S3
+  // refused the statement for them; never mix them back in. Removing a tag there is denied in a statement of its own, with no condition (nothing here removes
+  // tags), and a version's tagging everywhere (DenyVersionTagging).
   bucket.addToResourcePolicy(new iam.PolicyStatement({
     sid: 'DenyVoiceScratchWithoutItsTag',
     effect: iam.Effect.DENY,
     principals: [new iam.AnyPrincipal()],
-    actions: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging', 's3:DeleteObjectTagging',
-      's3:DeleteObjectVersionTagging'],
+    actions: ['s3:PutObject', 's3:PutObjectTagging'],
     resources: voiceScratch,
     conditions: { StringNotEquals: { [`s3:RequestObjectTag/${VOICE_SCRATCH_TAG_KEY}`]: VOICE_SCRATCH_TAG_VALUE } },
+  }));
+  bucket.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'DenyVoiceScratchTagRemoval',
+    effect: iam.Effect.DENY,
+    principals: [new iam.AnyPrincipal()],
+    actions: ['s3:DeleteObjectTagging'],
+    resources: voiceScratch,
   }));
   bucket.addToResourcePolicy(new iam.PolicyStatement({
     sid: 'DenyVoiceScratchCopiesOutsideIt',
@@ -459,6 +464,22 @@ function denyVoiceScratchTagOutsideIt(bucket: s3.Bucket): void {
     actions: ['s3:PutObject'],
     notResources: voiceScratch,
     conditions: { StringLike: { 's3:x-amz-copy-source': VOICE_SCRATCH_COPY_SOURCES } },
+  }));
+}
+
+/**
+ * D1 (7.594.00): a version's tags could put a raw/ version under an expiry rule (the export tag's and the voice
+ * scratch tag's rules each match their tag alone). Nothing in the app tags or untags a version (exact-grants.ts drops
+ * grantPut's PutObjectVersionTagging), so both are denied in the whole bucket, for every principal, with no condition
+ * to match: the one guard both tag-outside denies rely on, on its own, whichever of them a build has.
+ */
+function denyVersionTagging(bucket: s3.Bucket): void {
+  bucket.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'DenyVersionTagging',
+    effect: iam.Effect.DENY,
+    principals: [new iam.AnyPrincipal()],
+    actions: ['s3:PutObjectVersionTagging', 's3:DeleteObjectVersionTagging'],
+    resources: [bucket.arnForObjects('*')],
   }));
 }
 
@@ -666,6 +687,7 @@ export function createCoreBuckets(
   denyOverwritingRawWrites(rawDataBucket);
   denyExportTagOutsideExports(rawDataBucket);
   denyVoiceScratchTagOutsideIt(rawDataBucket);
+  denyVersionTagging(rawDataBucket);
   if (engineeringCacheWriterRoleArn !== undefined) {
     denyCacheWritesButTheWriters(rawDataBucket, engineeringCacheWriterRoleArn, protection.autoDeleteObjects);
   }

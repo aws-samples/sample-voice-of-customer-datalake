@@ -444,7 +444,7 @@ describe('VocCoreStack raw bucket policy', () => {
       Sid: 'DenyExportTagOutsideExports',
       Effect: 'Deny',
       Principal: { AWS: '*' },
-      Action: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
+      Action: ['s3:PutObject', 's3:PutObjectTagging'],
       Condition: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': EXPORT_TAG_KEY } },
       NotResource: undefined,
     });
@@ -494,7 +494,7 @@ describe('VocCoreStack raw bucket policy', () => {
     const statement = rawStatement('DenyVoiceScratchTagOutsideIt');
     expect({ ...statement, NotResource: undefined }).toStrictEqual({
       Sid: 'DenyVoiceScratchTagOutsideIt', Effect: 'Deny', Principal: { AWS: '*' },
-      Action: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
+      Action: ['s3:PutObject', 's3:PutObjectTagging'],
       Condition: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': VOICE_SCRATCH_TAG_KEY } },
       NotResource: undefined,
     });
@@ -503,45 +503,72 @@ describe('VocCoreStack raw bucket policy', () => {
   });
 
   it('refuses tagging a raw/ version with the voice scratch tag or the export tag, to everyone (D1)', () => {
-    // (7.594.00, found by its review and fixed) Each tag's expiry rule matches the tag alone, and grantPut holds
-    // PutObjectVersionTagging (the data explorer's on the whole bucket), so a raw/ version tagged either way would
-    // expire. Both tag-outside denies refuse a version's tagging as an object's, and raw/ is outside both exceptions.
-    const statements = rawBucketStatements(synthCoreTemplate())
-      .filter((candidate) => ['DenyVoiceScratchTagOutsideIt', 'DenyExportTagOutsideExports'].includes(String(candidate['Sid'])));
+    // (7.594.00, found by its review and fixed; its deploy fix) Each tag's expiry rule matches the tag alone, so a raw/
+    // object or version tagged either way would expire. An object's tagging: both tag-outside denies refuse it, and
+    // raw/ is outside both exceptions. A version's: nothing in the app tags or untags one (exact-grants.ts drops
+    // grantPut's PutObjectVersionTagging), so both are denied in the whole bucket, to everyone, with no condition (the
+    // tag-outside denies' request-tag condition stays on the object actions, which S3 accepts it on).
+    const statements = rawBucketStatements(synthCoreTemplate());
     // Each key matched as IAM matches it against the statement's exceptions (NotResource): none of the append-only
     // layers, at the root or in a workspace, is excepted; each exception's own place is (so the match is not vacuous).
     const LAYERS = ['raw/x.json', 'silver/x.json', `ws/${A_WORKSPACE}/raw/x.json`, `ws/${A_WORKSPACE}/silver/x.json`];
     const OWN = new Map([['DenyExportTagOutsideExports', `ws/${A_WORKSPACE}/exports/x.zip`],
       ['DenyVoiceScratchTagOutsideIt', 'scratch/voice/s/evidence.json']]);
-    expect(statements.map((statement) => {
+    expect(statements.filter((candidate) => OWN.has(String(candidate['Sid']))).map((statement) => {
       const excepted = (key: string): boolean => exceptionPatterns(statement['NotResource']).some((pattern) => iamMatches(pattern, key));
-      return [statement['Sid'], statement['Effect'], JSON.stringify(statement['Principal']),
-        [statement['Action']].flat().includes('s3:PutObjectVersionTagging'), LAYERS.filter(excepted),
+      return [statement['Sid'], statement['Effect'], JSON.stringify(statement['Principal']), LAYERS.filter(excepted),
         excepted(OWN.get(String(statement['Sid'])) ?? '')];
     })).toStrictEqual([
-      ['DenyExportTagOutsideExports', 'Deny', '{"AWS":"*"}', true, [], true],
-      ['DenyVoiceScratchTagOutsideIt', 'Deny', '{"AWS":"*"}', true, [], true],
+      ['DenyExportTagOutsideExports', 'Deny', '{"AWS":"*"}', [], true],
+      ['DenyVoiceScratchTagOutsideIt', 'Deny', '{"AWS":"*"}', [], true],
+    ]);
+    // The version deny: every key in the bucket (the object ARN's tail is `/*` alone), no condition.
+    expect(statements.filter((candidate) => candidate['Sid'] === 'DenyVersionTagging').map((statement) => [
+      statement['Effect'], JSON.stringify(statement['Principal']), statement['Action'], statement['Condition'],
+      exceptionPatterns(statement['Resource'])])).toStrictEqual([
+      ['Deny', '{"AWS":"*"}', ['s3:DeleteObjectVersionTagging', 's3:PutObjectVersionTagging'], undefined, ['*']],
     ]);
   });
 
   it('denies every write in the two voice scratch prefixes without the voice scratch tag, to everyone', () => {
-    // (7.594.00, train 60) The relay and the projects API tag every voice object since train 59's deploy, so a write
-    // there without `voc-scratch=voice` (absent or another value: StringNotEquals matches both) is refused, whoever
-    // asks, and so is a version's (PutObjectVersionTagging), and removing an object's or a version's tags (the
-    // Delete…Tagging actions name no request tag), each of which would take it out of the expiry rule; the deny names
-    // the two places alone, nothing else under a workspace or the shared folders.
+    // (7.594.00, train 60; its deploy fix) The relay and the projects API tag every voice object since train 59's
+    // deploy, so a write there without `voc-scratch=voice` (absent or another value: StringNotEquals matches both) is
+    // refused, whoever asks; removing an object's tags there (which would take it out of the expiry rule) is refused in
+    // a statement of its own, with no condition (S3 refuses a request-tag condition on an action that takes none); a
+    // version's tagging is denied everywhere (the D1 test). Both name the two places alone.
     const statements = rawBucketStatements(synthCoreTemplate())
-      .filter((candidate) => candidate['Sid'] === 'DenyVoiceScratchWithoutItsTag');
+      .filter((candidate) => ['DenyVoiceScratchWithoutItsTag', 'DenyVoiceScratchTagRemoval'].includes(String(candidate['Sid'])));
     expect(statements.map((statement) => ({ ...statement, Resource: undefined }))).toStrictEqual([{
       Sid: 'DenyVoiceScratchWithoutItsTag', Effect: 'Deny', Principal: { AWS: '*' },
-      Action: ['s3:DeleteObjectTagging', 's3:DeleteObjectVersionTagging', 's3:PutObject', 's3:PutObjectTagging',
-        's3:PutObjectVersionTagging'],   // (as the synth sorts them)
+      Action: ['s3:PutObject', 's3:PutObjectTagging'],
       Condition: { StringNotEquals: { [`s3:RequestObjectTag/${VOICE_SCRATCH_TAG_KEY}`]: VOICE_SCRATCH_TAG_VALUE } },
       Resource: undefined,
+    }, {
+      Sid: 'DenyVoiceScratchTagRemoval', Effect: 'Deny', Principal: { AWS: '*' }, Action: 's3:DeleteObjectTagging',
+      Resource: undefined,
     }]);
-    const resources: unknown[] = statements.flatMap((statement) => [statement['Resource']].flat());   // (one: no list)
-    expect([placesOf(resources), resources.length, JSON.stringify(resources).includes('/ws/*/')])
-      .toStrictEqual([VOICE_PLACES, 2, false]);
+    for (const statement of statements) {
+      const resources: unknown[] = [statement['Resource']].flat();
+      expect([placesOf(resources), resources.length, JSON.stringify(resources).includes('/ws/*/')])
+        .toStrictEqual([VOICE_PLACES, 2, false]);
+    }
+  });
+
+  it('puts a request-tag condition only on PutObject and PutObjectTagging, in every VocCoreStack bucket policy (S3 refused one on tag removal)', () => {
+    // (7.594.00's deploy fix) S3 refused 7.594.00's raw bucket policy at deploy ("Conditions do not apply to
+    // combination of actions and resources in statement"): a request-tag condition key on DeleteObjectTagging and
+    // DeleteObjectVersionTagging, which take none. Synth and the pins passed, so this holds every statement of the core
+    // stack's bucket policies (the raw bucket's among them) that names s3:RequestObjectTag/<key> or s3:RequestObjectTagKeys to the two actions this repo has
+    // deployed such a condition on (train 59 on b-). It is stricter than S3 (which also takes the keys on
+    // PutObjectVersionTagging): a new action under such a condition is shown on a deploy first, then added here.
+    const DEPLOYED_UNDER_A_REQUEST_TAG = new Set(['s3:PutObject', 's3:PutObjectTagging']);
+    const template = synthCoreTemplate();
+    const wrong = Object.values(template.findResources('AWS::S3::BucketPolicy'))
+      .flatMap((policy) => z.array(z.record(z.string(), z.unknown())).parse(policy.Properties?.PolicyDocument?.Statement))
+      .filter((statement) => /s3:RequestObjectTag/.test(JSON.stringify(statement['Condition'] ?? {})))
+      .flatMap((statement) => [statement['Action']].flat().filter((action) => !DEPLOYED_UNDER_A_REQUEST_TAG.has(String(action)))
+        .map((action) => `${String(statement['Sid'])}: ${String(action)}`));
+    expect(wrong).toStrictEqual([]);
   });
 
   it('denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag)', () => {
