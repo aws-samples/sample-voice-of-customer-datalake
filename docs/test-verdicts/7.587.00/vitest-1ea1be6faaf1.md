@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lib/stacks/core-buckets.test.ts::VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag)
-digest: 5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e
+digest: 7946d1784847f78f2be9eb8564b43310285cd8af8d980fbdcb259bdbfb67a58c
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: f48e8a99a
-tree: 861e6e53b2f55bff4c930e379cc19e6ab6c70818
+sha: 4ae05222f
+tree: 23ebca9e53ede73c1902b0a4e699d5bd8ec4ccbc
 checks:
   tests_item: true
   real_path: true
@@ -50,39 +50,35 @@ diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/c
 ## Red
 
 ```
-     × denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag) 713ms
- Test Files  1 failed (1)
-      Tests  1 failed | 42 skipped (43)
+   → expected { …(6) } to strictly equal { …(6) }
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag)
 AssertionError: expected { …(6) } to strictly equal { …(6) }
 - Expected
 + Received
--         "*scratch%2Fvoice%2F*",
--         "*scratch%2fvoice%2f*",
- ❯ lib/stacks/core-buckets.test.ts:549:54
+    576|     expect({ ...statement, NotResource: undefined }).toStrictEqual({
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag) 668ms
- Test Files  1 passed (1)
-      Tests  1 passed | 42 skipped (43)
-```
-
-```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag) 664ms
- Test Files  1 passed (1)
-      Tests  1 passed | 42 skipped (43)
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag) 677ms
+Test Files  1 passed (1)
+Tests  1 passed | 43 skipped (44)
 ```
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag) 675ms
- Test Files  1 passed (1)
-      Tests  1 passed | 42 skipped (43)
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag) 690ms
+Test Files  1 passed (1)
+Tests  1 passed | 43 skipped (44)
+```
+
+```
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag) 722ms
+Test Files  1 passed (1)
+Tests  1 passed | 43 skipped (44)
 ```
 
 ## Reasons
@@ -96,3 +92,5 @@ After the file was copied back and compared byte-identical:
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a, tree f88d9778): train 60 (7.594.00, the D1 fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's, by the gate's pinned `-t` (the whole name, anchored). The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a with its validate's two fixes staged, tree 861e6e53): the validate's jscpd fix made core-buckets.test.ts's two new tests share its `rawBucketStatements` helper, which moved this test's digest (its file). The Break is the earlier verdict's own; the Red and Green above are this run's, by the gate's pinned `-t`. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 23ebca9e at 4ae05222f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 4ae05222f as 7.587.00, taken for voc-eval/248 (voc-lead's 16:35, which gave voc-eval2 core-buckets.test.ts's moved 7.587.00 entries at 7.594.00's deploy fix): a later carry edited this test's file or its chain, which moved its digest.

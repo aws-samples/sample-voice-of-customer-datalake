@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lib/stacks/core-buckets.test.ts::VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone
-digest: 5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e
+digest: 7946d1784847f78f2be9eb8564b43310285cd8af8d980fbdcb259bdbfb67a58c
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: f48e8a99a
-tree: 861e6e53b2f55bff4c930e379cc19e6ab6c70818
+sha: 4ae05222f
+tree: 23ebca9e53ede73c1902b0a4e699d5bd8ec4ccbc
 checks:
   tests_item: true
   real_path: true
@@ -30,62 +30,50 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-The tag deny exempts all of scratch/ and all of ws/ instead of the two voice prefixes.
+The tag deny exempts all of scratch/ and all of ws/ instead of the two voice prefixes. (Refitted at 7.594.00's deploy fix, 4ae05222f, where the code under the old break moved: the same break on the rewritten statement, whose actions line the fix changed: the tag deny exempts all of scratch/ and all of ws/ instead of the two voice prefixes.)
 
 ```diff
-diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/core-buckets.ts
 --- a/voc-datalake/lib/stacks/core-buckets.ts
 +++ b/voc-datalake/lib/stacks/core-buckets.ts
-@@ -434,7 +434,7 @@
-     principals: [new iam.AnyPrincipal()],
-     // (7.594.00) A version's tagging too, as the export tag's deny (D1).
-     actions: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
+@@ -1,1 +1,1 @@
+-    actions: ['s3:PutObject', 's3:PutObjectTagging'],
 -    notResources: voiceScratch,
-+    notResources: [bucket.arnForObjects('scratch/*'), bucket.arnForObjects(`${WORKSPACE_DATA_PREFIX}*`)], // voc-eval break
-     conditions: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': VOICE_SCRATCH_TAG_KEY } },
-   }));
-   // (7.594.00) Every write under them carries the tag, whoever asks: the relay and the projects API tag every voice
++    actions: ['s3:PutObject', 's3:PutObjectTagging'],
++    notResources: [bucket.arnForObjects('scratch/*'), bucket.arnForObjects(`${WORKSPACE_DATA_PREFIX}*`)], // voc-eval2 break
 ```
 
 ## Red
 
 ```
-     × denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 727ms
- Test Files  1 failed (1)
-      Tests  1 failed | 42 skipped (43)
+   → expected [] to strictly equal [ '/scratch/voice/*', …(1) ]
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone
 AssertionError: expected [] to strictly equal [ '/scratch/voice/*', …(1) ]
 - Expected
 + Received
-- [
--   "/scratch/voice/*",
--   "/ws/ws_??????????????????????????/scratch/voice/*",
-- ]
-+ []
- ❯ lib/stacks/core-buckets.test.ts:501:48
+    501|     expect(placesOf(statement['NotResource'])).toStrictEqual(VOICE_PLA…
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 700ms
- Test Files  1 passed (1)
-      Tests  1 passed | 42 skipped (43)
-```
-
-```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 697ms
- Test Files  1 passed (1)
-      Tests  1 passed | 42 skipped (43)
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 694ms
+Test Files  1 passed (1)
+Tests  1 passed | 43 skipped (44)
 ```
 
 ```
-✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 684ms
- Test Files  1 passed (1)
-      Tests  1 passed | 42 skipped (43)
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 724ms
+Test Files  1 passed (1)
+Tests  1 passed | 43 skipped (44)
+```
+
+```
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 708ms
+Test Files  1 passed (1)
+Tests  1 passed | 43 skipped (44)
 ```
 
 ## Reasons
@@ -99,3 +87,5 @@ After the file was copied back and compared byte-identical:
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a, tree f88d9778): train 60 (7.594.00, the D1 fix) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's, by the gate's pinned `-t` (the whole name, anchored). The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a with its validate's two fixes staged, tree 861e6e53): the validate's jscpd fix made core-buckets.test.ts's two new tests share its `rawBucketStatements` helper, which moved this test's digest (its file). The Break is the earlier verdict's own; the Red and Green above are this run's, by the gate's pinned `-t`. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 23ebca9e at 4ae05222f (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 4ae05222f as 7.587.00, taken for voc-eval/248 (voc-lead's 16:35, which gave voc-eval2 core-buckets.test.ts's moved 7.587.00 entries at 7.594.00's deploy fix): a later carry edited this test's file or its chain, which moved its digest.
