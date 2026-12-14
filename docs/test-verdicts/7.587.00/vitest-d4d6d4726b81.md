@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lib/stacks/core-buckets.test.ts::VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone
-digest: 8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4
+digest: 5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: f48e8a99a
+tree: 861e6e53b2f55bff4c930e379cc19e6ab6c70818
 checks:
   tests_item: true
   real_path: true
@@ -36,23 +36,23 @@ The tag deny exempts all of scratch/ and all of ws/ instead of the two voice pre
 diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/core-buckets.ts
 --- a/voc-datalake/lib/stacks/core-buckets.ts
 +++ b/voc-datalake/lib/stacks/core-buckets.ts
-@@ -431,7 +431,7 @@
-     effect: iam.Effect.DENY,
+@@ -434,7 +434,7 @@
      principals: [new iam.AnyPrincipal()],
-     actions: ['s3:PutObject', 's3:PutObjectTagging'],
+     // (7.594.00) A version's tagging too, as the export tag's deny (D1).
+     actions: ['s3:PutObject', 's3:PutObjectTagging', 's3:PutObjectVersionTagging'],
 -    notResources: voiceScratch,
 +    notResources: [bucket.arnForObjects('scratch/*'), bucket.arnForObjects(`${WORKSPACE_DATA_PREFIX}*`)], // voc-eval break
      conditions: { 'ForAnyValue:StringEquals': { 's3:RequestObjectTagKeys': VOICE_SCRATCH_TAG_KEY } },
    }));
-   // Owed (7.587.00's landing review): a deny of every untagged write under them, whoever asks. It deploys with
+   // (7.594.00) Every write under them carries the tag, whoever asks: the relay and the projects API tag every voice
 ```
 
 ## Red
 
 ```
-     × denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 659ms
+     × denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 727ms
  Test Files  1 failed (1)
-      Tests  1 failed | 41 skipped (42)
+      Tests  1 failed | 42 skipped (43)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone
 AssertionError: expected [] to strictly equal [ '/scratch/voice/*', …(1) ]
@@ -63,31 +63,29 @@ AssertionError: expected [] to strictly equal [ '/scratch/voice/*', …(1) ]
 -   "/ws/ws_??????????????????????????/scratch/voice/*",
 - ]
 + []
- ❯ lib/stacks/core-buckets.test.ts:488:48
+ ❯ lib/stacks/core-buckets.test.ts:501:48
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `core-buckets.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 657ms
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 700ms
  Test Files  1 passed (1)
-      Tests  1 passed | 41 skipped (42)
-```
-
-```
- ✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 658ms
- Test Files  1 passed (1)
-      Tests  1 passed | 41 skipped (42)
+      Tests  1 passed | 42 skipped (43)
 ```
 
 ```
- ✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 652ms
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 697ms
  Test Files  1 passed (1)
-      Tests  1 passed | 41 skipped (42)
+      Tests  1 passed | 42 skipped (43)
+```
+
+```
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone 684ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 42 skipped (43)
 ```
 
 ## Reasons
@@ -99,3 +97,5 @@ After `core-buckets.ts` was copied back and compared byte-identical to the stage
 - **Fails on the break.** With the break (the tag deny exempts all of scratch/ and all of ws/ instead of the two voice prefixes), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a, tree f88d9778): train 60 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's, by the gate's pinned `-t` (the whole name, anchored). The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a with its validate's two fixes staged, tree 861e6e53): the validate's jscpd fix made core-buckets.test.ts's two new tests share its `rawBucketStatements` helper, which moved this test's digest (its file). The Break is the earlier verdict's own; the Red and Green above are this run's, by the gate's pinned `-t`. The Item, Command and Reasons are the earlier verdict's, which still hold.

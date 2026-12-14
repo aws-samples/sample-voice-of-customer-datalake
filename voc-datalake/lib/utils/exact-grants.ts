@@ -64,7 +64,7 @@ export const EXACT_ACTIONS = {
  * (grantPut's): no code tags a version, and a version tagged with the export or the voice scratch tag would expire by
  * that tag's rule (D1; 7.594.00, beside the raw bucket's denies in core-buckets.ts).
  */
-export const DROPPED_ACTIONS: ReadonlySet<string> = new Set(['s3:PutObjectVersionTagging']);
+const DROPPED_ACTIONS: ReadonlySet<string> = new Set(['s3:PutObjectVersionTagging']);
 
 /** The grant wildcards this module replaces. */
 type GrantWildcard = keyof typeof EXACT_ACTIONS;

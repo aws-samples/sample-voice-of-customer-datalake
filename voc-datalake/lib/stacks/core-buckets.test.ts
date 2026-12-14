@@ -506,11 +506,8 @@ describe('VocCoreStack raw bucket policy', () => {
     // (7.594.00, found by its review and fixed) Each tag's expiry rule matches the tag alone, and grantPut holds
     // PutObjectVersionTagging (the data explorer's on the whole bucket), so a raw/ version tagged either way would
     // expire. Both tag-outside denies refuse a version's tagging as an object's, and raw/ is outside both exceptions.
-    const statements = Object.values(synthCoreTemplate().findResources('AWS::S3::BucketPolicy'))
-      .map((resource) => PolicySchema.parse(resource).Properties)
-      .filter((policy) => policy.Bucket.Ref.startsWith('RawDataBucket'))
-      .flatMap((policy) => policy.PolicyDocument.Statement)
-      .filter((candidate) => ['DenyVoiceScratchTagOutsideIt', 'DenyExportTagOutsideExports'].includes(String(candidate.Sid)));
+    const statements = rawBucketStatements(synthCoreTemplate())
+      .filter((candidate) => ['DenyVoiceScratchTagOutsideIt', 'DenyExportTagOutsideExports'].includes(String(candidate['Sid'])));
     // Each key matched as IAM matches it against the statement's exceptions (NotResource): none of the append-only
     // layers, at the root or in a workspace, is excepted; each exception's own place is (so the match is not vacuous).
     const LAYERS = ['raw/x.json', 'silver/x.json', `ws/${A_WORKSPACE}/raw/x.json`, `ws/${A_WORKSPACE}/silver/x.json`];
@@ -518,9 +515,9 @@ describe('VocCoreStack raw bucket policy', () => {
       ['DenyVoiceScratchTagOutsideIt', 'scratch/voice/s/evidence.json']]);
     expect(statements.map((statement) => {
       const excepted = (key: string): boolean => exceptionPatterns(statement['NotResource']).some((pattern) => iamMatches(pattern, key));
-      return [statement.Sid, statement['Effect'], JSON.stringify(statement['Principal']),
+      return [statement['Sid'], statement['Effect'], JSON.stringify(statement['Principal']),
         [statement['Action']].flat().includes('s3:PutObjectVersionTagging'), LAYERS.filter(excepted),
-        excepted(OWN.get(String(statement.Sid)) ?? '')];
+        excepted(OWN.get(String(statement['Sid'])) ?? '')];
     })).toStrictEqual([
       ['DenyExportTagOutsideExports', 'Deny', '{"AWS":"*"}', true, [], true],
       ['DenyVoiceScratchTagOutsideIt', 'Deny', '{"AWS":"*"}', true, [], true],
@@ -533,11 +530,8 @@ describe('VocCoreStack raw bucket policy', () => {
     // asks, and so is a version's (PutObjectVersionTagging), and removing an object's or a version's tags (the
     // Delete…Tagging actions name no request tag), each of which would take it out of the expiry rule; the deny names
     // the two places alone, nothing else under a workspace or the shared folders.
-    const statements = Object.values(synthCoreTemplate().findResources('AWS::S3::BucketPolicy'))
-      .map((resource) => PolicySchema.parse(resource).Properties)
-      .filter((policy) => policy.Bucket.Ref.startsWith('RawDataBucket'))
-      .flatMap((policy) => policy.PolicyDocument.Statement)
-      .filter((candidate) => candidate.Sid === 'DenyVoiceScratchWithoutItsTag');
+    const statements = rawBucketStatements(synthCoreTemplate())
+      .filter((candidate) => candidate['Sid'] === 'DenyVoiceScratchWithoutItsTag');
     expect(statements.map((statement) => ({ ...statement, Resource: undefined }))).toStrictEqual([{
       Sid: 'DenyVoiceScratchWithoutItsTag', Effect: 'Deny', Principal: { AWS: '*' },
       Action: ['s3:DeleteObjectTagging', 's3:DeleteObjectVersionTagging', 's3:PutObject', 's3:PutObjectTagging',

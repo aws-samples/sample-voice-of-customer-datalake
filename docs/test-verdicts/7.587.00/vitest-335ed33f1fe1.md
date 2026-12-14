@@ -1,12 +1,12 @@
 ---
 item: 7.587.00
 test: voc-datalake/lib/stacks/core-buckets.test.ts::VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag
-digest: 8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4
+digest: 5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: f48e8a99a
+tree: 861e6e53b2f55bff4c930e379cc19e6ab6c70818
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The voice scratch rule gets a ws/ prefix next to its tag filter.
 diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/core-buckets.ts
 --- a/voc-datalake/lib/stacks/core-buckets.ts
 +++ b/voc-datalake/lib/stacks/core-buckets.ts
-@@ -456,7 +456,7 @@
+@@ -471,7 +471,7 @@
   *  wherever the session's place is (the deployment's `scratch/voice/` or a workspace's `ws/{ws}/scratch/voice/`). */
  function voiceScratchExpiryRule(): s3.LifecycleRule {
    return {
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lib/stacks/core-buckets.ts b/voc-datalake/lib/stacks/c
 ## Red
 
 ```
-     × every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag 7ms
+     × every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag 9ms
  Test Files  1 failed (1)
-      Tests  1 failed | 41 skipped (42)
+      Tests  1 failed | 42 skipped (43)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag
 AssertionError: expected [ Array(2) ] to strictly equal [ { Id: 'export-expiry', …(4) }, …(1) ]
@@ -62,28 +62,26 @@ AssertionError: expected [ Array(2) ] to strictly equal [ { Id: 'export-expiry',
  ❯ lib/stacks/core-buckets.test.ts:216:20
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `core-buckets.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag 3ms
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 41 skipped (42)
-```
-
-```
- ✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 41 skipped (42)
+      Tests  1 passed | 42 skipped (43)
 ```
 
 ```
- ✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag 4ms
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 41 skipped (42)
+      Tests  1 passed | 42 skipped (43)
+```
+
+```
+✓ lib/stacks/core-buckets.test.ts > VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 42 skipped (43)
 ```
 
 ## Reasons
@@ -95,3 +93,5 @@ After `core-buckets.ts` was copied back and compared byte-identical to the stage
 - **Fails on the break.** With the break (the voice scratch rule gets a ws/ prefix next to its tag filter), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a, tree f88d9778): train 60 (7.582.00 to 7.591.00) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's, by the gate's pinned `-t` (the whole name, anchored). The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 60 (at f48e8a99a with its validate's two fixes staged, tree 861e6e53): the validate's jscpd fix made core-buckets.test.ts's two new tests share its `rawBucketStatements` helper, which moved this test's digest (its file). The Break is the earlier verdict's own; the Red and Green above are this run's, by the gate's pinned `-t`. The Item, Command and Reasons are the earlier verdict's, which still hold.

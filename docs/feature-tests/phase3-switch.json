@@ -90462,17 +90462,17 @@
           "file": "voc-datalake/lib/app-exact-grants.test.ts",
           "name": "exact grants over the app > the workspace deleter ProjectsLambdaRole: version deletes and listing on exactly its prefixes, never raw/",
           "written_by": "voc-mp-g/author",
-          "accepted_by": "voc-eval2/1",
-          "accepted_at": "ad1817090",
-          "digest": "ed25c8ece22f47c3bcc9218a2b73b2695ccddfb5768379f90c06f276f851842b",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "f48e8a99a",
+          "digest": "bc1ac40d503e829b631a6422cf31c26d84e0460b90290ac28a02514c77244a9f",
           "verdict": "docs/test-verdicts/7.355.00/vitest-f0a64c005663.md",
           "rejections": [],
           "replaced_by": "voc-mp-g/author",
           "replaces": "voc-datalake/lib/app-exact-grants.test.ts::exact grants over the app > the workspace deleter %s: version deletes and listing on exactly its prefixes, never raw/",
           "judged": {
             "files_checked": {
-              "voc-datalake/lib/app-exact-grants.test.ts": "c3f2fa9b88badcf23b64116c91c5add2b1fb23229ef6d46ea617f14315129d01",
-              "voc-datalake/lib/stacks/core-buckets.ts": "6165f5cb860c939caace6896792ff18b988e520a910f5ba5aefc898a21c8fb94",
+              "voc-datalake/lib/app-exact-grants.test.ts": "bae3cbf3f3b625938d9469f564bce53f7fd3147fe5ffc8dcf119144ebae876bd",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
               "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
               "voc-datalake/lib/test-support/exact-grant-statements.ts": "f9b7180f2c3e49cd2065cad503a37a7045ca7062a877ca8fb33900171564f3da",
               "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
@@ -90480,7 +90480,7 @@
               "voc-datalake/lib/test-support/synth-app.ts": "f946701a48fbdd5f7a605d55d35d4b1524e992065c759ff1b4163ea0da24e45a",
               "voc-datalake/lib/test-support/template-resources.ts": "463264959b091145309036dd3afe5b915f14716f6d6b5048d3dcb443e18cae2a",
               "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
-              "voc-datalake/lib/utils/exact-grants.ts": "4152fe5cdeb9d6816bbc5b354af927ecec723d979bd3f821334b9ea6dc9bc365",
+              "voc-datalake/lib/utils/exact-grants.ts": "d62ea85dd4d2023ef66c992692804c511c869ca36aad985ecb15c5d6ee1b3c8e",
               "voc-datalake/lib/utils/workspace-hard-delete.ts": "e3a4d23e2df5eca730e493279b7aaa6d9ea500dbe9da556523d0a59574b41bf1",
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
@@ -239930,15 +239930,15 @@
           "name": "VocCoreStack bucket versioning > pins the voice scratch window: 2 days, scratch/'s, under the deployment's place and a workspace's",
           "written_by": "voc-mp-g/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "ad1817090",
-          "digest": "8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4",
+          "accepted_at": "f48e8a99a",
+          "digest": "5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e",
           "verdict": "docs/test-verdicts/7.587.00/vitest-71ceeb4efee9.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/core-buckets.test.ts": "91c01b500c7005e8efabd741fcb595bda9191fa2edb8f4b60686668fe585bbbf",
-              "voc-datalake/lib/stacks/core-buckets.ts": "6165f5cb860c939caace6896792ff18b988e520a910f5ba5aefc898a21c8fb94",
+              "voc-datalake/lib/stacks/core-buckets.test.ts": "ebded4b493c82ac9b6859aab49919af9e0e58fbbfeeb5dac9efbe96a3d8aa131",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
               "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
               "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
               "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
@@ -239962,9 +239962,9 @@
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "fcc4abc2ead34f8d997e3940bba4743f8ce0f66298ecdc1e5c817f9d3334a97b",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+              "item.exemption": "cf6f2c1614dcfd5c42ba1abd99ba79d3c1550574349f70346219d7d741ddac46",
               "docs/test-verdicts/7.587.00/decision.md": null,
-              "docs/test-verdicts/7.587.00/exemption.md": null
+              "docs/test-verdicts/7.587.00/exemption.md": "69c652ed9fa31ace919670eb295a637009d51c28b36e06bf9a6f6f0898ed8516"
             }
           }
         },
@@ -239975,15 +239975,15 @@
           "name": "VocCoreStack bucket versioning > RawDataBucket keeps every version outside scratch/ and the tagged exports: no workspace noncurrent rule (deletes remove their versions)",
           "written_by": "voc-mp-g/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "ad1817090",
-          "digest": "8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4",
+          "accepted_at": "f48e8a99a",
+          "digest": "5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e",
           "verdict": "docs/test-verdicts/7.587.00/vitest-b1afc3031b2a.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/core-buckets.test.ts": "91c01b500c7005e8efabd741fcb595bda9191fa2edb8f4b60686668fe585bbbf",
-              "voc-datalake/lib/stacks/core-buckets.ts": "6165f5cb860c939caace6896792ff18b988e520a910f5ba5aefc898a21c8fb94",
+              "voc-datalake/lib/stacks/core-buckets.test.ts": "ebded4b493c82ac9b6859aab49919af9e0e58fbbfeeb5dac9efbe96a3d8aa131",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
               "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
               "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
               "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
@@ -240007,9 +240007,9 @@
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "fcc4abc2ead34f8d997e3940bba4743f8ce0f66298ecdc1e5c817f9d3334a97b",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+              "item.exemption": "cf6f2c1614dcfd5c42ba1abd99ba79d3c1550574349f70346219d7d741ddac46",
               "docs/test-verdicts/7.587.00/decision.md": null,
-              "docs/test-verdicts/7.587.00/exemption.md": null
+              "docs/test-verdicts/7.587.00/exemption.md": "69c652ed9fa31ace919670eb295a637009d51c28b36e06bf9a6f6f0898ed8516"
             }
           }
         },
@@ -240020,15 +240020,15 @@
           "name": "VocCoreStack bucket versioning > every expiring rule is a prefix rule, the export tag rule or the voice scratch tag rule, never a tag rule of any other tag",
           "written_by": "voc-mp-g/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "ad1817090",
-          "digest": "8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4",
+          "accepted_at": "f48e8a99a",
+          "digest": "5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e",
           "verdict": "docs/test-verdicts/7.587.00/vitest-335ed33f1fe1.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/core-buckets.test.ts": "91c01b500c7005e8efabd741fcb595bda9191fa2edb8f4b60686668fe585bbbf",
-              "voc-datalake/lib/stacks/core-buckets.ts": "6165f5cb860c939caace6896792ff18b988e520a910f5ba5aefc898a21c8fb94",
+              "voc-datalake/lib/stacks/core-buckets.test.ts": "ebded4b493c82ac9b6859aab49919af9e0e58fbbfeeb5dac9efbe96a3d8aa131",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
               "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
               "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
               "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
@@ -240052,9 +240052,9 @@
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "fcc4abc2ead34f8d997e3940bba4743f8ce0f66298ecdc1e5c817f9d3334a97b",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+              "item.exemption": "cf6f2c1614dcfd5c42ba1abd99ba79d3c1550574349f70346219d7d741ddac46",
               "docs/test-verdicts/7.587.00/decision.md": null,
-              "docs/test-verdicts/7.587.00/exemption.md": null
+              "docs/test-verdicts/7.587.00/exemption.md": "69c652ed9fa31ace919670eb295a637009d51c28b36e06bf9a6f6f0898ed8516"
             }
           }
         },
@@ -240065,15 +240065,15 @@
           "name": "VocCoreStack bucket versioning > never expires current raw-data versions outside scratch/ and the tagged exports (raw customer data is kept forever)",
           "written_by": "voc-mp-g/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "ad1817090",
-          "digest": "8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4",
+          "accepted_at": "f48e8a99a",
+          "digest": "5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e",
           "verdict": "docs/test-verdicts/7.587.00/vitest-81d71f1619f8.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/core-buckets.test.ts": "91c01b500c7005e8efabd741fcb595bda9191fa2edb8f4b60686668fe585bbbf",
-              "voc-datalake/lib/stacks/core-buckets.ts": "6165f5cb860c939caace6896792ff18b988e520a910f5ba5aefc898a21c8fb94",
+              "voc-datalake/lib/stacks/core-buckets.test.ts": "ebded4b493c82ac9b6859aab49919af9e0e58fbbfeeb5dac9efbe96a3d8aa131",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
               "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
               "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
               "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
@@ -240097,9 +240097,9 @@
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "fcc4abc2ead34f8d997e3940bba4743f8ce0f66298ecdc1e5c817f9d3334a97b",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+              "item.exemption": "cf6f2c1614dcfd5c42ba1abd99ba79d3c1550574349f70346219d7d741ddac46",
               "docs/test-verdicts/7.587.00/decision.md": null,
-              "docs/test-verdicts/7.587.00/exemption.md": null
+              "docs/test-verdicts/7.587.00/exemption.md": "69c652ed9fa31ace919670eb295a637009d51c28b36e06bf9a6f6f0898ed8516"
             }
           }
         },
@@ -240110,15 +240110,15 @@
           "name": "VocCoreStack raw bucket policy > denies the voice scratch tag on any key outside the two voice scratch prefixes, to everyone",
           "written_by": "voc-mp-g/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "ad1817090",
-          "digest": "8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4",
+          "accepted_at": "f48e8a99a",
+          "digest": "5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e",
           "verdict": "docs/test-verdicts/7.587.00/vitest-d4d6d4726b81.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/core-buckets.test.ts": "91c01b500c7005e8efabd741fcb595bda9191fa2edb8f4b60686668fe585bbbf",
-              "voc-datalake/lib/stacks/core-buckets.ts": "6165f5cb860c939caace6896792ff18b988e520a910f5ba5aefc898a21c8fb94",
+              "voc-datalake/lib/stacks/core-buckets.test.ts": "ebded4b493c82ac9b6859aab49919af9e0e58fbbfeeb5dac9efbe96a3d8aa131",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
               "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
               "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
               "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
@@ -240142,54 +240142,9 @@
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "fcc4abc2ead34f8d997e3940bba4743f8ce0f66298ecdc1e5c817f9d3334a97b",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+              "item.exemption": "cf6f2c1614dcfd5c42ba1abd99ba79d3c1550574349f70346219d7d741ddac46",
               "docs/test-verdicts/7.587.00/decision.md": null,
-              "docs/test-verdicts/7.587.00/exemption.md": null
-            }
-          }
-        },
-        {
-          "runner": "vitest",
-          "suite": "cdk",
-          "file": "voc-datalake/lib/stacks/core-buckets.test.ts",
-          "name": "VocCoreStack raw bucket policy > does not yet deny an untagged write in the voice scratch (owed: it deploys before the writers that tag)",
-          "written_by": "voc-mp-g/author",
-          "accepted_by": "voc-eval/248",
-          "accepted_at": "ad1817090",
-          "digest": "8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4",
-          "verdict": "docs/test-verdicts/7.587.00/vitest-24844cdb7508.md",
-          "rejections": [],
-          "judged": {
-            "files_checked": {
-              "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/core-buckets.test.ts": "91c01b500c7005e8efabd741fcb595bda9191fa2edb8f4b60686668fe585bbbf",
-              "voc-datalake/lib/stacks/core-buckets.ts": "6165f5cb860c939caace6896792ff18b988e520a910f5ba5aefc898a21c8fb94",
-              "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
-              "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
-              "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
-              "voc-datalake/lib/test-support/api-stack-fixture.ts": "44d0f95c4924e9aa4f20a1a0c6423d616c26dd80bc00e3612b8e2bdd3e9e6cc3",
-              "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
-              "voc-datalake/lib/test-support/core-stack-fixture.ts": "11d32c82b7c64b252b82ebc32f6f2d78f3406190809764238990e7dc1ac8d231",
-              "voc-datalake/lib/test-support/fixture-resources.ts": "5a57e2e2fdd6cbed6e8e5e6d78a7103af28212e04ca842548cf37628a76aa0be",
-              "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
-              "voc-datalake/lib/test-support/name-inventory.ts": "0dbf5fe675180b69da88aaa4509a84ddbc144faeccf0efaf83bdb42943cf4f94",
-              "voc-datalake/lib/test-support/processing-stack-fixture.ts": "0d64c4f3a92ba530657d25aa9bb69b37cf869993fdf98c14353b80fa8aa6321e",
-              "voc-datalake/lib/test-support/synth-app.ts": "f946701a48fbdd5f7a605d55d35d4b1524e992065c759ff1b4163ea0da24e45a",
-              "voc-datalake/lib/utils/app-aspects.ts": "202d19275fbbfd809b6d2ef2618663349fb108f4f94c1f5877c812969cf07e0d",
-              "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
-              "voc-datalake/lib/utils/engineering-workspace.ts": "68cbe22d7ccd363720cfa91d5c7e349e7027f62662502cf04b5c3cc1bb06ea24",
-              "voc-datalake/lib/utils/realtime.ts": "349ebe848eae719ab1ef40a3d461237c6d55e71b89a0d1c2c9395141b031f936",
-              "voc-datalake/lib/utils/voice-personas.ts": "89633b8287377036f73a970a9e90399eb31216bfe6be5c3ea67c79b03fbd8716",
-              "voc-datalake/lib/utils/workspace-hard-delete.ts": "e3a4d23e2df5eca730e493279b7aaa6d9ea500dbe9da556523d0a59574b41bf1",
-              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
-            },
-            "test": {},
-            "records": {
-              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
-              "item.title": "fcc4abc2ead34f8d997e3940bba4743f8ce0f66298ecdc1e5c817f9d3334a97b",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-              "docs/test-verdicts/7.587.00/decision.md": null,
-              "docs/test-verdicts/7.587.00/exemption.md": null
+              "docs/test-verdicts/7.587.00/exemption.md": "69c652ed9fa31ace919670eb295a637009d51c28b36e06bf9a6f6f0898ed8516"
             }
           }
         },
@@ -240200,15 +240155,15 @@
           "name": "VocCoreStack raw bucket policy > denies a copy of a voice scratch object to a key outside the voice scratch (it would carry the tag)",
           "written_by": "voc-mp-g/author",
           "accepted_by": "voc-eval/248",
-          "accepted_at": "ad1817090",
-          "digest": "8f565a61f12578cbf6f68320f24909a134cd4865b9cbe4e39f0cc24e96db18b4",
+          "accepted_at": "f48e8a99a",
+          "digest": "5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e",
           "verdict": "docs/test-verdicts/7.587.00/vitest-1ea1be6faaf1.md",
           "rejections": [],
           "judged": {
             "files_checked": {
               "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
-              "voc-datalake/lib/stacks/core-buckets.test.ts": "91c01b500c7005e8efabd741fcb595bda9191fa2edb8f4b60686668fe585bbbf",
-              "voc-datalake/lib/stacks/core-buckets.ts": "6165f5cb860c939caace6896792ff18b988e520a910f5ba5aefc898a21c8fb94",
+              "voc-datalake/lib/stacks/core-buckets.test.ts": "ebded4b493c82ac9b6859aab49919af9e0e58fbbfeeb5dac9efbe96a3d8aa131",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
               "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
               "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
               "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
@@ -240232,9 +240187,9 @@
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "fcc4abc2ead34f8d997e3940bba4743f8ce0f66298ecdc1e5c817f9d3334a97b",
-              "item.exemption": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+              "item.exemption": "cf6f2c1614dcfd5c42ba1abd99ba79d3c1550574349f70346219d7d741ddac46",
               "docs/test-verdicts/7.587.00/decision.md": null,
-              "docs/test-verdicts/7.587.00/exemption.md": null
+              "docs/test-verdicts/7.587.00/exemption.md": "69c652ed9fa31ace919670eb295a637009d51c28b36e06bf9a6f6f0898ed8516"
             }
           }
         },
@@ -251326,11 +251281,44 @@
           "file": "voc-datalake/lib/stacks/core-buckets.test.ts",
           "name": "VocCoreStack raw bucket policy > denies every write in the two voice scratch prefixes without the voice scratch tag, to everyone",
           "written_by": "voc-mp-e/3g3c",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "216881e1baa8a6ec5d2ea861cfa4e884f26fabbb53ca5a6786661567b49bd809",
-          "verdict": null,
-          "rejections": []
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "f48e8a99a",
+          "digest": "5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e",
+          "verdict": "docs/test-verdicts/7.594.00/vitest-e4ef2f6ca670.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
+              "voc-datalake/lib/stacks/core-buckets.test.ts": "ebded4b493c82ac9b6859aab49919af9e0e58fbbfeeb5dac9efbe96a3d8aa131",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
+              "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
+              "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
+              "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
+              "voc-datalake/lib/test-support/api-stack-fixture.ts": "44d0f95c4924e9aa4f20a1a0c6423d616c26dd80bc00e3612b8e2bdd3e9e6cc3",
+              "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
+              "voc-datalake/lib/test-support/core-stack-fixture.ts": "11d32c82b7c64b252b82ebc32f6f2d78f3406190809764238990e7dc1ac8d231",
+              "voc-datalake/lib/test-support/fixture-resources.ts": "5a57e2e2fdd6cbed6e8e5e6d78a7103af28212e04ca842548cf37628a76aa0be",
+              "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
+              "voc-datalake/lib/test-support/name-inventory.ts": "0dbf5fe675180b69da88aaa4509a84ddbc144faeccf0efaf83bdb42943cf4f94",
+              "voc-datalake/lib/test-support/processing-stack-fixture.ts": "0d64c4f3a92ba530657d25aa9bb69b37cf869993fdf98c14353b80fa8aa6321e",
+              "voc-datalake/lib/test-support/synth-app.ts": "f946701a48fbdd5f7a605d55d35d4b1524e992065c759ff1b4163ea0da24e45a",
+              "voc-datalake/lib/utils/app-aspects.ts": "202d19275fbbfd809b6d2ef2618663349fb108f4f94c1f5877c812969cf07e0d",
+              "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
+              "voc-datalake/lib/utils/engineering-workspace.ts": "68cbe22d7ccd363720cfa91d5c7e349e7027f62662502cf04b5c3cc1bb06ea24",
+              "voc-datalake/lib/utils/realtime.ts": "349ebe848eae719ab1ef40a3d461237c6d55e71b89a0d1c2c9395141b031f936",
+              "voc-datalake/lib/utils/voice-personas.ts": "89633b8287377036f73a970a9e90399eb31216bfe6be5c3ea67c79b03fbd8716",
+              "voc-datalake/lib/utils/workspace-hard-delete.ts": "e3a4d23e2df5eca730e493279b7aaa6d9ea500dbe9da556523d0a59574b41bf1",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {},
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "e92aca4f6aafe1a2e75306a4b158d6022ae8c9c3ff64c2c205da0d436cf696c4",
+              "item.exemption": "4787768e002fe49034f67cd4bd89e3833134652d30ecee7ba88f072e313b223a",
+              "docs/test-verdicts/7.594.00/decision.md": null,
+              "docs/test-verdicts/7.594.00/exemption.md": "70ffaaeb67404e016252d51bd3a64bcb9fb7275ca69fa04be62b09cf41216dc0"
+            }
+          }
         },
         {
           "runner": "vitest",
@@ -251338,11 +251326,44 @@
           "file": "voc-datalake/lib/stacks/core-buckets.test.ts",
           "name": "VocCoreStack raw bucket policy > refuses tagging a raw/ version with the voice scratch tag or the export tag, to everyone (D1)",
           "written_by": "voc-mp-e/3g3c",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "48c3b1f19848a8bed7a519d744a7ec9d3eab76f5a1d2b0a25ce777a3c7a89228",
-          "verdict": null,
-          "rejections": []
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "f48e8a99a",
+          "digest": "5a40ff3d51e2d4830be5c29bc652c84badf5e4a46d748c64cfd18654dcaaad9e",
+          "verdict": "docs/test-verdicts/7.594.00/vitest-e771e9849d32.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/lib/stacks/api-stack.ts": "2747ab57d97fbe9abb44e8429e057937455d52d64c5ba15694264db4609c9b29",
+              "voc-datalake/lib/stacks/core-buckets.test.ts": "ebded4b493c82ac9b6859aab49919af9e0e58fbbfeeb5dac9efbe96a3d8aa131",
+              "voc-datalake/lib/stacks/core-buckets.ts": "cd4341973736a2bae405b8cc3a810585f329684cc56d6ca719be1c743f6dcccc",
+              "voc-datalake/lib/stacks/core-stack.ts": "77946ab3d65a15d1b32a41750a3f427b9b4ef0ff379292873318e00d3bd2f56c",
+              "voc-datalake/lib/stacks/design-capture.ts": "34cbd14371d822ba3320632c0c4f4f72994763421f6b982f3f9bbd758f093ec2",
+              "voc-datalake/lib/stacks/processing-stack-consolidated.ts": "4834612a2c1c6fb8d19b5a37c25cc8aff6b13ec6c75ca91ef0c1eaac46ed2442",
+              "voc-datalake/lib/test-support/api-stack-fixture.ts": "44d0f95c4924e9aa4f20a1a0c6423d616c26dd80bc00e3612b8e2bdd3e9e6cc3",
+              "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
+              "voc-datalake/lib/test-support/core-stack-fixture.ts": "11d32c82b7c64b252b82ebc32f6f2d78f3406190809764238990e7dc1ac8d231",
+              "voc-datalake/lib/test-support/fixture-resources.ts": "5a57e2e2fdd6cbed6e8e5e6d78a7103af28212e04ca842548cf37628a76aa0be",
+              "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
+              "voc-datalake/lib/test-support/name-inventory.ts": "0dbf5fe675180b69da88aaa4509a84ddbc144faeccf0efaf83bdb42943cf4f94",
+              "voc-datalake/lib/test-support/processing-stack-fixture.ts": "0d64c4f3a92ba530657d25aa9bb69b37cf869993fdf98c14353b80fa8aa6321e",
+              "voc-datalake/lib/test-support/synth-app.ts": "f946701a48fbdd5f7a605d55d35d4b1524e992065c759ff1b4163ea0da24e45a",
+              "voc-datalake/lib/utils/app-aspects.ts": "202d19275fbbfd809b6d2ef2618663349fb108f4f94c1f5877c812969cf07e0d",
+              "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
+              "voc-datalake/lib/utils/engineering-workspace.ts": "68cbe22d7ccd363720cfa91d5c7e349e7027f62662502cf04b5c3cc1bb06ea24",
+              "voc-datalake/lib/utils/realtime.ts": "349ebe848eae719ab1ef40a3d461237c6d55e71b89a0d1c2c9395141b031f936",
+              "voc-datalake/lib/utils/voice-personas.ts": "89633b8287377036f73a970a9e90399eb31216bfe6be5c3ea67c79b03fbd8716",
+              "voc-datalake/lib/utils/workspace-hard-delete.ts": "e3a4d23e2df5eca730e493279b7aaa6d9ea500dbe9da556523d0a59574b41bf1",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {},
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "e92aca4f6aafe1a2e75306a4b158d6022ae8c9c3ff64c2c205da0d436cf696c4",
+              "item.exemption": "4787768e002fe49034f67cd4bd89e3833134652d30ecee7ba88f072e313b223a",
+              "docs/test-verdicts/7.594.00/decision.md": null,
+              "docs/test-verdicts/7.594.00/exemption.md": "70ffaaeb67404e016252d51bd3a64bcb9fb7275ca69fa04be62b09cf41216dc0"
+            }
+          }
         },
         {
           "runner": "vitest",
@@ -251350,11 +251371,34 @@
           "file": "voc-datalake/lib/app-exact-grants.test.ts",
           "name": "exact grants over the app > no identity policy grants a version's tagging, by name or by wildcard (D1, 7.594.00)",
           "written_by": "voc-mp-e/3g3c",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "c571280f32dd2634fa3ce09a20d1a1a053104cfbf7afe32dbcb2e8ffeacd07b2",
-          "verdict": null,
-          "rejections": []
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "f48e8a99a",
+          "digest": "bc1ac40d503e829b631a6422cf31c26d84e0460b90290ac28a02514c77244a9f",
+          "verdict": "docs/test-verdicts/7.594.00/vitest-2a0cd4a7129e.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/lib/app-exact-grants.test.ts": "bae3cbf3f3b625938d9469f564bce53f7fd3147fe5ffc8dcf119144ebae876bd",
+              "voc-datalake/lib/test-support/cdk-tmpdir.setup.ts": "ec2011b0d540ce8c8bd4fd481829c10422c4cde964f83a53545b89257047518a",
+              "voc-datalake/lib/test-support/exact-grant-statements.ts": "f9b7180f2c3e49cd2065cad503a37a7045ca7062a877ca8fb33900171564f3da",
+              "voc-datalake/lib/test-support/guards.ts": "896c521bead52f208c84a85bc69df4e864b50f0fec20b309bb5931d1b97ccf17",
+              "voc-datalake/lib/test-support/name-inventory.ts": "0dbf5fe675180b69da88aaa4509a84ddbc144faeccf0efaf83bdb42943cf4f94",
+              "voc-datalake/lib/test-support/synth-app.ts": "f946701a48fbdd5f7a605d55d35d4b1524e992065c759ff1b4163ea0da24e45a",
+              "voc-datalake/lib/test-support/template-resources.ts": "463264959b091145309036dd3afe5b915f14716f6d6b5048d3dcb443e18cae2a",
+              "voc-datalake/lib/utils/compare.ts": "529e57fa8fa09d33a9b879f5bcc9f2ec0094357cef8450bb262c123e4036dc7f",
+              "voc-datalake/lib/utils/exact-grants.ts": "d62ea85dd4d2023ef66c992692804c511c869ca36aad985ecb15c5d6ee1b3c8e",
+              "voc-datalake/lib/utils/workspace-hard-delete.ts": "e3a4d23e2df5eca730e493279b7aaa6d9ea500dbe9da556523d0a59574b41bf1",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {},
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "e92aca4f6aafe1a2e75306a4b158d6022ae8c9c3ff64c2c205da0d436cf696c4",
+              "item.exemption": "4787768e002fe49034f67cd4bd89e3833134652d30ecee7ba88f072e313b223a",
+              "docs/test-verdicts/7.594.00/decision.md": null,
+              "docs/test-verdicts/7.594.00/exemption.md": "70ffaaeb67404e016252d51bd3a64bcb9fb7275ca69fa04be62b09cf41216dc0"
+            }
+          }
         }
       ],
       "e2e": [],
@@ -251363,8 +251407,8 @@
         "kind": "live-only",
         "reason": "The raw bucket's DenyVoiceScratchWithoutItsTag is an S3 bucket policy statement: it acts only in S3 itself, on a deployed stack with -c voicePersonas=true, where the relay (AgentCore's live stream) and the projects API write the voice scratch. The dev mock has no bucket, no relay and no policy, and a person sees no difference (the writers tag every object, so a session works as before). The unit layer pins the statement exactly over the CDK synth (core-buckets.test.ts: its action, condition and the two voice places alone), and the writers' tagging is pinned by the relay's store tests and voice_sessions' tests (7.587.00). The live verdict is a voice session in a workspace on a stack running this release (its parts and evidence written, tagged), at M3's rehearsal on b- and a staged stack, as 7.587.00's.",
         "proposed_by": "voc-mp-e/3g3c",
-        "reviewed_by": null,
-        "reviewed_at": null
+        "reviewed_by": "voc-eval2/1",
+        "reviewed_at": "f48e8a99a"
       }
     }
   ]
