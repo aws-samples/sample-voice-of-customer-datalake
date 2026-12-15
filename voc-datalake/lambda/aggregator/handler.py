@@ -239,7 +239,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation, localcontext
 from enum import Enum
 from itertools import groupby
-from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
+from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 from aws_lambda_powertools.utilities.batch import BatchProcessor, EventType
 from aws_lambda_powertools.utilities.batch.exceptions import ExceptionInfo
@@ -1128,15 +1128,16 @@ def _image_score(item: dict) -> Decimal:
     """
     if is_app_feedback(item):
         return Decimal('0')
-    score = item.get('sentiment_score', Decimal('0'))
-    if isinstance(score, str):
+    stored = item.get('sentiment_score', Decimal('0'))  # returned as stored unless it is finite numeric text
+    text = stored
+    if isinstance(text, str):
         try:
-            parsed = Decimal(score.strip())
+            parsed = Decimal(text.strip())
         except InvalidOperation:
-            return cast('Decimal', score)
+            return stored
         if parsed.is_finite():
             return parsed
-    return cast('Decimal', score)
+    return stored
 
 
 def counter_dimensions(item: dict) -> list[tuple[str, str]]:
