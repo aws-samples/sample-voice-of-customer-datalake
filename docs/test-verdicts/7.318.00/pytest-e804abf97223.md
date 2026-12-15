@@ -1,12 +1,12 @@
 ---
 item: 7.318.00
 test: voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py::test_copied_inserts_never_join_a_coalesced_run_and_the_applications_still_count
-digest: 169f5e51351af4f7ea175c88c82be2a9b58a85f74499a56427a16ef45c021af1
+digest: 1af3f2615bce75b1b0bb463a7727043530fedc8bdc4fc9ac0b43bf1089974776
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 53ac56bdd
+tree: 156bc207b8307b5dcab8925d7a012e1310d7d884
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `handler.py` line 3104, one condition changed: `if not isinstance(raw, Mappin
 diff --git a/voc-datalake/lambda/aggregator/handler.py b/voc-datalake/lambda/aggregator/handler.py
 --- a/voc-datalake/lambda/aggregator/handler.py
 +++ b/voc-datalake/lambda/aggregator/handler.py
-@@ -3101,7 +3101,7 @@
+@@ -3117,7 +3117,7 @@
      records with a workspace's, nor two workspaces' (see "Two paths"). None for a record handled alone (a `WS#` key
      naming no workspace too, and a record of a workspace that is not active or whose status cannot be read:
      `record_handler` skips the first two and fails the third, so none joins a run's transaction)."""
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py F   [100%]
 voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py:49: in test_copied_inserts_never_join_a_coalesced_run_and_the_applications_still_count
 E   AssertionError: assert 0 == 2
-E    +  where 0 = <built-in method count of list object at 0xf55babaa3480>('AggregatorMigrationWritesSkipped')
-E    +    where <built-in method count of list object at 0xf55babaa3480> = ['AggregatesUpdated', 'AggregatesUpdated', 'AggregatesUpdated', 'AggregatesUpdated'].count
+E    +  where 0 = <built-in method count of list object at 0xf0ec85e5c440>('AggregatorMigrationWritesSkipped')
+E    +    where <built-in method count of list object at 0xf0ec85e5c440> = ['AggregatesUpdated', 'AggregatesUpdated', 'AggregatesUpdated', 'AggregatesUpdated'].count
 E    +    and   'AggregatorMigrationWritesSkipped' = handler.MIGRATION_WRITE_METRIC
 FAILED voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py::test_copied_inserts_never_join_a_coalesced_run_and_the_applications_still_count
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 1.29s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
 - **Judged** by voc-eval/230 on voc-lead's carry of voc-mp-d's M2a as 7.318.00 (at 6c53138ce, tree fefada38), the first record of this test: the Break, Red and Green above are this run's.
 - **Recorded again** by voc-eval/230 after the carry's landing fix (at 6c53138ce): the aggregator's moto world with the dedupe table became one helper, `aggregator_fixtures.moto_aggregates_with_dedupe`, which moved the test's digest. Same tests and tables; the Break, Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.318.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 53ac56bdd, tree 156bc207): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

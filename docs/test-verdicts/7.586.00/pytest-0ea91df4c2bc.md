@@ -1,12 +1,12 @@
 ---
 item: 7.586.00
 test: voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_the_move_is_read_once_per_email[not-moved]
-digest: 804eb27349da9d2926388d8b6482c73654dfdf9730b5d4c379ab1049d7ce55d0
+digest: 23e9289575765dd39ffb7597811a2c635a18287422972727d0954f4308ba9504
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: 53ac56bdd
+tree: 156bc207b8307b5dcab8925d7a012e1310d7d884
 checks:
   tests_item: true
   real_path: true
@@ -31,15 +31,15 @@ fix staged), the gate's own pinned command. The author's tree was not edited.
 
 ## Break
 
-A not-moved answer is not recorded on the context, so process_email reads the move again after the handler. In the scratch tree:
+Not moved, the context is returned without recording the move as read, so the second call reads it again (the earlier verdict's own break, on today's lines).
 
 ```diff
 diff --git a/voc-datalake/lambda/email_intake/intake.py b/voc-datalake/lambda/email_intake/intake.py
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -474,7 +474,7 @@
+@@ -475,7 +475,7 @@
          raise MigrationFrozen
-     routed = route_marked(ctx.workspaces)
+     routed = route_marked(ctx.workspaces, frozen=False)
      if routed is None:
 -        return replace(ctx, move_read=True)
 +        return ctx  # voc-eval2 break
@@ -59,7 +59,7 @@ E
 E     Left contains 2 more items, first extra item: {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_the_move_is_read_once_per_email[not-moved]
-========================= 1 failed, 1 warning in 0.48s =========================
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `intake.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval2: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 64 (at 53ac56bdd, tree 156bc207), for its own evaluator, voc-eval2: 7.601.00 changed the line this test's Break names (`route_marked` now takes the freeze's answer), which moved its digest. The Break is the earlier verdict's own change on today's lines; the Red and Green above are this run's.

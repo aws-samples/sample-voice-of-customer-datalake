@@ -1,12 +1,12 @@
 ---
 item: 7.586.00
 test: voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_once_moved_an_email_to_defaults_own_address_alone_is_its_own_as_before
-digest: 804eb27349da9d2926388d8b6482c73654dfdf9730b5d4c379ab1049d7ce55d0
+digest: 23e9289575765dd39ffb7597811a2c635a18287422972727d0954f4308ba9504
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: 53ac56bdd
+tree: 156bc207b8307b5dcab8925d7a012e1310d7d884
 checks:
   tests_item: true
   real_path: true
@@ -37,7 +37,7 @@ Once moved, default's own target is dropped even when no alias puts the email on
 diff --git a/voc-datalake/lambda/email_intake/intake.py b/voc-datalake/lambda/email_intake/intake.py
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -489,7 +489,7 @@
+@@ -490,7 +490,7 @@
      deployment, workspaces, claimed = _targets(ctx, list(delivered if delivered is not None
                                                           else mime.recipient_aliases(parsed.message, ctx.inbox_domain)))
      moved = ctx.routed
@@ -59,7 +59,7 @@ E
 E     Right contains one more item: ('ws_01M9ARCS2EFQAKPB5HH2WG2Q6T', 'default')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_once_moved_an_email_to_defaults_own_address_alone_is_its_own_as_before
-========================= 1 failed, 1 warning in 0.46s =========================
+========================= 1 failed, 1 warning in 0.66s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `intake.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval2: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 53ac56bdd, tree 156bc207): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

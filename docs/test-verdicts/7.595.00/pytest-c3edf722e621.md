@@ -1,12 +1,12 @@
 ---
 item: 7.595.00
 test: voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_a_freeze_row_that_cannot_be_read_fails_the_record_never_read_as_no_freeze
-digest: 774d20fabfed8da13974acaeb41775b6e17fdf50a011f6bae0f08f73a640953c
+digest: 4dda013d55501480633816e97c8c3424ac4af2883fbb6f206558e29c17fdadd8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a58e37060
-tree: 7f82ff698137a255dae972aefeae2240f42096fa
+sha: 53ac56bdd
+tree: 156bc207b8307b5dcab8925d7a012e1310d7d884
 checks:
   tests_item: true
   real_path: true
@@ -64,7 +64,7 @@ E     Differing items:
 E     {'batchItemFailures': []} != {'batchItemFailures': [{'itemIdentifier': 'm0'}]}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_a_freeze_row_that_cannot_be_read_fails_the_record_never_read_as_no_freeze
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -74,19 +74,19 @@ After `migration_freeze.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.595.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 63 (at a58e37060, tree 7f82ff69): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 53ac56bdd, tree 156bc207): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
