@@ -236,10 +236,10 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
-from decimal import Decimal, localcontext
+from decimal import Decimal, InvalidOperation, localcontext
 from enum import Enum
 from itertools import groupby
-from typing import TYPE_CHECKING, Any, Literal, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 
 from aws_lambda_powertools.utilities.batch import BatchProcessor, EventType
 from aws_lambda_powertools.utilities.batch.exceptions import ExceptionInfo
@@ -1117,10 +1117,26 @@ def _image_date(item: dict) -> str:
 
 def _image_score(item: dict) -> Decimal:
     """The sentiment score an image contributes to the running average (none for the VoC app's own micro-feedback,
-    which counts in no aggregate: `counter_dimensions`)."""
+    which counts in no aggregate: `counter_dimensions`).
+
+    A score stored as numeric TEXT is read as the number it spells (from a user's report and patch): a processor
+    result answered from its idempotency store was serialised by Powertools, which writes a Decimal as a string, so a
+    row stored from a replay before the processor's fix (processor/handler.py ``_restored_numbers``) can hold
+    ``sentiment_score`` as S, and an S operand to ``+`` fails the whole TransactWriteItems. Anything that is not a
+    finite number is returned unchanged, so it still fails its own record alone (``_summable_score``): typed as the
+    number its callers sum, as the image's value always was (DynamoDB refuses it, which is that record's failure).
+    """
     if is_app_feedback(item):
         return Decimal('0')
-    return item.get('sentiment_score', Decimal('0'))
+    score = item.get('sentiment_score', Decimal('0'))
+    if isinstance(score, str):
+        try:
+            parsed = Decimal(score.strip())
+        except InvalidOperation:
+            return cast('Decimal', score)
+        if parsed.is_finite():
+            return parsed
+    return cast('Decimal', score)
 
 
 def counter_dimensions(item: dict) -> list[tuple[str, str]]:
