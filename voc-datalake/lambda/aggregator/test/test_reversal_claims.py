@@ -120,7 +120,7 @@ def test_a_redelivered_run_of_removes_moves_nothing(world):
 
 
 def test_a_failed_record_of_a_run_is_released(world):
-    poison = dict(_item(2, date='2026-03-01'), sentiment_score='0.5')
+    poison = dict(_item(2, date='2026-03-01'), sentiment_score='n/a')
     good = _item(3, date='2026-03-01')
     _seed(world, good, 1)
     records = [_raw('REMOVE', 30, old=good), _raw('REMOVE', 31, old=poison)]
