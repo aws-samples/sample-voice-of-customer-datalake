@@ -227,6 +227,9 @@ M3's check only (an operator's script); nothing a person uses changes.
 
 ### Tests
 
+- The landing fix's four tests (`test_migrate_default_held_intake.py`): without the freeze row, or with the lock
+  not this run's, the intake queue counts; a freeze row that cannot be read refuses; a resumed run under the first
+  run's row leaves the queue out too; the freeze reader reads M3's row strongly and names its holder.
 - `lambda/email_intake/test/test_m1_trusts_this_intake.py` (new, LOCKSTEP with `INTAKE_HOLDS_ITS_MAIL`): this
   checkout's intake raises `MigrationFrozen` while the freeze row stands, before any other read; the checkout is a
   release M1 trusts; and `INTAKE_HOLDS_ITS_MAIL` is the release whose section brought `MigrationFrozen`, so a

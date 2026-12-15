@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -35,7 +34,7 @@ def _release(text: str) -> tuple[int, ...]:
 
 def test_the_release_m1_trusts_is_the_one_that_brought_the_intakes_freeze_hold(m1):
     changelog = (ROOT.parent / 'CHANGELOG.md').read_text(encoding='utf-8')
-    sections = re.split(r'^## \[(\d+\.\d+\.\d+)\][^\n]*$', changelog, flags=re.M)
+    sections = re.split(r'^## \[(\d+\.\d+\.\d+)\][^\n]*$', changelog, flags=re.MULTILINE)
     bringing = [_release(version) for version, body in zip(sections[1::2], sections[2::2], strict=True)
                 if '`MigrationFrozen`' in body]
     assert bringing, 'no CHANGELOG section names MigrationFrozen'

@@ -14,7 +14,6 @@ the deployment's counters move even for one that is dropped before routing.
 from __future__ import annotations
 
 import json
-import math
 import re
 from dataclasses import replace
 from pathlib import Path
