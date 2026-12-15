@@ -18,6 +18,34 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.600.00] - 2026-12-15
+
+Train 63's dev-mock steps (the owner's yes, 12-15; named after train 58 for 7.591.00 and 7.588.00): the erasure panel's
+two newer rows proved end to end on the dev mock. Test and mock only; nothing a deployment runs changes.
+
+### Tests
+
+- `frontend/e2e/tests/erasure-board-ballots.spec.ts`, two steps more:
+  - **A run held back by a live child (7.591.00):** an erasure by email of the mock's held account completes "Completed:
+    run again", its row counting the run held and its follow-up naming the holding run; a second erasure of the
+    address, the child ended, completes with the run's files deleted and no follow-up, and the first row says a later
+    erasure finished what it had to be submitted again for.
+  - **The voice sessions (7.588.00):** an erasure by email of the mock's voice reviewer counts the voice sessions whose
+    evidence cited the erased reviews.
+  - Red on a product break each, the other steps green: the held follow-up never raised (`erasureOutcome.ts`), and the
+    voice count's label key set to none (`erasureParts.tsx`); restored, green three times (each on a fresh mock).
+- `frontend/mock-dimensions.js`: the held account (`harper.engineer@example.com`, its holding run `HOLDING_RUN`; its
+  child ends at its first erasure, for the mock's process) and the voice reviewer (`rowan.reviewer@example.com`,
+  `VOICE_REVIEWERS`: two reviews counted in the items phase, so the lineage pass runs and counts one voice session). The
+  shared feedback fixtures are unchanged.
+
+### Records
+
+- 7.600.00 is kind `no-behaviour`: test and mock only. Its decision (`kind feature -> no-behaviour`,
+  `docs/test-verdicts/7.600.00/decision.md`) and its `unit` `no-behaviour` exemption
+  (`docs/test-verdicts/7.600.00/exemption.md`) are proposed for review; its two steps are registered as its e2e
+  layer.
+
 ## [7.599.00] - 2026-12-15
 
 Tests and a comment only: three follow-ups to 7.559.00's REJECT rewrites, which the owner approved for this train. No

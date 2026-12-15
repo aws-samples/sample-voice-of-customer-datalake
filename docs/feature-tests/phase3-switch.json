@@ -251964,6 +251964,52 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.600.00",
+      "aliases": [
+        "7.600.0"
+      ],
+      "title": "Train 63's dev-mock steps (the owner's yes, 12-15; named after train 58 for 7.591.00 and 7.588.00): the erasure panel's two newer rows proved end to end on the dev mock.",
+      "source": {
+        "changelog": "7.600.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
+          "title": "erasure by email: the prioritization ballots > a run held back by a live child is counted apart, its holder named, and a later erasure resolves it (7.591.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e40acbc2f24684c5d87a81b0261aef1a37b34f12df8c811631d731972f463899",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
+          "title": "erasure by email: the prioritization ballots > the voice sessions whose evidence cited the erased reviews are deleted and counted (7.588.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e40acbc2f24684c5d87a81b0261aef1a37b34f12df8c811631d731972f463899",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": {
+        "layer": "unit",
+        "kind": "no-behaviour",
+        "reason": "Two dev-mock Playwright steps and the mock's fixtures for them (frontend/mock-dimensions.js): no product code changes, so there is no unit to test; the steps are its e2e layer, each red on a break of its own product rule.",
+        "proposed_by": "voc-lead/1",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

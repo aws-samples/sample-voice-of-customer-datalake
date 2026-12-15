@@ -408,6 +408,18 @@ function erasurePhases(job) {
     ...(job.field === 'source' ? ['raw'] : []), ...(touched ? ['lineage'] : [])];
 }
 
+/** (7.591.00) The live child run that holds the held account's run back (a run id, as the job's row names it). */
+const HOLDING_RUN = '01JE00000000000000000000C0';
+
+/**
+ * (7.588.00) Reviews by address whose erasure deletes them and reaches the voice sessions whose evidence cited them
+ * (jobs/retention/voice_scratch.py, in the lineage pass): counted, as the mock counts its phases, not stored as
+ * feedback (the shared fixtures name no author, and the other pages read them).
+ */
+const VOICE_REVIEWERS = new Map([
+  ['rowan.reviewer@example.com', { reviews: 2, voiceSessions: 1 }],
+].map(([address, reviewer]) => [createHash('sha256').update(address).digest('hex'), reviewer]));
+
 /**
  * The mock's user directory for the ballots phase (7.170.00), by the sha256 of the address as typed: a verified
  * account whose two ballots the erasure erases, an account that holds its address unverified (nothing is erased;
@@ -419,7 +431,16 @@ const BALLOT_ACCOUNTS = new Map([
   ['avery.reviewer@example.com', { verified: true, ballots: 2 }],
   ['unverified.reviewer@example.com', { verified: false, ballots: 1 }],
   ['devon.engineer@example.com', { verified: true, ballots: 0, engineeringObjects: 12 }],
+  // 7.591.00: a verified account whose ended engineering run is held back by a child run it restarted, still under way
+  // (it reads the run's seeds): the first erasure leaves the run, counted apart and the child named; a later one finds
+  // the child ended and reaches the run's files.
+  ['harper.engineer@example.com', { verified: true, ballots: 0, heldBy: HOLDING_RUN, engineeringObjects: 6 }],
 ].map(([address, account]) => [createHash('sha256').update(address).digest('hex'), account]));
+
+/** The address hashes whose held run's child has ended since a first erasure (the mock process's own state). */
+const childEnded = new Set();
+/** The jobs the ballots phase left a run held in: their row says `engineering_runs_complete: false`. */
+const heldJobs = new Set();
 
 /** The ballots phase's counts: on the job row only once above 0, as the worker writes its optional counters. */
 function runBallotsPhase(job) {
@@ -428,10 +449,18 @@ function runBallotsPhase(job) {
   if (account.verified) job.board_ballots_erased = account.ballots;
   // A workspace's own job reads a deployment account held unverified as no account (no count, complete).
   else if (!job.workspace_id) job.board_ballots_accounts_not_erased = 1;
+  if (!account.verified || job.workspace_id) return;
   // The engineering runs are the deployment's: its job alone reaches their files.
-  if (account.verified && account.engineeringObjects && !job.workspace_id) {
-    job.engineering_objects_erased = account.engineeringObjects;
+  if (account.heldBy !== undefined && !childEnded.has(job.value_hash)) {
+    // (7.591.00) Held: the run is left as it was, counted apart and its holding child named; the next erasure of the
+    // address finds the child ended.
+    job.engineering_runs_held_by_child = 1;
+    job.engineering_runs_holding = { count: 1, keys: [account.heldBy], more: false };
+    heldJobs.add(job.job_id);
+    childEnded.add(job.value_hash);
+    return;
   }
+  if (account.engineeringObjects) job.engineering_objects_erased = account.engineeringObjects;
 }
 
 /** Whether the ballots phase left an account holding the address unverified (the worker's `board_ballots_complete`):
@@ -458,9 +487,10 @@ function citingArtifacts(ids, shared) {
 function runErasurePhase(job, phase, shared) {
   const ids = erasedIds(job, shared);
   if (phase === 'items') {
-    job.deleted_items = ids.size;
+    // (7.588.00) A voice reviewer's reviews, counted (VOICE_REVIEWERS).
+    job.deleted_items = ids.size + (VOICE_REVIEWERS.get(job.value_hash)?.reviews ?? 0);
     // An item's raw archive goes with it; a whole source's raw folder is swept in its own phase.
-    if (job.field !== 'source') job.deleted_objects = ids.size;
+    if (job.field !== 'source') job.deleted_objects = job.deleted_items;
   } else if (phase === 'radar') {
     job.deleted_radar_items = 0; // the mock holds no Radar review written by a person
   } else if (phase === 'boards') {
@@ -472,6 +502,9 @@ function runErasurePhase(job, phase, shared) {
     job.deleted_objects = ids.size;
   } else {
     job.artifacts_marked = citingArtifacts(ids, shared);
+    // (7.588.00) The voice sessions whose evidence cited an erased review: on the row only once above 0.
+    const voiceSessions = VOICE_REVIEWERS.get(job.value_hash)?.voiceSessions ?? 0;
+    if (voiceSessions > 0) job.voice_sessions_erased = voiceSessions;
   }
 }
 
@@ -487,7 +520,10 @@ function outcomeFields(job) {
   // `board_ballots_fields`).
   return { ...fields, participants_walked: true, participants_complete: true,
     ...(job.workspace_id ? {} : { deployment_projects_walked: true, pins_walked: true }),
-    board_ballots_walked: true, board_ballots_complete: !ballotsHeld(job) };
+    board_ballots_walked: true, board_ballots_complete: !ballotsHeld(job),
+    // 7.591.00: the held account's runs (runs.py `board_ballots_fields`): false while a run is held, true once reached.
+    ...(BALLOT_ACCOUNTS.get(job.value_hash)?.heldBy === undefined ? {}
+      : { engineering_runs_complete: !heldJobs.has(job.job_id) }) };
 }
 
 /** A poll moves a live job one phase: queued → running (items) → … → completed. */

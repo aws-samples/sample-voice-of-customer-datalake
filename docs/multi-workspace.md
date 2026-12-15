@@ -3725,8 +3725,8 @@ could if the runner freed the lock while frozen.
        Before resuming, read the freeze row (strongly consistent): resume only when it is gone (the operator script's
        `--resume` does this read and refuses while it stands; by hand, the same `get-item` first). Never longer than
        the queue's 14 days. The `email-intake-age` alert (7.597.00) covers a forgotten resume, mail past 36 hours,
-       but only while alerting is on: turn alerting on before the hold, or check that `<prefix>-email-intake-age`
-       exists; its oldest message's age is in `--status` too, and the intake DLQ alarms on its own.
+       but only while alerting is on: turn alerting on before the hold, or check that the alarm ending `-email-intake-age`
+       exists (named `uniqueName('voc-alerts')-email-intake-age`: `[<prefix>-]voc-alerts-<account>-<region>-...`); its oldest message's age is in `--status` too, and the intake DLQ alarms on its own.
      - **The deploy during the hold** (step 6's, `-c workspacesNative=true` and `-c engineeringWorkspace`): the
        mapping is in no flag's reach, but read its state after the deploy; if it reads `Enabled`, disable it again at
        once.

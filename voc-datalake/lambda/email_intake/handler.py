@@ -49,7 +49,7 @@ MIN_DEFER_SECONDS: Final = 60
 #: Deferred mail comes back a few minutes into the new UTC day, after the counters roll over.
 DEFER_UNTIL_MINUTE: Final = 5
 #: (7.595.00) While M3's freeze row stands an email comes back after this long: 90 minutes each receive keeps a freeze
-#: as long as its hold's cap and the steps outside it within the queue's receives, with one left to decide it, one for
+#: as long as its hold's cap and the steps outside it within the queue's receives, with one left to decide it, two for
 #: a model-budget deferral and one spare for a failed receive (a throttle, a model error; test_freeze_deferral.py
 #: holds the count); past that the alarmed intake DLQ keeps it.
 FREEZE_RETRY_SECONDS: Final = 5400
