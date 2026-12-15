@@ -15,7 +15,9 @@ import re
 from typing import Any
 
 import pytest
+from botocore.exceptions import ClientError
 
+from shared.migration_freeze import FREEZE_KEY
 from shared.test.migrate_scripts import loaded_script
 from shared.test.repo_paths import repo_root
 from shared.test.test_migrate_default_script import NOW, _check, _queue, _readers
@@ -35,12 +37,16 @@ def migrate_default_script():
 def _held_readers(script, version: str, intake: int | None = 3, dlq: int = 0, *, prefix: str = '',
                   intakes: int = 1, **override: Any):
     """Readers on which every check passes but the intake queue (``intake`` waiting) and its DLQ (``dlq``), with every
-    function at ``version``, ``intakes`` intake functions among them (a second one in another region)."""
+    function at ``version``, ``intakes`` intake functions among them (a second one in another region), M3's freeze
+    row standing with this run's holder (``M3``) and the lock this run's, unless ``freeze_holder`` or
+    ``lock_holder`` say otherwise."""
     intake_functions = [_queue(script.EMAIL_INTAKE_BASE, prefix), _queue(script.EMAIL_INTAKE_BASE, prefix).replace(
         'eu-west-1', 'eu-west-2')][:intakes]
     deployed = {'voc-a': version, **dict.fromkeys(intake_functions, version), 'voc-c': None}
     depths = {**{_queue(name, prefix): 0 for name in script.FAILURE_QUEUES},
               _queue(script.EMAIL_INTAKE_BASE, prefix): intake, _queue('voc-email-intake-dlq', prefix): dlq}
+    override.setdefault('freeze_holder', lambda: M3)
+    override.setdefault('lock_holder', lambda: M3)
     return _readers(script, deployed_versions=lambda: deployed, queue_depths=lambda: depths, **override)
 
 
@@ -56,10 +62,32 @@ def _counted(script, readers, version: str, **more: Any) -> tuple[object, str]:
 
 
 def test_under_m3s_own_freeze_a_held_intakes_waiting_mail_is_not_counted(script):
-    report = _dry_run(script, _held_readers(script, HELD), HELD, M3)
+    readers = _held_readers(script, HELD, freeze_holder=lambda: M3, lock_holder=lambda: M3)
+    report = _dry_run(script, readers, HELD, M3)
     queues = _check(report, 'queues_empty')
     assert queues['passed'] is True
     assert 'the email intake queue is held by its intake under the freeze: 3 waiting, not counted' in queues['detail']
+
+
+@pytest.mark.parametrize('row', ['none', 'lock_not_ours'])
+def test_without_the_freeze_row_this_run_holds_the_lock_under_the_intake_queue_is_counted(script, row):
+    """voc-lead's 12:38: the queue is left out only while M3's freeze row stands and this run holds the lock; no row
+    (or one not M3's: ``hold_row`` reads it as none), or the lock another's, and the queue counts (its waiting mail
+    is work then)."""
+    readers = (_held_readers(script, HELD, freeze_holder=lambda: None) if row == 'none'
+               else _held_readers(script, HELD, lock_holder=lambda: 'migration-m3-other'))
+    queues = _check(_dry_run(script, readers, HELD, M3), 'queues_empty')
+    assert queues['passed'] is False
+    assert 'voc-email-intake-<account>' in queues['detail']
+    assert 'not counted' not in queues['detail']
+
+
+def test_a_freeze_row_that_cannot_be_read_refuses_as_the_other_freeze_reads_do(script):
+    def unreadable() -> str | None:
+        raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'GetItem')
+
+    report = _dry_run(script, _held_readers(script, HELD, freeze_holder=unreadable), HELD, M3)
+    assert (report['status'], report.get('error_code')) == ('error', 'ProvisionedThroughputExceededException')
 
 
 def test_before_the_freeze_the_intake_queue_is_counted_as_before(script):
@@ -121,3 +149,35 @@ def test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them
     names = set(re.findall(r"(queue|functionName):\s*this\.uniqueName\(\s*'([a-z-]+)'\s*\)",
                            INGESTION_STACK.read_text()))
     assert {('queue', script.EMAIL_INTAKE_BASE), ('functionName', script.EMAIL_INTAKE_BASE)} <= names
+
+
+def test_a_resumed_run_under_the_first_runs_freeze_row_leaves_the_queue_out_too(script):
+    """A resumed run keeps the first run's row (migrate_cutover.py ``freeze_held``) and holds the lock as its own:
+    its intake's mail still only waits for that row to go."""
+    readers = _held_readers(script, HELD, freeze_holder=lambda: 'migration-m3-first', lock_holder=lambda: M3)
+    queues = _check(_dry_run(script, readers, HELD, M3), 'queues_empty')
+    assert queues['passed'] is True
+    assert 'held by its intake under the freeze: 3 waiting, not counted' in queues['detail']
+
+
+class _FreezeTable:
+    """voc-workspaces as the wiring reads M3's freeze row: each GetItem's arguments, the row answered."""
+
+    def __init__(self, item: dict[str, Any] | None) -> None:
+        self.item, self.asked = item, []
+
+    def get_item(self, **asked: Any) -> dict[str, Any]:
+        self.asked.append(asked)
+        return {'Item': self.item} if self.item is not None else {}
+
+
+@pytest.mark.parametrize(('item', 'holder'), [
+    ({'pk': 'MIGRATION#freeze', 'sk': 'freeze', 'holder': 'migration-m3-first'}, 'migration-m3-first'),
+    ({'pk': 'MIGRATION#freeze', 'sk': 'freeze', 'holder': 'operator-by-hand'}, None),
+    (None, None),
+])
+def test_the_freeze_reader_reads_m3s_row_strongly_and_names_its_holder(script, item, holder):
+    table = _FreezeTable(item)
+    assert script.freeze_row_holder(table) == holder
+    (asked,) = table.asked
+    assert (asked['Key'], asked['ConsistentRead']) == (dict(FREEZE_KEY), True)

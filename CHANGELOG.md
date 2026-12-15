@@ -204,6 +204,11 @@ M3's check only (an operator's script); nothing a person uses changes.
 
 ### Changed
 
+- **Its landing fix (two landing reviews' finding): the queue is left out only while M3's freeze row stands and
+  this run holds the migration lock**, both read when the check runs (`migrate_default.py` `freeze_row_holder`, one
+  strongly consistent GetItem; the lock's holder). With no row, a row not M3's, or the lock not this run's, the
+  intake queue counts as before; a failed read refuses the dry run. Before, the lock holder passed in was taken as
+  the freeze, so a caller passing it with no freeze would have left real work out.
 - **Under M3's own freeze a held intake's queue is left out** (`scripts/workspaces/migrate_default.py` `held_intake`,
   `intake_holds_its_mail`, `run_dry_run`): when M1 runs under M3's own lock (`own_lock_holder`) and the stacks' one
   email intake function reports 7.595.0 or later (`APP_VERSION`, already read for the release check), that intake's
@@ -241,7 +246,9 @@ M3's check only (an operator's script); nothing a person uses changes.
 
 ### Load
 
-None: the intake's version is the release check's read, the queues' depths M1 already reads.
+The intake's version is the release check's read, the queues' depths M1 already reads; the landing fix adds, per M1
+run under M3's own lock with a holding intake, one strongly consistent GetItem of the freeze row and one read of the
+lock's holder. Operator-run, a few times a migration.
 
 ### Tenet check
 

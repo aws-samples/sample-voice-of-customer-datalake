@@ -93,6 +93,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import migration_lock
 from shared.export_jobs import ERASURE_HOLDER_PREFIX
+from shared.migration_freeze import hold_row
 from shared.platform_workspaces import MIGRATION_ACTOR
 from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
 from shared.workspace_ids import ACTIVE, DEFAULT_WORKSPACE_SLUG, MIGRATING, RESERVED_WORKSPACE_SLUGS
@@ -211,6 +212,10 @@ class Readers:
     deliveries: Callable[[str], int | None]
     #: Precondition 7: the migration lock's live holder (shared/migration_lock.py ``holder``), or None.
     lock_holder: Callable[[], str | None]
+    #: (7.596.00's landing fix) M3's freeze row's holder (shared/migration_freeze.py ``hold_row``: one strongly
+    #: consistent GetItem), or None with no row or one not M3's; a failed read raises. The default reads no row, so a
+    #: caller that wires none always counts the intake queue (the safe side).
+    freeze_holder: Callable[[], str | None] = lambda: None
 
 
 def checkout_version(package_json: Path = PACKAGE_JSON) -> str:
@@ -775,9 +780,10 @@ def intake_holds_its_mail(deployed: Mapping[str, str | None], prefix: str = '') 
 def held_intake(read: Callable[[], Mapping[str, int | None]], prefix: str, held: dict[str, int | None]
                 ) -> Callable[[], dict[str, int | None]]:
     """``read`` (the queues' depths) without the email intake's queue, its count kept in ``held`` for the report: only
-    under M3's own freeze, with an intake that holds its mail (``intake_holds_its_mail``), whose queue then carries no
-    work, only mail waiting for the row to go. Its DLQ is another base, counted as before; a count SQS did not answer
-    stays in, so it refuses as any unread count does. ``held`` is each sample's own."""
+    under M3's own freeze (an M3 row standing and the lock this run's: ``run_dry_run``), with an intake that holds its
+    mail (``intake_holds_its_mail``), whose queue then carries no work, only mail waiting for the row to go. Its DLQ
+    is another base, counted as before; a count SQS did not answer stays in, so it refuses as any unread count does.
+    ``held`` is each sample's own."""
     def depths() -> dict[str, int | None]:
         held.clear()
         kept: dict[str, int | None] = {}
@@ -788,6 +794,13 @@ def held_intake(read: Callable[[], Mapping[str, int | None]], prefix: str, held:
                 kept[name] = count
         return kept
     return depths
+
+
+def freeze_row_holder(workspaces: Any) -> str | None:
+    """M3's freeze row's holder (shared/migration_freeze.py ``hold_row``: one strongly consistent GetItem; None for no
+    row or one not M3's). A failed read raises."""
+    holder = (hold_row(workspaces) or {}).get('holder')
+    return str(holder) if holder else None
 
 
 def retention_check(state: str | None) -> Check:
@@ -893,9 +906,14 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
     try:
         deployed = readers.deployed_versions()
         release = release_check(version, clean, deployed)
-        # (7.596.00) under M3's own freeze an intake that holds its mail leaves its queue out: its mail only waits
+        # (7.596.00) under M3's own freeze an intake that holds its mail leaves its queue out: its mail only waits.
+        # Its landing fix: only while M3's freeze row stands (read now) and this run holds the migration lock (read
+        # now): the row this run froze under, or the first run's it resumes (migrate_cutover.py ``freeze_held``
+        # refuses any other row, and only an M3 run holding the lock writes one). A failed read raises (the dry
+        # run's error); no row, a row not M3's, or the lock not this run's, and the queue counts.
         held: dict[str, int | None] = {}
-        if own_lock_holder is not None and intake_holds_its_mail(deployed, prefix):
+        if (own_lock_holder is not None and intake_holds_its_mail(deployed, prefix)
+                and readers.freeze_holder() is not None and readers.lock_holder() == own_lock_holder):
             readers = replace(readers, queue_depths=held_intake(readers.queue_depths, prefix, held))
         outcome = readers.s0_outcome()
         if outcome.get('status') == s0.ERROR:  # S0 caught its own AWS error: the dry run's too, never a refusal
@@ -1229,7 +1247,8 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         forms=lambda pages: people.form_rows(aggregates, pages),
         webhook_plugins=lambda: people.webhook_plugins(PLUGINS_DIR),
         deliveries=lambda plugin: people.deliveries(aws.client('cloudwatch'), plugin, now()),
-        lock_holder=lambda: migration_lock.holder(aggregates, now()))
+        lock_holder=lambda: migration_lock.holder(aggregates, now()),
+        freeze_holder=lambda: freeze_row_holder(dynamodb.Table(tables['workspaces'])))
 
 
 def wait_seconds(text: str) -> int:
