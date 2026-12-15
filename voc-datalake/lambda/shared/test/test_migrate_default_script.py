@@ -1693,7 +1693,10 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
                                 'started_at': fresh.isoformat(),
                                 'ends_by': (fresh + timedelta(minutes=10)).isoformat()}),
             # an engineering run the supervisor still watches (3g3-c Option A's rest, slice 2)
-            ('voc-engineering', {'pk': 'WS#default#RUNS', 'sk': 'RUN#r1'})]
+            ('voc-engineering', {'pk': 'WS#default#RUNS', 'sk': 'RUN#r1'}),
+            # (7.603.00) one live voice call and one whose stream expired
+            ('voc-aggregates', {'pk': 'VOICEUSE#LIVE', 'sk': 'LIVE',
+                                'live': {'s1': int(fresh.timestamp()) + 600, 's0': int(fresh.timestamp()) - 10}})]
     for table, item in rows:
         tables.Table(table).put_item(Item=item)
     deployment.client('stepfunctions').list_executions.return_value = {'executions': [{}]}
@@ -1707,7 +1710,7 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
     assert readers.work(10, script.quiet.WORK) == {
         'jobs': 1, 'agent_runs': 1, 'plans': 1, 'product_extracts': 1, 'product_docs': 1, 'memory_imports': 1,
         'erasures': 1, 'reprocess': 1, 'runs': 1, 'executions': 3,  # one running execution of each machine
-        'import_files': 1, 'scheduled_runs': 1, 'job_runs': 1, 'engineering_runs': 1}
+        'import_files': 1, 'scheduled_runs': 1, 'job_runs': 1, 'engineering_runs': 1, 'voice_sessions': 1}
     assert listing.call_args.kwargs['Bucket'] == script.bucket_names(resources)['import']
 
 

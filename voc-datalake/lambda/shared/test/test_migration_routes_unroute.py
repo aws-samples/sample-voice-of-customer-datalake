@@ -22,7 +22,9 @@ from shared.test.migrate_scripts import loaded_script, rows_by_key
 from shared.test.repo_paths import repo_root
 from shared.test.routes_fixtures import (  # noqa: F401  (fixtures, taken by name)
     AGGREGATES,
+    FAMILY_TABLES,
     OTHER_WS,
+    PARTICIPANTS,
     PROJECTS,
     routes,
     routes_store,
@@ -36,6 +38,8 @@ NOW = datetime(2026, 12, 10, 5, 0, tzinfo=UTC)
 TOKEN, ELSEWHERE = 'mcpg_' + 'a' * 32, 'mcpg_' + 'b' * 32
 FORM, PIN = 'ff_' + 'a' * 32, 'pf_' + 'd' * 16
 SHARE = 'shr_' + 'a' * 32
+#: Participant tokens' hashes: the deployment's (a response and an unsubscribe one), another workspace's own.
+SENT, OPT_OUT, THEIRS = 'a' * 64, 'b' * 64, 'c' * 64
 TTL = 1798761600
 
 
@@ -56,6 +60,11 @@ ROWS = [
     {'pk': f'WS#{WS}#DOCSHARE_IDS', 'sk': SHARE},
     _link(),
     {**_link(), 'pk': f'WS#{WS}#DOCSHARE#{SHARE}'},  # M2's copy in default
+]
+PARTICIPANT_ROWS = [
+    {'pk': f'TOKEN#{SENT}', 'sk': 'RESPONSE', 'ask_id': 'ask1', 'person_id': 'per1', 'project_id': 'p1'},
+    {'pk': f'TOKEN#{OPT_OUT}', 'sk': 'UNSUB', 'person_id': 'per1'},
+    {'pk': f'TOKEN#{THEIRS}', 'sk': 'UNSUB', 'person_id': 'per2', 'workspace_id': OTHER_WS},
 ]
 AGGREGATE_ROWS = [
     {'pk': f'WS#{WS}#FEEDBACK_FORM', 'sk': f'FORM#{FORM}', 'name': 'Exit survey', 'enabled': True},
@@ -78,22 +87,26 @@ def world(tables: tuple[Any, Any], routes: ModuleType, unroute: ModuleType) -> d
     aggregates = resource.Table(AGGREGATES)
     for row in AGGREGATE_ROWS:
         aggregates.put_item(Item=dict(row))
-    store = unroute.dynamodb_store(resource, {PROJECTS: projects.name, AGGREGATES: AGGREGATES}, workspaces.name)
+    store = unroute.dynamodb_store(resource, {**FAMILY_TABLES, PROJECTS: projects.name}, workspaces.name)
     return {'projects': projects, 'workspaces': workspaces, 'aggregates': aggregates, 'store': store,
-           'routes_store': routes_store(routes, tables), 'before': _deployment(projects, workspaces)}
+            'routes_store': routes_store(routes, tables), 'before': _deployment(projects, workspaces)}
 
 
 def _deployment(projects: Any, workspaces: Any) -> dict[Any, Any]:
-    """What the deployment serves from: voc-projects' rows outside default's partitions, and the lookups."""
-    rows = {key: row for key, row in rows_by_key(projects).items() if not key[0].startswith(f'WS#{WS}#')}
+    """What the deployment serves from: voc-projects' and voc-participants' rows outside default's partitions, and
+    the lookups."""
+    participants = boto3.resource('dynamodb', region_name='us-east-1').Table(PARTICIPANTS)
+    rows = {key: row for table in (projects, participants) for key, row in rows_by_key(table).items()
+            if not key[0].startswith(f'WS#{WS}#')}
     lookups = {key: row for key, row in rows_by_key(workspaces).items() if key[0].startswith('FORM#')}
     return {**rows, **lookups}
 
 
 def _routed(routes: ModuleType, world: dict[str, Any]) -> None:
-    """Step 5's four routes the undo reverses, applied (their records written)."""
+    """Step 5's five routes the undo reverses, applied (their records written)."""
     store = world['routes_store']
     for answer in (routes.route_tokens(store, WS, KEY, apply=True),
+                   routes.route_participant_tokens(store, WS, KEY, apply=True),
                    routes.route_voice_sessions(store, WS, KEY, apply=True),
                    routes.route_forms(store, WS, KEY, apply=True, now=lambda: NOW),
                    routes.route_review_links(store, WS, KEY, apply=True, now=lambda: NOW)):
@@ -108,18 +121,18 @@ def test_the_undo_puts_back_every_row_the_routes_changed(routes, unroute, world)
     _routed(routes, world)
     assert _deployment(world['projects'], world['workspaces']) != world['before']
     answer = _undo(unroute, world)
-    assert (answer['status'], answer['outcome']) == ('ready', 'unrouted'), answer
+    assert (answer.get('status'), answer.get('outcome')) == ('ready', 'unrouted'), answer
     assert _deployment(world['projects'], world['workspaces']) == world['before']
-    assert {route: counts['unrouted'] for route, counts in answer['routes'].items()} == {
-        'tokens': 1, 'voice-sessions': 1, 'forms': 1, 'review-links': 1}
-    assert answer['left'] == ['deleted-projects', 'plugins']
+    assert {route: counts.get('unrouted') for route, counts in (answer.get('routes') or {}).items()} == {
+        'tokens': 1, 'participant-tokens': 2, 'voice-sessions': 1, 'forms': 1, 'review-links': 1}
+    assert answer.get('left') == ['deleted-projects', 'plugins']
 
 
 def test_a_dry_run_checks_every_route_and_writes_nothing(routes, unroute, world):
     _routed(routes, world)
     routed = rows_by_key(world['projects']), rows_by_key(world['workspaces'])
     answer = _undo(unroute, world, apply=False)
-    assert (answer['status'], answer['outcome']) == ('ready', 'would_unroute'), answer
+    assert (answer.get('status'), answer.get('outcome')) == ('ready', 'would_unroute'), answer
     assert (rows_by_key(world['projects']), rows_by_key(world['workspaces'])) == routed
 
 
@@ -127,9 +140,9 @@ def test_a_rerun_after_an_undo_finds_nothing_to_undo(routes, unroute, world):
     _routed(routes, world)
     _undo(unroute, world)
     again = _undo(unroute, world)
-    assert again['status'] == 'ready'
-    assert {route: counts['unrouted'] for route, counts in again['routes'].items()} == dict.fromkeys(
-        ('tokens', 'voice-sessions', 'forms', 'review-links'), 0)
+    assert again.get('status') == 'ready'
+    assert {route: counts.get('unrouted') for route, counts in (again.get('routes') or {}).items()} == dict.fromkeys(
+        ('tokens', 'participant-tokens', 'voice-sessions', 'forms', 'review-links'), 0)
     assert _deployment(world['projects'], world['workspaces']) == world['before']
 
 

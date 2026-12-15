@@ -30,6 +30,30 @@ Routes:
   creator is not default's member stops acting once routed, refused by default's membership check (M1 counts these:
   ``owner_not_member``); a deployment admin's stops being one that runs agents (``can_run_agents``: a workspace's
   token runs none until the runs move, 3g3-r), as default's agents are copied off.
+- ``participant-tokens``: each participant token's row (voc-participants ``TOKEN#{sha}`` / ``RESPONSE`` or
+  ``UNSUB``, deployment-wide by design: the emailed link carries the token alone) naming no workspace gets default's
+  id in ``workspace_id`` (shared/participants_asks.py ``token_workspace``), after its index row in default
+  (``WS#{d}#PARTICIPANTS`` / ``TOKEN#{sha}``, shared/participants_keys.py ``token_index_key``), as a workspace's own
+  token is listed before it is written (7.480.00): from the next request a one-click unsubscribe by it reaches
+  default's copy of its person, and default's hard delete and erasure release it. Without it, every opt-out after the
+  move would land on the deployment's row for good (voc-lead's 18:06 of 12-15: the design's stamp,
+  migration_families.py ``participant_tokens``). A form answer by a stamped ``RESPONSE`` token is no longer
+  attributed to its recipient (shared/feedback_form_participants.py refuses a token naming a workspace, and a
+  workspace form attributes none yet): the answer is kept, its person unnamed. Only a row with no ``workspace_id`` is
+  the deployment's: one naming another workspace (a workspace's own token, 7.480.00), or holding any other value, a
+  stored null included (``token_workspace`` refuses it: a token that fails closed, which a stamp would bring back),
+  is left (``elsewhere``), and the stamp's condition is ``attribute_not_exists`` alone (M1 classifies such a row
+  as the deployment's ``participant_tokens``, by its key: no code writes one, and the route's ``elsewhere`` count
+  names any); a row whose partition is no token's hash, or whose sort key is neither ``RESPONSE`` nor ``UNSUB``,
+  stops the route (``participant_token_malformed``: default's index could not name it, or no token is so shaped). The tokens have
+  no partition of their own to query, so the route reads them by a strongly consistent Scan of the table, filtered to
+  ``TOKEN#`` partitions, its routing fields only (``PARTICIPANT_TOKEN_ROUTING_FIELDS``: never a person's address,
+  which no token row holds). A Scan's ``Limit`` counts the rows it reads before the filter, across the whole table,
+  and the table changes under the freeze (the route's own index rows, an opt-out in default, the send counts'
+  expiry), so a rerun's pages need not fall alike: this route's page records are cumulative (a page's digests added
+  to the ones already recorded there, ``Route.cumulative``), so a row an earlier walk recorded stays recorded. Its
+  ``max_pages`` must cover the whole table (its items, plus a token's index row each, over ``PAGE_ROWS``, with a
+  margin): the runner's to size, piece 5d-3.
 - ``voice-sessions``: each voice session row (voc-projects ``VOICE#{s}`` / ``SESSION``, the relay's partition, kept in
   place) that a session pointer of default's names (``WS#{d}#PROJECT#{id}`` / ``VOICE#{s}``, moved by M2's projects
   step, for each project in default's registry ``WS#{d}#PROJECT_IDS``) gets default's id in ``workspace_id``, only
@@ -60,13 +84,16 @@ Routes:
   default is ``already``; one naming another
   workspace stops the route (``form_routed_elsewhere``), as does one put between the read and the write
   (``lookup_changed``). Each lookup is recorded by its keys and workspace.
-- ``plugins``: each plugin M2's plugins step enabled for default (its ``PLUGIN#{plugin}`` / ``WS#{d}`` row in
-  voc-workspaces, which the ingestors' fan-out and a webhook's delivery read; the runner names the plugins, the
-  deployment's ceiling as M2 took it) is read and recorded as serving default. The route writes no plugin row: M2
+- ``plugins``: each plugin a plugins step enabled for default (its ``PLUGIN#{plugin}`` / ``WS#{d}`` row in
+  voc-workspaces, which the ingestors' fan-out and a webhook's delivery read; the runner names the plugins: every
+  ready plugins run record's ``enabled`` for default, M2's and each M3 delta pass's) is read and recorded as serving
+  default. The route writes no plugin row: M2
   writes a plugin's settings before its row, and a row alone would run a plugin with none. A plugin with no row
   stops the route (``plugin_not_enabled``), as do an id not shaped like a plugin's (``plugin_id_malformed``) and a
-  deployment-only plugin (``plugin_deployment_only``: never a workspace's). The runner names M2's own list (its run
-  record's ``enabled``), not today's ceiling; each row is recorded by its keys, ``enabled_by`` and ``enabled_at``.
+  deployment-only plugin (``plugin_deployment_only``: never a workspace's; one a later release made
+  deployment-only, named by an older plugins record, stops so too: a safe refusal). The runner names every plugins step's own
+  list for default (M2's and each M3 delta pass's run records' ``enabled``: migration_wiring.py ``enabled_plugins``),
+  not today's ceiling; each row is recorded by its keys, ``enabled_by`` and ``enabled_at``.
 - ``review-links``: each link in default's registry (voc-projects ``WS#{d}#DOCSHARE_IDS`` / ``{id}``, M2's docshares
   step's) whose deployment row (``DOCSHARE#{id}`` / ``META``) still names no workspace is saved whole to default's
   control partition (voc-workspaces ``WS#{d}`` / ``MIGRATION#docshare#{id}``, ``link`` the row as it was) and then
@@ -104,6 +131,8 @@ from shared.aws import is_conditional_check_failure
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE, token_sk
 from shared.onboarding import FEEDBACK_FORM_PK
+from shared.participants_asks import RESPONSE_SK, UNSUBSCRIBE_SK
+from shared.participants_keys import token_index_key
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.project_keys import project_pk, project_registry_pk, review_link_registry_pk
 from shared.project_walk import is_project_id
@@ -116,6 +145,7 @@ from shared.workspace_routing import lookup_key
 from shared.ws_repo import WorkspaceScope
 
 ROUTE_TOKENS: Final = 'tokens'
+ROUTE_PARTICIPANT_TOKENS: Final = 'participant-tokens'
 ROUTE_VOICE_SESSIONS: Final = 'voice-sessions'
 ROUTE_DELETED_PROJECTS: Final = 'deleted-projects'
 ROUTE_FORMS: Final = 'forms'
@@ -128,12 +158,26 @@ PROJECTS_TABLE: Final = 'voc-projects'
 TOKENS_TABLE: Final = PROJECTS_TABLE
 #: voc-aggregates, the forms' table.
 AGGREGATES_TABLE: Final = 'voc-aggregates'
+#: voc-participants, the participant tokens' table, and a token's own partition's head (``TOKEN#{sha}``).
+PARTICIPANTS_TABLE: Final = 'voc-participants'
+PARTICIPANT_TOKENS_HEAD: Final = 'TOKEN#'
+#: A participant token's sort keys (shared/participants_asks.py: a form answer's, an unsubscribe's).
+PARTICIPANT_TOKEN_KINDS: Final = frozenset({RESPONSE_SK, UNSUBSCRIBE_SK})
+#: A participant token's fields that route it and decide what it may do (shared/participants_asks.py: the workspace
+#: it names, the person it unsubscribes, the ask and project a form answer by it is attributed to): what the route
+#: reads and its record digests.
+PARTICIPANT_TOKEN_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_FIELD, 'person_id', 'ask_id', 'project_id')
 TOKEN_SK_PREFIX: Final = token_sk('')
 #: A token's or grant's fields that route it and decide what it may do (shared/mcp_global_tokens.py,
 #: mcp_oauth_grants.py ``grant_item``): what the route reads and its record digests. A request's own writes
 #: (``last_used_at``, the rate counters, a grant's ``origin_jtis`` and ``chain_open_until``) are not among them.
 TOKEN_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_ATTRIBUTE, 'created_by', 'created_by_username', 'kind', 'scope',
                                'minted_by_admin', 'project_id', 'expires_at', 'revoked_at', 'client_id')
+#: The stamps, one closed list: what a live token's or grant's use writes (api/mcp_global_handler.py's rate and
+#: engineering windows; shared/mcp_oauth_store.py's chain record, which a grant's revoke clears too). None is a routing
+#: field, so step 7's last check (migration_last_check_tokens.py) neither reads nor compares them.
+TOKEN_STAMP_FIELDS: Final = ('last_used_at', 'rate_count', 'rate_window', 'eng_count', 'eng_window', 'origin_jtis',
+                             'chain_open_until', 'consent_challenge_sha256')
 #: A voice session row's fields that route it (shared/voice_sessions.py: its workspace and project, which default's
 #: hard delete keys its release on): what the route reads and its record digests, never the talk's transcript.
 SESSION_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_FIELD, 'project_id')
@@ -172,6 +216,8 @@ PAGE_ROWS: Final = 100
 MAX_PAGES: Final = 100
 #: The reasons a route stops (besides the guard's own).
 CHANGED_SINCE_READ: Final = 'token_changed'
+PARTICIPANT_ROW_CHANGED: Final = 'participant_token_changed'
+PARTICIPANT_ROW_MALFORMED: Final = 'participant_token_malformed'
 SESSION_CHANGED: Final = 'session_changed'
 SESSION_PROJECT_DIFFERS: Final = 'session_project_differs'
 REGISTRY_CHANGED: Final = 'registry_changed'
@@ -213,9 +259,18 @@ class Store:
     #: One strongly consistent page of a family table's partition, of the rows whose sort key starts with a prefix,
     #: projected to the fields named: its rows and the next page's start (None: the end).
     query_page: Callable[[str, str, str, tuple[str, ...], Cursor], tuple[list[Row], Cursor]]
+    #: One strongly consistent Scan page of a family table, of the rows whose partition starts with a prefix,
+    #: projected to the fields named: its rows and the next page's start (None: the end).
+    scan_page: Callable[[str, str, tuple[str, ...], Cursor], tuple[list[Row], Cursor]]
+    #: A row put into a family table as it is (an index row the route lists before it stamps: a put of the same key
+    #: and nothing else, so a rerun writes it alike).
+    put_row: Callable[[str, Mapping[str, Any]], None]
     #: In a family table, ``attribute`` set to ``value`` on the row at ``key`` only while the row exists, has none
     #: (absent, or stored null) and holds each keyword's value (``project_id=…``): False when the condition failed.
     set_if_absent: Callable[..., bool]
+    #: ``set_if_absent`` without its null: only while the row exists and has no such attribute at all (a participant
+    #: token, whose stored null fails closed).
+    set_if_missing: Callable[[str, dict[str, str], str, str], bool]
     #: A family table's row at ``key``, strongly consistent, projected to the fields named, or None.
     read_row: Callable[[str, dict[str, str], tuple[str, ...]], Row | None]
     #: A serving record put into voc-workspaces (the run's lock holder is its one writer: a plain put).
@@ -245,6 +300,23 @@ def _no_guard() -> None:
 def serving_digest(key: bytes, row: Mapping[str, Any], fields: tuple[str, ...] = TOKEN_ROUTING_FIELDS) -> str:
     """A serving row's keyed digest: of its routing ``fields`` only (the module docstring)."""
     return copier.keyed_digest(key, copier.canonical({name: row[name] for name in fields if name in row}))
+
+
+#: A token's or grant's revoke (api/mcp_tokens_handler.py, shared/mcp_oauth_store.py ``revoke_grant``): the one routing
+#: field the freeze lets change on a serving token, once, and never back.
+REVOKED_AT: Final = 'revoked_at'
+#: Step 7's last check's carry records of a revoke, under a route's record (``…#{route}#revoked#{ref}``): never one
+#: of step 5's pages (those are ``#{page:06d}`` and ``#end``), and M4's rollback reads none of them.
+CARRY_INFIX: Final = 'revoked#'
+
+
+def digest_before_revoke(key: bytes, row: Mapping[str, Any]) -> str | None:
+    """A revoked token row's serving digest as it was before its revoke (``revoked_at`` left out), or None for a row
+    not revoked (none, null or empty: as shared/mcp_global_tokens.py reads it). Step 7's last check and M4's rollback
+    both judge a revoke during the hold by it: this digest among step 5's record."""
+    if not row.get(REVOKED_AT):
+        return None
+    return serving_digest(key, {name: value for name, value in row.items() if name != REVOKED_AT})
 
 
 def serving_record(ws: str, route: str, page: int, serving: Iterable[Mapping[str, Any]], key: bytes,
@@ -286,6 +358,9 @@ class Route:
     read: PageReader
     route: PageRouter
     fields: tuple[str, ...]
+    #: A page's record adds its digests to those already recorded under it, never replacing them (a Scan's pages,
+    #: which need not fall alike on a rerun: the module docstring's ``participant-tokens``).
+    cumulative: bool = False
 
 
 def run_route(store: Store, ws: str, key: bytes, route: Route, *, apply: bool, guard: Callable[[], None],
@@ -315,7 +390,8 @@ def _walk(store: Store, ws: str, key: bytes, route: Route, counts: Counts, *, ap
             route.route(rows, counts, serving)
         finally:
             if apply:
-                store.put_record(serving_record(ws, route.name, page, serving, key, route.fields))
+                record = serving_record(ws, route.name, page, serving, key, route.fields)
+                store.put_record(_with_earlier(store, record) if route.cumulative else record)
         if cursor is None:
             if apply:
                 store.put_record(closing_record(ws, route.name, pages=page + 1, done=True))
@@ -375,6 +451,59 @@ def _route_row(store: Store, target: Target, ws: str, row: Row, counts: Counts, 
             if not store.set_if_absent(target.table, key, target.attribute, ws, **target.expect):
                 raise RouteStopped(target.changed)
             serving.append({**row, target.attribute: ws})
+
+
+def _with_earlier(store: Store, record: Row) -> Row:
+    """``record`` with the digests already recorded under its key added (each once, sorted)."""
+    earlier = store.read_control({'pk': str(record['pk']), 'sk': str(record['sk'])}, ('digests',))
+    if earlier is None or 'digests' not in earlier:
+        return record
+    digests = sorted({*unpacked_digests(earlier), *unpacked_digests(record)})
+    return {**record, 'count': len(digests), 'digests': b''.join(bytes.fromhex(digest) for digest in digests)}
+
+
+def route_participant_tokens(store: Store, ws: str, key: bytes, *, apply: bool,
+                              guard: Callable[[], None] = _no_guard, max_pages: int = MAX_PAGES) -> dict[str, Any]:
+    """The route ``participant-tokens`` (the module docstring): the table's token rows a Scan page, each naming no
+    workspace listed in default's index and stamped; a dry run counts and writes nothing."""
+    route = Route(
+        name=ROUTE_PARTICIPANT_TOKENS, counted=('read', 'routed', 'already', 'elsewhere'),
+        read=lambda cursor: store.scan_page(PARTICIPANTS_TABLE, PARTICIPANT_TOKENS_HEAD,
+                                            PARTICIPANT_TOKEN_ROUTING_FIELDS, cursor),
+        route=lambda rows, counts, serving: _route_participant_token_page(store, ws, rows, counts, serving,
+                                                                          apply=apply),
+        fields=PARTICIPANT_TOKEN_ROUTING_FIELDS, cumulative=True)
+    return run_route(store, ws, key, route, apply=apply, guard=guard, max_pages=max_pages)
+
+
+def _route_participant_token_page(store: Store, ws: str, rows: Iterable[Row], counts: Counts, serving: list[Row], *,
+                                  apply: bool) -> None:
+    """One page's participant tokens: each one's hash checked (else RouteStopped ``participant_token_malformed``);
+    ``already`` default's, ``elsewhere`` (any other value, a stored null included), or, with no ``workspace_id``,
+    routed: with ``apply``, its index row put in default, then its stamp, only while it still has none (RouteStopped
+    ``participant_token_changed`` otherwise)."""
+    scope = WorkspaceScope(ws)
+    for row in rows:
+        counts['read'] += 1
+        try:
+            index = token_index_key(str(row['pk']).removeprefix(PARTICIPANT_TOKENS_HEAD), workspace=scope)
+        except ValueError:
+            raise RouteStopped(PARTICIPANT_ROW_MALFORMED) from None
+        if row.get('sk') not in PARTICIPANT_TOKEN_KINDS:
+            raise RouteStopped(PARTICIPANT_ROW_MALFORMED)
+        if WORKSPACE_FIELD in row:
+            named = row[WORKSPACE_FIELD] == ws
+            counts['already' if named else 'elsewhere'] += 1
+            if named:
+                serving.append(row)
+            continue
+        counts['routed'] += 1
+        if apply:
+            store.put_row(PARTICIPANTS_TABLE, index)
+            if not store.set_if_missing(PARTICIPANTS_TABLE, {'pk': str(row['pk']), 'sk': str(row['sk'])},
+                                        WORKSPACE_FIELD, ws):
+                raise RouteStopped(PARTICIPANT_ROW_CHANGED)
+            serving.append({**row, WORKSPACE_FIELD: ws})
 
 
 def route_voice_sessions(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
@@ -524,8 +653,8 @@ def _route_form_page(store: Store, ws: str, rows: Iterable[Row], counts: Counts,
 
 def route_plugins(store: Store, ws: str, key: bytes, *, plugins: Sequence[str], apply: bool,
                   guard: Callable[[], None] = _no_guard, max_pages: int = MAX_PAGES) -> dict[str, Any]:
-    """The route ``plugins`` (the module docstring): each plugin M2 enabled for default (``plugins``, the runner's:
-    the deployment's ceiling as M2's plugins step took it) read and recorded; nothing written but the record."""
+    """The route ``plugins`` (the module docstring): each plugin a plugins step enabled for default (``plugins``,
+    the runner's: migration_wiring.py ``enabled_plugins``) read and recorded; nothing written but the record."""
     named = tuple(dict.fromkeys(plugins))  # a plugin named twice is read and recorded once
     route = Route(
         name=ROUTE_PLUGINS, counted=('read', 'already'),
@@ -752,7 +881,26 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
         item = resource.Table(tables[table]).get_item(Key=key, ConsistentRead=True).get('Item')
         return dict(item) if item is not None else None
 
-    return Store(query_page=query_page, set_if_absent=set_if_absent, put_over=put_over, read_full=read_full,
+    def scan_page(table: str, pk_prefix: str, fields: tuple[str, ...], cursor: Cursor) -> tuple[list[Row], Cursor]:
+        projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields)))}
+        request: dict[str, Any] = {
+            'FilterExpression': 'begins_with(#pk, :prefix)', 'ExpressionAttributeNames': {'#pk': 'pk', **projected},
+            'ExpressionAttributeValues': {':prefix': pk_prefix}, 'ConsistentRead': True,
+            'ProjectionExpression': ', '.join(projected), 'Limit': page_rows}
+        if cursor:
+            request['ExclusiveStartKey'] = dict(cursor)
+        response = resource.Table(tables[table]).scan(**request)
+        return list(response.get('Items', [])), response.get('LastEvaluatedKey')
+
+    def set_if_missing(table: str, key: dict[str, str], attribute: str, value: str) -> bool:
+        return _written(lambda: resource.Table(tables[table]).update_item(
+            Key=key, UpdateExpression='SET #attribute = :value',
+            ConditionExpression='attribute_exists(#pk) AND attribute_not_exists(#attribute)',
+            ExpressionAttributeNames={'#attribute': attribute, '#pk': 'pk'}, ExpressionAttributeValues={':value': value}))
+
+    return Store(query_page=query_page, scan_page=scan_page, set_if_missing=set_if_missing,
+                 put_row=lambda table, item: resource.Table(tables[table]).put_item(Item=dict(item)),
+                 set_if_absent=set_if_absent, put_over=put_over, read_full=read_full,
                  read_row=lambda table, key, fields: read_from(resource.Table(tables[table]), key, fields),
                  put_record=lambda record: workspaces.put_item(Item=dict(record)), put_control=put_control,
                  read_control=lambda key, fields: read_from(workspaces, key, fields),

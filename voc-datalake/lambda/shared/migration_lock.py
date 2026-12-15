@@ -33,8 +33,9 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared.aws import consistent_item, is_conditional_check_failure, update_unless_condition_fails
 from shared.source_erasure import STALE_AFTER, stamp_own_lock
 
-# The production importer is voc-retention (jobs/retention/migration_hold.py); ``holder`` and the key are read by the
-# migration's dry run and ``wanted`` by its copy steps, both operator scripts, and stay out of the exported names.
+# The production importer is voc-retention (jobs/retention/migration_hold.py, whose freeze check reads ``holder`` too,
+# 7.603.00); ``holder`` and the key are also read by the migration's dry run and ``wanted`` by its copy steps, both
+# operator scripts, and stay out of the exported names.
 __all__ = [
     'MigrationLockHeld',
     'release',

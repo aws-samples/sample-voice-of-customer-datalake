@@ -16,33 +16,69 @@ data again; default goes back to ``migrating`` with its copy, for another cut-ov
 stop ending it there with the freeze kept (rerun the rollback):
 
 1. the checks again;
-2. the comparison (``compare``, injected: M3-3b's per-item digests of default, its members and its serving rows
-   against M3's record; anything but ready refuses, ``compare_refused``);
-3. step 5's routes undone (scripts/workspaces/migration_unroute.py: tokens, voice sessions, form lookups, review links
-   put back with no erased address; checked first, then written);
-4. the mark cleared and default put back, in one transaction (``unmark_items``): the mark deleted only while it is
+2. the comparison (``compare``, injected: migration_rollback_compare.py, default's projects, members, one-record
+   steps and rows against M3's record; anything but ready refuses, ``compare_refused``, with the comparison's own
+   reason, part and counts (an AWS error in it is the run's own, ``compare_error``); a ready one's summary and notes
+   are the report's ``compared``, never over the report's own keys);
+3. step 5's routes undone (scripts/workspaces/migration_unroute.py: tokens, participant tokens, voice sessions, form
+   lookups, review links put back with no erased address; checked first, then written);
+4. the opt-outs made in default during the hold written back (voc-lead's (a) of 12-15 18:06): from step 5's
+   ``participant-tokens`` route until its undo, a one-click unsubscribe writes default's copy (the comparison's note,
+   ``unsubscribed_in_default``), and for a while after it too: an unsubscribe already running when its token was
+   unstamped (its token read, shared/participants_asks.py ``resolve_token``, is strongly consistent, so a request
+   that starts after the undo sees no stamp). An invocation is bounded by its function's timeout (one caller, the
+   API's, which never retries it), so after the undo the rollback waits the stacks' longest function timeout plus
+   twice a reader's cache (the freeze's own wait, ``cutover.wait_frozen``, the hold renewed through it:
+   ``timeout_unknown``, ``lock_lost``), and only then reads the participants again (``reread``: migration_rollback_compare.py
+   ``participants_again``, the comparison's rows part on that table alone; anything but ready refuses
+   ``rollback_reread_refused``, its counts kept, an AWS error ``rollback_reread_error``, the undo kept and the mark
+   standing: rerun the rollback); each
+   opt-out it names (``unsubscribed_back``) is written back (``write_back_for``, the hold renewed every
+   ``RENEW_EVERY`` people: ``lock_lost``; an AWS error or a lost connection, ``write_back_error``, its code; the
+   counts so far kept either way; its ``ClientRequestToken`` is botocore's resend's own, so a request sent again
+   after a lost answer is never read as unsubscribed already). Each person's deployment row
+   (``PERSON#{id}`` / ``META``) gets ``mark_unsubscribed``'s fields only (``status`` ``unsubscribed``,
+   ``unsubscribed_at`` if it has none, ``updated_at``: the opt-out's own times), only while it exists and is not
+   unsubscribed already, in one transaction with an audit row of its own, put only if new
+   (``AUDIT#migration_unsubscribe`` / ``{default}#{keyed digest of the row's key}#{the run's holder}``: the time;
+   no address, and the person's id only as the migration key's HMAC, as the serving records keep theirs, so nobody
+   holding the id alone can link the row), so the opt-out stands on both sides whatever happens next. One unsubscribed already, or gone from
+   the deployment, is counted ``unsubscribes_already`` and left; the report counts the rest,
+   ``unsubscribes_written_back``, on every stop after it too. A rerun's comparison finds a row written back alike on
+   both sides (a note, ``matched_in_default``), and one the deployment unsubscribed by itself meanwhile
+   (``unsubscribed_both_sides``), so it names neither again;
+5. the mark cleared and default put back, in one transaction (``unmark_items``): the mark deleted only while it is
    this one (its ``holder`` and ``migrated_to``), default's ``META`` ``active`` to ``migrating``, conditional on the
    freeze row's holder and this run's live hold;
-5. the review links' saved rows dropped (migration_routes.py ``drop_saved_links``: they hold the links' secrets and
+6. the review links' saved rows dropped (migration_routes.py ``drop_saved_links``: they hold the links' secrets and
    reviewers' addresses);
-6. the wait: the longest timeout of the stacks' functions plus twice a reader's cache (the freeze's own wait), the
+7. the wait: the longest timeout of the stacks' functions plus twice a reader's cache (the freeze's own wait), the
    lock renewed after each part, so no reader still acts on the mark when writes open;
-7. the freeze lifted (``delete_freeze``: M3's own row, no mark left), then the hold's alarm deleted (7.534.00; one an
+8. the freeze lifted (``delete_freeze``: M3's own row, no mark left), then the hold's alarm deleted (7.534.00; one an
    AWS error left fires, finds the hold lifted and prints nothing: ``hold_alarm_left``).
 
-A run whose step 4 wrote but which stopped later (a lost hold, an AWS error) left no mark: its rerun (``tail``) takes
-steps 5 to 7 alone. The same state is what a cut-over leaves whose mark's write never landed (M3's freeze, no mark,
+A run whose step 5 wrote but which stopped later (a lost hold, an AWS error) left no mark: its rerun (``tail``) takes
+steps 6 to 8 alone (the opt-outs' write-back, step 4, ran before its mark was cleared). The same state is what a cut-over leaves whose mark's write never landed (M3's freeze, no mark,
 default ``migrating``): the tail then drops nothing and lifts the freeze, as ``unfreeze`` would (no mark is lost: the
 lift's delete refuses under any mark, and a mark landing after it fails its own freeze check). Its report says
 ``tail``, never which of the two it was: the run records name that. What it leaves: default ``migrating`` with its copy, the deleted projects' marks in its registry
 (true, the copy's), its plugin rows (M2's), and the routes' serving records (a later cut-over's routes write them again;
 no cleanup runs without a mark).
 
-**Not yet for a real deployment:** ``--apply`` is refused from the command line (``compare_not_built``) until M3-3b's
-comparison lands; the dry run runs now.
+**Applied from the command line** since 7.603.00 (its refusal ``compare_not_built`` lifted with the cut-over's, the
+owner's word of 12-14 20:25): ``rollback --apply`` runs ``rollback_steps_for``'s real steps under its own hold.
+
+**The deploy** (``deploy_refusal``): a held run's hold deploys the projects' switch (``-c workspacesNative=true``),
+under which a projects request naming no workspace answers 409 and default's agents may wake; lifting the freeze
+under it would leave the deployment serving nobody's keys. So the rollback, the dry run included, refuses before
+anything is written unless the checkout is the release every function carries (M1's release check read again:
+``release_not_deployed``) and no function carries the switch, every update finished (``projects_switch_on``, each
+named): redeploy without it first. Both are read again right before the freeze is lifted (the rollback waits twice
+meanwhile): either not so stops there, the mark cleared, the freeze standing, for a rerun (the tail).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
-    .venv/bin/python scripts/workspaces/migrate_rollback.py rollback [--prefix PREFIX] [--region REGION] [--report PATH]
+    .venv/bin/python scripts/workspaces/migrate_rollback.py rollback [--apply] [--prefix PREFIX] [--region REGION]
+        [--report PATH]
 """
 from __future__ import annotations
 
@@ -59,11 +95,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # the cut-over, the ma
 import migrate_copy as m2
 import migrate_cutover as cutover
 import migrate_mark as mark_writer
+import migration_rollback_compare as comparing
 import migration_routes as routes
 import migration_unroute as unrouting
+import migration_wiring as wiring
+from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import migration_mark
+from shared.aws import cancelled_by_condition
 from shared.migration_freeze import FREEZE_KEY
+from shared.participants_store import STATUS_UNSUBSCRIBED
 from shared.workspace_ids import ACTIVE, MIGRATING
 
 m1 = m2.m1
@@ -80,7 +121,12 @@ NOT_FROZEN: Final = cutover.NOT_FROZEN
 FREEZE_FOREIGN: Final = cutover.FREEZE_FOREIGN
 OPENING_BEGUN: Final = 'opening_begun'
 COMPARE_REFUSED: Final = 'compare_refused'
+#: An AWS error in the comparison (the run's own, exit 2), apart from a refusal.
+COMPARE_ERROR: Final = 'compare_error'
 UNROUTE_STOPPED: Final = 'unroute_stopped'
+#: The deploy's refusals (``deploy_refusal``).
+RELEASE_NOT_DEPLOYED: Final = cutover.RELEASE_NOT_DEPLOYED
+PROJECTS_SWITCH_ON: Final = cutover.PROJECTS_SWITCH_ON
 SAVED_LINKS_LEFT: Final = 'saved_links_left'
 TIMEOUT_UNKNOWN: Final = cutover.TIMEOUT_UNKNOWN
 LOCK_LOST: Final = cutover.LOCK_LOST
@@ -90,10 +136,17 @@ MARK_CHANGED: Final = 'mark_changed'
 DEFAULT_NOT_ACTIVE: Final = 'default_not_active'
 UNMARK_REASONS: Final = (MARK_CHANGED, FREEZE_FOREIGN, LOCK_LOST, DEFAULT_NOT_ACTIVE)
 UNMARK_CANCELLED: Final = 'unmark_cancelled'
-#: The command line's refusal of ``rollback --apply`` until M3-3b's comparison lands.
-COMPARE_NOT_BUILT: Final = 'compare_not_built'
-#: What ``rollback_checks`` answers for a run whose mark an earlier rollback cleared: steps 5 to 7 alone.
+#: The opt-outs' write-back: the participants' read after the undo, or the writer, not wired (never an opt-out left
+#: unwritten), that read refusing, and the audit rows.
+WRITE_BACK_NOT_WIRED: Final = 'write_back_not_wired'
+REREAD_REFUSED: Final = 'rollback_reread_refused'
+REREAD_ERROR: Final = 'rollback_reread_error'
+WRITE_BACK_ERROR: Final = 'write_back_error'
+UNSUBSCRIBE_AUDIT_PK: Final = 'AUDIT#migration_unsubscribe'
+#: What ``rollback_checks`` answers for a run whose mark an earlier rollback cleared: steps 6 to 8 alone.
 TAIL: Final = 'tail'
+#: The rollback's own report keys, which a comparison's answer never overrides.
+REPORT_KEYS: Final = ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL, 'routes', 'outcome')
 
 
 @dataclass(frozen=True)
@@ -104,12 +157,23 @@ class RollbackSteps:
     unroute_store: unrouting.Store
     #: The migration key for default (the serving rows' keyed digests: migrate_copy.py ``migration_key``).
     key: Callable[[str], bytes]
-    #: M3-3b's comparison, given the held store and the run's holder: its answer, ``status`` ready or not.
-    compare: Callable[[Any, str], Mapping[str, Any]]
+    #: M3-3b's comparison (migration_rollback_compare.py ``compare``), given the held store, the run's holder and
+    #: default's id: its answer, ``status`` ready or not.
+    compare: Callable[[Any, str, str], Mapping[str, Any]]
     #: The unmark transaction (``unmark_items``): ``(default, mark_holder, freeze_holder, holder)``, None when written,
     #: else its refusal.
     unmark: Callable[[str, str, str, str], str | None]
     max_pages: int = routes.MAX_PAGES
+    #: The participant tokens' Scan's own cap in the undo (migration_wiring.py ``scan_pages``), or how to size it
+    #: (``size``: read once the checks pass, so a mark that is not there answers without reading the table).
+    scan_pages: int = routes.MAX_PAGES
+    size: Callable[[], int] | None = None
+    #: The participants read again after the undo (migration_rollback_compare.py ``participants_again``), given the
+    #: held store, the run's holder and default's id, and the opt-outs' write-back (``write_back_for``):
+    #: ``(entries, default, holder, renew)``, its counts (``lock_lost`` True when a renewal failed; ``error_code``
+    #: an AWS error's). Either None: refused ``write_back_not_wired`` after the undo, nothing written back.
+    reread: Callable[[Any, str, str], Mapping[str, Any]] | None = None
+    write_back: Callable[[list[Mapping[str, str]], str, str, Callable[[], bool]], Mapping[str, Any]] | None = None
     #: The undo's clock (epoch seconds), set from the run's own ``now`` (``rollback_step``): a link past its ``ttl``
     #: whose copy voc-projects' TTL swept is judged by the run's time, never the wall clock.
     clock: Callable[[], float] | None = None
@@ -146,6 +210,18 @@ def rollback_checks(store: cutover.Store) -> dict[str, Any]:
             **({cutover.HOLD_UNTIL: frozen[cutover.HOLD_UNTIL]} if cutover.HOLD_UNTIL in frozen else {})}
 
 
+def deploy_refusal(store: cutover.Store) -> dict[str, Any] | None:
+    """The module docstring's deploy: None when the checkout is the release every function carries and none carries
+    the projects' switch, every update finished; else the refusal, naming what differs."""
+    release = store.release_differs()
+    if release is not None:
+        return {'status': m1.REFUSED, 'reason': RELEASE_NOT_DEPLOYED, 'release_detail': release}
+    on = store.projects_switch_on()
+    if on:
+        return {'status': m1.REFUSED, 'reason': PROJECTS_SWITCH_ON, 'switch_on': list(on)}
+    return None
+
+
 def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, holder: str,
                   now: Callable[[], datetime], steps: RollbackSteps) -> dict[str, Any]:
     """The rollback's report (the module docstring's order). A dry run checks and, for a mark that stands, runs the
@@ -157,12 +233,17 @@ def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, hold
         return report(**checked)
     shown = {key: checked[key] for key in ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL)
              if key in checked}
+    refused = deploy_refusal(store)   # before anything is written, the dry run's answer too
+    if refused is not None:
+        return report(**refused, **shown)
+    if steps.size is not None and not checked.get(TAIL):   # the tail undoes no route: nothing to size
+        steps = replace(steps, scan_pages=steps.size(), size=None)
     if not apply:
         if checked.get(TAIL):
             return report(m1.READY, outcome=WOULD_ROLL_BACK, **shown)
         planned = unrouting.unroute(steps.unroute_store, str(checked['workspace_id']),
                                     steps.key(str(checked['workspace_id'])), apply=False, max_pages=steps.max_pages,
-                                    now=_clock(steps))
+                                    now=_clock(steps), scan_pages=steps.scan_pages)
         if planned['status'] != 'ready':
             return report(m1.REFUSED, reason=UNROUTE_STOPPED, unroute_reason=planned['reason'],
                           unroute_step=planned['stopped_at'], **shown)
@@ -172,7 +253,7 @@ def rollback_step(store: cutover.Store, m2_store: m2.Store, *, apply: bool, hold
 
 def _rolled_back(store: cutover.Store, m2_store: m2.Store, holder: str, steps: RollbackSteps,
                  report: Callable[..., dict[str, Any]]) -> dict[str, Any]:
-    """Steps 1 to 7 under the lock (the module docstring)."""
+    """Steps 1 to 8 under the lock (the module docstring)."""
     again = rollback_checks(store)
     if 'status' in again:
         return report(**again)
@@ -180,40 +261,81 @@ def _rolled_back(store: cutover.Store, m2_store: m2.Store, holder: str, steps: R
     shown = {key: again[key] for key in ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL) if key in again}
     held = cutover.held_store(m2_store, holder, store.renew_lock, delta=freeze_holder)
     undone: dict[str, Any] = {}
+    compared: dict[str, Any] = {}
+    written: dict[str, Any] = {}
     if not again.get(TAIL):
-        stopped = _before_the_unmark(store, held, holder, steps, again, undone)
+        stopped = _before_the_unmark(store, held, holder, steps, again, undone, compared, written)
         if stopped is not None:
             return report(**stopped, **shown)
     return _after_the_unmark(store, holder, steps, default, freeze_holder, report,
-                             {**shown, **({'routes': undone} if undone else {})})
+                             {**shown, **({'compared': compared} if compared else {}),
+                              **({'routes': undone} if undone else {}), **written})
 
 
 def _before_the_unmark(store: cutover.Store, held: Any, holder: str, steps: RollbackSteps, checked: Mapping[str, Any],
-                       undone: dict[str, Any]) -> dict[str, Any] | None:
-    """Steps 2 to 4: the comparison, the undo, the unmark; None when all three are done, else the stop."""
+                       undone: dict[str, Any], kept: dict[str, Any], written: dict[str, Any]) -> dict[str, Any] | None:
+    """Steps 2 to 5: the comparison (its ready answer kept in ``kept``, for the report), the undo, the opt-outs'
+    write-back (its counts in ``written``, kept on every later stop), the unmark; None when all are done, else the
+    stop."""
     default = str(checked['workspace_id'])
-    compared = steps.compare(held, holder)
+    compared = steps.compare(held, holder, default)
+    told = {name: value for name, value in compared.items()
+            if name not in ('status', 'reason', 'error_code', comparing.UNSUBSCRIBED_BACK, *REPORT_KEYS)}
     if compared.get('status') != m1.READY:
-        # an AWS error in the comparison is the run's own (exit 2), anything else its refusal: the cut-over's rule
-        status = m1.ERROR if compared.get('status') == m1.ERROR else m1.REFUSED
+        # an AWS error in the comparison is the run's own (exit 2), anything else its refusal: the cut-over's rule;
+        # the comparison's part (compare_step) and counts kept, so the operator sees which part stopped and how
+        errored = compared.get('status') == m1.ERROR
         why = compared.get('reason') or compared.get('error_code')
-        return {'status': status, 'reason': COMPARE_REFUSED,
-                **({'compare_reason': str(why)} if why is not None else {})}
+        return {'status': m1.ERROR if errored else m1.REFUSED, 'reason': COMPARE_ERROR if errored else COMPARE_REFUSED,
+                **({'compare_reason': str(why)} if why is not None else {}), **told}
+    kept.update(told)
     result = unrouting.unroute(steps.unroute_store, default, steps.key(default), apply=True,
-                               guard=_guard(store, holder), max_pages=steps.max_pages, now=_clock(steps))
+                               guard=_guard(store, holder), max_pages=steps.max_pages, now=_clock(steps),
+                               scan_pages=steps.scan_pages)
     if result['status'] != 'ready':
         return {'status': m1.REFUSED, 'reason': UNROUTE_STOPPED, 'unroute_reason': result['reason'],
                 'unroute_step': result['stopped_at'], 'routes': result['routes']}
     undone.update(result['routes'])
+    back = _written_back(store, steps, held, holder, default)
+    if 'status' in back:
+        return {**back, 'routes': undone}
+    written.update(back)
     refused = steps.unmark(default, str(checked['mark_holder']), str(checked['freeze_holder']), holder)
     if refused is not None:
-        return {'status': m1.REFUSED, 'reason': refused, 'routes': undone}
+        return {'status': m1.REFUSED, 'reason': refused, 'routes': undone, **written}
     return None
+
+
+def _written_back(store: cutover.Store, steps: RollbackSteps, held: Any, holder: str, default: str) -> dict[str, Any]:
+    """Step 4 (the module docstring): the wait after the undo, the participants read again, each opt-out it names
+    written back; its counts, or the stop (the counts written so far kept)."""
+    if steps.reread is None or steps.write_back is None:
+        return {'status': m1.REFUSED, 'reason': WRITE_BACK_NOT_WIRED}
+    timeout = store.longest_timeout()
+    if timeout is None:
+        return {'status': m1.REFUSED, 'reason': TIMEOUT_UNKNOWN}
+    if not cutover.wait_frozen(store, holder, timeout + 2 * cutover.CACHE_SECONDS):
+        return {'status': m1.REFUSED, 'reason': LOCK_LOST}
+    again = steps.reread(held, holder, default)
+    if again.get('status') != m1.READY:
+        errored = again.get('status') == m1.ERROR
+        why = again.get('reason') or again.get('error_code')
+        told = {name: value for name, value in again.items()
+                if name not in ('status', 'reason', 'error_code', comparing.UNSUBSCRIBED_BACK, *REPORT_KEYS)}
+        return {'status': m1.ERROR if errored else m1.REFUSED, 'reason': REREAD_ERROR if errored else REREAD_REFUSED,
+                **({'compare_reason': str(why)} if why is not None else {}), **told}
+    counts = dict(steps.write_back(list(again.get(comparing.UNSUBSCRIBED_BACK) or []), default, holder,
+                                   lambda: store.renew_lock(holder)))
+    if counts.pop('lock_lost', False):
+        return {'status': m1.REFUSED, 'reason': LOCK_LOST, **counts}
+    if 'error_code' in counts:
+        return {'status': m1.ERROR, 'reason': WRITE_BACK_ERROR, **counts}
+    return counts
 
 
 def _after_the_unmark(store: cutover.Store, holder: str, steps: RollbackSteps, default: str, freeze_holder: str,
                       report: Callable[..., dict[str, Any]], shown: Mapping[str, Any]) -> dict[str, Any]:
-    """Steps 5 to 7: the saved links dropped, the wait, the freeze lifted and the hold's alarm deleted."""
+    """Steps 6 to 8: the saved links dropped, the wait, the freeze lifted and the hold's alarm deleted."""
     dropped = routes.drop_saved_links(steps.unroute_store.routes, default, apply=True, guard=_guard(store, holder),
                                       max_pages=steps.max_pages)
     if dropped['status'] != 'ready':
@@ -223,11 +345,16 @@ def _after_the_unmark(store: cutover.Store, holder: str, steps: RollbackSteps, d
         return report(m1.REFUSED, reason=TIMEOUT_UNKNOWN, **shown)
     if not cutover.wait_frozen(store, holder, timeout + 2 * cutover.CACHE_SECONDS):
         return report(m1.REFUSED, reason=LOCK_LOST, **shown)
+    refused = deploy_refusal(store)   # read again: the waits are long, and a deploy may have landed meanwhile
+    if refused is not None:
+        return report(**refused, **shown)
     if not store.delete_freeze(cutover.HOLDER_PREFIX):
         return report(m1.REFUSED, reason=FREEZE_NOT_LIFTED, **shown)
     alarm = {} if store.delete_hold_schedule(freeze_holder) else {'hold_alarm_left': True}
+    # 7.603.00 (j): the freeze check of a run that left the row with no hold goes with it too
+    check = {} if store.delete_freeze_check(freeze_holder) else {'freeze_check_left': True}
     return report(m1.READY, outcome=ROLLED_BACK, freeze_lifted=True, saved_links_dropped=dropped['dropped'],
-                  **shown, **alarm)
+                  **shown, **alarm, **check)
 
 
 def _guard(store: cutover.Store, holder: str) -> Callable[[], None]:
@@ -269,38 +396,101 @@ def unmark_for(transact: Callable[..., Any], *, workspaces_table: str, aggregate
     return unmark
 
 
-def compare_apply_refused(now: Callable[[], datetime]) -> dict[str, Any]:
-    """``rollback --apply``'s refusal from the command line (``COMPARE_NOT_BUILT``), before any read."""
-    return m2.Reporter(ROLLBACK, True, now)(m1.REFUSED, reason=COMPARE_NOT_BUILT)
+def write_back_items(entry: Mapping[str, str], *, table: str, default: str, holder: str, at: str,
+                     key: bytes) -> list[dict[str, Any]]:
+    """One opt-out's write-back, in the resource client's plain values (the module docstring's step 4): the
+    deployment's row set unsubscribed while it exists and is not already, and its audit row, put only if new."""
+    row_key = {'pk': entry['pk'], 'sk': entry['sk']}
+    return [
+        {'Update': {'TableName': table, 'Key': row_key,
+                    'UpdateExpression': 'SET #s = :u, unsubscribed_at = if_not_exists(unsubscribed_at, :at), '
+                                        'updated_at = :updated',
+                    'ConditionExpression': 'attribute_exists(pk) AND #s <> :u',
+                    'ExpressionAttributeNames': {'#s': 'status'},
+                    'ExpressionAttributeValues': {':u': STATUS_UNSUBSCRIBED, ':at': entry['unsubscribed_at'],
+                                                  ':updated': entry['updated_at']}}},
+        {'Put': {'TableName': table, 'ConditionExpression': 'attribute_not_exists(pk)',
+                 'Item': {'pk': UNSUBSCRIBE_AUDIT_PK,
+                          'sk': f"{default}#{m2.copier.keyed_digest(key, entry['pk'] + '#' + entry['sk'])}#{holder}",
+                          'kind': 'rollback_unsubscribe', 'at': at, 'rolled_back_by': holder}}},
+    ]
+
+
+def write_back_for(transact: Callable[..., Any], *, participants_table: str, now: Callable[[], datetime],
+                   key: Callable[[str], bytes]
+                   ) -> Callable[[list[Mapping[str, str]], str, str, Callable[[], bool]], dict[str, Any]]:
+    """``RollbackSteps.write_back`` over the resource client's ``transact_write_items``: each opt-out's transaction
+    (the audit row's digest keyed by default's migration key, ``key``), the hold renewed every ``RENEW_EVERY`` (a
+    failed renewal stops, ``lock_lost``); one whose row is unsubscribed already (or gone) counted apart; any other
+    AWS error stops with its code (``error_code``: a conflict, throttling, an audit row already there, which is never
+    overwritten), the counts so far kept either way."""
+    def write_back(entries: list[Mapping[str, str]], default: str, holder: str,
+                   renew: Callable[[], bool]) -> dict[str, Any]:
+        counts: dict[str, Any] = {'unsubscribes_written_back': 0, 'unsubscribes_already': 0}
+        digest_key = key(default)
+        for done, entry in enumerate(entries):
+            if done % m2.RENEW_EVERY == 0 and not renew():
+                return {**counts, 'lock_lost': True}
+            try:
+                # the run's and the row's token: a retry of a write that landed (its answer lost) is idempotent,
+                # never read as unsubscribed already (DynamoDB keeps a token ten minutes)
+                token = m2.copier.keyed_digest(digest_key, f"{holder}#{entry['pk']}#{entry['sk']}")[:36]
+                transact(TransactItems=write_back_items(entry, table=participants_table, default=default,
+                                                        holder=holder, at=now().isoformat(), key=digest_key),
+                         ClientRequestToken=token)
+            except (ClientError, BotoCoreError) as error:   # a lost connection too: the counts so far kept
+                if not isinstance(error, ClientError) or not cancelled_by_condition(error, 0):
+                    return {**counts, 'error_code': str(m1.s0.error_code(error))}
+                counts['unsubscribes_already'] += 1
+                continue
+            counts['unsubscribes_written_back'] += 1
+        return counts
+    return write_back
+
+
+def rollback_steps_for(aws: Any, deployment: m1.Deployment, *, max_pages: int | None,
+                       now: Callable[[], datetime] = m1.utc_now) -> RollbackSteps:
+    """The rollback's steps on boto3 for its command line: the undo's store, default's migration key (unwrapped once
+    a run), the comparison (migration_rollback_compare.py ``compare``), the unmark transaction, the participants'
+    read after the undo and the opt-outs' write-back, M1's page cap (``max_pages``, as the copy's: revoked tokens are
+    kept for good, so a large deployment passes a larger one rather than meet the routes' default under the freeze),
+    and the participant tokens' cap sized from the table once the checks pass (migration_wiring.py ``scan_pages``,
+    at least M1's). Every step on the run's clock ``now``."""
+    tables = {name: deployment.family_tables[name]
+              for name in (routes.PROJECTS_TABLE, routes.AGGREGATES_TABLE, routes.PARTICIPANTS_TABLE)}
+    workspaces = deployment.tables['workspaces']
+    resource = aws.resource('dynamodb')
+    transact = resource.meta.client.transact_write_items
+    key = wiring.key_for(aws, deployment)
+    floor = max_pages or routes.MAX_PAGES
+    return RollbackSteps(
+        unroute_store=unrouting.dynamodb_store(resource, tables, workspaces), key=key,
+        compare=lambda held, holder, default: comparing.compare(held, holder, default,
+                                                                now=lambda: now().isoformat()),
+        unmark=unmark_for(transact, workspaces_table=workspaces, aggregates_table=tables[routes.AGGREGATES_TABLE],
+                          now=now),
+        reread=lambda held, holder, default: comparing.participants_again(held, holder, default,
+                                                                           at=now().isoformat()),
+        write_back=write_back_for(transact, participants_table=tables[routes.PARTICIPANTS_TABLE], now=now, key=key),
+        max_pages=floor, scan_pages=floor,
+        size=lambda: wiring.scan_pages(*wiring.participants_size(aws, tables[routes.PARTICIPANTS_TABLE]), floor=floor))
 
 
 def main(argv: list[str] | None = None) -> int:
-    """The dry run on boto3 (M1's wiring): the checks and the undo's check pass, the report written (M2's
-    ``run_and_report``); ``--apply`` refused before any read."""
+    """The rollback on boto3 (M1's wiring), the report written (M2's ``run_and_report``): the dry run's checks and
+    the undo's check pass, or, with ``--apply``, the rollback under its own hold."""
     options = m2.step_arguments("M4's rollback of a held cut-over.", (ROLLBACK,), REPORT_NAME).parse_args(argv)
     context: dict[str, Any] = {'region': options.region, 'stacks': m1.deployment_stacks(options.prefix)}
 
     def run(aws: Any) -> dict[str, Any]:
-        if options.apply:
-            return compare_apply_refused(m1.utc_now)
+        if options.apply and not aws.region_name:   # by name, before any read (the cut-over's rule)
+            return m2.Reporter(ROLLBACK, True, m1.utc_now)(m1.REFUSED, reason=cutover.REGION_UNKNOWN)
         deployment = m1.read_deployment(aws, options.prefix)
-        tables = {routes.PROJECTS_TABLE: deployment.family_tables[routes.PROJECTS_TABLE],
-                  routes.AGGREGATES_TABLE: deployment.family_tables[routes.AGGREGATES_TABLE]}
-        workspaces = deployment.tables['workspaces']
-        control = aws.resource('dynamodb').Table(workspaces)
-        steps = RollbackSteps(
-            unroute_store=unrouting.dynamodb_store(aws.resource('dynamodb'), tables, workspaces),
-            key=lambda ws: m2.migration_key(control, aws.client('kms'), m1.kms_key(deployment.resources), ws, False),
-            compare=lambda _held, _holder: {'status': m1.REFUSED, 'reason': COMPARE_NOT_BUILT},
-            # the real transaction, wired now; the dry run never sends it, and the apply is refused above
-            unmark=unmark_for(aws.resource('dynamodb').meta.client.transact_write_items, workspaces_table=workspaces,
-                              aggregates_table=tables[routes.AGGREGATES_TABLE], now=m1.utc_now),
-            # M1's page cap (--max-pages, as the copy's): revoked tokens are kept for good, so a large deployment
-            # passes a larger one rather than meet the routes' default under the freeze
-            max_pages=options.max_pages or routes.MAX_PAGES)
+        steps = rollback_steps_for(aws, deployment, max_pages=options.max_pages)
         store = cutover.store_for(aws, deployment)
         m2_store = m2.store_for(aws, deployment, max_pages=options.max_pages, prefix=options.prefix)
-        return rollback_step(store, m2_store, apply=False, holder=cutover.new_holder(), now=m1.utc_now, steps=steps)
+        return rollback_step(store, m2_store, apply=options.apply, holder=cutover.new_holder(), now=m1.utc_now,
+                             steps=steps)
 
     return m2.run_and_report(options, context, run, REPORT_NAME)
 

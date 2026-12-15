@@ -7,9 +7,11 @@ migrate_mark.py's one transaction; once a mark exists no run lifts the freeze); 
 ``close_held``: scripts/workspaces/migrate_close.py's one transaction, which opens writes and lets the schedules
 take default), called by the opening (M3-5, scripts/workspaces/migrate_opening.py, 7.525.00: the routes, the
 counters, step 7's last check, ``open_writes``, then the close); and the hold (step 6, 7.533.00: ``run --hold`` ends
-after the routes, ``resume_step`` takes step 7 in a new run). The rest of M3-3b (the full verify, which ``run`` needs
-before it can mark, and the last check's read-back) and M2's counters' rebuild come in their own slices; ``run
---apply`` and ``resume --apply`` stay refused until they land.
+after the routes, ``resume_step`` takes step 7 in a new run). M3-3b's verify, step 7's last check, M2's counters' rebuild and the
+opening's real steps are built (7.603.00, scripts/workspaces/migration_m3_checks.py and migration_wiring.py), and
+``run --apply --hold`` and ``resume --apply`` run them (``applied_run``; their refusal lifted at 7.603.00, the
+owner's word of 12-14 20:25). Their preconditions are held at run time: M1's dry run (the freeze's opening, step 5)
+refuses anything but ready.
 
 **The cut-over runs as one process, under one hold of the migration lock, from the freeze to the opening of writes**
 (the lock's own design, shared/migration_lock.py: "M3 from its freeze to its last step before writes open"). The
@@ -19,10 +21,11 @@ step 6's hold, a stopped run: they read the row then and wait while its hold's e
 (7.533.00, lambda/jobs/retention/migration_hold.py). The scheduled jobs' skips read the row, and that is
 what defers the retention window's scheduled run.
 So every applied freeze, alone or in ``run``, lifts its row before it releases the lock (``lifted``) unless a mark
-exists (M3-4 part 2: from the mark the row stands until step 7 or the rollback), and the command
-line refuses ``freeze --apply`` and ``run --apply`` until the deployment's writes answer 503 under the row (M3-2):
-without them a freeze stops the scheduled jobs only, and M1's check under it reads queues and running work, not
-request writes. The dry runs (``freeze``, ``run``) and ``unfreeze`` run now. The freeze's engine:
+exists (M3-4 part 2: from the mark the row stands until step 7 or the rollback). The command line refuses
+``freeze --apply`` (the freeze runs with the cut-over, ``run``), ``run --apply`` without ``--hold``, and ``run --apply``
+without ``--accept-erasure-panel-gap`` (TENETS.md D5's gap); ``run --apply --hold`` and ``resume --apply`` run since
+7.603.00, M1's dry run (its release check: the deployment's writes answer
+503 under the row, M3-2) refusing anything but ready before any lock. The freeze's engine:
 
 1. no mark (``marked``: the deployment has moved, the cut-over cannot start again);
 2. default is the migration's own, still ``migrating`` (none: ``no_default``; another workspace holds the slug:
@@ -80,10 +83,11 @@ under the freeze, asked once with this run's own holder, given to every step, ``
 again, at most ``MAX_STEP_RUNS``; the first refusal stops it, ``delta_refused`` (an AWS error: ``delta_error``, the
 run's error); an item changed since M2 is put again over the migration's own copy by the step itself, 3h-M3-3b's
 ``recopied``), then the counts' check (no row object removed since M2, else ``delta_changed``); then, whatever it found, the row lifted and
-the lock released. A complete run is ``delta_unchanged``: **not yet the design's verify** (step 3: every count and
-digest compared with M2's own records, which also finds an item deleted since M2), which is M3-3b's with the re-copy.
+the lock released. A complete delta is ``delta_unchanged``; then the design's verify (step 3, built in 7.603.00: every count and digest
+compared with M2's own records, ``migration_m3_checks.verify_all``) runs before the mark.
 
-Usage (from voc-datalake/, a clean checkout of the deployed release; no ``--apply`` of ``freeze`` or ``run`` yet):
+Usage (from voc-datalake/, a clean checkout of the deployed release; ``freeze --apply`` refused, ``run --apply``
+only with ``--hold`` and ``--accept-erasure-panel-gap``, TENETS.md D5's gap acknowledged):
     .venv/bin/python scripts/workspaces/migrate_cutover.py {freeze,unfreeze,run,resume} [--apply]
         [--hold] [--hold-max SECONDS]  (run: end after step 5's routes, for resume; the hold an hour, four at most)
         [--prefix PREFIX] [--region REGION] [--report PATH]
@@ -132,6 +136,9 @@ RENEW_SECONDS: Final = 300
 UNDER_FREEZE_MAX_WAIT: Final = 1800
 #: The command line's refusal of ``freeze --apply`` until the cut-over runs as one process (the module docstring).
 FREEZE_RUNS_WITH_THE_CUT_OVER: Final = 'freeze_runs_with_the_cut_over'
+#: (7.603.00, precondition (j)) The freeze check not put: the run stops before a new row lands (a resumed row's is
+#: lifted).
+FREEZE_ALARM_NOT_SET: Final = 'freeze_alarm_not_set'
 #: The mark M3-4 writes in voc-workspaces (``migrated_to``; shared/migration_mark.py, the one key every reader
 #: shares); read here so a freeze never starts, and an unfreeze never lifts, once the deployment has moved.
 MARK_KEY: Final = migration_mark.MARK_KEY
@@ -206,9 +213,10 @@ _GONE_UNDER_THE_MARK: Final = 'gone_under_the_mark'
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'freeze_holder',
                      'frozen_at', 'wait_seconds', 'resumed', 'under_freeze', 'operator', 'freeze_lifted',
                      'delta_steps', 'delta_step', 'delta_reason', 'delta_status', 'changed', 'verify_reason',
+                     'verify_step',
                      'marked_at', 'freeze_kept', 'opening_reason', 'opening_stopped_at', 'opening_freeze_state',
-                     'opening_step_reason', 'opening_held', HOLD_UNTIL, 'opening_begun',
-                     'hold_alarm_left')
+                     'opening_step_reason', 'opening_step_part', 'opening_held', HOLD_UNTIL, 'opening_begun',
+                     'hold_alarm_left', 'freeze_check_left')
 
 
 @dataclass(frozen=True)
@@ -265,6 +273,15 @@ class Store:
     #: Unwired puts nothing, and deletes nothing (True: nothing to delete).
     schedule_hold: Callable[[str, str], bool] = lambda _freeze_holder, _until: False
     delete_hold_schedule: Callable[[str], bool] = lambda _freeze_holder: True
+    #: (7.603.00, precondition (j)) The freeze check (scripts/workspaces/migrate_hold_alarm.py, its module docstring):
+    #: put for the freeze's holder just before a new row lands, or for a resumed row's own holder (False when not:
+    #: the run stops ``freeze_alarm_not_set`` before a new row, a resumed row's lifted), pushed forward on the run's
+    #: renewals by the wiring (``renew_lock``; the timing: docs/multi-workspace.md (j)), deleted once the freeze is
+    #: lifted or its hold recorded (False when an AWS error left it: it then fires and finds the freeze gone, or a
+    #: hold, and prints nothing). The stubs' defaults put and
+    #: delete nothing (True); ``store_for`` wires both.
+    schedule_freeze_check: Callable[[str], bool] = lambda _freeze_holder: True
+    delete_freeze_check: Callable[[str], bool] = lambda _freeze_holder: True
     #: M1's release check read again (the route split, slice B: the hold's deploy changes every function): None when
     #: the checkout is clean and the release every function carries, else the check's detail. Unwired refuses: resume
     #: stops ``release_not_deployed``.
@@ -273,6 +290,10 @@ class Store:
     #: ``switch_off``: each ``<name>: <reason>``; empty when every one carries it, its update finished). Unwired names
     #: that it is not wired: resume stops ``projects_switch_off``.
     projects_switch: Callable[[], list[str]] = lambda: [SWITCH_NOT_WIRED]
+    #: What keeps the projects' switch on (migrate_switch.py ``switch_on``: each ``<name>: <reason>``; empty when no
+    #: function carries it, every update finished): M4's rollback lifts the freeze only with none. Unwired names that
+    #: it is not wired, so the rollback refuses.
+    projects_switch_on: Callable[[], list[str]] = lambda: [SWITCH_NOT_WIRED]
 
 
 def new_holder() -> str:
@@ -292,8 +313,8 @@ def freeze_row_for(holder: str, at: datetime, *, release: str, operator: str) ->
 
 def wait_frozen(store: Store, holder: str, seconds: int) -> bool:
     """Sleep ``seconds`` in parts of at most ``RENEW_SECONDS``, renewing the lock after each: False when a renewal
-    finds the hold lost. The freeze's wait, and M4's rollback's before it lifts the freeze
-    (scripts/workspaces/migrate_rollback.py)."""
+    finds the hold lost. The freeze's wait, and M4's rollback's two: after its undo, before it reads the
+    participants again, and before it lifts the freeze (scripts/workspaces/migrate_rollback.py)."""
     left = seconds
     while left > 0:
         part = min(RENEW_SECONDS, left)
@@ -349,6 +370,10 @@ def lifted(store: Store, holder: str, work: Callable[[], dict[str, Any]],
         opening = result.get('opening') or {}
         lifted_now = opening.get('freeze_lifted') is True or 'freeze_state' in opening
         kept = None
+    # 7.603.00 (j): the freeze check goes with the row (the close's lift too); one left fires, finds it gone, prints
+    # nothing
+    if lifted_now and not store.delete_freeze_check(str(result.get('freeze_holder') or holder)):
+        result = {**result, 'freeze_check_left': True}
     return {**result, 'freeze_lifted': lifted_now, **({'freeze_kept': kept} if kept else {})}
 
 
@@ -372,6 +397,10 @@ def _lift(store: Store, holder: str) -> tuple[bool, str | None]:
             # no routes and default read-only (the GO agent's 00:4x)
             print('a mark exists: the freeze row stays, for the opening of writes or the rollback', file=sys.stderr)
             return False, KEPT_MARKED
+        if store.projects_switch_on():   # deployed during the run: lifted, nobody's keys would serve (7.603.00)
+            print("a function carries the projects' switch: the freeze row stays; redeploy without it, then unfreeze",
+                  file=sys.stderr)
+            return False, KEPT_SWITCH_ON
         if store.delete_freeze(HOLDER_PREFIX):
             return True, None
         # refused: by the delete's own check that no mark is there (one landed since the read just above), or by the
@@ -408,6 +437,11 @@ def freeze_opening(store: Store, dry_run: Callable[[str | None], Mapping[str, An
     frozen = store.freeze_row()
     if frozen is not None and not is_m3s(frozen):
         return report(m1.REFUSED, reason=FREEZE_FOREIGN, workspace_id=found)
+    # the switch is deployed during the hold, after the mark: a run (or freeze) starting with it on (a rollback
+    # stopped before its lift leaves that state) would lift the freeze into nobody's keys on any stop before the mark
+    on = store.projects_switch_on()
+    if on:
+        return report(m1.REFUSED, reason=PROJECTS_SWITCH_ON, switch_on=list(on), workspace_id=found)
     timeout = store.longest_timeout()
     if timeout is None:
         return report(m1.REFUSED, reason=TIMEOUT_UNKNOWN, workspace_id=found)
@@ -426,16 +460,13 @@ def freeze_held(store: Store, dry_run: Callable[[str | None], Mapping[str, Any]]
     again."""
     if store.mark_row() is not None:
         return report(m1.REFUSED, reason=MARKED, **shown)
-    frozen = store.freeze_row()
-    if frozen is not None and not is_m3s(frozen):
-        return report(m1.REFUSED, reason=FREEZE_FOREIGN, **shown)
-    shown = {**shown, 'resumed': frozen is not None}
-    if frozen is None:
-        row = freeze_row_for(holder, now(), release=store.release(), operator=store.operator())
-        if not store.put_freeze(row):
-            return report(m1.REFUSED, reason=FREEZE_FOREIGN, **shown)
-        frozen = row
+    frozen, resumed, refused = _standing_freeze(store, holder, now)
+    if frozen is None:   # another's row read (shown as it was), or no row of this run's (shown not resumed)
+        return report(m1.REFUSED, reason=refused, **(shown if resumed else {**shown, 'resumed': False}))
+    shown = {**shown, 'resumed': resumed}
     held = {**shown, 'freeze_holder': frozen['holder'], 'frozen_at': frozen.get('frozen_at')}
+    if refused is not None:   # a resumed row whose check could not be put: lifted by ``lifted``
+        return report(m1.REFUSED, reason=refused, **held)
     if not wait_frozen(store, holder, wait):
         return report(m1.REFUSED, reason=LOCK_LOST, **held)
     under = dry_run(holder)
@@ -447,6 +478,27 @@ def freeze_held(store: Store, dry_run: Callable[[str | None], Mapping[str, Any]]
     if not store.still_held(holder):  # M1's scans ran after the last renewal: the hold read again before ready
         return report(m1.REFUSED, reason=LOCK_LOST, under_freeze=under_freeze, **held)
     return report(m1.READY, outcome=FROZEN, under_freeze=under_freeze, **held)
+
+
+def _standing_freeze(store: Store, holder: str,
+                     now: Callable[[], datetime]) -> tuple[Mapping[str, Any] | None, bool, str | None]:
+    """``freeze_held``'s row, its freeze check put (7.603.00 (j): from here a freeze this run leaves standing is
+    alarmed once its renewals stop): M3's own row already there (resumed), its check put for the row's own holder;
+    else this run's check put first and then its row, only if absent (a kill between the two leaves a check that finds
+    no row and prints nothing; a put lost to another deletes the check). Returns the row (None: none of this run's),
+    whether a row was there, and the refusal (``FREEZE_FOREIGN``, ``FREEZE_ALARM_NOT_SET``) or None."""
+    frozen = store.freeze_row()
+    if frozen is not None:
+        if not is_m3s(frozen):
+            return None, True, FREEZE_FOREIGN
+        return frozen, True, None if store.schedule_freeze_check(str(frozen['holder'])) else FREEZE_ALARM_NOT_SET
+    if not store.schedule_freeze_check(holder):
+        return None, False, FREEZE_ALARM_NOT_SET
+    row = freeze_row_for(holder, now(), release=store.release(), operator=store.operator())
+    if store.put_freeze(row):
+        return row, False, None
+    store.delete_freeze_check(holder)   # a check left finds another's row and prints nothing
+    return None, False, FREEZE_FOREIGN
 
 
 def held_store(store: m2.Store, holder: str, renew: Callable[[str], bool], *, delta: str) -> m2.Store:
@@ -498,7 +550,8 @@ def delta_steps() -> list[str]:
     gains is in the delta too, but for two moves: ``objects`` runs just before ``feedback``, whose gate reads the
     objects walk's end (``_objects_walk_done``) under the delta's own walk name, which only the delta's objects walk
     writes; and ``delta-gone`` (``DELTA_GONE``) last (when the delta reaches it: a refusal ends the delta before it).
-    ``members`` adds the accounts added to the groups since M2's pass."""
+    ``members`` adds the accounts added to the groups since M2's pass and settles default to them (7.603.00, ruling
+    B: a member no group lists removed, a role the groups changed set, each named)."""
     names = [name for name in m2.STEP_RUNS if name not in (m2.CREATE_DEFAULT, m2.OBJECTS, DELTA_GONE)]
     names.insert(names.index(m2.FEEDBACK_STEP), m2.OBJECTS)
     return [*names, DELTA_GONE]
@@ -519,14 +572,24 @@ def _changed_families(report: Mapping[str, Any]) -> list[str]:
                   if any(int((counts or {}).get(count) or 0) for count in CHANGED_COUNTS))
 
 
+#: The members step's names of what it settled (ruling B, 7.603.00; migrate_copy.py ``Settled.named``), carried into
+#: the run's report from the delta on, so the owner reads every new admin, removal and role set before default opens.
+MEMBERS_NAMED: Final = ('members_raised_to_admin', 'members_removed', 'members_roles_set')
+
+
 def _delta(m2_store: m2.Store, steps: Mapping[str, Callable[..., dict[str, Any]]], dry_run: Callable[[], Any],
-           holder: str, now: Callable[[], datetime]) -> tuple[dict[str, Any] | None, dict[str, list[str]]]:
+           holder: str, now: Callable[[], datetime], named: dict[str, Any],
+           ) -> tuple[dict[str, Any] | None, dict[str, list[str]]]:
     """Each delta step, inside the hold (``m2_store`` is ``held_store``'s), rerun while it says ``more_pages``: the
-    first refusal or error (the step, its reason) or None, and each step's families that changed since M2."""
+    first refusal or error (the step, its reason) or None, and each step's families that changed since M2; every
+    step's ``MEMBERS_NAMED`` fields, stopped or not, gathered into ``named``."""
     changed: dict[str, list[str]] = {}
     for name, step in steps.items():
         for _ in range(MAX_STEP_RUNS):
             done = step(m2_store, dry_run, apply=True, holder=holder, now=now)
+            for field in MEMBERS_NAMED:
+                if done.get(field):
+                    named[field] = [*named.get(field, []), *done[field]]
             if done.get('run_recorded') is False:  # its writes made, its D4 record missing: stop, named, whatever else
                 if families := _changed_families(done):
                     changed[name] = families
@@ -566,7 +629,7 @@ def answered_once(dry_run: Callable[[str | None], Mapping[str, Any]], holder: st
 def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], Mapping[str, Any]], *, apply: bool,
              holder: str, now: Callable[[], datetime],
              steps: Mapping[str, Callable[..., dict[str, Any]]] | None = None,
-             verify: Callable[[m2.Store, str], Mapping[str, Any]] | None = None,
+             verify: Callable[[m2.Store, str, str], Mapping[str, Any]] | None = None,
              opening: Callable[[m2.Store, str, str, str], Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """The cut-over's one process, so far (M3-3): ``freeze_opening``; then, applied, one take of the lock as
     ``holder``, kept, renewed, until the run's end: ``freeze_held``, the delta (each M2 step after create-default in
@@ -576,8 +639,9 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
     the counts' check (a row object removed since M2, ``CHANGED_COUNTS``: ``delta_changed``, named). With no
     ``verify`` (so until M3-3b builds it) a complete run is ``delta_unchanged``. With one, ``opening`` is required
     (``opening_not_built`` before anything is read: a mark with nothing after it would leave the deployment frozen with
-    no tool to go on or back, round 1's F-2); the verify, given the held store and the holder (a read-back of default
-    renews the hold as the delta does), answers ready with its summary or refuses (``verify_refused``); ready, the mark
+    no tool to go on or back, round 1's F-2); the verify, given the held store, the holder and default's id
+    (migration_m3_checks.py ``verify_all``; a read-back of default renews the hold as the delta does), answers ready
+    with its summary or refuses (``verify_refused``); ready, the mark
     (``mark_held``, ``mark_written``), then the opening inside the same hold: ``opening(held, holder, default,
     freeze_holder)``, steps 5 to 7. Its contract, for M3-4's routes and M3-5: the routes, step 5's record of the rows
     that now serve default with their digests (the runner's, which the rollback and the cleanup compare against) and
@@ -609,9 +673,11 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
         if frozen.get('status') != m1.READY:
             return frozen
         held = held_store(m2_store, holder, store.renew_lock, delta=str(frozen['freeze_holder']))
-        stopped, changed = _delta(held, runs, lambda: under_freeze(holder), holder, now)
-        shown = {key: frozen[key] for key in ('workspace_id', 'wait_seconds', 'resumed', 'freeze_holder',
-                                                'frozen_at', 'under_freeze') if key in frozen}
+        named: dict[str, Any] = {}
+        stopped, changed = _delta(held, runs, lambda: under_freeze(holder), holder, now, named)
+        shown = {**{key: frozen[key] for key in ('workspace_id', 'wait_seconds', 'resumed', 'freeze_holder',
+                                                   'frozen_at', 'under_freeze') if key in frozen},
+                 **named}   # the members the delta settled, by sub, on every report from here (the raises first)
         if stopped is not None:  # an AWS error in a step is the run's own error (exit 2), a refusal its refusal
             errored = stopped['delta_status'] == m1.ERROR
             status, reason = (m1.ERROR, DELTA_ERROR) if errored else (m1.REFUSED, DELTA_REFUSED)
@@ -620,10 +686,12 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
             return report(m1.REFUSED, reason=DELTA_CHANGED, changed=changed, **shown)
         if verify is None:  # no verify yet (M3-3b's): no mark either, the run ends here as before
             return report(m1.READY, outcome=DELTA_UNCHANGED, delta_steps=list(runs), **shown)
-        verified = verify(held, holder)  # step 3: READY with the digests' summary, else its refusal or error
+        verified = verify(held, holder, str(shown['workspace_id']))  # step 3: READY with the summary, else a stop
         if verified.get('status') != m1.READY:
             status, reason = _stopped(verified, VERIFY_REFUSED)
-            return report(status, reason=reason, verify_reason=_why(verified), delta_steps=list(runs), **shown)
+            return report(status, reason=reason, verify_reason=_why(verified), delta_steps=list(runs),
+                          **({'verify_step': step} if (step := _code(verified.get('verify_step'))) else {}),
+                          **shown)
         marked = mark_held(store, report, holder, {**shown, 'delta_steps': list(runs)},
                            verified.get('summary') or {}, now, marking=marking)
         if marked.get('outcome') != MARK_WRITTEN or opening is None:   # opening is never None here (refused at
@@ -653,7 +721,8 @@ def _opening_stop_fields(kept: Mapping[str, Any]) -> dict[str, Any]:
     and step, the freeze's state a lost close read back, an injected step's own reason, the opening's codes."""
     return {'opening_reason': kept.get('reason'), 'opening_stopped_at': kept.get('stopped_at'), 'opening': kept,
             **({'opening_freeze_state': kept['freeze_state']} if 'freeze_state' in kept else {}),
-            **({'opening_step_reason': kept['step_reason']} if 'step_reason' in kept else {})}
+            **({'opening_step_reason': kept['step_reason']} if 'step_reason' in kept else {}),
+            **({'opening_step_part': kept['step_part']} if 'step_part' in kept else {})}
 
 
 def _stopped(answer: Mapping[str, Any], refused: str) -> tuple[str, str]:
@@ -678,6 +747,14 @@ def _why(answer: Mapping[str, Any]) -> str | None:
     return _code(answer.get('reason') or answer.get('error_code'))
 
 
+def _codes(value: object) -> list[str] | None:
+    """A list as the report keeps it, each entry ``_code``'s (a code, else ``unnamed``), or None for none."""
+    if not isinstance(value, list):
+        return None
+    kept = [code for code in (_code(item) for item in value) if code is not None]
+    return kept or None
+
+
 def _opening_kept(answer: Mapping[str, Any]) -> dict[str, Any]:
     """What the run's report keeps of the opening's answer (round 3's S3-3): its status, its reason and step as codes,
     whether it lifted the freeze, and the freeze's state when it could not tell (``freeze_state``, a code: 7.505.00's
@@ -687,8 +764,20 @@ def _opening_kept(answer: Mapping[str, Any]) -> dict[str, Any]:
             'freeze_state': _code(answer.get('freeze_state')),
             # 7.525.00: why an injected step (the counters, the last check) stopped, its own reason or AWS code
             'step_reason': _code(answer.get('step_reason') or answer.get('last_check_reason')),
+            # 7.603.00: the injected step's own part that stopped (the last check's rows, members or tokens)
+            'step_part': _code(answer.get('step_part')),
             # 7.533.00: a held opening (``run --hold``: it ended after the routes, for ``resume``)
-            'held': True if answer.get('outcome') == 'held' else None}
+            'held': True if answer.get('outcome') == 'held' else None,
+            # 7.603.00: the counters' note of the deployment's drift (its metric families as codes, and its rows)
+            'counters_drift': _codes(answer.get('counters_drift')),
+            'counters_drift_rows': answer.get('counters_drift_rows') if isinstance(
+                answer.get('counters_drift_rows'), int) else None,
+            'counters_drift_unread': True if answer.get('counters_drift_unread') is True else None,
+            # 7.603.00 (5d-2): the seconds from the participants' re-read to the close's end, and its carries
+            'reread_seconds': answer.get('reread_seconds') if isinstance(answer.get('reread_seconds'), int | float)
+            and not isinstance(answer.get('reread_seconds'), bool) else None,
+            'reread_carried': answer.get('reread_carried') if isinstance(answer.get('reread_carried'), int)
+            and not isinstance(answer.get('reread_carried'), bool) else None}
     return {name: value for name, value in kept.items() if value is not None}
 
 
@@ -926,16 +1015,24 @@ def unfreeze_step(store: Store, *, apply: bool, holder: str, now: Callable[[], d
     if not is_m3s(frozen):
         return report(m1.REFUSED, reason=FREEZE_FOREIGN)
     shown = {'freeze_holder': frozen['holder'], 'frozen_at': frozen.get('frozen_at')}
+    on = store.projects_switch_on()   # lifted with the projects' switch on, nobody's keys would serve (M4's rule)
+    if on:
+        return report(m1.REFUSED, reason=PROJECTS_SWITCH_ON, switch_on=list(on), **shown)
     if not apply:
         return report(m1.READY, outcome=WOULD_UNFREEZE, **shown)
 
     def lift() -> dict[str, Any]:
         if store.mark_row() is not None:  # read again under the lock: a mark set meanwhile keeps the freeze
             return report(m1.REFUSED, reason=MARKED, **shown)
+        again = store.projects_switch_on()   # and the switch: a deploy may have landed meanwhile
+        if again:
+            return report(m1.REFUSED, reason=PROJECTS_SWITCH_ON, switch_on=list(again), **shown)
         if not store.delete_freeze(HOLDER_PREFIX):  # the delete's own mark check, or its holder's: named by which
             return report(m1.REFUSED, reason=MARKED if store.mark_row() is not None else FREEZE_FOREIGN, **shown)
-        # no hold alarm to delete (7.540.00): unfreeze lifts only before any mark, and a hold is put only after one
-        return report(m1.READY, outcome=UNFROZEN, **shown)
+        # no hold alarm to delete (7.540.00): unfreeze lifts only before any mark, and a hold is put only after one;
+        # the freeze check of the run that left the row goes with it (7.603.00)
+        left = {} if store.delete_freeze_check(str(frozen['holder'])) else {'freeze_check_left': True}
+        return report(m1.READY, outcome=UNFROZEN, **shown, **left)
 
     return m2.under_lock(store, holder, report, lift)
 
@@ -1025,6 +1122,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
     aggregates = dynamodb.Table(deployment.family_tables['voc-aggregates'])
     lock = m2.lock_wiring(aggregates, now)
     alarm = _hold_alarm_wiring(aws, deployment)
+    check = FreezeCheckWiring(alarm.found, now)
     return Store(
         default_holder=lambda: m1.slug_holder(workspaces, m2.DEFAULT_WORKSPACE_SLUG),
         meta=lambda ws: m1.workspace_meta(workspaces, ws),
@@ -1037,7 +1135,9 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         longest_timeout=lambda: longest_function_timeout(aws.client('lambda'), deployment.resources),
         release=m1.checkout_version,
         still_held=lambda holder: migration_lock.holder(aggregates, now()) == holder,
-        take_lock=lock.take, release_lock=lock.release, renew_lock=lock.renew,
+        take_lock=lock.take, release_lock=lock.release,
+        # 7.603.00 (j): each renewal pushes the freeze check forward (a push that fails reads as a lost hold)
+        renew_lock=renewing(lock.renew, check.push),
         write_mark=lambda row, freeze_holder: mark_writer.write_mark(
             workspaces.meta.client.transact_write_items,
             mark_writer.mark_items(row, workspaces_table=workspaces.name, aggregates_table=aggregates.name,
@@ -1055,10 +1155,13 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         mark_opening_begun=lambda freeze_holder, at: set_freeze_attributes(workspaces, freeze_holder,
                                                                            {OPENING_BEGUN_AT: at}),
         schedule_hold=alarm.schedule, delete_hold_schedule=alarm.delete,
+        schedule_freeze_check=check.schedule, delete_freeze_check=check.delete,
         release_differs=lambda: release_differs(aws.client('lambda'), deployment.resources,
                                                 checkout=m1.checkout_commit, version=m1.checkout_version),
         projects_switch=lambda: switch.switch_off(switch.function_switches(aws.client('lambda'),
-                                                                           deployment.resources)))
+                                                                           deployment.resources)),
+        projects_switch_on=lambda: switch.switch_on(switch.function_switches(aws.client('lambda'),
+                                                                             deployment.resources)))
 
 
 @dataclass(frozen=True)
@@ -1067,6 +1170,8 @@ class HoldAlarmWiring:
 
     schedule: Callable[[str, str], bool]
     delete: Callable[[str], bool]
+    #: The deployment's alarm, found on first use (None: it has none); an AWS error finding it raises.
+    found: Callable[[], hold_alarm.HoldAlarm | None]
 
 
 def _hold_alarm_wiring(aws: Any, deployment: m1.Deployment) -> HoldAlarmWiring:
@@ -1094,7 +1199,61 @@ def _hold_alarm_wiring(aws: Any, deployment: m1.Deployment) -> HoldAlarmWiring:
             return False   # left: said in the report, never raised over the step's own outcome
         return wired is None or wired.delete(freeze_holder)
 
-    return HoldAlarmWiring(schedule, delete)
+    return HoldAlarmWiring(schedule, delete, alarm)
+
+
+@dataclass
+class FreezeCheckWiring:
+    """(7.603.00, precondition (j)) The freeze check's schedule for this process's one freeze: put (``schedule``),
+    pushed forward from the renewals (``push``) once it is due within ``FREEZE_CHECK_PUSH_WITHIN``, and deleted."""
+
+    found: Callable[[], hold_alarm.HoldAlarm | None]
+    now: Callable[[], datetime]
+    armed: str | None = None
+    due: datetime | None = None
+
+    def schedule(self, freeze_holder: str) -> bool:
+        """The check put (again) ``FREEZE_CHECK_AFTER`` from now and armed: False when not (no alarm here, or an AWS
+        error)."""
+        due = self.now() + hold_alarm.FREEZE_CHECK_AFTER
+        try:
+            wired = self.found()
+        except (ClientError, BotoCoreError):
+            return False
+        if wired is None or not wired.put_freeze_check(freeze_holder, due.isoformat()):
+            return False   # no alarm on this deployment (built before 7.534.00), or an AWS error
+        self.armed, self.due = freeze_holder, due
+        return True
+
+    def push(self) -> bool:
+        """True when nothing is armed or the check is not due soon; else the push's own answer, except that a push that
+        fails while the check standing is still due past the lock's staleness is tried again on the next renewal (a
+        scheduler error is not a lost hold; it stops the run only once the check would fire while the lock reads
+        live)."""
+        if self.armed is None or self.due is None or self.due - self.now() > hold_alarm.FREEZE_CHECK_PUSH_WITHIN:
+            return True
+        if self.schedule(self.armed):
+            return True
+        print('the freeze check could not be pushed forward: tried again on the next renewal', file=sys.stderr)
+        return self.due - self.now() > migration_lock.STALE_AFTER
+
+    def delete(self, freeze_holder: str) -> bool:
+        try:
+            wired = self.found()
+        except (ClientError, BotoCoreError):
+            return False
+        gone = wired is None or wired.delete_freeze_check(freeze_holder)
+        if gone and self.armed == freeze_holder:
+            self.armed, self.due = None, None
+        return gone
+
+
+def renewing(renew: Callable[[str], bool], push: Callable[[], bool]) -> Callable[[str], bool]:
+    """(7.603.00) The store's ``renew_lock``: the lock renewed, then the freeze check pushed (``FreezeCheckWiring``);
+    False when either fails (a hold lost, or no switch left behind the run: it stops either way)."""
+    return lambda holder: renew(holder) and push()
+
+
 
 
 #: The report's file name, before its step and time (M2's ``report_path`` builds it).
@@ -1112,23 +1271,31 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
     return unfreeze_step(store, apply=apply, holder=holder, now=now)
 
 
-#: The command line's refusal of ``run --apply`` until the deployment's writes answer 503 under the freeze (M3-2):
-#: without them the delta and the counts' check read a deployment still taking writes.
-# ``run --apply`` waits for M3-2 and, under the owner's (a'), for its route split too ((e4): a moved route answers a
-# non-retryable 409 ``workspace_required``), with M3-3b's verify and M2's counters' rebuild (docs/multi-workspace.md),
-# and 7.552.00's two carries: M3's precondition (and M4's rollback) reads voc-projects' TTL (``DescribeTimeToLive``:
-# enabled, on ``ttl``) and refuses by name when it is off, as the route, the rollback and the delta take a row gone
-# past its ``ttl`` for an expiry; and M3-3b's verify, the last check and the rollback's and cleanup's comparisons take
-# a recorded row gone past its ``ttl`` for an expiry, never a late write; and 7.558.00's: the flip's preflight
-# refuses while scripts/projects/backfill_deleted_project_links.py's dry run still counts links of deployment
-# deletes finished before 7.558.00 (after the flip nothing removes default's copies of them).
-RUNS_AFTER_M3_2: Final = 'runs_after_m3_2'
+# ``run --apply``'s preconditions (the refusal ``runs_after_m3_2``, lifted at 7.603.00) are held at run time, per
+# deployment: M1's dry run (the freeze's opening) refuses anything but ready before any lock: its release check
+# holds every function to the checkout's release (M3-2's 503s and (e4)'s route split, 7.551.00, deployed), with
+# voc-projects' TTL (7.552.00) and the flip's backfill preflight (7.558.00); the projects' switch must be off.
+# ``resume --apply`` reads the release check again and needs the switch on every function (``_deploy_checks``).
+#: ``run --apply`` and ``resume --apply`` with no region for the session: refused before any read, by name (the stacks' read
+#: would fail on it too; the counters' aggregator reads it at import).
+REGION_UNKNOWN: Final = 'region_unknown'
+#: ``run --apply`` without ``--accept-erasure-panel-gap`` (the owner's (c) of 12-15 21:32): TENETS.md D5's gap, open
+#: until (e4)'s follow-up, which removes the flag and this refusal in its release.
+ACCEPT_GAP_FLAG: Final = '--accept-erasure-panel-gap'
+ERASURE_PANEL_GAP: Final = 'erasure_panel_gap_unaccepted'
+ERASURE_PANEL_GAP_TEXT: Final = (
+    "after the move, default's erasure panels start neither the deployment-wide erasure by email nor a whole source's "
+    'erasure (the API still takes both: TENETS.md D5): rerun with ' + ACCEPT_GAP_FLAG + ' to accept it')
 #: The command line's refusal of ``run --apply`` without ``--hold`` (the route split, slice B): the projects' switch is
 #: deployed during the hold (``-c workspacesNative=true``), so a run that would open writes at once never runs.
 RUN_APPLY_NEEDS_HOLD: Final = 'run_apply_needs_hold'
 #: resume's refusals of the hold's deploy (``_deploy_checks``), and their unwired stores' answers.
 RELEASE_NOT_DEPLOYED: Final = 'release_not_deployed'
 PROJECTS_SWITCH_OFF: Final = 'projects_switch_off'
+#: The freeze lifted (``unfreeze``, M4's rollback) only with no function carrying the projects' switch.
+PROJECTS_SWITCH_ON: Final = 'projects_switch_on'
+#: ``_lift``'s answer when a function carries the switch at the run's end (deployed during it): the row kept.
+KEPT_SWITCH_ON: Final = 'kept_projects_switch_on'
 RELEASE_NOT_WIRED: Final = 'the release check is not wired'
 SWITCH_NOT_WIRED: Final = "(the projects' switch check is not wired)"
 
@@ -1160,11 +1327,6 @@ def lift_notes_missing(changelog: str,
             if not any(all(phrase.lower() in upgrade for phrase in phrases) for upgrade in upgrades)]
 
 
-def run_apply_refused(now: Callable[[], datetime]) -> dict[str, Any]:
-    """``run --apply``'s refusal from the command line (``RUNS_AFTER_M3_2``), before any read."""
-    return m2.Reporter(RUN, True, now)(m1.REFUSED, reason=RUNS_AFTER_M3_2)
-
-
 def run_apply_without_hold_refused(now: Callable[[], datetime]) -> dict[str, Any]:
     """``run --apply``'s refusal without ``--hold`` (``RUN_APPLY_NEEDS_HOLD``), before any read."""
     return m2.Reporter(RUN, True, now)(m1.REFUSED, reason=RUN_APPLY_NEEDS_HOLD)
@@ -1173,6 +1335,36 @@ def run_apply_without_hold_refused(now: Callable[[], datetime]) -> dict[str, Any
 def freeze_apply_refused(now: Callable[[], datetime]) -> dict[str, Any]:
     """``freeze --apply``'s refusal from the command line (``FREEZE_RUNS_WITH_THE_CUT_OVER``), before any read."""
     return m2.Reporter(FREEZE, True, now)(m1.REFUSED, reason=FREEZE_RUNS_WITH_THE_CUT_OVER)
+
+
+def applied_run(aws: Any, deployment: m1.Deployment, store: Store, m2_store: m2.Store,
+                dry_run: Callable[[str | None], Mapping[str, Any]], *, step: str, hold_max: int, max_pages: int | None,
+                holder: str, now: Callable[[], datetime]) -> dict[str, Any]:
+    """``run --apply --hold`` and ``resume --apply`` on their real steps (7.603.00, piece 5d-3c;
+    scripts/workspaces/migration_wiring.py): default's recorded plugins asked first, before any lock (none: refused
+    ``plugins_not_recorded``, nothing written; no default: the run's own refusal, nothing else read); the participant
+    tokens' cap sized from the table; the opening's steps built with this run's store, holder and clock; then
+    ``run_step`` with the verify and the held opening (``held_opening_for``, ``hold_max`` its hold's cap), or
+    ``resume_step`` with the resumed one."""
+    # beside this module; each imports this one, so they are read here, not at import (run as a script, they load
+    # their own copy of this module: nothing compares a class or catches an exception across the two)
+    import migrate_opening as opening
+    import migration_wiring as wiring
+
+    default = store.default_holder()
+    if not isinstance(default, str):   # refused at once: a run handed no opening never reaches a mark
+        return m2.Reporter(step, True, now)(m1.REFUSED, reason=m2.NO_DEFAULT if step == RUN else MARK_NOT_DEFAULT)
+    aggregates = aws.resource('dynamodb').Table(deployment.family_tables['voc-aggregates'])
+    if wiring.enabled_plugins(aggregates, default) is None:
+        return m2.Reporter(step, True, now)(m1.REFUSED, reason=opening.PLUGINS_NOT_RECORDED, workspace_id=default)
+    floor = max_pages or wiring.routes.MAX_PAGES
+    scan = wiring.scan_pages(*wiring.participants_size(aws, deployment.family_tables['voc-participants']), floor=floor)
+    steps = wiring.opening_steps_for(aws, deployment, holder=holder, now=now, max_pages=floor, scan=scan, store=store)
+    if step == RESUME:
+        return resume_step(store, m2_store, apply=True, holder=holder, now=now,
+                           opening=opening.resumed_opening_for(steps))
+    return run_step(store, m2_store, dry_run, apply=True, holder=holder, now=now, verify=wiring.verify_for(now),
+                    opening=opening.held_opening_for(steps, hold_max_seconds=hold_max))
 
 
 def capped_options(options: argparse.Namespace, own: str | None) -> argparse.Namespace:
@@ -1184,8 +1376,8 @@ def capped_options(options: argparse.Namespace, own: str | None) -> argparse.Nam
 
 
 def held_dry_run(answer: Mapping[str, Any], *, hold: bool, hold_max_seconds: int) -> dict[str, Any]:
-    """``run``'s dry run, saying the hold it would take with ``--hold`` (7.540.00; its apply is refused, as ``run
-    --apply``'s): ``hold`` and ``hold_max_seconds`` beside the run's own answer."""
+    """``run``'s dry run, saying the hold it would take with ``--hold`` (7.540.00): ``hold`` and
+    ``hold_max_seconds`` beside the run's own answer."""
     return {**answer, 'hold': True, 'hold_max_seconds': hold_max_seconds} if hold else dict(answer)
 
 
@@ -1198,10 +1390,32 @@ def _hold_options(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     """``run --hold [--hold-max N]`` (7.533.00, step 6)."""
     parser.add_argument('--hold', action='store_true',
                         help="run: end after step 5's routes, the freeze and the mark standing, for resume")
+    parser.add_argument(ACCEPT_GAP_FLAG, action='store_true', dest='accept_erasure_panel_gap',
+                        help="run --apply: the operator acknowledges TENETS.md D5's open gap (after the move default's "
+                             'erasure panels start neither the erasure by email nor a whole source\'s; the API still '
+                             'takes both): refused without it')
     parser.add_argument('--hold-max', type=int, default=HOLD_MAX_DEFAULT_SECONDS,
                         help=f'run --hold: the hold at most this many seconds (default {HOLD_MAX_DEFAULT_SECONDS}, '
                              f'at most {HOLD_MAX_CAP_SECONDS}: precondition (d))')
     return parser
+
+
+def refused_before_any_read(options: argparse.Namespace, region: str | None) -> dict[str, Any] | None:
+    """The command line's refusals before any read, so no AWS error can stand in their place: ``freeze --apply``; a
+    hold the rule refuses (precondition (d)); ``run --apply`` without ``--hold`` (the switch is deployed during the
+    hold) or without ``--accept-erasure-panel-gap`` (TENETS.md D5's gap, named); ``run`` or ``resume --apply`` with
+    no region for the session. None: none applies."""
+    if options.step == FREEZE and options.apply:
+        return freeze_apply_refused(m1.utc_now)
+    if options.step == RUN and options.hold and not hold_max_valid(options.hold_max):
+        return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
+    if options.step == RUN and options.apply and not options.hold:
+        return run_apply_without_hold_refused(m1.utc_now)
+    if options.step == RUN and options.apply and not options.accept_erasure_panel_gap:
+        return m2.Reporter(RUN, True, m1.utc_now)(m1.REFUSED, reason=ERASURE_PANEL_GAP, gap=ERASURE_PANEL_GAP_TEXT)
+    if options.step in (RUN, RESUME) and options.apply and not region:
+        return m2.Reporter(options.step, True, m1.utc_now)(m1.REFUSED, reason=REGION_UNKNOWN)
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1215,19 +1429,18 @@ def main(argv: list[str] | None = None) -> int:
         return m1.wired_dry_run(capped_options(options, own), context, own_lock_holder=own)
 
     def run(aws: Any) -> dict[str, Any]:
-        if options.step == FREEZE and options.apply:  # refused before any read: no AWS error can stand in its place
-            return freeze_apply_refused(m1.utc_now)
-        if options.step == RUN and options.hold and not hold_max_valid(options.hold_max):   # (d), before any read
-            return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
-        if options.step == RUN and options.apply and not options.hold:   # the switch is deployed during the hold
-            return run_apply_without_hold_refused(m1.utc_now)
-        if options.step in (RUN, RESUME) and options.apply:
-            return run_apply_refused(m1.utc_now)
+        refused = refused_before_any_read(options, aws.region_name)
+        if refused is not None:
+            return refused
         deployment = m1.read_deployment(aws, options.prefix)
         store = store_for(aws, deployment)
         if options.step in (RUN, RESUME):
             m2_store = m2.store_for(aws, deployment, max_pages=options.max_pages, prefix=options.prefix)
-            if options.step == RESUME:   # a dry run: what it would resume (the apply is refused above)
+            if options.apply:   # the real steps; M1's dry run refuses anything but ready before any lock
+                return applied_run(aws, deployment, store, m2_store, dry_run, step=options.step,
+                                   hold_max=options.hold_max, max_pages=options.max_pages, holder=holder,
+                                   now=m1.utc_now)
+            if options.step == RESUME:   # a dry run: what it would resume (the apply ran above)
                 return resume_step(store, m2_store, apply=False, holder=holder, now=m1.utc_now,
                                    opening=lambda *_args: {'status': m1.REFUSED})
             return held_dry_run(run_step(store, m2_store, dry_run, apply=False, holder=holder, now=m1.utc_now),

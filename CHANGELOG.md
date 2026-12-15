@@ -18,6 +18,564 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.603.00] - 2026-12-15
+
+M3's code (train 62, the owner's yes of 12-14 20:25; the lead's 20:26): the pieces `run --apply --hold` and
+`resume --apply` need, each its own commit under this version, and, last, their refusal lifted (with M4's
+`rollback --apply`'s). Running M3's applies on a deployment stays the owner's.
+
+### Added
+
+- **The refusals lifted** (piece 5d-3c, its last commit; the lead's 12-15 20:38, on the owner's 12-14 20:25):
+  `migrate_cutover.py`'s `run --apply --hold` and `resume --apply` reach `applied_run`, and `migrate_rollback.py`'s
+  `rollback --apply` runs `rollback_steps_for`'s real steps under its own hold, refusing first unless the checkout is
+  the release deployed and no function carries the projects' switch (`deploy_refusal`, migrate_switch.py
+  `switch_on`; read again before the freeze's lift). `RUNS_AFTER_M3_2` is gone, its comment now naming where each
+  precondition is held; `run --apply` needs `--accept-erasure-panel-gap` (D5's gap, accepted by the owner); `compare_not_built` and `run_apply_refused` are gone. With them: a session with no
+  region refused before any read (`region_unknown`); a run with no default refused at once, nothing asked, sized or
+  built and no run handed an empty opening; the opening takes the run's own store; the verify on the run's clock,
+  and resume's order, pinned.
+
+- **The cut-over's command line wired to its real steps** (piece 5d-3c, its first part; scripts/workspaces/
+  migrate_cutover.py `applied_run`): `run --apply --hold` asks default's plugins first, before any lock (none recorded:
+  refused `plugins_not_recorded`, nothing else run), sizes the participant tokens' cap from the table, builds the
+  opening's steps (migration_wiring.py) with this run's own store, holder and clock, and runs with the verify and the
+  held opening; `resume --apply` with the resumed one. The command line reaches it only once `runs_after_m3_2` is
+  lifted: that lift (and the rollback's `compare_not_built`) is its own commit, on the lead's word that the release
+  meets the refusal's preconditions. The aggregator's module gets the session's region; the rollback's steps all run
+  on the run's clock (its comparison, its re-read, its unmark, its write-back) and build one resource.
+
+- **M4's rollback's command line wired** (piece 5d-3b; scripts/workspaces/migrate_rollback.py
+  `rollback_steps_for`): its steps the real ones, the comparison (migration_rollback_compare.py `compare`) in place of
+  the `compare_not_built` stand-in, default's key unwrapped once a run, the participants' read after the undo and the
+  opt-outs' write-back. The participant tokens' cap is read from the table only once the checks pass (`size`), so a
+  rollback with no mark answers without reading voc-participants. `rollback --apply` stayed refused before any read, until this release's lift
+  (`compare_not_built`) until 5d-3c lifts it with the cut-over's. Its write-back keeps its counts on a lost connection
+  too (`write_back_error`), a reread's AWS error is its own (`rollback_reread_error`), and both sides unsubscribed
+  reads so only as `mark_unsubscribed` writes it (its two times set). docs/multi-workspace.md's rollback sequence
+  names the wait, the reread and the write-back; docs/deployment.md the audit rows' lifetime.
+
+- **The cut-over's real steps built for its command line** (piece 5d-3a; scripts/workspaces/migration_wiring.py):
+  what `run --apply --hold` and `resume --apply` will hand the run once their refusal is lifted (5d-3c wires them).
+  - **The plugins** the `plugins` route records: every plugin a plugins step enabled for default, never today's
+    ceiling: the union of `enabled` over every ready run record of the `plugins` step naming default (voc-aggregates
+    `MIGRATION#runs`: M2's and each M3 delta pass's), read strongly consistent when the route runs, after this run's
+    own delta (`OpeningSteps.plugins` is now given default's id); none, or a list that is not plugin ids, stops the
+    route (`plugins_not_recorded`), and 5d-3c will ask it before the run too.
+  - **The participant tokens' page cap:** step 5's `participant-tokens` route and M4's undo of it (its Scan and its
+    record pages) take their own cap (`OpeningSteps.scan_pages`, `RollbackSteps.scan_pages`, the undo's
+    `Walk.scan_pages`): the largest of M1's `--max-pages`, twice voc-participants' items over a page and twice its
+    bytes over a MiB (DescribeTable's counts), plus ten pages: the Scan's `Limit` counts every row before its filter,
+    a page ends at 1 MB read, and the route adds one index row a token. The rollback's command line passes it now;
+    every other route keeps M1's `--max-pages` (5d-2b-1's deferral).
+  - **The opening's steps** on boto3: the cut-over's and the open-writes' stores, default's migration key unwrapped
+    once a run, the counters' rebuild (the aggregator's environment set first), step 7's last check
+    (`last_check_all` over `last_check_parts`) and the participants' re-read, each at the time it runs; and the
+    verify (`verify_all`, likewise).
+
+- **Step 5 stamps the participant tokens with default's id** (the lead's 18:06 of 12-15, piece 5d-2b-1; the design's
+  M3 stamp, migration_families.py `participant_tokens`): without it every one-click opt-out after the move would land
+  on the deployment's row for good, never where mail comes from.
+  - **The route** `participant-tokens` (scripts/workspaces/migration_routes.py `route_participant_tokens`, the
+    opening's second route, after `tokens`): each token row (voc-participants `TOKEN#{sha}` / `RESPONSE` or `UNSUB`)
+    with no `workspace_id` is listed in default's index first (`WS#{d}#PARTICIPANTS` / `TOKEN#{sha}`, as a
+    workspace's own token is, 7.480.00), then gets `workspace_id` = default, only while it still has none
+    (`set_if_missing`; a row changed since its read stops `participant_token_changed`). A workspace's own token, and a
+    stored null (a token that fails closed today), are left (`elsewhere`); a row whose partition is no token's hash
+    stops `participant_token_malformed`. The rows are read by a strongly consistent Scan filtered to `TOKEN#`
+    partitions, their routing fields only, and each serving row is recorded as every route's is, its page records
+    cumulative (a Scan's pages need not fall alike on a rerun: the table changes under the freeze). A form answer by
+    a stamped `RESPONSE` token is kept but no longer attributed to its recipient (a workspace form attributes none
+    yet: a follow-up). The route's page cap must cover the whole table: the runner's to size (5d-3).
+  - **M4's undo** (migration_unroute.py `unroute_participant_tokens`, after the tokens'): each token naming default,
+    checked against the route's record (one not recorded refuses `serving_row_not_recorded`), loses its
+    `workspace_id`; default's index rows are left (they release nothing once the token names another scope, and the
+    discard drops them). The rollback's store reaches voc-participants.
+  - **The hold's opt-outs written back** (piece 5d-2b-2, the lead's (a)): an opt-out in default during the hold
+    (default's copy differing from the delta's by one-click unsubscribe only, the source unchanged) is a note of M4's
+    comparison, `unsubscribed_in_default`; both sides unsubscribed, differing in its own fields only, is one too
+    (`unsubscribed_both_sides`); any other change to the row still refuses. After the routes' undo the rollback waits
+    the longest function timeout plus twice a reader's cache (an unsubscribe in flight), then reads the participants
+    again (migration_rollback_compare.py `participants_again`, every copy step of that table) and writes each
+    such opt-out to the person's deployment row (migrate_rollback.py `write_back_for`, its hold renewed): its
+    `mark_unsubscribed` fields only, only while the row exists and is not unsubscribed, in one transaction with a
+    create-only audit row (`AUDIT#migration_unsubscribe`, keyed by the run, no address, the person's key only as the
+    migration key's HMAC); the report counts them on every later stop too (`unsubscribes_written_back`,
+    `unsubscribes_already`; an AWS error mid-way is `write_back_error`, its code). shared/participants_asks.py
+    `resolve_token` reads a token strongly consistent, so a request that starts after the undo sees no stamp and the
+    wait bounds the rest (the unsubscribe and the form answer: one strongly consistent GetItem each, twice the read
+    units of one key). Each write-back's transaction carries a token of the run and the row, so a retry of one that
+    landed is never counted as unsubscribed already. A read not ready stops before the unmark
+    (`rollback_reread_refused`, its counts kept), the routes undone and the mark standing. The route also refuses a
+    token row of any other sort key (`participant_token_malformed`). `runs_after_m3_2` stays until 5d-3 (the command line, a page cap per
+    route). The runbook's "seconds left" and the opening's and the last check's texts say where an opt-out writes.
+
+- **A consent during the freeze no longer replaces a grant the move holds** (the owner's yes of 12-15 15:30): one
+  grant per person and client, so a sign-in approved again from another workspace replaced the grant whatever
+  workspace it named. While M3's freeze stands, `POST /connect/oauth/consent` refuses with the freeze's retryable 503
+  when the grant it would replace names the marked workspace or the deployment (shared/mcp_oauth_consent_routes.py
+  `_refuse_replacing_a_frozen_grant`, the grant read strongly consistent by mcp_oauth_store.py `replaced_grant`); a
+  consent that replaces nothing, or another workspace's grant, goes through, and after the move nothing changes. The
+  runbook's `last_check_tokens_differ` no longer names it as a cause the freeze lets through.
+
+- **The voice relay's live calls are the deployment's work** (precondition (c), docs/multi-workspace.md):
+  quiescence counts them (`voice_sessions`, scripts/workspaces/migration_quiet.py `voice_sessions_live`, wired in
+  migrate_default.py's readers). It makes one strongly consistent read of the live set the starts keep (voc-aggregates
+  `VOICEUSE#LIVE` / `LIVE`, every workspace's calls). An entry whose expiry is ahead counts, and so does one whose
+  expiry is not a number. A set off its shape is not read, so it is never quiet. M1 and the freeze's check under it
+  refuse while any call is live: a call
+  outlives the freeze's wait (the relay's `MaxLifetime`, 1,200 s) and writes its session and the month's meter with no
+  freeze read.
+
+- **A freeze left standing is alarmed** (precondition (j)): a dead man's switch, so a cut-over run that dies after
+  its mark and outside a hold (or before its lift) no longer leaves the deployment frozen with nothing alarming.
+  - **The check's schedule:** an applied run puts a one-time schedule in the hold's group just before its freeze row
+    lands (`m3-freeze-<holder>`, due 105 minutes ahead; a put lost to another deletes it). Every renewal of its hold
+    pushes it forward once it is due within 75 minutes, so after any renewal it is due later than the lock goes stale
+    (an hour): it fires 60 to 105 minutes after a dead run's last renewal (more than 75 while its pushes land). A push that fails is tried again on the next renewal while the check standing is still due past the
+    lock's staleness, and only then reads as a lost hold (the run stops). A run that cannot put it stops
+    `freeze_alarm_not_set` before its row lands (a resumed row's is lifted).
+  - **The worker's check** (voc-retention mode `migration_freeze_check`, jobs/retention/migration_hold.py
+    `check_freeze`): it prints the hold alarm's metric as `freeze_left_standing` only while that freeze stands with no
+    hold recorded and no live M3 holder of the lock (a resumed run holds it as its own); a failed read is
+    `freeze_unread`.
+  - **Deleted** at the lift (the opening's close included), by `unfreeze`, by M4's rollback, and once the hold is
+    recorded (a delete that fails is said:
+    `freeze_check_left`); kept under a mark with no hold, which is the case it is for.
+  - **The alarm:** `migration-hold-past-max`, its description naming the new reasons; docs/deployment.md's runbook
+    "A freeze left standing". No new resource: the hold's group, role and worker (7.534.00), and the operator's
+    scheduler grants on the group's schedules.
+
+- **Default's counters rebuilt in the opening** (the design's Counters row; migrate_opening.py
+  `OpeningSteps.counters`, built by scripts/workspaces/migration_counters.py `counters_for`, wired with the command line
+  in a later piece). The step:
+  - **refuses unless the stream is drained:** the aggregator's stream mappings each enabled with no failed
+    processing (`stream_mapping_not_live`), and its `IteratorAge` under 30 seconds at every point over the last 15
+    minutes, or none (`stream_not_drained`; `iterator_age_unread` when either cannot be read). Its two new reads,
+    `cloudwatch:GetMetricData` and `lambda:ListEventSourceMappings`, are named in TENETS.md tenet 6's row;
+  - **buckets in one pass:** default's items and the deployment's in one strongly consistent pass of voc-feedback,
+    through the rebuild's own bucketing (scripts/retention/rebuild_aggregates.py `recompute_many`, the one-scope
+    `recompute` unchanged), renewing the run's hold during it and through the reads and writes after it
+    (`lock_lost`);
+  - **compares:** `counters_differ` (how many rows, which families, never a value) unless every metric's totals equal
+    the deployment's as its items give them;
+  - **writes** default's rows as the rebuild does: absolute, conditional, a stale row zeroed, the earliest-date
+    watermark lowered (`counters_conflicted` for a row the aggregator wrote since).
+- **The verify's read-back of default's rows** (the design's step 3, in part; scripts/workspaces/migration_verify.py
+  `verify_rows`, for `run_step`'s verify once its other parts land): each copy step's delta records (the walk `done`,
+  else `delta_not_done`; read through the M2 store's new `records`, a control partition's rows by sort-key prefix)
+  against default's copies of each copy table, read strongly consistent page by page (the hold renewed on each:
+  `lock_lost`), each placed in its family by its source's keys and digested as the copy step did. The multisets per
+  table and family must be equal (one signed tally of 32-byte digests per table): `rows_differ` names each difference
+  by table and family with its missing and extra counts, never a key or a value. Only in a delta pass (`delta_only`).
+  A copy whose ttl has passed is not judged either way; one the sweep removed after the delta reads missing, so the
+  run refuses, and a later run (a new delta pass) verifies once the sweep has removed its source too. Every difference
+  is returned (at most one per copy family); the records are read a Query page at a time, the hold renewed between
+  pages (the M2 store's `records`, `records_pages`; renewed before each page is asked for); no migration key for
+  default refuses `no_migration_key`.
+- **The delta settles default's members to the groups** (the lead's ruling B of 12-15; migrate_copy.py
+  `_settle_members`): under the same hold as its adds, a member no group lists any more is removed (`MEMBER#` and
+  `USER#` rows, with a `member_removed` audit row, as the user's delete does) and a role the groups changed is set
+  (both rows, with a `member_role_changed` audit row), each through shared/workspace_members.py
+  (`remove_migration_member`, `set_migration_role`: checked against default still the migration's `migrating`
+  workspace and the role read, the audit row put in the change's own transaction, so the trail never records a
+  change that did not happen, D4). The report names each by sub, every new admin (raised, or added since M2) first
+  and on its own (`members_raised_to_admin`, `members_removed`, `members_roles_set`), and the cut-over run's own
+  report carries those names from the delta on (migrate_cutover.py `MEMBERS_NAMED`), on a later stop's too; never
+  the run record. They are on the report of the run that settled them (a later run of the same freeze settles
+  nothing more); default's `via: migration` audit rows hold each change. Groups naming no enabled admin (M1's rule,
+  judged again on the very members the step settles from, each listed account carrying its `Enabled`: the groups may
+  have changed since M1's answer) refuse before any write (`members_no_admin`); a
+  membership row whose role a workspace does not know, or a member with no my-workspaces row, refuses
+  `membership_rows_inconsistent` before any write (every member checked before the adds), its audit row included;
+  a member no longer as read stops the step (`members_changed`). M2's own pass is unchanged. The verify's members
+  check names the accounts in neither group as a note (`accounts_in_neither_group`), never a refusal. The runbook (docs/deployment.md, "The members default opens
+  with"): put back an account whose person did not leave before the run; check every new admin.
+- **From piece 4g's review:** a copy gone between its GET and its tags read is gone (counted missing, never an
+  error); the read-back's checkpoint table is delta-gone's own constant; the runbook says every walk a stopped run
+  left part read resumes.
+- **The verify reads every copied object back** (the lead's ruling A of 12-15; scripts/workspaces/
+  migration_readback.py `verify_objects`): every copy of every prefix walk whose bucket the deployment has, read whole
+  (a GET, its bytes hashed as they stream, and a GetObjectTagging: migration_objects.py `read_back_copy`), digested as
+  its copy step did and compared with the delta's records per family. A byte, a header or a tag changed, a copy gone
+  or one more refuses `objects_differ`, by family with counts, never a key. A listing page at a time (1,000 keys,
+  ending at 1 GiB), eight reads at once (one S3 client the threads share), the hold renewed before each page and
+  before its record; each page's digests recorded, so a stopped read resumes at its next page. Every step's delta
+  walk is checked done before any byte is read. Each run's answer is its own read: only the walk a stopped run was
+  reading resumes, and every walk read to its end before is read again; a read the store refuses answers by its
+  name. A processed copy due by its source's date
+  whose source the bucket's rule removed is no copy more. The runbook names its cost, its memory and its one limit
+  (docs/deployment.md, "The verify's objects"). The M2 store gains `read_back_object` (a store built without it
+  refuses, `object_read_not_wired`); migration_verify.py's `tally_differences` is public. From 4f's review: a store naming no raw or import bucket refuses `objects_bucket_missing` too; an
+  unwired HEAD's refusal is pinned.
+- **A copy whose source is gone from the deployment stops M3, named** (the lead's ruling of 12-15, a trust bug:
+  D5). delta-gone's object half (scripts/workspaces/migration_objects_gone.py, migrate_copy.py
+  `_walk_objects_gone`): each prefix walk whose bucket the deployment has (`raw/`, `silver/`, `memory-imports/`,
+  `processed/`, the engineering objects) has default's copies listed a page at a time under the hold, beside the
+  source prefix's listing (jumping past what was never copied, such as the S3 import originals; capped at a million
+  keys a page, `objects_gone_walk_too_long`). A copy whose source has no current version (erased, or under a delete
+  marker) stops the step, `delta_source_gone`, named by family and source key (the first 100 in the report,
+  `objects_gone_named`, with `objects_gone` counting each family; every one in the walk's records, kept readable
+  after the refusal, `objects_gone_keys`), never deleted: a raw-data delete is the owner's call (D1, D5). A
+  `processed/` copy whose source the import bucket's own 90-day rule expired, due by its source's date, is the expiry
+  runner's, a note (`objects_expired`). Resumable per walk and page; judged again by the next run once its cause is
+  gone. An object stop alone names the tables' gone sources the policy applies apart (`gone_to_apply`); the note
+  stays on the apply's report. A raw or import bucket the stacks lack refuses `objects_bucket_missing`, by family,
+  never skipped. The run record in the deployment keeps the counts (`objects_gone`, `objects_expired`,
+  `gone_to_apply`), never a key. The verify refuses while any stands (`verify_objects_gone`: each walk's object half done in this pass, else
+  `delta_not_done` by family; one standing, `objects_gone`). The M2 store gains `bucket_head` (a HEAD on a named
+  bucket, migration_processed_expiry.py `head_or_none`, now public).
+- **From piece 4e's review:** every plugin any record of the plugins step names (M2's, an earlier pass's) joins the
+  plugins that must hold none; a record naming no plugin id, or with a name field that is no mapping, refuses
+  `plugin_record_stray` before any read; the Exa key read through the one `_read`.
+- **The verify's one-record steps check** (migration_verify.py `verify_settings`): the plugins', design tools' and
+  Radar Exa key's records of the delta pass are each done (else `delta_not_done`, naming the step), and default holds
+  what each says the pass put, digested as the step digests it: every plugin's settings their record's digest, every
+  other plugin of the checkout or that the pass cleared holding none, the design tokens and the Exa key (as
+  `{"api_key": key or ""}`, so none on both sides verifies) their record's. A value default's readers refuse differs,
+  and a done record without its digests is not done. Any difference refuses `settings_differ`, naming the plugin ids
+  and the credential families, never a value. The plugins' enable rows are not read back (the pass's apply puts each
+  before its done record; only an admin's route in an `active` workspace changes one). Precondition (f) is settled:
+  the members check compares default with the groups, so an account a workspace's invite made since M2, in neither
+  group, is on neither side; the count of accounts in neither group, a note, comes with the delta's members step.
+- **The verify's members check** (precondition (f); migration_verify.py `verify_members`): default's `MEMBER#` rows
+  (read a page at a time, strongly consistent, the hold renewed before each) are exactly the deployment's groups'
+  members to be (the M2 store's `members`, the operator's Cognito reads), each with its groups' role. A member
+  missing, one more (an account taken out of its groups since M2, which nothing in the delta removes) or a role that
+  differs refuses `members_differ`, by count, never a sub or an address. The MCP tokens are moved in place at step 5,
+  after the mark: step 7's last check judges them.
+- **The verify's projects check** (the design's step 3 for P1; migration_verify.py `verify_projects`): default's
+  project registry holds exactly the deployment's ids (both read whole, strongly consistent); each id's claim names
+  default; no claim names default for an id outside it (voc-projects' claims walked, the hold renewed on every page).
+  Any difference refuses `projects_differ` with how many ids are missing, extra, unclaimed and claimed outside, never
+  an id.
+- **The counters' note of the deployment's drift** (an evaluator's 23:52, the lead's 23:53): the step also reads the
+  deployment's own stored counter rows (the same filtered Scan of voc-aggregates as default's, read only) and names
+  every metric family where they differ from its items' totals, a stored row on a date no item counts included
+  (`drift`, as codes, and `drift_rows`): a note, never a refusal, read after default's writes (a fault in that read
+  leaves it unread, `drift_unread`, which the run's report keeps as `counters_drift_unread`: never read as no
+  drift). One rule judges a stored row against its items' total, on every counter attribute (a 0 reads as none, a
+  flag is never a counter). The opening carries it beside the close's answer and the run's report keeps it (`counters_drift`,
+  `counters_drift_rows`), so the owner sees any drift before default opens on rebuilt counters.
+- **From piece 3's review:** a real conditional conflict in the counters' test; the hold renewed before each Scan page
+  of default's stored rows too (`retention_common.scan_all`'s `on_page`); the opening's and the hold alarm's words.
+- **From piece 2's review:** `freeze_check_left` is kept in the run's record; the freeze check's timing is said once
+  (docs/multi-workspace.md (j): 60 to 105 minutes after a dead run's last renewal), with the double fault it does not
+  cover written down; the two schedule names share one rule.
+- **Why a gone source went** (the lead's 04:41 and 10:16 of 12-15, the owner's A and B): `lambda/shared/gone_labels.py`
+  labels each gone key M3 names (delta-gone's and the verify's `objects_gone_named`, the 100 named only) `erased` or
+  `gone (no tombstone)`: erased when a deployment tombstone of its item has mode `erase` or `retention` (A), or a
+  completed whole-source erasure of the deployment's own data (`AUDIT#retention`, `field` `source`, no workspace) swept
+  the folder its raw or Silver key lies under and started after every version of default's copy was made (B); a key
+  names its item only as a Silver version or a plain-stem per-item raw archive (a feedback form's stem its
+  `feedback_id`); every key of the other families, a time unknown and every unread read never erased. The rule is voc-retention's
+  `erase_gone_copies`'s word for word (a helper's commit: `label_of`, `erased_ids`, `source_runs`, `run_covering`),
+  so both judge a key alike; that mode imports it at its rebase. migrate_copy.py's store reads the tombstones
+  (BatchGetItem), the run rows (one capped, paged Query) and, only for a key some run's folder holds, the copy's versions; a
+  read that fails names every key `gone (no tombstone)` and says so (`objects_gone_labels: unread`).
+  **From piece 5a's review:** the members wording (while default is `migrating` only a half-done user delete gives
+  `members_removed_in_default`; its audit row records the attempt); the named gap (an unsubscribe after its row was
+  walked) said as owed, closed by piece 5d; a missed erasure's way out (M4's rollback: an erasure of the deployment
+  waits for M3's hold, and a run stopped at the last check resumes only while the hold stands); the audit read's
+  pages each after the hold's renewal.
+- **From piece 5a-2's review:** each of the three label reads refuses when unwired (`LabelReadNotWired`), so a
+  store missing one says so, never reads as nothing erased; a failed read names its fault
+  (`objects_gone_labels_fault`: `aws:<code>`, `aws`, `too_many_runs`, `tombstones_unread`, `not_wired`), so a refused
+  grant is told from a throttle and a fault with no AWS code from both; the runbook: a missed erasure found by the last check after
+  the mark is M4's rollback (the erasure waits for M3's hold, and the stopped run resumes only while the hold stands),
+  and a retention window needs no rerun (the next daily window reaches default's copy). `test_migration_objects_gone.py`: the runs' cap and each read unwired said unread by name;
+  `test_gone_labels.py`: source runs exactly at the cap are all kept.
+- **Step 7's last check of the MCP tokens and OAuth grants** (the lead's ruling 3 of 12-15 and its 13:27 answers):
+  `scripts/workspaces/migration_last_check_tokens.py` reads every token and grant row again (a page at a time, the
+  hold renewed before each, their routing fields only, never a secret's hash) and compares each one naming default
+  with step 5's serving record, by their routing fields only (the ones step 5 recorded; another field is neither
+  recorded nor seen). A token's or grant's use passes: what a use writes is one closed list, `TOKEN_STAMP_FIELDS`
+  (migration_routes.py), none a routing field, a test holding the update expressions of these rows' writers (the
+  MCP server, the grant store, the token's revoke) to it. A revoke during the freeze (`revoked_at` set, nothing else
+  of the routing fields changed) is carried: a contentless record under the route's own record
+  (`MIGRATION#serving#tokens#revoked#…`, the row's digest now and as step 5 recorded it), read back and checked, and
+  named (kind `revoke`, family `token` or `grant`, its id), the revoke on record before writes open; a rerun names
+  it again (`carried_earlier`). Anything else stops
+  by count, judged whole before any carry (`last_check_tokens_differ`: `unrecorded`, `unrouted`, `gone`), as does a
+  route with no done closing record (`tokens_route_not_done`) and a malformed carry record
+  (`carry_record_malformed`). One such stop is a person's own act the freeze lets through: approving their
+  assistant's sign-in again from another workspace replaces their grant, which then names that workspace (`gone`;
+  the runbook says how to tell it). M4's rollback accepts a revoke this check did not carry (piece 5c-1, below). Another workspace's tokens are not compared; the
+  platform-admin revoke is the sign-in service's alone, so the check reads no platform-admin row (a test). Wired into
+  the opening with the CLI (piece 5d). The runbook (docs/deployment.md, step 7's last check): the tokens' carry and
+  stops; from 5a-3's review, an erasure may run at the hold's end before a rollback (its audit row says when), and
+  `aws` may be a credentials fault.
+- **Rule A's time bound** (the lead's 14:16, 14:54 and 15:14 of 12-15; a helper's commit word for word):
+  `shared/gone_labels.py`'s tombstone covers a gone key's copy only when its `deleted_at` is after the copy's newest
+  version (`tombstone_covers`; `erased_ids` now reads `deleted_at`): a copy made after its item's erasure (ingested
+  again, removed by hand) is not that erasure's, and a time unknown (no versions, an undated one, no `deleted_at`, one
+  with no offset) never covers. Such a key is judged by rule B (a whole-source run after every version), else
+  `gone (no tombstone)`. `label` reads a copy's versions once, for a key a tombstone covers or some run's folder
+  holds, and the runs once, only when a raw or Silver key no tombstone covers by time is named. Unlike in
+  gone_copies.py, which read the versions already, that is one more paged ListObjectVersions for each named key a
+  tombstone covers (at most the 100 named per report); a fault in it leaves the labels unread, by name. Tests
+  (`test_gone_labels.py`): a tombstone before the copy, with no time or no offset keeps it; one after a two-version
+  copy's newest erases it, one between keeps it; a stale tombstone under a later run leaves the copy to the run; the
+  versions read once; a key of another family alone reads no runs; `tombstone_covers`' table; a tombstone whose copy
+  has no versions left keeps it (a copy already deleted after its erasure reads `gone (no tombstone)`, never erased).
+- **The comparison M4's rollback is given, its first parts** (piece 5c-2; the lead's 15:05 of 12-15):
+  `scripts/workspaces/migration_rollback_compare.py` `compare`, the rollback's `RollbackSteps.compare` (now given
+  default's id too), under the rollback's own hold, read-only: the projects (`verify_projects`), the members
+  (`last_check_members`: a member removed from default during the hold, its audit row saying so, kept and named,
+  `members_removed_in_default`), the one-record steps (`verify_settings`), then the rows, injected, which refuse
+  `rows_not_compared` until piece 5c-2b (below); the first refusal is the comparison's, named by its part
+  (`compare_step`). The objects are not read back (the lead's reading 1: the verify read every byte under the same
+  freeze, and an erasure's removal is right to keep). `rollback --apply` stayed refused (`compare_not_built`) until this release's lift.
+- **The participants read again right before the mark** (piece 5d-2; the lead's 17:24 of 12-15, (a)): the opening's
+  new `OpeningSteps.reread`, after the last check and right before `mark_opening_begun` (the last read before it):
+  `migration_m3_checks.py` `reread_participants`, step 7's rows check on the participants' table alone. An
+  unsubscribe since the last check is carried and named; any other difference stops the opening (`reread_refused`,
+  at `reread`) before the mark, so M4's rollback is still the way back (unless an earlier run already began step
+  7). The report keeps how long the window left was, from the re-read's start to the close's end (`reread_seconds`),
+  and the re-read's own carries (`reread_carried`, the last check's named again not counted): an unsubscribe in that
+  window reaches the deployment's row, not default's copy (the route writes its token's scope; the runbook says so);
+  closing it fully is a product change, the owner's follow-up. Tests (`test_migrate_opening.py`: the re-read the last read
+  before the mark; its stop before the mark, the rollback left open; the report's line; `test_migration_m3_reread.py`
+  on moto after the last check: an unsubscribe since carried and named, any other difference a stop writing nothing,
+  the run's hold renewed, an AWS error the run's own).
+- **M3's two checks composed** (piece 5d-1): `scripts/workspaces/migration_m3_checks.py`. `verify_all`, the verify
+  `run_step` is given: `verify_rows`, `verify_projects`, `verify_members`, `verify_settings`, `verify_objects_gone`,
+  then `migration_readback.verify_objects`, in that order; ready, the parts' summaries merged as the mark's summary,
+  counts only (a count by family, `objects_expired`, as its total: else the mark's `summary_of` refused it and no
+  cut-over ran while a processed copy was due to expire), a name two parts share refusing (`summary_collides`);
+  else the first part's answer named by `verify_step`, which the run's report and record keep (a last check's part,
+  `opening_step_part`, too). `last_check_all`, step 7's last check `OpeningSteps` is
+  given: `last_check_rows`, `last_check_members`, then `last_check_tokens` on the routes' store with default's
+  migration key; ready, each part's summary and its carries and notes kept by part, else the first part's answer
+  named by `last_check_step`. An AWS error in a part (ClientError or BotoCoreError) is the run's own, named. The
+  seams are given default's id: `run_step`'s `verify(held, holder, default)` and `OpeningSteps.last_check(held,
+  holder, default)`. Not yet wired into the command line (5d-3). Tests (`test_migration_m3_checks.py`): each check's
+  parts are its modules' in order, the tokens' on the routes' store and key; the first stop named; the summary merged;
+  the carries and notes kept; an AWS error the run's own; the run's hold renewed.
+- **The comparison M4's rollback is given, its rows** (piece 5c-2b; the lead's 16:10 of 12-15, the walk two-sided):
+  `migration_rollback_compare.py` `rollback_rows`, the comparison's rows part by default (at the run's time, read
+  once). Per copy step's table, read-only, the hold renewed before every page: default's copies read, each keyed by
+  its source's key (`migrated_from`), and the deployment's sources walked again into the copies their steps make (step
+  7's walk, `copies_on_page`, a routed review link judged by its saved link), against the delta pass's records. Notes
+  (`erased_in_default`, by family and count): `matched_in_default` (default's copy equals the source's copy now, not
+  the delta's: an erasure's de-identification on both sides, or step 7's carry), `gone_both_sides`,
+  `unsubscribed_in_deployment` (default holds the delta's copy, the source changed by one-click unsubscribe only),
+  `deleted_marked` (step 5's `deleted_at` on a project registry row, there only, and only as step 5's
+  `deleted-projects` route recorded it). A second unsubscribe after step 7's carry is a note too, the delta's copy
+  taken off by the carry's record. Refusals (`rollback_rows_differ`, by table, family and kind): `changed` (a
+  `ttl` past on one side only included, and an unsubscribe over a copy default wrote alone), `removed_in_default`,
+  `new_in_deployment`, `new_in_default` (a second copy naming one source included), `gone_in_deployment`; a source
+  the copy's rules refuse is `rollback_row_refused`. `migration_last_check.py`'s `recorded_from` is public too. A
+  copy past its `ttl` on both sides is the sweep's, its record taken off once.
+  Only digests are held: default's copy is read again where a rule needs it. It never carries. Step 7's walk alone (5a) reads default's
+  copy only for a source matching no record, so it would miss a change made in default alone: hence two-sided.
+  migration_last_check.py's routed-link reader is public (`sources_of_page`). From 5c-2a's review: a BotoCoreError
+  in a part is an AWS error too; a ready comparison answers `members_to_finish` (the runbook: check it after every
+  rollback); an AWS error is `compare_error`, apart from `compare_refused`; the rollback's own report keys are never
+  a comparison's. Tests (`test_migration_rollback_rows.py`, on moto after M2's step and the delta pass): nothing
+  changed compares alike and writes nothing; an erasure on both sides, a copy gone from both, an unsubscribe in the
+  deployment and the registry's mark are notes; a copy changed in default alone, one changed in the deployment
+  alone, one missing from default, one more in default, one whose source is gone, and a `deleted_at` on another row
+  each refuse by family and kind, writing nothing; a copy past its `ttl` is the sweep's; the projects' steps compare
+  alike; a lost hold, also at the deployment's pages; outside a delta pass.
+- **M4's rollback accepts a revoke during the hold** (piece 5c-1; docs/multi-workspace.md, "A removal during the
+  hold"): its undo of the tokens (scripts/workspaces/migration_unroute.py `unroute_tokens`) takes a row naming
+  default whose digest step 5 did not record as a token's or grant's revoke when it holds `revoked_at` and its
+  digest without it is recorded (`revoked_in_hold`, the last check's own rule): undone as any other, counted, its
+  `revoked_at` kept, so the access stays removed. Any other unrecorded row still refuses `serving_row_not_recorded`
+  in the check pass, writing nothing (a widened scope, a changed client, a revoke beside another change, a
+  `revoked_at` stored null or empty). The rule is one function both use (migration_routes.py
+  `digest_before_revoke`), and the rollback reads none of the last check's carry records (`recorded_digests` leaves
+  the `revoked#` rows out), so no carry record can vouch for a row to it; a carried revoke is counted
+  `revoked_in_hold` too. With the one rule the last check no longer takes a `revoked_at` stored empty for a revoke
+  (it stops, as the rollback refuses it). So a tokens stop at step 7 always has its way back, whether or not the last check
+  carried the revoke. From piece 5b's review: an earlier carry vouches only for a digest step 5 recorded (a forged
+  one is judged again and carried anew); a test of two revokes whose second carry fails (the first's record stands,
+  the rerun names it carried earlier and carries the second). M4's `--apply` stayed refused (`compare_not_built`) until this release's lift
+  until default's items' comparison lands (piece 5c-2).
+- **From piece 4i's review:** the runbook's `members_no_admin` is one bullet (no enabled admin: none, or only
+  disabled ones), and `membership_rows_inconsistent` names every case that gives it (before any write: a `MEMBER#`
+  row with no known role or no "my workspaces" row; as it writes: a leftover "my workspaces" row where an add was
+  due, a "my workspaces" row gone before a role set); `Store.member_listed` (scripts/workspaces/migrate_copy.py) is
+  renamed `has_my_workspaces_row`.
+- **Step 7's last check of the rows and the members** (docs/multi-workspace.md precondition (b);
+  scripts/workspaces/migration_last_check.py; the lead's ruling (i)): every copy step's sources walked again and
+  digested as their copies would be (migrate_copy.py `copies_on_page`, `copy_transforms`: the dry run's rules with a
+  link's object left unlooked at), matched per family against the delta pass's records; a review link step 5 routed
+  judged by the link it saved. A one-click unsubscribe since, exactly as `mark_unsubscribed` writes it, over the copy
+  the delta recorded, is recorded (contentless), re-copied with the run's time, read back, checked and named; a rerun
+  names it again (`carried_earlier`), or carries it again when cut short or unsubscribed once more. Any other
+  difference stops by count before anything is
+  written (`last_check_differs`), a source the sweep took judged as the verify judges it; default's copy judged too
+  (an erasure or a retention window reaches it after the mark): a source it already equals and a recorded copy gone
+  from both sides are notes (`matched_in_default`, `gone_both_sides`); a row the rules refuse
+  stops by name (`last_check_row_refused`), a failed carry too (`last_check_carry_failed`). The members are read only: a
+  member default lost is kept so only when its newest audit row records its membership ended by anyone but the
+  migration (shared/workspace_members.py `membership_ended_by_audit`), named; a member no group lists, one lost with
+  no such row and a role that differs stop by count (`last_check_members_differ`). The hold is renewed before every
+  Scan page, members page, audit read and carry. Not wired yet: the opening takes it with the CLI (piece 5); the tokens' and grants' revokes are
+  judged with their serving records apart. migration_verify.py `steps_by_table` and `members_held` are public. The
+  runbook: "Step 7's last check: what it carries and its stops", and a `member_added` audit row records the attempt
+  (the other two rows stand only with their change).
+
+### Tests
+
+- `test_migration_counters.py`: a drained stream rebuilds default's counters exactly as the live aggregator would
+  have written them (and its watermark), never the deployment's; a default one item short refuses and writes nothing;
+  a stream not drained or not read refuses before any read; the hold renewed during the pass and a lost one stopping
+  it; the read strongly consistent; a conflict refused; a stale row zeroed; the drain's rule, the metric's query and a
+  partial answer; the stream mappings read live only when each is enabled and healthy, refused before any read
+  otherwise; the aggregator found as its construct's one function; the aggregator's import-time environment; the
+  wired step asks its two named reads alone and renews as the run's holder, through the writes too. `test_rebuild_aggregates_script.py`: unchanged and green over `recompute_many`.
+- `test_migration_counters.py`: the deployment's drifted and missing stored rows named as a note, never a stop,
+  and its rows untouched; a family's name as a code. `test_migrate_opening_drift.py`: the note rides beside the
+  close's answer and never stops the opening; an unread note is said; none adds nothing; the report keeps it as
+  codes. `test_migration_counters.py`: a hold lost during the note's read stops `lock_lost`, never unread; a stale row
+  of any counter attribute drifts. `test_migration_verify_steps.py` and `test_migration_verify_watermarks.py`: the
+  projects', project links', docshares' and watermarks' rows (registry, claim and listing rows among them) verify
+  clean after their delta on moto, and a copy changed after it is named.
+- `test_migration_verify_steps.py` (the projects' world): the registry and claims verify clean after M2; an
+  unclaimed id, a claim naming default outside the registry and a registry row gone each refuse by count, never by id;
+  another workspace's claim is not default's; the claims' walk renews the hold. The projects' clean row verify now
+  pins the exact count of default's copies, and the changed copy is the PRD by its key, its family asserted.
+  `test_migration_counters.py`: a flag is no counter and a zero no drift; a stored counter the items do not give
+  drifts on a counted date too. `test_migration_verify_steps.py`: a hold lost on a later page of the claims' walk
+  stops before that page. `test_migration_verify_members.py`: default's members verify (moto, the store's real
+  read); a member missing, one more or a role that differs refuses by count, never by sub; the hold renewed before
+  each page.
+- `test_migrate_copy_members_settle.py` (moto, the store's real wiring, M2's pass first): a member no group lists
+  is removed, audited and named; a role change each way is set and named, the raise to admin apart and first; a
+  member still listed is never removed and an unchanged pass writes nothing; M2's own pass settles nothing; nothing
+  is written without the hold, and a hold lost while settling stops it, naming what it wrote; a member changed under
+  the hold stops, and the verify refuses what still differs; after the settling the verify passes with the
+  neither-group note; each write refuses a member no longer as read or a default not the migration's, writing no
+  audit row; an account added as an admin since M2 is named a new admin; groups naming no admin, or only disabled
+  ones, refuse before any write, and a listed account carries whether it is enabled (an account in both groups an
+  admin); a membership row whose role
+  a workspace does not know, a member with no my-workspaces row (checked before the adds) and an add that found a
+  stray row are inconsistent, writing nothing more. `test_migrate_cutover_run.py`: the members settled are named in the run's report, and stay on a later
+  stop's. `test_migration_readback.py`: a copy gone between its GET and its tags read counts missing.
+- `test_migration_readback.py`: after the delta's object walks on moto, every copy reads back; one byte, one tag,
+  a copy gone and one more refuse by family and count, never a key; a lost hold stops and the read resumes at its
+  next page, reading none twice nor past its page, and one lost before a page's record writes nothing of it; a page
+  ends at its bytes' cap; a processed copy due whose source its rule removed is no copy more, one not yet due is,
+  one whose source stands is matched; a raw copy carrying the stamp is judged as any other; a copy gone before its
+  read counts missing; a held record past the count is never read; a delta walk not finished, the engineering walk's
+  too, refuses by step before any byte is read, and a verify once it finished passes; the engineering walk's copies,
+  a rewritten JSON one included, read back through the real steps; a copy set right after a refusal passes on the
+  next run of the same pass, and a copy changed after a pass is found by the next run; a walk an earlier stopped run
+  read to its end is read again; a store without the reader refuses by name; outside a delta, with no key or without a
+  bucket nothing is read.
+  `test_migration_objects_gone.py`: an unwired HEAD refuses; a store naming no raw or import bucket refuses.
+- `test_migration_objects_gone.py`: on moto through the real step, every source there names nothing; an erased
+  source and one under a delete marker stop M3 named, their copies kept; each walk's gone source named by its
+  family; a due processed copy a note; a refused walk judged again once the source is back, and a second refused one
+  counting each source once; the walk stopped at the page cap and resumed, its records naming every key past the
+  report's hundred; a gone raw source asks no HEAD; a source listing that never reaches its copy stops by name;
+  the engineering walk through the real step; a walk judged though M2 left no checkpoint of its step; an object
+  stop with the tables' applied families apart, kept by a stopped reset too; the apply keeping the note; the last
+  copy matched on the capped page no stop; a processed copy gone before its HEAD neither named nor noted; a record
+  part or page an earlier walk left never read; the run record's counts without a key. A stack without its raw or
+  import bucket refuses by name, in the step and the verify. The test helper's worlds hold both buckets. On
+  fake pages: present and absent told apart across pages, a range never copied jumped, the cap. Each walk names its
+  step. `test_migration_verify_objects_gone.py`: a clean object half verifies; a due processed copy a note; a walk
+  not judged refuses by family; a gone source a stopped reset left standing refuses by family and key, through the
+  real step's fault too; outside a delta and with the hold lost nothing is read. `test_migration_verify_settings.py`:
+  a plugin only an earlier record names judged; a stray record refused before any read.
+- `test_migration_verify_settings.py`: after the plugins', design tools' and Exa key's steps and their delta pass run
+  for real (moto, the store's own wiring), default verifies, none on both sides alike; a plugin's settings changed in
+  default, a cleared plugin held again (the checkout knowing it or not), a plugin no record put held, the tokens or
+  the key changed, or any of them malformed, refuse by plugin id or family, never by value; a plugin an earlier
+  attempt cleared and the rerun put again is judged by its put; a step's pass not run, left pending or done without
+  its digests, a run outside a delta, no migration key and a lost hold refuse before anything is judged.
+- `test_migration_verify_rows.py`: on M2's settings step and its delta pass (moto), default's copies verify; a copy
+  changed, gone or one more refuses by family and count, never by key or value; an item the migration did not copy is
+  not one; a walk not done refuses; outside a delta pass it refuses; the hold renewed before every page and a lost
+  one stopping on a later page, the records' Query pages renewed too; no migration key refused by name; a row-object
+  family's parts are not rows; the multiset, not the set; an expired copy
+  not judged; two steps on one table verified as one tally, each family named apart.
+- `test_migrate_freeze_check_script.py`: a check left kept in the record; a push failing past the margin stops the
+  freeze `lock_lost`, its row lifted and its check deleted; the check put before a new row (deleted when the put loses) and for a
+  resumed row's own holder, a run that cannot put it stopped before its row, deleted with the lift (the close's too)
+  and by unfreeze, kept under a mark, a delete left said; the renewal pushes it only when due within 75 minutes, so
+  after any renewal it is due later than the lock goes stale, a failed push is tried again until the check would
+  fire with the lock live and then fails the renewal, a delete disarms it;
+  its schedule's name, group, time and input. `test_migrate_rollback.py`: the rollback deletes it, a delete left
+  said. `test_migration_freeze_check.py`: the worker emits
+  `freeze_left_standing` once for a freeze left standing (a lock gone stale or another's), nothing while a run of
+  M3's holds the lock (its own or a resumed run's), after the lift, for another run's row, with a hold recorded or nothing named; a failed read counted then
+  raised; the worker's mode. `test_migrate_opening_hold.py`: the check deleted after the hold is recorded, a failed
+  delete said.
+- `test_migration_quiet_voice.py`: a live call counts and an expired one does not; no set is quiet; an expiry that is
+  not a number counts; a set off its shape is not read; quiescence names it. `test_migrate_default_script.py`: the
+  wired reader reads voc-aggregates' live set.
+- Train 62's tests fail at their asserts on a broken rule, never crash before them: answers and the rows, records
+  and copies the code wrote are read with `.get` or through `shared/test/migrate_scripts.py` `written()` and
+  `object_written()`; a call whose rule is that a fault is answered, never raised, goes through `answered()`, which
+  fails naming the fault and keeps it as the cause. `test_migrate_scripts_answered.py` (the lead's 10:06 of 12-15):
+  `answered()` fails an escaped fault naming it with it as its cause, passes a returned value through unchanged and
+  raises a fault it was not asked about as it is; `written()` and `object_written()` fail naming what is missing and
+  pass a value through.
+- `test_gone_labels.py`: a Silver key and a plain raw stem name their item, a form's stem is its feedback_id, a hashed
+  stem, a whole file, a Silver key not plain and the other families name none; a tombstone covering the item erases,
+  none never; a whole-source erasure after every version of the copy covers a raw key unlabelled and a Silver key under
+  its folder, one the copy's newest version does not precede (a version after it, one undated, none) never, nor one of
+  another source, nor a family it does not reach; the runs and the copy's versions read only when needed; the first
+  covering run by its start named; the newest version none when any is undated. On moto: an erasure's or a window's
+  tombstone records the item erased, another mode or none never; only a completed deployment-wide whole-source erasure
+  is a source run (not one failed, by email, a window, a workspace's, or run as the deployment's past the mark); the
+  runs' cap stops by name. `test_migration_objects_gone.py` (moto, the store's real reads): a gone source a tombstone
+  covers named erased beside one gone with none; a whole-source erasure names a raw source erased only when it ran
+  after the copy; a copy's versions its own key's, markers included; a label read that fails names every key gone (no
+  tombstone) and says so. `test_migration_last_check_radar.py`: the Radar reviews match the delta's records with no
+  object looked at; an edit since stops. `test_migration_last_check.py`: the audit read renews before each page.
+- `test_migration_last_check.py` (moto, M2's pass and the delta's first): nothing changed passes; an unsubscribe is
+  carried, re-copied with the run's time and named; a rerun after a carry writes nothing and names it again; a carry
+  cut short after its record is carried again; a person who unsubscribed again between two runs is carried again; a
+  source the sweep took passes while its copy stands past its ttl, and is a note once both are gone; an erasure during
+  step 7 that de-identified both sides is a note (`matched_in_default`), one that deleted both a note
+  (`gone_both_sides`), one that missed default's copy a stop; a carry record naming no copy the delta recorded (none,
+  not a digest, not recorded) stops writing nothing; a row the rules refuse stops by name; an unsubscribe is exactly mark_unsubscribed's (unsubscribed_at kept,
+  nothing removed, that status alone; again for a person already unsubscribed); an edit of the same row (another
+  field, another status) and an unsubscribe beside another change stop, writing nothing; a source gone or new stops
+  by count; a difference beside an unsubscribe writes no carry; a carry whose copy changed, whose put lost or that
+  reads back otherwise stops; only a person's participants row is an unsubscribe; an unsubscribe over a copy default
+  changed stops, the recorded copy gone; the hold renewed before the walk and each carry; a review link step 5 routed
+  passes by its saved link, a link row that is no routing row is judged as it is, and a routed link with no saved
+  row stops; outside a delta, with no key, a delta not done or the hold lost it refuses. The members: as settled
+  passes; a user deleted during the freeze passes; a member default lost with its audit row (removed, left) kept so,
+  named and nothing written; one lost with no such row (none, the migration's own, another kind) stops; one no group
+  lists stops writing nothing; the hold renewed before each page; a role that differs stops; the audit read pages
+  newest first, the newest row naming the member deciding. `test_migration_last_check_projects.py`,
+  `_feedback.py`, `_watermarks.py` (the steps' own delta worlds): the projects', links', docshares', feedback's (no
+  object looked at) and watermarks' sources match the delta's records; an edit since stops. `test_migrate_copy_members_settle.py`: an inconsistent add keeps
+  the pass's other adds, each audited; a role set that finds its row gone stops the settling, keeping and naming
+  what it did.
+
+### Upgrade notes
+
+- **`run --apply --hold`, `resume --apply` and `rollback --apply` now run** (their refusals `runs_after_m3_2` and
+  `compare_not_built` lifted). Each deployment's preconditions are held at run time: for `run`, M1's dry run refuses
+  anything but ready before any lock, its release check holding every function to the checkout's release; `resume`
+  reads that release check again and needs the projects' switch on every function. Run from a clean checkout of the
+  deployed release, with a region set (`--region`: refused `region_unknown` otherwise).
+- **Going back after the hold's deploy:** `rollback --apply` (and its dry run) refuses unless the checkout is the
+  release deployed (`release_not_deployed`) and no function carries the projects' switch, every update finished
+  (`projects_switch_on`, each named): redeploy without `-c workspacesNative=true` first. Both are read again right
+  before the freeze is lifted. A rollback stopped there is finished by running the rollback again (its tail drops
+  the saved links and waits); `unfreeze` and a new `run` refuse while the switch is on (`projects_switch_on`).
+- **Question 13 (the owner's "1. accept", 2026-12-10 23:23):** after the move, a deployment MCP token routed into
+  default loses the agents tools (`NOT_OFFERED_TO_A_WORKSPACE_TOKEN`), and precondition (a) holds MCP to the route
+  split. Tell the deployment's MCP users before the cut-over: a token they made outside any workspace acts in default
+  afterwards, without the agents tools.
+- **The erasure panels' gap (TENETS.md D5; the owner's "(c) with the flag", 2026-12-15 21:32):** after the move,
+  default's erasure panels in the web app start neither the deployment-wide erasure by email nor a whole source's
+  erasure; the API still takes both (an operator or the owner sends them). `run --apply` refuses before any read
+  (`erasure_panel_gap_unaccepted`, naming the gap) unless its operator passes `--accept-erasure-panel-gap`. (e4)'s
+  follow-up, the next item, sends them from default's panels; its release removes the flag.
+- **The rollback waits twice** (after its undo and before it lifts the freeze), each the longest function timeout plus
+  twice a reader's cache: plan the hold for both (docs/deployment.md).
+
 ## [7.602.00] - 2026-12-15
 
 The aggregator failed every record of a re-imported CSV (from a user's report and patch; the owner's yes, 12-15): the

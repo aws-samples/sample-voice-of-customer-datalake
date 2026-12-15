@@ -153,39 +153,60 @@ def _in_scope(item: dict, plan: Plan) -> bool:
 def recompute(items: Iterable[dict], plan: Plan, window: tuple[str | None, str | None],
               recent_cutoff: str) -> None:
     """Bucket every dated item exactly as the aggregator's INSERT path would."""
-    agg = _aggregator()
-    counts: dict[RowKey, Counter] = defaultdict(Counter)
-    averages: dict[str, list[Decimal]] = {}
+    recompute_many(items, (plan,), window, recent_cutoff)
+
+
+@dataclass
+class _Buckets:
+    """One plan's running counts while the items pass (``recompute_many``)."""
+    counts: dict[RowKey, Counter] = field(default_factory=lambda: defaultdict(Counter))
+    averages: dict[str, list[Decimal]] = field(default_factory=dict)
+
+
+def _bucket(agg: ModuleType, item: dict, plan: Plan, buckets: _Buckets, window: tuple[str | None, str | None],
+            recent_cutoff: str) -> None:
+    """One item into one plan's buckets, as the aggregator's INSERT path would (or counted out of it)."""
+    plan.feedback_scanned += 1
+    if not _in_scope(item, plan):
+        return
+    processed_at = item.get('processed_at')
+    if isinstance(processed_at, str):
+        if processed_at >= recent_cutoff:
+            plan.recent_items += 1
+        if plan.newest_processed_at is None or processed_at > plan.newest_processed_at:
+            plan.newest_processed_at = processed_at
+    day = item.get('date')
+    if not isinstance(day, str) or parse_iso_date(day) is None:
+        plan.undated_items += 1
+        return
     first, last = window
+    if (first and day < first) or (last and day > last):
+        plan.outside_window += 1
+        return
+    plan.dates.add(day)
+    for pk, attribute in agg.counter_dimensions(item):
+        buckets.counts[(pk, day)][attribute] += 1
+    score = agg._image_score(item)
+    if score:
+        running = buckets.averages.setdefault(day, [Decimal('0'), Decimal('0')])
+        running[0] += Decimal(str(score))
+        running[1] += 1
+
+
+def recompute_many(items: Iterable[dict], plans: Iterable[Plan], window: tuple[str | None, str | None],
+                   recent_cutoff: str) -> None:
+    """``recompute`` for several plans (each its own scope) in one pass of the items (7.603.00: M3's counters
+    rebuild default's and reads the deployment's from the same scan)."""
+    agg = _aggregator()
+    each = [(plan, _Buckets()) for plan in plans]
     for item in items:
-        plan.feedback_scanned += 1
-        if not _in_scope(item, plan):
-            continue
-        processed_at = item.get('processed_at')
-        if isinstance(processed_at, str):
-            if processed_at >= recent_cutoff:
-                plan.recent_items += 1
-            if plan.newest_processed_at is None or processed_at > plan.newest_processed_at:
-                plan.newest_processed_at = processed_at
-        day = item.get('date')
-        if not isinstance(day, str) or parse_iso_date(day) is None:
-            plan.undated_items += 1
-            continue
-        if (first and day < first) or (last and day > last):
-            plan.outside_window += 1
-            continue
-        plan.dates.add(day)
-        for pk, attribute in agg.counter_dimensions(item):
-            counts[(pk, day)][attribute] += 1
-        score = agg._image_score(item)
-        if score:
-            running = averages.setdefault(day, [Decimal('0'), Decimal('0')])
-            running[0] += Decimal(str(score))
-            running[1] += 1
-    for (pk, day), attributes in counts.items():
-        plan.targets[(pk, day)] = dict(attributes)
-    for day, (total, scored) in averages.items():
-        plan.targets[(agg.SENTIMENT_AVG_PK, day)] = {'sum': total, 'count': scored}
+        for plan, buckets in each:
+            _bucket(agg, item, plan, buckets, window, recent_cutoff)
+    for plan, buckets in each:
+        for (pk, day), attributes in buckets.counts.items():
+            plan.targets[(pk, day)] = dict(attributes)
+        for day, (total, scored) in buckets.averages.items():
+            plan.targets[(agg.SENTIMENT_AVG_PK, day)] = {'sum': total, 'count': scored}
 
 
 def _scope_prefix(plan: Plan) -> str:
@@ -193,16 +214,21 @@ def _scope_prefix(plan: Plan) -> str:
     return plan.scope.prefix if plan.scope is not None else ''
 
 
-def load_existing(aggregates_table, plan: Plan) -> None:
+def load_existing(aggregates_table, plan: Plan, each: Callable[[], None] | None = None,
+                  page: Callable[[], None] | None = None) -> None:
     """Every stored METRIC# counter row of the run's scope (the watermark excluded), keyed by the deployment's
-    spelling of its pk (the workspace prefix taken off), as the recompute names its targets."""
+    spelling of its pk (the workspace prefix taken off), as the recompute names its targets. ``each`` and ``page``
+    (7.603.00): called once per row read and once before each Scan page (M3's counters renew their hold through them:
+    a filtered Scan can page a long way with few rows)."""
     prefix = _scope_prefix(plan)
     rows = scan_all(
-        aggregates_table,
+        aggregates_table, on_page=page,
         FilterExpression='begins_with(pk, :metric) AND pk <> :meta',
         ExpressionAttributeValues={':metric': f'{prefix}{METRIC_PREFIX}', ':meta': meta_partition(plan.scope)},
     )
     for row in rows:
+        if each is not None:
+            each()
         key = (row['pk'].removeprefix(prefix), row['sk'])
         plan.existing[key] = row
         if row['sk'] not in plan.dates:
@@ -237,9 +263,13 @@ def _already_holds(existing: dict[str, Any] | None, desired: dict[str, Any]) -> 
     return all(existing.get(name) == value for name, value in desired.items() if name != 'updated_at')
 
 
-def write_rows(aggregates_table, plan: Plan, started_iso: str, apply: bool) -> None:
-    """Put every target row whose stored value differs, unless an aggregator write beat us to it."""
+def write_rows(aggregates_table, plan: Plan, started_iso: str, apply: bool,
+               each: Callable[[], None] | None = None) -> None:
+    """Put every target row whose stored value differs, unless an aggregator write beat us to it. ``each``
+    (7.603.00): called once per row, before its put."""
     for (pk, day), values in sorted(plan.targets.items()):
+        if each is not None:
+            each()
         desired = desired_item(pk, day, values, started_iso, plan.scope)
         if _already_holds(plan.existing.get((pk, day)), desired):
             plan.unchanged[family(pk)] += 1

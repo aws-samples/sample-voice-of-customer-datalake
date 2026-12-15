@@ -147,6 +147,25 @@ def function_switches(lambda_client: Any, resources: Iterable[Mapping[str, Any]]
     return [report for report in (_report(lambda_client, resource) for resource in resources) if report is not None]
 
 
+#: What ``switch_on`` names for a function whose switch is on (M4's rollback lifts the freeze only with none).
+SWITCH_ON: Final = 'the switch is on'
+
+
+def switch_on(reports: Sequence[Report]) -> list[str]:
+    """``<name>: <reason>`` for each report that keeps M4's rollback from lifting the freeze (the switch on, its
+    last update not finished, or unreadable), sorted by name; ``[NO_FUNCTIONS]`` for no report at all; empty when
+    every function runs without the switch, its update finished: the deployment serves its own keys again."""
+    if not reports:
+        return [NO_FUNCTIONS]
+    named = []
+    for report in sorted(reports, key=lambda one: one.name):
+        reason = UNREADABLE if report.unreadable else SWITCH_ON if report.on else \
+            None if report.successful else NOT_UPDATED
+        if reason is not None:
+            named.append(f'{report.name}: {reason}')
+    return named
+
+
 def switch_off(reports: Sequence[Report]) -> list[str]:
     """``<name>: <reason>`` for each report that keeps writes shut, sorted by name; ``[NO_FUNCTIONS]`` for no report
     at all; empty when every function carries the switch."""

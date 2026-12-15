@@ -14,6 +14,7 @@ from shared.test.test_migration_routes_unroute import (  # noqa: F401  (fixtures
     AGGREGATE_ROWS,
     KEY,
     NOW,
+    PARTICIPANT_ROWS,
     ROWS,
     SHARE,
     WS,
@@ -23,11 +24,11 @@ from shared.test.test_migration_routes_unroute import (  # noqa: F401  (fixtures
     world,
 )
 
-WRITTEN_FIRST = ('tokens', 'voice-sessions', 'forms')
+WRITTEN_FIRST = ('tokens', 'participant-tokens', 'voice-sessions', 'forms')
 
 
 def test_a_stop_in_the_writes_reports_only_the_routes_it_wrote(routes, unroute, world):
-    """The writes stop at ``review-links`` (its put-back's condition fails): the report names the three routes the
+    """The writes stop at ``review-links`` (its put-back's condition fails): the report names the four routes the
     writes finished, each ``unrouted``, and never ``review-links``' check counts as if it had been written."""
     _routed(routes, world)
     answer = unroute.unroute(replace(world['store'], put_back=lambda _back: False), WS, KEY, apply=True,

@@ -1085,7 +1085,7 @@ missing, the alarms themselves say whether alerting is on.
 | `engineering-dlq` (only with `-c engineeringAgents=true`) | `voc-engineering-dlq` (Processing): the engineering bus rule's undelivered events, the router's, the delivery function's and the report builder's failed invocations, the supervisor's undelivered ticks | Max of `ApproximateNumberOfMessagesVisible` > 0 over one 5-minute period |
 | `engineering-denied-reads` (only with `-c engineeringAgents=true`) | `VoC` `EngineeringWorkspaceDeniedReads` of the engineering workspace's readers (`voc-agents-api`, `voc-engineering-board`, `voc-engineering-reports`, `voc-engineering-runtime`: a run's retrospective reading its gate records), one metric-math `SUM`: reads S3 denied that they took as missing | Sum over 5 minutes > 20 (a plain missing object counts too; a broken bucket or KMS key policy shows well above that). The service names are the same in every deployment, so two deployments with the module in one account and region share the count (see "CloudWatch metrics co-mingle") |
 | `workspace-delete-needs-operator` (only with `-c workspaceHardDelete=true`; one more alarm metric) | `VoC` `WorkspaceDeleteNeedsOperator` of `voc-workspace-delete`: a workspace's hard delete with no resume left (10 resumes used), M4's discard of the migration's default among them: printed by the job when it ends `failed`, and by the resume route when it refuses a stopped delete (one that died without ending failed is seen there) or its last resume's invoke fails | Sum > 0 over 5 minutes; then [A delete that needs an operator](#a-delete-that-needs-an-operator) |
-| `migration-hold-past-max` (with the retention worker's; one more alarm metric) | `VoC` `MigrationHoldPastMax` of `voc-retention`: M3's hold past its end (the migration into default, stopped at step 6 with its freeze and mark standing), printed by the worker's check that the hold's one-time schedule invokes at its end, only while that hold still stands; `error_type` `hold_unread` when the check could not read it | Sum > 0 over 5 minutes; then [A hold past its end](#a-hold-past-its-end) |
+| `migration-hold-past-max` (with the retention worker's; one more alarm metric) | `VoC` `MigrationHoldPastMax` of `voc-retention`: M3's hold past its end (the migration into default, stopped at step 6 with its freeze and mark standing), printed by the worker's check that the hold's one-time schedule invokes at its end, only while that hold still stands; `error_type` `hold_unread` when the check could not read it. Also (7.603.00) `freeze_left_standing`: M3's freeze standing with no hold recorded and no run holding the migration lock, printed by the freeze check a cut-over run pushes forward while it renews its hold (it fires once a dead run's lock has gone stale: docs/multi-workspace.md (j)); `freeze_unread` when that check could not read it | Sum > 0 over 5 minutes; then [A hold past its end](#a-hold-past-its-end) or [A freeze left standing](#a-freeze-left-standing) |
 
 Planned: an alarm on `VoC` `EngineeringPullRequestUnrecorded` of `voc-engineering-broker` (7.09.00: a run's pull
 request the broker could not record; the readers take it from the write's done claim meanwhile,
@@ -1107,6 +1107,260 @@ D5's row). Act at once:
 2. Past the end the way back is M4's rollback (docs/multi-workspace.md): `resume` refuses then (`hold_past_max`),
    except when step 7 had already begun (`opening_begun_at` on the row), which `resume` finishes (a dry run first).
 3. Resume or roll back before the hold's end next time: the alarm is the late warning, not the plan.
+
+#### A freeze left standing
+
+`migration-hold-past-max` with `error_type` `freeze_left_standing` (7.603.00) means a cut-over run died with its
+freeze row standing and no hold recorded: every write in the deployment's scope and in default's workspace answers
+503 until an operator acts. Act at once:
+
+1. Read the freeze row (`holder`, `frozen_at`) and the mark (voc-workspaces `MIGRATION#mark`), and the run's record
+   and report. With `freeze_unread` the check could not read them: read them yourself.
+2. **No mark:** `unfreeze` (a dry run first, then `--apply`) lifts the row; nothing else is undone. Run the cut-over
+   again when ready.
+3. **A mark:** the deployment has moved and the run stopped before its hold: M4's rollback is the way back
+   (docs/multi-workspace.md, "The rollback"; a dry run first). `resume` refuses (`not_held`).
+4. Find why the run died before running it again (its report, the operator's session).
+
+#### The members default opens with (7.603.00)
+
+Before `run --apply --hold`, read the groups. The cut-over's delta settles default's members to the deployment's
+`users` and `admins` groups as they are then:
+
+- **Who is removed:** an account no group lists is removed from default. If that person did not really leave (a group
+  move whose add failed, a console edit), put the account back in its group first.
+- **Roles:** a role the groups changed is set.
+- **The run's report names each one by sub:** `members_removed`, `members_roles_set`, and every new admin, raised
+  or added since M2, first, on its own line (`members_raised_to_admin`).
+- **`members_no_admin`:** the groups name no enabled admin now: none at all, or every admin they name is a disabled
+  account. Put an admin back in `admins`, or enable one, before running again.
+- **`membership_rows_inconsistent`:** default's membership rows disagree. Checked before any write: a membership row
+  (`MEMBER#<sub>`) with no role a workspace knows, or with no "my workspaces" row (`USER#<sub>` / `WS#<id>`); no
+  membership row is written. Found as it writes: an account the groups list that is to be added has a leftover "my
+  workspaces" row with no usable `MEMBER#<sub>` row behind it (the pass's other adds are
+  kept, each audited, and the members are not settled); or a member's "my workspaces" row is gone when its role is
+  set (the settling stops at that member: what it removed or set before is kept, audited and named on the report).
+  Repair the rows before running again.
+- **Check every new admin** before you let default open. The names are on the report of the run that settled
+  them. A later run of the same freeze finds nothing more to settle and names none, so keep that report; default's
+  audit rows (`AUDIT#WS#<id>`, `via` `migration`: `member_added`, `member_role_changed`, `member_removed`) hold each
+  change too, and are the record to read when a run died with an exception and printed no report. A
+  `member_role_changed` or `member_removed` row stands only with its change (one transaction); a `member_added` row
+  records the attempt, written before the add as an admin's add is, so check the member is there (`MEMBER#<sub>`).
+- **`members_changed`:** a member changed while the run held the migration lock. Nothing but the migration writes a
+  `migrating` default, so find out why before running again.
+
+#### The verify's objects: their cost and their stops (7.603.00)
+
+Inside the freeze, before the mark, M3's verify reads **every copied object back whole**
+(scripts/workspaces/migration_readback.py `verify_objects`). That means a GET of every object under default's
+`ws/{d}/raw/`, `silver/` and `memory-imports/` in the raw data bucket, under `ws/{d}/processed/` in the import bucket
+and, with the engineering agents, under `ws/{d}/` in their bucket, plus one GetObjectTagging per copy. So plan the
+freeze for one full read of the raw data bucket's copied bytes: S3's GET and request charges, and the time at eight
+reads at once, a listing page (1,000 keys, or 1 GiB) at a time. The operator's machine holds one tally entry per
+copied object of a step while it compares (about 250 bytes each: some 2.5 GB at ten million objects), as the rows'
+verify does. One object that takes longer than the hold's hour to read stops the verify: the hold is renewed per
+page. Before it, delta-gone's object half lists the same copies beside their sources (listings only, about one List
+per 1,000 objects). A delta walk not done is refused (`delta_not_done`) before any byte is read.
+
+- **The read stops** (the hold lost, the run killed): run again under the same freeze. Every walk a stopped run left
+  part read resumes at its next page (several may, each left by the run that was reading it), trusting the pages
+  read before, so a hand write to one of those copies between the stop and the resume is not seen (nothing but the
+  migration writes a `migrating` default). Every walk read to its end, by a stopped run or a finished one, is read
+  again: each run's answer is its own read.
+- **`objects_differ`** (by family, counts of missing and extra): a copy's bytes, headers or tags are not what the
+  delta copied, or a copy is gone or one more. Nothing writes a `migrating` default but the migration, so find the
+  cause before running again. The next run, under the same freeze, reads every copy again. M3 stops before its
+  mark.
+- **`object_read_not_wired`**: the run's store has no object reader. That is a bug in the script, not in the data.
+- **`delta_source_gone` with `objects_gone`** (delta-gone, by family and source key, `objects_gone_named`; every key
+  is in the walk's records): a copy in default whose source the deployment no longer holds (an erasure that missed
+  it, or a hand delete). Nothing deletes it. Each named key says why it went (`kind`, shared/gone_labels.py):
+  `erased` when a deployment erasure's or retention window's tombstone covers its item and was made after default's
+  copy's newest version (a copy made after the erasure, or a time unknown, is not that erasure's), or a completed
+  whole-source erasure of its source started after every version of default's copy was made; else `gone (no
+  tombstone)`: no tombstone or run covers it. A tombstone row may still exist then: one older than default's copy,
+  one with no time, or one whose copy is already gone from default (no versions left, or a delete marker after the
+  erasure: a copy voc-retention's `erase_gone_copies` or a hand delete removed since). It is always so for a
+  memory-imports, processed or engineering key (the label never reads those) and for a raw or Silver copy with an
+  undated version, so it may still be an erasure's. A label read
+  that fails names every key `gone (no tombstone)` and says so (`objects_gone_labels: unread`), and why
+  (`objects_gone_labels_fault`): `aws:<code>` (a throttle clears on a rerun; an `AccessDenied` needs the operator's
+  reads of voc-aggregates and of the raw bucket's versions), `too_many_runs` (more than 1,000 whole-source erasure
+  runs, the read's cap: it never clears by itself), `tombstones_unread` (the tombstone read left keys unread after
+  its retries: rerun), `aws` (a fault with no AWS error code, a connection one most often: rerun, and check the
+  operator's credentials if it repeats), or `not_wired` (a bug in the script). The owner
+  decides each
+  one: an erasure's own copies are to go through the erasure path, never the migration. Run again once each is
+  settled. A `processed/` copy the import bucket's own rule expired is only a note (`objects_expired`): the expiry
+  runner (`expire_processed.py`) deletes it after the cut-over.
+- **`objects_bucket_missing`** (by family): the stacks hold no raw or import bucket. Check `--prefix` and the
+  credentials. Never run on without them.
+
+#### Step 7's last check: what it carries and its stops (7.603.00)
+
+After the mark, under the run's one hold, before writes open, M3 reads the deployment's side again
+(scripts/workspaces/migration_last_check.py; the opening runs it once piece 5d wires the command line): every copy step's tables in full a second time (Scan pages, the hold
+renewed before each; no object is read), against the delta's records, and default's members against the groups;
+and the MCP tokens and OAuth grants against step 5's record of them (scripts/workspaces/migration_last_check_tokens.py:
+a paged Query of the tokens' partition, their routing fields only, and of the route's record).
+Plan the freeze for it as for the delta's table reads: about one more read of every table that moves, plus two
+GetItems for each source that differs (default's copy, a carry's record), one for each review link step 5 routed,
+and one Scan of default's copies in a table where a recorded copy's source is gone; for the tokens, one GetItem of
+their route's closing record. It writes nothing but its carries (each a record, a put and a read-back).
+
+**A rows stop here is not lifted by running again.** After the mark there is no new delta pass, so the delta's
+records are fixed: a late write stops every run the same way. Writes stay frozen under the mark and the hold's alarm.
+**Never put back a row an erasure, a retention window or DynamoDB's sweep removed** (TENETS D5): a waiting erasure
+and the next window run while a stopped run's hold has ended. Only a late write the deployment's people made in error
+(a `changed` or `new` row, never an erasure's) may be undone by hand, and only once you know who made it; otherwise
+the way back is M4's
+rollback. A recorded copy gone from both sides (an erasure or a window reaches default's copy too, and the sweep
+takes both) and a copy default already holds as its source now is are notes, never stops (`gone_both_sides`,
+`matched_in_default`, by family).
+
+- **Carried, never a stop: a one-click unsubscribe since the delta.** The person's copy in default is re-copied,
+  read back and named on the report (`carried`: kind `unsubscribe`, table, source key). Each carry first leaves a
+  contentless record in default's control partition (`MIGRATION#voc-participants#last-check#<freeze>#carry#…`), so a
+  run stopped later in step 7 and taken again finds it: named again (`carried_earlier`), carried again when it was
+  cut short or the person unsubscribed once more.
+- **Kept as it is, never a stop:** a member of default whose membership ended during the freeze, its newest audit row
+  saying so, named (`members_removed_in_default`). While default is `migrating` its member routes answer 404, so this
+  is in practice a user's delete whose memberships went and whose account's delete did not (`member_removed`, `via`
+  `user_deleted`); that row is written before its change and records the attempt. The account's delete did not
+  finish, so finish it; or, if that delete was refused and the membership removed by hand afterwards, decide whether
+  the access comes back (never by re-adding the member under the hold). Also kept: a review link step 5 routed
+  (judged by the link it saved); a source DynamoDB's sweep took whose copy in default is past its `ttl`.
+- **Read again right before the mark: the participants** (`reread`, scripts/workspaces/migration_m3_checks.py
+  `reread_participants`). The last check walks every table, so a one-click unsubscribe can land after its person's
+  row was walked; the participants' table alone is walked again right before step 7 marks itself begun, an
+  unsubscribe since carried as above and named, anything else a stop (`reread_refused`, at `reread`, its own reason
+  as `step_reason`), before the mark, so M4's rollback is still the way back (unless an earlier run already began
+  step 7: then `resume` again).
+- **The seconds left:** the unsubscribe route writes the scope its token names. From step 5 on, every token the
+  deployment held names default (the `participant-tokens` route), so an opt-out by it writes default's copy, the one
+  that serves after the move. Only a token put after step 5's walk passed it still names no workspace: an opt-out by
+  such a token that lands once the re-read has begun (its walk can pass a row before the person unsubscribes) reaches
+  the deployment's row and no copy. The run's report
+  says how long that window was through the close (`opening.reread_seconds`, from the re-read's start to the close's
+  end) and what the re-read itself carried (`opening.reread_carried`).
+- **`last_check_differs`** (by table and family: how many sources changed, are new, are gone): a write landed on the
+  deployment's side after the delta, other than an unsubscribe (an unsubscribe beside any other change of the same
+  row included); `gone` is a source the deployment lost while default still holds its copy (an erasure or a window
+  that missed default's copy, or a hand delete), and a `changed` row may be an erasure's de-identification that
+  missed default's copy: never undo either. An erasure run again would reach default's copy too (while default is
+  `migrating` and once the mark names it: shared/retention.py), but an erasure of the deployment waits while M3's
+  hold stands (jobs/retention/migration_hold.py), and a run stopped here is resumed only while the hold stands (the
+  last check comes before step 7 marks itself begun, so `resume` past the hold's end refuses `hold_past_max`). So
+  under the mark the way back is M4's rollback, a window's miss included: the waiting erasure runs once the hold ends
+  or the rollback lifts the freeze, whichever comes first (it may have run already when you roll back: its audit row
+  says when), and the next cut-over walks the deployment as it is. For a window nobody starts anything: the
+  next daily window, once the freeze is gone, reaches default's copy too. Nothing is carried: the check is judged
+  whole first. See "A rows stop here" above.
+- **`last_check_row_refused`** (table, family, the rule's code): a source the copy's own rules refuse, written after
+  the delta. See "A rows stop here" above.
+- **`last_check_carry_failed`** (table, family): default's copy changed between the check's read and its carry, or
+  did not read back as put. Default takes no writes until they open: find out why.
+- **`last_check_members_differ`** (`not_listed`, `missing`, `role_differs`: counts): a member default holds whom no
+  group lists, one it lost with no audit row of its membership ending, or a role that differs. The freeze refuses
+  group changes in the app and a user's delete removes default's membership too, so each is a hand change (the
+  console, a hand edit of a row). Nothing is written. Find out who made the change and why before anything else:
+  **never give back access someone removed on purpose** (a group change made to take someone's access away is the
+  owner's call: M4's rollback, or the owner's ruling); put back only a change made in error, then run again.
+
+The MCP tokens and OAuth grants (every one step 5 moved to default; another workspace's are not compared):
+
+Only their routing fields are compared (`TOKEN_ROUTING_FIELDS`, scripts/workspaces/migration_routes.py: what routes
+a request and decides what it may do), the fields step 5 recorded; any other field (a token's name) is neither
+recorded nor seen.
+
+- **Passes, never a stop:** a token's or grant's use under the freeze. What a use writes is one closed list, none of
+  it a routing field (`TOKEN_STAMP_FIELDS`: the last use, the rate and engineering windows, a grant's sign-in chain;
+  a test holds the update expressions of these rows' writers, the MCP server, the grant store and the token's
+  revoke, to it).
+- **Carried, never a stop: a token's or grant's revoke during the freeze** (`DELETE /connect/tokens/<id>`,
+  `DELETE /connect/oauth/grants/<id>`): re-recorded under step 5's record of the tokens
+  (`MIGRATION#serving#tokens#revoked#…`, contentless: the row's digests), read back and named on the report
+  (`carried`: kind `revoke`, family `token` or `grant`, its id), so the revoke is on record before writes open; a
+  run taken again names it again (`carried_earlier`). M4's rollback does not need it (below). The revoke stands:
+  nothing gives the access back.
+  `POST /oauth/revoke` and a platform admin's revoke are the sign-in service's alone: no row moves, nothing to carry.
+- **`last_check_tokens_differ`** (`unrecorded`, `unrouted`, `gone`: counts, never an id): a token or grant naming
+  default that step 5 did not record (a scope or client changed, a grant added or consented again), one naming no
+  workspace (minted after step 5's route), or one step 5 recorded that no row matches now. The freeze refuses every
+  cause in the app, a person's own act included: approving their assistant's sign-in again from another workspace
+  they belong to (`POST /connect/oauth/consent` with that workspace's header) would replace a grant naming default
+  or the deployment, so while the freeze stands it refuses with the freeze's retryable 503 and the grant stays (a
+  consent that replaces nothing, or another workspace's grant, goes through). So it is a hand change or a bug: find
+  out who made it before anything else. Nothing is written. The way
+  back is M4's rollback, as for the rows: it accepts a token or grant revoked during the hold whether or not this
+  check carried it (a revoke before step 7 ran, one beside this stop, or one after the check: its report counts it,
+  `revoked_in_hold`, and the revoke stands; it judges each from step 5's own record and reads no carry record), and
+  it leaves a grant that names another workspace as it is.
+- **`carry_record_malformed`**: a record under step 5's record of the tokens' `revoked#` rows holds no single digest
+  and the one it replaced. Only this check writes them, so it is a hand edit or a bug: find out which.
+- **`tokens_route_not_done`**: step 5's record of the tokens has no closing record saying done. A run whose route
+  did not finish stops there, before its hold, and `resume` runs no route again, so this is a record changed by hand
+  or a bug: find out which; the way back is M4's rollback (it undoes the route as far as its record goes).
+- **`last_check_carry_failed`** (route `tokens`): a revoke's record did not read back as put. Run again.
+
+#### M4's rollback: what it compares (7.603.00)
+
+Before it undoes step 5's routes, M4's rollback (scripts/workspaces/migrate_rollback.py) asks whether rolling back
+loses anything written in default since M3's record (scripts/workspaces/migration_rollback_compare.py), under its own
+hold, reading only; a refusal is `compare_refused` with the part (`compare_step`), its own reason
+(`compare_reason`) and counts; an AWS error in a part is the run's own error (`status: error`, `compare_error`, its
+code in `compare_reason`), never a difference: rerun. Plan the hold for it as for step 7's last check: one more read
+of every table that moves on the deployment's side, and one of default's copies of them (the verify's read):
+
+- **projects**: default's registry holds the deployment's ids, each claim names default (`projects_differ`).
+- **members**: default's members against the groups; a member removed from default during the hold, its newest audit
+  row saying so, is kept so and named on the report (`compared`, `members_removed_in_default`, and how many,
+  `members_to_finish`: check it after every rollback): after the rollback default keeps the removal, but the
+  deployment serves again from the groups, where that account still is (in practice a user's delete whose account's
+  delete did not finish): finish that delete, or the next cut-over adds the member back from the groups. Anything else refuses
+  (`last_check_members_differ`), as at step 7's last check.
+- **settings**: default's plugin values, design tools and Exa key against the delta pass's records
+  (`settings_differ`).
+- **rows** (`rollback_rows`, two-sided): each copy step's table, default's copies against the copies the
+  deployment's sources make now and the delta's records. Notes, never a stop (`compared`, `erased_in_default`, by
+  family and count): an erasure's de-identification on both sides or step 7's carry (`matched_in_default`), a copy
+  gone from both sides (`gone_both_sides`), a one-click unsubscribe in the deployment (`unsubscribed_in_deployment`:
+  the deployment keeps its own row, the next cut-over copies it), a one-click unsubscribe in default during the hold
+  (`unsubscribed_in_default`: from step 5's `participant-tokens` route on, an opt-out writes default's copy; the
+  rollback writes it back, below), step 5's `deleted_at` on a project registry row (`deleted_marked`). Anything a rollback would lose refuses (`rollback_rows_differ`, by table, family and kind,
+  counts only): `changed` (a copy changed in default alone, or a change the deployment alone took that is no
+  removal), `removed_in_default` (a removal the deployment still has), `new_in_deployment` (a row the deployment
+  took alone after the delta), `new_in_default` (a copy no source makes),
+  `gone_in_deployment` (default still holds a copy whose source is gone: an erasure or a hand delete that missed
+  default). A copy past its `ttl` on both sides is the sweep's; past it on one side only is `changed` (their `ttl`
+  differ). A second copy in default naming one source is `new_in_default`; step 5's `deleted_at` counts only as its
+  route recorded it. Find who made the change before anything else;
+  never put back what an erasure removed. `rollback --apply` runs this comparison from the command line (7.603.00,
+  its refusal lifted with the cut-over's).
+
+**The opt-outs made during the hold are written back** (voc-lead's (a), 12-15). Until step 5's routes are undone,
+and for a while after (an unsubscribe already running; a request that starts later reads its token strongly
+consistent and sees no stamp), an opt-out lands in default's copy. So after the undo the rollback waits as it does
+before lifting the freeze (the longest function timeout plus twice a reader's cache, renewing its hold), then reads the participants again and writes each opt-out
+made in default to the person's deployment row: `mark_unsubscribed`'s fields only (`status`, `unsubscribed_at` if it
+has none, `updated_at`: the opt-out's own times), only while the row exists and is not unsubscribed already, each
+with an audit row of its own, put only if new (voc-participants `AUDIT#migration_unsubscribe`, the time and the
+run's holder, no address, the person's key only as the migration key's HMAC). These audit rows are kept for good, as
+every `AUDIT#` row of the table is: no erasure finds them (they name no address), and nothing can link one to a
+person without the migration key. The report counts them, on every later stop too (`unsubscribes_written_back`;
+`unsubscribes_already`, a row unsubscribed already or gone from the deployment, left as it is). Both sides
+unsubscribed, differing in the unsubscribe's own fields only, is a note (`unsubscribed_both_sides`). A read that is
+not ready stops the rollback after the undo and before the unmark (`rollback_reread_refused`, its reason in
+`compare_reason` and its counts; an AWS error is `rollback_reread_error`), as do a lost hold during the wait or
+the write-back (`lock_lost`) and an AWS error or a lost connection in the write-back (`write_back_error`, its code,
+the counts so far): the mark
+stands and the routes stay undone, so rerun the rollback (its comparison then finds those rows as they are). The
+rollback now waits twice, here and before it lifts the freeze, each the longest function timeout plus twice a
+reader's cache (about 16 minutes each at 900 s): plan the hold for both.
+
+**It does not read the objects back** (voc-lead's ruling, 12-15): step 3's verify read every byte of default's copies
+under the same freeze, the freeze refuses every other writer of them, and an erasure's removal of one is right to keep.
 
 #### A delete that needs an operator
 

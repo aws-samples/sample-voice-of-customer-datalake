@@ -182,3 +182,38 @@ def check_hold(workspaces: Any, event: dict[str, Any], now: datetime) -> dict[st
     registries.emit(HOLD_PAST_MAX_METRIC, HOLD_PAST_MAX)
     logger.warning('M3\'s hold is past its end: resume or roll back', extra={'freeze_holder': holder[:64]})
     return {'status': HOLD_PAST_MAX}
+
+
+#: (7.603.00, precondition (j)) The freeze check's mode (handler.py; its schedule: scripts/workspaces/
+#: migrate_hold_alarm.py ``FreezeCheck``) and its reasons, on the hold alarm's metric.
+MODE_FREEZE_CHECK: Final = 'migration_freeze_check'
+FREEZE_LEFT_STANDING: Final = 'freeze_left_standing'
+FREEZE_UNREAD: Final = 'freeze_unread'
+
+
+def check_freeze(workspaces: Any, aggregates: Any, event: dict[str, Any], now: datetime) -> dict[str, str]:
+    """The freeze check (``MODE_FREEZE_CHECK``), due a while after the last renewal of the run that froze: the hold
+    alarm's metric once, as ``freeze_left_standing``, only when M3's freeze row still stands with the event's
+    ``freeze_holder``, no hold is recorded on it (a recorded hold has its own alarm at its end) and the migration lock
+    has no live M3 holder (the run died, or another job took the lock since; a resumed run holds it under a holder of
+    its own, so any live ``migration-m3-`` holder is a live run); else ``nothing_to_do`` (no holder named, no
+    voc-workspaces, the row gone or another's, a hold recorded, a run of M3's holding the lock).
+    A failed read is counted (``FREEZE_UNREAD``), then raises."""
+    holder = event.get('freeze_holder')
+    if workspaces is None or aggregates is None or not isinstance(holder, str):
+        return {'status': 'nothing_to_do'}
+    try:
+        row = migration_freeze.hold_row(workspaces)
+        if row is None or row.get('holder') != holder or row.get(migration_freeze.HOLD_UNTIL) is not None:
+            return {'status': 'nothing_to_do'}
+        live = migration_lock.holder(aggregates, now)
+    except Exception as error:
+        registries.emit(HOLD_PAST_MAX_METRIC, FREEZE_UNREAD)
+        logger.warning("M3's freeze could not be read at its check", extra={'error_type': type(error).__name__})
+        raise
+    if live is not None and live.startswith(migration_freeze.M3_HOLDER_PREFIX):
+        return {'status': 'nothing_to_do'}
+    registries.emit(HOLD_PAST_MAX_METRIC, FREEZE_LEFT_STANDING)
+    logger.warning("M3's freeze is left standing with no run holding it: unfreeze, resume or roll back",
+                   extra={'freeze_holder': holder[:64]})
+    return {'status': FREEZE_LEFT_STANDING}

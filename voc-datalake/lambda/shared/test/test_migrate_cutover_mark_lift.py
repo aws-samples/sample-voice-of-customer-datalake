@@ -48,7 +48,7 @@ def test_a_mark_write_that_raised_leaves_the_freeze(script):
         raise TimeoutError('the transaction did not answer')
 
     with pytest.raises(TimeoutError):
-        _run(script, fake, verify=lambda _held, _holder: VERIFIED, opening=lambda *_given: {},
+        _run(script, fake, verify=lambda _held, _holder, _default: VERIFIED, opening=lambda *_given: {},
              store=replace(fake.store(script), write_mark=unanswered))
     kinds = _kinds(fake)
     assert 'write_mark' in kinds

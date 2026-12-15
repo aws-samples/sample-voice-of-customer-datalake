@@ -11,7 +11,17 @@ reached, is undone as far as its pages' records go: a walk puts each page's reco
 route is undone, each write conditional on the row still naming default:
 
 - ``tokens``: each API token and MCP grant naming default loses ``workspace`` (``REMOVE``): the deployment's again
-  (shared/mcp_global_tokens.py reads an absent one as the deployment's, as before the route);
+  (shared/mcp_global_tokens.py reads an absent one as the deployment's, as before the route). The hold leaves a
+  token's and a grant's revoke open (shared/deployment_freeze_routes.py ``REMOVES_ACCESS``), which sets
+  ``revoked_at``, a routing field: a row naming default whose digest is not recorded but which holds ``revoked_at``
+  and whose digest without it is recorded is that revoke (7.603.00, piece 5c-1), undone as any other and counted
+  ``revoked_in_hold``; its ``revoked_at`` stays, so the access stays removed. Anything else unrecorded refuses;
+- ``participant-tokens``: each participant token's row naming default loses ``workspace_id`` (``REMOVE``): the
+  deployment's again (shared/participants_asks.py ``token_workspace`` reads an absent one so), its digest checked
+  against the route's record first. A token row gone since (an erasure in default released it, 7.480.00's
+  ``release_token``) is not read: nothing to undo. Default's index rows of the tokens (``WS#{d}#PARTICIPANTS`` /
+  ``TOKEN#{sha}``) are left: an index row whose token names another scope releases nothing (its condition), and
+  default's discard drops them with the index;
 - ``voice-sessions``: each voice session row of a pointer of default's that names default loses ``workspace_id``,
   only while its ``project_id`` is the pointer's: otherwise default's later discard would release the deployment's
   live session, and the session would resolve to a workspace nobody can enter (the rollback's answer of 2026-12-10);
@@ -50,7 +60,7 @@ from __future__ import annotations
 import sys
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -73,7 +83,8 @@ from shared.workspace_routing import lookup_key
 from shared.ws_repo import WorkspaceScope
 
 #: The routes this undoes, in the order it undoes them (the opening's ``ROUTES`` but the two it leaves).
-UNDONE: Final = (routes.ROUTE_TOKENS, routes.ROUTE_VOICE_SESSIONS, routes.ROUTE_FORMS, routes.ROUTE_REVIEW_LINKS)
+UNDONE: Final = (routes.ROUTE_TOKENS, routes.ROUTE_PARTICIPANT_TOKENS, routes.ROUTE_VOICE_SESSIONS,
+                  routes.ROUTE_FORMS, routes.ROUTE_REVIEW_LINKS)
 #: The two it leaves, and why (the module docstring).
 LEFT: Final = (routes.ROUTE_DELETED_PROJECTS, routes.ROUTE_PLUGINS)
 #: The fields an erasure by email rewrites on a link (jobs/retention/project_people.py ``ROW_ATTRIBUTES['link']``).
@@ -88,6 +99,7 @@ SAVED_LINK_MISSING: Final = 'saved_link_missing'
 LINK_COPY_CHANGED: Final = 'link_copy_changed'
 LINK_COPY_MISSING: Final = 'link_copy_missing'
 TOKEN_CHANGED: Final = routes.CHANGED_SINCE_READ
+PARTICIPANT_ROW_CHANGED: Final = routes.PARTICIPANT_ROW_CHANGED
 SESSION_CHANGED: Final = routes.SESSION_CHANGED
 LOOKUP_CHANGED: Final = routes.LOOKUP_CHANGED
 LINK_CHANGED: Final = routes.LINK_CHANGED
@@ -140,6 +152,9 @@ class Walk:
     max_pages: int
     #: The undo's clock (epoch seconds): a link past its ``ttl`` whose copy the TTL swept is an expiry.
     now: Callable[[], float] = time.time
+    #: The participant tokens' Scan's own cap (its pages count every row of voc-participants; migration_wiring.py
+    #: ``scan_pages``); every other route keeps ``max_pages``.
+    scan_pages: int = routes.MAX_PAGES
 
 
 def _no_guard() -> None:
@@ -147,16 +162,19 @@ def _no_guard() -> None:
 
 
 def recorded_digests(store: routes.Store, ws: str, route: str, max_pages: int) -> frozenset[str]:
-    """Every digest ``route``'s record holds for default, from each of its pages whatever its closing record says: a
-    walk puts each page's record even when the page stops partway (migration_routes.py ``_walk``'s ``finally``), so
-    a route a cut-over stopped inside, or never reached, is undone as far as it went (a row naming default with no
-    digest still refuses)."""
+    """Every digest step 5's ``route`` recorded for default, from each of its pages whatever its closing record says,
+    step 7's carry records left out (migration_routes.py ``CARRY_INFIX``: a revoke is judged from step 5's own digests,
+    ``revoked_in_hold``, so no carry vouches for a row): a walk puts each page's record even when the page stops
+    partway (migration_routes.py ``_walk``'s ``finally``), so a route a cut-over stopped inside, or never reached, is
+    undone as far as it went (a row naming default with no digest still refuses)."""
     prefix = f'{routes.SERVING_SK_PREFIX}{route}#'
+    carries = f'{prefix}{routes.CARRY_INFIX}'
     digests: set[str] = set()
     cursor: routes.Cursor = None
     for _page in range(max_pages):
         rows, cursor = store.query_control(f'WS#{ws}', prefix, ('pk', 'sk', 'digests'), cursor)
-        digests.update(digest for row in rows if 'digests' in row for digest in routes.unpacked_digests(row))
+        digests.update(digest for row in rows if 'digests' in row and not str(row['sk']).startswith(carries)
+                       for digest in routes.unpacked_digests(row))
         if cursor is None:
             return frozenset(digests)
     raise routes.RouteStopped(routes.PAGE_CAP_REACHED)
@@ -187,8 +205,16 @@ def _undone(write: Callable[[], bool], changed: str) -> None:
         raise routes.RouteStopped(changed)
 
 
+def revoked_in_hold(key: bytes, recorded: frozenset[str], row: Mapping[str, Any]) -> bool:
+    """Whether a token row step 5's record does not hold is a revoke since: it holds ``revoked_at``, and its digest
+    without it is recorded (the module docstring; migration_routes.py ``digest_before_revoke``, the last check's
+    rule too)."""
+    return routes.digest_before_revoke(key, row) in recorded
+
+
 def unroute_tokens(walk: Walk, counts: dict[str, int]) -> None:
-    """Each token naming default: checked against the record, then (applied) its ``workspace`` removed."""
+    """Each token naming default: checked against the record (a revoke since accepted, ``revoked_in_hold``), then
+    (applied) its ``workspace`` removed."""
     recorded = recorded_digests(walk.store.routes, walk.ws, routes.ROUTE_TOKENS, walk.max_pages)
 
     def page(rows: list[Row]) -> None:
@@ -196,7 +222,10 @@ def unroute_tokens(walk: Walk, counts: dict[str, int]) -> None:
             counts['read'] += 1
             if row.get(WORKSPACE_ATTRIBUTE) != walk.ws:
                 continue
-            _recorded(walk, recorded, row, routes.TOKEN_ROUTING_FIELDS)
+            if routes.serving_digest(walk.key, row, routes.TOKEN_ROUTING_FIELDS) not in recorded:
+                if not revoked_in_hold(walk.key, recorded, row):
+                    raise routes.RouteStopped(NOT_RECORDED)
+                counts['revoked_in_hold'] += 1
             counts['unrouted'] += 1
             if walk.apply:
                 key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
@@ -205,6 +234,29 @@ def unroute_tokens(walk: Walk, counts: dict[str, int]) -> None:
 
     _pages(walk, lambda cursor: walk.store.routes.query_page(
         routes.TOKENS_TABLE, GLOBAL_TOKEN_PK, routes.TOKEN_SK_PREFIX, routes.TOKEN_ROUTING_FIELDS, cursor), page)
+
+
+def unroute_participant_tokens(walk: Walk, counts: dict[str, int]) -> None:
+    """Each participant token's row naming default: checked against the route's record, then (applied) its
+    ``workspace_id`` removed."""
+    # one record page a Scan page: its own cap, as the Scan's
+    recorded = recorded_digests(walk.store.routes, walk.ws, routes.ROUTE_PARTICIPANT_TOKENS, walk.scan_pages)
+
+    def page(rows: list[Row]) -> None:
+        for row in rows:
+            counts['read'] += 1
+            if row.get(WORKSPACE_FIELD) != walk.ws:
+                continue   # the deployment's again, or a workspace's own token: left as it is
+            _recorded(walk, recorded, row, routes.PARTICIPANT_TOKEN_ROUTING_FIELDS)
+            counts['unrouted'] += 1
+            if walk.apply:
+                key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
+                _undone(lambda key=key: walk.store.remove_if(routes.PARTICIPANTS_TABLE, key, WORKSPACE_FIELD,
+                                                             walk.ws), PARTICIPANT_ROW_CHANGED)
+
+    _pages(replace(walk, max_pages=walk.scan_pages), lambda cursor: walk.store.routes.scan_page(
+        routes.PARTICIPANTS_TABLE, routes.PARTICIPANT_TOKENS_HEAD, routes.PARTICIPANT_TOKEN_ROUTING_FIELDS, cursor),
+        page)
 
 
 def _registry(walk: Walk, pk: str) -> Callable[[routes.Cursor], tuple[list[Row], routes.Cursor]]:
@@ -332,14 +384,16 @@ def restored_link(walk: Walk, share: str) -> dict[str, Any]:
 
 #: Each undone route's walk, by its name.
 UNROUTES: Final[Mapping[str, Callable[[Walk, dict[str, int]], None]]] = {
-    routes.ROUTE_TOKENS: unroute_tokens, routes.ROUTE_VOICE_SESSIONS: unroute_voice_sessions,
+    routes.ROUTE_TOKENS: unroute_tokens, routes.ROUTE_PARTICIPANT_TOKENS: unroute_participant_tokens,
+    routes.ROUTE_VOICE_SESSIONS: unroute_voice_sessions,
     routes.ROUTE_FORMS: unroute_forms, routes.ROUTE_REVIEW_LINKS: unroute_review_links}
 
 
 def unroute_one(walk: Walk, route: str) -> dict[str, Any]:
     """One route's undo (``UNROUTES``) into its report: ``ready`` with its counts, or ``stopped`` with its reason."""
     counts = {'read': 0, 'unrouted': 0,
-              **({'erased_kept_out': 0, 'expired': 0} if route == routes.ROUTE_REVIEW_LINKS else {})}
+              **({'erased_kept_out': 0, 'expired': 0} if route == routes.ROUTE_REVIEW_LINKS else {}),
+              **({'revoked_in_hold': 0} if route == routes.ROUTE_TOKENS else {})}
     try:
         UNROUTES[route](walk, counts)
     except routes.RouteStopped as stopped:
@@ -348,7 +402,8 @@ def unroute_one(walk: Walk, route: str) -> dict[str, Any]:
 
 
 def unroute(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
-            max_pages: int = routes.MAX_PAGES, now: Callable[[], float] = time.time) -> dict[str, Any]:
+            max_pages: int = routes.MAX_PAGES, now: Callable[[], float] = time.time,
+            scan_pages: int = routes.MAX_PAGES) -> dict[str, Any]:
     """Step 5's routes undone (the module docstring): every route checked (nothing written), then, with ``apply``,
     every route undone in ``UNDONE``'s order. Ready, each route's counts by name; else stopped at the first route that
     stopped (``stopped_at``), its reason, and the counts of the routes its pass finished before it (``checked``: the
@@ -357,7 +412,7 @@ def unroute(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[
     done: dict[str, Any] = {}
     for applying in ((False, True) if apply else (False,)):
         done = {}   # each pass reports its own routes only
-        walk = Walk(store, ws, key, applying, guard, max_pages, now)
+        walk = Walk(store, ws, key, applying, guard, max_pages, now, scan_pages)
         for route in UNDONE:
             report = unroute_one(walk, route)
             if report['status'] != 'ready':

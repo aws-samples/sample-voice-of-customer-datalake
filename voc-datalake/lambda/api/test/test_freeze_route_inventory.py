@@ -263,6 +263,9 @@ REFUSED_IN_PART_BY_THE_HANDLER = frozenset({
     ('workspaces_handler.py', 'POST /me/workspaces/current/members'),
     ('users_handler.py', 'PUT /users/<username>/platform-admin'),
 })
+#: The consent, which the middleware lets through in another workspace, refuses in its handler to replace a grant
+#: naming the marked workspace or the deployment (shared/mcp_oauth_consent_routes.py ``_refuse_replacing_a_frozen_grant``).
+REFUSED_FOR_THE_GRANT_IT_REPLACES = frozenset({('mcp_oauth_consent_routes.py', 'POST /connect/oauth/consent')})
 #: The control-plane routes whose handler refuses them in the marked workspace itself: those that name
 #: the workspace by their path, which the middleware does not see, and the member add, the role change and the delete,
 #: for a caller outside it (api/workspaces_handler.py ``_refuse_in_the_marked_workspace``).
@@ -675,9 +678,11 @@ def test_the_projects_middleware_counts_only_for_the_routes_it_resolves():
 
 def test_only_the_row_routed_routes_and_the_freezes_own_callers_check_a_stored_route():
     """A route that calls the row check is listed ROW_ROUTED (else the middleware would refuse it first, or the check
-    would be dead), or is one of the two control-plane routes that refuse part of their writes themselves."""
+    would be dead); one that calls the freeze's own check is a control-plane route refusing part of its writes, one
+    refusing in the marked workspace by its handler, or the consent refusing for the grant it replaces."""
     row_routed = {(file, route) for file, table in EXEMPT.items() for route, e in table.items() if e.kind == ROW_ROUTED}
-    by_the_handler = REFUSED_IN_PART_BY_THE_HANDLER | REFUSED_IN_THE_MARKED_WORKSPACE_BY_THE_HANDLER
+    by_the_handler = (REFUSED_IN_PART_BY_THE_HANDLER | REFUSED_IN_THE_MARKED_WORKSPACE_BY_THE_HANDLER
+                      | REFUSED_FOR_THE_GRANT_IT_REPLACES)
     checking: dict[str, set[tuple[str, str]]] = {ROW_CHECK: set(), FREEZE_CHECK: set()}
     for path in [*_handler_files(), *sorted(SHARED_DIR.glob('*_routes.py'))]:
         functions = _module_functions(ast.parse(path.read_text(encoding='utf-8')))

@@ -227,3 +227,15 @@ def test_cdks_handlers_are_the_switch_tests_own(switch):
 ], ids=['auto-delete', 'notifications', 'cross-region', 'a-function', 'not-at-the-start'])
 def test_a_cdk_handler_is_told_by_the_start_of_its_logical_id(switch, logical, handler):
     assert switch.is_cdk_handler(logical) is handler
+
+
+def test_switch_on_names_every_function_still_carrying_it_or_not_finished(switch):
+    """(7.603.00) M4's rollback lifts the freeze only with none: a function on, one whose update is not finished, one
+    unreadable are named; one off and finished is not; no function at all is never read as none on."""
+    reports = [switch.Report('fn-on', 'A', True, 'Successful'), switch.Report('fn-off', 'B', False, 'Successful'),
+               switch.Report('fn-busy', 'C', False, 'InProgress'), switch.Report('fn-x', 'D', False, None, True)]
+
+    assert switch.switch_on(reports) == ['fn-busy: its last update is not Successful', 'fn-on: the switch is on',
+                                         'fn-x: unreadable']
+    assert switch.switch_on([reports[1]]) == []
+    assert switch.switch_on([]) == ['(no function of the stacks was found)']

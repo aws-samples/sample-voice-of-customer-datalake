@@ -26,11 +26,11 @@ from typing import Any, Final
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
+from shared import deployment_freeze, project_gate
 from shared import mcp_global_tokens as gt
 from shared import mcp_oauth_grants as grants
 from shared import mcp_oauth_relay as relay
 from shared import mcp_oauth_store as store
-from shared import project_gate
 from shared.exceptions import NotFoundError, ValidationError
 from shared.logging import logger, tracer
 from shared.mcp_oauth_authorize import (
@@ -122,6 +122,18 @@ def _consented_scope(body: dict, request: AuthorizeRequest) -> str:
     return str(scope)
 
 
+def _refuse_replacing_a_frozen_grant(grant_id: str) -> None:
+    """M3's freeze (the owner's yes of 12-15 15:30): a consent replaces the person's grant for this client whatever
+    workspace it named (one grant per person and client), so a consent approved in another workspace would move a
+    grant M3's step 5 routed to default, or the deployment's own. While the freeze stands, replacing a grant that names
+    the marked workspace or the deployment refuses with the freeze's retryable 503 (``refuse_while_frozen`` with the
+    grant's own scope); a consent that replaces nothing, or another workspace's grant, goes through. After the move
+    nothing changes (the freeze's refusal only)."""
+    exists, named = store.replaced_grant(_projects(), grant_id)
+    if exists:
+        deployment_freeze.refuse_while_frozen(named)
+
+
 @app.post('/connect/oauth/consent')
 @tracer.capture_method
 def approve_consent():
@@ -138,6 +150,7 @@ def approve_consent():
     scope = _consented_scope(body, request)
     # The pin is checked in the workspace the sign-in is approved in (shared/mcp_workspace_pin.py ``require_pin``).
     project_id = require_pin(_projects(), body.get('project_id'), caller, context, public_error=FAILED_CONSENT)
+    _refuse_replacing_a_frozen_grant(grants.grant_id(caller.subject, request.client_id))
     now = _now()
     store.put_grant(_projects(), grants.grant_item(
         subject=caller.subject, username=caller.username, is_admin=caller.is_admin, client_id=request.client_id,

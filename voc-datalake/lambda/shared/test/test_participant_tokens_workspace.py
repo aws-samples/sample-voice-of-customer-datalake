@@ -194,3 +194,18 @@ def test_a_deployment_form_never_attributes_a_workspaces_token(table, monkeypatc
     monkeypatch.setattr(feedback_form_participants, 'live_response', lambda *_a, **_k: True)   # even a live one
 
     assert feedback_form_participants.resolve_participant({'participant_token': token}) is None
+
+
+def test_a_token_is_read_strongly_consistent():
+    """(7.603.00) Where an opt-out writes is the workspace its token row names: M4's rollback, once it removes step 5's
+    stamp, waits out only the requests already running, so a later one must never read a stale stamp."""
+    from unittest.mock import MagicMock
+
+    from shared.participants_asks import UNSUBSCRIBE_SK as KIND
+    from shared.participants_asks import resolve_token as resolved
+
+    table = MagicMock()
+    table.get_item.return_value = {'Item': {'person_id': 'per_1'}}
+
+    assert resolved(table, 'u' * 43, KIND) == {'person_id': 'per_1'}
+    assert table.get_item.call_args.kwargs.get('ConsistentRead') is True

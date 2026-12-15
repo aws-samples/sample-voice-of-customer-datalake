@@ -72,7 +72,11 @@ members store (shared/workspace_members.py ``add_migration_member``: the audit r
 ``USER#`` rows in one transaction checked against default still ``migrating``; actor and ``invited_by`` the
 migration; no notice sent). A rerun adds only who is missing. A member already there at another role is left as it is
 and the step refuses (``role_differs``) for the operator to look at. A disabled account gets its membership too (it
-still cannot sign in). The report counts by outcome and role; it names no account.
+still cannot sign in). The report counts by outcome and role; it names no account. In M3's delta pass (7.603.00,
+voc-lead's ruling B) the step then settles default to the groups under the same hold (``_settle_members``): a member
+no group lists any more is removed and a role the groups changed is set, each by the user's own writes with an audit
+row (shared/workspace_members.py ``remove_migration_member``, ``set_migration_role``), and named by sub in the report,
+a raise to admin first and on its own; a member changed under the hold stops it (``members_changed``).
 
 Every applied step is recorded in the deployment (``record_run``: voc-aggregates ``MIGRATION#runs`` /
 ``{at}#{holder}``, the step, its outcome, the counts, the operator and the release), so who ran what is traceable in
@@ -110,7 +114,8 @@ import json
 import os
 import secrets
 import sys
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+import threading
+from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -131,6 +136,7 @@ import migration_feature_boards as boards_rules  # this folder too: the feedback
 import migration_library as library_rules  # this folder too: the documents library's checks (P4)
 import migration_links as link_rules  # this folder too: the review links' registry and checks (P3)
 import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
+import migration_objects_gone as objects_gone  # this folder too: delta-gone's object half (7.603.00)
 import migration_projects as project_rules  # this folder too: the projects' registries and checks (P1)
 import migration_radar as radar_rules  # this folder too: the Radar's checks
 import migration_radar_reviews as radar_review_rules  # this folder too: the Radar reviews' rules
@@ -138,7 +144,7 @@ import migration_row_objects as row_objects  # this folder too: the objects the 
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import memory_store, migration_lock
+from shared import gone_labels, memory_store, migration_lock
 from shared.aws import is_conditional_check_failure
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES
@@ -168,6 +174,7 @@ from shared.retention_defaults import WINDOW_FIELDS
 from shared.review_share_audience import SHARE_PK_PREFIX, SHARE_SK
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
+from shared.workspace import ROLES as WORKSPACE_ROLES
 from shared.workspace import stored_role
 from shared.workspace_credentials import (
     DESIGN_TOOLS_CREDENTIALS,
@@ -184,10 +191,19 @@ from shared.workspace_credentials import (
 )
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import (
+    MEMBER_PREFIX,
+    MIGRATION_ADDED,
+    MIGRATION_CHANGED,
     MIGRATION_INCONSISTENT,
+    MIGRATION_REMOVED,
     MIGRATION_ROLE_DIFFERS,
+    MIGRATION_ROLE_SET,
     add_migration_member,
     listed_account,
+    membership_ended_by_audit,
+    my_workspaces_row_exists,
+    remove_migration_member,
+    set_migration_role,
 )
 from shared.workspace_plugin_settings import (
     DEPLOYMENT_ONLY_PLUGINS,
@@ -241,6 +257,35 @@ def _unwired_delete(_ws: str, move: row_objects.Move, _record: Callable[[str], N
     raise objects.ObjectRefused(move.family, 'object_delete_not_wired')
 
 
+def _unwired_head(_bucket: str, _key: str) -> Mapping[str, Any] | None:
+    """A store with no HEAD wired refuses rather than answer gone (``bucket_head``)."""
+    raise objects.ObjectRefused('processed', 'object_head_not_wired')
+
+
+def _unwired_member() -> str:
+    """A store with no member write wired refuses rather than answer done (``remove_member``, ``set_member_role``)."""
+    raise NotImplementedError('member write not wired')
+
+
+def _unwired_member_read() -> bool:
+    """A store with no member read wired refuses rather than answer (``has_my_workspaces_row``, ``neither_group``)."""
+    raise NotImplementedError('member read not wired')
+
+
+class LabelReadNotWired(RuntimeError):
+    """A store with one of the gone labels' reads not wired: the labels unread (``labelled_gone`` says so, by name),
+    never read as nothing erased."""
+
+
+def _unwired_label_read() -> Any:
+    raise LabelReadNotWired('a gone label read is not wired')
+
+
+def _unwired_read(_bucket: str, _key: str) -> objects.ReadBack | None:
+    """A store with no object read-back wired refuses rather than answer gone (``read_back_object``)."""
+    raise objects.ObjectRefused('objects', 'object_read_not_wired')
+
+
 def _unwired_listing(_ws: str, _persona: str) -> list[tuple[str, str | None]]:
     """A store with no avatar listing wired refuses rather than answer none (``persona_avatar_copies``)."""
     raise objects.ObjectRefused('company_personas', 'object_delete_not_wired')
@@ -266,6 +311,23 @@ class Store:
     #: shared/workspace_members.py ``add_migration_member``).
     members: Callable[[], Sequence[tuple[Any, str]]] = lambda: ()
     add_member: Callable[[str, Any, str], str] = lambda _ws, _account, _role: ''
+    #: M3's delta settling default's members to the groups (ruling B, 7.603.00; shared/workspace_members.py
+    #: ``remove_migration_member``, ``set_migration_role``): a member no group lists removed at the role read, a role
+    #: the groups changed set from the role read. Unwired, each refuses: a pass never reads one as done.
+    remove_member: Callable[[str, str, str], str] = lambda _ws, _sub, _role: _unwired_member()
+    set_member_role: Callable[[str, str, str, str], str] = lambda _ws, _sub, _before, _role: _unwired_member()
+    #: Whether a member of default has its "my workspaces" row (shared/workspace_members.py
+    #: ``my_workspaces_row_exists``): the delta's members step checks every member before any write. Unwired, it
+    #: refuses.
+    has_my_workspaces_row: Callable[[str, str], bool] = lambda _ws, _sub: _unwired_member_read()
+    #: Whether default's newest audit row naming a member records that member's membership ended by anyone but the
+    #: migration (shared/workspace_members.py ``membership_ended_by_audit``): step 7's last check takes a member
+    #: default lost only so. Unwired, it refuses.
+    membership_ended: Callable[[str, str, Callable[[], object]], bool] = (
+        lambda _ws, _sub, _before_page: _unwired_member_read())
+    #: How many of the pool's accounts are in neither group (migration_people.py ``outside``): the verify's note.
+    #: Unwired, it refuses: never a silent nought.
+    neither_group: Callable[[], int] = lambda: int(_unwired_member_read())
     #: Record an applied step's run in the deployment (``record_run``): True when written.
     record_run: Callable[[str, Mapping[str, Any]], bool] = lambda _holder, _report: True
     #: M2d: the migration's data key for default (``migration_key``: made on first use with ``create`` True), as
@@ -315,6 +377,9 @@ class Store:
     #: A one-record step's records, M2's and every delta pass's (``step_records``): the plugins' and design tools'
     #: delta judges default's copy against every digest the migration recorded.
     step_records: Callable[[str, str], list[dict[str, Any]]] = lambda _ws, _sort_key: []
+    #: (7.603.00) Every row of default's control partition whose sort key begins with a prefix, a Query page at a time
+    #: (``records_pages``, strongly consistent): M3's verify reads a walk's digest records so.
+    records: Callable[[str, str], Iterable[list[dict[str, Any]]]] = lambda _ws, _prefix: iter(())
     #: Whether an erasure of the deployment's scope is waiting for the migration lock (it was refused it lately: the
     #: lock row's mark, shared/migration_lock.py ``wanted``): a step yields to it before its next page, or before the
     #: member pass.
@@ -409,6 +474,21 @@ class Store:
     bucket_page: Callable[[str, str, str | None], tuple[list[objects.Listed], str | None]] = (
         lambda _bucket, _prefix, _after: ([], None))
     bucket_object: Callable[[str, str, objects.Listed], bytes] = lambda _bucket, _family, _listed: b''
+    #: M3's delta-gone object half (7.603.00): one object's HEAD on a bucket the caller names, None when it is gone
+    #: (migration_processed_expiry.py ``head_or_none``: a processed copy's source date). Unwired, it refuses: a None
+    #: would read every gone processed source's copy as gone since the listing.
+    bucket_head: Callable[[str, str], Mapping[str, Any] | None] = _unwired_head
+    #: M3's naming of the gone sources (7.603.00, shared/gone_labels.py): of the items named, those a deployment
+    #: tombstone records erased (``erased_ids``), the whole-source erasures (``source_runs``), and default's copy's
+    #: versions of a raw or Silver source key (on a bucket the caller names). Unwired, each refuses: the labels
+    #: unread, every key ``gone (no tombstone)``, the report saying so and why (``objects_gone_labels``).
+    gone_erased: Callable[[list[tuple[str, str]]], Mapping[Any, Any]] = lambda _labels: _unwired_label_read()
+    source_erasure_runs: Callable[[], Sequence[Any]] = _unwired_label_read
+    copy_versions: Callable[[str, str, str], list[dict[str, Any]]] = (
+        lambda _bucket, _ws, _key: _unwired_label_read())
+    #: M3's verify, the objects read back (7.603.00): one copy on a bucket the caller names read whole, streamed
+    #: (migration_objects.py ``read_back_copy``), None when it is gone. Unwired, it refuses.
+    read_back_object: Callable[[str, str], objects.ReadBack | None] = _unwired_read
     bucket_copy: Callable[[str, str, str, objects.Listed, Callable[[], None], str,
                            Callable[[bytes], bytes] | None], objects.Copied] = (
         lambda _bucket, _ws, _family, _listed, _renew, _target, _rewrite: objects.Copied(objects.COPIED, '', ''))
@@ -656,7 +736,9 @@ BOARDS_WITHOUT_COPY: Final = 'boards_without_copy'
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
                      'tokens', 'copied', 'gone', 'read', 'expired', 'deleted', 'waiting', 'board_audience',
-                     'objects_deleted', 'judged', BOARDS_WITHOUT_COPY)
+                     'objects_deleted', 'judged', BOARDS_WITHOUT_COPY,
+                     # delta-gone's object half (7.603.00): its counts by family, never a key (the walk's records)
+                     'objects_gone', 'objects_expired', 'gone_to_apply')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
@@ -776,25 +858,139 @@ def _add_members(store: Store, ws: str, members: Sequence[tuple[Any, str]], hold
     What the hold cannot cover is the stall itself: up to ``RENEW_EVERY`` adds made after the takeover and before the
     renewal that sees it (the lock's stale rule, as for every holder)."""
     outcomes: dict[str, list[str]] = {}
+    settled = Settled()
     lock = LockState()
 
     def add_all() -> None:
+        if store.delta and _unreadable_member(store, ws):   # before any write, the adds included
+            settled.inconsistent = True
+            return
         for done, (account, role) in enumerate(members, start=1):
-            outcomes.setdefault(store.add_member(ws, account, role), []).append(role)
+            outcome = store.add_member(ws, account, role)
+            outcomes.setdefault(outcome, []).append(role)
+            if store.delta and outcome == MIGRATION_ADDED and role == m1.people.ROLE_ADMIN:
+                settled.raised.append(str(account.sub))   # a new admin since M2: named as a raise is
             if (done % RENEW_EVERY == 0 or done == len(members)) and not store.renew_lock(holder):
                 # The hold was lost (gone stale and taken over while the pass stalled): stop, refused, at once.
                 raise PageLockHeld(MIGRATION_LOCK)
+        # M3's delta (ruling B): default settled to the groups, under the same hold; never after an add found
+        # membership rows that disagree (the step refuses it, nothing more written)
+        if store.delta and MIGRATION_INCONSISTENT not in outcomes:
+            _settle_members(store, ws, members, holder, settled)
 
     def stop(status: str, **more: Any) -> dict[str, Any]:
-        return report(status, members=_counts(outcomes), workspace_id=ws, **more, **lock.shown())
+        counts = _counts(outcomes)
+        if store.delta:
+            counts = {name: value for name, value in counts.items() if name != MIGRATION_ROLE_DIFFERS}
+        return report(status, members={**counts, **settled.counts()}, workspace_id=ws, **settled.named(), **more,
+                      **lock.shown())
 
+    if store.delta and not any(role == m1.people.ROLE_ADMIN and getattr(account, 'enabled', False)
+                               for account, role in members):
+        # the members it settles from name no enabled admin (the groups changed since M1's answer): settled, default
+        # would open with no admin who can sign in
+        return stop(m1.REFUSED, reason=MEMBERS_NO_ADMIN)
     stopped = _held_or_stopped(store, holder, add_all, lock, stop)
     if stopped is not None:
         return stopped
-    for refusal in (ROLE_DIFFERS, MIGRATION_INCONSISTENT):  # each left as it is, for the operator to look at
+    refusal = _members_refusal(outcomes, settled, delta=bool(store.delta))
+    return stop(m1.REFUSED, reason=refusal) if refusal else stop(m1.READY, outcome=MEMBERS_ADDED)
+
+
+def _members_refusal(outcomes: Mapping[str, Any], settled: Settled, *, delta: bool) -> str | None:
+    """The member pass's refusal after it ran, or None: rows the settling found disagree, a member changed under the
+    hold, then the adds' own (in the delta, a role that differs was set to the groups' by the settling: only M2 leaves
+    it to the operator)."""
+    if settled.inconsistent:
+        return MIGRATION_INCONSISTENT
+    if settled.changed:
+        return MEMBERS_CHANGED
+    for refusal in ((MIGRATION_INCONSISTENT,) if delta else (ROLE_DIFFERS, MIGRATION_INCONSISTENT)):
         if refusal in outcomes:
-            return stop(m1.REFUSED, reason=refusal)
-    return stop(m1.READY, outcome=MEMBERS_ADDED)
+            return refusal
+    return None
+
+
+#: M3's delta settling default's members (ruling B): a member the pass read was no longer as read when written (gone,
+#: or at another role, under the hold: nothing but the migration writes a ``migrating`` default), stopped by name.
+MEMBERS_CHANGED: Final = 'members_changed'
+#: The groups name no enabled admin to be (changed since M1's answer, which holds the same rule): settled, default
+#: would open with no admin who can sign in, so the delta's members step refuses before it writes anything.
+MEMBERS_NO_ADMIN: Final = 'members_no_admin'
+
+
+@dataclass
+class Settled:
+    """What M3's delta did to default's members to follow the groups (ruling B), each named by sub: every new admin,
+    raised or added since M2 (listed first and on its own: the owner sees every new admin before default opens),
+    removed (no group lists them), other roles set (from and to); whether a member changed under the hold
+    (``MEMBERS_CHANGED``), and whether membership rows disagree (``MIGRATION_INCONSISTENT``)."""
+
+    raised: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+    roles: list[dict[str, str]] = field(default_factory=list)
+    changed: bool = False
+    inconsistent: bool = False
+
+    def counts(self) -> dict[str, int]:
+        return {**({'raised_to_admin': len(self.raised)} if self.raised else {}),
+                **({'removed': len(self.removed)} if self.removed else {}),
+                **({'role_set': len(self.roles)} if self.roles else {})}
+
+    def named(self) -> dict[str, Any]:
+        """The report's names, the raises to admin first."""
+        return {**({'members_raised_to_admin': list(self.raised)} if self.raised else {}),
+                **({'members_removed': list(self.removed)} if self.removed else {}),
+                **({'members_roles_set': list(self.roles)} if self.roles else {})}
+
+
+def _default_members(store: Store, ws: str) -> dict[str, str]:
+    """Default's members by sub, each its ``MEMBER#`` row's role (``''`` for none), a page at a time, strongly
+    consistent."""
+    return {str(row['sk']).removeprefix(MEMBER_PREFIX): str(row.get('role', ''))
+            for page in store.records(ws, MEMBER_PREFIX) for row in page}
+
+
+def _unreadable_member(store: Store, ws: str) -> bool:
+    """Whether a ``MEMBER#`` row of default holds no role a workspace knows, or has no "my workspaces" row (never
+    guessed: an inconsistency), read before any write of the pass."""
+    return any(role not in WORKSPACE_ROLES or not store.has_my_workspaces_row(ws, sub)
+               for sub, role in _default_members(store, ws).items())
+
+
+def _settle_members(store: Store, ws: str, members: Sequence[tuple[Any, str]], holder: str, settled: Settled) -> None:
+    """Default's members (its ``MEMBER#`` rows, a page at a time, strongly consistent) settled to the groups' members
+    to be (``members``: an account in both groups once, as an admin): one no group lists removed, one whose groups
+    give another role set to it, each by the user's own writes (shared/workspace_members.py, with an audit row), the
+    hold renewed every ``RENEW_EVERY`` writes and after the last. Nothing outside default's ``MEMBER#`` and ``USER#``
+    rows is written; a member no longer as read stops the pass (``settled.changed``)."""
+    expected = {str(account.sub): role for account, role in members}
+    held = _default_members(store, ws)   # read again after the adds (judged readable before them)
+    writes = 0
+    for sub, role in sorted(held.items()):
+        want = expected.get(sub)
+        if want == role:
+            continue
+        if want is None:
+            outcome = store.remove_member(ws, sub, role)
+            if outcome == MIGRATION_REMOVED:
+                settled.removed.append(sub)
+        else:
+            outcome = store.set_member_role(ws, sub, role, want)
+            if outcome == MIGRATION_ROLE_SET:
+                (settled.raised.append(sub) if want == m1.people.ROLE_ADMIN
+                 else settled.roles.append({'sub': sub, 'from': role, 'to': want}))
+        if outcome == MIGRATION_INCONSISTENT:
+            settled.inconsistent = True
+            return
+        if outcome == MIGRATION_CHANGED:
+            settled.changed = True
+            return
+        writes += 1
+        if writes % RENEW_EVERY == 0 and not store.renew_lock(holder):
+            raise PageLockHeld(MIGRATION_LOCK)
+    if writes and not store.renew_lock(holder):
+        raise PageLockHeld(MIGRATION_LOCK)
 
 
 def _counts(outcomes: Mapping[str, Iterable[str]]) -> dict[str, dict[str, int]]:
@@ -861,6 +1057,19 @@ def record_key(ws: str, sort_key: str, delta: str) -> dict[str, str]:
     """A one-record step's record (the plugins', the design tools', the Radar Exa key's): M2's, or in M3's delta pass
     that pass's own (``walk_step``), so M2's stays as it was and each freeze's delta writes its own."""
     return {'pk': f'WS#{ws}', 'sk': copier.walk_step(sort_key, delta)}
+
+
+def records_pages(workspaces: Any, ws: str, prefix: str) -> Iterator[list[dict[str, Any]]]:
+    """(7.603.00) ``records_beginning``'s rows a Query page at a time (M3's verify folds each page into its tally and
+    renews its hold between them, so no step's records are held whole)."""
+    start: Mapping[str, Any] | None = None
+    while True:
+        response = workspaces.query(KeyConditionExpression=Key('pk').eq(f'WS#{ws}') & Key('sk').begins_with(prefix),
+                                    ConsistentRead=True, **({'ExclusiveStartKey': dict(start)} if start else {}))
+        yield list(response.get('Items', []))
+        start = response.get('LastEvaluatedKey')
+        if not start:
+            return
 
 
 def records_beginning(workspaces: Any, ws: str, prefix: str) -> list[dict[str, Any]]:
@@ -2488,19 +2697,26 @@ def _not_held() -> None:
     """A dry run's renewal: it holds no lock and writes nothing."""
 
 
+def _object_not_checked(_key: str, _copied: str) -> None:
+    """A link's object left unlooked at (M3's last check: its rows' digests need the link alone; the objects are the
+    read-back's, migration_readback.py)."""
+
+
 def _transforms(store: Store, ws: str, *, apply: bool = False, renew: Callable[[], None] = _not_held,
-                inline: list[str] | None = None) -> dict[str, copier.Transform]:
+                inline: list[str] | None = None, objects_checked: bool = True) -> dict[str, copier.Transform]:
     """Each family's rule for a walk (or a page, with ``apply``) into ``ws``: ``COPY_TRANSFORMS``, and the feedback
     family's and the Radar reviews' with what they read (``FeedbackCopy``), read when the first item comes, each link's
-    object looked at once; the objects they copy now are noted in ``inline``."""
+    object looked at once (never, without ``objects_checked``: the link rewritten, its object judged elsewhere); the
+    objects they copy now are noted in ``inline``."""
     read: list[FeedbackCopy] = []
     seen: set[str] = set()
     noted = inline if inline is not None else []
 
     def context() -> FeedbackCopy:
         if not read:
-            read.append(_feedback_copy(store, ws, partial(_object_ready, store, ws, apply=apply, renew=renew,
-                                                          seen=seen, inline=noted)))
+            ready = (partial(_object_ready, store, ws, apply=apply, renew=renew, seen=seen, inline=noted)
+                     if objects_checked else _object_not_checked)
+            read.append(_feedback_copy(store, ws, ready))
         return read[0]
 
     def feedback(item: dict[str, Any]) -> dict[str, Any]:
@@ -2730,6 +2946,27 @@ def _see_objects(store: Store, guard: PageGuard, seen: dict[str, int] | None, lo
         looked.add(move.source)
         outcome = 'missing' if store.object_listed(move.source) is None else 'would_copy'
         seen[outcome] = seen.get(outcome, 0) + 1
+
+
+def copy_transforms(store: Store, ws: str) -> dict[str, copier.Transform]:
+    """Each family's rule as a dry run applies it, a link's object left unlooked at (``_transforms`` without
+    ``objects_checked``: nothing copied or read, the same item made): what M3's last check digests a source by."""
+    return _transforms(store, ws, objects_checked=False)
+
+
+def copies_on_page(items: Iterable[Mapping[str, Any]], table: str, names: Sequence[str], ws: str,
+                   transforms: Mapping[str, copier.Transform],
+                   at: str) -> list[tuple[str, Mapping[str, Any], dict[str, Any]]]:
+    """A page's items of the families ``names`` (``_family_rows``), each with the copy its step makes of it at ``at``
+    (the keys' rewrite, then the family's transform: migration_copy.py ``copy_page``'s own), as (family, source, copy).
+    Nothing is written; a refusal of the rules raises as the copy's does (``REFUSALS``, ItemNamesWorkspace)."""
+    found: list[tuple[str, Mapping[str, Any], dict[str, Any]]] = []
+    for name, rows in _family_rows(items, table, names).items():
+        transform = transforms.get(name)
+        for row in rows:
+            copied = copier.copied_item(row, table, name, ws, at)
+            found.append((name, row, transform(copied) if transform is not None else copied))
+    return found
 
 
 def _rewrite_page(by_family: Mapping[str, Sequence[Mapping[str, Any]]], transforms: Mapping[str, copier.Transform],
@@ -3690,7 +3927,7 @@ def _docshare_gone(store: Store, copy: Mapping[str, Any], at: str) -> str:
         state = _project_state(store, copy)
         if state == PROJECT_DELETED_STATUS:
             return DELETED
-        if _ttl_passed(copy, at):
+        if ttl_passed(copy, at):
             return EXPIRED
     else:  # M2 copies no other row of the family (migration_links.py ``check_row``)
         state = None
@@ -3843,8 +4080,12 @@ def delta_gone_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, a
                     now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
     """M3-3b part 3, ``delta-gone`` (M3's delta pass only, last of its steps): every copy table's items of default
     walked, page by page under the hold, each copy's source read again, strongly consistent; a source gone since it
-    was copied is counted by family and judged by ``GONE_POLICY`` once the walk has ended (``gone_verdict``). Reads
-    only; resumable (each table's checkpoint, the pass's own). ``more_pages`` past ``max_pages``."""
+    was copied is counted by family and judged by ``GONE_POLICY`` once the walk has ended (``gone_verdict``). Then its
+    object half (7.603.00, ``_walk_objects_gone``; migration_objects_gone.py): each prefix walk's copies in default
+    listed beside their sources', a copy whose source is gone named by family and source key (a stop,
+    ``delta_source_gone``, nothing deleted: the owner's call), a processed copy due for the expiry runner a note.
+    Reads only; resumable (each table's and prefix walk's checkpoint, the pass's own). ``more_pages`` past
+    ``max_pages``."""
     report = Reporter(DELTA_GONE, apply, now)
     if not store.delta:
         return report(m1.REFUSED, reason=DELTA_ONLY)
@@ -3927,19 +4168,32 @@ def _walk_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[st
     if isinstance(walked, dict):
         return walked
     pages, states = walked
+    found = _walk_objects_gone(store, ws, holder, report, now, lock, (max_pages, pages))
+    if isinstance(found, dict):
+        return found
+    pages, objects_found = found
     gone: dict[str, int] = {}
     for state in states:
         for family, count in state['gone'].items():
             gone[family] = gone.get(family, 0) + count
     read = sum(state['read'] for state in states)
     verdict = gone_verdict(gone)
-    if verdict:
-        judged = {'read': read, 'pages': pages, JUDGED: verdict['reason'], 'gone': verdict['gone']}
+    shown = _objects_shown(objects_found)
+    if verdict or objects_found['gone']:
+        # an object stop alone: the tables' gone sources are ones the policy applies, said apart (``gone_to_apply``)
+        verdict = verdict or {'reason': DELTA_SOURCE_GONE, 'gone': {},
+                              **({'gone_to_apply': dict(sorted(gone.items()))} if gone else {})}
+        judged = {'read': read, 'pages': pages, JUDGED: verdict['reason'], 'gone': verdict['gone'], **shown,
+                  **({'gone_to_apply': verdict['gone_to_apply']} if 'gone_to_apply' in verdict else {})}
         stopped = _judged_again_next_run(store, ws, holder, report, now, lock, judged)
-        return stopped or report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **lock.shown())
+        return stopped or report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **shown,
+                                 **lock.shown())
     if not gone:
-        return report(m1.READY, outcome=CHECKED, workspace_id=ws, read=read, pages=pages, **lock.shown())
-    return _apply_gone(store, ws, holder, report, now, (max_pages, pages, read), lock)
+        return report(m1.READY, outcome=CHECKED, workspace_id=ws, read=read, pages=pages, **shown, **lock.shown())
+    def noted(status: str, **fields: Any) -> dict[str, Any]:   # the object half's note on every report of the apply
+        return report(status, **fields, **shown)
+
+    return _apply_gone(store, ws, holder, noted, now, (max_pages, pages, read), lock)
 
 
 def _judged_again_next_run(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
@@ -3957,11 +4211,182 @@ def _judged_again_next_run(store: Store, ws: str, holder: str, report: Callable[
             if store.has_table(table):
                 key = copier.checkpoint_key(ws, table, copier.walk_step(DELTA_GONE, store.delta))
                 _checkpointed(store, key, now, None, False, gone={}, read=0)
+        for each in objects_gone.WALKS:   # the object half too, its pages kept: the refused walk's keys stay readable
+            if walk_bucket(store, each):
+                key = objects_gone_key(ws, each.family, store.delta)
+                _checkpointed(store, key, now, None, False, gone=0, expired=0, read=0,
+                              pages=int((store.checkpoint(key) or {}).get('pages', 0)))
 
     def stop(status: str, **fields: Any) -> dict[str, Any]:
         return report(status, workspace_id=ws, **judged, **fields, **lock.shown())
 
     return _held_or_stopped(store, holder, reset, lock, stop)
+
+
+#: delta-gone's object half (7.603.00; migration_objects_gone.py): each prefix walk's checkpoint
+#: (``MIGRATION#objects#delta-gone-{family}#delta#{pass}``) and its pages' records of the gone sources' keys
+#: (``…#gone#{page:06}#{part:03}``, ``GONE_PART`` keys each, so a record stays far under DynamoDB's 400 KB item; part 0,
+#: always written, holds the page's ``parts``: a reader reads only those, so a page redone with fewer leaves none read).
+OBJECTS_GONE_TABLE: Final = 'objects'
+GONE_PART: Final = 100
+#: The keys a report names at most (the records hold them all: ``objects_gone_keys`` in the verify reads them).
+GONE_NAMED: Final = 100
+#: A copy page's source listing past migration_objects_gone.py's cap: stopped by name, never guessed.
+OBJECTS_GONE_TOO_LONG: Final = 'objects_gone_walk_too_long'
+#: The raw or the import bucket not found in the stacks (``walk_bucket``): refused by name, never skipped.
+OBJECTS_BUCKET_MISSING: Final = 'objects_bucket_missing'
+
+
+def objects_gone_key(ws: str, family: str, delta: str) -> dict[str, str]:
+    """A prefix walk's object-half checkpoint key in the delta pass ``delta``."""
+    return copier.checkpoint_key(ws, OBJECTS_GONE_TABLE, copier.walk_step(f'{DELTA_GONE}-{family}', delta))
+
+
+def objects_gone_records(key: Mapping[str, str], page: int, gone: Sequence[str]) -> list[dict[str, Any]]:
+    """A page's records of its gone sources' keys (``GONE_PART`` each), part 0 always (an empty one too)."""
+    parts = [list(gone[start:start + GONE_PART]) for start in range(0, len(gone), GONE_PART)] or [[]]
+    return [{'pk': key['pk'], 'sk': f"{key['sk']}#gone#{page:06}#{part:03}", 'gone': keys,
+             **({'parts': len(parts)} if part == 0 else {})} for part, keys in enumerate(parts)]
+
+
+def walk_step_records(family: str) -> tuple[str, str]:
+    """The checkpoint table and step whose digest records hold a prefix walk's copies (``ObjectPlan.store_name`` and
+    ``step``): what M3's verify reads them back against. KeyError for a family no object walk copies."""
+    plans = {**dict.fromkeys(objects.COPY_PREFIXES, RAW_PLAN),
+             **dict.fromkeys(objects.MEMORY_IMPORTS_PREFIXES, MEMORY_IMPORTS_PLAN),
+             **dict.fromkeys(objects.PROCESSED_PREFIXES, PROCESSED_PLAN), ENGINEERING_FAMILY: ENGINEERING_PLAN}
+    plan = plans[family]
+    return plan.store_name, plan.step
+
+
+def walk_bucket(store: Store, walk: objects_gone.GoneWalk) -> str | None:
+    """The bucket a walk's copies are in (the store's own readers), None only for the engineering bucket a deployment
+    without the engineering agents lacks. The raw and the import buckets are in every deployment's stacks: one not
+    found raises SetupError (the caller refuses it by name, ``OBJECTS_BUCKET_MISSING``), never read as nothing to
+    judge. Every deployed bucket's walk is judged, whatever M2 or the delta copied: copies made after a partial M2
+    too."""
+    if walk.bucket in (objects_gone.RAW_BUCKET, objects_gone.IMPORT_BUCKET):
+        name = store.raw_bucket_name() if walk.bucket == objects_gone.RAW_BUCKET else store.import_bucket_name()
+        if not name:   # a store built without its reader: never read as nothing to judge
+            raise m1.SetupError(f'no {walk.bucket} bucket named')
+        return name
+    return store.engineering_bucket()
+
+
+def _walk_objects_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
+                       now: Callable[[], datetime], lock: LockState,
+                       walk: tuple[int, int]) -> tuple[int, dict[str, Any]] | dict[str, Any]:
+    """delta-gone's object half (migration_objects_gone.py): each prefix walk's copies a page under each hold, from
+    its own checkpoint (resumable: the copy cursor, the counts), the page's gone sources' keys in its records; the
+    pages walked and what was found (``gone`` and ``expired`` by family, the first ``GONE_NAMED`` keys), or the report
+    to answer (past the page cap, a stop by name)."""
+    max_pages, pages = walk
+    gone: dict[str, int] = {}
+    expired: dict[str, int] = {}
+    named: list[dict[str, str]] = []
+    for each in objects_gone.WALKS:
+        try:
+            bucket = walk_bucket(store, each)
+        except m1.SetupError:
+            return report(m1.REFUSED, reason=OBJECTS_BUCKET_MISSING, family=each.family, workspace_id=ws,
+                          **lock.shown())
+        if not bucket:
+            continue
+        key = objects_gone_key(ws, each.family, store.delta)
+        row = store.checkpoint(key) or {}
+        cursor, done = row.get('cursor'), bool(row.get('done'))
+        # a walk from its start (none yet, or reset after a refusal: its pages still name the refused walk's records,
+        # which this one overwrites page by page) counts from nothing; a resumed or done one keeps its counts
+        kept = bool(cursor) or done
+        state = {name: int(row.get(name, 0)) if kept else 0 for name in ('gone', 'expired', 'read', 'pages')}
+        while not done:
+            if pages >= max_pages:
+                return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, pages=pages, **lock.shown())
+            walked: list[str | None] = []
+
+            def page(each: objects_gone.GoneWalk = each, bucket: str = bucket, cursor: Any = cursor,
+                     state: dict[str, int] = state, key: Mapping[str, str] = key, walked: list[str | None] = walked,
+                     ) -> None:
+                _still_migrating(store, ws)
+                judged = objects_gone.gone_on_page(
+                    each, ws, cursor, now=now(),
+                    copies=lambda after: store.bucket_page(bucket, each.copies(ws), after),
+                    sources=lambda after: store.bucket_page(bucket, each.source, after),
+                    head=lambda copy: store.bucket_head(bucket, copy))
+                state['gone'] += len(judged.gone)
+                state['expired'] += judged.expired
+                state['read'] += judged.read
+                state['pages'] += 1
+                _checkpointed_records(store, key, now, judged.after, objects_gone_records(key, state['pages'],
+                                                                                          judged.gone), **state)
+                walked.append(judged.after)
+
+            def stop(status: str, *, pages: int = pages, **fields: Any) -> dict[str, Any]:
+                return report(status, workspace_id=ws, pages=pages, **fields, **lock.shown())
+
+            try:
+                stopped = _held_or_stopped(store, holder, page, lock, stop)
+            except objects_gone.SourceWalkTooLong as long:
+                return stop(m1.REFUSED, reason=OBJECTS_GONE_TOO_LONG, family=long.family)
+            if stopped is not None:
+                return stopped
+            (cursor,) = walked
+            pages += 1
+            done = cursor is None
+        if state['gone']:
+            gone[each.family] = state['gone']
+            named += [{'family': each.family, 'key': source}
+                      for source in objects_gone_keys(store, ws, each.family, GONE_NAMED - len(named))]
+        if state['expired']:
+            expired[each.family] = state['expired']
+    labelled, fault = labelled_gone(store, named, ws) if named else (named, None)
+    return pages, {'gone': gone, 'expired': expired, 'named': labelled, 'labels_fault': fault}
+
+
+def _objects_shown(found: Mapping[str, Any]) -> dict[str, Any]:
+    """What a report says of the object half: the gone sources by family and the first keys named (a stop), the
+    expired processed copies (a note); nothing when it found none."""
+    return {**({'objects_gone': dict(found['gone']), 'objects_gone_named': list(found['named']),
+                **labels_unread(found['labels_fault'])}
+               if found['gone'] else {}),
+            **({'objects_expired': dict(found['expired'])} if found['expired'] else {})}
+
+
+def _checkpointed_records(store: Store, key: Mapping[str, str], now: Callable[[], datetime], following: Any,
+                          records: Sequence[Mapping[str, Any]], **fields: Any) -> None:
+    """An object-half checkpoint and its page's records (``put_checkpoint``: plain puts, the records first and the
+    checkpoint last; the checkpoint's ``pages`` and each page's part 0 ``parts`` bound what a reader reads)."""
+    store.put_checkpoint({**key, **fields, 'done': following is None, 'release': m1.checkout_version(),
+                          'at': now().isoformat(), **({'cursor': following} if following else {})}, records)
+
+
+def objects_gone_keys(store: Store, ws: str, family: str, limit: int | None = None) -> list[str]:
+    """The gone sources' keys a prefix walk's object half recorded in this pass, in page order (at most ``limit``):
+    each page's parts as its part 0 counts them, the pages as the checkpoint counts them (records of an earlier walk
+    of this pass past them are never read). The records are read in their sort order (page, then part) a Query page at
+    a time, and no further once ``limit`` keys are found."""
+    if limit is not None and limit <= 0:
+        return []
+    key = objects_gone_key(ws, family, store.delta)
+    pages = int((store.checkpoint(key) or {}).get('pages', 0))
+    prefix = f"{key['sk']}#gone#"
+    found: list[str] = []
+    current, parts = 0, 0   # the page being read, and its parts as its part 0 says (none read: none)
+    for batch in store.records(ws, prefix):
+        for row in batch:
+            page, part = (int(number) for number in str(row['sk']).removeprefix(prefix).split('#'))
+            if page > pages:
+                return found
+            if page != current:
+                current, parts = page, 0
+            if part == 0:
+                parts = int(row.get('parts', 0))
+            if part >= parts:
+                continue   # a part an earlier, longer walk of the page left
+            found += [str(name) for name in row.get('gone', [])]
+            if limit is not None and len(found) >= limit:
+                return found[:limit]
+    return found
 
 
 #: A refused judging walk's verdict, kept in the report of a run whose reset of the walk then stopped
@@ -4018,7 +4443,7 @@ def _with_detail_first(store: Store, ws: str, table: str, copy: Mapping[str, Any
         return True
     if copier.MIGRATED_AT not in there or there.get(copier.MIGRATED_FROM) != detail:
         raise copier.FamilyDiffers('import_runs')  # a row at the detail's key that is not the migration's copy of it
-    if not _ttl_passed(there, at) and store.source_exists(table, detail):
+    if not ttl_passed(there, at) and store.source_exists(table, detail):
         return False
     if not store.delete_copy(table, there) and store.read_copy(table, there) is not None:
         raise copier.FamilyDiffers('import_runs')
@@ -4032,7 +4457,7 @@ def _has_ttl(item: Mapping[str, Any]) -> bool:
     return isinstance(ttl, (int, Decimal)) and not isinstance(ttl, bool)
 
 
-def _ttl_passed(item: Mapping[str, Any], at: str) -> bool:
+def ttl_passed(item: Mapping[str, Any], at: str) -> bool:
     """Whether ``item``'s ``ttl`` (epoch seconds, a number) is at or before ``at`` (an ISO time): DynamoDB's sweep
     will remove it, and readers already take it for gone. No ttl, or one that is no number (``_has_ttl``): never."""
     return _has_ttl(item) and item['ttl'] <= datetime.fromisoformat(at).timestamp()
@@ -4590,6 +5015,28 @@ def lock_wiring(aggregates: Any, now: Callable[[], datetime]) -> LockWiring:
                       renew=lambda holder: migration_lock.renew(aggregates, holder, now()))
 
 
+def neither_group_count(aws: Any, pool: str | None, max_pages: int) -> int:
+    """How many of the pool's accounts are in neither group (migration_people.py ``outside``, in bounded pages);
+    SetupError with no user pool in the core stack."""
+    if pool is None:
+        raise m1.SetupError(f'no {m1.people.USER_POOL_LOGICAL_ID} in the core stack')
+    return len(m1.people.outside(m1.people.pool_people(aws.client('cognito-idp'), pool, max_pages)))
+
+
+def shared_client(aws: Any, name: str) -> Callable[[], Any]:
+    """One ``name`` client of ``aws``, made on its first use and then shared: a client is safe to share between
+    threads, a Session making clients from several threads at once is not."""
+    made: list[Any] = []
+    lock = threading.Lock()
+
+    def client() -> Any:
+        with lock:
+            if not made:
+                made.append(aws.client(name))
+            return made[0]
+    return client
+
+
 def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] = m1.utc_now,
               max_pages: int = m1.MAX_PAGES, prefix: str = '') -> Store:
     dynamodb = aws.resource('dynamodb')
@@ -4599,6 +5046,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
     pool = m1.user_pool(deployment.resources)
     parameters = parameter_prefix(prefix)
     lock = lock_wiring(aggregates, now)
+    s3_reader = shared_client(aws, 's3')   # the read-back's threads share one client
 
     def core_key() -> str:
         cmk = m1.kms_key(deployment.resources)
@@ -4650,6 +5098,13 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         members=members,
         add_member=lambda ws, account, role: add_migration_member(
             workspaces, ws, DEFAULT_WORKSPACE_NAME, DEFAULT_WORKSPACE_SLUG, account, role, MIGRATION_ACTOR),
+        remove_member=lambda ws, sub, role: remove_migration_member(
+            workspaces, ws, sub, role, MIGRATION_ACTOR),
+        set_member_role=lambda ws, sub, before, role: set_migration_role(
+            workspaces, ws, sub, before, role, MIGRATION_ACTOR),
+        neither_group=lambda: neither_group_count(aws, pool, max_pages),
+        has_my_workspaces_row=lambda ws, sub: my_workspaces_row_exists(workspaces, ws, sub),
+        membership_ended=lambda ws, sub, before_page: membership_ended_by_audit(workspaces, ws, sub, before_page),
         record_run=lambda holder, report: record_run(aggregates, holder, report, m1.checkout_version(),
                                                      now().isoformat()),
         migration_key=lambda ws, create: migration_key(workspaces, aws.client('kms'), m1.kms_key(deployment.resources),
@@ -4678,6 +5133,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         pending_tombstones=lambda ws: pending_tombstones(workspaces, ws),
         checkpoint=lambda key: read_item(workspaces, key),
         step_records=lambda ws, sort_key: step_records(workspaces, ws, sort_key),
+        records=lambda ws, prefix: records_pages(workspaces, ws, prefix),
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
         is_member=lambda ws, sub: stored_role(workspaces, ws, sub) is not None,
@@ -4724,6 +5180,11 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         import_bucket_name=lambda: m1.bucket_names(deployment.resources)['import'],
         bucket_page=lambda bucket, prefix, after: objects.listing_page(aws.client('s3'), bucket, prefix, after),
         bucket_object=lambda bucket, family, listed: objects.read_listed(aws.client('s3'), bucket, family, listed),
+        bucket_head=lambda bucket, key: objects_gone.expiry.head_or_none(aws.client('s3'), bucket, key),
+        gone_erased=lambda labels: gone_labels.erased_ids(aggregates, labels),
+        source_erasure_runs=lambda: gone_labels.source_runs(aggregates),
+        copy_versions=lambda bucket, ws, key: copy_versions(aws.client('s3'), bucket, ws, key),
+        read_back_object=lambda bucket, key: objects.read_back_copy(s3_reader(), bucket, key),
         bucket_copy=lambda bucket, ws, family, listed, renew, target, rewrite: objects.copy_object(
             aws.client('s3'), bucket, ws, family, listed, renew, target=target, placed=objects.placed_by_caller,
             rewrite=rewrite),
@@ -5018,6 +5479,52 @@ def read_item(table: Any, item: Mapping[str, Any], *,
     """The item at ``item``'s key (``keys``: ``pk`` and ``sk``, or voc-watermarks' ``source``), read strongly
     consistent, or None."""
     return table.get_item(Key={name: item[name] for name in keys}, ConsistentRead=True).get('Item')
+
+
+def copy_versions(s3: Any, bucket: str, ws: str, key: str) -> list[dict[str, Any]]:
+    """Every version and delete marker of default's copy of the raw or Silver source ``key`` (ListObjectVersions by
+    its prefix, paged, the exact key only); none when ``key`` is neither (shared/retention.py ``migration_copy_key``)."""
+    copy = migration_copy_key(key, WorkspaceScope(ws))
+    if copy is None:
+        return []
+    found: list[dict[str, Any]] = []
+    for page in s3.get_paginator('list_object_versions').paginate(Bucket=bucket, Prefix=copy):
+        found += [entry for entry in (*page.get('Versions', []), *page.get('DeleteMarkers', []))
+                  if entry.get('Key') == copy]
+    return found
+
+
+#: A gone source's label not read: every key named ``gone (no tombstone)``, the report saying so
+#: (``objects_gone_labels``) and why (``objects_gone_labels_fault``: ``LABEL_FAULTS``' name, or ``aws:<code>``, so a
+#: refused grant is told from a throttle), never a crash past the stop.
+GONE_LABELS_UNREAD: Final = 'unread'
+LABEL_FAULTS: Final[Mapping[type[Exception], str]] = {
+    gone_labels.TombstonesUnreadable: 'tombstones_unread', gone_labels.SourceRunsTooMany: 'too_many_runs',
+    LabelReadNotWired: 'not_wired'}
+_LABEL_FAULTS: Final = (*LABEL_FAULTS, ClientError, BotoCoreError)
+
+
+def _label_fault(fault: Exception) -> str:
+    """A label read's fault by name: ``LABEL_FAULTS``', ``aws:<code>`` for a ClientError, ``aws`` for another AWS one."""
+    if isinstance(fault, ClientError):
+        return f"aws:{fault.response.get('Error', {}).get('Code', 'unknown')}"
+    return next((name for kind, name in LABEL_FAULTS.items() if isinstance(fault, kind)), 'aws')
+
+
+def labelled_gone(store: Store, named: Sequence[Mapping[str, str]], ws: str) -> tuple[list[dict[str, str]], str | None]:
+    """``named`` gone sources, each with why it went (shared/gone_labels.py ``label``: ``erased`` or ``gone (no
+    tombstone)``), read through the store; and the reads' fault by name (``_label_fault``), None when they went
+    through (else every key ``gone (no tombstone)``)."""
+    try:
+        return gone_labels.label(named, erased=store.gone_erased, runs=store.source_erasure_runs,
+                                 versions=lambda key: store.copy_versions(store.raw_bucket_name(), ws, key)), None
+    except _LABEL_FAULTS as fault:
+        return [{**item, 'kind': gone_labels.NO_TOMBSTONE} for item in named], _label_fault(fault)
+
+
+def labels_unread(fault: str | None) -> dict[str, str]:
+    """What a report says of labels not read: nothing when they were read."""
+    return {} if fault is None else {'objects_gone_labels': GONE_LABELS_UNREAD, 'objects_gone_labels_fault': fault}
 
 
 def put_checkpoint(workspaces: Any, row: Mapping[str, Any], records: Sequence[Mapping[str, Any]]) -> None:

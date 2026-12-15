@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
@@ -22,6 +23,7 @@ from shared.import_runs import IMPORT_COMPLETED
 from shared.import_runs import LIST_PK as IMPORT_RUN_PK  # the deployment's import-history summaries
 from shared.scheduled_runs import RowsExceeded, live_runs  # the scheduled jobs' own run rows
 from shared.source_erasure import last_moved  # the erasure's own reading of when a row last moved
+from shared.voice_sessions import LIVE_KEY as VOICE_LIVE_KEY  # the voice relay's live streams
 from shared.workspace_ids import is_workspace_id
 
 #: A page of a Query, a Scan or a listing, and the error past a cap (the caller's check refuses, never a part count).
@@ -84,9 +86,15 @@ PLAN_LIVE: Final = ('approved', 'running')
 #: it before the cut-over. Its listing is also what switches the supervisor's schedule on. Before M3's step 7 the
 #: scope is the literal ``default``.
 ENGINEERING_RUNS_PK: Final = 'WS#default#RUNS'
-#: The kinds of work, in the report's order.
+#: The kinds of work, in the report's order. (7.603.00, precondition (c)) ``voice_sessions``: the voice relay's live
+#: calls, any workspace's (one runtime and one live set for the deployment, and every call writes the deployment's
+#: month meter): a call lives up to the relay's ``MaxLifetime`` (1,200 s, lib/stacks/voice-relay.ts), longer than the
+#: freeze's wait, and writes its ``VOICE#`` session and the meter with no freeze read. Read from the one set the starts
+#: keep (shared/voice_sessions.py ``LIVE_KEY``: ``live``, each session's expiry in epoch seconds; an entry the relay
+#: could not remove expires on its own), never the per-session rows (no TTL).
 WORK: Final = ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', 'erasures',
-               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'job_runs', 'engineering_runs')
+               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'job_runs', 'engineering_runs',
+               'voice_sessions')
 
 
 def work_verdict(counts: Mapping[str, int | None]) -> tuple[bool, str]:
@@ -158,6 +166,20 @@ def engineering_runs_live(engineering: Any | None, max_pages: int) -> int:
         'Select': 'COUNT', 'ConsistentRead': True, 'KeyConditionExpression': '#p = :p AND begins_with(#s, :run)',
         'ExpressionAttributeNames': {'#p': 'pk', '#s': 'sk'},
         'ExpressionAttributeValues': {':p': ENGINEERING_RUNS_PK, ':run': 'RUN#'}}, max_pages, 'the engineering runs')
+
+
+def voice_sessions_live(aggregates: Any, now: datetime) -> int | None:
+    """(7.603.00) The voice relay's calls still live at ``now``, any workspace's: one strongly consistent read of the
+    live set (``VOICE_LIVE_KEY``), each entry whose expiry is ahead counted, and one whose expiry is not a number
+    counted too (never quiet on a guess, as every reading here); None for a set off its shape (not read, so never
+    quiet). No set: none live."""
+    item = aggregates.get_item(Key=dict(VOICE_LIVE_KEY), ConsistentRead=True).get('Item') or {}
+    live = item.get('live', {})
+    if not isinstance(live, Mapping):
+        return None
+    epoch = now.timestamp()
+    return sum(1 for expires in live.values()
+               if isinstance(expires, bool) or not isinstance(expires, (int, Decimal)) or expires > epoch)
 
 
 def plans_live(agents: Any, max_pages: int) -> int:

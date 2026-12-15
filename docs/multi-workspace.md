@@ -2465,7 +2465,7 @@ a product document's keys); an attribute M1 finds holding a deployment key no re
 | Family | Table | The deployment's keys | default's keys | Reader that must pass a workspace | Checked by |
 |---|---|---|---|---|---|
 | Feedback items and their indexes | voc-feedback | `SOURCE#{s}` / `FEEDBACK#{id}`; `gsi1pk` `DATE#…`, `gsi2pk` `CATEGORY#…`, `gsi3pk` `URGENCY#…`, `gsi4pk` `FEEDBACK#{id}`, `gsi5pk` `CHANNEL#…` | `WS#{d}#SOURCE#{s}` (`feedback_key`), each index attribute under `WS#{d}#` (`date_pk` to `channel_pk`); `s3_raw_uri` to `ws/{d}/raw/…` | phase 2's data path, the read APIs, the Data Explorer (done, 7.14.00, 7.90.00) | items per source partition and per index, a digest per partition |
-| Counters | voc-aggregates | `METRIC#…`, `metric_type`, `METRIC#meta` | not copied, and not counted from the stream: the aggregator skips a record of a workspace that is not active (`aggregator/handler.py`, `WorkspaceStatusCheck`), so it counts none of the copy while default is `migrating`. The normal path: after the mark, during the hold (no new item can land in default), `scripts/retention/rebuild_aggregates.py --workspace {d} --apply` builds `WS#{d}#METRIC#…` (`metric_pk`, `metric_type`) from default's items, as Gold is rebuildable (TENETS.md D2, D3). The script refuses while an item's stream record may still be in flight (its settle window, `--allow-recent` only once the aggregator's IteratorAge is zero), so it runs once the stream holds no record of the copy | the aggregator and the metrics API (7.04.00) | every metric's totals equal to the deployment's at the mark; writes open only after |
+| Counters | voc-aggregates | `METRIC#…`, `metric_type`, `METRIC#meta` | not copied, and not counted from the stream: the aggregator skips a record of a workspace that is not active (`aggregator/handler.py`, `WorkspaceStatusCheck`), so it counts none of the copy while default is `migrating`. The normal path: after the mark, during the hold (no new item can land in default), `scripts/retention/rebuild_aggregates.py --workspace {d} --apply` builds `WS#{d}#METRIC#…` (`metric_pk`, `metric_type`) from default's items, as Gold is rebuildable (TENETS.md D2, D3). Run alone, the script refuses while an item's stream record may still be in flight (its settle window, `--allow-recent` only once the aggregator's IteratorAge is zero), so it runs once the stream holds no record of the copy; M3's own step below has its rule. **Built (7.603.00):** the opening's counters step (scripts/workspaces/migration_counters.py, `OpeningSteps.counters`) refuses unless the aggregator's stream mappings are each enabled with no failed processing (`stream_mapping_not_live`: a disabled or failing mapping shows no `IteratorAge` while records wait) and its `IteratorAge` is under 30 seconds at every point over the last 15 minutes, or there is none (`stream_not_drained`, `iterator_age_unread`; its two new reads, `cloudwatch:GetMetricData` and `lambda:ListEventSourceMappings`, named in TENETS.md tenet 6's row), buckets default's items and the deployment's in one strongly consistent pass of voc-feedback (the hold renewed during it), refuses `counters_differ` when any row's totals differ, then writes default's rows as the rebuild does (`counters_conflicted` if the aggregator wrote one since); and names, as a note never a refusal, every metric family where the deployment's own stored rows differ from its items (`counters_drift` in the run's report), so the owner sees any drift before default opens | the aggregator and the metrics API (7.04.00) | every metric's totals equal to the deployment's at the mark (both as their items give them: the deployment's stored rows are the stream's increments and may have drifted, which a rebuild exists to fix); writes open only after |
 | Settings | voc-aggregates | `SETTINGS#{kind}` for the workspace kinds (`brand`, `categories`, `dimensions`, `sources`, `resolved_problems`, `company_context`, `design_system` (a workspace kind since 7.300.00: its `config` row and its references' `REF#{id}` rows, which hold object keys under the raw bucket's company-context design prefix; a blocker until M2 copies those objects under `ws/{d}/` and rewrites every key on the rows to them, the logo's and pending logo's keys, a reference's `s3_key`, its `extracted_design.logo.preview_key` / `svg_preview_key` and each icon's `key` / `svg_key`: since 7.313.00 a key outside the workspace's prefix is never signed or kept; then copied with its rows, not one per kind), `app_feedback`, `adoption`) | `WS#{d}#SETTINGS#{kind}` (`shared/workspace_settings.py`); `sources` copied without `retention_days` and `retention_legal_basis`, which a workspace's profile refuses and which live in the platform's retention defaults since M0c ([the retention windows](#the-retention-windows-platform-home)), and **with its `default_pii` written explicitly** (7.122.00): the deployment's stored value, or `allow` where the deployment's is absent (a deployment created before 7.122.00 whose admins never chose), because a workspace's absent default means `redact` and a copy without it would flip every migrated source without a profile from keeping personal data to redacting it | the configuration cut-over (7.08.00) | one row per kind, a digest each |
 | Runs, imports and learned methods | voc-aggregates | `SOURCE_RUN#{s}`, `SCRAPER_RUN#{id}`, `CIRCUIT#{plugin}`, `IMPORT_RUN`, `IMPORT_RUN#{id}`, `WEB_REVIEWS#METHODS` | the same under `WS#{d}#` (`source_run_pk`, `scraper_run_pk`, `shared/import_runs.py`) | 7.04.00, 7.44.00, 7.67.00, 7.86.00 | rows and a digest per partition |
 | Plugins, credentials and watermarks | the shared secret, voc-workspaces, voc-aggregates, voc-watermarks | the deployment's ceiling of plugins (`ENABLED_SOURCES`; since 7.366.00 the ceiling, not the schedules' state, which M1's quiescence turns off before M2 runs); its shared secret's plugin credentials and config lists; `{plugin}#{key}` watermarks | `PLUGIN#{plugin}` / `WS#{d}`; one SSM SecureString per plugin namespace, `/voc/ws/{d}/credentials/{plugin}` (decision 19); `WS#{d}#PLUGIN_CONFIG` / `{plugin}`; `WS#{d}#{plugin}#{key}` with its directory row `WS#{d}#WATERMARK_KEYS` (`watermark_key`, `watermark_directory_key`) | ingestion per workspace (7.14.00) | plugins, parameters and watermarks counted; each value compared by digest, never printed |
@@ -3752,7 +3752,38 @@ could if the runner freed the lock while frozen.
    and either restores the source (a hand edit undone), or, when the source went by an erasure done by hand (no
    code erases a memory), applies that same erasure to default's copy; then the delta runs again (7.517.00). Each
    change only while default's item is still the migration's own
-   ([whose item it is](#counts-digests-and-checkpoints)). Accounts and tokens added since M2 are added.
+   ([whose item it is](#counts-digests-and-checkpoints)). **The objects (7.603.00, voc-lead's ruling of 12-15: a
+   trust bug, D5).** Until then nothing judged a prefix walk's copy (`ws/{d}/raw/`, `silver/`, `memory-imports/`,
+   `processed/`, the engineering objects) whose source the deployment no longer holds. delta-gone's object half
+   (scripts/workspaces/migration_objects_gone.py) lists default's copies of each walk whose bucket the deployment has (whatever M2 or the delta copied; a raw or
+   import bucket the stacks lack refuses `objects_bucket_missing`), a page
+   at a time under the hold, beside the source prefix's listing (jumping past what was never copied, such as
+   `raw/s3_import/`; capped, `objects_gone_walk_too_long`), and a copy whose source has no current version (erased,
+   or under a delete marker) stops M3 (`delta_source_gone`) named by its family and its source's key: the first 100
+   in the report (`objects_gone_named`, with `objects_gone` counting each family), every one in the walk's records
+   (`objects_gone_keys`; kept readable after the refusal). Nothing deletes them: a raw-data delete is only the two
+   deleters' (D1, D5), so the owner decides each one; until then the copy stops M3. The one gone source that is no
+   difference is a `processed/` file the import bucket's own 90-day rule expired: its copy, due by its source's
+   date, is the expiry runner's (`expire_processed.py`), a note (`objects_expired`). The verify refuses while any
+   stands (`verify_objects_gone`, step 3). Accounts and tokens added since M2 are added. **The members (7.603.00,
+   voc-lead's ruling B of 12-15).** The groups are the deployment's record of who is a member and in which role, so
+   the delta's members step settles default to them, under the same hold as its adds (migrate_copy.py
+   `_settle_members`): a member no group lists any more is removed (their `MEMBER#` and `USER#` rows, with a
+   `member_removed` audit row, as the user's delete does), and a role the groups changed is set (both rows, with a
+   `member_role_changed` audit row), each through shared/workspace_members.py (`remove_migration_member`,
+   `set_migration_role`), checked against default still the migration's `migrating` workspace and the role read,
+   each audit row put in its change's own transaction (D4: the trail never records a change that did not happen).
+   Only an account no group lists is removed; an account in both groups is an admin; nothing outside default's
+   `MEMBER#` and `USER#` rows is written. The report names each by sub (`members_removed`, `members_roles_set` with
+   from and to), every new admin (raised, or added since M2) first and on its own (`members_raised_to_admin`), and
+   the report of the cut-over run that settled them carries those names from the delta on (`MEMBERS_NAMED`; a later
+   run of the same freeze settles nothing more and names none, and default's `via: migration` audit rows hold each
+   change), so the owner reads every new admin in default before it opens. Groups naming no admin refuse before any
+   write
+   (`members_no_admin`); a membership row that cannot be read refuses `membership_rows_inconsistent`; a member no
+   longer as read stops the step (`members_changed`). M2's own pass is
+   unchanged (a role that differs stays the operator's). When a person did not really leave, the operator puts the
+   account back in its group before the run (the runbook): the step follows the groups as they are.
    **An erasure restarted after its secret's 30 days (B5, named, not fixed):** an erased +1's new key is keyed by its
    erasure's own secret (`erased_support_id`), which a restart keeps since 7.538.00 (the same erasure id); one started
    again more than 30 days after the secret's last use finds it gone (a new secret) and re-keys default's copy to
@@ -3785,7 +3816,42 @@ could if the runner freed the lock while frozen.
    each `COMMENT_SERIES_IDS` source to its project's `COMMENT_SERIES#` row (a compare per source partition would see
    them as extra rows in the project's partition), checks default's `PROJECT_IDS` equals the deployment's with one
    claim naming default per id and no claim naming default outside it, and runs after the review links' copy (the
-   copied threads' `SHARE` pointers name links default holds only then).
+   copied threads' `SHARE` pointers name links default holds only then). **Built (7.603.00):** the verify is
+   scripts/workspaces/migration_m3_checks.py `verify_all`, default's rows, projects, members, one-record steps, the
+   copies whose source is gone and the objects' bytes in that order, each stop named by its part; the first of them,
+   default's rows (scripts/workspaces/migration_verify.py `verify_rows`): The delta pass records, for every source item it walks
+   under the freeze, the keyed digest of the item default holds after it (`copy_page`, `digest_records`), and
+   `delta-gone` deletes the copies whose source is gone. So default's copies of a family are exactly those digests.
+   The verify reads each copy step's delta records (its walk `done`, else `delta_not_done`), walks default's items of
+   each copy table strongly consistent, places each copy in its family by its source's keys (`gone_family`), digests
+   it as the copy step did, and compares the multisets per table and family: any difference refuses `rows_differ`,
+   named by table and family with how many are missing and extra, never a key or a value. It runs only in a delta
+   pass. A copy whose `ttl` has passed is not judged; one DynamoDB's sweep removed between the delta and the verify
+   (or that delta-gone deleted as expired while its source waits for its own sweep) reads missing, so the run refuses;
+   a later run, a new delta pass, verifies once the sweep has removed the source too. **The projects**
+   (`verify_projects`): default's `PROJECT_IDS` equal to the deployment's, one claim naming default per id, none
+   naming it outside (`projects_differ`, by count). **The members** (`verify_members`, (f)): default's `MEMBER#`
+   rows exactly the groups' members to be, each with its groups' role (`members_differ`, by count), after the
+   delta's members step has settled default to the groups (step 2's "Accounts ... added"); the accounts in neither
+   group are counted as a note (`accounts_in_neither_group`), never a refusal. **The one-record steps**
+   (`verify_settings`): the plugins', design tools' and Exa key's records of the delta pass done, and default holding
+   what each says the pass put (each plugin's settings, every other plugin of the checkout or that any record of the
+   step names none, the tokens, the key), digested as the step digests it; a malformed value differs
+   (`settings_differ`, by plugin id and family, never a value; a record naming no plugin id refuses
+   `plugin_record_stray`; the plugins' enable rows are not read back, as only an admin's route in an `active`
+   workspace changes one). **The copies whose source is gone** (`verify_objects_gone`): each prefix walk's object
+   half of this pass done (`delta_not_done`, by family), and none standing (`objects_gone`, by family and key; step
+   2's "The objects"). **The objects' bytes** (`verify_objects`, scripts/workspaces/migration_readback.py; voc-lead's
+   ruling A of 12-15): every copy of every walk whose bucket the deployment has is read back whole, its bytes hashed
+   as they stream and its tags read (a GetObjectTagging each), digested as its copy step did, and the multiset
+   compared with the delta's records per family (`objects_differ`, by family with counts of missing and extra, never
+   a key); a listing page at a time (1,000 keys, ending at 1 GiB), eight reads at once, the hold renewed before each
+   page and before its record, each page's digests recorded so the walk a stopped run was reading resumes at its
+   next page; every walk read to its end before is read again, so each run's answer is its own read. A
+   processed copy due by its source's date whose source the import bucket's rule removed is no
+   copy more (its digest kept apart, matched only where one is recorded). Its cost, one full read of the copied
+   objects inside the freeze, is in deployment.md's runbook ("The verify's objects"). The MCP tokens, moved in place
+   at step 5, are step 7's last check's.
 4. **The mark.** One conditional write in voc-workspaces names default's id as where the deployment moved
    (`migrated_to`), with the release, the verified digests' summary, when and the operator; conditioned on no mark
    and on the freeze row being M3's own. Default becomes `active`, **read-only**: its members read, and every write
@@ -3815,7 +3881,12 @@ could if the runner freed the lock while frozen.
    `MIGRATION#mark` and `SLUG#default` once more each while frozen: at the account's default 1,000 concurrent executions
    about 33 reads a second on each of the three fixed keys, far under a partition's limit.)
 5. **Routes.** In pages: each `DOCSHARE#{id}` row becomes default's routing row, each form gets its lookup row, each
-   token and grant its `workspace`, default's plugins' `PLUGIN#` rows (M2's plugins step wrote them, settings first;
+   token and grant its `workspace`, each participant token naming no workspace (`TOKEN#{sha}` / `RESPONSE` or `UNSUB`
+   in voc-participants, no `workspace_id` at all: a stored null fails closed and is left) its `workspace_id`, listed
+   in `WS#{d}#PARTICIPANTS` first (7.603.00, the `participant-tokens` route: an opt-out by it reaches default's copy
+   from then on, and default's erasure and hard delete release it; a form answer by a stamped `RESPONSE` token is kept
+   but no longer attributed to its recipient, a follow-up; M4's undo removes the stamp by its record), default's
+   plugins' `PLUGIN#` rows (M2's plugins step wrote them, settings first;
    M3 reads and records them, 7.445.00), and the old webhook address its route to default (a read of the mark, not a
    row: a delivery on `/webhooks/{plugin}` is the marked workspace's once the freeze row is gone, through the same
    checks as its own route, plugins/_shared/base_webhook.py, 7.465.00). **M3's routes bring back no access the freeze
@@ -3838,6 +3909,7 @@ could if the runner freed the lock while frozen.
    rows themselves (jobs/retention/saved_links.py, by default's link registry, each saved link de-identified as a live
    one, recorded), so it never passes them by; a held run's (step 6) hold keeps erasures waiting meanwhile.
    **The rows that now serve default** (each `DOCSHARE#{id}` route, each `FORM#{id}` lookup, each token and grant,
+   each participant token,
    each `PLUGIN#` row, the old webhook address's route) are recorded with their digests here, after step 5, not at
    Verify: the hold's rollback compares them against this record, and the cleanup never deletes one while it
    serves. Default's counters are rebuilt now ([the counters](#what-moves-the-row-families)). **Each deleted
@@ -3946,7 +4018,50 @@ comparison lands).
   member's removal, and a token's or a grant's revoke (7.551.00, step 4). Step 7's last check must expect these
   removals and carry each into default's copy, never stop on one (a stop would leave the deployment frozen over an
   opt-out or a revoke), nor bring back what one removed. Owed by M3's last check: the check the opening runs,
-  M3-3b's.
+  M3-3b's. **Built for the rows and the members (7.603.00, scripts/workspaces/migration_last_check.py; wired into
+  the opening with the CLI, piece 5).** The rows: every copy step's sources walked again, each made into the copy
+  its step makes of it (as a dry run makes it, a link's object left to the objects' read-back) and digested as the
+  delta digested default's copy, matched per family against the delta pass's records. A review link step 5 routed
+  to default is judged by the link step 5 saved whole (the row the delta copied). A one-click unsubscribe since,
+  exactly as `mark_unsubscribed` writes it (a person's `PERSON#…` / `META` row: `status` `unsubscribed`,
+  `updated_at` set, `unsubscribed_at` set only when there was none; nothing else changed), over the copy the delta
+  recorded, is carried: a contentless record of it put first (keyed digests only), then re-copied through the
+  delta's `replace_copy` while the copy is still the one read, with the run's time as `migrated_at`, read back,
+  checked and named by table and source key. A rerun under the same freeze finds the record, which keeps the
+  delta's copy known: named again, carried again when cut short or when the person unsubscribed once more. Any
+  other difference stops by count (`last_check_differs`: changed, new or gone per family; an edit of the same row
+  included), judged whole before any carry is written; a recorded copy whose source DynamoDB's sweep took is taken
+  off as the verify takes it (default's copy past its `ttl`); default's copy is judged too, since an erasure or a
+  retention window reaches it with the deployment's row once the mark names default (a waiting erasure runs when a
+  stopped run's hold ends): a source default's copy already equals, and a recorded copy gone from both sides, are
+  notes (`matched_in_default`, `gone_both_sides`), and only a source gone while default still holds its copy counts
+  gone; a row the rules refuse stops by name
+  (`last_check_row_refused`); a carry that fails stops (`last_check_carry_failed`). After the mark no new delta pass is
+  made, so a rows stop recurs on every run until a late write is undone by hand (never an erasure's, a window's or the
+  sweep's: docs/deployment.md, step 7's last check) or M4 rolls back. The kept families are
+  no copy step's and are never walked. The members, read only: a user deleted during the freeze leaves both sides
+  (their delete removes default's membership too), so the groups and default must agree but for a member default
+  lost whose newest audit row records its membership ended by anyone but the migration (while default is
+  `migrating` its member routes answer 404, so in practice a user's delete whose account's delete did not finish):
+  kept so, named. Anything else stops by count (`last_check_members_differ`: a member no group lists, one lost with
+  no such row, a role that differs). The hold is renewed before every page (the audit reads' included) and carry.
+  **The tokens and grants (7.603.00, scripts/workspaces/migration_last_check_tokens.py):** each one naming default is
+  compared with step 5's serving record, by their routing fields only (what a use writes, `TOKEN_STAMP_FIELDS`, one
+  closed list, its writers' update expressions held to it by a test, is none of them); a revoke during the freeze (`revoked_at` set, nothing
+  else of the routing fields) is re-recorded under that record and named; anything else stops by count
+  (`last_check_tokens_differ`), a consent approved again from another workspace included (it replaces the grant,
+  which then names that workspace: the freeze lets it through). The platform-admin revoke moves no row: nothing to
+  compare. M4's rollback accepts a revoke this check did not carry too (one during the hold before step 7, one beside
+  a stop, or one after the check: migration_unroute.py `revoked_in_hold`, the same rule, 7.603.00 piece 5c-1), and
+  reads none of its carry records, so a tokens stop always has its way back and a carry record vouches for nothing.
+  **Narrowed (7.603.00, piece 5d-2; voc-lead's 17:24 of 12-15):** one-click unsubscribe stays open during the hold,
+  so one landing after its person's row was walked would reach the deployment's row and not default's copy. The
+  opening reads the participants' table again right before `mark_opening_begun` (`OpeningSteps.reread`,
+  migration_m3_checks.py `reread_participants`: an unsubscribe since carried, anything else a stop the rollback can
+  still undo, unless an earlier run already began step 7). Left: one landing once the re-read has begun, which the
+  route writes to the deployment's row (its token's scope): through the close, seconds (the run's report,
+  `reread_seconds`, from the re-read's start to the close's end); after it, the route's own; closing it fully is a
+  product change, the owner's follow-up.
 - **(c) The self-invokes (an M1 refusal).** [Quiescence](#quiescence) already waits on every Step Functions execution
   (the document, research and agent-run machines, the plans by their `PLAN#` rows), and on the jobs, assists, imports,
   reprocess and erasure that record a row M1 reads. What it does not see is a Lambda self-invoke or asynchronous
@@ -3965,8 +4080,8 @@ comparison lands).
   broker's code-host writes), on the shared reader's rule: the 503 under the freeze, and, while the scope is still `default`, the 409
   `moved_into_default` after the move. Quiescence counts a run the supervisor still watches as busy
   (`scripts/workspaces/migration_quiet.py` `WORK`'s `engineering_runs`, `WS#default#RUNS`), a run waiting on a
-  person included. One code lock blocks a cut-over today: `migrate_cutover.py`'s command line refuses `run --apply`
-  and `resume --apply` (`runs_after_m3_2`, (g)). The other, M1's precondition 2 `family_forms`
+  person included. The code lock that blocked a cut-over, `migrate_cutover.py`'s command line refusing `run --apply`
+  and `resume --apply` (`runs_after_m3_2`, (g)), is lifted at 7.603.00. The other, M1's precondition 2 `family_forms`
   (`scripts/workspaces/migrate_default.py` `DECLARED`, the engineering agents' form), was lifted in 3g3-c slice 2b
   (7.580.00) with what its tie names, each held by `lambda/shared/test/test_migrate_default_engineering_tie.py`:
   quiescence counts a live engineering run as busy and both endpoints refuse their deployment writes under the freeze
@@ -3978,9 +4093,17 @@ comparison lands).
   `longest_function_timeout` reads Lambda functions only), and through it the relay updates its session's `VOICE#<id>`
   row in voc-projects and the month's `VOICEUSE#` meter in voc-aggregates, with no freeze read and no header. No
   conversation of the deployment's or default's starts under the freeze (its voice offer is a GET the freeze refuses as
-  a write), but one begun before it can write past the wait, and quiescence does not count a live one (`WORK` has no
-  voice kind). The fix: the wait takes the relay's `MaxLifetime`, quiescence counts live voice sessions, or the relay
-  reads the freeze.
+  a write), but one begun before it can write past the wait. **Settled (7.603.00): quiescence counts the live voice
+  calls** (`voice_sessions` in `WORK`, scripts/workspaces/migration_quiet.py `voice_sessions_live`): one strongly
+  consistent read of the live set the starts keep (voc-aggregates `VOICEUSE#LIVE` / `LIVE`, each session's expiry; an
+  entry the relay could not remove expires on its own, 120 s after its session), each entry whose expiry is ahead
+  counted, one whose expiry is not a number counted too, and a set off its shape not read (never quiet). So M1 refuses,
+  before the freeze and under it, while any call is live: the set is the deployment's, every workspace's calls in it
+  (one runtime, and every call writes the deployment's month meter), so another workspace's call holds the check too,
+  bounded by the stream cap (`max_concurrent`). The wait and the relay are unchanged. A person's End drops its entry
+  before the relay's last writes (its stop never raises; one that failed leaves the relay its 2-minute idle end): that
+  tail is inside the freeze's wait (the longest Lambda timeout plus twice the cache), as any write under way is. Of the three ways (the wait taking `MaxLifetime`, this, or the relay reading the freeze) it is the one
+  that needs no change to the relay and no longer wait.
 - **(d) Step 6's bound: settled (7.533.00, decided 2026-12-09).** Every sender list in M1 gives 0 s, so the bound
   is a rule of its own (step 6): `run --hold` ends after step 5's routes with the freeze and the mark standing, the
   hold's start and end on the freeze row (`held_at`, `hold_until`); `--hold-max` is an hour by default and at most
@@ -4313,27 +4436,34 @@ comparison lands).
   from default (or a token or grant revoked) during the hold changes default's rows after step 5's record. The
   comparison M4's rollback is given (`compare`, injected, M3-3b's) needs a rule for a recorded removal; a revoke
   changes a serving token's `revoked_at`, one of its routing fields, so the serving record's comparison needs it too.
-- **(f) The accounts a workspace's invite creates (M3-3b's verify).** M3's verify counts the members by role from the
-  groups (`scripts/workspaces/migration_people.py` `members_counts`); an account a workspace's member add creates is
-  in neither group, so one made between M2 and the freeze moves no count the verify compares. During the freeze none
-  can be made (the member add refuses a new account, 7.551.00), but the verify must count those made since M2 (the
-  delta's "accounts added since M2", step 2).
-- **(g) `run --apply` and `resume --apply` (M3-3b's verify, and the release).** `migrate_cutover.py`'s command line
-  refuses `run --apply` and `resume --apply` alike (`run_apply_refused`, `runs_after_m3_2`), and `freeze --apply`
-  (`freeze_runs_with_the_cut_over`), until the deployment's writes answer 503 under the freeze; the refusal stays after
-  this release, since the deployed stack, not the checkout, decides. It is lifted by the slice that makes `run` able to
-  mark (M3-3b's verify, with M2's counters' rebuild, both of which M3's opening, 7.525.00, takes injected), only once
-  the route split of (e4) has landed, and only for a deployment whose functions report 7.551.0 or later and, once the
-  split has landed, its release (the floor M1's check holds to): M1's release check
-  (scripts/workspaces/migrate_default.py) holds every function that carries `APP_VERSION` to the checkout's release, and
-  every function that refuses a write under the freeze carries it (lib/stacks/api-stack-freeze-read.test.ts). The
-  comment on `RUNS_AFTER_M3_2` says the same: `run --apply` waits for M3-2, its route split ((e4)), M3-3b's verify and
-  M2's counters' rebuild. This document adds (slice B, 7.567.00): the route split means all five of its slices, D and
-  E included ((e4)), so `run --apply` is not lifted before they land. **The lifting release's Upgrade notes**
-  (7.598.00) name each of `migrate_cutover.py` `LIFT_UPGRADE_NOTES`: today question 13 (accepted 2026-12-10: after
-  the move a deployment token routed into default loses the agents tools, `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`); a
-  test fails once `run --apply` is lifted unless a release newer than 7.598.00 carries them in its Upgrade notes,
-  and before, if one does (`lambda/shared/test/test_run_apply_lift_notes.py`). **The projects' switch and
+  **The tokens' half is settled (7.603.00, piece 5c-1):** the rollback's undo accepts a revoke during the hold by
+  step 5's own digests (migration_unroute.py `revoked_in_hold`). The members' removal is piece 5c-2's.
+- **(f) The accounts a workspace's invite creates (M3-3b's verify). Settled (7.603.00).** M3's verify compares
+  default's `MEMBER#` rows with the groups' members to be, by sub and role (`verify_members`, step 3), not counts. An
+  account a workspace's member add creates is in neither group and never one of default's members through M2, so one
+  made between M2 and the freeze is on neither side; during the freeze none can be made (the member add refuses a new
+  account, 7.551.00). voc-lead's ruling (12-15): the verify names how many accounts are in neither group as a note
+  (`accounts_in_neither_group`), never a refusal, and M2's run record is unchanged.
+- **(g) `run --apply` and `resume --apply` (M3-3b's verify, and the release). Lifted at 7.603.00** (the owner's word of
+  12-14 20:25, "then the refusal lifted"; voc-lead's 12-15 20:38): their preconditions are held at run time, per
+  deployment: M1's dry run (the freeze's opening) refuses anything but ready, its release check holding every function
+  to the checkout's release (so M3-2's 503s and (e4)'s route split, 7.551.00, are deployed), with its TTL check
+  (7.552.00) and the flip's backfill preflight (7.558.00). `freeze --apply` stays refused
+  (`freeze_runs_with_the_cut_over`: the freeze runs with the cut-over). Before the lift `migrate_cutover.py`'s command
+  line refused `run --apply` and `resume --apply` alike (`run_apply_refused`, `runs_after_m3_2`), until the
+  deployment's writes answered 503 under the freeze, since the deployed stack, not the checkout, decides. It was
+  lifted once `run` could mark (M3-3b's verify and M2's counters' rebuild, 7.603.00) and the route split of (e4), all
+  five of its slices, had landed (7.551.00): M1's release check (scripts/workspaces/migrate_default.py) holds every
+  function that carries `APP_VERSION` to the checkout's release, and every function that refuses a write under the
+  freeze carries it (lib/stacks/api-stack-freeze-read.test.ts). `run --apply` also needs `--accept-erasure-panel-gap`
+  (TENETS.md D5's gap, accepted by the owner for M3's first runs) and refuses while a function carries the projects'
+  switch. M4's `rollback --apply`, lifted with it, refuses
+  unless the checkout is the release deployed and no function carries the projects' switch, every update finished
+  (`projects_switch_on`), both read again right before the freeze's lift; `unfreeze` holds the switch so too: after
+  the hold's deploy, redeploy without it first. **The lifting release's Upgrade notes** (7.598.00's
+  `LIFT_UPGRADE_NOTES`) name question 13 (accepted 2026-12-10: after the move a deployment token routed into default
+  loses the agents tools, `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`): 7.603.00's do, and
+  `lambda/shared/test/test_run_apply_lift_notes.py` holds the lifting release to them. **The projects' switch and
   the hold (the route split's slice B, 7.567.00):** the full deploy with `-c workspacesNative=true` (and, since
   7.581.00, `-c engineeringWorkspace=<default's workspace id>`, so the heartbeat wakes default's agents after the
   mark) runs during M3's hold, so `--hold-max` is sized to that deploy (its default an hour, four at most). The resume
@@ -4364,8 +4494,24 @@ comparison lands).
   and before step 7 outside a hold, leaves the freeze row standing, so every write in the deployment's scope and in
   default's workspace stays refused, and nothing alarms: `deployment-freeze-unreadable` counts failed reads (and,
   once per container, a mark read but malformed) only,
-  and the hold's alarm (7.534.00) is put only by `run --hold`, for a held run's end. An alarm on the freeze row's age
-  (the follow-up step 5 and the follow-ups below name) is owed before `run --apply` is lifted.
+  and the hold's alarm (7.534.00) is put only by `run --hold`, for a held run's end. **Settled (7.603.00): the
+  freeze check**, a dead man's switch. Just before an applied run's freeze row lands it puts a second one-time
+  schedule in the hold's group (scripts/workspaces/migrate_hold_alarm.py, `m3-freeze-<holder>`; a resumed row's for its
+  own holder), due 105 minutes ahead, and every renewal of its hold pushes it forward once it is due within 75 minutes
+  (a push that fails is tried again on the next renewal while the check standing is still due past the lock's
+  staleness, and only then reads as a lost hold: the run stops). So after any renewal it is due later than the lock's
+  hour of staleness: it fires 60 to 105 minutes after a dead run's last renewal (more than 75 while its pushes land),
+  its lock gone stale. **A double fault it does not cover:** pushes failing for good until the margin runs out, the
+  renewal that then fails stopping the run after its mark, and the process killed before its lock's release lands: the
+  check then fires against a lock that still reads live, prints nothing and deletes itself (three or more scheduler
+  failures in a row and a death within the hour).
+  Its check (voc-retention `migration_freeze_check`, jobs/retention/migration_hold.py `check_freeze`) prints the hold
+  alarm's metric as `freeze_left_standing` only while that freeze still stands with no hold recorded and no live M3
+  holder of the lock (a resumed run holds it under a holder of its own); a failed read is `freeze_unread`. The run
+  deletes it when its freeze is lifted (the opening's close included), when `unfreeze` lifts a row left behind, when
+  M4's rollback lifts it, and once its hold is recorded (the hold's own alarm covers it from there); a freeze kept under
+  a mark with no hold keeps it, which is the case it is for. A run that cannot put it stops `freeze_alarm_not_set`
+  before its row lands (a resumed row's is lifted); a put lost to another deletes it. The runbook: docs/deployment.md, "A freeze left standing".
 
 **The public intake during the freeze.** For as long as it lasts, every public submission answers a retryable 503,
 and what happens to it is the sender's. Not every webhook sender redelivers: one that retries does so within its
@@ -4395,8 +4541,10 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   **Any difference refuses the rollback** ("default changed during the hold: <items, by family and partition
   hash>"), exit 1, and everything stays frozen and alarms, as in step 6. With none, it writes back each review
   link's deployment row from M3's record, removes the forms' lookup rows and the old webhook address's route (it
-  keeps default's plugin rows: M2's, part of the copy default keeps), clears the tokens' `workspace`, clears the mark
-  (conditioned on its being M3's), deletes the saved link rows it wrote back from (`drop_saved_links`, its last write
+  keeps default's plugin rows: M2's, part of the copy default keeps), clears the tokens' and the participant tokens'
+  `workspace`, waits out an unsubscribe still in flight (the longest function timeout plus twice a reader's cache),
+  reads the participants again and writes each opt-out made in default during the hold back to the person's
+  deployment row (7.603.00, piece 5d-2b-2), clears the mark (conditioned on its being M3's), deletes the saved link rows it wrote back from (`drop_saved_links`, its last write
   before it lifts the freeze; a drop that stops leaves the rest for a rerun, default's hard delete of its control
   rows the backstop), waits as M3 does and lifts the deployment's freeze; default goes back to `migrating`, its copy
   kept for a later M3.
@@ -4442,8 +4590,20 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   its own command) and `scripts/workspaces/migration_unroute.py` (the routes undone).
   - It takes any mark M3 wrote whose step 7 has not begun: a held run's, past its hold's end too, and a run that
     stopped after its mark with no hold recorded. A begun step 7 is refused (`opening_begun`): forward only.
-  - The comparison is injected (M3-3b's digests, not built), so `--apply` is refused from the command line
-    (`compare_not_built`) until it lands. The dry run checks and runs the undo's check pass.
+  - The comparison is injected (`RollbackSteps.compare`, given the held store, the run's holder and default's id):
+    scripts/workspaces/migration_rollback_compare.py (7.603.00, piece 5c-2) compares default's projects, its members
+    (a member removed during the hold, its audit row saying so, kept and named) and its one-record steps; its rows
+    part (`rollback_rows`, 7.603.00 piece 5c-2b, voc-lead's 16:10 of 12-15) judges default's copies against the copies
+    the deployment's sources make now and the delta's records, two-sided: what a rollback would lose refuses
+    (`rollback_rows_differ`), what an erasure, a window or the sweep did on both sides is a note (`erased_in_default`),
+    as are an unsubscribe in the deployment and step 5's `deleted_at` mark. An opt-out made in default during the
+    hold (from step 5's `participant-tokens` route until its undo: `unsubscribed_in_default`) is a note too, and is
+    written back: after the undo the participants are read again (`participants_again`) and each such opt-out set on
+    the person's deployment row, `mark_unsubscribed`'s fields only, while it is not unsubscribed already, with an
+    audit row (7.603.00,
+    piece 5d-2b-2, voc-lead's (a) of 12-15 18:06: the opt-out stands on both sides). The command line runs it (7.603.00: `rollback_steps_for`,
+    the `compare_not_built` refusal lifted with the cut-over's). The objects are not read back: the verify read every byte under the same freeze,
+    and an erasure's removal is right to keep. The dry run checks and runs the undo's check pass.
   - The routes: every row naming default is checked against its route's record first, then undone, each write
     conditional on the row still naming default. That covers the tokens' `workspace`, the voice sessions'
     `workspace_id` (not in the list above; left, it would point a live session at a workspace nobody can enter, and

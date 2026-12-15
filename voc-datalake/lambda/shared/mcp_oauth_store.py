@@ -35,6 +35,18 @@ def put_grant(table: Any, item: dict[str, Any]) -> None:
                    ExpressionAttributeValues={':grant': grants.KIND_OAUTH_GRANT})
 
 
+def replaced_grant(table: Any, token_id: str) -> tuple[bool, str | None]:
+    """Whether a row is stored under the grant id ``token_id`` (the one a consent would replace: only a grant lives
+    under a grant's id, and ``put_grant`` refuses any other kind), and the workspace it names (None: the
+    deployment's), read strongly consistent, its key and workspace only."""
+    item = table.get_item(Key=_key(token_id), ConsistentRead=True, ProjectionExpression='pk, #w',
+                          ExpressionAttributeNames={'#w': gt.WORKSPACE_ATTRIBUTE}).get('Item')
+    if not isinstance(item, dict):
+        return False, None
+    named = item.get(gt.WORKSPACE_ATTRIBUTE)
+    return True, named if isinstance(named, str) and named else None
+
+
 def _conditional(update: Any) -> bool:
     try:
         update()

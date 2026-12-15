@@ -23,7 +23,9 @@ Rules:
 * Every add, role change and removal first writes an audit row ``AUDIT#WS#{ws}`` / ``{iso}#{random}`` (kind, actor,
   target, role before and after) with a conditional put (shared/audit_rows.py), so the row records the attempt: a
   row that cannot be written refuses the change, and a change that then fails leaves the row. Asking for the role a
-  member already has changes and records nothing.
+  member already has changes and records nothing. The exceptions are the migration's settling of default
+  (``remove_migration_member``, ``set_migration_role``, M3's delta): their audit row is put inside the change's own
+  transaction, so it records only a change that happened.
 * The member's ``MEMBER#`` row and their ``USER#`` row ("my workspaces", the role copied there) change in ONE
   transaction. A new membership also checks that the workspace is still ``active``; the one exception is the
   migration's member pass into ``default`` (``add_migration_member``, M2c), which checks that default is still the
@@ -58,9 +60,10 @@ import re
 import secrets
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import playbooks
@@ -135,6 +138,9 @@ class Account:
     email: str
     name: str
     created: bool
+    #: Whether the account can sign in (a listing's ``Enabled``; M3's delta needs an enabled admin to be). Not part of
+    #: an account's identity: two reads of one account compare equal whatever it says.
+    enabled: bool = field(default=True, compare=False)
 
 
 class MemberAccountError(Exception):
@@ -338,6 +344,14 @@ def _still_admin(table_name: str, ws: str, sub: str) -> dict[str, Any]:
 def _audit(table: Any, context: WorkspaceContext, *, kind: str, actor: str, target: str,
            before: str | None, after: str | None, **extra: str | bool) -> None:
     """The audit row of a membership change, written before the change (it records the attempt)."""
+    put_new_audit_row(table, _audit_row(context, kind=kind, actor=actor, target=target, before=before, after=after,
+                                        **extra))
+
+
+def _audit_row(context: WorkspaceContext, *, kind: str, actor: str, target: str, before: str | None,
+               after: str | None, **extra: str | bool) -> dict[str, Any]:
+    """A membership change's audit row (``_audit`` writes it before the change; M3's delta puts it in the change's
+    own transaction)."""
     at = now_iso()
     row: dict[str, Any] = {'pk': audit_key(context.ws), 'sk': audit_sort_key(at), 'kind': kind, 'actor': actor,
                            'target': target, 'at': at, 'platform_admin': context.platform_admin, **extra}
@@ -345,7 +359,12 @@ def _audit(table: Any, context: WorkspaceContext, *, kind: str, actor: str, targ
         row['role_before'] = before
     if after is not None:
         row['role_after'] = after
-    put_new_audit_row(table, row)
+    return row
+
+
+def _audit_put(table_name: str, row: Mapping[str, Any]) -> dict[str, Any]:
+    """An audit row's put inside a transaction, on a new key: it stands only if the change it records went through."""
+    return {'Put': {'TableName': table_name, 'Item': dict(row), 'ConditionExpression': 'attribute_not_exists(pk)'}}
 
 
 def audit_account_creation(table: Any, context: WorkspaceContext, actor: str, email: str) -> None:
@@ -457,8 +476,9 @@ VIA_MIGRATION: Final = 'migration'
 
 
 def listed_account(user: Mapping[str, Any]) -> Account:
-    """An account as Cognito's ``ListUsers`` lists it (MemberAccountError without a usable sub)."""
-    return _account(user, created=False)
+    """An account as Cognito's ``ListUsers`` (or ``ListUsersInGroup``) lists it, with whether it is enabled (only an
+    ``Enabled`` true is: never a guess); MemberAccountError without a usable sub."""
+    return replace(_account(user, created=False), enabled=user.get('Enabled') is True)
 
 
 def add_migration_member(table: Any, ws: str, name: str, slug: str, account: Account, role: str,
@@ -500,6 +520,116 @@ def add_migration_member(table: Any, ws: str, name: str, slug: str, account: Acc
             return MIGRATION_ALREADY if again == role else MIGRATION_ROLE_DIFFERS
         raise
     return MIGRATION_ADDED
+
+
+#: M3's delta settling default's members to the groups (voc-lead's ruling B, 2026-12-15): what each write did.
+MIGRATION_REMOVED: Final = 'removed'
+MIGRATION_ROLE_SET: Final = 'role_set'
+#: The member is no longer as the delta read it (gone, or at another role): nothing written, the pass reads again.
+MIGRATION_CHANGED: Final = 'changed'
+
+
+def my_workspaces_row_exists(table: Any, ws: str, sub: str) -> bool:
+    """Whether ``sub``'s "my workspaces" row for ``ws`` is there (strongly consistent): a ``MEMBER#`` row without it is
+    an inconsistency a migration write never builds on."""
+    return table.get_item(Key=_user_key(ws, sub), ConsistentRead=True, ProjectionExpression='pk').get('Item') is not None
+
+
+#: The audit kinds of a membership ended by someone else's write (an admin's removal, a user's delete) or by the member
+#: (a leave): M3's last check takes a member default lost only with one of these as its newest audit row.
+MEMBERSHIP_ENDED: Final = frozenset({MEMBER_REMOVED, MEMBER_LEFT})
+
+
+def membership_ended_by_audit(table: Any, ws: str, sub: str, before_page: Callable[[], object] = lambda: None) -> bool:
+    """Whether the newest of ``ws``'s audit rows naming ``sub`` (its ``target``) records its membership ended
+    (``MEMBERSHIP_ENDED``) by anyone but the migration (``via``): newest first, a Query page at a time, strongly
+    consistent, ``before_page`` called before each (M3's hold renewed: it raises when lost), stopping at the first row
+    naming ``sub``. False when no row names it."""
+    request: dict[str, Any] = {'KeyConditionExpression': Key('pk').eq(audit_key(ws)), 'ScanIndexForward': False,
+                               'ConsistentRead': True, 'FilterExpression': Attr('target').eq(sub)}
+    while True:
+        before_page()
+        page = table.query(**request)
+        for row in page.get('Items', []):
+            return row.get('kind') in MEMBERSHIP_ENDED and row.get('via') != VIA_MIGRATION
+        if 'LastEvaluatedKey' not in page:
+            return False
+        request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+
+
+def _migrating_check(table_name: str, ws: str, actor: str) -> dict[str, Any]:
+    """The condition that ``ws`` is still the migration's own ``migrating`` workspace (``META``), as each migration
+    membership write carries it."""
+    return {'ConditionCheck': {'TableName': table_name, 'Key': {'pk': ws_key(ws), 'sk': 'META'},
+                               'ConditionExpression': '#status = :migrating AND created_by = :actor',
+                               'ExpressionAttributeNames': {'#status': 'status'},
+                               'ExpressionAttributeValues': {':migrating': MIGRATING, ':actor': actor}}}
+
+
+#: Where a migration membership write puts its ``META`` check in its transaction: after its two row changes.
+_MIGRATING_AT: Final = 2
+
+
+def _migration_change(table: Any, items: list[dict[str, Any]]) -> str | None:
+    """One transaction of a migration membership write: None when it went through, ``MIGRATION_CHANGED`` when the
+    member's row is no longer as read; NotFoundError when ``ws`` is no longer the migration's migrating workspace."""
+    try:
+        _transact(table, items)
+    except ClientError as exc:
+        codes = cancellation_codes(exc)
+        if codes[_MIGRATING_AT:_MIGRATING_AT + 1] == [CONDITION_FAILED]:
+            raise NotFoundError(NOT_FOUND) from exc
+        if CONDITION_FAILED in codes[:_MIGRATING_AT] or TRANSACTION_CONFLICT in codes:
+            return MIGRATION_CHANGED
+        raise
+    return None
+
+
+def remove_migration_member(table: Any, ws: str, sub: str, role: str, actor: str) -> str:
+    """M3's delta (ruling B): ``sub``, a member of ``default`` at ``role`` whom no group lists any more, removed while
+    ``default`` is the migration's own ``migrating`` workspace, as a deleted user's membership is: ONE transaction
+    deleting the ``MEMBER#`` row, only at ``role``, and the ``USER#`` row, checked against ``META``, with its
+    ``member_removed`` audit row (``via`` the migration) put in the same transaction, so the trail never records a
+    removal that did not happen (D4). No last-admin rule: the groups decide who is default's admin, and the members
+    step refuses groups naming none. ``MIGRATION_REMOVED``, or ``MIGRATION_CHANGED`` (nothing written) when the member
+    is no longer at ``role`` (the transaction's own condition); NotFoundError when ``default`` is not the migration's
+    migrating workspace."""
+    context = WorkspaceContext(ws=ws, role='', name='', slug='', platform_admin=False)   # the audit row reads ws alone
+    audit = _audit_row(context, kind=MEMBER_REMOVED, actor=actor, target=sub, before=role, after=None,
+                       via=VIA_MIGRATION)
+    changed = _migration_change(table, [
+        {'Delete': {'TableName': table.name, 'Key': _member_key(ws, sub),
+                    'ConditionExpression': 'attribute_exists(pk) AND #role = :before',
+                    'ExpressionAttributeNames': {'#role': 'role'}, 'ExpressionAttributeValues': {':before': role}}},
+        {'Delete': {'TableName': table.name, 'Key': _user_key(ws, sub)}},
+        _migrating_check(table.name, ws, actor), _audit_put(table.name, audit)])
+    return changed or MIGRATION_REMOVED
+
+
+def set_migration_role(table: Any, ws: str, sub: str, before: str, role: str, actor: str) -> str:
+    """M3's delta (ruling B): ``sub``, a member of ``default`` at ``before`` whose groups now give ``role``, set to it
+    while ``default`` is the migration's own ``migrating`` workspace, as an admin's role change is: ONE transaction
+    updating the ``MEMBER#`` row, only at ``before``, and the ``USER#`` row, which must exist, checked against
+    ``META``, with its ``member_role_changed`` audit row (``via`` the migration) put in the same transaction (D4: never
+    a change recorded that did not happen). ``MIGRATION_ROLE_SET``; ``MIGRATION_CHANGED`` (nothing written) when the
+    member is no longer at ``before`` (the transaction's own condition); ``MIGRATION_INCONSISTENT`` (nothing written)
+    when the ``MEMBER#`` row has no ``USER#`` row; NotFoundError when ``default`` is not the migration's migrating
+    workspace."""
+    if not my_workspaces_row_exists(table, ws, sub):
+        return _inconsistent(ws)
+    context = WorkspaceContext(ws=ws, role='', name='', slug='', platform_admin=False)   # the audit row reads ws alone
+    audit = _audit_row(context, kind=MEMBER_ROLE_CHANGED, actor=actor, target=sub, before=before, after=role,
+                       via=VIA_MIGRATION)
+    names = {'#role': 'role'}
+    changed = _migration_change(table, [
+        {'Update': {'TableName': table.name, 'Key': _member_key(ws, sub), 'UpdateExpression': 'SET #role = :after',
+                    'ConditionExpression': 'attribute_exists(pk) AND #role = :before',
+                    'ExpressionAttributeNames': names, 'ExpressionAttributeValues': {':after': role, ':before': before}}},
+        {'Update': {'TableName': table.name, 'Key': _user_key(ws, sub), 'UpdateExpression': 'SET #role = :after',
+                    'ConditionExpression': 'attribute_exists(pk)',
+                    'ExpressionAttributeNames': names, 'ExpressionAttributeValues': {':after': role}}},
+        _migrating_check(table.name, ws, actor), _audit_put(table.name, audit)])
+    return changed or MIGRATION_ROLE_SET
 
 
 def _user_row_alone(table: Any, ws: str, sub: str) -> bool:

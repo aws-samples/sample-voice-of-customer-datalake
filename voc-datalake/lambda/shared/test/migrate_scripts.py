@@ -3,7 +3,7 @@ loads): load a script by path for one test module, and read a table's rows by ke
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -18,7 +18,7 @@ from shared.test.repo_paths import load_module_from_path, repo_root
 LOADED_BY_MIGRATE_COPY: tuple[str, ...] = (
     'migrate_copy', 'migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler',
     'migration_copy', 'migration_projects', 'migration_objects', 'migration_row_objects', 'migration_radar',
-    'migration_agents', 'migration_board', 'migration_agent_runs')
+    'migration_agents', 'migration_board', 'migration_agent_runs', 'migration_objects_gone')
 
 
 def loaded_script(name: str, path: Path, brings: tuple[str, ...]) -> Iterator[ModuleType]:
@@ -45,8 +45,9 @@ def rows_by_key(table: Any) -> dict[tuple[str, str], dict[str, Any]]:
 OPERATOR_ARN: str = 'arn:aws:sts::111122223333:assumed-role/Operator/someone@example.com'
 
 
-#: The raw data bucket a copy step's tests make with ``raw_bucket=True`` (versioned, as the stack's).
+#: The raw data and import buckets every ``copy_deployment`` world holds (versioned, as the stack's).
 RAW_BUCKET: str = 'voc-raw-data-test'
+IMPORT_BUCKET: str = 'voc-import-test'
 
 
 def copy_deployment(script: ModuleType, rows: Iterable[Mapping[str, Any]], *,
@@ -55,8 +56,10 @@ def copy_deployment(script: ModuleType, rows: Iterable[Mapping[str, Any]], *,
     """Inside moto (DynamoDB, KMS and S3): voc-workspaces holding the migration's own default, voc-aggregates holding
     ``rows``, the core stack's key, and migrate_copy.py's store wired to them, for a copy step's fixture to yield
     from: ``store``, ``ws`` (default's id), ``workspaces``, ``aggregates``; each of ``tables`` (another family
-    table's name: its rows, M2 #6's voc-participants) made too, in ``tables`` by name; with ``raw_bucket``, the raw
-    data bucket (``RAW_BUCKET``, versioned, in the stacks' resources with the import bucket), ``s3`` and ``cmk``."""
+    table's name: its rows, M2 #6's voc-participants) made too, in ``tables`` by name; the raw data bucket
+    (``RAW_BUCKET``) and the import bucket (``IMPORT_BUCKET``), versioned, in the stacks' resources as every
+    deployment holds them (delta-gone's object half refuses a stack without them, 7.603.00); with ``raw_bucket``, the
+    namespace's ``s3`` and ``cmk`` too."""
     import boto3
     from moto import mock_aws
 
@@ -80,13 +83,13 @@ def copy_deployment(script: ModuleType, rows: Iterable[Mapping[str, Any]], *,
         aws = SimpleNamespace(resource=lambda _name: dynamodb, client=clients.__getitem__)
         resources = [{'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey1A2B3C4D',
                       'PhysicalResourceId': cmk}]
-        if raw_bucket:
-            s3.create_bucket(Bucket=RAW_BUCKET)
-            s3.put_bucket_versioning(Bucket=RAW_BUCKET, VersioningConfiguration={'Status': 'Enabled'})
-            resources += [{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket1A2B3C4D',
-                           'PhysicalResourceId': RAW_BUCKET},
-                          {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'S3ImportBucket1A2B3C4D',
-                           'PhysicalResourceId': 'voc-import-test'}]
+        for bucket in (RAW_BUCKET, IMPORT_BUCKET):   # in the stacks' resources: delta-gone lists both
+            s3.create_bucket(Bucket=bucket)
+            s3.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={'Status': 'Enabled'})
+        resources += [{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket1A2B3C4D',
+                       'PhysicalResourceId': RAW_BUCKET},
+                      {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'S3ImportBucket1A2B3C4D',
+                       'PhysicalResourceId': IMPORT_BUCKET}]
         found = script.m1.Deployment(
             resources=resources, tables={'workspaces': 'voc-workspaces'},
             family_tables={'voc-aggregates': 'voc-aggregates', 'voc-feedback': 'voc-feedback',
@@ -180,13 +183,14 @@ def counted_then_redone(script: ModuleType, deployment: SimpleNamespace, table: 
     report, unchanged = dry_run_on(script, deployment, table, step, holder)
     _held(unchanged and report.get('families') == {family: count}, report)
     families = redone_families(script, deployment, table, step, holder)
-    _held((families[family]['copied'], families[family]['already']) == (0, count), families)
+    counted = (families or {}).get(family) or {}
+    _held((counted.get('copied'), counted.get('already')) == (0, count), families)
     return families
 
 
 def copied(report: Mapping[str, Any]) -> Mapping[str, Any]:
     """``report``, held to be a copy step's that copied (``ready``, ``copied``)."""
-    _held((report['status'], report.get('outcome')) == ('ready', 'copied'), report)
+    _held((report.get('status'), report.get('outcome')) == ('ready', 'copied'), report)
     return report
 
 
@@ -194,6 +198,33 @@ def _held(ok: bool, what: object) -> None:
     """A helper's own check: an AssertionError naming ``what`` fails the test that called it."""
     if not ok:
         raise AssertionError(what)
+
+
+def written(found: Any, what: object) -> Any:
+    """``found`` (a row, record or copy the code under test wrote), held to be there: a missing one fails the test at
+    this line, an AssertionError naming ``what``, never a KeyError or TypeError further on."""
+    _held(found is not None, f'not written: {what}')
+    return found
+
+
+def object_written(s3: Any, bucket: str, key: str) -> dict[str, Any]:
+    """The GetObject answer of ``key``, held to be there (``written``): a missing object fails the test, never a
+    NoSuchKey crash."""
+    try:
+        found = s3.get_object(Bucket=bucket, Key=key)
+    except s3.exceptions.NoSuchKey:
+        found = None
+    return written(found, f's3://{bucket}/{key}')
+
+
+def answered(call: Callable[[], Any], faults: type[BaseException] | tuple[type[BaseException], ...],
+             what: str) -> Any:
+    """``call()``'s answer, for a test whose rule is that a fault is answered, never raised (a stop by name, a note
+    left unread): one of ``faults`` escaping fails the test naming ``what`` and the fault, never a crash."""
+    try:
+        return call()
+    except faults as fault:
+        raise AssertionError(f'{what}: {type(fault).__name__} escaped instead of an answer: {fault}') from fault
 
 
 def defaults_rows_to_m1(script: ModuleType, table: str, keys: Iterable[tuple[str, str]]) -> bool:

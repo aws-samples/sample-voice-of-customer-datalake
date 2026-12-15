@@ -103,14 +103,15 @@ def judged_page(s3: Any, bucket: str, ws: str, after: str | None, now: datetime,
     listed, last = objects.listing_page(s3, bucket, copies_prefix(ws), after, limit)
     judged: list[Judged] = []
     for entry in listed:
-        head = _head(s3, bucket, entry.key)
+        head = head_or_none(s3, bucket, entry.key)
         if head is not None:
             judged.append(judge(entry.key, head, now))
     return judged, last
 
 
-def _head(s3: Any, bucket: str, key: str) -> Mapping[str, Any] | None:
-    """The key's HEAD, None when it is gone (a 404); any other error raised."""
+def head_or_none(s3: Any, bucket: str, key: str) -> Mapping[str, Any] | None:
+    """The key's HEAD, None when it is gone (a 404); any other error raised. M3's delta-gone object half reads a
+    processed copy's so too (migrate_copy.py ``Store.bucket_head``)."""
     try:
         return s3.head_object(Bucket=bucket, Key=key)
     except Exception as error:
@@ -137,7 +138,7 @@ def expire(s3: Any, bucket: str, ws: str, copy: Judged, record: Callable[[Judged
         raise objects.ObjectRefused(PROCESSED, OUTSIDE_THE_COPIES)
     if not copy.version_id or copy.version_id == 'null':
         raise objects.ObjectRefused(PROCESSED, COPY_UNVERSIONED)
-    current = _head(s3, bucket, copy.key)
+    current = head_or_none(s3, bucket, copy.key)
     if current is None or str(current.get('VersionId') or '') != copy.version_id:
         return CHANGED
     record(copy, PENDING)  # left pending if the delete raises: it may have gone through (the runner settles it)

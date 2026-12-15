@@ -48,6 +48,7 @@ class FakeStore:
         self.holder, self.meta = holder, MIGRATING_META if meta is None else meta
         self.freeze, self.mark, self.lock_held, self.renew = freeze, mark, lock_held, renew
         self.put_ok, self.delete_ok, self.timeout = put_ok, delete_ok, timeout
+        self.switch_on: list[str] = []   # the functions still carrying the projects' switch
         self.calls: list[tuple[Any, ...]] = []
 
     def take(self, holder: str) -> None:
@@ -74,7 +75,8 @@ class FakeStore:
             freeze_row=lambda: self.freeze, mark_row=lambda: self.mark, put_freeze=self.put_freeze,
             delete_freeze=self.delete_freeze, longest_timeout=lambda: self.timeout,
             still_held=lambda _holder: not self.lock_held,
-            sleep=lambda seconds: self.calls.append(('sleep', seconds)))
+            sleep=lambda seconds: self.calls.append(('sleep', seconds)),
+            projects_switch_on=lambda: list(self.switch_on))
 
     def writes(self) -> list[tuple[Any, ...]]:
         return [call for call in self.calls if call[0] in ('take', 'put_freeze', 'delete_freeze', 'record')]
@@ -308,3 +310,42 @@ def test_the_longest_timeout_is_read_from_the_stacks_functions(script):
     resources.append({'ResourceType': 'AWS::SQS::Queue', 'PhysicalResourceId': 'q'})
     assert script.longest_function_timeout(Lambdas(), resources) == 900
     assert script.longest_function_timeout(Lambdas(), [resources[-1]]) is None
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_unfreeze_refuses_while_a_function_carries_the_projects_switch(script, apply):
+    """(7.603.00) A freeze lifted with the switch on would leave the deployment serving nobody's keys (a rollback stopped
+    before its lift leaves exactly unfreeze's state): refused, named, the freeze kept."""
+    store = FakeStore(freeze=FREEZE_ROW)
+    store.switch_on = ['voc-api-a: the switch is on']
+
+    report = _unfreeze(script, store, apply=apply)
+
+    assert (report.get('status'), report.get('reason'), report.get('switch_on')) == (
+        'refused', 'projects_switch_on', ['voc-api-a: the switch is on']), report
+    assert store.writes() == []
+
+
+def test_a_freeze_taken_or_resumed_with_the_projects_switch_on_is_refused_before_any_lock(script):
+    """(7.603.00, the lift's round 3) A rollback stopped before its lift leaves no mark, M3's freeze and the switch on:
+    a run (or freeze) from there would lift the freeze on any stop before the mark. Refused, named, nothing written."""
+    store = FakeStore(freeze=FREEZE_ROW)
+    store.switch_on = ['voc-api-a: the switch is on']
+
+    report = _freeze(script, store, DryRuns())
+
+    assert (report.get('status'), report.get('reason'), report.get('switch_on')) == (
+        'refused', 'projects_switch_on', ['voc-api-a: the switch is on']), report
+    assert store.writes() == []
+
+
+def test_a_run_that_stops_before_its_mark_keeps_the_freeze_while_the_switch_is_on(script):
+    """(7.603.00) The switch deployed during the run (before its mark): the run's end keeps the row rather than lift it
+    into nobody's keys; unfreeze lifts it after a redeploy without it."""
+    store = FakeStore(freeze=FREEZE_ROW)
+    store.switch_on = ['voc-api-a: the switch is on']   # deployed during the run
+
+    lifted, why = script._lift(store.store(script), 'migration-m3-run1')
+
+    assert (lifted, why) == (False, 'kept_projects_switch_on')
+    assert ('delete_freeze', 'migration-m3-') not in store.calls

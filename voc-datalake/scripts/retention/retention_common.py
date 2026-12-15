@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -17,9 +17,11 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))
 
 
-def scan_all(table, **kwargs: Any) -> Iterator[dict]:
-    """Every item a Scan returns, following LastEvaluatedKey."""
+def scan_all(table, on_page: Callable[[], None] | None = None, **kwargs: Any) -> Iterator[dict]:
+    """Every item a Scan returns, following LastEvaluatedKey; ``on_page`` called before each page (7.603.00)."""
     while True:
+        if on_page is not None:
+            on_page()
         response = table.scan(**kwargs)
         yield from response.get('Items', [])
         last_key = response.get('LastEvaluatedKey')

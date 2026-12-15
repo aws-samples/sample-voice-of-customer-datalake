@@ -341,7 +341,11 @@ def _migration_hold_alarm(targets: AlertTargets) -> dict[str, Any]:
     description = ("M3's hold is past its end (the migration into default: the cut-over stopped at step 6, its freeze "
                    'and mark standing), or its end could not be read. Erasures wait no longer, default stays '
                    'read-only and its writes refused: resume the cut-over or roll it back now, as the runbook says '
-                   '("A hold past its end"). The metric\'s error_type says which: hold_past_max or hold_unread.')
+                   '("A hold past its end"). Or (7.603.00) a freeze left standing with no hold and no run holding '
+                   'it (a cut-over that died): every write in the deployment and in default is refused until an '
+                   'operator acts: unfreeze it before a mark, roll it back after one, as the runbook says ("A freeze '
+                   "left standing\"). The metric's error_type says which: hold_past_max, hold_unread, "
+                   'freeze_left_standing or freeze_unread.')
     return {
         **_base(targets, 'migration-hold-past-max', description),
         **_single_metric(RETENTION_METRICS_NAMESPACE, MIGRATION_HOLD_PAST_MAX_METRIC,

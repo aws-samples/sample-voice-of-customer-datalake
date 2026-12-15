@@ -37,7 +37,8 @@ ROUTES = {'tokens': {'read': 2, 'unrouted': 1}}
 def script() -> Iterator[ModuleType]:
     yield from loaded_script('migrate_rollback', repo_root() / 'scripts' / 'workspaces' / 'migrate_rollback.py',
                              (*LOADED_BY_MIGRATE_COPY, 'migrate_cutover', 'migrate_rollback', 'migration_unroute',
-                              'migration_routes'))
+                              'migration_routes', 'migration_rollback_compare', 'migration_last_check',
+                              'migration_verify', 'migration_people', 'migration_quiet'))
 
 
 class Rollback:
@@ -47,14 +48,18 @@ class Rollback:
     def __init__(self, script: ModuleType, monkeypatch: pytest.MonkeyPatch, *, mark: Any = MARKED,
                  freeze: Any = None, meta: Any = None, **answers: Any) -> None:
         self.script, self.answers, self.log = script, answers, []
+        self.slept_before_reread: int | None = None   # the seconds slept when the read after the undo ran
+        self.size: Any = None   # how the run sizes the tokens' Scan (None: the cap it is given, 7)
+        self.switch_reads = 0   # the projects' switch read (before anything is written, and before the lift)
         frozen = {**FREEZE_ROW, 'hold_until': UNTIL} if freeze is None else freeze
         self.fake = FakeStore(mark=mark, freeze=frozen, meta=ACTIVE_META if meta is None else meta)
         monkeypatch.setattr(script.unrouting, 'unroute', self._unroute)
         monkeypatch.setattr(script.routes, 'drop_saved_links', self._drop)
 
     def _unroute(self, _store: Any, ws: str, key: bytes, *, apply: bool, guard: Any = None,
-                 max_pages: int = 100, now: Any = None) -> dict[str, Any]:
+                 max_pages: int = 100, now: Any = None, scan_pages: int = 0) -> dict[str, Any]:
         assert (ws, key, max_pages) == (OURS, b'key-of-' + OURS.encode(), 100)
+        assert scan_pages == (9 if self.size is not None else 7)   # the size's answer replaces the cap given
         assert now is not None
         assert now() == NOW.timestamp()  # the run's own clock, never the wall clock
         self.log.append(f'unroute:{"apply" if apply else "check"}')
@@ -66,9 +71,31 @@ class Rollback:
         self.log.append('drop-saved-links')
         return self.answers.get('drop', {'status': 'ready', 'dropped': 1})
 
-    def _compare(self, _held: Any, holder: str) -> dict[str, Any]:
-        self.log.append(f'compare:{holder}')
+    def _compare(self, _held: Any, holder: str, default: str) -> dict[str, Any]:
+        self.log.append(f'compare:{holder}:{default}')
         return self.answers.get('compare', {'status': 'ready'})
+
+    def _reread(self, _held: Any, holder: str, default: str) -> dict[str, Any]:
+        self.log.append(f'reread:{holder}:{default}')
+        self.slept_before_reread = sum(call[1] for call in self.fake.calls if call[0] == 'sleep')
+        return self.answers.get('reread', {'status': 'ready'})
+
+    def _write_back(self, entries: list[Any], default: str, holder: str, renew: Any) -> dict[str, Any]:
+        self.log.append(f'write-back:{len(entries)}')
+        assert (default, holder) == (OURS, HOLDER)
+        if self.answers.get('write_back_lock_lost'):
+            return {'unsubscribes_written_back': 1, 'unsubscribes_already': 0, 'lock_lost': True}
+        if self.answers.get('write_back_error'):
+            return {'unsubscribes_written_back': 1, 'unsubscribes_already': 0,
+                    'error_code': 'TransactionCanceledException'}
+        assert renew() is True   # the run's own hold
+        return {'unsubscribes_written_back': len(entries), 'unsubscribes_already': 0}
+
+    def _switch_on(self) -> list[str]:
+        """The functions still carrying the projects' switch: ``switch_on`` by its read, in turn (the last repeats)."""
+        self.switch_reads += 1
+        answers = self.answers.get('switch_on', [[]])
+        return answers.pop(0) if len(answers) > 1 else answers[0]
 
     def _unmark(self, default: str, mark_holder: str, freeze_holder: str, holder: str) -> str | None:
         self.log.append('unmark')
@@ -76,12 +103,18 @@ class Rollback:
         return self.answers.get('unmark')
 
     def run(self, *, apply: bool = True) -> dict[str, Any]:
-        steps = self.script.RollbackSteps(unroute_store=SimpleNamespace(routes=None),
+        steps = self.script.RollbackSteps(unroute_store=SimpleNamespace(routes=None), scan_pages=7, size=self.size,
                                           key=lambda ws: b'key-of-' + ws.encode(),
-                                          compare=self._compare, unmark=self._unmark)
+                                          compare=self._compare, unmark=self._unmark,
+                                          **({} if self.answers.get('unwired') else
+                                             {'reread': self._reread, 'write_back': self._write_back}))
         store = replace(self.fake.store(self.script.cutover),
                         delete_hold_schedule=lambda holder: (self.log.append(f'alarm:{holder}'),
-                                                             self.answers.get('alarm', True))[1])
+                                                             self.answers.get('alarm', True))[1],
+                        delete_freeze_check=lambda holder: (self.log.append(f'freeze-check:{holder}'),
+                                                            self.answers.get('freeze_check', True))[1],
+                        release_differs=lambda: self.answers.get('release'),
+                        projects_switch_on=self._switch_on)
         return self.script.rollback_step(store, _m2_store(self.script.cutover, []), apply=apply, holder=HOLDER,
                                          now=lambda: NOW, steps=steps)
 
@@ -93,11 +126,13 @@ def _calls(world: Rollback, kind: str) -> list[tuple[Any, ...]]:
 def test_a_rollback_undoes_unmarks_drops_waits_lifts_and_deletes_the_alarm_in_that_order(script, monkeypatch):
     world = Rollback(script, monkeypatch)
     report = world.run()
-    assert (report['status'], report['outcome'], report['workspace_id']) == ('ready', 'rolled_back', OURS), report
-    assert world.log == [f'compare:{HOLDER}', 'unroute:apply', 'unmark', 'drop-saved-links', f'alarm:{FREEZE_HOLDER}']
-    assert (report['routes'], report['saved_links_dropped'], report['freeze_lifted']) == (ROUTES, 1, True)
+    assert (report.get('status'), report.get('outcome'), report.get('workspace_id')) == ('ready', 'rolled_back', OURS), report
+    assert world.log == [f'compare:{HOLDER}:{OURS}', 'unroute:apply', f'reread:{HOLDER}:{OURS}', 'write-back:0',
+                         'unmark', 'drop-saved-links', f'alarm:{FREEZE_HOLDER}',
+                         f'freeze-check:{FREEZE_HOLDER}']   # (7.603.00) the freeze check goes with the row too
+    assert (report.get('routes'), report.get('saved_links_dropped'), report.get('freeze_lifted')) == (ROUTES, 1, True)
     # the wait: the longest timeout (900 s) plus twice a reader's cache, in parts of at most five minutes
-    assert [call[1] for call in _calls(world, 'sleep')] == [300, 300, 300, 60]
+    assert [call[1] for call in _calls(world, 'sleep')] == [300, 300, 300, 60] * 2   # after the undo, and here
     assert _calls(world, 'delete_freeze') == [('delete_freeze', 'migration-m3-')]
     assert ('take', HOLDER) in world.fake.calls
     assert ('release', HOLDER) in world.fake.calls
@@ -107,14 +142,14 @@ def test_the_freeze_is_lifted_only_after_the_wait(script, monkeypatch):
     world = Rollback(script, monkeypatch)
     world.run()
     kinds = [call[0] for call in world.fake.calls if call[0] in ('sleep', 'delete_freeze')]
-    assert kinds == ['sleep'] * 4 + ['delete_freeze']
+    assert kinds == ['sleep'] * 8 + ['delete_freeze']
 
 
 def test_a_dry_run_checks_the_undo_and_writes_nothing(script, monkeypatch):
     world = Rollback(script, monkeypatch)
     report = world.run(apply=False)
-    assert (report['status'], report['outcome'], report['routes']) == ('ready', 'would_roll_back', ROUTES)
-    assert (report['hold_until'], report['freeze_holder']) == (UNTIL, FREEZE_HOLDER)
+    assert (report.get('status'), report.get('outcome'), report.get('routes')) == ('ready', 'would_roll_back', ROUTES)
+    assert (report.get('hold_until'), report.get('freeze_holder')) == (UNTIL, FREEZE_HOLDER)
     assert world.log == ['unroute:check']
     assert world.fake.writes() == []
 
@@ -122,19 +157,19 @@ def test_a_dry_run_checks_the_undo_and_writes_nothing(script, monkeypatch):
 def test_a_hold_past_its_end_is_rolled_back(script, monkeypatch):
     """The rollback is the way back past the hold's end (resume refuses it there)."""
     past = {**FREEZE_ROW, 'hold_until': (NOW - timedelta(hours=1)).isoformat()}
-    assert Rollback(script, monkeypatch, freeze=past).run()['outcome'] == 'rolled_back'
+    assert Rollback(script, monkeypatch, freeze=past).run().get('outcome') == 'rolled_back'
 
 
 def test_a_run_that_stopped_after_its_mark_with_no_hold_is_rolled_back_too(script, monkeypatch):
-    assert Rollback(script, monkeypatch, freeze=dict(FREEZE_ROW)).run()['outcome'] == 'rolled_back'
+    assert Rollback(script, monkeypatch, freeze=dict(FREEZE_ROW)).run().get('outcome') == 'rolled_back'
 
 
 def _refused(world: Rollback) -> str:
     report = world.run()
-    assert report['status'] == 'refused', report
+    assert report.get('status') == 'refused', report
     assert world.log == []   # nothing run
     assert _calls(world, 'delete_freeze') == []
-    return str(report['reason'])
+    return str(report.get('reason'))
 
 
 def test_no_mark_and_no_finished_unmark_is_refused(script, monkeypatch):
@@ -168,48 +203,78 @@ def test_a_begun_step_7_is_refused_forward_only(script, monkeypatch):
 
 def _stopped(world: Rollback, reason: str, log: list[str]) -> dict[str, Any]:
     report = world.run()
-    assert (report['status'], report['reason']) == ('refused', reason), report
+    assert (report.get('status'), report.get('reason')) == ('refused', reason), report
     assert world.log == log
     assert _calls(world, 'delete_freeze') == []   # the freeze kept: rerun the rollback
     return report
 
 
 def test_a_comparison_that_is_not_ready_undoes_nothing(script, monkeypatch):
-    world = Rollback(script, monkeypatch, compare={'status': 'refused', 'reason': 'default_differs'})
-    report = _stopped(world, 'compare_refused', [f'compare:{HOLDER}'])
-    assert report['compare_reason'] == 'default_differs'
+    world = Rollback(script, monkeypatch, compare={'status': 'refused', 'reason': 'projects_differ',
+                                                   'compare_step': 'projects', 'missing': 2})
+    report = _stopped(world, 'compare_refused', [f'compare:{HOLDER}:{OURS}'])
+    assert ({name: report.get(name) for name in ('compare_reason', 'compare_step', 'missing')}
+            == {'compare_reason': 'projects_differ', 'compare_step': 'projects', 'missing': 2})
+
+
+def test_a_ready_comparisons_summary_and_notes_are_the_reports(script, monkeypatch):
+    compared = {'status': 'ready', 'summary': {'members': {'members_checked': 3}},
+                'members_removed_in_default': ['sub-ada']}
+    report = Rollback(script, monkeypatch, compare=compared).run()
+
+    assert (report.get('status'), report.get('compared')) == (
+        'ready', {'summary': {'members': {'members_checked': 3}}, 'members_removed_in_default': ['sub-ada']})
+
+
+def test_a_comparisons_answer_never_overrides_the_reports_own_keys(script, monkeypatch):
+    compared = {'status': 'ready', 'workspace_id': 'ws_someone_else', 'outcome': 'nothing', 'summary': {}}
+    report = Rollback(script, monkeypatch, compare=compared).run()
+
+    assert (report.get('workspace_id'), report.get('outcome'), report.get('compared')) == (OURS, 'rolled_back',
+                                                                                         {'summary': {}})
+
+
+def test_an_aws_error_in_the_comparison_is_the_runs_own(script, monkeypatch):
+    world = Rollback(script, monkeypatch, compare={'status': 'error', 'error_code': 'ThrottlingException',
+                                                   'compare_step': 'members'})
+    report = world.run()
+
+    assert ({name: report.get(name) for name in ('status', 'reason', 'compare_reason', 'compare_step')}
+            == {'status': 'error', 'reason': 'compare_error', 'compare_reason': 'ThrottlingException',
+                'compare_step': 'members'})
 
 
 def test_an_undo_that_stops_leaves_the_mark(script, monkeypatch):
     stopped = {'status': 'stopped', 'reason': 'link_copy_changed', 'stopped_at': 'review-links', 'routes': {}}
     report = _stopped(Rollback(script, monkeypatch, unroute=stopped), 'unroute_stopped',
-                      [f'compare:{HOLDER}', 'unroute:apply'])
-    assert (report['unroute_reason'], report['unroute_step']) == ('link_copy_changed', 'review-links')
+                      [f'compare:{HOLDER}:{OURS}', 'unroute:apply'])
+    assert (report.get('unroute_reason'), report.get('unroute_step')) == ('link_copy_changed', 'review-links')
 
 
 def test_an_unmark_refused_drops_nothing_and_lifts_nothing(script, monkeypatch):
     _stopped(Rollback(script, monkeypatch, unmark='mark_changed'), 'mark_changed',
-             [f'compare:{HOLDER}', 'unroute:apply', 'unmark'])
+             [f'compare:{HOLDER}:{OURS}', 'unroute:apply', f'reread:{HOLDER}:{OURS}', 'write-back:0', 'unmark'])
 
 
 def test_saved_links_left_keep_the_freeze(script, monkeypatch):
     world = Rollback(script, monkeypatch, drop={'status': 'stopped', 'reason': 'lock_lost', 'dropped': 0})
-    report = _stopped(world, 'saved_links_left', [f'compare:{HOLDER}', 'unroute:apply', 'unmark', 'drop-saved-links'])
-    assert report['drop_reason'] == 'lock_lost'
+    report = _stopped(world, 'saved_links_left', [f'compare:{HOLDER}:{OURS}', 'unroute:apply', f'reread:{HOLDER}:{OURS}',
+                                                  'write-back:0', 'unmark', 'drop-saved-links'])
+    assert report.get('drop_reason') == 'lock_lost'
 
 
 def test_a_hold_lost_during_the_wait_keeps_the_freeze(script, monkeypatch):
     world = Rollback(script, monkeypatch)
     world.fake.renew = False
     report = world.run()
-    assert report['reason'] == 'lock_lost'
+    assert report.get('reason') == 'lock_lost'
     assert _calls(world, 'delete_freeze') == []
 
 
 def test_an_unknown_timeout_keeps_the_freeze(script, monkeypatch):
     world = Rollback(script, monkeypatch)
     world.fake.timeout = None
-    assert world.run()['reason'] == 'timeout_unknown'
+    assert world.run().get('reason') == 'timeout_unknown'
     assert _calls(world, 'delete_freeze') == []
 
 
@@ -218,18 +283,39 @@ def test_a_rerun_after_the_unmark_finishes_the_tail_alone(script, monkeypatch):
     ``migrating``. The rerun drops the saved links, waits and lifts, with no comparison, undo or unmark again."""
     world = Rollback(script, monkeypatch, mark=None, meta={'status': 'migrating', 'created_by': 'migration'})
     report = world.run()
-    assert (report['status'], report['outcome'], report['tail']) == ('ready', 'rolled_back', True), report
-    assert world.log == ['drop-saved-links', f'alarm:{FREEZE_HOLDER}']
+    assert (report.get('status'), report.get('outcome'), report.get('tail')) == ('ready', 'rolled_back', True), report
+    assert world.log == ['drop-saved-links', f'alarm:{FREEZE_HOLDER}', f'freeze-check:{FREEZE_HOLDER}']
 
 
 def test_an_alarm_left_by_an_aws_error_is_said(script, monkeypatch):
     report = Rollback(script, monkeypatch, alarm=False).run()
-    assert (report['outcome'], report['hold_alarm_left']) == ('rolled_back', True)
+    assert (report.get('outcome'), report.get('hold_alarm_left')) == ('rolled_back', True)
 
 
-def test_the_command_line_refuses_the_apply_before_any_read(script):
-    report = script.compare_apply_refused(lambda: NOW)
-    assert (report['status'], report['reason']) == ('refused', 'compare_not_built')
+def test_rollback_apply_reaches_its_comparison(script, monkeypatch, tmp_path):
+    """(7.603.00, the lift) ``rollback --apply`` from the command line runs under its hold and reaches its
+    comparison (here refusing, so nothing after it runs)."""
+    import json
+
+    world = Rollback(script, monkeypatch, compare={'status': 'refused', 'reason': 'projects_differ',
+                                                   'compare_step': 'projects'})
+    steps = script.RollbackSteps(unroute_store=SimpleNamespace(routes=None), key=lambda ws: b'key-of-' + ws.encode(),
+                                 compare=world._compare, unmark=world._unmark)
+    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
+    monkeypatch.setattr(script.m1, 'read_deployment', lambda _aws, _prefix: SimpleNamespace())
+    monkeypatch.setattr(script, 'rollback_steps_for', lambda _aws, _deployment, **_cap: steps)
+    monkeypatch.setattr(script.cutover, 'store_for', lambda _aws, _deployment: replace(
+        world.fake.store(script.cutover), release_differs=lambda: None, projects_switch_on=list))
+    monkeypatch.setattr(script.m2, 'store_for', lambda *_args, **_kwargs: _m2_store(script.cutover, []))
+    path = tmp_path / 'report.json'
+
+    script.main(['rollback', '--apply', '--region', 'us-west-2', '--report', str(path)])
+
+    report = json.loads(path.read_text())
+    assert (report.get('status'), report.get('reason'), report.get('compare_reason')) == (
+        'refused', 'compare_refused', 'projects_differ'), report
+    assert world.log[0].startswith('compare:')
+    assert ('take', world.log[0].split(':')[1]) in world.fake.calls   # under its own hold
 
 
 # ── the unmark transaction, against moto ─────────────────────────────────────────────────────────────────────────
@@ -261,8 +347,8 @@ def _unmark(script, control_tables, **given: str) -> str | None:
 def _state(control_tables) -> tuple[bool, str]:
     workspaces = control_tables[0]
     mark = workspaces.get_item(Key=dict(MARK_KEY)).get('Item')
-    meta = workspaces.get_item(Key={'pk': f'WS#{OURS}', 'sk': 'META'})['Item']
-    return mark is not None, str(meta['status'])
+    meta = workspaces.get_item(Key={'pk': f'WS#{OURS}', 'sk': 'META'}).get('Item') or {}
+    return mark is not None, str(meta.get('status'))
 
 
 def test_the_unmark_deletes_the_mark_and_puts_default_back_to_migrating_in_one_transaction(script, control):
@@ -287,3 +373,305 @@ def test_the_unmark_is_refused_when_default_is_not_active(script, control):
                            ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':m': 'migrating'})
     assert _unmark(script, control) == 'default_not_active'
     assert _state(control) == (True, 'migrating')
+
+
+def test_a_freeze_check_left_by_an_aws_error_is_said(script, monkeypatch):
+    """(7.603.00) It fires, finds the row gone and prints nothing: said, never a stop."""
+    report = Rollback(script, monkeypatch, freeze_check=False).run()
+    assert (report.get('outcome'), report.get('freeze_check_left')) == ('rolled_back', True)
+
+
+def test_the_opt_outs_the_read_after_the_undo_names_are_written_back_before_the_unmark(script, monkeypatch):
+    """(7.603.00, 5d-2b-2) The participants read again once the undo is done (no opt-out lands in default after it),
+    each opt-out it names written back, the counts in the report, then the unmark."""
+    named = [{'table': 'voc-participants', 'pk': 'PERSON#per_1', 'sk': 'META', 'unsubscribed_at': 'a', 'updated_at': 'a'},
+             {'table': 'voc-participants', 'pk': 'PERSON#per_2', 'sk': 'META', 'unsubscribed_at': 'b', 'updated_at': 'b'}]
+    world = Rollback(script, monkeypatch, reread={'status': 'ready', 'unsubscribed_back': named})
+
+    report = world.run()
+
+    assert report.get('outcome') == 'rolled_back', report
+    assert world.log[:5] == [f'compare:{HOLDER}:{OURS}', 'unroute:apply', f'reread:{HOLDER}:{OURS}', 'write-back:2',
+                             'unmark']
+    assert (report.get('unsubscribes_written_back'), report.get('unsubscribes_already')) == (2, 0)
+    assert 'per_1' not in str(report)   # counts only: no person's key in the report
+
+
+def test_a_write_back_not_wired_stops_after_the_undo_and_before_the_unmark(script, monkeypatch):
+    world = Rollback(script, monkeypatch, unwired=True)
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason')) == ('refused', 'write_back_not_wired'), report
+    assert world.log == [f'compare:{HOLDER}:{OURS}', 'unroute:apply']
+    assert _calls(world, 'delete_freeze') == []   # the freeze kept: rerun the rollback
+
+
+@pytest.mark.parametrize(('answer', 'status', 'reason'), [
+    ({'status': 'refused', 'reason': 'rollback_rows_differ'}, 'refused', 'rollback_reread_refused'),
+    ({'status': 'error', 'error_code': 'ProvisionedThroughputExceededException'}, 'error', 'rollback_reread_error'),
+], ids=['refused', 'aws-error'])
+def test_a_read_after_the_undo_not_ready_writes_nothing_back_and_keeps_the_mark(script, monkeypatch, answer, status,
+                                                                                 reason):
+    world = Rollback(script, monkeypatch, reread=answer)
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason')) == (status, reason), report
+    assert world.log == [f'compare:{HOLDER}:{OURS}', 'unroute:apply', f'reread:{HOLDER}:{OURS}']
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_the_read_after_the_undo_waits_out_an_opt_out_still_in_flight(script, monkeypatch):
+    """An unsubscribe already running when its token was unstamped, or one whose token read still saw the stamp,
+    lands in default's copy after the undo: the read waits the longest timeout plus twice a reader's cache first."""
+    world = Rollback(script, monkeypatch)
+
+    world.run()
+
+    assert world.slept_before_reread == 900 + 2 * script.cutover.CACHE_SECONDS
+
+
+def test_the_comparisons_own_list_of_opt_outs_never_reaches_the_report(script, monkeypatch):
+    named = [{'table': 'voc-participants', 'pk': 'PERSON#per_1', 'sk': 'META', 'unsubscribed_at': 'a', 'updated_at': 'a'}]
+    world = Rollback(script, monkeypatch, compare={'status': 'ready', 'unsubscribed_back': named,
+                                                   'erased_in_default': {'unsubscribed_in_default': {'participants': 1}}})
+
+    report = world.run()
+
+    assert report.get('outcome') == 'rolled_back', report
+    assert 'per_1' not in str(report)
+    assert (report.get('compared') or {}).get('erased_in_default') == {'unsubscribed_in_default': {'participants': 1}}
+
+
+def test_an_unmark_refused_after_the_write_back_keeps_its_counts(script, monkeypatch):
+    named = [{'table': 'voc-participants', 'pk': 'PERSON#per_1', 'sk': 'META', 'unsubscribed_at': 'a', 'updated_at': 'a'}]
+    world = Rollback(script, monkeypatch, unmark='mark_changed', reread={'status': 'ready', 'unsubscribed_back': named})
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason'), report.get('unsubscribes_written_back')) == (
+        'refused', 'mark_changed', 1), report
+    assert world.log[-1] == 'unmark'
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_a_hold_lost_in_the_write_back_stops_before_the_unmark_with_its_counts(script, monkeypatch):
+    named = [{'table': 'voc-participants', 'pk': 'PERSON#per_1', 'sk': 'META', 'unsubscribed_at': 'a', 'updated_at': 'a'}]
+    world = Rollback(script, monkeypatch, write_back_lock_lost=True, reread={'status': 'ready', 'unsubscribed_back': named})
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason'), report.get('unsubscribes_written_back')) == (
+        'refused', 'lock_lost', 1), report
+    assert 'unmark' not in world.log
+    assert 'lock_lost' not in (report.get('compared') or {})
+
+
+def test_a_read_after_the_undo_that_differs_keeps_its_counts(script, monkeypatch):
+    differs = [{'table': 'voc-participants', 'family': 'participants', 'kind': 'changed', 'count': 1}]
+    world = Rollback(script, monkeypatch, reread={'status': 'refused', 'reason': 'rollback_rows_differ',
+                                                  'differences': differs})
+
+    report = world.run()
+
+    assert (report.get('reason'), report.get('compare_reason'), report.get('differences')) == (
+        'rollback_reread_refused', 'rollback_rows_differ', differs), report
+    assert _calls(world, 'delete_freeze') == []
+
+
+@pytest.mark.parametrize(('given', 'reason'), [({'timeout': None}, 'timeout_unknown'), ({'renew': False}, 'lock_lost')],
+                         ids=['timeout-unknown', 'hold-lost'])
+def test_the_wait_after_the_undo_not_done_stops_before_the_read_and_the_unmark(script, monkeypatch, given, reason):
+    world = Rollback(script, monkeypatch)
+    calls = {'renew': 0}
+
+    def renew(_holder: str) -> bool:   # the undo is stubbed; the wait's renewals are the run's first
+        calls['renew'] += 1
+        return given.get('renew', True)
+
+    base = world.fake.store(script.cutover)
+    monkeypatch.setattr(world.fake, 'store', lambda _cutover: replace(
+        base, renew_lock=renew, **({'longest_timeout': lambda: None} if 'timeout' in given else {})))
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason')) == ('refused', reason), report
+    assert world.log == [f'compare:{HOLDER}:{OURS}', 'unroute:apply']
+    assert calls['renew'] == (0 if 'timeout' in given else 1)   # the wait asked the hold once, then stopped
+
+
+def test_an_aws_error_in_the_write_back_stops_with_its_code_and_counts(script, monkeypatch):
+    world = Rollback(script, monkeypatch, write_back_error=True)
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason'), report.get('error_code')) == (
+        'error', 'write_back_error', 'TransactionCanceledException'), report
+    assert report.get('unsubscribes_written_back') == 1
+    assert 'unmark' not in world.log
+
+
+@pytest.mark.parametrize(('given', 'reason'), [({'timeout': None}, 'timeout_unknown'), ({'renew': False}, 'lock_lost')],
+                         ids=['timeout-unknown', 'hold-lost'])
+def test_the_wait_before_the_freeze_lifts_not_done_keeps_the_freeze(script, monkeypatch, given, reason):
+    """The second wait (after the drop), outside the tail: its timeout read again, its hold renewed; either not done
+    stops before the lift."""
+    world = Rollback(script, monkeypatch)
+    timeouts = {'asked': 0}
+
+    def longest() -> int | None:   # the first wait's answer, then the case's
+        timeouts['asked'] += 1
+        return 900 if timeouts['asked'] == 1 or 'timeout' not in given else None
+
+    def renew(_holder: str) -> bool:   # the run's hold, lost only once the saved links are dropped
+        return 'drop-saved-links' not in world.log or given.get('renew', True)
+
+    base = world.fake.store(script.cutover)
+    monkeypatch.setattr(world.fake, 'store', lambda _cutover: replace(base, renew_lock=renew, longest_timeout=longest))
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason')) == ('refused', reason), report
+    assert world.log[-1] == 'drop-saved-links'
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_the_tables_size_is_read_only_once_the_checks_pass(script, monkeypatch):
+    """A mark that is not there answers without reading voc-participants; one that is sizes the undo's Scan."""
+    sized: list[int] = []
+
+    def size() -> int:
+        sized.append(1)
+        return 9   # the undo's stub asserts it is handed this, not the cap the steps were built with
+
+    unmarked = Rollback(script, monkeypatch, mark=None, meta={'status': 'active'})
+    unmarked.size = size
+    report = unmarked.run(apply=False)
+    assert (report.get('status'), sized) == ('refused', []), report
+
+    marked = Rollback(script, monkeypatch)
+    marked.size = size
+    assert marked.run(apply=False).get('status') == 'ready'
+    assert sized == [1]
+
+
+def test_the_command_lines_steps_are_the_real_ones_and_size_lazily(script, monkeypatch):
+    """``rollback_steps_for``: the real comparison, M1's cap for every route but the tokens' Scan, sized from the table
+    only when asked (DescribeTable never read at build time)."""
+    from unittest.mock import MagicMock
+
+    aws = MagicMock()
+    aws.client.return_value.describe_table.return_value = {'Table': {'ItemCount': 100_000, 'TableSizeBytes': 0}}
+    deployment = SimpleNamespace(resources=[], tables={'workspaces': 'voc-workspaces-x'},
+                                 family_tables={name: f'{name}-x' for name in (
+                                     'voc-projects', 'voc-aggregates', 'voc-participants')})
+    compared: list[Any] = []
+    monkeypatch.setattr(script.comparing, 'compare', lambda _held, holder, default, *, now: (
+        compared.append((holder, default, now())), {'status': 'ready'})[1])
+    reread: list[Any] = []
+    monkeypatch.setattr(script.comparing, 'participants_again', lambda _held, holder, default, *, at: (
+        reread.append((holder, default, at)), {'status': 'ready'})[1])
+    unwrapped: list[str] = []
+    monkeypatch.setattr(script.m2, 'migration_key', lambda *args: (unwrapped.append(args[3]), b'k' * 32)[1])
+
+    steps = script.rollback_steps_for(aws, deployment, max_pages=40, now=lambda: NOW)
+
+    assert aws.client.return_value.describe_table.call_count == 0
+    assert (steps.max_pages, steps.scan_pages) == (40, 40)
+    assert steps.size is not None
+    assert steps.size() == 2010   # twice 100,000 items over 100 a page, plus ten
+    aws.client.return_value.describe_table.return_value = {'Table': {'ItemCount': 10}}
+    assert steps.size() == 50   # a small table: M1's cap, plus ten
+    assert aws.client.return_value.describe_table.call_args.kwargs == {'TableName': 'voc-participants-x'}
+    assert steps.compare(None, HOLDER, OURS) == {'status': 'ready'}
+    assert compared == [(HOLDER, OURS, NOW.isoformat())]   # the run's clock, never the wall clock
+    assert steps.reread is not None
+    assert steps.reread(None, HOLDER, OURS) == {'status': 'ready'}
+    assert reread == [(HOLDER, OURS, NOW.isoformat())]
+    assert steps.write_back is not None
+    assert steps.key(OURS) == steps.key(OURS) == b'k' * 32
+    assert unwrapped == [OURS]   # unwrapped once a run
+
+
+def test_the_tail_never_sizes_the_tables_scan(script, monkeypatch):
+    """A rollback whose mark an earlier one cleared (the tail) undoes no route: it never reads voc-participants."""
+    sized: list[int] = []
+    world = Rollback(script, monkeypatch, mark=None, meta={'status': 'migrating'})
+    world.size = lambda: (sized.append(1), 9)[1]
+
+    report = world.run(apply=False)
+
+    assert (report.get('status'), report.get('tail'), sized) == ('ready', True, []), report
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_a_function_still_carrying_the_projects_switch_refuses_before_anything_is_written(script, monkeypatch,
+                                                                                         apply):
+    """(7.603.00, the lift's B1) After the hold's deploy of the switch, lifting the freeze would leave the deployment
+    serving nobody's keys: refused, naming the function, nothing undone or lifted: redeploy without it first."""
+    world = Rollback(script, monkeypatch, switch_on=[['voc-api-a: the switch is on']])
+
+    report = world.run(apply=apply)
+
+    assert (report.get('status'), report.get('reason'), report.get('switch_on')) == (
+        'refused', 'projects_switch_on', ['voc-api-a: the switch is on']), report
+    assert (world.log, world.switch_reads) == ([], 1)   # nothing compared, undone or written
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_a_checkout_that_is_not_the_release_deployed_refuses_before_anything_is_written(script, monkeypatch):
+    world = Rollback(script, monkeypatch, release='the checkout (7.603.0) and the release differ: [7.600.0] deployed')
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason')) == ('refused', 'release_not_deployed'), report
+    assert 'unroute:apply' not in world.log
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift(script, monkeypatch):
+    """Read again right before the lift (the rollback waits twice): the switch on by then stops there, the mark
+    cleared, the freeze standing, for the tail."""
+    world = Rollback(script, monkeypatch, switch_on=[[], ['voc-api-b: the switch is on']])
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason')) == ('refused', 'projects_switch_on'), report
+    assert world.log[-2:] == ['unmark', 'drop-saved-links']   # the mark cleared, the links dropped, then the stop
+    assert world.switch_reads == 2   # before anything is written, and again right before the lift
+    assert _calls(world, 'delete_freeze') == []
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_the_tails_deploy_is_held_too(script, monkeypatch, apply):
+    """A rollback whose mark an earlier one cleared (the tail) lifts the freeze too: refused while a function carries the
+    switch, its dry run alike, nothing dropped or lifted."""
+    world = Rollback(script, monkeypatch, mark=None, meta={'status': 'migrating'},
+                     switch_on=[['voc-api-a: the switch is on']])
+
+    report = world.run(apply=apply)
+
+    assert (report.get('status'), report.get('reason'), report.get('tail')) == ('refused', 'projects_switch_on', True)
+    assert world.log == []
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_rollback_apply_with_no_region_is_refused_before_any_read(script, monkeypatch, tmp_path):
+    import json
+
+    for name in ('AWS_DEFAULT_REGION', 'AWS_REGION', 'AWS_PROFILE', 'AWS_DEFAULT_PROFILE'):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'no-config'))
+
+    def never(*_args: Any) -> Any:
+        raise AssertionError('the stacks were read')
+
+    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
+    monkeypatch.setattr(script.m1, 'read_deployment', never)
+    path = tmp_path / 'report.json'
+
+    script.main(['rollback', '--apply', '--report', str(path)])
+
+    report = json.loads(path.read_text())
+    assert (report.get('status'), report.get('reason')) == ('refused', 'region_unknown'), report

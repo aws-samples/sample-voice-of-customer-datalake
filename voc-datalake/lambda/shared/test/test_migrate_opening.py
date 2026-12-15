@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
@@ -25,7 +25,8 @@ LISTING = {'pk': 'WORKSPACES', 'sk': f'default#{DEFAULT}'}
 READY = {'status': 'ready'}
 NOW = datetime(2026, 12, 7, 19, 30, tzinfo=UTC)
 FROZEN_AT = '2026-12-07T19:00:00+00:00'   # the freeze row's, half an hour before NOW
-ROUTE_FUNCTIONS = {'tokens': 'route_tokens', 'voice-sessions': 'route_voice_sessions',
+ROUTE_FUNCTIONS = {'tokens': 'route_tokens', 'participant-tokens': 'route_participant_tokens',
+                   'voice-sessions': 'route_voice_sessions',
                    'deleted-projects': 'route_deleted_projects', 'forms': 'route_forms', 'plugins': 'route_plugins',
                    'review-links': 'route_review_links'}
 
@@ -80,7 +81,13 @@ class Steps:
                  real: tuple[str, ...] = (), **answers: dict[str, Any]) -> None:
         self.log: list[str] = []
         self.answers, self.close_call = answers, {}
+        self.clock: Any = lambda: NOW
+        self.during_reread: Any = lambda: None   # what the re-read's walk does meanwhile (a test may read the clock)
         self.store = CutoverStore(self.log, name)
+        self.pages: dict[str, Any] = {}   # each route's page cap, as the opening passed it
+        self.scan_pages = 100
+        self.plugins: Any = ('plugin-a',)   # what the opening reads as default's plugins, when the route runs
+        self.handed_plugins: Any = None   # what the plugins route was given
         for route, function in ROUTE_FUNCTIONS.items():
             if route not in real:
                 monkeypatch.setattr(script.routes, function, self._route(route, getattr(script.routes, function)))
@@ -103,6 +110,9 @@ class Steps:
     def _route(self, name: str, real):
         def route(_store, ws: str, key: bytes, *, apply: bool, guard, **_more: Any) -> dict[str, Any]:
             assert (ws, key, apply) == (DEFAULT, b'key-of-' + DEFAULT.encode(), True)
+            self.pages[name] = _more.get('max_pages')
+            if name == 'plugins':
+                self.handed_plugins = _more.get('plugins')
             guard()   # a page's guard: the hold renewed
             return self._answer(name)
         return self._bound(real, route)
@@ -121,11 +131,13 @@ class Steps:
     def opening(self, script: ModuleType):
         return script.opening_for(script.OpeningSteps(
             store=self.store, writes_store=SimpleNamespace(routes=None), key=lambda ws: b'key-of-' + ws.encode(),
-            plugins=('plugin-a',),
-            now=lambda: NOW, counters=lambda _held, _ws: (self.log.append('counters'), self.answers.get(
+            plugins=lambda default: (self.log.append(f'plugins:{default}'), self.plugins)[1],
+            now=self.clock, counters=lambda _held, _ws: (self.log.append('counters'), self.answers.get(
                 'counters', READY))[1],
-            last_check=lambda _held, holder: (self.log.append(f'last-check:{holder}'), self.answers.get(
-                'last_check', READY))[1]))
+            last_check=lambda _held, holder, default: (self.log.append(f'last-check:{holder}:{default}'), self.answers.get(
+                'last_check', READY))[1],
+            reread=lambda _held, holder, default: (self.log.append(f'reread:{holder}:{default}'), self.during_reread(),
+                                                   self.answers.get('reread', READY))[2], scan_pages=self.scan_pages))
 
 
 def _opened(script: ModuleType, steps: Steps, *, lost: bool = False, default: str = DEFAULT) -> dict[str, Any]:
@@ -133,17 +145,76 @@ def _opened(script: ModuleType, steps: Steps, *, lost: bool = False, default: st
 
 
 def _steps_run(steps: Steps) -> list[str]:
-    return [entry for entry in steps.log if not entry.startswith('renew:')]
+    return [entry for entry in steps.log if not entry.startswith(('renew:', 'plugins:'))]   # the hold, a read
 
 
 def test_the_opening_runs_its_steps_in_order_and_answers_the_close(script, monkeypatch):
     steps = Steps(script, monkeypatch)
     answer = _opened(script, steps)
-    assert answer == {'status': 'ready', 'outcome': 'writes_open', 'freeze_lifted': True}
-    assert _steps_run(steps) == ['listing-name', *ROUTE_FUNCTIONS, 'counters', f'last-check:{HOLDER}',
-                                 'opening-begun', 'open-writes', 'close']
+    assert answer == {'status': 'ready', 'outcome': 'writes_open', 'freeze_lifted': True, 'reread_seconds': 0.0, 'reread_carried': 0}
+    assert _steps_run(steps) == ['listing-name', *ROUTE_FUNCTIONS, 'counters', f'last-check:{HOLDER}:{DEFAULT}',
+                                 f'reread:{HOLDER}:{DEFAULT}', 'opening-begun', 'open-writes', 'close']
     assert {name: steps.close_call[name] for name in ('holder', 'default', 'freeze_holder', 'listing')} == {
         'holder': HOLDER, 'default': DEFAULT, 'freeze_holder': FREEZE_HOLDER, 'listing': LISTING}
+
+
+def test_the_reread_is_the_last_read_before_the_mark(script, monkeypatch):
+    """voc-lead's 17:24 (a): nothing but the hold's renewal comes between the participants' re-read and the mark."""
+    steps = Steps(script, monkeypatch)
+    _opened(script, steps)
+    assert f'reread:{HOLDER}:{DEFAULT}' in steps.log
+    reread = steps.log.index(f'reread:{HOLDER}:{DEFAULT}')
+    assert reread < steps.log.index('opening-begun')
+
+    assert [entry for entry in steps.log[reread + 1:steps.log.index('opening-begun')]
+            if not entry.startswith('renew:')] == []
+
+
+def test_a_reread_that_stops_stops_before_the_mark_the_rollback_left_open(script, monkeypatch):
+    """Any difference but an unsubscribe: the opening's stop by name, no mark of step 7 begun (M4's rollback refuses
+    only once it is), nothing of open_writes run."""
+    steps = Steps(script, monkeypatch, reread={'status': 'refused', 'reason': 'last_check_differs'})
+
+    answer = _opened(script, steps)
+
+    assert ({name: answer.get(name) for name in ('reason', 'stopped_at', 'step_reason', 'freeze_lifted')} == {
+        'reason': 'reread_refused', 'stopped_at': 'reread', 'step_reason': 'last_check_differs', 'freeze_lifted': False})
+    assert (steps.store.marks, 'opening-begun' in steps.log, 'open-writes' in steps.log) == ([], False, False)
+
+
+def test_the_reports_line_is_the_window_from_the_rereads_start_to_the_close_and_its_own_carries(script, monkeypatch):
+    """The clock read as the re-read begins, during it, at the mark, and after the close: the window is the first to
+    the last; a
+    carry the last check made, named again (carried_earlier), is not the re-read's."""
+    clock = iter([NOW, NOW + timedelta(seconds=1), NOW + timedelta(seconds=2.5), NOW + timedelta(seconds=4)])
+    steps = Steps(script, monkeypatch, reread={'status': 'ready', 'carried': [
+        {'kind': 'unsubscribe'}, {'kind': 'unsubscribe', 'carried_earlier': True}]})
+    steps.clock = lambda: next(clock)
+    steps.during_reread = lambda: next(clock)   # the walk takes a second: inside the window, never before it
+
+    answer = _opened(script, steps)
+
+    assert (answer.get('reread_seconds'), answer.get('reread_carried')) == (4.0, 1)
+    assert {name: script.cutover._opening_kept(answer).get(name) for name in ('reread_seconds', 'reread_carried')} == {
+        'reread_seconds': 4.0, 'reread_carried': 1}
+
+
+def test_a_last_check_that_stops_names_its_part(script, monkeypatch):
+    steps = Steps(script, monkeypatch, last_check={'status': 'refused', 'reason': 'lock_lost', 'last_check_step': 'tokens'})
+
+    answer = _opened(script, steps)
+
+    assert ({name: answer.get(name) for name in ('reason', 'step_reason', 'step_part')}
+            == {'reason': 'last_check_refused', 'step_reason': 'lock_lost', 'step_part': 'tokens'})
+
+
+def test_a_counters_stop_names_no_last_check_part(script, monkeypatch):
+    steps = Steps(script, monkeypatch, counters={'status': 'refused', 'reason': 'totals_differ',
+                                                 'last_check_step': 'tokens'})
+
+    answer = _opened(script, steps)
+
+    assert (answer.get('step_reason'), 'step_part' in answer) == ('totals_differ', False)
 
 
 def test_the_last_check_runs_before_open_writes_and_the_close_is_handed_its_answer(script, monkeypatch):
@@ -151,8 +222,9 @@ def test_the_last_check_runs_before_open_writes_and_the_close_is_handed_its_answ
     steps = Steps(script, monkeypatch, last_check={'status': 'ready', 'summary': 'unchanged'})
     _opened(script, steps)
     run = _steps_run(steps)
-    assert run.index(f'last-check:{HOLDER}') < run.index('open-writes')
-    assert run.count(f'last-check:{HOLDER}') == 1   # never taken again after the delete
+    assert f'last-check:{HOLDER}:{DEFAULT}' in run   # given default's id
+    assert run.index(f'last-check:{HOLDER}:{DEFAULT}') < run.index('open-writes')
+    assert run.count(f'last-check:{HOLDER}:{DEFAULT}') == 1   # never taken again after the delete
     assert steps.close_call['check'] == {'status': 'ready', 'summary': 'unchanged'}
 
 
@@ -238,7 +310,7 @@ def test_counters_that_refuse_stop_before_the_last_check(script, monkeypatch):
     answer = _opened(script, steps)
     assert (answer['reason'], answer['stopped_at'], answer['step_reason']) == ('counters_refused', 'counters',
                                                                               'counts_differ')
-    assert f'last-check:{HOLDER}' not in _steps_run(steps)
+    assert f'last-check:{HOLDER}:{DEFAULT}' not in _steps_run(steps)
 
 
 def test_counters_that_err_are_the_runs_error(script, monkeypatch):
@@ -269,3 +341,37 @@ def test_a_lost_hold_stops_the_real_tokens_route_lock_lost(script, monkeypatch):
     assert (answer['status'], answer['reason'], answer['stopped_at']) == ('refused', 'lock_lost', 'tokens')
     assert _steps_run(steps) == ['listing-name']
 
+
+
+def test_the_participant_tokens_route_takes_its_own_page_cap_and_every_other_route_the_runs(script, monkeypatch):
+    """(7.603.00, 5d-3a) The participant tokens' Scan counts every row of voc-participants: its own cap, sized from the
+    table (migration_wiring.py ``scan_pages``); the other routes keep M1's."""
+    steps = Steps(script, monkeypatch)
+    steps.scan_pages = 7
+
+    _opened(script, steps)
+
+    assert steps.pages == {**dict.fromkeys(ROUTE_FUNCTIONS, 100), 'participant-tokens': 7}
+
+
+def test_the_plugins_are_read_when_their_route_runs_and_none_stops_it_named(script, monkeypatch):
+    """(7.603.00, 5d-3a) Read after this run's delta (it may enable one), at the plugins route; none recorded: that
+    route's stop, nothing after it run."""
+    steps = Steps(script, monkeypatch)
+    steps.plugins = None
+
+    answer = _opened(script, steps)
+
+    assert (answer.get('reason'), answer.get('stopped_at')) == ('plugins_not_recorded', 'plugins')
+    run = [entry for entry in steps.log if not entry.startswith('renew:')]
+    assert run.index(f'plugins:{DEFAULT}') == run.index('forms') + 1   # read as its route runs
+    assert 'plugins' not in run
+    assert 'review-links' not in run
+
+
+def test_the_plugins_route_is_handed_the_list_read_for_default(script, monkeypatch):
+    steps = Steps(script, monkeypatch)
+
+    _opened(script, steps)
+
+    assert steps.handed_plugins == ('plugin-a',)

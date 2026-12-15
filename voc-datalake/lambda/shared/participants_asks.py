@@ -387,10 +387,12 @@ def mint_unsubscribe_token(table: Any, person_id: str, *, workspace: WorkspaceSc
 
 
 def resolve_token(table: Any, token: object, kind: str) -> dict[str, Any] | None:
-    """The token row, or None for anything that is not a live token of ``kind``."""
+    """The token row, or None for anything that is not a live token of ``kind``. Read strongly consistent (7.603.00):
+    the workspace a row names decides where an opt-out writes, and M4's rollback, once it removes step 5's stamp,
+    waits out only the requests already running (scripts/workspaces/migrate_rollback.py, step 4), never a stale read."""
     if not isinstance(token, str) or not MIN_TOKEN_CHARS <= len(token) <= MAX_TOKEN_CHARS:
         return None
-    item = table.get_item(Key=token_key(token, kind)).get('Item')
+    item = table.get_item(Key=token_key(token, kind), ConsistentRead=True).get('Item')
     return item if isinstance(item, dict) and isinstance(item.get('person_id'), str) else None
 
 

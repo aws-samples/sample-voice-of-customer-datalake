@@ -193,3 +193,13 @@ def test_the_wired_switch_reads_every_function_of_the_stacks(script):
     store = script.store_for(_Aws(client), deployment)
     assert store.projects_switch() == ['voc-metrics-api: the switch is off']
     assert [name for name, _qualifier in client.read] == ['voc-projects-api', 'voc-metrics-api']
+
+
+def test_the_wired_switch_on_reads_every_function_of_the_stacks(script):
+    """store_for's ``projects_switch_on`` (M4's rollback and unfreeze): migrate_switch.py ``switch_on`` over the
+    deployment's resources and its Lambda client."""
+    client = _Lambda({'voc-projects-api': {'PROJECTS_RESOLVE': 'true'}, 'voc-metrics-api': {}})
+    deployment = script.m1.Deployment(resources=RESOURCES, tables={'workspaces': 'w'},
+                                      family_tables={'voc-aggregates': 'a'})
+    store = script.store_for(_Aws(client), deployment)
+    assert store.projects_switch_on() == ['voc-projects-api: the switch is on']

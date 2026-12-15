@@ -141,6 +141,31 @@ def test_the_run_freezes_runs_every_step_inside_one_hold_verifies_then_lifts_and
     assert kinds[-1] == 'release'
 
 
+def test_the_members_the_delta_settled_are_named_in_the_runs_report(script):
+    """7.603.00, ruling B: every new admin, removal and role set, by sub, on the run's own report (the raises first)."""
+    settled = {'status': 'ready', 'outcome': 'members_added', 'members_raised_to_admin': ['sub-eve'],
+               'members_removed': ['sub-bob'], 'members_roles_set': [{'sub': 'sub-ada', 'from': 'admin', 'to': 'editor'}]}
+    steps = Steps(members=[settled], runs=[_copied(('source_runs', 0))])
+
+    report = _run(script, FakeStore(timeout=30), steps)
+
+    assert report.get('outcome') == 'delta_unchanged'
+    assert (report.get('members_raised_to_admin'), report.get('members_removed')) == (['sub-eve'], ['sub-bob'])
+    assert report.get('members_roles_set') == [{'sub': 'sub-ada', 'from': 'admin', 'to': 'editor'}]
+    row = script.m2.run_record(HOLDER, report, '7.603.0', NOW.isoformat(), script.RUN_FIELDS)   # the D4 record
+    assert 'sub-' not in str(row)   # the names are the report's alone, never the deployment's record
+
+
+def test_the_members_named_stay_on_a_later_stops_report(script):
+    settled = {'status': 'ready', 'outcome': 'members_added', 'members_raised_to_admin': ['sub-eve']}
+    steps = Steps(members=[settled], runs=[{'status': 'refused', 'reason': 'object_differs'}])
+
+    report = _run(script, FakeStore(timeout=30), steps)
+
+    assert (report.get('status'), report.get('delta_step'), report.get('members_raised_to_admin')) == (
+        'refused', 'runs', ['sub-eve'])
+
+
 def test_a_step_with_more_pages_is_run_again_until_copied(script):
     steps = Steps(runs=[{'status': 'ready', 'outcome': 'more_pages'}, _copied(('source_runs', 0))])
     report = _run(script, FakeStore(timeout=30), steps)
@@ -215,20 +240,6 @@ def test_inside_the_hold_feedbacks_gate_passes_once_the_deltas_own_objects_walk_
     assert script.m2._objects_walk_done(store, 'ws_1') is False  # M2's own name: nothing there in this store
 
 
-def test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2(script, monkeypatch, tmp_path):
-    import json
-
-    def never(*_args, **_kwargs):
-        raise AssertionError('the stacks were read')
-
-    monkeypatch.setattr(script.m1, 'read_deployment', never)
-    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
-    path = tmp_path / 'report.json'
-    assert script.main(['run', '--apply', '--hold', '--region', 'us-west-2', '--report', str(path)]) == 1
-    written = json.loads(path.read_text())
-    assert (written['status'], written['reason'], written['step']) == ('refused', 'runs_after_m3_2', 'run')
-
-
 def test_the_delta_walks_under_a_checkpoint_of_its_own_not_m2s_finished_one(script):
     read: list[dict[str, str]] = []
     store = replace(_m2_store(script, []), checkpoint=lambda key: read.append(dict(key)))
@@ -253,7 +264,7 @@ def test_the_deployments_run_record_keeps_why_the_delta_stopped(script):
               'freeze_lifted': True}
     row = script.m2.run_record(HOLDER, report, '7.459.0', NOW.isoformat(), script.RUN_FIELDS)
     kept = ('delta_step', 'delta_reason', 'delta_status', 'changed', 'freeze_lifted')
-    assert {key: row[key] for key in kept} == {key: report[key] for key in kept}
+    assert {key: row.get(key) for key in kept} == {key: report[key] for key in kept}
 
 
 def test_a_steps_own_differs_stop_refuses_by_its_own_name(script):
@@ -370,10 +381,10 @@ def test_a_real_copy_step_inside_the_hold_walks_again_under_the_deltas_own_name(
         assert m2_run.get('outcome') == 'copied'
         rerun = run_copy_step(script.m2, 'runs', found.store, 'migration-m2-abc123')
         # M2's walk ended: a rerun under its name walks nothing, its finished checkpoint's counts given back
-        assert rerun.get('families', {}).get('source_runs', {}).get('already') == 0
+        assert ((rerun.get('families') or {}).get('source_runs') or {}).get('already') == 0
         held = script.held_store(found.store, HOLDER, Lock().renew, delta=HOLDER)
         delta = run_copy_step(script.m2, 'runs', held, HOLDER)   # a fresh walk: the copy found already there
-        assert (delta.get('outcome'), delta.get('families', {}).get('source_runs', {}).get('already')) == ('copied', 1)
+        assert (delta.get('outcome'), ((delta.get('families') or {}).get('source_runs') or {}).get('already')) == ('copied', 1)
         control = [row['sk'] for row in found.workspaces.scan()['Items'] if str(row['sk']).startswith('MIGRATION#')]
         assert any(sk.endswith('#runs#delta#' + HOLDER) for sk in control)
         assert any(sk.endswith('#runs') for sk in control)   # M2's own checkpoint kept beside it

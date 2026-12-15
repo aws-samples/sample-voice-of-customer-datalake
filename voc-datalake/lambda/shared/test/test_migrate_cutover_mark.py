@@ -49,7 +49,8 @@ class MarkingStore(FakeStore):
 
 
 def _verified(answer: dict[str, Any]):
-    return lambda _held, _holder: answer
+    """A verify answering ``answer``, given default's id (the run's workspace)."""
+    return lambda _held, _holder, default: answer if default == OURS else {'status': 'refused', 'reason': 'not_ours'}
 
 
 def _run(script, fake, *, verify=None, opening=None, store=None, dry=None):
@@ -214,11 +215,30 @@ def test_a_verify_that_errs_is_the_runs_error_its_code_kept(script):
     assert report.get('verify_reason') == 'ThrottlingException'
 
 
+def test_a_verify_that_stops_names_its_part_in_the_report_and_the_record(script):
+    refused = {'status': 'refused', 'reason': 'lock_lost', 'verify_step': 'members'}
+    report = _run(script, MarkingStore(timeout=30), verify=_verified(refused), opening=_opening(MarkingStore(timeout=30)))
+    row = script.m2.run_record(HOLDER, report, '7.476.0', NOW.isoformat(), script.RUN_FIELDS)
+
+    assert (report.get('verify_reason'), report.get('verify_step'), row.get('verify_step')) == (
+        'lock_lost', 'members', 'members')
+
+
+def test_an_opening_stopped_by_a_last_check_part_names_it_in_the_report_and_the_record(script):
+    stopped = {'status': 'refused', 'reason': 'last_check_refused', 'stopped_at': 'last-check',
+               'step_reason': 'lock_lost', 'step_part': 'tokens', 'freeze_lifted': False}
+    report = _run(script, MarkingStore(timeout=30), verify=_verified(VERIFIED), opening=lambda *_given: stopped)
+    row = script.m2.run_record(HOLDER, report, '7.476.0', NOW.isoformat(), script.RUN_FIELDS)
+
+    assert (report.get('opening_step_part'), row.get('opening_step_part')) == ('tokens', 'tokens')
+
+
 def test_the_verify_runs_in_the_hold_given_the_held_store(script):
     fake = MarkingStore(timeout=30)
     renewed_by_the_verify: list[int] = []
 
-    def verify(held, holder: str) -> dict[str, Any]:
+    def verify(held, holder: str, default: str) -> dict[str, Any]:
+        assert default == OURS   # default's id, the freeze's workspace
         before = _kinds(fake).count('renew')
         held.take_lock(holder)   # a read-back's page: renews M3's hold, takes nothing
         renewed_by_the_verify.append(_kinds(fake).count('renew') - before)
@@ -295,7 +315,7 @@ def test_a_run_refused_on_a_mark_inside_its_hold_never_lifts_the_freeze(script):
 def test_a_lift_after_a_mark_landed_mid_run_keeps_the_freeze(script):
     fake = MarkingStore(timeout=30)
 
-    def marked_meanwhile(_held, _holder) -> dict[str, Any]:
+    def marked_meanwhile(_held, _holder, _default) -> dict[str, Any]:
         fake.mark = {'migrated_to': OURS}
         return {'status': 'refused', 'reason': 'digests_differ'}
 
@@ -308,7 +328,8 @@ def test_the_runs_record_keeps_when_it_marked_why_a_verify_refused_and_why_the_f
     fake = MarkingStore(timeout=30)
     marked = _run(script, fake, verify=_verified(VERIFIED), opening=_opening(fake))
     row = script.m2.run_record(HOLDER, marked, '7.476.0', NOW.isoformat(), script.RUN_FIELDS)
-    assert (row['outcome'], row['marked_at'], row['freeze_kept']) == ('mark_written', NOW.isoformat(), 'marked')
+    assert (row.get('outcome'), row.get('marked_at'), row.get('freeze_kept')) == ('mark_written', NOW.isoformat(),
+                                                                                 'marked')
     assert 'summary' not in row   # the summary is the mark's
     assert 'opening' not in row   # the opening's whole report is its own; its stop is named below
     refused = _run(script, MarkingStore(timeout=30), opening=_opening(fake),
@@ -335,7 +356,7 @@ def test_a_read_that_fails_before_the_mark_is_sent_lifts_as_any_fault(script):
 
     verified: list[int] = []
 
-    def verify(_held, _holder):
+    def verify(_held, _holder, _default):
         verified.append(reads['n'])   # the reads so far when the verify runs: the raise is after it, in mark_held
         return VERIFIED
 

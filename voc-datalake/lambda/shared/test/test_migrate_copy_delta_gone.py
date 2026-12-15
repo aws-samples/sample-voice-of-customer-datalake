@@ -132,7 +132,7 @@ def test_the_walk_resumes_from_the_passs_own_checkpoints(script, deployment):
     first = _run(script, paged, max_pages=1)
     assert (first['status'], first.get('outcome'), first['pages']) == ('ready', 'more_pages', 1)
     last = first
-    for _ in range(12):
+    for _ in range(24):   # the tables' pages, then the object half's (7.603.00: one empty page per bucket's walk)
         last = _run(script, paged, max_pages=1)
         if last.get('outcome') != 'more_pages':
             break
@@ -547,14 +547,14 @@ def test_a_row_at_the_details_key_that_is_not_the_migrations_copy_stops_the_fami
 @pytest.mark.parametrize('item', [{'ttl': 'soon'}, {'ttl': None}, {}, {'ttl': '0'}, {'ttl': True}],
                          ids=['not-a-number', 'null', 'absent', 'a-string-number', 'a-bool'])
 def test_a_ttl_that_is_no_epoch_is_never_taken_for_passed(script, item):
-    assert script._ttl_passed(item, '2026-12-08T00:00:00+00:00') is False
+    assert script.ttl_passed(item, '2026-12-08T00:00:00+00:00') is False
 
 
 def test_a_ttl_passes_at_its_own_second_and_not_before(script):
     """As the import history's readers take a row for gone (shared/import_runs.py: live while ``ttl > now``)."""
     at = '2026-12-08T00:00:00+00:00'
     epoch = int(datetime.fromisoformat(at).timestamp())
-    assert (script._ttl_passed({'ttl': epoch}, at), script._ttl_passed({'ttl': epoch + 1}, at)) == (True, False)
+    assert (script.ttl_passed({'ttl': epoch}, at), script.ttl_passed({'ttl': epoch + 1}, at)) == (True, False)
 
 
 def test_a_summary_names_its_runs_detail_and_no_other_row_does(script):

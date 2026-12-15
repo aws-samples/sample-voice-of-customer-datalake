@@ -675,6 +675,43 @@ def placed_by_caller(_ws: str, key: str) -> str:
     return key
 
 
+@dataclass(frozen=True)
+class ReadBack:
+    """One copy read whole as M3's verify reads it back (``read_back_copy``): its bytes' SHA-256 (as read, streamed
+    ``PART_SIZE`` at a time, never whole in memory), its headers' and tags' digest (``headers_digest`` of ``_headers``:
+    the copy's read-back rule) and its user metadata (a processed copy's stamp)."""
+
+    sha256: str
+    headers_sha256: str
+    metadata: Mapping[str, str]
+
+
+def read_back_copy(s3: Any, bucket: str, key: str) -> ReadBack | None:
+    """The copy at ``key`` read back whole (a GET of its current version, then its tags), None when it is gone (a 404
+    of either read: one gone between the two is gone too); any other error raised."""
+    gone = ('404', 'NoSuchKey', 'NotFound')
+    try:
+        there = s3.get_object(Bucket=bucket, Key=key)
+    except Exception as error:
+        if _error_code(error) in gone:
+            return None
+        raise
+    digest = _Hashed()
+    try:
+        for chunk in _chunks(there['Body'], PART_SIZE):
+            digest.update(chunk)
+    finally:
+        there['Body'].close()
+    headers = _headers(there)
+    try:
+        tags = _tags(s3, bucket, key)
+    except Exception as error:
+        if _error_code(error) in gone:
+            return None
+        raise
+    return ReadBack(digest.hexdigest(), headers_digest(headers, tags), dict(headers['Metadata']))
+
+
 def object_record(key: str, copied: Copied) -> str:
     """The canonical text an object's keyed digest is taken over: its key and its two digests (no content)."""
     return json.dumps({'key': key, 'sha256': copied.sha256, 'headers': copied.headers_sha256}, sort_keys=True,

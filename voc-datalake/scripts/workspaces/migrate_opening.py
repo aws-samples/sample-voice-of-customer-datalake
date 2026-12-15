@@ -8,16 +8,23 @@ it run and the freeze kept under the mark (forward with a resume, back with M4's
 0. **Default's listing key**, before any write (round 1's S-1): default's id checked (``default_not_a_workspace``) and
    its name read (``default_name_unread``, ``migrate_cutover.listing_key_held``), so nothing but the close's own
    transaction can stop the opening after ``open_writes`` deletes the saved links.
-1. **The routes** (step 5; scripts/workspaces/migration_routes.py, M3-4): ``tokens``, ``voice-sessions``,
-   ``deleted-projects``, ``forms``, ``plugins``, ``review-links``, each recording the rows that now serve default
+1. **The routes** (step 5; scripts/workspaces/migration_routes.py, M3-4): ``tokens``, ``participant-tokens``,
+   ``voice-sessions``, ``deleted-projects``, ``forms``, ``plugins``, ``review-links``, each recording the rows that now serve default
    (their keyed digests, the migration key's) for the hold's rollback and the cleanup.
-2. **The counters** (step 5's "Default's counters are rebuilt now"): ``steps.counters(held, default)``, injected (M2's
-   rebuild, not built here).
-3. **Step 7's last check of the deployment's side**: ``steps.last_check(held, holder)``, injected (M3-3b's read-back:
+2. **The counters** (step 5's "Default's counters are rebuilt now"): ``steps.counters(held, default)``, injected
+   (scripts/workspaces/migration_counters.py, 7.603.00).
+3. **Step 7's last check of the deployment's side**: ``steps.last_check(held, holder, default)``, injected (M3-3b's read-back:
    the deployment-side digests read again and compared with M3's record; a late write since step 3 is a
    difference). It runs here, before ``open_writes`` deletes the review links' saved deployment rows, so a check that
    refuses leaves M4's rollback the rows it writes the links back from (7.505.00's carry, the design's "What waits for
    the maintainers"): ``last_check_refused`` at ``last_check``.
+3a. **The participants read again** (7.603.00, 5d-2): ``steps.reread(held, holder, default)``, injected
+   (migration_m3_checks.py ``reread_participants``), the last read before step 7 marks itself begun: an unsubscribe
+   since the last check carried, anything else ``reread_refused`` at ``reread``, before the mark (so M4's rollback
+   still undoes it, unless an earlier run already began step 7). The report keeps the window it leaves
+   (``reread_seconds``: from the re-read's start to the close's end; an unsubscribe in it by a token put after step
+   5's ``participant-tokens`` route passed it writes the deployment's row, its token's scope) and its own carries
+   (``reread_carried``).
 4. **``open_writes``** (scripts/workspaces/migrate_open_writes.py, M3-5a: default's copied agents on, an agent whose
    owner left default kept off, counted and named; ``migration_pending`` cleared; default's data_version bumped once;
    the saved links dropped, its last write).
@@ -37,8 +44,8 @@ read answers one named (``default_name_unread``, its code kept) and an injected 
 answer carries codes only (the run's report keeps its status, reason, step, freeze state and the step's own reason:
 ``migrate_cutover._opening_kept``).
 
-No caller yet: ``run --apply`` stays refused from the command line, and the injected steps (the verify, the counters,
-the last check) are M3-3b's and M2's, not built.
+Its caller: ``migrate_cutover.py``'s ``applied_run`` (``run --apply --hold``, ``resume --apply``), on the steps
+migration_wiring.py builds (7.603.00).
 """
 from __future__ import annotations
 
@@ -60,6 +67,7 @@ from shared.workspace_ids import is_workspace_id
 #: The opening's own step names (``stopped_at``) beside the routes' and ``open_writes``' own.
 STEP_COUNTERS: Final = 'counters'
 STEP_LAST_CHECK: Final = cutover.STEP_LAST_CHECK
+STEP_REREAD: Final = 'reread'
 #: Step 0's own step name (7.525.00's deferral (a)), the hold's, and the hold's outcome and its one stop (7.533.00).
 STEP_LISTING_KEY: Final = 'listing-key'
 STEP_HOLD: Final = 'hold'
@@ -73,10 +81,14 @@ OPENING_NOT_MARKED: Final = 'opening_not_marked'
 #: The counters' rebuild answered anything but ready.
 COUNTERS_REFUSED: Final = 'counters_refused'
 LAST_CHECK_REFUSED: Final = cutover.LAST_CHECK_REFUSED
+REREAD_REFUSED: Final = 'reread_refused'
+#: The plugins route's stop when no plugins step's list for default is recorded (migration_wiring.py's).
+PLUGINS_NOT_RECORDED: Final = 'plugins_not_recorded'
 #: A step's stop when the run's hold was lost before one of its pages.
 LOCK_LOST: Final = cutover.LOCK_LOST
 #: The routes, in the order the opening runs them.
-ROUTES: Final = ('tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins', 'review-links')
+ROUTES: Final = ('tokens', 'participant-tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins',
+                  'review-links')
 
 
 @dataclass(frozen=True)
@@ -90,15 +102,25 @@ class OpeningSteps:
     writes_store: writes.Store
     #: The migration key for default (the serving rows' keyed digests: migrate_copy.py ``migration_key``).
     key: Callable[[str], bytes]
-    #: The plugins whose ``PLUGIN#`` rows the ``plugins`` route records (M2's plugins step's).
-    plugins: Sequence[str]
+    #: The plugins whose ``PLUGIN#`` rows the ``plugins`` route records, given default's id, read when the route runs
+    #: (migration_wiring.py ``plugins_for``: every plugins step's for default, M3's delta's included); None: the route
+    #: stops ``plugins_not_recorded``.
+    plugins: Callable[[str], Sequence[str] | None]
     #: The run's clock (a route's ``deleted_at``, a lookup's ``created_at``).
     now: Callable[[], datetime]
     #: Default's counters' rebuild, given the held store and default's id: its answer, ``status`` ready or not.
     counters: Callable[[Any, str], Mapping[str, Any]]
-    #: Step 7's last check of the deployment's side, given the held store and the run's holder.
-    last_check: Callable[[Any, str], Mapping[str, Any]]
+    #: Step 7's last check of the deployment's side (migration_m3_checks.py ``last_check_all``), given the held store,
+    #: the run's holder and default's id.
+    last_check: Callable[[Any, str, str], Mapping[str, Any]]
+    #: The participants read again right before step 7 marks itself begun (migration_m3_checks.py
+    #: ``reread_participants``, voc-lead's 17:24 of 12-15): an unsubscribe since the last check carried, anything else a
+    #: stop that M4's rollback can still undo. Given the held store, the run's holder and default's id.
+    reread: Callable[[Any, str, str], Mapping[str, Any]]
     max_pages: int = routes.MAX_PAGES
+    #: The ``participant-tokens`` route's own cap: its Scan's pages count every row of voc-participants
+    #: (migration_wiring.py ``scan_pages``, sized from the table); every other route keeps ``max_pages``.
+    scan_pages: int = routes.MAX_PAGES
 
 
 def _route(steps: OpeningSteps, name: str, default: str, key: bytes,
@@ -108,6 +130,8 @@ def _route(steps: OpeningSteps, name: str, default: str, key: bytes,
     store = steps.writes_store.routes
     if name == 'tokens':
         return routes.route_tokens(store, default, key, **common)
+    if name == 'participant-tokens':
+        return routes.route_participant_tokens(store, default, key, **{**common, 'max_pages': steps.scan_pages})
     if name == 'voice-sessions':
         return routes.route_voice_sessions(store, default, key, **common)
     if name == 'deleted-projects':
@@ -115,7 +139,10 @@ def _route(steps: OpeningSteps, name: str, default: str, key: bytes,
     if name == 'forms':
         return routes.route_forms(store, default, key, now=steps.now, **common)
     if name == 'plugins':
-        return routes.route_plugins(store, default, key, plugins=steps.plugins, **common)
+        plugins = steps.plugins(default)
+        if plugins is None:
+            return {'route': name, 'status': 'stopped', 'reason': PLUGINS_NOT_RECORDED}
+        return routes.route_plugins(store, default, key, plugins=plugins, **common)
     return routes.route_review_links(store, default, key, now=steps.now, **common)
 
 
@@ -131,8 +158,10 @@ def _injected_stop(answer: Mapping[str, Any], reason: str, at: str) -> dict[str,
     mark sees why, the validate's commit review)."""
     errored = answer.get('status') == cutover.m1.ERROR
     own = answer.get('reason') or answer.get('error_code')
+    part = answer.get('last_check_step') if reason == LAST_CHECK_REFUSED else None   # 7.603.00: the last check's
+    # own part that stopped, named (the counters' answer never carries one)
     return {**_stop(reason, at, cutover.m1.ERROR if errored else cutover.m1.REFUSED),
-            **({'step_reason': own} if own is not None else {})}
+            **({'step_reason': own} if own is not None else {}), **({'step_part': part} if part is not None else {})}
 
 
 def _guard_for(held: Any, holder: str) -> Callable[[], None]:
@@ -178,9 +207,15 @@ def _opened(steps: OpeningSteps, held: Any, holder: str, default: str, freeze_ho
     counted = steps.counters(held, default)
     if counted.get('status') != cutover.m1.READY:
         return _injected_stop(counted, COUNTERS_REFUSED, STEP_COUNTERS)
-    checked = steps.last_check(held, holder)
+    checked = steps.last_check(held, holder, default)
     if checked.get('status') != cutover.m1.READY:   # before open_writes drops the saved links (7.505.00's carry)
         return _injected_stop(checked, LAST_CHECK_REFUSED, STEP_LAST_CHECK)
+    # 7.603.00 (5d-2): the participants read again, the last read before the mark, so an unsubscribe since the last
+    # check reaches default's copy; its stop comes before the mark, so M4's rollback can still undo it
+    reread_at = steps.now()   # the window starts as the re-read begins: a row it walked can change while it walks
+    read_again = steps.reread(held, holder, default)
+    if read_again.get('status') != cutover.m1.READY:
+        return _injected_stop(read_again, REREAD_REFUSED, STEP_REREAD)
     # 7.533.00 (round 1's S-2): from here step 7 is forward-only; the freeze row says so, so a resume that stops
     # after it is resumed again whatever the hold's end (the rollback cannot undo a begun open_writes)
     if not _renewed(guard):
@@ -191,8 +226,19 @@ def _opened(steps: OpeningSteps, held: Any, holder: str, default: str, freeze_ho
     if opened.get('status') != 'ready':
         return _stop(opened.get('reason'), str(opened.get('stopped_at') or writes.OPEN_WRITES))
     # the check's answer handed to the close, never taken again after the saved links' delete
-    return cutover.close_held(steps.store, held, holder, default, freeze_holder,
-                              last_check=lambda _held, _holder: checked, listing=listing)
+    closed = cutover.close_held(steps.store, held, holder, default, freeze_holder,
+                                last_check=lambda _held, _holder: checked, listing=listing)
+    # 7.603.00: the counters' note of the deployment's drift, kept for the run's report (never a stop)
+    drift = {'counters_drift': counted['drift'], 'counters_drift_rows': counted.get('drift_rows')} if counted.get(
+        'drift') else {}
+    if counted.get('drift_unread') is True:   # the note's read failed: said, never read as no drift
+        drift['counters_drift_unread'] = True
+    # the window an unsubscribe by a token step 5 did not stamp still writes the deployment's row (the runbook's): the
+    # re-read's start to the close's end; the re-read's own carries only (the last check's, named again, are
+    # carried_earlier)
+    reread = {'reread_seconds': round(max((steps.now() - reread_at).total_seconds(), 0.0), 3),
+              'reread_carried': sum(1 for carry in read_again.get('carried') or () if not carry.get('carried_earlier'))}
+    return {**closed, **drift, **reread}
 
 
 def _phases(steps: OpeningSteps, held: Any, holder: str, default: str, *, routes: bool,
@@ -252,7 +298,10 @@ def _hold(steps: OpeningSteps, freeze_holder: str, hold_max_seconds: int, guard:
         return _stop(HOLD_ALARM_NOT_SET, STEP_HOLD)
     if not steps.store.record_hold(freeze_holder, hold_until, held_at.isoformat()):
         return _stop(HOLD_NOT_RECORDED, STEP_HOLD)
-    return {'status': cutover.m1.READY, 'outcome': HELD, 'freeze_lifted': False, cutover.HOLD_UNTIL: hold_until}
+    # 7.603.00 (j): the hold's own alarm covers the freeze from here; a check left fires, finds the hold, prints nothing
+    left = {} if steps.store.delete_freeze_check(freeze_holder) else {'freeze_check_left': True}
+    return {'status': cutover.m1.READY, 'outcome': HELD, 'freeze_lifted': False, cutover.HOLD_UNTIL: hold_until,
+            **left}
 
 
 def resumed_opening_for(steps: OpeningSteps) -> Callable[[Any, str, str, str], dict[str, Any]]:

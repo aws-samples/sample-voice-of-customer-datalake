@@ -1,6 +1,6 @@
 """Fixtures and helpers for the tests of M3-4's routes (scripts/workspaces/migration_routes.py), against moto DynamoDB:
-the module loaded by path, voc-projects (holding the test module's ``ROWS``) and voc-workspaces, the routes' store
-over them. A test module imports the fixtures by name."""
+the module loaded by path, voc-projects (holding the test module's ``ROWS``), voc-participants (its
+``PARTICIPANT_ROWS``, none when it has none) and voc-workspaces, the routes' store over them. A test module imports the fixtures by name."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
@@ -20,6 +20,9 @@ MIGRATION_KEY = b'k' * 32
 PROJECTS = 'voc-projects'
 WORKSPACES = 'voc-workspaces'
 AGGREGATES = 'voc-aggregates'
+PARTICIPANTS = 'voc-participants'
+#: The routes' and the undo's family tables, by their logical names (the moto tables are named alike).
+FAMILY_TABLES = {PROJECTS: PROJECTS, AGGREGATES: AGGREGATES, PARTICIPANTS: PARTICIPANTS}
 
 
 @pytest.fixture(scope='module')
@@ -32,18 +35,21 @@ def routes() -> Iterator[ModuleType]:
 @pytest.fixture
 def tables(request: pytest.FixtureRequest) -> Iterator[tuple[Any, Any]]:
     """Inside moto: voc-projects holding the requesting test module's ``ROWS``, voc-aggregates its
-    ``AGGREGATE_ROWS`` (none when it has none; the ``aggregates`` fixture), and an empty voc-workspaces."""
+    ``AGGREGATE_ROWS`` (none when it has none; the ``aggregates`` fixture), voc-participants its
+    ``PARTICIPANT_ROWS``, and an empty voc-workspaces."""
     from moto import mock_aws
 
     from shared.test.moto_tables import create_pk_sk_table
 
     with mock_aws():
         projects, workspaces = create_pk_sk_table(PROJECTS), create_pk_sk_table(WORKSPACES)
-        aggregates = create_pk_sk_table(AGGREGATES)
+        aggregates, participants = create_pk_sk_table(AGGREGATES), create_pk_sk_table(PARTICIPANTS)
         for row in request.module.ROWS:
             projects.put_item(Item=dict(row))
         for row in getattr(request.module, 'AGGREGATE_ROWS', ()):
             aggregates.put_item(Item=dict(row))
+        for row in getattr(request.module, 'PARTICIPANT_ROWS', ()):
+            participants.put_item(Item=dict(row))
         yield projects, workspaces
 
 
@@ -67,7 +73,7 @@ def routes_store(routes: ModuleType, tables: tuple[Any, Any], page_rows: int = 1
 
     projects, workspaces = tables
     return routes.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'),
-                                 {PROJECTS: projects.name, AGGREGATES: AGGREGATES}, workspaces.name,
+                                 {**FAMILY_TABLES, PROJECTS: projects.name}, workspaces.name,
                                  page_rows=page_rows)
 
 
