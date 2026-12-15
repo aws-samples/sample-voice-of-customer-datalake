@@ -18,6 +18,64 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.596.00] - 2026-12-15
+
+3h-M3, the owner's follow-up 2 (12-14, "Yes, all four"): M1, run again by M3 under its freeze, no longer counts the
+queue of an email intake that holds its own mail, so that mail no longer makes `run --apply` refuse. M1's dry run and
+M3's check only (an operator's script); nothing a person uses changes.
+
+### Changed
+
+- **Under M3's own freeze a held intake's queue is left out** (`scripts/workspaces/migrate_default.py` `held_intake`,
+  `intake_holds_its_mail`, `run_dry_run`): when M1 runs under M3's own lock (`own_lock_holder`) and the stacks' one
+  email intake function reports 7.595.0 or later (`APP_VERSION`, already read for the release check), that intake's
+  queue is left out of the drain (`--wait`) and of precondition 6's `queues_empty`, which names how many wait there.
+  From 7.595.00 such an intake decides no email and writes nothing while the freeze row stands, so its queue then
+  carries no work, only mail waiting for the row to go; before, that mail made the check under the freeze refuse
+  (`refused_under_freeze`, "work in flight"). The intake's DLQ, every queue before the freeze, the queue of an
+  older intake or of one whose version cannot be read (or of none, or two), and an intake queue whose count SQS
+  did not answer are counted as before.
+
+### Upgrade notes
+
+- **Carried with 7.595.00,** whose intake holds its mail: together, M3's runbook takes no operator hold of the intake
+  and no resume (docs/multi-workspace.md, the cut-over mark's step 1, "Email during the freeze"). With an older
+  intake this release changes nothing: its queue is counted, and the manual hold stays the runbook.
+
+### Tests
+
+- `lambda/email_intake/test/test_m1_trusts_this_intake.py` (new, LOCKSTEP with `INTAKE_HOLDS_ITS_MAIL`): this
+  checkout's intake raises `MigrationFrozen` while the freeze row stands, before any other read; the checkout is a
+  release M1 trusts; and `INTAKE_HOLDS_ITS_MAIL` is the release whose section brought `MigrationFrozen`, so a
+  renumber moves both (the carry's, 7.615.00 to 7.595.00, is held by it).
+- `lambda/shared/test/test_migrate_default_held_intake.py` (new): under M3's own lock a held intake's waiting mail is
+  not counted and is named, from the first release that holds it and in a prefixed deployment; before the freeze
+  it is counted; an older intake's, one with an unreadable or suffixed version, and with no intake function or two,
+  is counted under the freeze too; an intake count SQS did not answer refuses; the intake DLQ is counted whatever
+  the intake; the drain settles with the held queue waiting (no wait spent on it); the intake's queue and function
+  share the base name the stack gives them (LOCKSTEP: `lib/stacks/ingestion-stack.ts`). Red first on 3e675851b;
+  `>` for `>=` in `intake_holds_its_mail` is red at the first release's case. The M1 and M3 suites pass.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.596.00 seeded with its tests; an e2e `no-user-flow` exemption proposed
+  (an operator's script, no page a browser reaches).
+
+### Load
+
+None: the intake's version is the release check's read, the queues' depths M1 already reads.
+
+### Tenet check
+
+- **Tenet 6 and D8:** M3's check under the freeze still refuses on any work the deployment has in flight; only mail
+  held by an intake that writes nothing until the row goes is left out, and only then.
+- **D5:** nothing is dropped: the held mail is named and stays on its queue; a freeze past about 6 hours spends
+  its spare receives, and one of about 12 hours or more moves it to the intake DLQ (7.595.00), counted here and
+  redriven after the freeze.
+- **Tenets 1 to 5, 7, D1 to D4, D6, D7:** untouched; the tenet-6 gap 7.595.00 names (every email waits under the
+  freeze, a workspace's own too) is unchanged here.
+- **What it is not:** no change to the intake (7.595.00), to M1's checks before the freeze, or to any other queue.
+
 ## [7.595.00] - 2026-12-15
 
 3h-M3, the owner's follow-up 1 (12-14, "Yes, all four"): the email intake holds its own mail while M3's freeze row
@@ -50,8 +108,9 @@ outside a freeze.
   stands. Alone, this release leaves the window the manual hold has (docs/multi-workspace.md, step 1).
 - **The manual hold is then not needed:** with an intake that reports 7.595.0 or later (the
   `EmailIntakeFunction`'s `APP_VERSION`) and 7.596.00's M1, M3's runbook takes no operator hold and no resume.
-  A freeze longer than the hold's cap (4 hours) and the steps outside it sends the waiting mail to the alarmed
-  intake DLQ, expected during a long planned freeze: redrive it only once the freeze row is gone, within 14 days of
+  A freeze longer than the hold's cap (4 hours) and the steps outside it spends the queue's spare receives, and
+  one of about 12 hours or more sends the waiting mail to the alarmed intake DLQ, expected during a long planned
+  freeze: redrive it only once the freeze row is gone, within 14 days of
   the email's arrival (its object stays in `inbound/` 90).
 
 ### Tests

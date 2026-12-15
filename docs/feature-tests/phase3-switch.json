@@ -251584,6 +251584,160 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.596.00",
+      "aliases": [
+        "7.596.0"
+      ],
+      "title": "3h-M3, the owner's follow-up 2 (12-14, \"Yes, all four\"): M1, run again by M3 under its freeze, no longer counts the queue of an email intake that holds its own mail, so that mail no longer makes run…",
+      "source": {
+        "changelog": "7.596.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_under_m3s_own_freeze_a_held_intakes_waiting_mail_is_not_counted",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_before_the_freeze_the_intake_queue_is_counted_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_an_intake_that_does_not_hold_its_mail_is_counted_under_the_freeze_too[older]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_intake_dlq_is_counted_under_the_freeze_whatever_its_intake",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_drain_under_the_freeze_settles_with_the_held_intake_queue_waiting",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_intakes_function_and_queue_share_the_base_name_the_stack_gives_them",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_first_release_that_holds_its_mail_is_held",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_with_no_intake_function_or_two_the_intake_queue_is_counted[none]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_a_prefixed_deployments_held_intake_queue_is_held",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_an_intake_queue_whose_count_was_not_read_refuses_as_any_unread_count",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e346e46f181473c2b970133fd09f04892e064c9ffbcb4a7c8bf64d3eae8bcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_the_release_m1_trusts_is_the_one_that_brought_the_intakes_freeze_hold",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f26a917675e821af0f754e16c48e40cb73f154904f88bb5bf16087031961dfd3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_this_checkout_is_a_release_m1_trusts",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f26a917675e821af0f754e16c48e40cb73f154904f88bb5bf16087031961dfd3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_while_the_freeze_row_stands_this_intake_raises_migration_frozen_before_any_other_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f26a917675e821af0f754e16c48e40cb73f154904f88bb5bf16087031961dfd3",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's script changes, run by hand from a checkout: M1's dry run (scripts/workspaces/migrate_default.py) and M3's check under its own freeze. No page, route or answer the web app reaches changes, and no dev mock or e2e fixture runs M1 or writes a freeze row; the unit tests drive run_dry_run over injected readers.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

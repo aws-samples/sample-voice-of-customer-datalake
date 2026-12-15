@@ -245,6 +245,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.591.00 | Part A's follow-up (7.582.00's landing review; voc-lead's 12:03): **an ended engineering run held back by a live child run** (it reads the run's seeds) is counted apart, `engineering_runs_held_by_child`, its holding children named on the job's and audit rows (`engineering_runs_holding`, at most 50 ids, `more` past them) and in the panel's follow-up of its own, the runs an admin waits for or stops; `engineering_runs_complete` stays false while any is held. **A restart that lands during the walk** leaves no seeds: the run's `CHILD#` rows are read again just before it is cleared, and a new child's seeds go first (`engineering_actors.py` `relisted`). With voc-eval's test points and part A's validate findings. Load: one more `CHILD#` page read per reached run. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.591.00. |
 | 7.592.00 | 3h-M3, **(e4)'s webhooks precondition, held** (train 59; no answer changes: one log line, tests and words): a webhook without `WORKSPACES_TABLE` cannot tell the move, and never serves the deployment's address deployment-wide, before the move or after it: `_marked_delivery` routes it nowhere and `handle`'s freeze check fails closed on the freeze it cannot read (the retryable 503, nothing archived or queued, counted `DeploymentFreezeUnreadable`), as since M3-2 (7.551.00). Pinned on the real freeze path (`plugins/_shared/test/test_base_webhook_no_table.py`, red when an unreadable freeze is read as open); `_marked_delivery`'s words and (e4)'s bullet say so. |
 | 7.595.00 | 3h-M3, **the intake holds its own mail while M3's freeze row stands** (the owner's follow-up 1, 12-14; nothing changes outside a freeze): the email intake reads the freeze row first for every email and, while it stands, decides none and writes nothing (no dedupe row, counter, message or raw copy; the object stays in `inbound/`), the record failed with its message invisible for 90 minutes (`FREEZE_RETRY_SECONDS`, counted `EmailDeferredFrozen`); once the close lifts the row it is decided by the move as it then stands (an alias's for default, once; after a rollback, the deployment's). A failed read fails the record. No grant: the freeze read is 7.586.00's. Load: one strongly consistent GetItem more per email (two before any migration, one while frozen, four once moved, at most two workers). [The cut-over mark](#the-cut-over-mark), step 1. |
+| 7.596.00 | 3h-M3, **M1 under M3's own freeze leaves out a held intake's queue** (the owner's follow-up 2, 12-14; M1's dry run and M3's check under its freeze, an operator's script; nothing a person uses changes): run again by `run --apply` under its own lock, M1 leaves the email intake's queue out of its drain and of `queues_empty` when the intake function reports 7.595.0 or later (`APP_VERSION`), whose intake decides no email while the freeze row stands, so its waiting mail no longer refuses the run; the check names how many wait there. Its DLQ, the queue before the freeze and that of an older intake (or one whose version cannot be read) are counted as before (`scripts/workspaces/migrate_default.py` `held_intake`). [Quiescence](#quiescence). |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3498,8 +3499,13 @@ has a schedule), the aggregator stream's failures (`voc-aggregator-stream-failur
 after the mark nothing would take it: the operator redrives it while the deployment still serves, or M1 names it
 and the step exits 1; no message without a workspace is mapped to default,
 and not the daily retention window (04:15 UTC). M1 lists what runs; `--wait` waits a bounded time for it to end,
-otherwise the step names it and exits 1. While M2 copies, the deployment keeps serving, and new work may start
-between pages; M3's freeze settles it.
+otherwise the step names it and exits 1. Under M3's own freeze (M1 run again by `run --apply`, its own lock
+passed) the email intake's queue is left out when its intake reports 7.595.0 or later, which decides no email
+while the freeze row stands: its mail only waits there, named in `queues_empty` with its count; its DLQ, and the
+queue of an older intake or before the freeze, are counted as before (7.596.00). After any refusal under the
+freeze, that held mail is still invisible for up to 90 minutes, and the next run's check before the freeze counts
+it: wait until the intake queue reads empty (the cut-over mark's step 1). While M2 copies, the deployment
+keeps serving, and new work may start between pages; M3's freeze settles it.
 
 **How M1 reads it (built, M1b-2, 7.306.00; `scripts/workspaces/migration_quiet.py`).** The jobs and assists by
 voc-jobs' status index (`STATUS#pending`, `STATUS#running`), the agent runs by `RUNS_ACTIVE`, the assistant's plans
@@ -3670,12 +3676,11 @@ could if the runner freed the lock while frozen.
    would be decided for the deployment: one that lands after the delta writes the old keys, a late write that stops M3
    (step 3's verify or step 7's last check finds it). So the mail waits, and SES is never paused (a receipt rule
    turned off can turn senders away for good; nothing here may bounce or lose a mail).
-   - **Which applies:** read the `EmailIntakeFunction`'s `APP_VERSION` (`aws lambda get-function-configuration`) and
-     the checkout's M1 release. An intake of 7.595.0 or later with M1 of 7.596.00 or later: the intake holds its own
-     mail and no operator hold or resume is needed (under M3's own freeze M1 no longer counts the intake queue, whose
-     intake writes nothing while the row stands). An intake of 7.595.0 or later with an older M1: the intake holds its
-     mail, but the window below still holds. An older intake, whatever M1 (7.596.00's M1 counts its queue as before):
-     the manual hold below.
+   - **Which applies,** by the deployed release (the `EmailIntakeFunction`'s `APP_VERSION`, `aws lambda
+     get-function-configuration`; M1's release check holds every function to the checkout's release): 7.596.00 or
+     later, the intake holds its own mail and no operator hold or resume is needed (under M3's own freeze M1 no longer
+     counts the intake queue, whose intake writes nothing while the row stands); 7.595.00 alone, the intake holds its
+     mail, but the window below still applies; older, the manual hold below.
    - **How the intake holds its mail (7.595.00):** it reads the freeze row first for every email
      (`email_intake/intake.py` `deployment_context`) and, while the row stands, decides none and writes no row, not
      even a counter (`MigrationFrozen`; only the CloudWatch metric `EmailDeferredFrozen`): the record is reported
@@ -3687,13 +3692,13 @@ could if the runner freed the lock while frozen.
    - **The receives and the DLQ:** a freeze of up to about 6 hours (the hold's 4-hour cap and about 2 hours for the
      steps before the hold and step 7) waits on the queue within its 9 receives (up to five while it stands, both its
      ends counted), one left to decide the email, two for a model-budget deferral and one spare
-     (`test_freeze_deferral.py` holds the count). A longer one sends the waiting
-     mail to the alarmed intake DLQ: expected then. Redrive the intake DLQ only once the freeze row is gone (the same
+     (`test_freeze_deferral.py` holds the count). A longer one spends those four: a mail that meets only the
+     freeze reaches the alarmed intake DLQ after its 9th receive, about 12 to 13.5 hours into it: expected then. Redrive the intake DLQ only once the freeze row is gone (the same
      strongly consistent read as the manual hold's resume; a redrive while it stands starts another 9 receives of
      waiting), within 14 days of the email's arrival (its object stays in `inbound/` 90).
-   - **After a refusal, with an intake of 7.595.0 or later and an older M1:** there is nothing to resume: wait until
-     the intake queue reads empty on all three counts (up to 90 minutes, its waiting messages' visibility), then run
-     again.
+   - **After any refusal under the freeze, with an intake of 7.595.0 or later:** there is nothing to resume, but the
+     held mail is still invisible for up to 90 minutes, and the next run's check before the freeze counts it: wait
+     until the intake queue reads empty on all three counts (visible, in flight, delayed), then run again.
    - **The window:** `run --apply` checks every queue of the stacks twice (M1's precondition 6, `queues_empty`): before
      the freeze, and again under it after the wait (the longest function timeout plus twice the cache, about 16
      minutes). A mail waiting in the intake queue (held by hand, or by an intake of 7.595.0 or later without 7.596.00)

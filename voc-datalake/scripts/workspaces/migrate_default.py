@@ -75,7 +75,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, cast
@@ -591,10 +591,15 @@ def claims_check(read: Callable[[int, int, str | None], tuple[int, list[str]]], 
                  'none' if found == 0 else f'{found} claims, the first: {", ".join(first)}')
 
 
-def queues_check(depths: Mapping[str, int | None], prefix: str = '', samples: int = 1) -> Check:
+def queues_check(depths: Mapping[str, int | None], prefix: str = '', samples: int = 1,
+                 held: Mapping[str, int | None] | None = None) -> Check:
     """Precondition 6, its queues: the named failure queues are found, every count read, every queue empty (in the
-    last of ``samples`` samples: ``--wait`` samples again while anything is busy)."""
+    last of ``samples`` samples: ``--wait`` samples again while anything is busy). ``held``: the email intake's queue
+    left out under M3's own freeze (``held_intake``), said in the detail."""
     sampled = 'one sample' if samples == 1 else f'the last of {samples} samples'
+    if held:
+        waiting = sum(count or 0 for count in held.values())
+        sampled += f'; the email intake queue is held by its intake under the freeze: {waiting} waiting, not counted'
     missing = [name for name in FAILURE_QUEUES if not any(is_queue(found, name, prefix) for found in depths)]
     if missing:
         return Check(6, 'queues_empty', False, f'failure queues not found in the stacks: {", ".join(missing)}')
@@ -746,6 +751,45 @@ def is_queue(name: str, base: str, prefix: str = '') -> bool:
     return quiet.is_named(name, base, prefix)
 
 
+#: (7.596.00) The email intake's base name (lib/stacks/ingestion-stack.ts): its queue's and its function's alike.
+EMAIL_INTAKE_BASE: Final = 'voc-email-intake'
+#: The first release whose email intake decides no email while M3's freeze row stands (7.595.00,
+#: lambda/email_intake/intake.py ``deployment_context``): its waiting mail sits in its queue, in flight.
+INTAKE_HOLDS_ITS_MAIL: Final = (7, 595, 0)
+
+
+def _release(value: str | None) -> tuple[int, ...] | None:
+    """An ``APP_VERSION`` as numbers (``7.595.0``), or None when it is none or not three numbers."""
+    parts = (value or '').split('.')
+    return tuple(int(part) for part in parts) if len(parts) == 3 and all(part.isdigit() for part in parts) else None
+
+
+def intake_holds_its_mail(deployed: Mapping[str, str | None], prefix: str = '') -> bool:
+    """Whether the stacks' one email intake function reports a release that decides no email under M3's freeze
+    (``INTAKE_HOLDS_ITS_MAIL`` or later): no intake, two, or a version that cannot be read is not."""
+    versions = [value for name, value in deployed.items() if is_queue(name, EMAIL_INTAKE_BASE, prefix)]
+    release = _release(versions[0]) if len(versions) == 1 else None
+    return release is not None and release >= INTAKE_HOLDS_ITS_MAIL
+
+
+def held_intake(read: Callable[[], Mapping[str, int | None]], prefix: str, held: dict[str, int | None]
+                ) -> Callable[[], dict[str, int | None]]:
+    """``read`` (the queues' depths) without the email intake's queue, its count kept in ``held`` for the report: only
+    under M3's own freeze, with an intake that holds its mail (``intake_holds_its_mail``), whose queue then carries no
+    work, only mail waiting for the row to go. Its DLQ is another base, counted as before; a count SQS did not answer
+    stays in, so it refuses as any unread count does. ``held`` is each sample's own."""
+    def depths() -> dict[str, int | None]:
+        held.clear()
+        kept: dict[str, int | None] = {}
+        for name, count in read().items():
+            if count is not None and is_queue(name, EMAIL_INTAKE_BASE, prefix):
+                held[name] = count
+            else:
+                kept[name] = count
+        return kept
+    return depths
+
+
 def retention_check(state: str | None) -> Check:
     """Precondition 9: the retention windows' platform home is written and its upgrade step stripped."""
     return Check(9, 'retention_home_stripped', state == STATE_STRIPPED,
@@ -847,7 +891,12 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
                 'checks': [as_row(check) for check in checks], **more}
 
     try:
-        release = release_check(version, clean, readers.deployed_versions())
+        deployed = readers.deployed_versions()
+        release = release_check(version, clean, deployed)
+        # (7.596.00) under M3's own freeze an intake that holds its mail leaves its queue out: its mail only waits
+        held: dict[str, int | None] = {}
+        if own_lock_holder is not None and intake_holds_its_mail(deployed, prefix):
+            readers = replace(readers, queue_depths=held_intake(readers.queue_depths, prefix, held))
         outcome = readers.s0_outcome()
         if outcome.get('status') == s0.ERROR:  # S0 caught its own AWS error: the dry run's too, never a refusal
             return report(ERROR, [], error_code=outcome.get('error_code'))
@@ -860,7 +909,7 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
                   s12a_check(release.passed), slug_check(holder, release.passed, ours),
                   claims_check(readers.claims, max_pages, holder if ours else None),
-                  queues_check(depths, prefix, samples), work_check(work, samples),
+                  queues_check(depths, prefix, samples, held), work_check(work, samples),
                   schedules_check(readers.schedules, max_pages),
                   migration_lock_check(readers.lock_holder, own_lock_holder),
                   erasure_reaches_check(release.passed), retention_check(readers.retention_state())]
