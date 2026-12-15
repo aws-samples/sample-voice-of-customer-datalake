@@ -59,7 +59,11 @@ REGISTRY_DIFFERS: Final = 'registry_differs'
 
 
 class Refused(copier.ItemRefused):
-    """A row the docshares step will not copy: the engine's ItemRefused for the family, with its ``reason``."""
+    """A row the docshares step will not copy: the engine's ItemRefused for the family, with its ``reason``.
+
+    It takes a reason only, never the row: a link's key is its secret id (``share#<id>``), and a refusal's row would
+    reach the step's report (migrate_copy.py ``_refusal_fields``), which a run writes to its report file and every
+    test shows on a failure."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(FAMILY, reason)

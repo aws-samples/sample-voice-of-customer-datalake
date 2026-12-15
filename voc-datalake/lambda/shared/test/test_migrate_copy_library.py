@@ -83,14 +83,14 @@ def _body(dep, key: str) -> bytes | None:
 def test_a_dry_run_counts_the_library_and_writes_nothing(script, deployment):
     before = rows_by_key(deployment.projects), _keys(deployment)
     report = _run(script, deployment.store, apply=False)
-    assert (report['outcome'], report['families'], report['objects']) == (
-        'would_copy', {'library': 5}, {'would_copy': 2, 'missing': 0})
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'would_copy'), report
+    assert (report['families'], report['objects']) == ({'library': 5}, {'would_copy': 2, 'missing': 0})
     assert (rows_by_key(deployment.projects), _keys(deployment)) == before
 
 
 def test_every_row_and_object_moves_under_defaults_keys(script, deployment):
     report = _run(script, deployment.store)
-    assert (report['status'], report['outcome']) == ('ready', 'copied')
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     counts = report['families']['library']
     assert (counts['read'], counts['copied'] + counts['already'], counts['objects_copied']) == (5, 5, 2)
     ws = deployment.ws
@@ -151,13 +151,16 @@ def test_each_item_row_and_its_objects_go_in_before_its_passages(script, deploym
     assert order[:3] == [f'object {ORIGINAL}', f'object {EXTRACTED}', f'row ITEM#{ITEM}']
     assert order[3].startswith('row C#')
     assert [entry for entry in order if entry.startswith('object ')] == [f'object {ORIGINAL}', f'object {EXTRACTED}']
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     counts = report['families']['library']
     assert (counts['listed'], counts['objects_copied'], counts['objects_already']) == (1, 2, 0)
 
 
 def test_a_dry_run_over_many_pages_counts_each_object_once(script, deployment):
     store = replace(deployment.store, scan_page=one_row_a_page(deployment.store.scan_page))
-    assert _run(script, store, apply=False)['objects'] == {'would_copy': 2, 'missing': 0}
+    report = _run(script, store, apply=False)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'would_copy'), report
+    assert report['objects'] == {'would_copy': 2, 'missing': 0}
 
 
 def test_the_library_is_read_only_for_a_page_that_holds_some_of_it(script, deployment):
@@ -185,6 +188,7 @@ def test_a_rerun_finds_every_row_and_object_and_writes_none_again(script, deploy
     _run(script, deployment.store)
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#library'})
     report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     counts = report['families']['library']
     assert (counts['copied'], counts['already'], counts['objects_copied'], counts['objects_already']) == (0, 5, 0, 2)
     # the item row its passages register before them is found equal, never put again (register_rows' already)
@@ -221,7 +225,7 @@ def test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name(script, dep
     row = {key: value for key, value in {**ITEM_ROW, **changed}.items() if value is not None}
     deployment.projects.put_item(Item=row)
     report = _run(script, deployment.store, apply=apply)
-    assert (report['status'], report['reason']) == ('refused', 'library_item_window_unknown')
+    assert (report['status'], report.get('reason')) == ('refused', 'library_item_window_unknown')
 
 
 STARTED = datetime(2025, 3, 1, 12, 0, tzinfo=UTC)
@@ -261,7 +265,7 @@ def test_an_item_naming_another_object_refuses(script, deployment):
 def test_an_item_without_an_object_key_is_copied_without_one(script, deployment):
     deployment.projects.put_item(Item={key: value for key, value in ITEM_ROW.items() if key != 's3_key'})
     report = _run(script, deployment.store)
-    assert report['outcome'] == 'copied'
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     assert 's3_key' not in copies_of(deployment, deployment.projects)[f'WS#{deployment.ws}#LIBRARY', f'ITEM#{ITEM}']
 
 
@@ -292,8 +296,9 @@ def test_a_stale_item_is_copied_as_it_is_and_its_missing_text_counted(script, de
                                        'extract_token': 't1'})
     deployment.s3.delete_object(Bucket=RAW_BUCKET, Key=EXTRACTED)
     report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     counts = report['families']['library']
-    assert (report['outcome'], counts['objects_copied'], counts['objects_missing']) == ('copied', 1, 1)
+    assert (counts['objects_copied'], counts['objects_missing']) == (1, 1)
     item = copies_of(deployment, deployment.projects)[f'WS#{deployment.ws}#LIBRARY', f'ITEM#{ITEM}']
     assert (item['status'], item['extract_token']) == ('extracting', 't1')
 
@@ -313,7 +318,7 @@ def test_a_row_default_s_delete_could_not_reach_refuses_the_step(script, deploym
     deployment.projects.put_item(Item=row)
     before = rows_by_key(deployment.projects), _keys(deployment)
     report = _run(script, deployment.store, apply=apply)
-    assert (report['status'], report['reason'], report['family']) == ('refused', reason, 'library')
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'library')
     assert (rows_by_key(deployment.projects), _keys(deployment)) == before
 
 
@@ -322,7 +327,7 @@ def test_an_item_row_another_wrote_at_defaults_key_refuses_and_is_never_overwrit
     deployment.projects.put_item(Item=there)
     report = _run(script, deployment.store, apply=True)
     # The page holds the item's passages, so their registration meets the taken key before the Scan's copy does.
-    assert (report['status'], report['reason'], report['family']) == ('refused', 'registry_differs', 'library')
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'registry_differs', 'library')
     assert rows_by_key(deployment.projects)[there['pk'], there['sk']] == there
 
 
@@ -343,11 +348,12 @@ def test_a_walk_resumed_mid_way_finds_its_objects_already(script, deployment):
     that resumes from the checkpoint copy each object once, the rerun finding them ``already``."""
     store = replace(deployment.store, scan_page=one_row_a_page(deployment.store.scan_page))
     first = run_copy_step(script, 'library', store, HOLDER, max_pages=3)
-    assert first['outcome'] == 'more_pages'
+    assert (first['status'], first.get('reason'), first.get('outcome')) == ('ready', None, 'more_pages'), first
     second = run_copy_step(script, 'library', store, HOLDER)
+    assert (second['status'], second.get('reason'), second.get('outcome')) == ('ready', None, 'copied'), second
     counts = second['families']['library']
     # The checkpoint carries the first run's counts: its two copies, then the rerun's two found already.
-    assert (second['outcome'], counts['objects_copied'], counts['objects_already']) == ('copied', 2, 2)
+    assert (counts['objects_copied'], counts['objects_already']) == (2, 2)
     assert {key for key in _keys(deployment) if key.startswith('ws/')} == {
         f'ws/{deployment.ws}/{key}' for key in OBJECTS}
 

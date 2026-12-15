@@ -96,13 +96,13 @@ def _recording(store) -> tuple[Any, list[tuple[str, str]]]:
 def test_a_dry_run_counts_the_family_and_writes_nothing(script, deployment):
     before = rows_by_key(deployment.projects)
     report = _run(script, deployment.store, apply=False)
-    assert (report['status'], report['outcome'], report['families']) == ('ready', 'would_copy', {'projects': 6})
+    assert (report['status'], report.get('outcome'), report.get('families')) == ('ready', 'would_copy', {'projects': 6})
     assert rows_by_key(deployment.projects) == before  # no copy, no registry row, no claim
 
 
 def test_every_row_moves_under_defaults_keys_and_the_registries_first(script, deployment):
     report = _run(script, deployment.store)
-    assert (report['status'], report['outcome']) == ('ready', 'copied')
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     # The two registry rows are put before the page (listed); the Scan finds them there (already).
     assert report['families']['projects'] == {'read': 6, 'copied': 4, 'already': 2, 'changed': 0,
                                               'listed': 2, 'listed_already': 0, **NO_OBJECTS}
@@ -142,7 +142,8 @@ def test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_sta
 def test_the_series_registry_becomes_the_projects_list_of_its_series(script, deployment):
     """A workspace lists a commented series in its project's partition (shared/project_keys.py
     ``comment_series_item``); a copy under ``WS#{d}#COMMENT_SERIES_IDS`` would be a partition the delete never reads."""
-    _run(script, deployment.store)
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     ws = deployment.ws
     copies = copies_of(deployment, deployment.projects)
     listed = copies[f'WS#{ws}#PROJECT#proj_1', f'COMMENT_SERIES#{SERIES}']
@@ -179,7 +180,8 @@ def test_default_s_hard_delete_reaches_every_copied_row(script, deployment):
 
 def test_a_projects_registry_row_and_series_list_are_put_before_any_row_they_name(script, deployment):
     store, written = _recording(deployment.store)
-    _run(script, store)
+    report = _run(script, store)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     ws = deployment.ws
     registry = written.index((f'WS#{ws}#PROJECT_IDS', 'proj_1'))
     series = written.index((f'WS#{ws}#PROJECT#proj_1', f'COMMENT_SERIES#{SERIES}'))
@@ -252,7 +254,8 @@ def test_a_claim_naming_another_workspace_stops_the_step_and_is_never_overwritte
         deployment.projects.put_item(Item=row)
     before = rows_by_key(deployment.projects)
     report = _run(script, deployment.store, apply=apply)
-    assert (report['status'], report['reason'], report['family']) == ('refused', 'claimed_elsewhere', 'projects')
+    assert (report['status'], report.get('reason'), report.get('family')) == (
+        'refused', 'claimed_elsewhere', 'projects')
     assert rows_by_key(deployment.projects) == before  # proj_1's registry row and claim not written either
 
 
@@ -264,7 +267,7 @@ def test_a_series_whose_listing_time_moved_since_is_counted_changed_never_a_stop
     deployment.projects.put_item(Item={**SERIES_ROW, 'listed_at': '2025-02-01T00:00:00+00:00'})
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#projects'})
     report = _run(script, deployment.store)
-    assert (report['status'], report['outcome']) == ('ready', 'copied')
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     assert (report['families']['projects']['changed'], report['families']['projects']['listed_already']) == (1, 2)
 
 
@@ -272,7 +275,8 @@ def test_a_rerun_after_a_stop_finds_its_registry_rows_and_claims_and_writes_none
     first = _run(script, deployment.store)
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#projects'})
     again = _run(script, deployment.store)
-    assert (first['outcome'], again['outcome']) == ('copied', 'copied')
+    assert (first['status'], first.get('reason'), first.get('outcome')) == ('ready', None, 'copied'), first
+    assert (again['status'], again.get('reason'), again.get('outcome')) == ('ready', None, 'copied'), again
     assert again['families']['projects'] == {'read': 6, 'copied': 0, 'already': 6, 'changed': 0,
                                              'listed': 0, 'listed_already': 2, **NO_OBJECTS}
     assert _claimed_by(deployment) == deployment.ws
@@ -287,6 +291,7 @@ def test_a_registry_row_or_claim_missing_alone_is_put_alone(script, deployment, 
     deployment.projects.delete_item(Key=key)
     deployment.workspaces.delete_item(Key={'pk': f'WS#{ws}', 'sk': 'MIGRATION#voc-projects#projects'})
     report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     assert report['families']['projects']['listed'] == 1
     assert _claimed_by(deployment) == ws
     assert (f'WS#{ws}#PROJECT_IDS', 'proj_1') in rows_by_key(deployment.projects)
@@ -294,7 +299,7 @@ def test_a_registry_row_or_claim_missing_alone_is_put_alone(script, deployment, 
 
 def test_a_projects_links_move_with_its_registry_even_before_the_projects_step(script, deployment):
     report = _run(script, deployment.store, 'project_links')
-    assert (report['status'], report['outcome']) == ('ready', 'copied')
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     assert report['families']['projects'] == {'read': 1, 'copied': 1, 'already': 0, 'changed': 0,
                                               'listed': 1, 'listed_already': 0}
     ws = deployment.ws
@@ -315,7 +320,7 @@ def test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made(script, deplo
     deployment.participants.put_item(Item={**LINK, **named})
     before = (rows_by_key(deployment.projects), rows_by_key(deployment.participants))
     report = _run(script, deployment.store, 'project_links')
-    assert (report['status'], report['reason']) == ('refused', 'object_not_moved')
+    assert (report['status'], report.get('reason')) == ('refused', 'object_not_moved')
     assert (rows_by_key(deployment.projects), rows_by_key(deployment.participants)) == before
 
 
@@ -323,7 +328,7 @@ def test_a_link_of_an_unregistered_project_refuses(script, deployment):
     deployment.participants.put_item(Item={'pk': 'PROJECT#proj_2', 'sk': 'LIST#lst_2'})
     before = (rows_by_key(deployment.projects), rows_by_key(deployment.participants))
     report = _run(script, deployment.store, 'project_links')
-    assert (report['status'], report['reason']) == ('refused', 'unregistered_partition')
+    assert (report['status'], report.get('reason')) == ('refused', 'unregistered_partition')
     assert (rows_by_key(deployment.projects), rows_by_key(deployment.participants)) == before
 
 
@@ -343,8 +348,8 @@ def test_a_registry_row_written_after_the_registries_read_refuses_named(script, 
     # first is its order): each refusal names what it found.
     expected = {'unregistered_partition', 'orphan_comment_series'} if registry == 'PROJECT_IDS' else {
         'unregistered_partition'}
-    assert (report['status'], report['family']) == ('refused', 'projects')
-    assert report['reason'] in expected
+    assert (report['status'], report.get('family')) == ('refused', 'projects')
+    assert report.get('reason') in expected, report
     assert rows_by_key(deployment.projects) == before
 
 
@@ -354,7 +359,8 @@ def test_a_registry_past_the_page_cap_refuses_never_judged_on_part(script, deplo
 
     store = replace(deployment.store, query_partition=too_long)
     for apply in (False, True):
-        assert _run(script, store, apply=apply)['reason'] == 'page_cap'
+        report = _run(script, store, apply=apply)
+        assert (report['status'], report.get('reason')) == ('refused', 'page_cap'), report
     assert _claim(deployment) is None
 
 
@@ -392,7 +398,8 @@ def test_a_dry_run_reads_the_registries_with_each_page(script, deployment):
         return (items[:3], {'page': 2}) if cursor is None else (items[3:], None)
 
     report = _run(script, replace(deployment.store, query_partition=query, scan_page=two_pages), apply=False)
-    assert (report['outcome'], report['families']) == ('would_copy', {'projects': 6})
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'would_copy'), report
+    assert report['families'] == {'projects': 6}
     assert reads == ['PROJECT_IDS', 'COMMENT_SERIES_IDS'] * 2
 
 
@@ -408,7 +415,7 @@ def test_the_claims_reader_names_a_claim_naming_no_workspace_as_none_of_defaults
     deployment.projects.put_item(Item={'pk': 'PROJECT_ID#proj_1', 'sk': 'CLAIM', 'claimed_at': CREATED})
     assert script.claim_workspace(deployment.projects, 'proj_1') == ''
     report = _run(script, deployment.store)
-    assert (report['status'], report['reason']) == ('refused', 'claimed_elsewhere')
+    assert (report['status'], report.get('reason')) == ('refused', 'claimed_elsewhere')
 
 
 def test_the_projects_table_setting_is_left_as_it_was(script, deployment, monkeypatch):

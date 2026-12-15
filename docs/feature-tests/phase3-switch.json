@@ -251941,6 +251941,29 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"test only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.599.00",
+      "aliases": [
+        "7.599.0"
+      ],
+      "title": "Tests and a comment only: three follow-ups to 7.559.00's REJECT rewrites, which the owner approved for this train.",
+      "source": {
+        "changelog": "7.599.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and a docstring only: report keys checked where compared in the three test_migrate_copy_* files, 7.516.00's M2 guard's store spy, migration_links.py Refused's docstring; no behaviour change.",
+        "proposed_by": "voc-mp-c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

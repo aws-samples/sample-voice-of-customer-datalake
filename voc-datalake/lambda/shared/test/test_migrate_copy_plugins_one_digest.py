@@ -25,7 +25,8 @@ def script():
 def copied(script):
     """M2's plugins step done; then a one-digest row among the plugins step's records."""
     for world in plugins._deployment(script, plugins.SECRET):
-        assert plugins._run(script, world.store)['outcome'] == 'plugins_migrated'
+        report = plugins._run(script, world.store)
+        assert (report['status'], report.get('outcome')) == ('ready', 'plugins_migrated'), report
         world.workspaces.put_item(Item={'pk': f'WS#{world.ws}', 'sk': f'MIGRATION#plugins#delta#{FREEZE}',
                                         'done': True, 'digest': 'a' * 64})
         yield world
@@ -56,6 +57,16 @@ def test_the_apply_refuses_a_one_digest_record_by_the_steps_name_under_the_lock(
 
 
 def test_outside_the_delta_m2_reads_no_record_and_runs_as_before(script, copied):
-    """M2 judges default's copy by its values alone (``_step_rows`` reads nothing outside the delta)."""
-    report = plugins._run(script, copied.store)
+    """M2 judges default's copy by its values alone (``_step_rows`` reads nothing outside the delta): the store's record
+    reader is never called, and the step runs as before. The spy is on the store's seam (``step_records``), the one
+    reader of a step's records; a read past the store would not be seen here."""
+    reads: list[tuple[Any, ...]] = []
+    real = copied.store.step_records
+
+    def spied(*args: Any) -> Any:
+        reads.append(args)
+        return real(*args)
+
+    report = plugins._run(script, dataclasses.replace(copied.store, step_records=spied))
     assert (report['status'], report.get('outcome'), report.get('reason')) == ('ready', 'plugins_migrated', None)
+    assert reads == []

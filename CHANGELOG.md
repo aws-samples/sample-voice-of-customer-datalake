@@ -18,6 +18,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.599.00] - 2026-12-15
+
+Tests and a comment only: three follow-ups to 7.559.00's REJECT rewrites, which the owner approved for this train. No
+behaviour changes (beyond the version and its template hashes).
+
+### Tests
+
+- **Every report key read where it is compared** (`test_migrate_copy_projects.py`, `test_migrate_copy_review_links.py`
+  and `test_migrate_copy_library.py`, their other tests; 7.559.00 fixed seven). Before, a test read
+  `report['outcome']`, `report['reason']` or a count before comparing anything. So a break that refused the step, or
+  ended it otherwise, crashed with a KeyError instead of failing the test's own check.
+  - A tuple that compares `status` with a refusal's reason reads the other keys with `.get`.
+  - A test that reads a ready report's counts or outcome checks it first, in the test itself:
+    `assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, <outcome>), report`
+    (25 places), checked in the test as `test_migrate_copy_plugins_one_digest.py` checks its own. A helper would make a
+    refusal red in the helper, not in the test, and a test is judged at its own check. A shared module's change would
+    also move the digest of every test that imports it.
+  - The same check comes first in a few other places: a report indexed in place (`_run(...)['objects']`,
+    `['reason']`), and three runs whose report was never checked before the test read what they wrote. Before, those
+    crashed on a missing copy or a `list.index` miss.
+  - **Red first:** each step broken to refuse every row. With the tests at HEAD, 18 of the three files' failures were
+    a KeyError and 2 a `list.index` ValueError; with these, none is. Of the 152 failures, 150 fail at an assertion, 1
+    at its own `pytest.raises` ("DID NOT RAISE"), and 1 is a test that calls `check_row` directly, which raises the
+    broken rule itself. Every one of the other 151 (all but the `check_row` one) is red in its test file, none in a
+    helper. The files are restored. The
+    three files pass (193).
+- **7.516.00's M2 guard proves no record is read**
+  (`test_migrate_copy_plugins_one_digest.py::test_outside_the_delta_m2_reads_no_record_and_runs_as_before`). The
+  store's record reader (`step_records`) is spied, and the test asserts it was never called outside the delta, beside
+  the outcome. Before, it proved the outcome only. The spy is on the store's seam, the one reader of a step's records;
+  a read past the store would not be seen. The file's fixture now checks its setup run's report the same way.
+  - **Red first:** a break that reads the records but ignores them leaves the outcome as it was. The old test was green
+    on it; this one is red at its own assertion. The verdict's own break is red too.
+
+### Changed
+
+- `scripts/workspaces/migration_links.py` `Refused`: a docstring says it takes a reason only, never the row. A link's
+  key is its secret id, and a refusal's row would reach the step's report (migrate_copy.py `_refusal_fields`), which a
+  run writes to its report file and every test shows on a failure.
+
+### Records
+
+- 7.599.00 is kind `no-behaviour`: tests and a docstring only. Its decision (`kind feature -> no-behaviour`,
+  `docs/test-verdicts/7.599.00/decision.md`) and its `all` `no-behaviour` exemption (the registry's entry; its record
+  follows the review) are proposed for review.
+- The four test files' digests change (`test_migrate_copy_projects.py`, `test_migrate_copy_review_links.py`,
+  `test_migrate_copy_library.py`, `test_migrate_copy_plugins_one_digest.py`). Every accepted entry of theirs is
+  judged again at the new digest; what each asserts is the same or stricter.
+
+### Tenet check
+
+- **Trust (T5):** no behaviour change. A broken rule in these steps now fails at the test that names it, with the
+  step's report shown, and M2's no-read rule is proven rather than inferred. A link's secret id stays out of reports
+  by a stated rule.
+- **Scale (S1-S7), One suite (O1-O4):** untouched; tests and a comment.
+- **What it is not:** no change to any step, rule or route.
+
+### Upgrade notes
+
+- None: tests and a comment only.
+
 ## [7.598.00] - 2026-12-15
 
 3h-M3, the owner's follow-up 4 (12-14, "Yes, all four"): question 13's upgrade note, which the owner's acceptance

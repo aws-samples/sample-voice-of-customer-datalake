@@ -62,13 +62,14 @@ def deployment(script, monkeypatch):
 def test_a_dry_run_counts_the_links_and_writes_nothing(script, deployment):
     before = rows_by_key(deployment.projects)
     report = _run(script, deployment.store, apply=False)
-    assert (report['status'], report['outcome'], report['families']) == ('ready', 'would_copy', {'docshares': 2})
+    assert (report['status'], report.get('outcome'), report.get('families')) == (
+        'ready', 'would_copy', {'docshares': 2})
     assert rows_by_key(deployment.projects) == before
 
 
 def test_each_link_and_its_registry_row_move_under_defaults_keys(script, deployment):
     report = _run(script, deployment.store)
-    assert (report['status'], report['outcome']) == ('ready', 'copied')
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     # The registry row is put before the page (listed); the Scan finds it there (already).
     assert report['families']['docshares'] == {'read': 2, 'copied': 1, 'already': 1, 'changed': 0, 'listed': 1,
                                                'listed_already': 0}
@@ -111,7 +112,8 @@ def test_a_links_registry_row_is_put_before_the_link(script, deployment):
         written.append((str(item['pk']), str(item['sk'])))
         return real(table, item)
 
-    _run(script, replace(deployment.store, put_copy=recording))
+    report = _run(script, replace(deployment.store, put_copy=recording))
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     scope = WorkspaceScope(deployment.ws)
     link_key = review_link_key(SHARE, workspace=scope)
     assert written.index((review_link_registry_pk(workspace=scope), SHARE)) < written.index(
@@ -122,6 +124,7 @@ def test_a_rerun_finds_its_rows_and_writes_none_again(script, deployment):
     _run(script, deployment.store)
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#docshares'})
     report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     assert report['families']['docshares'] == {'read': 2, 'copied': 0, 'already': 2, 'changed': 0, 'listed': 0,
                                                'listed_already': 1}
 
@@ -148,7 +151,7 @@ def test_a_registry_row_another_wrote_at_defaults_key_refuses_and_is_never_overw
     there = {'pk': review_link_registry_pk(workspace=scope), 'sk': SHARE, 'project_id': 'proj_9'}
     deployment.projects.put_item(Item=there)
     report = _run(script, deployment.store)
-    assert (report['status'], report['reason']) == ('refused', 'registry_differs')
+    assert (report['status'], report.get('reason')) == ('refused', 'registry_differs')
     assert rows_by_key(deployment.projects)[there['pk'], SHARE] == there
 
 
@@ -187,7 +190,8 @@ def test_the_backfills_progress_row_is_not_a_link(script, deployment):
     deployment.projects.put_item(Item={'pk': 'DOCSHARE_IDS', 'sk': 'MIGRATION#review-registries#progress',
                                        'cursor': 'x'})
     report = _run(script, deployment.store)
-    assert (report['outcome'], report['families']['docshares']['copied']) == ('copied', 1)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
+    assert report['families']['docshares']['copied'] == 1
 
 
 def test_a_registry_row_changed_since_its_copy_is_the_migrations_own_and_counted_changed(script, deployment):
@@ -197,8 +201,9 @@ def test_a_registry_row_changed_since_its_copy_is_the_migrations_own_and_counted
     deployment.projects.put_item(Item={**REGISTRY, 'created_at': '2025-02-01T00:00:00+00:00'})
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#docshares'})
     report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     counts = report['families']['docshares']
-    assert (report['outcome'], counts['changed'], counts['listed_already']) == ('copied', 1, 1)
+    assert (counts['changed'], counts['listed_already']) == (1, 1)
 
 
 def test_a_registry_key_taken_and_gone_again_refuses(script):
@@ -211,6 +216,7 @@ def test_a_registry_key_taken_and_gone_again_refuses(script):
 def test_a_link_and_its_registry_row_on_different_pages_copy_alike(script, deployment):
     """One row a page: the link's registry row is put with whichever of the two the Scan meets first."""
     report = _run(script, replace(deployment.store, scan_page=one_row_a_page(deployment.store.scan_page)))
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     assert report['families']['docshares'] == {'read': 2, 'copied': 1, 'already': 1, 'changed': 0, 'listed': 1,
                                                'listed_already': 1}
 
@@ -242,7 +248,7 @@ def test_the_guard_reads_nothing_for_a_page_without_a_link(script, deployment):
 
     pages = one_row_a_page(deployment.store.scan_page)
     report = _run(script, replace(deployment.store, query_partition=query, read_source=source, scan_page=pages))
-    assert report['outcome'] == 'copied'
+    assert (report['status'], report.get('reason'), report.get('outcome')) == ('ready', None, 'copied'), report
     link_pages = 2  # the link and its registry row, each a page; the other four rows read nothing
     assert len(reads) == link_pages * 3  # the two registries and the linked project's META, per such page
 
