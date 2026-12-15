@@ -254128,6 +254128,80 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "3659d1933"
       }
+    },
+    {
+      "id": "7.601.00",
+      "aliases": [
+        "7.601.0"
+      ],
+      "title": "3h-M3, a follow-up to 7.595.00 (its landing review, the owner's yes): the email intake reads M3's freeze row once per email.",
+      "source": {
+        "changelog": "7.601.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_read_once.py::test_before_the_move_one_freeze_read_and_the_email_is_the_deployments",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ef256412d6b815ed1bc7f6adcf9c3ec38d52397eaa48bacfe9862523dba1b90",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_read_once.py::test_after_the_move_one_freeze_read_and_the_email_is_defaults",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ef256412d6b815ed1bc7f6adcf9c3ec38d52397eaa48bacfe9862523dba1b90",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_read_once.py::test_while_frozen_one_freeze_read_and_the_email_waits",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ef256412d6b815ed1bc7f6adcf9c3ec38d52397eaa48bacfe9862523dba1b90",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_read_once.py::test_route_marked_given_the_freeze_answer_reads_no_freeze_row",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ef256412d6b815ed1bc7f6adcf9c3ec38d52397eaa48bacfe9862523dba1b90",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_read_once.py::test_route_marked_unasked_reads_the_freeze_row_itself",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ef256412d6b815ed1bc7f6adcf9c3ec38d52397eaa48bacfe9862523dba1b90",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The email intake's read of M3's freeze row, once per email instead of twice once moved: no page, no route a person calls, no flow; every outcome as before, pinned by the unit tests through the worker against moto (before the move, after it, while frozen).",
+        "proposed_by": "voc-mp-c",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -189,8 +189,8 @@ class _Counted:
 def test_the_move_is_read_once_per_email(aws, routed_ctx, moved, state):
     """Round 2: the handler reads the move once and ``process_email`` keeps it. 7.595.00 reads the freeze row first:
     two GetItems before any migration (the freeze row, the mark), one while frozen (the freeze row: the email waits,
-    test_freeze_deferral.py), four once moved (the freeze row, then ``route_marked``'s mark, freeze row and default's
-    ``META``)."""
+    test_freeze_deferral.py), three once moved (the freeze row, then ``route_marked``'s mark and default's ``META``:
+    the freeze row is read once, test_freeze_read_once.py)."""
     if state == 'not-moved':
         moved.delete_item(Key=MARK_KEY)
     elif state == 'frozen':
@@ -200,7 +200,7 @@ def test_the_move_is_read_once_per_email(aws, routed_ctx, moved, state):
     assert handler._handle_record(replace(routed_ctx, workspaces=counted), _s3_record(key)) is (state != 'frozen')
     default_meta = {'pk': f'WS#{DEFAULT}', 'sk': 'META'}
     assert counted.keys == {'not-moved': [FREEZE_KEY, MARK_KEY], 'frozen': [FREEZE_KEY],
-                            'moved': [FREEZE_KEY, MARK_KEY, FREEZE_KEY, default_meta]}[state]
+                            'moved': [FREEZE_KEY, MARK_KEY, default_meta]}[state]
 
 
 class FailingRead:

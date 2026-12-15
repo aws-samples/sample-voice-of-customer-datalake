@@ -277,17 +277,21 @@ def claim_vote_route(aggregates: Any, session_id: str, scope: WorkspaceScope, at
                         ConditionExpression='attribute_not_exists(pk)')
 
 
-def route_marked(workspaces: Any) -> RoutedWorkspace | None:
+def route_marked(workspaces: Any, *, frozen: bool | None = None) -> RoutedWorkspace | None:
     """Where a delivery to the deployment's own address goes once M3's cut-over moved the deployment (the webhooks'
     old address, 7.465.00; the email intake's aliases, 7.586.00, the route split's slice C3): None while it has not
     moved (no mark row, or M3's freeze row still standing: the deployment's still, as before), else the
     ``RoutedWorkspace`` of the active workspace the mark names (default, read from its own ``META``). Once writes are
     open a mark naming no workspace id, or a default missing or not active, is ``Unroutable``: never the deployment's.
-    The mark, then the freeze row only when a mark exists, then default's ``META``, each strongly consistent and
-    uncached, so a rollback's cleared mark takes effect at the next delivery; a failed read raises, never read as not
-    moved."""
+    The mark, then the freeze row only when a mark exists (not at all when ``frozen`` is given), then default's
+    ``META``, each strongly consistent and uncached, so a rollback's cleared mark takes effect at the next delivery; a
+    failed read raises, never read as not moved. ``frozen``: the freeze row's answer when the caller has just read it
+    itself, in the same delivery, before the mark (the email intake's ``deployment_context``, 7.595.00), so the row is
+    read once; None reads it here (and ``frozen=True`` answers None, still the deployment's). Read first, it leaves no
+    window a second read would close: M3's mark is written under its own freeze row (the mark's transaction requires
+    it), and under a mark only the close lifts that row, so "no freeze row" then a mark is the closed move."""
     mark = consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES)
-    if mark is None or deployment_frozen(workspaces):
+    if mark is None or (deployment_frozen(workspaces) if frozen is None else frozen):
         return None
     return route_workspace_id(workspaces, mark.get(MIGRATED_TO))
 

@@ -465,14 +465,15 @@ def deployment_context(ctx: IntakeContext) -> IntakeContext:
     ``WorkspacesTableMissing``, the same way (every deployed stack sets ``WORKSPACES_TABLE``). Read once per email: the
     answer is recorded (``move_read``), so a context already read (moved or not; the handler's, then
     ``process_email``'s) or a workspace's is returned as it is, and the two calls can never disagree. The freeze row
-    is read first (7.595.00): while it stands no email is decided (``MigrationFrozen``), so nothing is written."""
+    is read first (7.595.00): while it stands no email is decided (``MigrationFrozen``), so nothing is written. It is
+    read once per email: ``route_marked`` takes the answer (not frozen) instead of reading the row again."""
     if ctx.move_read or ctx.routed is not None:
         return ctx
     if ctx.workspaces is None:
         raise WorkspacesTableMissing
     if deployment_frozen(ctx.workspaces):
         raise MigrationFrozen
-    routed = route_marked(ctx.workspaces)
+    routed = route_marked(ctx.workspaces, frozen=False)
     if routed is None:
         return replace(ctx, move_read=True)
     return replace(ctx, state=ctx.state.in_workspace(routed.scope), routed=routed, move_read=True)

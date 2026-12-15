@@ -18,6 +18,52 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.601.00] - 2026-12-15
+
+3h-M3, a follow-up to 7.595.00 (its landing review, the owner's yes): **the email intake reads M3's freeze row once
+per email.** Once the deployment had moved, each email read it twice: `deployment_context` reads it first (a standing
+freeze decides nothing), then `route_marked` read it again. Behaviour unchanged: what each email becomes before the
+move, after it and while frozen is as before.
+
+### Changed
+
+- `lambda/shared/workspace_routing.py` `route_marked(workspaces, *, frozen=None)`: given the freeze row's answer its
+  caller has just read, it takes it instead of reading the row. With none (every other caller), it reads the row as
+  before.
+- `lambda/email_intake/intake.py` `deployment_context`: it passes `frozen=False`, since a standing freeze has already
+  raised `MigrationFrozen` by then.
+- **The window the second read closed:** it came after the mark read, so in principle a freeze row written between
+  the two reads was caught. That window is shut. M3's mark is written under its own freeze row (the mark's
+  transaction requires it, `scripts/workspaces/migrate_mark.py`), and under a mark only the close lifts the row
+  (`migrate_close.py`). While the row stands, the intake's first read already raises `MigrationFrozen`. So "no freeze
+  row", then a mark, is the closed move: the email is default's, as before.
+- **Load:** once moved, three strongly consistent GetItems per email (the freeze row, the mark, default's `META`),
+  where there were four. Before any migration two, and while frozen one, as before. At most two intake workers.
+- `docs/multi-workspace.md`: the version table.
+
+### Tests
+
+- `lambda/email_intake/test/test_freeze_read_once.py` (new, 5), each count asserted in the test function.
+  - Through the worker: one freeze read per email before the move (the deployment's), after it (default's), and
+    while frozen (the email waits).
+  - `route_marked`: given the answer, it reads no freeze row; unasked, it reads the row itself, and a standing freeze
+    is no move.
+  - **Red first:** after the move the old code read the row twice (`2 == 1`, at the test's own assertion).
+  - Each of three mutants fails a test: the intake not passing the answer, passing the wrong one, and `route_marked`
+    ignoring it.
+- `lambda/email_intake/test/test_deployment_moved.py::test_the_move_is_read_once_per_email`: its moved case pinned the
+  old four reads (the freeze row twice), so it now pins three. The other two cases are unchanged.
+- The intake suite, `test_workspace_routing.py` and `test_route_marked.py` pass (253).
+
+### Tenet check
+
+- **Scale (S1):** one GetItem fewer per email once moved, on the hottest key of the cut-over (the freeze row). No new
+  read, grant, table or route.
+- **Trust (T1-T6):** unchanged. A standing freeze still decides nothing, a failed read still fails the record, and the
+  move is read as before.
+- **One suite (O1-O4):** untouched.
+- **What it is not:** no change to `route_marked`'s other callers or to any outcome.
+
 ## [7.600.00] - 2026-12-15
 
 Train 63's dev-mock steps (the owner's yes, 12-15; named after train 58 for 7.591.00 and 7.588.00): the erasure panel's
