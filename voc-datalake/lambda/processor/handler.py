@@ -11,12 +11,15 @@ import re
 import threading
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any, Final
 
 # Shared module imports
 import boto3
+from aws_lambda_powertools.shared.json_encoder import Encoder
 from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 from aws_lambda_powertools.utilities.idempotency import IdempotencyConfig
 from aws_lambda_powertools.utilities.idempotency.persistence.base import BasePersistenceLayer
+from aws_lambda_powertools.utilities.idempotency.serialization.custom_dict import CustomDictSerializer
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
@@ -1023,6 +1026,48 @@ def _process_record(raw_record: dict) -> dict:
         raise
 
 
+#: The one key of the map a Decimal is saved as in the idempotency store (``_RESULT_SERIALIZER``). None of the
+#: processor's own attributes is named so; a one-key map copied from a source's payload could be, and a replay would
+#: then read that map as a Decimal when its text spells one, or fail the replayed record (``Decimal`` refuses other
+#: text) and leave it to SQS's retry (a replayed record only, within its hour).
+_DECIMAL_TAG: Final = '__decimal__'
+
+
+class _TaggedNumbers(Encoder):
+    """Powertools' JSON encoder, but a Decimal becomes ``{_DECIMAL_TAG: its text}`` rather than bare text."""
+
+    def default(self, obj: Any) -> Any:
+        return {_DECIMAL_TAG: str(obj)} if isinstance(obj, Decimal) else super().default(obj)
+
+
+def _tagged_numbers(value: dict) -> dict:
+    """``value`` with each Decimal, at any depth, as its tag: what the store's JSON keeps exactly."""
+    tagged: dict = json.loads(json.dumps(value, cls=_TaggedNumbers))
+    return tagged
+
+
+def _number_of(mapping: dict) -> Any:
+    """A tag's Decimal, or the map as it was (``json``'s ``object_hook``, which meets every map once)."""
+    if len(mapping) == 1 and isinstance(mapping.get(_DECIMAL_TAG), str):
+        return Decimal(mapping[_DECIMAL_TAG])
+    return mapping
+
+
+def _restored_numbers(value: dict) -> dict:
+    """The inverse of ``_tagged_numbers``: each tag a Decimal again, everything else as it was."""
+    restored: dict = json.loads(json.dumps(value), object_hook=_number_of)
+    return restored
+
+
+#: How a processed item is saved in the idempotency store and read back on a replay (from a user's report and patch,
+#: #600). Powertools' own JSON ``Encoder`` writes a Decimal as text, so without this a replay (the same rows imported
+#: again into the same source within the store's hour, after the first copies were erased) returned every number as a
+#: string, and ``write_to_dynamodb`` stored ``sentiment_score``, ``rating`` and the rest as S, which the aggregator's
+#: arrival transaction refused. A replayed item now holds every attribute in the first copy's type. A record saved
+#: before this (an hour at most) still replays as before.
+_RESULT_SERIALIZER: Final = CustomDictSerializer(to_dict=_tagged_numbers, from_dict=_restored_numbers)
+
+
 def _process_feedback_idempotent(
     raw_record: dict, idempotency_key: str,
     persistence_store: BasePersistenceLayer, config: IdempotencyConfig,
@@ -1037,6 +1082,7 @@ def _process_feedback_idempotent(
         data_keyword_argument="idempotency_key",
         persistence_store=persistence_store,
         config=config,
+        output_serializer=_RESULT_SERIALIZER,
     )
     # The decorator reads `idempotency_key` from the call's keyword arguments as the
     # payload to hash and passes it through; the body has no use for it.

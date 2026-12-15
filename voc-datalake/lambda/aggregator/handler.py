@@ -234,7 +234,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
-from decimal import Decimal, localcontext
+from decimal import Decimal, InvalidOperation, localcontext
 from enum import Enum
 from itertools import groupby
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
@@ -1015,8 +1015,24 @@ def _image_date(item: dict) -> str:
 
 
 def _image_score(item: dict) -> Decimal:
-    """The sentiment score an image contributes to the running average."""
-    return item.get('sentiment_score', Decimal('0'))
+    """The sentiment score an image contributes to the running average.
+
+    A score stored as numeric TEXT is read as the number it spells (from a user's report and patch, #600): a processor
+    result answered from its idempotency store was serialised by Powertools, which writes a Decimal as a string, so a
+    row stored from a replay before the processor's fix (processor/handler.py ``_restored_numbers``) can hold
+    ``sentiment_score`` as S, and an S operand to ``+`` fails the whole TransactWriteItems. Anything that is not a
+    finite number is returned unchanged, so it still fails its own record alone (``_summable_score``).
+    """
+    stored = item.get('sentiment_score', Decimal('0'))  # returned as stored unless it is finite numeric text
+    text = stored
+    if isinstance(text, str):
+        try:
+            parsed = Decimal(text.strip())
+        except InvalidOperation:
+            return stored
+        if parsed.is_finite():
+            return parsed
+    return stored
 
 
 def counter_dimensions(item: dict) -> list[tuple[str, str]]:

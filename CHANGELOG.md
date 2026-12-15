@@ -17,6 +17,53 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.09.01] - 2026-12-15
+
+The aggregator failed every record of a re-imported CSV (from a user's report and patch, #600): the Dashboard stayed
+empty while enrichment succeeded. The processor wraps `process_feedback` in Powertools' `idempotent_function`, which
+saved its result with its JSON `Encoder`, writing a Decimal as text. So a replay (the same rows imported again into the
+same source within the store's hour, after the first copies were erased) returned every number as a string, and
+`write_to_dynamodb` stored `sentiment_score`, `rating` and the rest as S. The aggregator's arrival transaction then
+carried the S score as `:val` in `SET #sum = if_not_exists(#sum, :zero) + :val` on `METRIC#daily_sentiment_avg`, and
+DynamoDB refused the whole TransactWriteItems ("Incorrect operand type for operator or function; operator or function:
++, operand type: S"); the coalesced run's `_summable_score` sent it to `_apply_alone`, which failed the same way. A
+first import was never affected.
+
+### Fixed
+
+- **The processor keeps every number a number on a replay** (`processor/handler.py` `_RESULT_SERIALIZER`, the
+  idempotent function's `output_serializer`): each Decimal, at any depth, is saved as a one-key map of its text and
+  read back as that Decimal; nothing else changes type (text that looks like a number stays text). A replayed item is
+  stored with the first copy's attribute types. A record saved before this deploy (one hour at most) replays as before.
+- **The aggregator reads a numeric-text score as its number** (`aggregator/handler.py` `_image_score`, the one reader
+  of the INSERT, MODIFY, REMOVE and coalesced paths): a str that spells a finite number is that Decimal; non-numeric
+  text, `NaN` and `Infinity` are returned unchanged, so such a record still fails alone.
+
+### Upgrade notes
+
+- **Rows hit by #600 before this release are still missing from the Dashboard, and an edit or erasure of one now
+  reverses it.** Their INSERT failed and was dropped after the stream's retries, so they were never counted; once this
+  release is deployed, a later edit or erasure of such a row lowers a total it never added to. After deploying, run
+  `voc-datalake/scripts/retention/rebuild_aggregates.py` over the affected dates to recount them (a dry run first, then
+  `--apply`; [processing-pipeline.md](docs/processing-pipeline.md)), best before those rows are edited or erased.
+
+### Tests
+
+- `lambda/aggregator/test/test_text_score.py` (new, 14): the average update's `:val` is a Decimal and every `+` operand
+  a number; a real TransactWriteItems through `record_handler` commits (moto); a coalesced run of three text-score
+  inserts fails no record; a row stored with a text score reverses as it arrived, and an edit of it moves the average
+  by the numbers; non-finite or non-numeric text is unchanged; finite numeric text is its Decimal. Red first: 9 failed
+  without the fix (the 5 "unchanged" cases passed).
+- The three poison-record tests that used the numeric text `'0.5'` (`test_arrival_run.py`, `test_removal_run.py`,
+  `test_reversal_claims.py`) use `'n/a'`, so they still test that an unsummable score fails alone.
+- `lambda/processor/test/test_replayed_result_types.py` (new, 5; moto, the real idempotency store): a replay is the
+  first run's item with every number a Decimal; a first run stored, then erased, then the same message's replay
+  stored: N for every number, nested maps and lists too, and text that looks like a number still S; a None result
+  replays as None; the serializer round-trips any result. Red first: the replay and stored-types tests failed without
+  the fix.
+
+Load: unchanged (no read or write more; the idempotency record's JSON a few bytes longer per number).
+
 ## [7.09.00] - 2026-12-07
 
 **Board self sign-up is opt-in**: the feedback boards' and document review links' own user pool is admin-create
