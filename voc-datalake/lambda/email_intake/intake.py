@@ -41,6 +41,7 @@ from shared.email_intake_keys import DOMAIN_BUCKET_PREFIX
 from shared.email_intake_settings import ALIASES
 from shared.ingest_schemas import validate_message
 from shared.logging import logger
+from shared.migration_freeze import deployment_frozen
 from shared.source_policy import policy_message
 from shared.workspace_routing import RoutedWorkspace, Unroutable, route_marked, workspace_payload
 
@@ -84,6 +85,15 @@ class DailyCapError(DeferredError):
     """The overall daily cap is reached: keep the email and try again tomorrow."""
 
     reason = 'daily_cap'
+
+
+class MigrationFrozen(DeferredError):
+    """M3's freeze row stands (7.595.00): no email is decided and nothing is written, no counter either (the handler
+    counts none); the email waits on its queue and comes back once the row is gone, then decided by the move as it
+    stands. While the row stands the move reads as "not moved", so an alias's email would be the deployment's: after
+    the delta, a late write that stops M3 (docs/multi-workspace.md, "The cut-over mark", step 1)."""
+
+    reason = 'migration_freeze'
 
 
 class WorkspacesTableMissing(RuntimeError):
@@ -454,11 +464,14 @@ def deployment_context(ctx: IntakeContext) -> IntakeContext:
     never decided for the deployment, never dropped. Without voc-workspaces the move cannot be told:
     ``WorkspacesTableMissing``, the same way (every deployed stack sets ``WORKSPACES_TABLE``). Read once per email: the
     answer is recorded (``move_read``), so a context already read (moved or not; the handler's, then
-    ``process_email``'s) or a workspace's is returned as it is, and the two calls can never disagree."""
+    ``process_email``'s) or a workspace's is returned as it is, and the two calls can never disagree. The freeze row
+    is read first (7.595.00): while it stands no email is decided (``MigrationFrozen``), so nothing is written."""
     if ctx.move_read or ctx.routed is not None:
         return ctx
     if ctx.workspaces is None:
         raise WorkspacesTableMissing
+    if deployment_frozen(ctx.workspaces):
+        raise MigrationFrozen
     routed = route_marked(ctx.workspaces)
     if routed is None:
         return replace(ctx, move_read=True)

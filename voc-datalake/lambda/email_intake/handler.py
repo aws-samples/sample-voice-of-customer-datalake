@@ -27,6 +27,7 @@ from email_intake.intake import (
     MAX_RAW_BYTES,
     DeferredError,
     IntakeContext,
+    MigrationFrozen,
     Outcome,
     WorkspacesTableMissing,
     deployment_context,
@@ -47,6 +48,11 @@ MAX_VISIBILITY_SECONDS: Final = 43_200
 MIN_DEFER_SECONDS: Final = 60
 #: Deferred mail comes back a few minutes into the new UTC day, after the counters roll over.
 DEFER_UNTIL_MINUTE: Final = 5
+#: (7.595.00) While M3's freeze row stands an email comes back after this long: 90 minutes each receive keeps a freeze
+#: as long as its hold's cap and the steps outside it within the queue's receives, with one left to decide it, one for
+#: a model-budget deferral and one spare for a failed receive (a throttle, a model error; test_freeze_deferral.py
+#: holds the count); past that the alarmed intake DLQ keeps it.
+FREEZE_RETRY_SECONDS: Final = 5400
 #: A kept email's message (E3: no envelope, its headers naming a workspace inbox) comes back after this long: by then
 #: its SES notification has decided it (the retry finds its object gone), else it ends in the alarmed DLQ.
 KEPT_RETRY_SECONDS: Final = 900
@@ -170,10 +176,17 @@ def _handle_object(ctx: IntakeContext, key: str, envelope: tuple[str, ...] | Non
 
 
 def _defer(ctx: IntakeContext, record: dict[str, Any], error: DeferredError) -> None:
+    frozen = isinstance(error, MigrationFrozen)
     queue_url = os.environ.get('INTAKE_QUEUE_URL', '')
     if queue_url and record.get('receiptHandle'):
+        timeout = FREEZE_RETRY_SECONDS if frozen else seconds_until_tomorrow()
         ctx.sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=record['receiptHandle'],
-                                          VisibilityTimeout=seconds_until_tomorrow())
+                                          VisibilityTimeout=timeout)
+    if frozen:
+        # (7.595.00) nothing is written while M3's freeze stands, not even this deferral's count
+        metrics.add_metric(name='EmailDeferredFrozen', unit='Count', value=1)
+        logger.info("Email deferred: M3's freeze stands", extra={'reason': error.reason})
+        return
     # (each target that deferred counts its own: a workspace's cap never bumps the deployment's counters, E2; once
     # moved the deployment's part is default's state there, 7.586.00. The fallback is never reached: a deferral raises
     # only inside process_email's targets, which sets ``states`` to every one that deferred before raising it.)

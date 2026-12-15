@@ -244,6 +244,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.590.00 | 3g3-c Option A's rest, slice 3 (nothing changes while the engineering scope is `default` but the clients' header and M2's copy of the engineering agents): **the engineering agents in default after the move.** Once M3's step 7 deploy makes the scope default's id, every engineering route acts in default for default's admins (`shared/engineering_gate.py`: the request names default, its header resolved through the seam; the deployment's `admins` group grants nothing there), the routes moved even with a header go on with default's own (`opened_in`), and their rows and runs are default's (`runs_workspace`: the launcher, the heartbeat, the Agents API's engineering paths, the owner a run acts as checked against default's admins). M2's `agents` step copies the engineering agents and flows. The web app, the stream and MCP name the engineering agents' workspace on their calls (none before). Not in it: a PRD run in default (refused until a follow-up reads its project there). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.590.00. |
 | 7.591.00 | Part A's follow-up (7.582.00's landing review; voc-lead's 12:03): **an ended engineering run held back by a live child run** (it reads the run's seeds) is counted apart, `engineering_runs_held_by_child`, its holding children named on the job's and audit rows (`engineering_runs_holding`, at most 50 ids, `more` past them) and in the panel's follow-up of its own, the runs an admin waits for or stops; `engineering_runs_complete` stays false while any is held. **A restart that lands during the walk** leaves no seeds: the run's `CHILD#` rows are read again just before it is cleared, and a new child's seeds go first (`engineering_actors.py` `relisted`). With voc-eval's test points and part A's validate findings. Load: one more `CHILD#` page read per reached run. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.591.00. |
 | 7.592.00 | 3h-M3, **(e4)'s webhooks precondition, held** (train 59; no answer changes: one log line, tests and words): a webhook without `WORKSPACES_TABLE` cannot tell the move, and never serves the deployment's address deployment-wide, before the move or after it: `_marked_delivery` routes it nowhere and `handle`'s freeze check fails closed on the freeze it cannot read (the retryable 503, nothing archived or queued, counted `DeploymentFreezeUnreadable`), as since M3-2 (7.551.00). Pinned on the real freeze path (`plugins/_shared/test/test_base_webhook_no_table.py`, red when an unreadable freeze is read as open); `_marked_delivery`'s words and (e4)'s bullet say so. |
+| 7.595.00 | 3h-M3, **the intake holds its own mail while M3's freeze row stands** (the owner's follow-up 1, 12-14; nothing changes outside a freeze): the email intake reads the freeze row first for every email and, while it stands, decides none and writes nothing (no dedupe row, counter, message or raw copy; the object stays in `inbound/`), the record failed with its message invisible for 90 minutes (`FREEZE_RETRY_SECONDS`, counted `EmailDeferredFrozen`); once the close lifts the row it is decided by the move as it then stands (an alias's for default, once; after a rollback, the deployment's). A failed read fails the record. No grant: the freeze read is 7.586.00's. Load: one strongly consistent GetItem more per email (two before any migration, one while frozen, four once moved, at most two workers). [The cut-over mark](#the-cut-over-mark), step 1. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3664,41 +3665,64 @@ could if the runner freed the lock while frozen.
    the deployment's side again); either stops M3. After writes open it is not lost unseen: the cleanup's comparison
    against M3's record finds it, reports it and skips that partition; how such a write is then handled is a reviewed
    design decision for M4, a follow-up below, not designed here. The wait is lengthened before any other migration.
-   **Email during the freeze (the runbook's hold).** SES keeps delivering while the freeze row stands, and the intake
-   worker reads the move as "not moved" while that row stands, the mark there or not (7.586.00, `route_marked`), so an
-   alias's email is still decided for the deployment: one that lands after the delta writes the old keys, a late write
-   that stops M3 (step 3's verify or step 7's last check finds it). So the operator holds the intake's consumer, never
-   SES (a receipt rule turned off can turn senders away for good; nothing here may bounce or lose a mail):
-   - **Hold, right before `run --apply --hold`, only with the intake queue empty:** disable the intake's SQS event
-     source mapping (the `EmailIntakeFunction` mapping in `<prefix>-VocIngestionStack`; `aws lambda
-     update-event-source-mapping --uuid <its id> --no-enabled`), and wait for `Disabled` and for nothing in flight,
-     past the queue's visibility timeout (a batch already received finishes or comes back). SES still accepts every
-     mail: its object waits in `inbound/` (90 days), its notice in the intake queue (14 days' retention). The hold
-     holds every workspace's own inbox mail too (one queue), for as long as it lasts. An operator script does these
-     steps (`m3-ses-pause.sh`: a dry run, `--apply`, `--status` and `--resume`), kept with the owner's run scripts
-     outside this repository; the commands here are the runbook, the script a convenience over them.
-   - **The window it leaves:** `run --apply` checks every queue of the stacks twice, the held intake queue included
-     (M1's precondition 6, `queues_empty`): before the freeze, and again under it after the wait (the longest function
-     timeout plus twice the cache, about 16 minutes). A mail that lands in between makes the run refuse
-     (`dry_run_refused`, or `refused_under_freeze`, which lifts its own freeze, before any mark); with a `--wait` above
-     0 a held queue never drains, so one such mail keeps the freeze (and its 503s) for the whole `--wait`, at most 30
-     minutes, before the refusal. Keep `--wait` as low as the other work allows. After a refusal, resume intake, let
-     it drain, and run again at a quieter time. Once the check under the freeze has passed, a mail only waits.
-   - **Resume only once the freeze row is gone:** after `resume --apply`'s close (step 7), after a rollback that
-     completed (M4), or after a run that refused before the mark (it lifted its freeze). `run --apply` always ends at
-     the hold (step 6) with the mark and the freeze row standing, and so does a run stopped after the mark: keep intake
-     held through both, and through a rollback that refused. Mail released then is decided by the move as it stands:
-     after the close an alias's mail is default's (7.586.00), after a rollback or a refusal the deployment's. Before
-     resuming, read the freeze row (strongly consistent): resume only when it is gone (the operator script's
-     `--resume` does this read and refuses while it stands; by hand, the same `get-item` first). Never longer than
-     the queue's 14 days; the held queue has no alarm of its own (its oldest message's age is in `--status`), the
-     intake DLQ has.
-   - **The deploy during the hold** (step 6's, `-c workspacesNative=true` and `-c engineeringWorkspace`): the mapping
-     is in no flag's reach, but read its state after the deploy; if it reads `Enabled`, disable it again at once.
-   - **Named, not built:** the intake deferring the deployment's alias mail itself while the freeze row stands (a
-     visibility deferral, as a spent model budget defers), which would remove the hold, its window and a forgotten
-     resume; or, smaller, M1's queue check telling a held intake queue (its mapping disabled, nothing in flight) from
-     work in flight, which would close the window only.
+   **Email during the freeze.** SES keeps delivering while the freeze row stands, and the intake worker reads the
+   move as "not moved" while that row stands, the mark there or not (7.586.00, `route_marked`), so an alias's email
+   would be decided for the deployment: one that lands after the delta writes the old keys, a late write that stops M3
+   (step 3's verify or step 7's last check finds it). So the mail waits, and SES is never paused (a receipt rule
+   turned off can turn senders away for good; nothing here may bounce or lose a mail).
+   - **Which applies:** read the `EmailIntakeFunction`'s `APP_VERSION` (`aws lambda get-function-configuration`) and
+     the checkout's M1 release. An intake of 7.595.0 or later with M1 of 7.596.00 or later: the intake holds its own
+     mail and no operator hold or resume is needed (under M3's own freeze M1 no longer counts the intake queue, whose
+     intake writes nothing while the row stands). An intake of 7.595.0 or later with an older M1: the intake holds its
+     mail, but the window below still holds. An older intake, whatever M1 (7.596.00's M1 counts its queue as before):
+     the manual hold below.
+   - **How the intake holds its mail (7.595.00):** it reads the freeze row first for every email
+     (`email_intake/intake.py` `deployment_context`) and, while the row stands, decides none and writes no row, not
+     even a counter (`MigrationFrozen`; only the CloudWatch metric `EmailDeferredFrozen`): the record is reported
+     failed, its message invisible for 90 minutes (`FREEZE_RETRY_SECONDS`). Once the close lifts the row it is decided
+     by the move as it then stands: an alias's for default, once; after a rollback, the deployment's. A freeze row
+     that cannot be read fails the record, never read as no freeze. Every email waits, a workspace's own too (one
+     queue, and the deployment's counters move even for one dropped before routing), where the freeze leaves every
+     other workspace's API writes open: a gap, named in 7.595.00's tenet check.
+   - **The receives and the DLQ:** a freeze of up to about 6 hours (the hold's 4-hour cap and about 2 hours for the
+     steps before the hold and step 7) waits on the queue within its 9 receives (up to five while it stands, both its
+     ends counted), one left to decide the email, two for a model-budget deferral and one spare
+     (`test_freeze_deferral.py` holds the count). A longer one sends the waiting
+     mail to the alarmed intake DLQ: expected then. Redrive the intake DLQ only once the freeze row is gone (the same
+     strongly consistent read as the manual hold's resume; a redrive while it stands starts another 9 receives of
+     waiting), within 14 days of the email's arrival (its object stays in `inbound/` 90).
+   - **After a refusal, with an intake of 7.595.0 or later and an older M1:** there is nothing to resume: wait until
+     the intake queue reads empty on all three counts (up to 90 minutes, its waiting messages' visibility), then run
+     again.
+   - **The window:** `run --apply` checks every queue of the stacks twice (M1's precondition 6, `queues_empty`): before
+     the freeze, and again under it after the wait (the longest function timeout plus twice the cache, about 16
+     minutes). A mail waiting in the intake queue (held by hand, or by an intake of 7.595.0 or later without 7.596.00)
+     makes the run refuse (`dry_run_refused`, or `refused_under_freeze`, which lifts its own freeze, before any mark);
+     with a `--wait` above 0 a waiting message does not drain within it, so one such mail keeps the freeze (and its
+     503s) for the whole `--wait`, at most 30 minutes, before the refusal. Keep `--wait` as low as the other work
+     allows. Once the check under the freeze has passed, a mail only waits.
+   - **The manual hold, for an intake older than 7.595.0** (the runbook for it):
+     - **Hold, right before `run --apply --hold`, only with the intake queue empty:** disable the intake's SQS event
+       source mapping (the `EmailIntakeFunction` mapping in `<prefix>-VocIngestionStack`; `aws lambda
+       update-event-source-mapping --uuid <its id> --no-enabled`), and wait for `Disabled` and for nothing in flight,
+       past the queue's visibility timeout (a batch already received finishes or comes back). SES still accepts every
+       mail: its object waits in `inbound/` (90 days), its notice in the intake queue (14 days' retention). The hold
+       holds every workspace's own inbox mail too (one queue), for as long as it lasts. An operator script does these
+       steps (`m3-ses-pause.sh`: a dry run, `--apply`, `--status` and `--resume`), kept with the owner's run scripts
+       outside this repository; the commands here are the runbook, the script a convenience over them. After a
+       refusal (the window above), resume intake, let it drain, and run again at a quieter time.
+     - **Resume only once the freeze row is gone:** after `resume --apply`'s close (step 7), after a rollback that
+       completed (M4), or after a run that refused before the mark (it lifted its freeze). `run --apply` always ends
+       at the hold (step 6) with the mark and the freeze row standing, and so does a run stopped after the mark: keep
+       intake held through both, and through a rollback that refused. Mail released then is decided by the move as it
+       stands: after the close an alias's mail is default's (7.586.00), after a rollback or a refusal the deployment's.
+       Before resuming, read the freeze row (strongly consistent): resume only when it is gone (the operator script's
+       `--resume` does this read and refuses while it stands; by hand, the same `get-item` first). Never longer than
+       the queue's 14 days; the held queue has no alarm of its own (its oldest message's age is in `--status`), the
+       intake DLQ has.
+     - **The deploy during the hold** (step 6's, `-c workspacesNative=true` and `-c engineeringWorkspace`): the
+       mapping is in no flag's reach, but read its state after the deploy; if it reads `Enabled`, disable it again at
+       once.
 2. **Delta.** The copy runs once more over every family. An item whose source changed since its copy is copied again
    over its own earlier copy, and a row's object (an avatar, a project's file, a library item's file: the only
    objects that change in place) whose source changed is PUT again with `If-Match` on the ETag of the copy it
@@ -4167,8 +4191,9 @@ comparison lands).
       `move_read`, so `process_email` keeps it and reads nothing), asks `shared/workspace_routing.py`
       `route_marked`, the webhooks' `_marked_delivery` rule lifted into `shared/` (the webhooks call it too, their
       plugin check after it, their answers unchanged): the mark row, the freeze row only when a mark exists, then
-      the marked workspace's `META` status, each strongly consistent and uncached. Not moved (no mark, or the freeze
-      still standing): everything as before. Once moved, the part the deployment would decide (a deployment alias,
+      the marked workspace's `META` status, each strongly consistent and uncached. Not moved (no mark): everything
+      as before; while the freeze row stands no email is decided, each waits (7.595.00, step 1's "Email during the
+      freeze"). Once moved, the part the deployment would decide (a deployment alias,
       a local part no workspace claims) is decided for default: default's dedupe rows (`WS#{d}#email_intake#...`,
       each listed for its hard delete), caps, counters (a guard's drop before routing too), model budget, source
       profile and raw copy (`ws/{d}/raw/email_intake/`), the message stamped with default (`workspace_payload`), its
@@ -4181,14 +4206,14 @@ comparison lands).
       stops only `default@<domain>` after the move, not the aliases: its settings page does not say so yet (owed,
       the SPA's, E). **Fails closed:** a mark naming no workspace id, a default missing or not active, a read that
       fails, or a worker without `WORKSPACES_TABLE` (it cannot tell the move) raises before any target is decided or
-      anything written; the record fails, SQS delivers it again (`maxReceiveCount` 8), then the alarmed intake DLQ
+      anything written; the record fails, SQS delivers it again (`maxReceiveCount` 9), then the alarmed intake DLQ
       keeps it, its object still in `inbound/`: never decided for the deployment, never dropped. The first two and
       the missing table each log one fixed line naming the cause and the operator's step (correct the mark or
       default, or set the table, then redrive the DLQ). The intake's role gains the freeze and the mark reads
       (`grantMigrationFreezeRead`, `grantMigrationMarkRead`); default's `META` status read is E2's. The inbound
-      spool (`inbound/`, `inbound-raw/`) stays the deployment's, as E2 left it. Load: one GetItem more per email
-      before any migration (the mark), two while frozen, three once moved, at most two intake workers at once
-      (`INTAKE_MAX_CONCURRENCY`).
+      spool (`inbound/`, `inbound-raw/`) stays the deployment's, as E2 left it. Load (since 7.595.00, which reads
+      the freeze row first): two GetItems per email before any migration (the freeze row, the mark), one while
+      frozen, four once moved, at most two intake workers at once (`INTAKE_MAX_CONCURRENCY`).
     - Named, not in C: the queue consumers' backstop metric; the retention window (not a skip, above); the
       engineering schedules (3g3-c).
     - **A precondition of `run --apply`, held (7.592.00)** (voc-lead, 12-13): a webhook without

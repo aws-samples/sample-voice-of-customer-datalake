@@ -18,6 +18,83 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.595.00] - 2026-12-15
+
+3h-M3, the owner's follow-up 1 (12-14, "Yes, all four"): the email intake holds its own mail while M3's freeze row
+stands, so no email is decided for the deployment after the delta and no operator hold is needed. Nothing changes
+outside a freeze.
+
+### Changed
+
+- **The email intake queue takes 9 receives before its DLQ, was 8** (`lib/stacks/email-intake.ts`
+  `INTAKE_MAX_RECEIVE_COUNT`): the longest freeze is seen on up to five receives (both its ends), and an email still
+  needs one to be decided and up to two for a model-budget deferral, so 8 left no spare (the landing review). An email
+  that fails for another reason is tried once more before the alarmed DLQ.
+- **While the freeze row stands, no email is decided** (`lambda/email_intake/intake.py` `deployment_context`,
+  `MigrationFrozen`; `handler.py` `_defer`): the intake reads the freeze row first, for every email, and while it
+  stands decides none and writes nothing (no dedupe row, counter, processing-queue message or raw copy; the object
+  stays in `inbound/`). The record is reported failed with its message invisible for 90 minutes
+  (`FREEZE_RETRY_SECONDS`), counted `EmailDeferredFrozen` and logged, so SQS delivers it again; this deferral counts
+  no `deferred` either, the deployment's counters being rows the freeze holds still. Once the close lifts the row
+  the email is decided by the move as it then stands: an alias's for default, once (7.586.00); after a rollback, the
+  deployment's, as before. Every email waits, a workspace's own too (one queue, and the deployment's counters move
+  even for one dropped before routing). A freeze row that cannot be read fails the record, never read as no freeze.
+  Before, while the row stood the move read as "not moved" and an alias's email was decided for the deployment: after
+  the delta, a late write that stops M3 (docs/multi-workspace.md, the cut-over mark, step 1).
+
+### Upgrade notes
+
+- **Deploy it with 7.596.00.** While mail waits the intake queue holds it as messages in flight, which M1's queue
+  check under M3's freeze counts as work (`refused_under_freeze`); 7.596.00 stops counting the intake queue under
+  M3's own freeze once the intake reports 7.595.0 or later, since such an intake writes nothing while the row
+  stands. Alone, this release leaves the window the manual hold has (docs/multi-workspace.md, step 1).
+- **The manual hold is then not needed:** with an intake that reports 7.595.0 or later (the
+  `EmailIntakeFunction`'s `APP_VERSION`) and 7.596.00's M1, M3's runbook takes no operator hold and no resume.
+  A freeze longer than the hold's cap (4 hours) and the steps outside it sends the waiting mail to the alarmed
+  intake DLQ, expected during a long planned freeze: redrive it only once the freeze row is gone, within 14 days of
+  the email's arrival (its object stays in `inbound/` 90).
+
+### Tests
+
+- `email_intake/test/test_freeze_deferral.py` (new): while the freeze stands an alias's email waits with nothing
+  written (no mark, a mark, a malformed mark), and so does a workspace's own; once the close lifts the row the
+  waiting email is decided for default once; after a rollback (no mark) it is the deployment's; a freeze row that
+  cannot be read fails the record with nothing written; the 90-minute retry keeps the longest freeze within the
+  queue's receives (both ends of the freeze counted), four left (decide, a model-budget deferral's two, one
+  spare), step 7 counted; the queue takes 9 receives, was 8, so the spare is real (LOCKSTEP:
+  `lib/stacks/email-intake.ts` `INTAKE_MAX_RECEIVE_COUNT`). Red
+  first on 3e675851b: 8 of 8.
+- `test_deployment_moved.py`: `test_the_move_is_read_once_per_email` counts the freeze row first (two GetItems before
+  any migration, one while frozen, where the email now waits, four once moved);
+  `test_while_the_freeze_stands_an_alias_email_is_the_deployments_as_before` is removed: what it pinned is now
+  refused (a retire record below).
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.595.00 seeded with its tests; a retire proposed for 7.586.00's accepted
+  `test_while_the_freeze_stands_an_alias_email_is_the_deployments_as_before` (`docs/test-verdicts/7.586.00/`); the
+  moved digest of 7.586.00's `test_the_move_is_read_once_per_email` to be judged again.
+
+### Load
+
+One strongly consistent GetItem more per email (the freeze row's keys): two before any migration, one while frozen,
+four once moved, at most two intake workers at once (`INTAKE_MAX_CONCURRENCY`). While frozen each waiting email is
+received once every 90 minutes. No new key, table, route or grant (the freeze read is 7.586.00's).
+
+### Tenet check
+
+- **Tenet 6 (tenant isolation, fail-closed) and D8:** no email lands in the deployment's place after the delta; a
+  freeze that cannot be read keeps the email.
+- **D5:** no email is lost or bounced: each waits, SES never paused; past the receives the alarmed DLQ keeps it.
+- **Tenets 1 and 5:** every email is still taken in, later. A workspace's own mail waits for the freeze too: tenet 1
+  and D8 over 5, since even an email dropped before routing moves the deployment's counters, a late write after
+  the delta; and 5 only waits here, it refuses nothing.
+- **Tenet 7 and Scale:** one GetItem more per email, on a key other readers of the freeze already read.
+- **Tenets 2 to 4, D1 to D4, D6, D7:** untouched.
+- **What it is not:** no change to SES, the receipt rule, M1 (7.596.00), or the webhooks; the queue's receives go from 8 to 9 (the landing review), nothing else about the queue.
+  A gap it leaves (tenet 6): a workspace's own mail waits on the deployment's freeze, one queue for all, where the
+  freeze leaves every other workspace's API writes open; routing before counting would end it (named, not built).
+
 ## [7.594.00] - 2026-12-14
 
 Train 60 (voc-lead's 07:59): the voice scratch's untagged-write deny, owed since 7.587.00's landing review, a release

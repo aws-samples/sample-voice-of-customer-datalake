@@ -59,8 +59,11 @@ export const INBOUND_RETENTION_DAYS = 90;
 /** A deleted or overwritten version is gone after a day: the copies are already short-lived. */
 const NONCURRENT_VERSION_DAYS = 1;
 const INTAKE_TIMEOUT = cdk.Duration.minutes(5);
-/** Receives before the DLQ: a deferral (model budget spent) costs up to two per day. */
-export const INTAKE_MAX_RECEIVE_COUNT = 8;
+/**
+ * Receives before the DLQ: a deferral (model budget spent) costs up to two per day, and M3's freeze (7.595.00) up
+ * to five more with one spare (LOCKSTEP: lambda/email_intake/test/test_freeze_deferral.py).
+ */
+export const INTAKE_MAX_RECEIVE_COUNT = 9;
 /** At most this many intake workers at once: bounds Bedrock/Comprehend spend under a mail burst. */
 export const INTAKE_MAX_CONCURRENCY = 2;
 const INTAKE_BATCH_SIZE = 5;

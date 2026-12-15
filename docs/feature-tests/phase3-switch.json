@@ -251500,6 +251500,90 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "f48e8a99a"
       }
+    },
+    {
+      "id": "7.595.00",
+      "aliases": [
+        "7.595.0"
+      ],
+      "title": "3h-M3, the owner's follow-up 1 (12-14, \"Yes, all four\"): the email intake holds its own mail while M3's freeze row stands, so no email is decided for the deployment after the delta and no operator ho…",
+      "source": {
+        "changelog": "7.595.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_while_the_freeze_stands_an_alias_email_waits_and_nothing_is_written[marked]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f8642b0251d2f885e1f101fe62257cae171fcdf1d5272146f730b8db8b2c8b5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_while_the_freeze_stands_a_workspaces_own_email_waits_too",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f8642b0251d2f885e1f101fe62257cae171fcdf1d5272146f730b8db8b2c8b5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_once_the_close_lifts_the_freeze_the_waiting_email_is_decided_for_default_once",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f8642b0251d2f885e1f101fe62257cae171fcdf1d5272146f730b8db8b2c8b5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_once_a_rollback_lifts_the_freeze_with_no_mark_the_waiting_email_is_the_deployments",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f8642b0251d2f885e1f101fe62257cae171fcdf1d5272146f730b8db8b2c8b5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_a_freeze_row_that_cannot_be_read_fails_the_record_never_read_as_no_freeze",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f8642b0251d2f885e1f101fe62257cae171fcdf1d5272146f730b8db8b2c8b5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_the_freeze_retry_outlasts_the_longest_freeze_within_the_queues_receives",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f8642b0251d2f885e1f101fe62257cae171fcdf1d5272146f730b8db8b2c8b5",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "A freeze row is written only by M3's cut-over script on a deployed stack (migrate_cutover.py, its run --apply refused without --hold, a staged rehearsal first), and no dev mock or e2e fixture writes one. What this release changes runs only while that row stands, in the email intake worker, which no page, route or answer a browser reaches. It is checked live in M3's rehearsal on b-: a mail to an alias during the freeze waits (EmailDeferredFrozen, nothing decided), and after the close it is queued for default once.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -9,7 +9,8 @@ own "address on" switch is not asked. An email naming both an alias and default'
 default, with the alias's channel (default 5). A mark naming no workspace, a default missing or not active, or a read
 that fails raises before anything is decided: SQS brings the email back, then the alarmed DLQ keeps it; never decided
 for the deployment, never dropped; so does a worker without voc-workspaces, which cannot tell the move, and each
-logs one fixed line with the operator's step. While the freeze stands, and with no mark, nothing changes.
+logs one fixed line with the operator's step. With no mark nothing changes; while the freeze stands no email is
+decided, it waits on its queue (7.595.00, test_freeze_deferral.py).
 """
 from __future__ import annotations
 
@@ -186,28 +187,32 @@ class _Counted:
 
 @pytest.mark.parametrize('state', ['not-moved', 'frozen', 'moved'])
 def test_the_move_is_read_once_per_email(aws, routed_ctx, moved, state):
-    """Round 2: the handler reads the move once and ``process_email`` keeps it: one GetItem before any migration (the
-    mark), two while frozen (the mark, the freeze row), three once moved (and default's ``META``)."""
+    """Round 2: the handler reads the move once and ``process_email`` keeps it. 7.595.00 reads the freeze row first:
+    two GetItems before any migration (the freeze row, the mark), one while frozen (the freeze row: the email waits,
+    test_freeze_deferral.py), four once moved (the freeze row, then ``route_marked``'s mark, freeze row and default's
+    ``META``)."""
     if state == 'not-moved':
         moved.delete_item(Key=MARK_KEY)
     elif state == 'frozen':
         moved.put_item(Item={**FREEZE_KEY, 'holder': 'migration-m3-run1'})
     counted = _Counted(moved)
     key = put_email(aws, 'new.eml')
-    assert handler._handle_record(replace(routed_ctx, workspaces=counted), _s3_record(key)) is True
+    assert handler._handle_record(replace(routed_ctx, workspaces=counted), _s3_record(key)) is (state != 'frozen')
     default_meta = {'pk': f'WS#{DEFAULT}', 'sk': 'META'}
-    assert counted.keys == {'not-moved': [MARK_KEY], 'frozen': [MARK_KEY, FREEZE_KEY],
-                            'moved': [MARK_KEY, FREEZE_KEY, default_meta]}[state]
+    assert counted.keys == {'not-moved': [FREEZE_KEY, MARK_KEY], 'frozen': [FREEZE_KEY],
+                            'moved': [FREEZE_KEY, MARK_KEY, FREEZE_KEY, default_meta]}[state]
 
 
-class _FailingMark:
-    """voc-workspaces whose mark cannot be read."""
+class FailingRead:
+    """voc-workspaces whose row ``key`` cannot be read (the mark unless given; test_freeze_deferral.py: the freeze
+    row)."""
 
-    def __init__(self, table: Any) -> None:
+    def __init__(self, table: Any, key: dict[str, str] = MARK_KEY) -> None:
         self._table = table
+        self._key = key
 
     def get_item(self, **kwargs: Any) -> dict:
-        if kwargs['Key'] == MARK_KEY:
+        if kwargs['Key'] == self._key:
             raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
         return self._table.get_item(**kwargs)
 
@@ -230,18 +235,8 @@ def _kept_on_the_queue(aws, ctx, lambda_context, monkeypatch) -> MagicMock:
 
 def test_a_mark_that_cannot_be_read_fails_the_record_and_keeps_the_email(aws, routed_ctx, moved, lambda_context,
                                                                           monkeypatch):
-    logger = _kept_on_the_queue(aws, replace(routed_ctx, workspaces=_FailingMark(moved)), lambda_context, monkeypatch)
+    logger = _kept_on_the_queue(aws, replace(routed_ctx, workspaces=FailingRead(moved)), lambda_context, monkeypatch)
     logger.exception.assert_called_once()
-
-
-@pytest.mark.parametrize('marked', [DEFAULT, 'not-a-workspace'], ids=['default', 'malformed'])
-def test_while_the_freeze_stands_an_alias_email_is_the_deployments_as_before(aws, routed_ctx, moved, marked):
-    moved.put_item(Item={**MARK_KEY, MIGRATED_TO: marked})
-    moved.put_item(Item={**FREEZE_KEY, 'holder': 'migration-m3-run1'})
-    _process(aws, routed_ctx, mail(f'feedback@{DOMAIN}'))
-    [message] = queued(aws)
-    assert 'workspace_id' not in message
-    assert int(aws['aggregates'].get_item(Key=inbox.stats_key(DAY))['Item']['accepted']) == 1
 
 
 def test_with_no_mark_an_alias_email_is_the_deployments_as_before(aws, routed_ctx, moved):
