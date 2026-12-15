@@ -1133,6 +1133,33 @@ RELEASE_NOT_WIRED: Final = 'the release check is not wired'
 SWITCH_NOT_WIRED: Final = "(the projects' switch check is not wired)"
 
 
+# (7.598.00) What the CHANGELOG's Upgrade notes of the release that lifts ``run --apply`` (removes
+# ``RUNS_AFTER_M3_2``'s refusal) must name, each by every one of its phrases, matched literally and case-insensitive:
+# question 13 (the owner, 2026-12-10 23:23, "1. accept"): after the move a deployment token routed into default loses
+# the agents tools (api/mcp_global_handler.py ``NOT_OFFERED_TO_A_WORKSPACE_TOKEN``).
+# lambda/shared/test/test_run_apply_lift_notes.py holds the lifting release to it.
+LIFT_UPGRADE_NOTES: Final = (('question 13', ('question 13', 'token', 'agents tools')),)
+_RELEASE_HEADING: Final = re.compile(r'^## \[(\d+\.\d+\.\d+)\][^\n]*$', re.MULTILINE)
+_SECTION_HEADING: Final = re.compile(r'^### ', re.MULTILINE)
+
+
+def lift_notes_missing(changelog: str,
+                       notes: tuple[tuple[str, tuple[str, ...]], ...] = LIFT_UPGRADE_NOTES) -> list[str]:
+    """Of ``notes``, each one that no "### Upgrade notes" of ``changelog`` names, all its phrases in that one
+    section, in a release newer than the one that brought this check: the numbered sections above the oldest one
+    naming ``LIFT_UPGRADE_NOTES`` (so a renumber moves the anchor with it, and a release after the lifting one need not
+    repeat the note; 7.598.00's entry must keep that name). [Unreleased] never counts; with no section naming the
+    check, nothing is newer."""
+    parts = _RELEASE_HEADING.split(changelog)
+    bodies = parts[2::2]   # newest first: each numbered section's body
+    bringing = [index for index, body in enumerate(bodies) if 'LIFT_UPGRADE_NOTES' in body]
+    newer = bodies[:bringing[-1]] if bringing else []
+    upgrades = [part.lower() for body in newer for part in _SECTION_HEADING.split(body)
+                if part.startswith('Upgrade notes')]
+    return [name for name, phrases in notes
+            if not any(all(phrase.lower() in upgrade for phrase in phrases) for upgrade in upgrades)]
+
+
 def run_apply_refused(now: Callable[[], datetime]) -> dict[str, Any]:
     """``run --apply``'s refusal from the command line (``RUNS_AFTER_M3_2``), before any read."""
     return m2.Reporter(RUN, True, now)(m1.REFUSED, reason=RUNS_AFTER_M3_2)

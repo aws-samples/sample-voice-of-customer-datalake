@@ -18,6 +18,46 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.598.00] - 2026-12-15
+
+3h-M3, the owner's follow-up 4 (12-14, "Yes, all four"): question 13's upgrade note, which the owner's acceptance
+(2026-12-10 23:23, "1. accept") placed in the release that lifts `run --apply`, is held to that release by a test, so
+it cannot be forgotten. M3's operator script and a test only; nothing a person uses changes.
+
+### Added
+
+- **What the lifting release's Upgrade notes must name** (`scripts/workspaces/migrate_cutover.py`
+  `LIFT_UPGRADE_NOTES`, beside `run_apply_refused`): today question 13, after the move a deployment token routed into
+  default loses the agents tools (`api/mcp_global_handler.py` `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`), named by its
+  phrases ("question 13", "token", "agents tools"), all in one release's Upgrade notes. `lift_notes_missing(changelog)`
+  returns those no "### Upgrade notes" names in a release newer than the one that brought the check (the oldest section
+  naming `LIFT_UPGRADE_NOTES`, so a renumber moves the anchor with it): the lifting release names it once, and no
+  later release need repeat it. A mention in another section, in the release that brought the check or an older one, or
+  under [Unreleased] does not count.
+
+### Tests
+
+- `lambda/shared/test/test_run_apply_lift_notes.py` (new): while M3's command line still refuses `run --apply`
+  (`RUNS_AFTER_M3_2`, before any read) no newer release names the note yet, and once it does not, one must; a lift
+  is seen (the refusal standing today; a lifted command reading the stacks), with no AWS reachable (boto3's
+  session stubbed); a newer release without the note misses it, one with it names it, a release after the lifting
+  one need not repeat it, and a mention in the bringing or an older release, another section or [Unreleased] does
+  not count; the lift asks for question 13 alone; the note still describes the code (MCP withholds `agents_run`
+  from a workspace-routed token: LOCKSTEP). Red first on 3e675851b (the repository's check and the lift's
+  detection pass while the refusal stands).
+
+### Docs
+
+- docs/multi-workspace.md (g): the lifting release's Upgrade notes and the test that holds them; the 7.598.00 row.
+
+### Tenet check
+
+- **Tenet 6 (built as a service: an accepted behaviour change reaches operators in the upgrade notes) and D8:** the
+  routed token losing the agents tools after the move cannot ship without its upgrade note.
+- **Tenet 4:** the headless client that loses a tool is told why and how to get it back (a token in default).
+- **Tenets 1 to 3, 5, 7, D1 to D7:** untouched (a test and a constant; no runtime change, no cost).
+- **What it is not:** not the upgrade note itself (that release writes it), and no change to MCP or to the refusal.
+
 ## [7.597.00] - 2026-12-15
 
 The owner's follow-up 3 (12-14, "Yes, all four"): an alert on mail waiting too long in the email intake queue, so a

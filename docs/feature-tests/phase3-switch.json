@@ -251826,6 +251826,121 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.598.00",
+      "aliases": [
+        "7.598.0"
+      ],
+      "title": "3h-M3, the owner's follow-up 4 (12-14, \"Yes, all four\"): question 13's upgrade note, which the owner's acceptance (2026-12-10 23:23, \"1. accept\") placed in the release that lifts `run --apply`, is hel…",
+      "source": {
+        "changelog": "7.598.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_the_release_that_lifts_run_apply_names_its_upgrade_notes",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_a_lift_is_seen_today_refused_and_lifted_when_the_refusal_goes",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_a_newer_release_without_the_note_misses_question_13",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_the_note_in_a_newer_releases_upgrade_notes_names_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_a_mention_outside_a_newer_releases_upgrade_notes_does_not_count[bringing-release]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_question_13s_note_still_describes_the_code",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_a_release_after_the_lifting_one_need_not_repeat_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_the_lift_asks_for_question_13_alone",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_run_apply_lift_notes.py::test_the_phrases_split_across_two_releases_do_not_name_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c1b51965fe8ed720fc0431b2759f9606056e4b098393ef45acf74c0de30a0128",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "A constant and a check in M3's operator script (scripts/workspaces/migrate_cutover.py) and a repository test over the CHANGELOG: no page, route or answer the web app reaches changes, and nothing runs at deploy or run time; the unit tests drive the check on fixture CHANGELOGs and the command line.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"test only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

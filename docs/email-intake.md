@@ -148,6 +148,14 @@ Every model call (relevance gate, attachment read) takes one from today's budget
 default 400). Past it, an email that needs a call is **deferred, never dropped**: it stays in `inbound/`,
 its SQS message is hidden until shortly after 00:00 UTC (at most 12 hours per receive), and it is
 retried then. The intake queue allows 9 receives before the DLQ, so a deferral survives several days.
+
+**During M3's freeze (7.595.00).** While the migration's freeze row stands the intake decides no email and writes
+nothing (`MigrationFrozen`, counted `EmailDeferredFrozen`): the record fails with its message hidden for 90 minutes,
+and once the row goes the email is decided by the move as it then stands. A freeze of up to about 6 hours uses up to
+5 of the 9 receives, which leaves a frozen email about a day and a half of model-budget deferrals, not several days;
+one of about 12 hours or more sends it to the alarmed intake DLQ, redriven once the row is gone. The
+`email-intake-age` alert (7.597.00, with alerting on) fires when the queue's oldest message is past 36 hours
+([multi-workspace.md](multi-workspace.md), the cut-over mark, step 1).
 Set the budget to 0 to read no attachments and gate no replies at all (every such email waits).
 
 ## Privacy

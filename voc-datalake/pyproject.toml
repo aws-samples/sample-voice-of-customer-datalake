@@ -78,6 +78,10 @@ ignore_names = [
     # compares the copy's digests with it; until then its tests (test_migration_copy.py, test_migrate_copy_runs.py)
     # call it. A script module the tests load by path, so scripts/vulture_whitelist.py cannot import it.
     "unpacked",
+    # Check: scripts/workspaces/migrate_cutover.py lift_notes_missing (7.598.00) holds the release that lifts
+    # run --apply to its Upgrade notes; only lambda/shared/test/test_run_apply_lift_notes.py calls it, the script
+    # loaded by path, so scripts/vulture_whitelist.py cannot import it.
+    "lift_notes_missing",
     # Called by Python itself when a class is subclassed: shared/ws_repo.py ProjectClaim refuses every subclass.
     "__init_subclass__",
     # The engineering agents' seams that land before their callers (the knowledge pack, the skills store) are kept
