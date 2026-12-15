@@ -1,12 +1,12 @@
 ---
 item: 7.596.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_first_release_that_holds_its_mail_is_held
-digest: 3c0b827f1952e3fc6ae074ef5d8c3ee2f4c511678ddca390ebb5da411721be84
+digest: ed55a65e263d16168cca9272fa31ebeda5c1b07fdf09785a2ec8333d0ea8107b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: 364ebb01c
+tree: 9b19d861a2d440684f1edb91f1787a4d626e3904
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ intake_holds_its_mail needs a release strictly after 7.595.0.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -769,7 +769,7 @@
+@@ -774,7 +774,7 @@
      (``INTAKE_HOLDS_ITS_MAIL`` or later): no intake, two, or a version that cannot be read is not."""
      versions = [value for name, value in deployed.items() if is_queue(name, EMAIL_INTAKE_BASE, prefix)]
      release = _release(versions[0]) if len(versions) == 1 else None
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py F    [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py:80: in test_the_first_release_that_holds_its_mail_is_held
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py:108: in test_the_first_release_that_holds_its_mail_is_held
 E   assert False is True
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_the_first_release_that_holds_its_mail_is_held
-========================= 1 failed, 1 warning in 0.69s =========================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.596.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 364ebb01c, tree 9b19d861): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

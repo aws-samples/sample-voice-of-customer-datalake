@@ -1,12 +1,12 @@
 ---
 item: 7.596.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_before_the_freeze_the_intake_queue_is_counted_as_before
-digest: 3c0b827f1952e3fc6ae074ef5d8c3ee2f4c511678ddca390ebb5da411721be84
+digest: ed55a65e263d16168cca9272fa31ebeda5c1b07fdf09785a2ec8333d0ea8107b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: 364ebb01c
+tree: 9b19d861a2d440684f1edb91f1787a4d626e3904
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ shown_queue masks the account as '<acct>' instead of '<account>'.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -742,7 +742,7 @@
+@@ -747,7 +747,7 @@
  
  def shown_queue(name: str) -> str:
      """A queue's name as the report shows it: its account id replaced (the report never holds an account)."""
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py F    [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py:68: in test_before_the_freeze_the_intake_queue_is_counted_as_before
+voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py:96: in test_before_the_freeze_the_intake_queue_is_counted_as_before
 E   AssertionError: assert 'voc-email-intake-<account>' in 'messages waiting (one sample; any scope: M1 cannot tell whose; approximate): voc-email-intake-<acct>-eu-west-1: 3 (work in flight)'
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py::test_before_the_freeze_the_intake_queue_is_counted_as_before
-========================= 1 failed, 1 warning in 0.73s =========================
+========================= 1 failed, 1 warning in 0.60s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_held_intake.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.596.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 364ebb01c, tree 9b19d861): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
