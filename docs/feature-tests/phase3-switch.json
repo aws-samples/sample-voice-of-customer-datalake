@@ -251738,6 +251738,94 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.597.00",
+      "aliases": [
+        "7.597.0"
+      ],
+      "title": "The owner's follow-up 3 (12-14, \"Yes, all four\"): an alert on mail waiting too long in the email intake queue, so a consumer that no longer receives (M3's manual hold not resumed, a deleted mapping) i…",
+      "source": {
+        "changelog": "7.597.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_intake_age_alarm.py::test_no_alarm_without_the_inbox",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4a69f4894af542d6544225e919cf97bac5d7b47bc36220738f4bf0bb30aae089",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_intake_age_alarm.py::test_one_alarm_on_the_intake_queues_oldest_message_over_the_threshold",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4a69f4894af542d6544225e919cf97bac5d7b47bc36220738f4bf0bb30aae089",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_intake_age_alarm.py::test_the_threshold_clears_a_days_model_budget_deferral",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4a69f4894af542d6544225e919cf97bac5d7b47bc36220738f4bf0bb30aae089",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_intake_age_alarm.py::test_the_alarm_is_one_billed_metric",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4a69f4894af542d6544225e919cf97bac5d7b47bc36220738f4bf0bb30aae089",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/dlq-alarms.test.ts",
+          "name": "the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > names the intake queue by the stack's own name with -c inboundEmailDomain",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7e7a1aa8fc8323beb8b9cd4125526bc37e270a3cebd88639daa0e55f3a9c80d1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/dlq-alarms.test.ts",
+          "name": "the email intake queue's age alarm's queue (7.597.00): only when the inbox exists > passes no intake queue when the inbox is off",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7e7a1aa8fc8323beb8b9cd4125526bc37e270a3cebd88639daa0e55f3a9c80d1",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The alert is created at runtime by the logs API when an admin turns alerting on (Settings, Logs, Alerts), as every alert is: that page and its flow do not change (the same toggle, the same answers), and no dev mock or e2e fixture creates CloudWatch alarms; the unit tests check the alarm definitions and the CDK wiring.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

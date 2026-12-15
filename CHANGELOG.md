@@ -18,6 +18,55 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.597.00] - 2026-12-15
+
+The owner's follow-up 3 (12-14, "Yes, all four"): an alert on mail waiting too long in the email intake queue, so a
+consumer that no longer receives (M3's manual hold not resumed, a deleted mapping) is told before its queue message
+ages out (the email's object stays in `inbound/` 90 days). Like every alert it exists only while an admin has
+alerting on (Settings, Logs, Alerts); nothing changes otherwise.
+
+### Added
+
+- **`email-intake-age`** (`lambda/shared/ops_alerts.py` `_intake_age_alarm`; only with the email inbox): one alarm
+  on the intake queue's `ApproximateAgeOfOldestMessage`, Maximum over one 5-minute period above 36 hours
+  (`INTAKE_AGE_THRESHOLD_SECONDS`), well inside the queue's 14 days. A message is counted only until its third
+  receive (SQS leaves out one received three times or more), and a deferral hides it 12 hours at most per receive,
+  so mail a spent model budget defers is counted for about a day at most and never trips it; nor does mail an
+  intake defers under M3's freeze (7.595.00), or receives and fails: the intake DLQ's alarm covers those. Its
+  description says what to check (the intake function's event source mapping `Enabled`, its logs). CDK passes the
+  queue as
+  `OPS_ALERTS_INTAKE_QUEUE` (`lib/stacks/dlq-alarms.ts` `EMAIL_INTAKE_QUEUE_BASE_NAME`, only with
+  `-c inboundEmailDomain`); the logs API's grants are by alarm name, so none changes.
+
+### Tests
+
+- `lambda/shared/test/test_intake_age_alarm.py` (new): no alarm without the inbox; one alarm on the queue's oldest
+  message over the threshold, its description naming the mapping and the 14 days; the threshold clears a day's
+  model-budget deferral (`email_intake/handler.py` `DEFER_UNTIL_MINUTE`); one billed metric. Red first on 3e675851b:
+  3 of 4 (the no-inbox one a guard).
+- `lib/stacks/dlq-alarms.test.ts`: the intake queue's name passed only with `-c inboundEmailDomain`, by the base
+  name the synthesized ingestion stack's intake queue carries. Red first on 3e675851b at its own line.
+
+### Docs
+
+- docs/deployment.md's alarms table: `email-intake-age`.
+
+### Cost
+
+One more CloudWatch alarm metric, only while alerting is on and only with the inbox.
+
+### Tenet check
+
+- **Tenets 1 and 5 (advanced):** email a consumer that no longer receives (a hold not resumed, a deleted mapping)
+  leaves in the queue is told about a day and a half in, with about twelve days left before the queue's retention
+  would drop its message; D5: no unprocessed mail silently left behind.
+- **Tenet 7:** no fixed cost; one alarm metric per deployment, only while an admin has alerting on; no new route or
+  key.
+- **Tenet 6 (holds):** no IAM change: the logs API's grants stay by the deployment's alarm name prefix.
+- **Tenets 2 to 4, D1 to D4, D6 to D8:** untouched.
+- **What it is not:** no change to the intake, its queue or its receives; not an alarm on mail the intake defers
+  under M3's freeze (the DLQ's alarm covers that).
+
 ## [7.596.00] - 2026-12-15
 
 3h-M3, the owner's follow-up 2 (12-14, "Yes, all four"): M1, run again by M3 under its freeze, no longer counts the

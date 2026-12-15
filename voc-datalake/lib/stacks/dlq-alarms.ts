@@ -47,6 +47,9 @@ export const INGEST_SCHEDULE_DLQ_BASE_NAME = 'voc-ingest-schedule-dlq';
 export const AGGREGATOR_STREAM_FAILURES_BASE_NAME = 'voc-aggregator-stream-failures';
 /** The email inbox's dead-letter queue (VocIngestionStack, only with `-c inboundEmailDomain`). */
 export const EMAIL_INTAKE_DLQ_BASE_NAME = 'voc-email-intake-dlq';
+/** The email inbox's intake queue (VocIngestionStack's `uniqueName('voc-email-intake')`; 7.597.00): its oldest
+ *  message's age alarms (shared/ops_alerts.py `_intake_age_alarm`). */
+export const EMAIL_INTAKE_QUEUE_BASE_NAME = 'voc-email-intake';
 /**
  * The engineering bus's dead-letter queue (VocProcessingStack, only with `-c engineeringAgents=true`;
  * engineering-bus.ts): the inbox rule's undelivered events, the router's, the delivery function's and the report
@@ -316,6 +319,9 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       // Only with the engineering agents: one alarm on their workspace readers' denied reads (shared/ops_alerts.py).
       ...(engineeringAgentsEnabled(stack)
         ? { OPS_ALERTS_ENGINEERING_SERVICES: ENGINEERING_WORKSPACE_READER_SERVICES.join(',') } : {}),
+      // Only with the email inbox (7.597.00): one alarm on the intake queue's oldest message's age.
+      ...(inboundEmailConfig(stack.node)
+        ? { OPS_ALERTS_INTAKE_QUEUE: uniqueName(EMAIL_INTAKE_QUEUE_BASE_NAME) } : {}),
     },
     statements: [
       new iam.PolicyStatement({

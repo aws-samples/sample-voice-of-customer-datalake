@@ -3723,8 +3723,9 @@ could if the runner freed the lock while frozen.
        stands: after the close an alias's mail is default's (7.586.00), after a rollback or a refusal the deployment's.
        Before resuming, read the freeze row (strongly consistent): resume only when it is gone (the operator script's
        `--resume` does this read and refuses while it stands; by hand, the same `get-item` first). Never longer than
-       the queue's 14 days; the held queue has no alarm of its own (its oldest message's age is in `--status`), the
-       intake DLQ has.
+       the queue's 14 days. The `email-intake-age` alert (7.597.00) covers a forgotten resume, mail past 36 hours,
+       but only while alerting is on: turn alerting on before the hold, or check that `<prefix>-email-intake-age`
+       exists; its oldest message's age is in `--status` too, and the intake DLQ alarms on its own.
      - **The deploy during the hold** (step 6's, `-c workspacesNative=true` and `-c engineeringWorkspace`): the
        mapping is in no flag's reach, but read its state after the deploy; if it reads `Enabled`, disable it again at
        once.

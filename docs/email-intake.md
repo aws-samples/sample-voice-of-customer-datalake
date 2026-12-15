@@ -77,7 +77,7 @@ Caps are checked before any model call and are admin-editable in Administration 
 **deferred** exactly like a spent model budget (below): it stays in `inbound/` and is retried after
 00:00 UTC, so a flood can delay real feedback but not lose it. Each deferral counts as `deferred`,
 emits the `EmailDailyCapHit` metric and logs a warning. A flood lasting several days ends in the
-intake DLQ (8 receives), with the email still in `inbound/` until its 90-day expiry.
+intake DLQ (9 receives), with the email still in `inbound/` until its 90-day expiry.
 
 Attachment sizes are taken from the encoded payload before anything is decoded, and only an
 attachment that will be read is decoded.
@@ -147,7 +147,7 @@ email is still ingested.
 Every model call (relevance gate, attachment read) takes one from today's budget (`daily_model_calls`,
 default 400). Past it, an email that needs a call is **deferred, never dropped**: it stays in `inbound/`,
 its SQS message is hidden until shortly after 00:00 UTC (at most 12 hours per receive), and it is
-retried then. The intake queue allows 8 receives before the DLQ, so a deferral survives several days.
+retried then. The intake queue allows 9 receives before the DLQ, so a deferral survives several days.
 Set the budget to 0 to read no attachments and gate no replies at all (every such email waits).
 
 ## Privacy

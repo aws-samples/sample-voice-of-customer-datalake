@@ -1075,7 +1075,8 @@ missing, the alarms themselves say whether alerting is on.
 | `memory-extract-dlq` | `voc-memory-extract-dlq` (Processing): memory-extraction messages that failed 3 times | same |
 | `api-async-failures` | `voc-api-async-failures` (Core): failed/expired async invocations of API-stack Lambdas | same |
 | `briefing-dlq` | `voc-briefing-dlq` (Processing): morning-brief builds that failed 3 times ([docs/briefing.md](briefing.md)) | same |
-| `email-intake-dlq` | `voc-email-intake-dlq` (Ingestion, only with `-c inboundEmailDomain`): received emails that failed 8 times ([docs/email-intake.md](email-intake.md)) | same |
+| `email-intake-dlq` | `voc-email-intake-dlq` (Ingestion, only with `-c inboundEmailDomain`): received emails that failed 9 times ([docs/email-intake.md](email-intake.md)) | same |
+| `email-intake-age` (only with `-c inboundEmailDomain`; one more alarm metric) | `voc-email-intake` (Ingestion): the intake queue's oldest message | Max of `ApproximateAgeOfOldestMessage` > 36 hours over one 5-minute period: mail waiting past a day, as an intake consumer that no longer receives (its event source mapping disabled or deleted, as M3's manual hold leaves it if not resumed) leaves it; check the mapping is `Enabled`. SQS leaves out a message received three times or more, so mail the intake receives and fails, or defers (a spent model budget; M3's freeze from 7.595.00), drops out of it; `email-intake-dlq` covers that path. Like every alert it exists only while alerting is on |
 | `processor-errors` | `voc-feedback-processor` Lambda `Errors` | Sum > 0 over 5 minutes |
 | `aggregator-errors` | `voc-aggregation-processor` Lambda `Errors` | Sum > 0 over 5 minutes |
 | `aggregator-iterator-age` | `voc-aggregation-processor` `IteratorAge` | Max > 15 minutes for 3 consecutive 5-minute periods (dashboard metrics going stale) |

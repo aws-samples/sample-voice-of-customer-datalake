@@ -56,6 +56,9 @@ What is alarmed, and from where, comes from CDK as environment variables:
   (Node) counts its failed reads too, in an EMF line of the same metric and namespace under the service
   ``voc-chat-stream`` (lambda/stream/src/assistant/runtime/deployment-freeze.ts), and the plan-step Lambda (built
   from the same code) under ``voc-plan-step``; both are among the services.
+* ``OPS_ALERTS_INTAKE_QUEUE`` (only with the email inbox, 7.597.00): the intake queue. ONE alarm on its
+  ``ApproximateAgeOfOldestMessage`` over one 5-minute period above ``INTAKE_AGE_THRESHOLD_SECONDS``: mail waiting
+  past a day, as a consumer that no longer receives (its event source mapping disabled or deleted) leaves it.
 """
 from __future__ import annotations
 
@@ -112,6 +115,12 @@ WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC: Final = 'WorkspaceDeleteNeedsOperator'
 FREEZE_METRICS_NAMESPACE: Final = 'VoC'
 FREEZE_UNREADABLE_METRIC: Final = 'DeploymentFreezeUnreadable'
 
+# (7.597.00) Mail older than this in the email intake queue alarms. A message is counted in the age metric only
+# until its third receive (SQS leaves out one received three times or more), and a deferral hides it 12 hours at
+# most per receive (email_intake/handler.py MAX_VISIBILITY_SECONDS), so mail a spent model budget defers is counted
+# for at most about a day: never lower this below that. 36 hours leaves about 12 of the queue's 14 days.
+INTAKE_AGE_THRESHOLD_SECONDS: Final = 36 * 3600
+
 # Deliberately simple and linear (every repetition is bounded or separated by a
 # literal): a local part, one `@`, then two or more dot-separated domain labels.
 # SNS sends the recipient a confirmation mail, which is the real check.
@@ -141,6 +150,7 @@ class AlertTargets:
     retention_service: str = ''
     workspace_delete_service: str = ''
     freeze_services: tuple[str, ...] = ()
+    intake_queue: str = ''
 
 
 def _csv(raw: str | None) -> list[str]:
@@ -175,6 +185,7 @@ def load_targets(env: Mapping[str, str] | None = None) -> AlertTargets | None:
         retention_service=source.get('OPS_ALERTS_RETENTION_SERVICE', '').strip(),
         workspace_delete_service=source.get('OPS_ALERTS_WORKSPACE_DELETE_SERVICE', '').strip(),
         freeze_services=tuple(_csv(source.get('OPS_ALERTS_FREEZE_SERVICES'))),
+        intake_queue=source.get('OPS_ALERTS_INTAKE_QUEUE', '').strip(),
     )
 
 
@@ -359,6 +370,26 @@ def _freeze_unreadable_alarm(targets: AlertTargets, slug: str, services: list[st
     }
 
 
+_INTAKE_AGE_DESCRIPTION: Final = (
+    'Mail has waited in the email intake queue for over 36 hours: the intake no longer receives it (its SQS event '
+    'source mapping disabled or deleted, as by the manual hold of a migration, and not resumed). Check that the '
+    'intake function\'s event source mapping is Enabled and read its logs; mail it receives and fails ends in the '
+    'intake DLQ, which alarms on its own. The queue keeps a message 14 days from its arrival, and the email\'s '
+    'object stays in inbound/ 90.'
+)
+
+
+def _intake_age_alarm(targets: AlertTargets) -> dict[str, Any]:
+    """(7.597.00) The email intake queue's oldest message past ``INTAKE_AGE_THRESHOLD_SECONDS``. SQS leaves out of this
+    metric a message received three times or more, so mail deferred (a spent model budget, M3's freeze) or received
+    and failed drops out of it; the intake DLQ's alarm covers those paths."""
+    return {
+        **_base(targets, 'email-intake-age', _INTAKE_AGE_DESCRIPTION),
+        **_single_metric('AWS/SQS', 'ApproximateAgeOfOldestMessage', ('QueueName', targets.intake_queue), 'Maximum'),
+        'Threshold': INTAKE_AGE_THRESHOLD_SECONDS, 'EvaluationPeriods': 1, 'DatapointsToAlarm': 1,
+    }
+
+
 def _chunks(values: Iterable[str]) -> list[list[str]]:
     """``values`` in alarms of at most ``MAX_METRICS_PER_ALARM`` metrics."""
     items = list(values)
@@ -390,6 +421,8 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
     for number, chunk in enumerate(_chunks(targets.freeze_services), start=1):
         slug = 'deployment-freeze-unreadable' if number == 1 else f'deployment-freeze-unreadable-{number}'
         alarms.append(_freeze_unreadable_alarm(targets, slug, chunk))
+    if targets.intake_queue:
+        alarms.append(_intake_age_alarm(targets))
     return alarms
 
 

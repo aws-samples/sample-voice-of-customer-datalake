@@ -17,10 +17,11 @@ import { z } from 'zod';
 import { VocCoreStack } from './core-stack';
 import {
   ALARM_NAME_PREFIX, ALARM_PUBLISH_SID, ALARM_TOPIC_BASE_NAME, API_ASYNC_FAILURES_QUEUE_BASE_NAME, ENGINEERING_DLQ_BASE_NAME,
-  INGEST_SCHEDULE_DLQ_BASE_NAME, OPS_ALERT_ALARM_BASE_NAME, opsAlertsWiring,
+  EMAIL_INTAKE_QUEUE_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, OPS_ALERT_ALARM_BASE_NAME, opsAlertsWiring,
 } from './dlq-alarms';
 import { ENGINEERING_DLQ_KEY_SID } from './engineering-bus';
 import { EVENTBRIDGE_DLQ_KEY_SID } from './ingestion-schedule-dlq';
+import { synthIngestionStacks } from '../test-support/ingestion-stack-fixture';
 import { apiTemplateAllPlugins, discoverPluginIds, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
@@ -338,6 +339,30 @@ describe('the email inbox DLQ is watched only when the inbox exists', () => {
     const queues = queuesWith({});
     expect(queues).not.toContain('email-intake-dlq');
     expect(queues).toContain('briefing-dlq=voc-briefing-dlq');
+  });
+});
+
+describe("the email intake queue's age alarm's queue (7.597.00): only when the inbox exists", () => {
+  const intakeQueueWith = (context: Record<string, unknown>): string | undefined => {
+    const stack = new cdk.Stack(new cdk.App({ context }), 'Probe');
+    return opsAlertsWiring({ stack, uniqueName: (base) => `${base}-u`, enabledPlugins: [] })
+      .environment.OPS_ALERTS_INTAKE_QUEUE;
+  };
+
+  it("names the intake queue by the stack's own name with -c inboundEmailDomain", () => {
+    expect(intakeQueueWith({ inboundEmailDomain: 'voc.example.com' })).toBe(`${EMAIL_INTAKE_QUEUE_BASE_NAME}-u`);
+    // the queue the ingestion stack synthesizes is named from that base, so the alarm never watches a name no
+    // queue has (a missing metric reads as not breaching)
+    const { ingestion } = synthIngestionStacks([], { inboundEmailDomain: 'voc.example.com' });
+    const names = Object.entries(ingestion.findResources('AWS::SQS::Queue'))
+      .filter(([id]) => id.startsWith('EmailIntakeQueue'))
+      .map(([, queue]) => JSON.stringify(queue.Properties.QueueName));
+    expect(names).toHaveLength(1);
+    expect(names[0]).toContain(`"${EMAIL_INTAKE_QUEUE_BASE_NAME}-"`);
+  }, SYNTH_TIMEOUT_MS);
+
+  it('passes no intake queue when the inbox is off', () => {
+    expect(intakeQueueWith({})).toBeUndefined();
   });
 });
 
