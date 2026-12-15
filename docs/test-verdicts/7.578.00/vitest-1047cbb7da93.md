@@ -1,12 +1,12 @@
 ---
 item: 7.578.00
 test: voc-datalake/lib/stacks/dlq-alarms.test.ts::the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on
-digest: 7dff857cf146c842770fd1916087de08c671665788101f0d9c0904532536d4b0
+digest: 647768cd21ce6241ab519e5a91b371fda9f12bb3296ec031e15b8ae6e31f245e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 0cee5f603
-tree: 2dbe9b42f5ba5ab2a27cd0eecf40c5d7b059cf1b
+sha: 2245904fa
+tree: d96f0bc4e8a5d8a878c17bad9e3ba807f3cfbd9a
 checks:
   tests_item: true
   real_path: true
@@ -50,44 +50,35 @@ diff --git a/voc-datalake/lib/stacks/dlq-alarms.ts b/voc-datalake/lib/stacks/dlq
 ## Red
 
 ```
-     × sums the board's and the broker's failed freeze reads only when the engineering agents are on 11ms
- Test Files  1 failed (1)
-      Tests  1 failed | 24 skipped (25)
+   → expected [] to strictly equal [ 'voc-engineering-board', …(1) ]
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/dlq-alarms.test.ts > the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on
 AssertionError: expected [] to strictly equal [ 'voc-engineering-board', …(1) ]
 - Expected
 + Received
-- [
--   "voc-engineering-board",
--   "voc-engineering-broker",
-- ]
-+ []
- ❯ lib/stacks/dlq-alarms.test.ts:354:8
+    379|       .toStrictEqual(['voc-engineering-board', 'voc-engineering-broker…
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `dlq-alarms.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/dlq-alarms.test.ts > the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 24 skipped (25)
-```
-
-```
- ✓ lib/stacks/dlq-alarms.test.ts > the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on 9ms
- Test Files  1 passed (1)
-      Tests  1 passed | 24 skipped (25)
+✓ lib/stacks/dlq-alarms.test.ts > the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on 10ms
+Test Files  1 passed (1)
+Tests  1 passed | 26 skipped (27)
 ```
 
 ```
- ✓ lib/stacks/dlq-alarms.test.ts > the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 24 skipped (25)
+✓ lib/stacks/dlq-alarms.test.ts > the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on 10ms
+Test Files  1 passed (1)
+Tests  1 passed | 26 skipped (27)
+```
+
+```
+✓ lib/stacks/dlq-alarms.test.ts > the freeze alarm's engineering services (3g3-c, slice 2a; only with -c engineeringAgents=true) > sums the board's and the broker's failed freeze reads only when the engineering agents are on 10ms
+Test Files  1 passed (1)
+Tests  1 passed | 26 skipped (27)
 ```
 
 ## Reasons
@@ -99,3 +90,5 @@ After `dlq-alarms.ts` was copied back and compared byte-identical to the staged 
 - **Fails on the break.** With the break (the freeze-unreadable alarm no longer sums the board's and the broker's DeploymentFreezeUnreadable, so their failed freeze reads raise no alarm), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree d96f0bc4 at 2245904fa (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 at 2245904fa as 7.578.00, taken for voc-eval/248 (voc-lead's 12:38 split, which gave voc-eval2 the moved digests in 7.597.00's and 7.598.00's files): a later carry edited this test's file or its chain, which moved its digest.

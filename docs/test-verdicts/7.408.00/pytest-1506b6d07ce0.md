@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_series_whose_listing_time_moved_since_is_counted_changed_never_a_stop
-digest: ec5707a90a8af1d96decc566f9759332cd7fdd97c1f571a246b2dbb207803163
+digest: 95b4ba859fcf1a9769cbee596c268238cca6a6743ff5c4d05181b95b0340e2ce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:268: in test_a_series_whose_listing_time_moved_since_is_counted_changed_never_a_stop
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:271: in test_a_series_whose_listing_time_moved_since_is_counted_changed_never_a_stop
 E   assert (1, 1) == (1, 2)
 E     
 E     At index 1 diff: 1 != 2
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_series_whose_listing_time_moved_since_is_counted_changed_never_a_stop
-========================= 1 failed, 1 warning in 0.98s =========================
+========================= 1 failed, 1 warning in 1.09s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migration_projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ A review link's create rewrites the deployment's series row (its ``listed_at``, 
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.408.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.408.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.408.00: 7.559.00 (6c8e54508, the REJECT rewrites) edited this test's file (test_migrate_copy_projects.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

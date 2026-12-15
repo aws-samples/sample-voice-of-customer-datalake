@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-digest: 6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b
+digest: 108668abffa578f148c30f58cbfd040db2e1134c3b2dcba176d162882eb55d52
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 89ea56be8
-tree: 143291f3453db7a8d5196424782fb879a6216c4b
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The backfill's marker row in the link registry is taken as a review link of the 
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -430,6 +430,8 @@
+@@ -429,6 +429,8 @@
      if not matches:
          return FALLBACK.get(table) or Form(table, shown_form(pk), UNPLACED, UNPLACED)
      form = max(matches, key=Form.specificity)
@@ -46,7 +46,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 diff --git a/voc-datalake/scripts/workspaces/migration_links.py b/voc-datalake/scripts/workspaces/migration_links.py
 --- a/voc-datalake/scripts/workspaces/migration_links.py
 +++ b/voc-datalake/scripts/workspaces/migration_links.py
-@@ -68,7 +68,7 @@
+@@ -72,7 +72,7 @@
  def registry(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
      """The deployment's link registry as one page reads it, by link id, the backfill's own rows left out (its marker,
      its progress: ``BACKFILL_SK_PREFIX``). Refused (``malformed_id``) for an id not shaped like a link id."""
@@ -55,7 +55,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_links.py b/voc-datalake/s
                               lambda: Refused(MALFORMED_ID))
  
  
-@@ -95,7 +95,7 @@
+@@ -99,7 +99,7 @@
      if item.get('gsi1pk') is not None:
          raise Refused(UNKNOWN_LISTING_INDEX)
      share_id = link_of(item)
@@ -64,7 +64,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_links.py b/voc-datalake/s
          raise Refused(MALFORMED_ID)
      if share_id not in state.links:
          raise Refused(UNREGISTERED_LINK)
-@@ -105,7 +105,7 @@
+@@ -109,7 +109,7 @@
                                                for name in ('project_id', 'series_id'))):
          raise Refused(UNKNOWN_LINK_ROW)
      project = registered.get('project_id')
@@ -80,11 +80,11 @@ diff --git a/voc-datalake/scripts/workspaces/migration_links.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py F      [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:92: in test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:93: in test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
 E   assert not True
-E    +  where True = any(<generator object test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written.<locals>.<genexpr> at 0xf994dce1ba00>)
+E    +  where True = any(<generator object test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written.<locals>.<genexpr> at 0xfd9a5cfb4120>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-========================= 1 failed, 1 warning in 0.92s =========================
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
@@ -94,19 +94,19 @@ After `migration_families.py` and `migration_links.py` were copied back and comp
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -120,3 +120,4 @@ Routing a link to default is M3's: the deployment's link row keeps serving, unto
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.410.00, for its own evaluator, voc-eval3, a pick of the carry's seeded audit: the support-change record carried this entry, and its earlier verdict's Break no longer places on the code as it is now (3 hunks); the same rule broken at its current place is red at the test's own assertion. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.410.00: 7.559.00 (6c8e54508, the REJECT rewrites) edited this test's file (test_migrate_copy_review_links.py), which moved its digest. The Break is the earlier verdict's own, all four hunks, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 49 (at 89ea56be8) as 7.410.00: 7.562.00 (89ea56be8) edited this test's file (the three review-link rewrites print their report on a failure), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name[True-an-unreadable-start]
-digest: c709471b14e063a7e32f442bd3037ce070da104339024189851cf18784c6231f
+digest: b3fc01283666656186b6a1c938ce5b2dc6e1da04202f1f78827edc455b345c6e
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_library.py b/voc-datalake/scripts/workspaces/migration_library.py
-index a45b18194..2be73237c 100644
 --- a/voc-datalake/scripts/workspaces/migration_library.py
 +++ b/voc-datalake/scripts/workspaces/migration_library.py
-@@ -150,7 +150,7 @@ def in_flight(item: Mapping[str, Any], now: datetime) -> bool:
+@@ -150,7 +150,7 @@
      if started is None:
          # The app's own window checks never read such an item as over either (shared/library_store.py), so it is
          # stuck there: named apart, for the operator to delete or re-upload it in the deployment first.
@@ -48,67 +47,41 @@ index a45b18194..2be73237c 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name[True-an-unreadable-start] _
-voc-datalake/lambda/shared/test/test_migrate_copy_library.py:224: in test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name
-    assert (report['status'], report['reason']) == ('refused', 'library_item_window_unknown')
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_library.py F           [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_library.py:228: in test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name
 E   AssertionError: assert ('refused', '...em_in_flight') == ('refused', '...ndow_unknown')
 E     
 E     At index 1 diff: 'library_item_in_flight' != 'library_item_window_unknown'
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,739+0000","service":"test-shared","workspace_id":"ws_01M9JFJY6YQHGEGT0932TSA3AE"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_whose_window_cannot_be_read_refuses_by_its_own_name[True-an-unreadable-start]
-============================== 1 failed in 1.05s ===============================
+========================= 1 failed, 1 warning in 1.01s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_library.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-
-============================== 1 passed in 0.93s ===============================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-
-============================== 1 passed in 0.89s ===============================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-
-============================== 1 passed in 0.90s ===============================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -118,3 +91,4 @@ The app's own window checks never read such an item as over (it stays pending or
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): the replayed Break crashed before the test's own assertion (voc-lead 07:46); the test unchanged, its Break refitted by hand to the same rule, red at its own assertion, as (A). Judgment call for the reviewer: the recorded Break dropped the refusal (return False: the item copied), which no change can bring to line 223's assertion (a ready report has no 'reason'); this refit breaks the 'refuses by its own name' half of the rule (the test's name, its docstring's 'named apart'), not the refusal itself. If that is judged a different rule, take reject with shape_fix: report.get('reason') at line 223. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval3: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

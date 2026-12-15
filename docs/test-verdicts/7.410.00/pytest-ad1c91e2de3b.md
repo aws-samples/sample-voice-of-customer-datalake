@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_link_of_a_project_the_deployment_deleted_refuses[True-a-deleted-status]
-digest: 6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b
+digest: 108668abffa578f148c30f58cbfd040db2e1134c3b2dcba176d162882eb55d52
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 89ea56be8
-tree: 143291f3453db7a8d5196424782fb879a6216c4b
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The Break of its REJECT record (`pytest-ad1c91e2de3b.reject-1.md`): the same rul
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2210,7 +2210,7 @@
+@@ -2214,7 +2214,7 @@
      """Whether the deployment deleted ``project``: its ``META`` a tombstone (shared/project_writes.py
      ``is_project_tombstone``), or gone."""
      meta = store.read_source(PROJECTS_TABLE, project_meta_key(project, workspace=None))  # deployment: the source's
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py F      [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:168: in test_a_link_of_a_project_the_deployment_deleted_refuses
-E   AssertionError: {'status': 'ready', 'step': 'docshares', 'applied': True, 'checked_at': '2026-12-11T12:00:00.783332+00:00', ...}
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:171: in test_a_link_of_a_project_the_deployment_deleted_refuses
+E   AssertionError: {'status': 'ready', 'step': 'docshares', 'applied': True, 'checked_at': '2026-12-15T12:00:00.841912+00:00', ...}
 E   assert ('ready', None, None) == ('refused', '..., 'docshares')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_link_of_a_project_the_deployment_deleted_refuses[True-a-deleted-status]
-========================= 1 failed, 1 warning in 0.88s =========================
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ A deleted project's links (its id stays registered) are never copied into defaul
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.410.00, after its REJECT (voc-eval3/1): 7.559.00 (6c8e54508) rewrote the test to that record's named fix. On the record's own Break the test is now red at its own assertion, inside the test function (the innermost frame), not in a helper; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which hold for the rewritten test.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 49 (at 89ea56be8) as 7.410.00: 7.562.00 (89ea56be8) edited this test's file (the three review-link rewrites print their report on a failure), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.586.00
 test: voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_a_mark_that_routes_nowhere_is_logged_with_what_to_do
-digest: 02de89c868e0e8320b646ee4c5ace7a7cd478308f291f96f202e0d7815a1bab0
+digest: 804eb27349da9d2926388d8b6482c73654dfdf9730b5d4c379ab1049d7ce55d0
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -34,40 +34,54 @@ fix staged), the gate's own pinned command. The author's tree was not edited.
 A mark that routes nowhere is logged as a generic failure, not the fixed line naming the operator's step. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/email_intake/handler.py b/voc-datalake/lambda/email_intake/handler.py
 --- a/voc-datalake/lambda/email_intake/handler.py
 +++ b/voc-datalake/lambda/email_intake/handler.py
-@@ -227,1 +227,1 @@
+@@ -237,7 +237,7 @@
+             done = _handle_record(ctx, record)
+         except Unroutable:
+             # (7.586.00) the move gives the deployment's mail nowhere to go: kept, and the operator told what to do
 -            logger.error(UNROUTABLE_LINE)  # noqa: TRY400 — one fixed line is the whole cause; a traceback adds nothing
 +            logger.exception('Email intake failed; SQS will retry')  # voc-eval2 break
+             done = False
+         except WorkspacesTableMissing:
+             logger.error(NO_TABLE_LINE)  # noqa: TRY400 — one fixed line is the whole cause; a traceback adds nothing
 ```
 
 ## Red
 
 ```
-__________ test_a_mark_that_routes_nowhere_is_logged_with_what_to_do ___________
-<scratch>/voc-datalake/lambda/email_intake/test/test_deployment_moved.py:269: in test_a_mark_that_routes_nowhere_is_logged_with_what_to_do
-    logger.error.assert_called_once_with(handler.UNROUTABLE_LINE)
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py F         [100%]
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py:264: in test_a_mark_that_routes_nowhere_is_logged_with_what_to_do
 E   AssertionError: Expected 'error' to be called once. Called 0 times.
-FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_a_mark_that_routes_nowhere_is_logged_with_what_to_do
-============================== 1 failed in 0.67s ===============================
+FAILED voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_a_mark_that_routes_nowhere_is_logged_with_what_to_do
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_a_mark_that_routes_nowhere_is_logged_with_what_to_do
-============================== 1 passed in 0.86s ===============================
-```
-
-```
-============================== 1 passed in 0.56s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
-============================== 1 passed in 0.78s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -79,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_deployment_moved.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval2: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

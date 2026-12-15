@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_projects_registration_writes_only_what_is_missing[both-new]
-digest: ec5707a90a8af1d96decc566f9759332cd7fdd97c1f571a246b2dbb207803163
+digest: 95b4ba859fcf1a9769cbee596c268238cca6a6743ff5c4d05181b95b0340e2ce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py F          [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:451: in test_a_projects_registration_writes_only_what_is_missing
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:458: in test_a_projects_registration_writes_only_what_is_missing
 E   AssertionError: assert False is True
-E    +  where False = <function register_project at 0xf3e46b6e66c0>({'pk': 'WS#ws_x#PROJECT_IDS', 'sk': 'proj_1', 'created_at': '2025-01-02T09:00:00+00:00'}, 'proj_1', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', '2025-01-02T09:00:00+00:00', RegistryWrites(put_together=<function <lambda> at 0xf3e46c106770>, claim_of=<function _writes.<locals>.<lambda> at 0xf...ng=<function _writes.<locals>.<lambda> at 0xf3e46
-E    +    where <function register_project at 0xf3e46b6e66c0> = <module 'migration_projects' from '<scratch>/voc-datalake/scripts/workspaces/migration_projects.py'>.register_project
-E    +      where <module 'migration_projects' from '<scratch>/voc-datalake/scripts/workspaces/migration_projects.py'> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.project_rules
-E    +    and   RegistryWrites(put_together=<function <lambda> at 0xf3e46c106770>, claim_of=<function _writes.<locals>.<lambda> at 0xf...ng=<function _writes.<locals>.<lambda> at 0xf3e46ab60a90>, same=<function _writes.<locals>.<lambda> at 0xf3e46ab60b40>) = _writes(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, **{'put_together': <
+E    +  where False = <function register_project at 0xe32c07c89e80>({'pk': 'WS#ws_x#PROJECT_IDS', 'sk': 'proj_1', 'created_at': '2025-01-02T09:00:00+00:00'}, 'proj_1', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', '2025-01-02T09:00:00+00:00', RegistryWrites(put_together=<function <lambda> at 0xe32c08662ae0>, claim_of=<function _writes.<locals>.<lambda> at 0xe...ng=<function _writes.<locals>.<lambda> at 0xe32c0
+E    +    where <function register_project at 0xe32c07c89e80> = <module 'migration_projects' from 'voc-datalake/scripts/workspaces/migration_projects.py'>.register_project
+E    +      where <module 'migration_projects' from 'voc-datalake/scripts/workspaces/migration_projects.py'> = <module 'migrate_copy' from 'voc-datalake/scripts/workspaces/migrate_copy.py'>.project_rules
+E    +    and   RegistryWrites(put_together=<function <lambda> at 0xe32c08662ae0>, claim_of=<function _writes.<locals>.<lambda> at 0xe...ng=<function _writes.<locals>.<lambda> at 0xe32c070ec1a0>, same=<function _writes.<locals>.<lambda> at 0xe32c070ec250>) = _writes(<module 'migrate_copy' from 'voc-datalake/scripts/workspaces/migrate_copy.py'>, **{'put_together': <function <lambda> at 0xe32c08662a
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_projects_registration_writes_only_what_is_missing[both-new]
-========================= 1 failed, 1 warning in 0.57s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
@@ -73,13 +73,13 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.408.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.408.00, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.408.00: 7.559.00 (6c8e54508, the REJECT rewrites) edited this test's file (test_migrate_copy_projects.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

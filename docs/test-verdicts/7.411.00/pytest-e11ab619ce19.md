@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_in_flight_refuses_the_step[True-uploading]
-digest: c709471b14e063a7e32f442bd3037ce070da104339024189851cf18784c6231f
+digest: b3fc01283666656186b6a1c938ce5b2dc6e1da04202f1f78827edc455b345c6e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/scripts/workspaces/migration_library.py b/voc-datalake
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_library.py:208: in test_an_item_in_flight_refuses_the_step
-E   AssertionError: {'status': 'ready', 'step': 'library', 'applied': True, 'checked_at': '2026-12-11T12:00:00.782874+00:00', ...}
+voc-datalake/lambda/shared/test/test_migrate_copy_library.py:212: in test_an_item_in_flight_refuses_the_step
+E   AssertionError: {'status': 'ready', 'step': 'library', 'applied': True, 'checked_at': '2026-12-15T12:00:00.948981+00:00', ...}
 E   assert ('ready', None, None) == ('refused', '...t', 'library')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_in_flight_refuses_the_step[True-uploading]
-========================= 1 failed, 1 warning in 0.88s =========================
+========================= 1 failed, 1 warning in 1.06s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_library.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Judged again** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.411.00, after its REJECT (voc-eval3/1): 7.559.00 (6c8e54508) rewrote the test to that record's named fix. On the record's own Break the test is now red at its own assertion, inside the test function (the innermost frame), not in a helper; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which hold for the rewritten test.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_every_row_and_object_moves_under_defaults_keys
-digest: c709471b14e063a7e32f442bd3037ce070da104339024189851cf18784c6231f
+digest: b3fc01283666656186b6a1c938ce5b2dc6e1da04202f1f78827edc455b345c6e
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/scripts/workspaces/migration_library.py`, `return {**item, 's3_
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_library.py b/voc-datalake/scripts/workspaces/migration_library.py
-index a45b18194..cfa4196b4 100644
 --- a/voc-datalake/scripts/workspaces/migration_library.py
 +++ b/voc-datalake/scripts/workspaces/migration_library.py
-@@ -200,7 +200,7 @@ def library_item(item: dict[str, Any]) -> dict[str, Any]:
+@@ -200,7 +200,7 @@
      if not source_sk.startswith(ITEM_SK_PREFIX) or not item.get('s3_key'):
          return item
      ws = str(item['pk']).split('#', 2)[1]  # a copy's key always starts ``WS#{ws}#`` (migration_copy.py copied_item)
@@ -48,67 +47,41 @@ index a45b18194..cfa4196b4 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____________ test_every_row_and_object_moves_under_defaults_keys ______________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_library.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py:100: in test_every_row_and_object_moves_under_defaults_keys
-    assert item['s3_key'] == f'ws/{ws}/{ORIGINAL}'
-E   AssertionError: assert 'library/lib_...2c3d/original' == 'ws/ws_01M9JF...2c3d/original'
+E   AssertionError: assert 'library/lib_...2c3d/original' == 'ws/ws_01M9WS...2c3d/original'
 E     
-E     - ws/ws_01M9JFJY3BSZHPVPEMR1AKKC4Q/library/lib_20250102090000_0a1b2c3d/original
+E     - ws/ws_01M9WS5T41P3S7MAK91GJMHJDR/library/lib_20250102090000_0a1b2c3d/original
 E     + library/lib_20250102090000_0a1b2c3d/original
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,623+0000","service":"test-shared","workspace_id":"ws_01M9JFJY3BSZHPVPEMR1AKKC4Q"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_every_row_and_object_moves_under_defaults_keys
-============================== 1 failed in 0.96s ===============================
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_library.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-
-============================== 1 passed in 0.92s ===============================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-
-============================== 1 passed in 0.94s ===============================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-
-============================== 1 passed in 0.97s ===============================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -117,3 +90,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 - **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's freeze (6e6183324): its rewrites moved the entry's digest; replayed once at the sha, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval3: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

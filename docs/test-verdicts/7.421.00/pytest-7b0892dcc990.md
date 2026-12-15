@@ -1,12 +1,12 @@
 ---
 item: 7.421.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-digest: ec5707a90a8af1d96decc566f9759332cd7fdd97c1f571a246b2dbb207803163
+digest: 95b4ba859fcf1a9769cbee596c268238cca6a6743ff5c4d05181b95b0340e2ce
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 6e6183324
-tree: 789524e2c5e9696aa921bf2064c0fa79ab2568e9
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -50,30 +50,37 @@ diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalak
 ## Red
 
 ```
-_ test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:137: in test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-    assert (f'WS#{ws}#PROJECT#proj_1', 'VOICE#vs_1') in copies
-E   AssertionError: assert ('WS#ws_01M9JFJY9N3T14ATY8JR4JK4GR#PROJECT#proj_1', 'VOICE#vs_1') in {('WS#ws_01M9JFJY9N3T14ATY8JR4JK4GR#DCOMMENTS#proj_1#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'THREAD#thr_1'): {'pk': 'WS#ws_01M...R#PROJECT#proj_1', 'sk': 'META', 'name': 'Atlas', 'gsi1pk': 'WS#ws_01M9JFJY9N3T14ATY8JR4JK4GR#TYPE#PROJECT', ...}, ...}
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-============================== 1 failed in 1.18s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py F          [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:137: in test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
+E   AssertionError: assert ('WS#ws_01M9WS5T9MH8BVK678AZS20BGB#PROJECT#proj_1', 'VOICE#vs_1') in {('WS#ws_01M9WS5T9MH8BVK678AZS20BGB#DCOMMENTS#proj_1#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'THREAD#thr_1'): {'pk': 'WS#ws_01M...B#PROJECT#proj_1', 'sk': 'META', 'name': 'Atlas', 'gsi1pk': 'WS#ws_01M9WS5T9MH8BVK678AZS20BGB#TYPE#PROJECT', ...}, ...}
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
+========================= 1 failed, 1 warning in 1.06s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migration_projects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-============================== 1 passed in 1.04s ===============================
-```
-
-```
-============================== 1 passed in 1.04s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
+========================= 1 passed, 1 warning in 1.00s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.421.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree 789524e2 at 6e6183324 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval2: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

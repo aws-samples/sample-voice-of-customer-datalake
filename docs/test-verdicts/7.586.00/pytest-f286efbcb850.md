@@ -1,12 +1,12 @@
 ---
 item: 7.586.00
 test: voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_with_no_mark_an_alias_email_is_the_deployments_as_before
-digest: 02de89c868e0e8320b646ee4c5ace7a7cd478308f291f96f202e0d7815a1bab0
+digest: 804eb27349da9d2926388d8b6482c73654dfdf9730b5d4c379ab1049d7ce55d0
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -34,42 +34,56 @@ fix staged), the gate's own pinned command. The author's tree was not edited.
 Once the move is read (moved or not), the deployment's context takes its empty inbox_local as the channel instead of the alias it was sent to. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/email_intake/intake.py b/voc-datalake/lambda/email_intake/intake.py
 --- a/voc-datalake/lambda/email_intake/intake.py
 +++ b/voc-datalake/lambda/email_intake/intake.py
-@@ -361,1 +361,1 @@
+@@ -368,7 +368,7 @@
+     # was delivered to, E3)
+     delivered = (ctx.delivered_locals if ctx.delivered_locals is not None
+                  else mime.recipient_aliases(parsed.message, ctx.inbox_domain))
 -    aliases = [ctx.inbox_local] if ctx.inbox_local else [a for a in delivered if a not in ctx.workspace_locals]
 +    aliases = [ctx.inbox_local] if ctx.move_read else [a for a in delivered if a not in ctx.workspace_locals]  # voc-eval2 break
+     channel, feedback_type = compose.channel_and_type(aliases, text_cleanup.subject_tags(parsed.subject))
+     attachments_key = _archive(ctx, key, prepared.item_id)
+     item = compose.EmailItem(
 ```
 
 ## Red
 
 ```
-________ test_with_no_mark_an_alias_email_is_the_deployments_as_before _________
-<scratch>/voc-datalake/lambda/email_intake/test/test_deployment_moved.py:252: in test_with_no_mark_an_alias_email_is_the_deployments_as_before
-    assert message['source_channel'] == 'feedback'
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py F         [100%]
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py:247: in test_with_no_mark_an_alias_email_is_the_deployments_as_before
 E   AssertionError: assert '' == 'feedback'
 E     
 E     - feedback
-FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_with_no_mark_an_alias_email_is_the_deployments_as_before
-============================== 1 failed in 0.41s ===============================
+FAILED voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_with_no_mark_an_alias_email_is_the_deployments_as_before
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `intake.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_deployment_moved.py::test_with_no_mark_an_alias_email_is_the_deployments_as_before
-============================== 1 passed in 0.67s ===============================
-```
-
-```
-============================== 1 passed in 0.55s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_deployment_moved.py .         [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -81,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_deployment_moved.py:
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e), for its own evaluator, voc-eval2: train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

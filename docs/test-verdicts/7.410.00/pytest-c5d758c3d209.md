@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_backfills_progress_row_is_not_a_link
-digest: 6e79dad6e8e8fe882ae0f1b33e6039b72f4a15215ed3e59654444641fb0c412b
+digest: 108668abffa578f148c30f58cbfd040db2e1134c3b2dcba176d162882eb55d52
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 89ea56be8
-tree: 143291f3453db7a8d5196424782fb879a6216c4b
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migration_links.py`, `copies = [copy_of(link
 diff --git a/voc-datalake/scripts/workspaces/migration_links.py b/voc-datalake/scripts/workspaces/migration_links.py
 --- a/voc-datalake/scripts/workspaces/migration_links.py
 +++ b/voc-datalake/scripts/workspaces/migration_links.py
-@@ -126,5 +126,5 @@
+@@ -130,5 +130,5 @@
      """Before a page's rows are copied, each link's registry row in default (``copy_of`` makes it as the Scan does),
      put only if absent, once per page (migration_copy.py ``register_rows``). Refused (``registry_differs``) when its
      key holds another row."""
@@ -48,13 +48,10 @@ diff --git a/voc-datalake/scripts/workspaces/migration_links.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py F      [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:190: in test_the_backfills_progress_row_is_not_a_link
-E   AssertionError: assert ('copied', 0) == ('copied', 1)
-E     
-E     At index 1 diff: 0 != 1
-E     Use -v to get more diff
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:194: in test_the_backfills_progress_row_is_not_a_link
+E   assert 0 == 1
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_backfills_progress_row_is_not_a_link
-========================= 1 failed, 1 warning in 0.88s =========================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
@@ -64,19 +61,19 @@ After `migration_links.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +87,4 @@ A stopped backfill's progress row sits in the registry beside its marker: neithe
 - **Re-recorded** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.410.00, as (A): train 47's carry of this entry was reverted with its support-change record (an audit pick could not be red at its own assertion without a test change), so the entry, whose digest M3-2's conftest moved, is replayed. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.410.00: 7.559.00 (6c8e54508, the REJECT rewrites) edited this test's file (test_migrate_copy_review_links.py), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 49 (at 89ea56be8) as 7.410.00: 7.562.00 (89ea56be8) edited this test's file (the three review-link rewrites print their report on a failure), which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at 3659d1933, tree 0201ea9e): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

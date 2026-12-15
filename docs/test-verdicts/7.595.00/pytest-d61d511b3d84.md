@@ -1,0 +1,99 @@
+---
+item: 7.595.00
+test: voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_while_the_freeze_stands_a_workspaces_own_email_waits_too
+digest: c3da47a0621f61bcce0ebfa8507a9362ac168e0492cf52cc02bd5879db4924a3
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-d/author
+sha: 3659d1933
+tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3, the owner's follow-up 1 (12-14, "Yes, all four"): the email intake holds its own mail while M3's freeze row stands, so no email is decided for the deployment after the delta and no operator ho…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_while_the_freeze_stands_a_workspaces_own_email_waits_too
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `scripts` and `CHANGELOG.md` were made equal to train 63's tip, nothing overlaid (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 3659d1933.
+
+## Break
+
+The frozen branch of handler._defer no longer returns after its metric and log, so it falls through to count 'deferred' on the deployment's state.
+
+```diff
+diff --git a/voc-datalake/lambda/email_intake/handler.py b/voc-datalake/lambda/email_intake/handler.py
+--- a/voc-datalake/lambda/email_intake/handler.py
++++ b/voc-datalake/lambda/email_intake/handler.py
+@@ -185,8 +185,7 @@
+     if frozen:
+         # (7.595.00) nothing is written while M3's freeze stands, not even this deferral's count
+         metrics.add_metric(name='EmailDeferredFrozen', unit='Count', value=1)
+-        logger.info("Email deferred: M3's freeze stands", extra={'reason': error.reason})
+-        return
++        logger.info("Email deferred: M3's freeze stands", extra={'reason': error.reason})  # voc-eval break
+     # (each target that deferred counts its own: a workspace's cap never bumps the deployment's counters, E2; once
+     # moved the deployment's part is default's state there, 7.586.00. The fallback is never reached: a deferral raises
+     # only inside process_email's targets, which sets ``states`` to every one that deferred before raising it.)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py F          [100%]
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py:109: in test_while_the_freeze_stands_a_workspaces_own_email_waits_too
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py:95: in _waits
+E   AssertionError: assert ([], [{'pk': ...bled': True}]) == ([], [{'pk': ...bled': True}])
+E     
+E     At index 1 diff: [{'pk': 'EMAIL_INBOX#acme', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, {'pk': 'EMAIL_INBOX#bikes', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'}, {'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02', 'deferred': Decimal('1'), 'ttl': Decimal('1805112000')}, {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SETTINGS#email_intake', 'sk': 'config', 'addre
+E     
+E     ...Full output truncated, use '-vv' to show
+FAILED voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_while_the_freeze_stands_a_workspaces_own_email_waits_too
+========================= 1 failed, 1 warning in 0.49s =========================
+```
+
+## Green
+
+After `handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** While the freeze stands a workspaces own email waits too.
+- **Real path.** Drives the real email intake worker (handler.lambda_handler, intake.deployment_context and shared/migration_freeze) on moto's DynamoDB, S3 and SQS; only the queue's visibility change and the metrics are recorded.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (the frozen branch of handler._defer no longer returns after its metric and log, so it falls through to count 'deferred' on the deployment's state), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 63 as 7.595.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
