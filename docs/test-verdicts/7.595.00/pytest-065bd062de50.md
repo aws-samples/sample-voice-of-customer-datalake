@@ -1,12 +1,12 @@
 ---
 item: 7.595.00
 test: voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_while_the_freeze_stands_an_alias_email_waits_and_nothing_is_written[marked]
-digest: c3da47a0621f61bcce0ebfa8507a9362ac168e0492cf52cc02bd5879db4924a3
+digest: 774d20fabfed8da13974acaeb41775b6e17fdf50a011f6bae0f08f73a640953c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: a58e37060
+tree: 7f82ff698137a255dae972aefeae2240f42096fa
 checks:
   tests_item: true
   real_path: true
@@ -53,15 +53,15 @@ diff --git a/voc-datalake/lambda/email_intake/handler.py b/voc-datalake/lambda/e
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py F          [100%]
-voc-datalake/lambda/email_intake/test/test_freeze_deferral.py:105: in test_while_the_freeze_stands_an_alias_email_waits_and_nothing_is_written
-voc-datalake/lambda/email_intake/test/test_freeze_deferral.py:95: in _waits
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py:104: in test_while_the_freeze_stands_an_alias_email_waits_and_nothing_is_written
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py:94: in _waits
 E   AssertionError: assert ([], [{'pk': ...bled': True}]) == ([], [{'pk': ...bled': True}])
 E     
 E     At index 1 diff: [{'pk': 'EMAIL_INBOX#acme', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, {'pk': 'EMAIL_INBOX#bikes', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'}, {'pk': 'EMAIL_INTAKE#stats', 'sk': '2026-03-02', 'deferred': Decimal('1'), 'ttl': Decimal('1805112000')}, {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SETTINGS#email_intake', 'sk': 'config', 'addre
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_while_the_freeze_stands_an_alias_email_waits_and_nothing_is_written[marked]
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.595.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at a58e37060, tree 7f82ff69): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

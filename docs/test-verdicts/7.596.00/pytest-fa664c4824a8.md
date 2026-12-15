@@ -1,12 +1,12 @@
 ---
 item: 7.596.00
 test: voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_while_the_freeze_row_stands_this_intake_raises_migration_frozen_before_any_other_read
-digest: f26a917675e821af0f754e16c48e40cb73f154904f88bb5bf16087031961dfd3
+digest: 575172443df3f0095bd7fbba7e976dbc45660e0de197c3c574e443d3cf6baac7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: a58e37060
+tree: 7f82ff698137a255dae972aefeae2240f42096fa
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/email_intake/intake.py b/voc-datalake/lambda/em
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py F    [100%]
-voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py:60: in test_while_the_freeze_row_stands_this_intake_raises_migration_frozen_before_any_other_read
+voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py:59: in test_while_the_freeze_row_stands_this_intake_raises_migration_frozen_before_any_other_read
 E   Failed: DID NOT RAISE MigrationFrozen
 FAILED voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_while_the_freeze_row_stands_this_intake_raises_migration_frozen_before_any_other_read
-========================= 1 failed, 1 warning in 0.38s =========================
+========================= 1 failed, 1 warning in 0.35s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `intake.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.596.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at a58e37060, tree 7f82ff69): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

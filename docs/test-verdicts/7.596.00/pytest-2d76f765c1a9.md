@@ -1,12 +1,12 @@
 ---
 item: 7.596.00
 test: voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_the_release_m1_trusts_is_the_one_that_brought_the_intakes_freeze_hold
-digest: f26a917675e821af0f754e16c48e40cb73f154904f88bb5bf16087031961dfd3
+digest: 575172443df3f0095bd7fbba7e976dbc45660e0de197c3c574e443d3cf6baac7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: a58e37060
+tree: 7f82ff698137a255dae972aefeae2240f42096fa
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ M1 trusts a release one after the one that brought the intake's freeze hold
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -755,7 +755,7 @@
+@@ -760,7 +760,7 @@
  EMAIL_INTAKE_BASE: Final = 'voc-email-intake'
  #: The first release whose email intake decides no email while M3's freeze row stands (7.595.00,
  #: lambda/email_intake/intake.py ``deployment_context``): its waiting mail sits in its queue, in flight.
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py F    [100%]
-voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py:43: in test_the_release_m1_trusts_is_the_one_that_brought_the_intakes_freeze_hold
+voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py:42: in test_the_release_m1_trusts_is_the_one_that_brought_the_intakes_freeze_hold
 E   assert (7, 595) == (7, 596)
 E     
 E     At index 1 diff: 595 != 596
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py::test_the_release_m1_trusts_is_the_one_that_brought_the_intakes_freeze_hold
-========================= 1 failed, 1 warning in 0.25s =========================
+========================= 1 failed, 1 warning in 0.20s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/email_intake/test/test_m1_trusts_this_intake.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.596.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at a58e37060, tree 7f82ff69): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

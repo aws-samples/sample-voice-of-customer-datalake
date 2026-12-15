@@ -1,12 +1,12 @@
 ---
 item: 7.595.00
 test: voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_the_freeze_retry_outlasts_the_longest_freeze_within_the_queues_receives
-digest: c3da47a0621f61bcce0ebfa8507a9362ac168e0492cf52cc02bd5879db4924a3
+digest: 774d20fabfed8da13974acaeb41775b6e17fdf50a011f6bae0f08f73a640953c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 3659d1933
-tree: 0201ea9e46c1cc3c243802e1cf5e74e928fb92a2
+sha: a58e37060
+tree: 7f82ff698137a255dae972aefeae2240f42096fa
 checks:
   tests_item: true
   real_path: true
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/lambda/email_intake/handler.py b/voc-datalake/lambda/e
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py F          [100%]
-voc-datalake/lambda/email_intake/test/test_freeze_deferral.py:159: in test_the_freeze_retry_outlasts_the_longest_freeze_within_the_queues_receives
+voc-datalake/lambda/email_intake/test/test_freeze_deferral.py:158: in test_the_freeze_retry_outlasts_the_longest_freeze_within_the_queues_receives
 E   AssertionError: assert (13 + 4) <= 9
 E    +  where 9 = int('9')
 FAILED voc-datalake/lambda/email_intake/test/test_freeze_deferral.py::test_the_freeze_retry_outlasts_the_longest_freeze_within_the_queues_receives
-========================= 1 failed, 1 warning in 0.15s =========================
+========================= 1 failed, 1 warning in 0.14s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.11s =========================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.11s =========================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
-========================= 1 passed, 1 warning in 0.12s =========================
+========================= 1 passed, 1 warning in 0.10s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/email_intake/test/test_freeze_deferral.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 63 as 7.595.00 (at 3659d1933, tree 0201ea9e), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/248 on voc-lead's train 63 (at a58e37060, tree 7f82ff69): train 63 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
