@@ -32,7 +32,7 @@ problem's average sentiment leaned toward 0.
 
 ### Tests
 
-- `lambda/shared/test/test_problem_aggregation.py` (new, 10): a problem's average over a row with a text score (plain,
+- `lambda/shared/test/test_problem_aggregation.py` (10 new cases): a problem's average over a row with a text score (plain,
   padded, with an exponent) counts it as its number; non-numeric text, `NaN`, `Infinity`, `-Infinity`, empty text,
   none and a bool count as 0. Red first: the 3 text cases failed before the fix (the 7 others pin today's result and
   fail when the finite check or the bool guard is removed).
