@@ -41,11 +41,12 @@ first import was never affected.
 
 ### Upgrade notes
 
-- **Rows hit by #600 before this release are still missing from the Dashboard, and an edit or erasure of one now
-  reverses it.** Their INSERT failed and was dropped after the stream's retries, so they were never counted; once this
-  release is deployed, a later edit or erasure of such a row lowers a total it never added to. After deploying, run
-  `voc-datalake/scripts/retention/rebuild_aggregates.py` over the affected dates to recount them (a dry run first, then
-  `--apply`; [processing-pipeline.md](docs/processing-pipeline.md)), best before those rows are edited or erased.
+- Rows imported before this fix whose numbers were stored as text (a replay of a CSV re-imported within the hour) were
+  never counted in the metrics. Until they are recounted, an edit or erasure of one of them subtracts counts that were
+  never added.
+- To count them, run `voc-datalake/scripts/retention/rebuild_aggregates.py` once after deploying, before editing or
+  erasing such rows: it runs dry by default and `--apply` writes, recounting every metric from the stored rows.
+- The stored rows keep their text types (nothing rewrites them); the recount reads their score and rating as numbers.
 
 ### Tests
 
@@ -61,6 +62,10 @@ first import was never affected.
   stored: N for every number, nested maps and lists too, and text that looks like a number still S; a None result
   replays as None; the serializer round-trips any result. Red first: the replay and stored-types tests failed without
   the fix.
+- `lambda/shared/test/test_rebuild_aggregates_script.py`: a row stored with a text score and a text rating keeps them
+  as text and is recounted as numbers (the day's average gets the score, the rating profile counts it under its
+  stars). Red when `rating_bucket` refuses a str, and when both of the recount's score readings (`_image_score` and its
+  own `Decimal(str(score))`) are broken; either alone still reads it.
 
 Load: unchanged (no read or write more; the idempotency record's JSON a few bytes longer per number).
 
