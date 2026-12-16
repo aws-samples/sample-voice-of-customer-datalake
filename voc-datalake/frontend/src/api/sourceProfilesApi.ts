@@ -26,7 +26,7 @@
 import { post, put } from './requestKit'
 import { z } from 'zod'
 import { fetchApi } from './client'
-import type { RequestScope } from './baseUrl'
+import type { HeaderScope, RequestScope } from './baseUrl'
 import { StringMapSchema, TagsSchema } from './dimensionsSchema'
 import { toOptionalFiniteNumber } from './lenientFields'
 import { parsedList } from './schemaList'
@@ -482,25 +482,26 @@ export const sourceProfilesApi = {
   saveWindows: async (windows: RetentionWindow[]): Promise<RetentionWindow[]> =>
     normalizeRetentionWindows(await fetchApi<unknown>('/settings/retention-windows', put({ windows }), 'deployment')),
 
-  startErasure: async ({ source, ...request }: ErasureRequest): Promise<ErasureJob | null> =>
+  /** One person's erasure: the current workspace's by default (none outside one); `'deployment'` sends no
+   *  `X-Workspace-Id`, once moved the deployment-wide erasure by email (components/SourcesManager/erasureScope.ts). */
+  startErasure: async ({ source, ...request }: ErasureRequest, scope: RequestScope = 'workspace'): Promise<ErasureJob | null> =>
     normalizeErasureJob(await fetchApi<unknown>('/settings/erasure', post(source === undefined || source === ''
       ? request
-      : { ...request, source }))),
+      : { ...request, source }), scope)),
 
-  /** Always the deployment's (no `X-Workspace-Id`): a workspace refuses a whole-source erasure (400), since the
-   *  sources it may name, its lock and its sweep of `raw/<source>/` are the deployment's. Once the deployment has
-   *  moved into default the server refuses this one too (409 `moved_into_default`, "erase a whole source from the
-   *  default workspace"): a named gap until the route split's (e4) sends it naming default (CHANGELOG 7.570.00). */
-  startSourceErasure: async ({ source, confirm, legalBasis }: SourceErasureRequest): Promise<ErasureJob | null> =>
+  /** The deployment's by default (no `X-Workspace-Id`): another workspace refuses a whole-source erasure (400), since
+   *  the sources it may name, its lock and its sweep of `raw/<source>/` are the deployment's. Once the deployment has
+   *  moved into default the deployment refuses it too (409 `moved_into_default`), so it is sent naming default
+   *  (`{workspaceId}`, 7.606.00, (e4)'s follow-up), where the server erases default's own source (7.475.00). */
+  startSourceErasure: async ({ source, confirm, legalBasis }: SourceErasureRequest,
+    scope: HeaderScope = 'deployment'): Promise<ErasureJob | null> =>
     normalizeErasureJob(await fetchApi<unknown>('/settings/erasure', post({
       field: SOURCE_ERASURE_FIELD, value: source, confirm, legal_basis: legalBasis,
-    }), 'deployment')),
+    }), scope)),
 
   /** The jobs and the whole-source picker's sources: the current workspace's jobs (no sources) by default, the
    *  deployment's with `'deployment'`. An erasure by author, source id, CSV row or email (`startErasure`) acts in the
    *  current workspace inside one (its member admins), the deployment's outside. */
-  listErasure: async (scope: RequestScope = 'workspace'): Promise<ErasureList> =>
-    normalizeErasureList(await (scope === 'deployment'
-      ? fetchApi<unknown>('/settings/erasure', { method: 'GET' }, 'deployment')
-      : fetchApi<unknown>('/settings/erasure'))),
+  listErasure: async (scope: HeaderScope = 'workspace'): Promise<ErasureList> =>
+    normalizeErasureList(await fetchApi<unknown>('/settings/erasure', { method: 'GET' }, scope)),
 }

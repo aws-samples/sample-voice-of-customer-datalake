@@ -4419,6 +4419,13 @@ comparison lands).
       in 7.593.00: the engineering scope's own workspace's job walks the engineering runs as the deployment's does
       (engineering_lineage.py `walks_engineering_runs`: its actors walk, its cited-only walk and its settle rule),
       never another workspace's.
+    - Administration's erasure panels, which sent a whole source as the deployment's, refused once moved (409
+      `moved_into_default`), and sent an erasure by email to the current workspace only. Done in 7.606.00
+      (`frontend/src/components/SourcesManager/erasureScope.ts`): once moved, "Delete all data from a source" names
+      default by its id whichever workspace the admin is in, its sources and jobs read there, for default's admins
+      only (anyone else is told so, and nothing is sent); an erasure by email goes as the deployment's, reaching
+      every workspace, its jobs in a list of their own beside the current workspace's; by author, source id or CSV
+      row it still names the current workspace. Before the move nothing changes.
   - **The engineering agents** stay moved even with a header while the engineering scope is `default`; once M3's
     step 7 deploy makes it default's id they act in default with default's own header, for default's admins (3g3-c
     slice 3, 7.590.00: `opened_in`, `shared/engineering_gate.py`), and any other request is pointed there.
@@ -4455,9 +4462,8 @@ comparison lands).
   lifted once `run` could mark (M3-3b's verify and M2's counters' rebuild, 7.603.00) and the route split of (e4), all
   five of its slices, had landed (7.551.00): M1's release check (scripts/workspaces/migrate_default.py) holds every
   function that carries `APP_VERSION` to the checkout's release, and every function that refuses a write under the
-  freeze carries it (lib/stacks/api-stack-freeze-read.test.ts). `run --apply` also needs `--accept-erasure-panel-gap`
-  (TENETS.md D5's gap, accepted by the owner for M3's first runs) and refuses while a function carries the projects'
-  switch. M4's `rollback --apply`, lifted with it, refuses
+  freeze carries it (lib/stacks/api-stack-freeze-read.test.ts). `run --apply` refuses while a function carries the projects'
+  switch (since 7.606.00 it takes no `--accept-erasure-panel-gap`: (e4)'s follow-up closed TENETS.md D5's gap). M4's `rollback --apply`, lifted with it, refuses
   unless the checkout is the release deployed and no function carries the projects' switch, every update finished
   (`projects_switch_on`), both read again right before the freeze's lift; `unfreeze` holds the switch so too: after
   the hold's deploy, redeploy without it first. **The lifting release's Upgrade notes** (7.598.00's

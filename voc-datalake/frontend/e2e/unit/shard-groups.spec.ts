@@ -49,6 +49,7 @@ const NOT_GROUPED: Readonly<Record<string, string>> = {
   'tests/prototype-walkthrough.spec.ts': 'dev mock only (builds prototypes and writes versions)',
   'tests/source-default-pii.spec.ts': 'dev mock only (its save changes a deployment\'s default PII policy, never done to a live deployment)',
   'tests/erasure-board-ballots.spec.ts': 'dev mock only (it starts erasure jobs, which delete and de-identify a person\'s data on a deployment)',
+  'tests/erasure-panels-moved.spec.ts': 'dev mock only (it starts erasure jobs, which delete data on a deployment, and sets the mock\'s moved switch)',
   'tests/plan-retry.spec.ts': 'dev mock only (its plan fails on purpose; a deployment\'s plan runs a real step)',
   'tests/plan-choice.spec.ts': 'dev mock only (its choosing step picks without a model; a deployment\'s makes a real model call)',
   'tests/erasure-review-copies.spec.ts': 'dev mock only (it reads the mock\'s seeded erasure job)',

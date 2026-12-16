@@ -1,0 +1,58 @@
+/**
+ * @fileoverview Where Administration's erasure panels send their requests ((e4)'s follow-up, 7.606.00; TENETS.md D5).
+ *
+ * Before the move into default, as before: one person's erasure names the current workspace inside one and is the
+ * deployment's outside; a whole source's is always the deployment's (no `X-Workspace-Id`).
+ *
+ * Once the deployment has moved into default (`useDeploymentMoved`), the app is always inside a workspace, so:
+ * - an erasure **by email** is sent as the deployment's (no `X-Workspace-Id`): the server's deployment-wide erasure,
+ *   which reaches every workspace, default's too (lambda/api/settings_handler.py
+ *   `_refuse_a_deployment_erasure_past_the_move` lets only email through there);
+ * - one by **author, source id or CSV row** still names the current workspace, as today;
+ * - a **whole source** names default by its id, whichever workspace the admin is in: the server erases default's own
+ *   source there (7.475.00, lambda/shared/erasure_scope.py `whole_source_in`), for default's admins. A caller who is not
+ *   one of them is told so, and nothing is sent.
+ *
+ * @module components/SourcesManager/erasureScope
+ */
+import type { HeaderScope, RequestScope } from '../../api/baseUrl'
+import type { ErasureField } from '../../api/sourceProfilesApi'
+import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useDeploymentMoved } from '../../workspace/workspacesRequired'
+import { DEFAULT_WORKSPACE_SLUG } from '../../workspace/workspacePath'
+import { useMyWorkspaces } from '../../workspace/useMyWorkspaces'
+
+/** Where one person's erasure by `field` goes: once moved, an email the deployment's; else the current workspace's
+ *  (the deployment's outside one, as `fetchApi`'s `'workspace'` sends no header there). */
+export function personErasureScope(field: ErasureField, moved: boolean): RequestScope {
+  return moved && field === 'email' ? 'deployment' : 'workspace'
+}
+
+/** The migration's default among `workspaces` (its slug), or null when the caller is not a member of it. */
+export function defaultWorkspaceOf(workspaces: readonly CurrentWorkspace[]): CurrentWorkspace | null {
+  return workspaces.find((workspace) => workspace.slug === DEFAULT_WORKSPACE_SLUG) ?? null
+}
+
+/** Where a whole-source erasure goes: its scope, or `null` when nothing may be sent. */
+export interface WholeSourceScope {
+  readonly scope: HeaderScope | null
+}
+
+/** Where a whole-source erasure goes, given the move and default as the caller holds it: the deployment's before the
+ *  move; once moved, default by its id when the caller is one of its admins, else `null` (nothing may be sent). */
+export function wholeSourceScope(moved: boolean, defaultWorkspace: CurrentWorkspace | null): WholeSourceScope {
+  if (!moved) return { scope: 'deployment' }
+  return { scope: defaultWorkspace?.role === 'admin' ? { workspaceId: defaultWorkspace.id } : null }
+}
+
+/** {@link wholeSourceScope} for a component: `pending` while the caller's workspaces are read once moved. */
+export function useWholeSourceScope(): WholeSourceScope & { readonly pending: boolean } {
+  const moved = useDeploymentMoved()
+  const { data, isPending } = useMyWorkspaces()
+  return { ...wholeSourceScope(moved, defaultWorkspaceOf(data ?? [])), pending: moved && isPending }
+}
+
+/** A scope's part of a query key: one list per scope, a named workspace's by its id. */
+export function scopeKeyPart(scope: HeaderScope): string {
+  return typeof scope === 'string' ? scope : `workspace:${scope.workspaceId}`
+}

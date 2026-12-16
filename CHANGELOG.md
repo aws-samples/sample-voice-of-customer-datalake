@@ -18,6 +18,60 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.606.00] - 2026-12-16
+
+The route split's (e4) follow-up (TENETS D5): once the deployment has moved into
+default, Administration's "Delete all data from a source" still sent the erasure as the deployment's, which the server
+refuses after the move (409 `moved_into_default`, CHANGELOG 7.570.00's named gap), and an erasure by email reached only
+the current workspace. The panels now send each erasure where the server takes it after the move, and the gap's
+guard on M3's cut-over (7.603.00's `--accept-erasure-panel-gap`) goes with the gap.
+
+### Changed
+
+- **A whole source is erased in default once moved** (`components/SourcesManager/erasureScope.ts`
+  `wholeSourceScope`, `SourceErasurePanel.tsx`): the panel names default by its id (`X-Workspace-Id`), whichever
+  workspace the admin is in, and reads default's sources and jobs there; the server erases default's own source
+  (7.475.00, `shared/erasure_scope.py` `whole_source_in`). A caller who is not one of default's admins is told so
+  ("only the default workspace's administrators can delete a whole source's data. Ask one of them.") and nothing is
+  read or sent. Before the move it is the deployment's, as before.
+- **An erasure by email is the deployment's once moved** (`personErasureScope`, `ErasurePanel.tsx`): sent without
+  `X-Workspace-Id`, the one erasure the deployment still runs after the move, which reaches every workspace, default's
+  too; the panel says so before and in the confirm dialog, and lists those jobs under "Deployment-wide erasures by
+  email (every workspace)" beside the current workspace's. By author, source id or CSV row it still names the current
+  workspace. Before the move nothing changes.
+- `sourceProfilesApi`: `startErasure` takes a scope (`'workspace'`, the default, or `'deployment'`), and
+  `startSourceErasure` and `listErasure` any `HeaderScope` (a named workspace too); `useErasureJobs` and
+  `useErasableSources` take a scope and an `enabled` flag, each scope's list under its own key (the current
+  workspace's and the deployment's keys unchanged).
+- The dev mock: a moved switch's `withDefault` (`true`, or the caller's role) lists default
+  (`mock-workspaces.js`), where `mock-dimensions.js` takes a whole source and lists its sources; once moved the
+  deployment takes an erasure by email only and answers 409 `moved_into_default` to any other, as the server does.
+
+- **M3's `run --apply` takes no `--accept-erasure-panel-gap`** (`scripts/workspaces/migrate_cutover.py`): the flag,
+  its refusal (`erasure_panel_gap_unaccepted`) and its texts are gone, with TENETS.md D5's gap sentence and the
+  runbook's line (docs/multi-workspace.md). A command line that still passes it stops at argparse (exit 2) before any
+  read, so nothing runs on a stale runbook line.
+
+### Tests
+
+- `test_migrate_cutover_apply.py`: `run --apply --hold` reaches M1's dry run with no acknowledgement (the gap's refusal
+  test turned round, its acknowledgement case merged into it), and the removed flag stops the command line before any
+  read (exit 2, no report); red first on 7.603.00's script (5 failed), then green (11).
+- `erasurePanels.moved.test.tsx` (9): the scope rules, both panels once moved (default's id on the list and the start,
+  the job's progress from default's list, a non-admin of default told and nothing sent, the email sent without a
+  workspace and the author with it, the two job lists) and before the move; each of seven breaks of the rules turns a
+  test red. `sourceProfilesApi.erasureScope.test.ts`: the scopes passed through. `mock-workspaces.test.mjs`: the
+  switch's `withDefault` and the mock's erasures past the move (5).
+- `e2e/tests/erasure-panels-moved.spec.ts` (dev mock, admin): from acme, a whole source is erased naming default (202,
+  its progress shown), and an email goes as the deployment's (202, its row in the deployment-wide list) while an
+  author names acme; each step red on a break of its rule (the whole source sent as the deployment's: the mock's 409;
+  the email naming acme).
+
+### Upgrade notes
+
+- `migrate_cutover.py run --apply` takes no `--accept-erasure-panel-gap`: a command line with it exits 2 before any
+  read. Drop it from your runbook's command.
+
 ## [7.605.00] - 2026-12-16
 
 A fix to M3 (train 62, 7.603.00), before any `run --apply`: its command line, as the runbook and each script's usage

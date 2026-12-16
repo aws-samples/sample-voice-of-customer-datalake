@@ -13,6 +13,10 @@
  * schedule on. A source with no schedule of its own (a Web Reviews page, a form)
  * gets the static text only.
  *
+ * Once the deployment has moved into default it erases default's own source, sent naming default whichever workspace
+ * the admin is in, its picker and jobs read there too (7.606.00, (e4)'s follow-up: erasureScope.ts); a caller who is
+ * not one of default's admins is told so, and nothing is sent.
+ *
  * @module components/SourcesManager/SourceErasurePanel
  */
 import { useId, useMemo, useState } from 'react'
@@ -24,11 +28,14 @@ import { sourcesStatusKey } from '../../api/queryKeys'
 import { sourceProfilesApi } from '../../api/sourceProfilesApi'
 import type { ErasureJob, SourceProfile } from '../../api/sourceProfilesApi'
 import type { SourcesStatus } from '../../api/sourcesStatusSchema'
+import type { HeaderScope } from '../../api/baseUrl'
 import { sourceLabel } from '../../utils/displayLabels'
 import DeleteSourceDataDialog from './DeleteSourceDataDialog'
 import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote } from './erasureParts'
 import { errorReason, useErasableSources, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
+import { useWholeSourceScope } from './erasureScope'
+import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 
 type Phase = NonNullable<ErasureJob['phase']>
 /** The phases with words of their own. A whole-source job never runs the members phase (only an erasure by email
@@ -81,17 +88,37 @@ function JobProgress({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly E
 
 export default function SourceErasurePanel({ profiles }: Readonly<{ profiles: readonly SourceProfile[] }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
+  const moved = useDeploymentMoved()
+  const { scope, pending } = useWholeSourceScope()
+  if (scope === null) {
+    // Once moved, only default's admins erase a whole source (there): say so, read and send nothing.
+    return (
+      <ErasureSection icon={Trash2} title={t('title')} description={t('description')}>
+        <p role="status" className="text-xs text-muted">{t(pending ? 'loadingDefault' : 'notDefaultsAdmin')}</p>
+      </ErasureSection>
+    )
+  }
+  return <SourceErasureForm profiles={profiles} scope={scope} inDefault={moved} />
+}
+
+function SourceErasureForm({ profiles, scope, inDefault }: Readonly<{
+  profiles: readonly SourceProfile[]
+  /** Where it goes: the deployment's, or default by its id once moved (erasureScope.ts). */
+  scope: HeaderScope
+  inDefault: boolean
+}>) {
+  const { t } = useTranslation('components', { keyPrefix: 'sourceErasure' })
   const selectId = useId()
   const [source, setSource] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [startedId, setStartedId] = useState<string | null>(null)
-  const { data: sources = [] } = useErasableSources()
-  const { data: jobs = [] } = useErasureJobs('deployment')
+  const { data: sources = [] } = useErasableSources(scope)
+  const { data: jobs = [] } = useErasureJobs(scope)
   const { data: status } = useQuery({ queryKey: sourcesStatusKey(), queryFn: () => api.getSourcesStatus() })
   const scheduleOn = isScheduleOn(status, source)
   const started = jobs.find((job) => job.job_id === startedId)
   const start = useStartErasure(({ confirm, legalBasis }: { confirm: string; legalBasis: string }) =>
-    sourceProfilesApi.startSourceErasure({ source, confirm, legalBasis }), {
+    sourceProfilesApi.startSourceErasure({ source, confirm, legalBasis }, scope), {
     onAccepted: (job) => {
       setConfirming(false)
       setStartedId(job?.job_id ?? null)
@@ -101,6 +128,7 @@ export default function SourceErasurePanel({ profiles }: Readonly<{ profiles: re
 
   return (
     <ErasureSection icon={Trash2} title={t('title')} description={t('description')}>
+      {inDefault && <p className="text-xs text-muted">{t('inDefault')}</p>}
       {sources.length === 0 ? <p className="text-xs text-muted">{t('noSources')}</p> : (
         <div className="flex flex-wrap items-end gap-3">
           <div>

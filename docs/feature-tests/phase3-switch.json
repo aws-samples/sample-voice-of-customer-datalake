@@ -276770,6 +276770,186 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.606.00",
+      "aliases": [
+        "7.606.0"
+      ],
+      "title": "The route split's (e4) follow-up (TENETS D5): once the deployment has moved into default, Administration's \"Delete all data from a source\" still sent the erasure as the deployment's, which the server…",
+      "source": {
+        "changelog": "7.606.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_run_apply_hold_needs_no_acknowledgement_of_the_erasure_panels_gap",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2909e3fa4e745366d6140291493ac11af823127fd8d31e92c2403fc54490a758",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_apply.py::test_the_removed_gap_flag_stops_the_command_line_before_any_read",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2909e3fa4e745366d6140291493ac11af823127fd8d31e92c2403fc54490a758",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/sourceProfilesApi.erasureScope.test.ts",
+          "name": "the erasure calls > start one as the deployment, or a whole source in a named workspace, when asked (7.606.00, once moved)",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13b68ac34c6c2bf84f119369cbe1034dfd933d878eed6c96ea1e8d49addfdbbe",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "erasureScope > sends an email as the deployment once moved, every other field and every field before it the workspace",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "erasureScope > sends a whole source as the deployment before the move, and once moved to default for its admins only",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "erasureScope > finds default by its slug, and keys each scope's list apart",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "SourceErasurePanel once moved > lists default's sources and jobs, says so, and sends the erasure to default from another workspace",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "SourceErasurePanel once moved > reads the deployment's list before the move, as before",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "ErasurePanel once moved > sends an email as the deployment and an author in the current workspace",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "ErasurePanel once moved > says an email reaches every workspace, and keeps the workspace's and the deployment's jobs apart",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx",
+          "name": "ErasurePanel once moved > keeps one list and the workspace for an email before the move",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6d2a1e951ac2013c183bbc7f67fabd9f4d81a46e3d3df7f180094286d4f29846",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/erasure-panels-moved.spec.ts",
+          "title": "the erasure panels once moved into default > a whole source is erased in default, from acme",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b5e9c9d47a31832936b1b9903c611befbf88664bab7184d92752149079880eab",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/erasure-panels-moved.spec.ts",
+          "title": "the erasure panels once moved into default > an email is the deployment's, an author acme's",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b5e9c9d47a31832936b1b9903c611befbf88664bab7184d92752149079880eab",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

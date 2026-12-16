@@ -158,7 +158,7 @@ def test_run_apply_hold_reaches_m1s_dry_run_and_refuses_before_any_lock_when_it_
                                                                                            tmp_path):
     asked: list[int] = []
     report, fake = _command_line(script, monkeypatch, tmp_path, lambda: (asked.append(1), {'status': 'refused'})[1],
-                                 ['run', '--apply', '--hold', '--accept-erasure-panel-gap', '--region', 'us-west-2'])
+                                 ['run', '--apply', '--hold', '--region', 'us-west-2'])
 
     assert (report.get('status'), report.get('reason'), report.get('step')) == ('refused', 'dry_run_refused', 'run')
     assert asked == [1]   # M1's dry run asked: the refusal that stood here is lifted
@@ -175,7 +175,7 @@ def test_functions_older_than_the_checkouts_release_are_refused_by_m1s_release_c
         return {'status': 'ready' if check.passed else 'refused', 'checks': [dataclasses.asdict(check)]}
 
     report, fake = _command_line(script, monkeypatch, tmp_path, dry_run,
-                                 ['run', '--apply', '--hold', '--accept-erasure-panel-gap', '--region', 'us-west-2'])
+                                 ['run', '--apply', '--hold', '--region', 'us-west-2'])
 
     assert check.passed is False
     assert (report.get('status'), report.get('reason')) == ('refused', 'dry_run_refused'), report
@@ -193,29 +193,36 @@ def test_resume_apply_reaches_its_own_checks(script, monkeypatch, tmp_path):
 def test_an_apply_with_no_region_is_refused_before_any_read(script, monkeypatch, tmp_path):
     no_region(monkeypatch, tmp_path)
     stacks_never_read(script, monkeypatch)
-    report = reported(script, tmp_path, ['run', '--apply', '--hold', '--accept-erasure-panel-gap'])
+    report = reported(script, tmp_path, ['run', '--apply', '--hold'])
 
     assert (report.get('status'), report.get('reason')) == ('refused', 'region_unknown')
 
 
-def test_run_apply_without_the_gaps_acknowledgement_is_refused_naming_it_before_any_read(script, monkeypatch, tmp_path):
-    """(The owner's "(c) with the flag", 12-15 21:32) TENETS.md D5's gap: after the move default's erasure panels start
-    neither the erasure by email nor a whole source's. Without ``--accept-erasure-panel-gap`` the run refuses, saying
-    so, before the stacks are read."""
-    stacks_never_read(script, monkeypatch)
-
-    report = reported(script, tmp_path, ['run', '--apply', '--hold', '--region', 'us-west-2'])
-
-    assert (report.get('status'), report.get('reason')) == ('refused', 'erasure_panel_gap_unaccepted'), report
-    assert '--accept-erasure-panel-gap' in str(report.get('gap'))
-    assert 'erasure' in str(report.get('gap'))
-
-
-def test_run_apply_with_the_gaps_acknowledgement_goes_on_to_m1s_dry_run(script, monkeypatch, tmp_path):
+def test_run_apply_hold_needs_no_acknowledgement_of_the_erasure_panels_gap(script, monkeypatch, tmp_path):
+    """(e4)'s follow-up (7.606.00) closed TENETS.md D5's gap: after the move default's erasure panels send the erasure
+    by email (the deployment's) and a whole source's (default's), so ``run --apply --hold`` asks for no acknowledgement
+    and goes on to M1's dry run."""
     asked: list[int] = []
 
     report, _fake = _command_line(script, monkeypatch, tmp_path, lambda: (asked.append(1), {'status': 'refused'})[1],
-                                  ['run', '--apply', '--hold', '--accept-erasure-panel-gap', '--region', 'us-west-2'])
+                                  ['run', '--apply', '--hold', '--region', 'us-west-2'])
 
-    assert report.get('reason') != 'erasure_panel_gap_unaccepted'
-    assert asked == [1]   # past the acknowledgement: M1's dry run asked
+    assert (report.get('status'), report.get('reason'), report.get('gap')) == ('refused', 'dry_run_refused', None), report
+    assert asked == [1]   # M1's dry run asked: nothing stood before it
+
+
+def test_the_removed_gap_flag_stops_the_command_line_before_any_read(script, monkeypatch, tmp_path):
+    """A runbook line that still passes ``--accept-erasure-panel-gap`` (removed in 7.606.00) fails closed: argparse
+    exits 2 on the unknown option before the checkout or the stacks are read, and no report is written."""
+    def never(*_args: Any) -> Any:
+        raise AssertionError('read before the command line was parsed')
+
+    monkeypatch.setattr(script.m1, 'checkout_commit', never)
+    monkeypatch.setattr(script.m1, 'read_deployment', never)
+    path = tmp_path / 'report.json'
+
+    with pytest.raises(SystemExit) as stopped:
+        script.main(['run', '--apply', '--hold', '--accept-erasure-panel-gap', '--region', 'us-west-2',
+                     '--report', str(path)])
+
+    assert (stopped.value.code, path.exists()) == (2, False)

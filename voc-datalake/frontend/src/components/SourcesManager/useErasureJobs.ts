@@ -21,32 +21,38 @@ import { invalidateFeedbackData } from '../../api/invalidateFeedbackData'
 import { erasureEnded, erasureJobsKey, isLiveErasure, sourceProfilesApi } from '../../api/sourceProfilesApi'
 import type { ErasureJob, ErasureList } from '../../api/sourceProfilesApi'
 import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
-import type { RequestScope } from '../../api/baseUrl'
-import { scopedKey } from '../../workspace/configScope'
+import type { HeaderScope } from '../../api/baseUrl'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { jobInScope } from './erasureOutcome'
+import { scopeKeyPart } from './erasureScope'
 
 const POLL_INTERVAL_MS = 2_000
 /** The notice's `job_type` for an erasure job (lambda/jobs/retention/runs.py ERASURE_JOB_TYPE). */
 const ERASURE_JOB_TYPE = 'erasure'
 
 /** Read the list; when a job the cached list showed live has ended, refresh the feedback views. */
-async function fetchErasureList(queryClient: QueryClient, scope: RequestScope): Promise<ErasureList> {
+/** One scope's list key: it starts with the shared one, so an invalidation reaches every scope's. The current
+ *  workspace's is the shared key itself, as before; the deployment's ends `'deployment'`, a named workspace's its id. */
+function listKey(scope: HeaderScope): readonly unknown[] {
+  return scope === 'workspace' ? erasureJobsKey() : [...erasureJobsKey(), scopeKeyPart(scope)]
+}
+
+async function fetchErasureList(queryClient: QueryClient, scope: HeaderScope): Promise<ErasureList> {
   // Only this query's own queryFn writes the key, so the cached value is an ErasureList or absent.
-  const cached = queryClient.getQueryData<ErasureList>(scopedKey(erasureJobsKey(), scope))
+  const cached = queryClient.getQueryData<ErasureList>(listKey(scope))
   const next = await sourceProfilesApi.listErasure(scope)
   if (cached !== undefined && erasureEnded(cached.jobs, next.jobs)) void invalidateFeedbackData(queryClient)
   return next
 }
 
-function useErasureList<T>(select: (list: ErasureList) => T, scope: RequestScope) {
+function useErasureList<T>(select: (list: ErasureList) => T, scope: HeaderScope, enabled = true) {
   const queryClient = useQueryClient()
   useRealtimeJobRefresh({ jobType: ERASURE_JOB_TYPE }, [erasureJobsKey()])
   return useQuery({
-    // The deployment's list under its own key (it starts with the shared one, so an invalidation reaches both).
-    queryKey: scopedKey(erasureJobsKey(), scope),
+    queryKey: listKey(scope),
     queryFn: () => fetchErasureList(queryClient, scope),
     select,
+    enabled,
     refetchInterval: (query) => ((query.state.data?.jobs ?? []).some(isLiveErasure)
       ? realtimePollInterval(POLL_INTERVAL_MS)
       : false),
@@ -55,21 +61,29 @@ function useErasureList<T>(select: (list: ErasureList) => T, scope: RequestScope
 
 const selectSources = (list: ErasureList): string[] => list.sources
 
-/** The jobs of the current workspace (`'workspace'`, the default: the person erasure panel) or the deployment's
- *  (`'deployment'`: the whole-source panel, whose erasures are the deployment's only). The server lists only that
- *  scope's (lambda/shared/erasure_scope.py); the list holds to it too (`jobInScope`, 7.97.00), so a job of another
- *  scope never shows, its follow-ups included. */
-export function useErasureJobs(scope: RequestScope = 'workspace') {
-  const current = useCurrentWorkspace()
-  const workspaceId = scope === 'deployment' ? null : current?.id ?? null
-  const selectJobs = useCallback((list: ErasureList): ErasureJob[] =>
-    list.jobs.filter((job) => jobInScope(job, workspaceId)), [workspaceId])
-  return useErasureList(selectJobs, scope)
+/** The workspace a scope's jobs name: none for the deployment's, the named one's id, or the current workspace's. */
+function scopeWorkspaceId(scope: HeaderScope, current: string | null): string | null {
+  if (scope === 'deployment') return null
+  return scope === 'workspace' ? current : scope.workspaceId
 }
 
-/** The source ids a whole-source erasure may name: the deployment's, from the same query as its jobs. */
-export function useErasableSources() {
-  return useErasureList(selectSources, 'deployment')
+/** The jobs of the current workspace (`'workspace'`, the default: the person erasure panel), the deployment's
+ *  (`'deployment'`: the whole-source panel before the move, and the deployment-wide erasures by email once moved), or
+ *  one named workspace's (`{workspaceId}`: default's whole-source erasures once moved, 7.606.00). The server lists only
+ *  that scope's (lambda/shared/erasure_scope.py); the list holds to it too (`jobInScope`, 7.97.00), so a job of another
+ *  scope never shows, its follow-ups included. `enabled` false: not read (a scope the caller may not reach). */
+export function useErasureJobs(scope: HeaderScope = 'workspace', enabled = true) {
+  const current = useCurrentWorkspace()
+  const workspaceId = scopeWorkspaceId(scope, current?.id ?? null)
+  const selectJobs = useCallback((list: ErasureList): ErasureJob[] =>
+    list.jobs.filter((job) => jobInScope(job, workspaceId)), [workspaceId])
+  return useErasureList(selectJobs, scope, enabled)
+}
+
+/** The source ids a whole-source erasure may name, from the same query as its jobs: the deployment's by default,
+ *  default's once moved (`{workspaceId}`). */
+export function useErasableSources(scope: HeaderScope = 'deployment', enabled = true) {
+  return useErasureList(selectSources, scope, enabled)
 }
 
 /**

@@ -22,9 +22,9 @@ step 6's hold, a stopped run: they read the row then and wait while its hold's e
 what defers the retention window's scheduled run.
 So every applied freeze, alone or in ``run``, lifts its row before it releases the lock (``lifted``) unless a mark
 exists (M3-4 part 2: from the mark the row stands until step 7 or the rollback). The command line refuses
-``freeze --apply`` (the freeze runs with the cut-over, ``run``), ``run --apply`` without ``--hold``, and ``run --apply``
-without ``--accept-erasure-panel-gap`` (TENETS.md D5's gap); ``run --apply --hold`` and ``resume --apply`` run since
-7.603.00, M1's dry run (its release check: the deployment's writes answer
+``freeze --apply`` (the freeze runs with the cut-over, ``run``) and ``run --apply`` without ``--hold``; ``run --apply
+--hold`` and ``resume --apply`` run since 7.603.00 (since 7.606.00 with no ``--accept-erasure-panel-gap``: (e4)'s
+follow-up closed TENETS.md D5's gap, and argparse stops a command line that still passes it), M1's dry run (its release check: the deployment's writes answer
 503 under the row, M3-2) refusing anything but ready before any lock. The freeze's engine:
 
 1. no mark (``marked``: the deployment has moved, the cut-over cannot start again);
@@ -87,7 +87,7 @@ the lock released. A complete delta is ``delta_unchanged``; then the design's ve
 compared with M2's own records, ``migration_m3_checks.verify_all``) runs before the mark.
 
 Usage (from voc-datalake/, a clean checkout of the deployed release; ``freeze --apply`` refused, ``run --apply``
-only with ``--hold`` and ``--accept-erasure-panel-gap``, TENETS.md D5's gap acknowledged):
+only with ``--hold``):
     .venv/bin/python scripts/workspaces/migrate_cutover.py {freeze,unfreeze,run,resume} [--apply]
         [--hold] [--hold-max SECONDS]  (run: end after step 5's routes, for resume; the hold an hour, four at most)
         [--prefix PREFIX] [--region REGION] [--report PATH]
@@ -1282,13 +1282,6 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 #: ``run --apply`` and ``resume --apply`` with no region for the session: refused before any read, by name (the stacks' read
 #: would fail on it too; the counters' aggregator reads it at import).
 REGION_UNKNOWN: Final = 'region_unknown'
-#: ``run --apply`` without ``--accept-erasure-panel-gap`` (the owner's (c) of 12-15 21:32): TENETS.md D5's gap, open
-#: until (e4)'s follow-up, which removes the flag and this refusal in its release.
-ACCEPT_GAP_FLAG: Final = '--accept-erasure-panel-gap'
-ERASURE_PANEL_GAP: Final = 'erasure_panel_gap_unaccepted'
-ERASURE_PANEL_GAP_TEXT: Final = (
-    "after the move, default's erasure panels start neither the deployment-wide erasure by email nor a whole source's "
-    'erasure (the API still takes both: TENETS.md D5): rerun with ' + ACCEPT_GAP_FLAG + ' to accept it')
 #: The command line's refusal of ``run --apply`` without ``--hold`` (the route split, slice B): the projects' switch is
 #: deployed during the hold (``-c workspacesNative=true``), so a run that would open writes at once never runs.
 RUN_APPLY_NEEDS_HOLD: Final = 'run_apply_needs_hold'
@@ -1393,10 +1386,6 @@ def _hold_options(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     """``run --hold [--hold-max N]`` (7.533.00, step 6)."""
     parser.add_argument('--hold', action='store_true',
                         help="run: end after step 5's routes, the freeze and the mark standing, for resume")
-    parser.add_argument(ACCEPT_GAP_FLAG, action='store_true', dest='accept_erasure_panel_gap',
-                        help="run --apply: the operator acknowledges TENETS.md D5's open gap (after the move default's "
-                             'erasure panels start neither the erasure by email nor a whole source\'s; the API still '
-                             'takes both): refused without it')
     parser.add_argument('--hold-max', type=int, default=HOLD_MAX_DEFAULT_SECONDS,
                         help=f'run --hold: the hold at most this many seconds (default {HOLD_MAX_DEFAULT_SECONDS}, '
                              f'at most {HOLD_MAX_CAP_SECONDS}: precondition (d))')
@@ -1406,7 +1395,7 @@ def _hold_options(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
 def refused_before_any_read(options: argparse.Namespace, region: str | None) -> dict[str, Any] | None:
     """The command line's refusals before any read, so no AWS error can stand in their place: ``freeze --apply``; a
     hold the rule refuses (precondition (d)); ``run --apply`` without ``--hold`` (the switch is deployed during the
-    hold) or without ``--accept-erasure-panel-gap`` (TENETS.md D5's gap, named); ``run`` or ``resume --apply`` with
+    hold); ``run`` or ``resume --apply`` with
     no region for the session. None: none applies."""
     if options.step == FREEZE and options.apply:
         return freeze_apply_refused(m1.utc_now)
@@ -1414,8 +1403,6 @@ def refused_before_any_read(options: argparse.Namespace, region: str | None) -> 
         return m2.Reporter(options.step, options.apply, m1.utc_now)(m1.REFUSED, reason=HOLD_MAX_TOO_LONG)
     if options.step == RUN and options.apply and not options.hold:
         return run_apply_without_hold_refused(m1.utc_now)
-    if options.step == RUN and options.apply and not options.accept_erasure_panel_gap:
-        return m2.Reporter(RUN, True, m1.utc_now)(m1.REFUSED, reason=ERASURE_PANEL_GAP, gap=ERASURE_PANEL_GAP_TEXT)
     if options.step in (RUN, RESUME) and options.apply and not region:
         return m2.Reporter(options.step, True, m1.utc_now)(m1.REFUSED, reason=REGION_UNKNOWN)
     return None

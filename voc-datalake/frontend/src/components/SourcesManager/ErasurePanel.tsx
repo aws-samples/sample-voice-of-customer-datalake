@@ -8,6 +8,10 @@
  * basis, counts, and any uploaded file that was kept because it holds other rows).
  * The list polls while a job is queued or running.
  *
+ * Once the deployment has moved into default, an erasure by email is the deployment's, which reaches every workspace,
+ * and its jobs show in a list of their own beside the current workspace's; the other fields still name the current
+ * workspace (7.606.00, (e4)'s follow-up: erasureScope.ts).
+ *
  * @module components/SourcesManager/ErasurePanel
  */
 import { useId, useMemo, useState } from 'react'
@@ -25,6 +29,8 @@ import {
 import { errorReason, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useDeploymentMoved } from '../../workspace/workspacesRequired'
+import { personErasureScope } from './erasureScope'
 import { Tooltip } from '../Tooltip/Tooltip'
 
 const FIELD_COPY: Record<ErasureJobField, { labelKey: string }> = {
@@ -75,8 +81,24 @@ function JobRow({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly Erasur
  */
 function useReachNote(field: ErasureField): string | null {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
-  if (useCurrentWorkspace() !== null) return t('reachesThisWorkspace')
+  const inWorkspace = useCurrentWorkspace() !== null
+  // Once moved, an email goes without the workspace (personErasureScope): the deployment's, every workspace.
+  if (personErasureScope(field, useDeploymentMoved()) === 'deployment') return t('emailReachesWorkspaces')
+  if (inWorkspace) return t('reachesThisWorkspace')
   return field === 'email' ? t('emailReachesWorkspaces') : null
+}
+
+/** One scope's jobs, under its title; each resolved within its own list (`jobReport`'s `jobs`). */
+function JobList({ title, jobs }: Readonly<{ title: string; jobs: readonly ErasureJob[] }>) {
+  const { t } = useTranslation('components', { keyPrefix: 'erasure' })
+  return (
+    <div>
+      <h4 className="text-xs font-medium text-text mb-1">{title}</h4>
+      {jobs.length === 0 ? <p className="text-xs text-muted">{t('noJobs')}</p> : (
+        <ul>{jobs.map((job) => <JobRow key={job.job_id} job={job} jobs={jobs} />)}</ul>
+      )}
+    </div>
+  )
 }
 
 /** The "Match on" picker, with the note on where the erasure reaches. */
@@ -117,13 +139,16 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   const [source, setSource] = useState('')
   const [legalBasis, setLegalBasis] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const moved = useDeploymentMoved()
   const { data: jobs = [] } = useErasureJobs()
+  // Once moved, the deployment-wide erasures by email are the deployment's jobs: read only then.
+  const { data: deploymentJobs = [] } = useErasureJobs('deployment', moved)
   const needsSource = SOURCE_SCOPED_FIELDS.has(field) && source === ''
   const hintId = useId()
   const confirmMessage = useConfirmMessage(field, source)
   const start = useStartErasure(() => sourceProfilesApi.startErasure({
     field, value: value.trim(), source, legal_basis: legalBasis.trim(),
-  }), {
+  }, personErasureScope(field, moved)), {
     onAccepted: () => {
       setValue('')
       setLegalBasis('')
@@ -156,12 +181,8 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
         <Eraser size={14} aria-hidden="true" /> {t('start')}
       </button>
       {start.isError && <ErasureStartError text={t('startError', { reason: errorReason(start.error) })} />}
-      <div>
-        <h4 className="text-xs font-medium text-text mb-1">{t('jobsTitle')}</h4>
-        {jobs.length === 0 ? <p className="text-xs text-muted">{t('noJobs')}</p> : (
-          <ul>{jobs.map((job) => <JobRow key={job.job_id} job={job} jobs={jobs} />)}</ul>
-        )}
-      </div>
+      <JobList title={t('jobsTitle')} jobs={jobs} />
+      {moved && <JobList title={t('deploymentJobsTitle')} jobs={deploymentJobs} />}
       <ConfirmModal
         isOpen={confirming}
         title={t('confirmTitle')}

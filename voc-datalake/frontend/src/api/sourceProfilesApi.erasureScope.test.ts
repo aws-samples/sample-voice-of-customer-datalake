@@ -18,7 +18,16 @@ describe('the erasure calls', () => {
   it("start a person's erasure in the current workspace (no scope given: the default)", async () => {
     routeFetchApi({ 'POST /settings/erasure': () => ({ job: JOB }) })
     await sourceProfilesApi.startErasure({ field: 'author', value: 'Jane', legal_basis: 'Erasure request' })
-    expect(fetchApi.mock.calls[0]?.[2]).toBeUndefined()
+    expect(fetchApi.mock.calls[0]?.[2]).toBe('workspace')
+  })
+
+  it("start one as the deployment, or a whole source in a named workspace, when asked (7.606.00, once moved)", async () => {
+    routeFetchApi({ 'POST /settings/erasure': () => ({ job: JOB }) })
+    await sourceProfilesApi.startErasure({ field: 'email', value: 'jane@example.com', legal_basis: 'Erasure request' }, 'deployment')
+    await sourceProfilesApi.startSourceErasure({ source: 'webscraper', confirm: 'webscraper', legalBasis: 'Contract' },
+      { workspaceId: 'ws_01JCDEFA0000000000000000D1' })
+    expect(fetchApi.mock.calls.map((call) => call[2]))
+      .toStrictEqual(['deployment', { workspaceId: 'ws_01JCDEFA0000000000000000D1' }])
   })
 
   it('start a whole-source erasure as the deployment', async () => {
@@ -31,7 +40,9 @@ describe('the erasure calls', () => {
     routeFetchApi({ 'GET /settings/erasure': () => ({ jobs: [JOB], sources: ['webscraper'] }) })
     await sourceProfilesApi.listErasure()
     await sourceProfilesApi.listErasure('deployment')
-    expect(fetchApi.mock.calls.map((call) => call[2])).toStrictEqual([undefined, 'deployment'])
+    await sourceProfilesApi.listErasure({ workspaceId: 'ws_01JCDEFA0000000000000000D1' })
+    expect(fetchApi.mock.calls.map((call) => call[2]))
+      .toStrictEqual(['workspace', 'deployment', { workspaceId: 'ws_01JCDEFA0000000000000000D1' }])
   })
 
   it("read a workspace job's workspace, and none on the deployment's", () => {

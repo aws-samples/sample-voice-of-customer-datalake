@@ -239,7 +239,7 @@ test.describe('workspaces', () => {
         await expect(page.getByRole('link', { name: 'Open them in the default workspace' }))
           .toHaveAttribute('href', '/workspace/default/workspace-settings')
         await expect(page.getByRole('group', { name: 'Sources without a profile' })).toHaveCount(0)
-        // The erasure panels stay (a whole source's erasure is a named gap after the move: CHANGELOG 7.570.00).
+        // The erasure panels stay (since 7.606.00 a whole source's goes to default: erasure-panels-moved.spec.ts).
         await expect(page.getByRole('region', { name: 'Delete all data from a source' })).toBeVisible()
       })
     })

@@ -77,6 +77,8 @@ const NOT_PLATFORM_ADMIN = 'Platform admin access required';
 
 const ACME_ID = 'ws_01JCACME0000000000000000A1';
 const JUNIPER_ID = 'ws_01JCJNPR0000000000000000J1';
+/** The migration's default, with `withDefault` on a moved switch (7.606.00): its slug is `default`. */
+const DEFAULT_ID = 'ws_01JCDEFA0000000000000000D1';
 /** acme's one project of its own (a pin an MCP credential made in acme may name, mock-connect.js). */
 export const ACME_PROJECT_ID = 'proj_acme_roadmap';
 /** juniper's one project of its own: a pin of it made in acme lives elsewhere (mock-connect.js). */
@@ -97,6 +99,40 @@ const state = {
  */
 export function isDeploymentMoved() {
   return state.moved;
+}
+
+/** Whether `id` is the mock's default workspace (`withDefault`): where a whole source is erased once moved, as the
+ *  server's shared/erasure_scope.py `whole_source_in` lets it (the mock does not model that it is for default's admins:
+ *  the panel asks first, and the spec checks what it sends). */
+export function isDefaultWorkspace(id) {
+  return state.workspaces.some((workspace) => workspace.id === id && workspace.slug === 'default');
+}
+
+/** The default workspace of a moved switch, the caller in it as `role` (`withDefault: true` is admin, or a role). */
+function defaultFixture(callerSub, role) {
+  return {
+    id: DEFAULT_ID, name: 'Default', slug: 'default', status: 'active', created_at: daysAgo(40),
+    members: [{ sub: callerSub, role, email: '', name: '', invited_by: '', joined_at: daysAgo(40) }], projects: [],
+  };
+}
+
+/** The switch's workspaces before `adminEverywhere`: none while off, a born deployment's or the two fixtures, and
+ *  default with `withDefault`. */
+function seededWorkspaces(body, member, shared) {
+  if (!body.enabled) return [];
+  const switched = bornFixtures(body, shared) ?? switchFixtures(member, shared);
+  if (body.withDefault === undefined) return switched;
+  const role = body.withDefault === true ? 'admin' : body.withDefault;
+  return [...switched, defaultFixture(shared.mockCaller.sub, role)];
+}
+
+/** Why a switch's `withDefault` cannot be taken, or null: it needs `moved`, and is true or a role. */
+function withDefaultRefusal(body) {
+  const { withDefault } = body;
+  if (withDefault === undefined) return null;
+  if (body.moved !== true) return 'withDefault needs moved: true';
+  return withDefault === true || ['admin', 'editor', 'viewer'].includes(withDefault)
+    ? null : 'withDefault must be true or a role (admin, editor, viewer)';
 }
 
 /** Whether the mock models the projects API's flip (see `state`). */
@@ -454,8 +490,9 @@ function bornRefusal(body) {
 }
 
 /**
- * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?, moved?, adminEverywhere?}: the dev switch (no other method
- * is served); each call starts afresh. `moved: true` is a deployment moved into default ({@link isDeploymentMoved}).
+ * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?, moved?, withDefault?, adminEverywhere?}: the dev switch
+ * (no other method is served); each call starts afresh. `moved: true` is a deployment moved into default
+ * ({@link isDeploymentMoved}); `withDefault` (with it) lists default too, the caller its admin (`true`) or the role given.
  */
 function control(req, res, send, shared) {
   shared.collectJson(req, res, (body) => {
@@ -468,12 +505,12 @@ function control(req, res, send, shared) {
       send(400, { success: false, error: 'member needs enabled: true' });
       return;
     }
-    const born = bornRefusal(body);
+    const born = bornRefusal(body) ?? withDefaultRefusal(body);
     if (born !== null) {
       send(400, { success: false, error: born });
       return;
     }
-    const seeded = body.enabled ? bornFixtures(body, shared) ?? switchFixtures(member, shared) : [];
+    const seeded = seededWorkspaces(body, member, shared);
     // `adminEverywhere: true` (the every-tab walk, e2e/tests/workspace-tabs.spec.ts): the caller is an admin of every
     // workspace it belongs to, so it can make data in B as in A and read B as its admin.
     const workspaces = body.adminEverywhere === true ? seeded.map((workspace) => adminIn(workspace, shared.mockCaller.sub)) : seeded;

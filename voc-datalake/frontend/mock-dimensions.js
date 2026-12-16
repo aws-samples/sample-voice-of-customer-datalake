@@ -13,7 +13,9 @@
 //   GET|POST /settings/erasure          {jobs, sources} / 202 {job}  (only the value's sha256 is kept;
 //                                       field 'source' = a whole source, with `confirm` repeating it;
 //                                       `legal_basis` required, mock-legal-basis.js; X-Workspace-Id: that
-//                                       workspace's jobs only, and no whole-source erasure; an erasure by email
+//                                       workspace's jobs only, and no whole-source erasure but in default; once
+//                                       moved, the deployment takes an erasure by email only (409
+//                                       moved_into_default, 7.606.00); an erasure by email
 //                                       without a source walks the ballots phase, 7.170.00: BALLOT_ACCOUNTS)
 //   GET /metrics/dimensions?key=…       {key, period_days, is_partial, values, unassigned}
 //   PUT /feedback/{id}/dimensions       {success, feedback_id, dimensions, tags}
@@ -32,6 +34,7 @@ import { REASON_DIMENSIONS_EDIT, stampManualEdit } from './mock-edit-stamp.js';
 import { facetFilterOf } from './mock-facets.js';
 import { legalBasisError } from './mock-legal-basis.js';
 import { feedbackTypeDimension, isBuiltinDimension, stampFeedbackTypes } from './mock-feedback-types.js';
+import { isDefaultWorkspace, isDeploymentMoved } from './mock-workspaces.js';
 
 const MAX_DIMENSIONS = 10;
 const MAX_VALUES = 200;
@@ -579,12 +582,9 @@ function startErasure(body, shared, workspace) {
   const basisError = legalBasisError(body?.legal_basis);
   if (basisError) return [400, { success: false, error: basisError }];
   const legalBasis = body.legal_basis.trim();
-  if (field === 'source') {
-    if (workspace !== null) return [400, { success: false, error: WHOLE_SOURCE_NOT_IN_WORKSPACES }];
-    const problem = sourceErasureProblem(body, value, shared);
-    if (problem) return problem;
-    return queueErasure({ field, value, source: value, legalBasis, workspace });
-  }
+  const pastTheMove = pastTheMoveRefusal(field, workspace);
+  if (pastTheMove) return pastTheMove;
+  if (field === 'source') return startSourceErasure(body, value, shared, { legalBasis, workspace });
   const source = typeof body.source === 'string' && body.source !== '' ? body.source : undefined;
   if (source && !state.sources.some((p) => p.id === source)) return [400, { success: false, error: 'Unknown source' }];
   if (!source && (field === 'source_id' || field === 'csv_row_id')) {
@@ -594,10 +594,28 @@ function startErasure(body, shared, workspace) {
 }
 
 /** The real route's words (shared/erasure_scope.py WHOLE_SOURCE_NOT_IN_WORKSPACES). The real route accepts one inside
- *  the migration's own default (7.475.00); the mock's workspaces are acme and juniper, none of them default, so here
- *  every workspace refuses it. */
+ *  the migration's own default (7.475.00), as the mock does in its default (a moved switch's `withDefault`); acme and
+ *  juniper refuse it. */
 const WHOLE_SOURCE_NOT_IN_WORKSPACES = "An erasure in a workspace is by author, source_id, csv_row_id or email: a whole-source "
   + "erasure is the deployment's, or default's own inside default. Send it without X-Workspace-Id as a deployment admin.";
+
+/** A whole source's erasure: the deployment's, or default's own inside default; any other workspace refuses it. */
+function startSourceErasure(body, value, shared, { legalBasis, workspace }) {
+  if (workspace !== null && !isDefaultWorkspace(workspace)) return [400, { success: false, error: WHOLE_SOURCE_NOT_IN_WORKSPACES }];
+  const problem = sourceErasureProblem(body, value, shared);
+  if (problem) return problem;
+  return queueErasure({ field: 'source', value, source: value, legalBasis, workspace });
+}
+
+/** The deployment's refusal once moved (lambda/api/settings_handler.py `_refuse_a_deployment_erasure_past_the_move`):
+ *  only an erasure by email runs without a workspace; its words shortened. */
+function pastTheMoveRefusal(field, workspace) {
+  if (workspace !== null || field === 'email' || !isDeploymentMoved()) return null;
+  const error = field === 'source'
+    ? 'This deployment has moved into its default workspace: erase a whole source from the default workspace.'
+    : 'This deployment has moved into its default workspace: start an erasure by author, source id or row from the default workspace.';
+  return [409, { success: false, error, code: 'moved_into_default' }];
+}
 
 function queueErasure({ field, value, source, legalBasis, workspace }) {
   const job = {
@@ -669,7 +687,8 @@ function route(req, url, body, shared) {
       const workspace = erasureWorkspace(req);
       state.erasureJobs.forEach((job) => advanceErasure(job, shared));
       const jobs = state.erasureJobs.filter((job) => (job.workspace_id ?? null) === workspace);
-      return [200, { jobs: jobs.slice(0, 20), sources: workspace === null ? erasableSources(shared) : [] }];
+      const listsSources = workspace === null || isDefaultWorkspace(workspace);
+      return [200, { jobs: jobs.slice(0, 20), sources: listsSources ? erasableSources(shared) : [] }];
     }
     case 'GET /metrics/dimensions': return dimensionMetrics(url, shared);
     default: break;

@@ -387,6 +387,62 @@ describe('mock workspaces', () => {
       assert.equal((await call('GET', '/platform/workspaces'))[0], 200)
     })
   })
+
+  // 7.606.00: a moved switch's `withDefault` lists default, where a whole source is erased (shared/erasure_scope.py
+  // `whole_source_in`); the deployment then takes an erasure by email only (settings_handler.py
+  // `_refuse_a_deployment_erasure_past_the_move`), as the erasure panels send them (erasure-panels-moved.spec.ts).
+  describe('moved with withDefault: the erasures past the move', () => {
+    const ERASURE = '/settings/erasure'
+    const basis = { legal_basis: 'Erasure request (mock test)' }
+    after(async () => { await call('PUT', '/__mock/workspaces', { enabled: false }) })
+
+    it('takes withDefault only with moved, as true or a role', async () => {
+      const refused = await Promise.all([
+        call('PUT', '/__mock/workspaces', { enabled: true, withDefault: true }),
+        call('PUT', '/__mock/workspaces', { enabled: true, moved: true, withDefault: 'owner' }),
+      ])
+      assert.deepEqual(refused.map(([status, body]) => [status, body.error]), [
+        [400, 'withDefault needs moved: true'],
+        [400, 'withDefault must be true or a role (admin, editor, viewer)'],
+      ])
+    })
+
+    it('lists default with the caller as its admin, or the role given', async () => {
+      await call('PUT', '/__mock/workspaces', { enabled: true, moved: true, withDefault: 'editor' })
+      assert.equal((await mine()).default?.role, 'editor')
+      await call('PUT', '/__mock/workspaces', { enabled: true, moved: true, withDefault: true })
+      const { default: dflt, acme } = await mine()
+      assert.deepEqual([dflt?.role, dflt?.id, acme?.role], ['admin', 'ws_01JCDEFA0000000000000000D1', 'admin'])
+    })
+
+    it("erases a whole source in default, lists default's sources there, and refuses it in acme", async () => {
+      await call('PUT', '/__mock/workspaces', { enabled: true, moved: true, withDefault: true })
+      const { default: dflt, acme } = await mine()
+      const whole = { field: 'source', value: 'manual_import', confirm: 'manual_import', ...basis }
+      const [status, { job }] = await inWorkspace(dflt.id, 'POST', ERASURE, whole)
+      assert.deepEqual([status, job.workspace_id, job.source], [202, dflt.id, 'manual_import'])
+      const [, list] = await inWorkspace(dflt.id, 'GET', ERASURE)
+      assert.deepEqual([list.sources.includes('manual_import'), list.jobs.map((row) => row.job_id)], [true, [job.job_id]])
+      assert.deepEqual([(await inWorkspace(acme.id, 'POST', ERASURE, whole))[0], (await inWorkspace(acme.id, 'GET', ERASURE))[1].sources],
+        [400, []])
+    })
+
+    it('takes an erasure by email without a workspace, and refuses any other there with moved_into_default', async () => {
+      await call('PUT', '/__mock/workspaces', { enabled: true, moved: true, withDefault: true })
+      const email = await call('POST', ERASURE, { field: 'email', value: 'casey.moved@example.com', ...basis })
+      const author = await call('POST', ERASURE, { field: 'author', value: 'Casey M.', ...basis })
+      const whole = await call('POST', ERASURE, { field: 'source', value: 'sales_csv', confirm: 'sales_csv', ...basis })
+      assert.deepEqual([email[0], author[0], author[1].code, whole[0], whole[1].code],
+        [202, 409, 'moved_into_default', 409, 'moved_into_default'])
+      assert.match(whole[1].error, /erase a whole source from the default workspace/)
+    })
+
+    it('takes a whole source without a workspace again once the switch is not moved', async () => {
+      await call('PUT', '/__mock/workspaces', { enabled: true })
+      const whole = await call('POST', ERASURE, { field: 'source', value: 'feedback_form', confirm: 'feedback_form', ...basis })
+      assert.equal(whole[0], 202)
+    })
+  })
 })
 
 describe('mock deployment-wide settings, without X-Workspace-Id', () => {

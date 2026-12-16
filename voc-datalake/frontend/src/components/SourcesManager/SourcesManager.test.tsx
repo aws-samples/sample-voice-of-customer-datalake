@@ -141,7 +141,7 @@ describe('ErasurePanel', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Erase' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/settings/erasure', { method: 'POST', body: JSON.stringify({
       field: 'email', value: 'ana@example.com', legal_basis: 'GDPR art. 17 request #123', source: 'support_tickets',
-    }) }))
+    }) }, 'workspace'))
     expect([within(panel).getByLabelText('Value'), within(panel).getByLabelText('Legal basis')].map((input) => input.getAttribute('value')))
       .toStrictEqual(['', ''])
     expect(await within(panel).findByText('a1b2c3d4e5f6')).toBeInTheDocument()
