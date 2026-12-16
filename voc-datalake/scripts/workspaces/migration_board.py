@@ -30,12 +30,8 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions.
 """
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable, Mapping, Sequence
-from pathlib import Path
 from typing import Any, Final
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
 
 import migration_copy as copier
 

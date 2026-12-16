@@ -45,13 +45,9 @@ injected.
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Final
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
 
 import migration_copy as copier
 import migration_objects as engine  # this folder too: M2g2's object copy

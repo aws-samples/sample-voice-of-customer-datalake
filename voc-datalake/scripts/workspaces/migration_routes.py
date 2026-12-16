@@ -121,7 +121,6 @@ from pathlib import Path
 from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migration_copy.py, beside this module
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*
 
 import migration_copy as copier
 from botocore.exceptions import ClientError

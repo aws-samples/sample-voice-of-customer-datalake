@@ -18,6 +18,30 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.605.00] - 2026-12-16
+
+A fix to M3 (train 62, 7.603.00), before any `run --apply`: its command line, as the runbook and each script's usage
+give it, started only with `PYTHONPATH=lambda`.
+
+### Fixed
+
+- **M3's command line starts from a clean checkout.** `cd voc-datalake && .venv/bin/python
+  scripts/workspaces/migrate_cutover.py --help` (and `run`, `resume`, `freeze`, `unfreeze`) raised
+  `ModuleNotFoundError: No module named 'shared'`: the script imports `migrate_close`, which imports `migrate_mark`,
+  which reads `shared.aws` before anything had put `lambda/` on `sys.path` (only `migrate_default.py` did, loaded
+  later). `lambda/` now goes on the path in one place, `scripts/workspaces/script_paths.py`, which each script of the
+  folder that runs as a script imports first (`migrate_cutover`, `migrate_copy`, `migrate_default`,
+  `migrate_discard`, `migrate_rollback`, `expire_processed`, `enable_all_plugins`). The fourteen modules of the
+  folder that put `lambda/` there themselves (`migration_copy`, `migration_routes`, `migrate_open_writes` and the
+  family rules) no longer do: as `migrate_mark` and `migrate_close`, they need nothing of their own (the scripts put
+  it there first, and the tests' `lambda/conftest.py`). The runbook's usage is unchanged.
+
+### Tests
+
+- `lambda/shared/test/test_operator_scripts_start_clean.py`: every script in `scripts/workspaces/` and
+  `scripts/retention/` with a `__main__` (found by it, so a new one is covered by itself) answers `--help` from
+  `voc-datalake/` with no PYTHONPATH, never `ModuleNotFoundError`; red on the release before on `migrate_cutover.py`.
+
 ## [7.604.00] - 2026-12-16
 
 The owner's (d) (12-15 18:05 "yes to (d)"; 18:21 "(2) yes: refuse messages queued before the erasure; after it,

@@ -52,7 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # this folder
 import migration_routes as routes  # this folder: step 5's routes, their record and store
 import migration_verify as verify  # this folder: the verify's answers
 
-from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE  # lambda/, on the path routes set
+from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE  # lambda/, on the path script_paths set
 from shared.mcp_oauth_grants import KIND_OAUTH_GRANT
 
 copier = routes.copier

@@ -76,7 +76,7 @@ import migrate_copy as m2  # this folder: M2's steps, their store, their copies
 import migration_routes as routes  # this folder: step 5's routing rows and saved links
 import migration_verify as verify  # this folder: the delta's records' reader and the verify's answers
 
-from shared.participants_store import STATUS_UNSUBSCRIBED  # lambda/, on the path migrate_copy.py set
+from shared.participants_store import STATUS_UNSUBSCRIBED  # lambda/, on the path script_paths set
 
 copier = m2.copier
 

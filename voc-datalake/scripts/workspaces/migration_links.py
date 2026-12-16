@@ -26,14 +26,10 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions, every sto
 """
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable, Iterable, Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Final
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
 
 import migration_copy as copier
 

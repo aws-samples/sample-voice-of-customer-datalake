@@ -27,13 +27,9 @@ this module holds the decisions, every store injected.
 from __future__ import annotations
 
 import re
-import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
-from pathlib import Path
 from typing import Any, Final
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
 
 import migration_copy as copier
 import migration_radar as radar_rules  # this folder too: the Radar's own rules (its scan lock)

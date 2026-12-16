@@ -91,14 +91,10 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions.
 """
 from __future__ import annotations
 
-# jscpd:ignore-start — the header every M2 rules module opens with (migration_board.py's): the path to shared.* and
-# the engine, as migration_copy.py puts them.
-import sys
+# jscpd:ignore-start — the header every M2 rules module opens with (migration_board.py's): its typing imports and the
+# engine, migration_copy.py (shared.* is on the path through the entry script's script_paths).
 from collections.abc import Callable, Mapping, Sequence
-from pathlib import Path
 from typing import Any, Final
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
 
 import migration_copy as copier
 

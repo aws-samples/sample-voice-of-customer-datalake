@@ -50,7 +50,6 @@ from pathlib import Path
 from typing import Any, Final
 
 sys.path.insert(0, Path(__file__).parent.resolve().as_posix())  # migration_routes.py, beside this module
-sys.path.insert(0, Path(__file__).resolve().parents[2].joinpath('lambda').as_posix())  # shared.*
 
 import migration_routes as routes
 from botocore.exceptions import ClientError

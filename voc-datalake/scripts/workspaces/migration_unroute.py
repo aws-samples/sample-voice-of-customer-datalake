@@ -64,7 +64,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
-# migration_routes.py, beside this module (it puts lambda/ on the path too, for shared.*)
+# migration_routes.py, beside this module (shared.* through the entry script's script_paths)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import migration_routes as routes

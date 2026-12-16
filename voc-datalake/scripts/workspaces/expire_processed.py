@@ -40,6 +40,9 @@ from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_copy and its modules, beside this script
 
+import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts (7.605.00)
+
+# isort: split
 import migrate_copy as m2  # this folder: M2's steps (the lock's run wrapper, the reporter, the wiring)
 import migration_processed_expiry as expiry  # this folder: the judging and the delete
 from botocore.exceptions import BotoCoreError, ClientError

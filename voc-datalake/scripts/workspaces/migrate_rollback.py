@@ -92,6 +92,9 @@ from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # the cut-over, the mark's writer and the routes, beside it
 
+import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts (7.605.00)
+
+# isort: split
 import migrate_copy as m2
 import migrate_cutover as cutover
 import migrate_mark as mark_writer

@@ -80,11 +80,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, cast
 
-# S0's script, and through it the backfill's, which puts lambda/ on the path (their keys and rules, never a copy).
+# S0's script, and through it the backfill's (their keys and rules, never a copy; they put lambda/ there too, but
+# script_paths below does it first).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'projects'))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, before S0 puts it there too
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # migration_families, beside this script
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # migration_families and script_paths, beside this script
 
+import script_paths  # noqa: F401 — first: lambda/ on sys.path (shared.*, before S0 puts it there too; 7.605.00)
+
+# isort: split
 import migration_families as families  # this folder, on the path just above
 import migration_people as people  # this folder too
 import migration_quiet as quiet  # this folder too

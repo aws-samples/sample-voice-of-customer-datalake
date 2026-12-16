@@ -109,6 +109,9 @@ from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_copy and migrate_default, beside this script
 
+import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts (7.605.00)
+
+# isort: split
 import migrate_close as closer  # this folder too: the opening's close, its one transaction (M3-5)
 import migrate_copy as m2  # this folder: M2's steps (own_default, the lock's run wrapper, the run record)
 import migrate_hold_alarm as hold_alarm  # this folder too: the alarm at the hold's end (7.534.00)

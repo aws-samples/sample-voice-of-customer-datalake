@@ -126,7 +126,10 @@ from typing import Any, Final, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, beside this script
 
-import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
+import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts (7.605.00)
+
+# isort: split
+import migrate_default as m1  # this folder, on the path just above (it puts S0's folder there too)
 import migration_agent_runs as run_rules  # this folder too: the agents' runs' checks (3g3-r1)
 import migration_agents as agent_rules  # this folder too: the agents' and workflows' checks
 import migration_board as board_rules  # this folder too: the prioritization board's checks

@@ -39,10 +39,8 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from pathlib import Path
 from typing import Any, ClassVar, Final
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migrate_default.py puts it
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # migration_families, beside this module
 
 import migration_families  # each table's key attributes, the one map M1 reads them from

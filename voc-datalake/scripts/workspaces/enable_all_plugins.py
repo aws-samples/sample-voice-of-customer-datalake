@@ -29,9 +29,12 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
-# `lambda/`, so the keys and the writer are the ones the workspaces API uses.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside this script
 
+# `lambda/`, so the keys and the writer are the ones the workspaces API uses.
+import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts (7.605.00)
+
+# isort: split
 from shared.dynamo_paging import iter_query
 from shared.platform_workspaces import LISTING_PK
 from shared.workspace import ACTIVE, WorkspaceContext, is_workspace_id

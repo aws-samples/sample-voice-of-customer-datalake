@@ -76,6 +76,9 @@ from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_copy, migrate_default and reviewed_run, beside it
 
+import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts (7.605.00)
+
+# isort: split
 import migrate_copy as m2  # this folder: M2's run record, its reporter and its lock reads
 import reviewed_run
 from botocore.exceptions import BotoCoreError, ClientError

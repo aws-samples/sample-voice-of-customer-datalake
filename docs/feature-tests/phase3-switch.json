@@ -276671,6 +276671,43 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.605.00",
+      "aliases": [
+        "7.605.0"
+      ],
+      "title": "A fix to M3 (train 62, 7.603.00), before any run --apply: its command line, as the runbook and each script's usage give it, started only with PYTHONPATH=lambda.",
+      "source": {
+        "changelog": "7.605.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_operator_scripts_start_clean.py::test_the_operator_folders_hold_the_scripts_the_runbooks_name",
+          "written_by": "voc-mp-e/m3-path",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c4a212d0b776d9037a11d9fd971b4caa47820471da609aa596919c1e07a464c7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_operator_scripts_start_clean.py::test_an_operator_script_answers_help_from_a_clean_checkout[scripts/workspaces/migrate_cutover.py]",
+          "written_by": "voc-mp-e/m3-path",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c4a212d0b776d9037a11d9fd971b4caa47820471da609aa596919c1e07a464c7",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

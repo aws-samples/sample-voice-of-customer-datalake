@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
-# lambda/ is on sys.path: the migration scripts' loader puts it there (migrate_default.py), and the tests run in it.
+# lambda/ is on sys.path: the entry script's script_paths puts it there, and the tests run in it.
 from shared.legal_basis import required_legal_basis, required_review_ticket
 
 __all__ = ['ApplyRefused', 'ReviewedApply', 'check_apply', 'report_digest', 'run_record', 'write_report']
