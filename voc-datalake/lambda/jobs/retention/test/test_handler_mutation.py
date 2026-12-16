@@ -13,7 +13,7 @@ import importlib.util
 import os
 import sys
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from botocore.exceptions import ClientError
@@ -314,6 +314,17 @@ class TestTheLogsAndTheResult:
             handler.handle_event({}, worker_context)
         logger.error.assert_called_once_with('Retention run failed',
                                              extra={'mode': 'retention', 'error_type': 'RetentionWindowsNotMoved'})
+
+    def test_a_run_failed_on_an_aws_call_logs_its_code_and_operation_never_its_message(self, aws, worker_context) -> None:
+        """(7.610.00, the Mac VoC's 21:30 on b-) "Run failed (ClientError)" alone could not tell an AccessDenied from a
+        missing key: the log names the error's code and the API operation, AWS's own fixed names, and never the message,
+        which could quote an erased value."""
+        put_moved_windows(aws['aggregates'], [{'id': 'tickets', 'retention_days': 30}])   # a window: the run walks
+        refused = ClientError({'Error': {'Code': 'AccessDenied', 'Message': 'quotes jane@example.com'}}, 'GetItem')
+        with patch.object(handler, 'logger') as logger, patch.object(handler, '_walk_phases', side_effect=refused):
+            handler.handle_event({}, worker_context)
+        assert logger.error.call_args_list == [call('Retention run failed', extra={
+            'mode': 'retention', 'error_type': 'ClientError', 'error_code': 'AccessDenied', 'operation': 'GetItem'})]
 
     def test_a_finished_run_reports_and_counts_its_deletes(self, aws, worker_context) -> None:
         put_moved_windows(aws['aggregates'], [{'id': 'tickets', 'retention_days': 30}])

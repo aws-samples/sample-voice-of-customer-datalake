@@ -315,6 +315,15 @@ MAX_PAGES: Final = 10_000
 
 _AWS_ERRORS: Final = (ClientError, BotoCoreError)
 
+
+def _aws_call_of(error: BaseException) -> dict[str, str]:
+    """A ``ClientError``'s error code and API operation, for the failure log (7.610.00): AWS's own fixed names
+    (``AccessDenied``, ``GetItem``), never its message, which can quote a key or a value. Nothing for any other error."""
+    if not isinstance(error, ClientError):
+        return {}
+    code = error.response.get('Error', {}).get('Code')
+    return {'error_code': str(code or 'unknown'), 'operation': str(error.operation_name or 'unknown')}
+
 # The scan filter of one store (shared.retention.STORE_*), built once per invocation by the mode's setup; its
 # keyword ``copy``, the migrating default whose copied items a deployment's erasure reaches too (``_migration_copy``).
 Filters = Callable[..., ConditionBase]
@@ -1630,6 +1639,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
                                         _lambda_clock(context), owed_only=owed_only))
     except (*_AWS_ERRORS, ValueError, RuntimeError) as e:
         failure = type(e).__name__
+        aws_call = _aws_call_of(e)
         # An admin's next steps (7.93.00): the class's own fixed text, never the exception's message.
         what_to_do = type(e).what_to_do if isinstance(e, (registries.NeedsAnAdmin, MalformedMark,
                                                           engineering_lineage.EngineeringCopiesUnreached,
@@ -1643,8 +1653,9 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         raise
     else:
         return handed_over or _finish(aggregates_table, state, STATUS_COMPLETED)
-    # The error TYPE only: a message (or a traceback) could quote the erased value back.
-    logger.error('Retention run failed', extra={'mode': mode, 'error_type': failure})
+    # The error TYPE only, and for an AWS call its error code and operation (7.610.00: AWS's own fixed names, so an
+    # operator tells an AccessDenied from a missing key): a message (or a traceback) could quote the erased value back.
+    logger.error('Retention run failed', extra={'mode': mode, 'error_type': failure, **aws_call})
     # The alarm's metric (7.93.00; shared/ops_alerts.py): by service, and by service and the failure's name.
     registries.emit(registries.FAILED_METRIC, failure)
     _owe_after_failure(tables, state)

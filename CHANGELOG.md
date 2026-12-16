@@ -20,6 +20,10 @@ the platform package version.
 
 ### Fixed (M3)
 
+- **A failed retention run says why** (`jobs/retention/handler.py`): its failure log now names the ClientError's error
+  code and the API operation, beside its type, never a value or a key. An operator can tell an AccessDenied from a
+  ValidationException or a missing key without a trace.
+
 - **M3's applied run no longer refuses under its own freeze** (`scripts/workspaces/migration_quiet.py`,
   `migrate_default.py`, `migrate_cutover.py`): since 7.603.00 the run puts its freeze check in the deployment's hold
   group just before the freeze row, and M1's quiet check under the freeze counted that schedule as live
