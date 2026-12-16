@@ -73,6 +73,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'knowledge-reject',
   // 7.218.00: a claim said again in other words is listed beside the kept one, never flagged (the mock's v2; mock only).
   'knowledge-reworded',
+  // 7.607.00: a role's Registry card says its effort beside its model (the mock's shipped bundle; reads only).
+  'registry-effort',
   // A refused PRD / PR-FAQ start says why; the retry asks only for the refused type (starts jobs; mock only).
   'wizard-start-error',
   // (B) slice 3: a failed plan step pauses on its one retry, and Retry resumes the plan (the mock's failing plan; mock

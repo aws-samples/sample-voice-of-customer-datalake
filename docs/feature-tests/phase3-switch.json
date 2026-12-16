@@ -277237,7 +277237,19 @@
           "rejections": []
         }
       ],
-      "e2e": [],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/registry-effort.spec.ts",
+          "title": "the Registry: a role card says its effort > a card naming an effort says it beside its model; one naming none says nothing",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a5c1e7e901bb8616552385318ed3b15d1b6ec2eb53fc9d8c78e8027052aa7cb4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
       "exemption": {
         "layer": "e2e",
         "kind": "live-only",
