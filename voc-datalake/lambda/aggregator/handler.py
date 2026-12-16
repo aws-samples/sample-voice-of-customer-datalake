@@ -1014,25 +1014,30 @@ def _image_date(item: dict) -> str:
     return _image_date_or_none(item) or datetime.now(UTC).strftime('%Y-%m-%d')
 
 
+def _finite_number_in(value: object) -> Decimal | None:
+    """The finite number a stored TEXT value spells (``' 0.6 '`` is 0.6), or None for anything else: a non-string, or
+    text that is not a finite number (``'n/a'``, ``'NaN'``, ``'Infinity'``, ``''``)."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = Decimal(value.strip())
+    except InvalidOperation:
+        return None
+    return parsed if parsed.is_finite() else None
+
+
 def _image_score(item: dict) -> Decimal:
     """The sentiment score an image contributes to the running average.
 
     A score stored as numeric TEXT is read as the number it spells (from a user's report and patch, #600): a processor
     result answered from its idempotency store was serialised by Powertools, which writes a Decimal as a string, so a
     row stored from a replay before the processor's fix (processor/handler.py ``_restored_numbers``) can hold
-    ``sentiment_score`` as S, and an S operand to ``+`` fails the whole TransactWriteItems. Anything that is not a
-    finite number is returned unchanged, so it still fails its own record alone (``_summable_score``).
+    ``sentiment_score`` as S, and an S operand to ``+`` fails the whole TransactWriteItems. Anything else is returned
+    as stored, so text that is not a finite number still fails its own record alone (``_summable_score``).
     """
-    stored = item.get('sentiment_score', Decimal('0'))  # returned as stored unless it is finite numeric text
-    text = stored
-    if isinstance(text, str):
-        try:
-            parsed = Decimal(text.strip())
-        except InvalidOperation:
-            return stored
-        if parsed.is_finite():
-            return parsed
-    return stored
+    stored = item.get('sentiment_score', Decimal('0'))
+    parsed = _finite_number_in(stored)
+    return stored if parsed is None else parsed
 
 
 def counter_dimensions(item: dict) -> list[tuple[str, str]]:

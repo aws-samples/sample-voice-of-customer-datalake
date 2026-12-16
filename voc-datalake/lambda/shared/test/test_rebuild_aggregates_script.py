@@ -238,6 +238,23 @@ def test_apply_refuses_while_feedback_may_still_be_in_the_stream(rebuild, tables
     assert rebuild.daily_total_sum(forced) == len(ITEMS) + 1
 
 
+def test_a_row_stored_with_text_numbers_is_recounted_as_numbers(rebuild, tables):
+    """(#600) A row a replay stored with its numbers as text (S) keeps them so; the recount still reads its score and
+    its rating as numbers: the day's average gets the score and the rating profile counts it under its stars."""
+    replayed = _item(9, '2026-03-01', source_platform='webscraper', category='delivery', sentiment_label='positive',
+                     sentiment_score='0.8', rating='4')
+    _put_feedback(tables['feedback'], [replayed])
+    stored = tables['feedback'].get_item(Key={'pk': replayed['pk'], 'sk': replayed['sk']})['Item']
+    assert (stored['sentiment_score'], stored['rating']) == ('0.8', '4')   # (S, as the replay stored them)
+
+    rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
+
+    rows = _rows(tables['rebuilt'])
+    assert rows[('METRIC#daily_sentiment_avg', '2026-03-01')] == {'sum': Decimal('0.8'), 'count': 1}
+    assert rows[('METRIC#daily_profile_rating#webscraper#4', '2026-03-01')]['count'] == 1
+    assert ('METRIC#daily_profile_rating#webscraper#none', '2026-03-01') not in rows
+
+
 def test_undated_items_are_reported_and_a_window_limits_the_dates(rebuild, tables):
     undated = {k: v for k, v in _item(8, '').items() if k != 'date'}
     _put_feedback(tables['feedback'], [*ITEMS, undated])
