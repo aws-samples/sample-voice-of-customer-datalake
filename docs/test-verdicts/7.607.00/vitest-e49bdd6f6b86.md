@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/frontend/src/pages/Agents/useRunModelOffer.test.ts::useRunModelOffer > blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00)
-digest: 1ad110d3a49c33f7f388940fa6bbdee87cd60a6ec823aa069c76f623ee5aee92
+digest: e0ce03ff0daf7ec029239d73b8dfd08e8c862c7149de8de58fcc7234cd01ef55
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ AssertionError: expected [ false, true ] to strictly equal [ true, false ]
 + Received
 -   true,
 +   true,
- ❯ src/pages/Agents/useRunModelOffer.test.ts:46:8
+ ❯ src/pages/Agents/useRunModelOffer.test.ts:39:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -92,3 +92,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

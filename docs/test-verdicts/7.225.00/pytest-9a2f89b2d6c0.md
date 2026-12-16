@@ -1,12 +1,12 @@
 ---
 item: 7.225.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_b_checks_shifted_citations_are_refused_naming_where_the_code_is
-digest: 131b2d3185b78519b95759a42c83155a6f7c3a350884659b57f75badde9cd5c6
+digest: b664421986c9b98a828afe02e7db7e8e0bcaeb345f47c5a1aad17b2621b8ff17
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -30,43 +30,55 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-write_notes checks no citation (the notes written as given, as before the fix). (Refitted at train 47's (A), 688a5a0a4: write_notes' citation check moved into refuse_notes (reading workspace.read); its problems become [] as before.)
+Write_notes checks no citation (the notes written as given, as before the fix). (Refitted at train 47's (A), 688a5a0a4: write_notes' citation check moved into refuse_notes (reading workspace.read); its problems become [] as before.).
 
 ```diff
+diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -405,1 +405,1 @@
+@@ -407,7 +407,7 @@
+     """Raise, naming each problem, when the notes cannot be written as they are: a citation the checkout does not
+     hold as cited (``citation_problems``), else a ci note calling CI missing while the repository holds a CI file
+     (``absence_problems``, the Mac's b- check of 7.229.00)."""
 -    problems = citation_problems(rows, workspace.read)
 +    problems = []
+     if problems:
+         raise ValueError('nothing was written; re-cite these by the numbers read_file shows (or narrow the claim '
+                          'to what its lines hold), then call again: ' + '; '.join(problems))
 ```
 
 ## Red
 
 ```
-___ test_the_b_checks_shifted_citations_are_refused_naming_where_the_code_is ___
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:81: in test_the_b_checks_shifted_citations_are_refused_naming_where_the_code_is
-    assert answer.error
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:81: in test_the_b_checks_shifted_citations_are_refused_naming_where_the_code_is
 E   assert False
 E    +  where False = ToolResult(text='{"key": "ws/default/runs/01JD3R4NZXQ7Y2W8K4M6P9T0AB/fixer-1/commits/cccccccccccccccccccccccccccccccccccccccc/calculator/attempt-1/files-1.jsonl"}', error=False, finished=None, checkpoint=None, paused=False).error
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_b_checks_shifted_citations_are_refused_naming_where_the_code_is
-============================== 1 failed in 0.21s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_b_checks_shifted_citations_are_refused_naming_where_the_code_is
+========================= 1 failed, 1 warning in 0.18s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `role_tools.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_b_checks_shifted_citations_are_refused_naming_where_the_code_is
-============================== 1 passed in 0.15s ===============================
-```
-
-```
-============================== 1 passed in 0.15s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ## Reasons
@@ -81,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_c
 - **Re-recorded** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28): its file changed one case of another test (a range, now taken, became a backwards span) and the shape refusal's words, which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.225.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

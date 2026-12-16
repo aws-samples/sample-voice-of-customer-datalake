@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes
-digest: 1f46225a03341ea0494ce0f018d61a16e0ac3bfa2f330145fc2bb37b1b5de3f0
+digest: fc9489dc8877d57b94b7e9d371169c031ffae19965868414cead92d25f4e8426
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -44,27 +44,27 @@ A Fable refusal starts the new conversation on Fable again instead of switching 
 
 ```
 _ test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes __
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:49: in test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes
-    assert [request['modelId'] for request in bedrock.requests] == [FABLE, FABLE, OPUS]
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:64: in test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes
+    assert _models(bedrock) == [FABLE, FABLE, OPUS]
 E   AssertionError: assert ['global.anth...de-fable-5-2'] == ['global.anth...ude-opus-5-5']
 E     
 E     At index 2 diff: 'global.anthropic.claude-fable-5-2' != 'global.anthropic.claude-opus-5-5'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes
-============================== 1 failed in 0.19s ===============================
+============================== 1 failed in 0.18s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_m
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

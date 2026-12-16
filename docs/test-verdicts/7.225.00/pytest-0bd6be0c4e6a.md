@@ -1,12 +1,12 @@
 ---
 item: 7.225.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_path_the_run_s_end_keeps_is_taken
-digest: 131b2d3185b78519b95759a42c83155a6f7c3a350884659b57f75badde9cd5c6
+digest: b664421986c9b98a828afe02e7db7e8e0bcaeb345f47c5a1aad17b2621b8ff17
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A cited path may not hold `@` or `+` (the run's end keeps them).
 diff --git a/voc-datalake/lambda/engineering/runtime/outputs.py b/voc-datalake/lambda/engineering/runtime/outputs.py
 --- a/voc-datalake/lambda/engineering/runtime/outputs.py
 +++ b/voc-datalake/lambda/engineering/runtime/outputs.py
-@@ -119,7 +119,7 @@
+@@ -124,7 +124,7 @@
  
  #: A note's cited path (``path:line``) as the run's end keeps it (knowledge/notes.py ``CitationRules``) and the
  #: harness's ``write_notes`` checks it: path characters only, relative, no empty or ``..`` segment.
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/lambda/engineering/runtime/outputs.py b/voc-datalake/l
 ## Red
 
 ```
-___________________ test_a_path_the_run_s_end_keeps_is_taken ___________________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:221: in test_a_path_the_run_s_end_keeps_is_taken
-    assert not _write(w, _note('The scope exports one.', 'calculator/@scope/a-b+c.ts:1')).error
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:221: in test_a_path_the_run_s_end_keeps_is_taken
 E   AssertionError: assert not True
 E    +  where True = ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...ers, digits and _ . / @ + - only, relative, no ./, // or ..', error=True, finished=None, checkpoint=None, paused=False).error
-E    +    where ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...ers, digits and _ . / @ + - only, relative, no ./, // or ..', error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...1/test_a_path_the_run_s_end_keep0/repo', home='<tmp>/home'), {'kind': 'convention', 'subject': 'operations', 'claim': 'The scope exports one.', 'citations': ['calculator/@scope/a-b+c.ts:1']})
+E    +    where ToolResult(text='write_notes refused: nothing was written; re-cite these by the numbers read_file shows (or narrow the...ers, digits and _ . / @ + - only, relative, no ./, // or ..', error=True, finished=None, checkpoint=None, paused=False) = _write(World(session=AgentSession(context=AgentContext(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB', agent_id='fixer-1', task_id='task...path_the_run_
 E    +      where {'kind': 'convention', 'subject': 'operations', 'claim': 'The scope exports one.', 'citations': ['calculator/@scope/a-b+c.ts:1']} = _note('The scope exports one.', 'calculator/@scope/a-b+c.ts:1')
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_path_the_run_s_end_keeps_is_taken
-============================== 1 failed in 0.19s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_path_the_run_s_end_keeps_is_taken
+========================= 1 failed, 1 warning in 0.18s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `outputs.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_a_path_the_run_s_end_keeps_is_taken
-============================== 1 passed in 0.16s ===============================
-```
-
-```
-============================== 1 passed in 0.17s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
-============================== 1 passed in 0.16s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ## Reasons
@@ -90,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_c
 - **Re-recorded** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28): its file changed one case of another test (a range, now taken, became a backwards span) and the shape refusal's words, which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.225.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

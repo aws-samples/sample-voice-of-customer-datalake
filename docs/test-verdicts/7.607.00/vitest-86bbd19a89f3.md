@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/frontend/src/pages/Agents/RunNowConfirm.test.tsx::RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00)
-digest: b022e5257485f5b5c839e17f9aca780e5a0a994d4e38f924d847acc1d6667d2c
+digest: 0c8a0605ba5a32b601197575186d3739f35d39b248dd2f735e5e4aafb47a083b
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -43,15 +43,15 @@ On the native harness Fable is hidden exactly where the deployment enables it, s
 ## Red
 
 ```
- ❯ src/pages/Agents/RunNowConfirm.test.tsx (14 tests | 1 failed | 13 skipped) 161ms
+ ❯ src/pages/Agents/RunNowConfirm.test.tsx (14 tests | 1 failed | 13 skipped) 154ms
    ❯ RunNowConfirm: the model for this run (7.58.00) (12)
-     × offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 159ms
+     × offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 152ms
  Test Files  1 failed (1)
       Tests  1 failed | 13 skipped (14)
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00)
 AssertionError: expected [ 'Each role\'s own model', …(4) ] to include 'Fable 5.2 (native only)'
- ❯ src/pages/Agents/RunNowConfirm.test.tsx:97:29
+ ❯ src/pages/Agents/RunNowConfirm.test.tsx:92:29
 ```
 
 The failure is the test's own expectation, shown above.
@@ -61,19 +61,19 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
+ ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 151ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 13 skipped (14)
+```
+
+```
  ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 157ms
  Test Files  1 passed (1)
       Tests  1 passed | 13 skipped (14)
 ```
 
 ```
- ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 155ms
- Test Files  1 passed (1)
-      Tests  1 passed | 13 skipped (14)
-```
-
-```
- ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 154ms
+ ✓ src/pages/Agents/RunNowConfirm.test.tsx > RunNowConfirm: the model for this run (7.58.00) > offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00) 156ms
  Test Files  1 passed (1)
       Tests  1 passed | 13 skipped (14)
 ```
@@ -88,3 +88,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

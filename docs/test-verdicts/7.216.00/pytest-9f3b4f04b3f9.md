@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-digest: bac02e462c56b68ddf2861e748d04ebc88f4411e468da7619a48f4e05091bcba
+digest: 6a6e266f1f60d8727c5c723cddfaaad48fc0973d7476c7992f23dec69cc4d23b
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -44,38 +44,42 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/board_client.py b/v
 +        return raw
      except RuntimeRefused:
          return ''
- 
 ```
 
 ## Red
 
 ```
-_ test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline] _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py:469: in test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation
-    assert server.context.brief.shard == ''
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py:469: in test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation
 E   AssertionError: assert 'tests\nx' == ''
 E     
 E     + tests
 E     + x
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-============================== 1 failed in 0.40s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `board_client.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-============================== 1 passed in 0.37s ===============================
-```
-
-```
-============================== 1 passed in 0.35s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================== 1 passed in 0.35s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
+========================= 1 passed, 1 warning in 0.36s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ## Reasons
@@ -93,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_h
 - **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.216.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.216.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
 - **Judged again** by voc-eval2/1 on tree a3204a8a at f2bcc5d58 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

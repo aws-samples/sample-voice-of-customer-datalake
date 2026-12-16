@@ -1,12 +1,12 @@
 ---
 item: 7.279.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs
-digest: 44bb812adbb563f9d65cf98f8ac10a8f239296daa8c7752da11da495d8edf211
+digest: e74b7c32b2ec5debacfa44612c8570ddb86d34aa932d1fe1e324c9d01e306129
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-write_tenets takes a summary naming a commit that is not the run's.
+Write_tenets takes a summary naming a commit that is not the run's.
 
 ```diff
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/tenets_tools.py b/voc-datalake/lambda/engineering/runtime/harness/tenets_tools.py
@@ -50,32 +50,37 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/tenets_tools.py b/v
 ## Red
 
 ```
-__ test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs __
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:85: in test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs
-    assert (other.error, HARNESS_COMMIT[:12] in other.text, none.error, near.error, other_ids.error) \
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:85: in test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs
 E   assert (False, True,... False, False) == (True, True, ..., True, False)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs
-============================== 1 failed in 0.18s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs
+========================= 1 failed, 1 warning in 0.19s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `tenets_tools.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs
-============================== 1 passed in 0.15s ===============================
-```
-
-```
-============================== 1 passed in 0.15s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
+========================= 1 passed, 1 warning in 0.16s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ## Reasons
@@ -89,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_k
 - **Re-recorded** by voc-eval/203 on voc-lead's carry of voc-mp-c's 7e749f7f9 as 7.283.00 (tree a3117441, at beef518c6): its file changed (test_1's rewrite beside it), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.279.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_restored_sessions_fallback_gives_its_notes_once
-digest: 1f46225a03341ea0494ce0f018d61a16e0ac3bfa2f330145fc2bb37b1b5de3f0
+digest: fc9489dc8877d57b94b7e9d371169c031ffae19965868414cead92d25f4e8426
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -44,18 +44,18 @@ The fallback's new conversation repeats the notes for a restored session, whose 
 
 ```
 ____________ test_a_restored_sessions_fallback_gives_its_notes_once ____________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:71: in test_a_restored_sessions_fallback_gives_its_notes_once
+<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py:86: in test_a_restored_sessions_fallback_gives_its_notes_once
     assert first.count('tried the regex') == 1
 E   assert 2 == 1
-E    +  where 2 = <built-in method count of str object at 0xc0ecbf0e5330>('tried the regex')
-E    +    where <built-in method count of str object at 0xc0ecbf0e5330> = "Task task-1: Fix the failing parser test\n\nMake tests/test_parse.py pass.\n\n<<<DATA knowledge:1 61c2bbda1dce90f4>>>...:\n<<<DATA checkpoint 61c2bbda1dce90f4>>>\ntried the regex\nplan: ['next']\n<<<END DATA checkpoint 61c2bbda1dce90f4>>>".count
+E    +  where 2 = <built-in method count of str object at 0xb9e61498ffc0>('tried the regex')
+E    +    where <built-in method count of str object at 0xb9e61498ffc0> = "Task task-1: Fix the failing parser test\n\nMake tests/test_parse.py pass.\n\n<<<DATA knowledge:1 ac5ff0dcef7ffeed>>>...:\n<<<DATA checkpoint ac5ff0dcef7ffeed>>>\ntried the regex\nplan: ['next']\n<<<END DATA checkpoint ac5ff0dcef7ffeed>>>".count
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_restored_sessions_fallback_gives_its_notes_once
 ============================== 1 failed in 0.18s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_restored_sessions_fallback_gives_its_notes_once
@@ -67,7 +67,7 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_m
 ```
 
 ```
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.15s ===============================
 ```
 
 ## Reasons
@@ -80,3 +80,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_m
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

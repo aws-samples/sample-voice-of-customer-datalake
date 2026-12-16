@@ -1,12 +1,12 @@
 ---
 item: 7.225.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_lines_are_numbered_as_git_numbers_them
-digest: 131b2d3185b78519b95759a42c83155a6f7c3a350884659b57f75badde9cd5c6
+digest: b664421986c9b98a828afe02e7db7e8e0bcaeb345f47c5a1aad17b2621b8ff17
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Lines keep a CRLF's `\r` (not numbered as git numbers them).
 diff --git a/voc-datalake/lambda/engineering/runtime/outputs.py b/voc-datalake/lambda/engineering/runtime/outputs.py
 --- a/voc-datalake/lambda/engineering/runtime/outputs.py
 +++ b/voc-datalake/lambda/engineering/runtime/outputs.py
-@@ -114,7 +114,7 @@
+@@ -119,7 +119,7 @@
      lines = text.split('\n')
      if lines and lines[-1] == '':
          lines.pop()
@@ -50,33 +50,37 @@ diff --git a/voc-datalake/lambda/engineering/runtime/outputs.py b/voc-datalake/l
 ## Red
 
 ```
-_________________ test_lines_are_numbered_as_git_numbers_them __________________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:50: in test_lines_are_numbered_as_git_numbers_them
-    assert lines_of('a\r\nb\fc\rd\n') == ['a', 'b\fc\rd']   # (CRLF folded; a form feed and a lone CR stay inside)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:50: in test_lines_are_numbered_as_git_numbers_them
 E   AssertionError: assert ['a\r', 'b\x0cc\rd'] == ['a', 'b\x0cc\rd']
 E     
 E     At index 0 diff: 'a\r' != 'a'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_lines_are_numbered_as_git_numbers_them
-============================== 1 failed in 0.18s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_lines_are_numbered_as_git_numbers_them
+========================= 1 failed, 1 warning in 0.17s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `outputs.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_lines_are_numbered_as_git_numbers_them
-============================== 1 passed in 0.16s ===============================
-```
-
-```
-============================== 1 passed in 0.16s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.14s =========================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.14s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.14s =========================
 ```
 
 ## Reasons
@@ -91,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_c
 - **Re-recorded** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28): its file changed one case of another test (a range, now taken, became a backwards span) and the shape refusal's words, which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.225.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

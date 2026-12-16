@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_coordinator_reads_the_approved_plan_to_post_its_tasks_never_a_newer_one
-digest: 7b39ed24da8dca4c8d3cb67b21d9fdb8bb18b8c007a20227761823be92de3dfc
+digest: 694bacc1af9c2d8d30013c898d762c899bd87f848c6dcef868c741888c9d75c2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ The coordinator's read_plan serves the newest plan of the run, approved or not, 
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
-@@ -224,1 +224,1 @@
+@@ -216,1 +216,1 @@
 -        found = newest_plan(context) if context.role == PLAN_REVIEWER else approved_plan(context)
 +        found = newest_plan(context)  # voc-eval2 break
 ```
@@ -47,10 +47,10 @@ _ test_the_coordinator_reads_the_approved_plan_to_post_its_tasks_never_a_newer_o
 <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py:299: in test_the_coordinator_reads_the_approved_plan_to_post_its_tasks_never_a_newer_one
     assert tools.call('read_plan', {}).text == NO_PLAN_APPROVED   # (a request for changes approves nothing)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   assert '<<<DATA plan...dc6cba86fd>>>' == 'No plan of t... or fix task.'
+E   assert '<<<DATA plan...ad77d64269>>>' == 'No plan of t... or fix task.'
 E     
 E     - No plan of this run is approved yet: post no build or fix task.
-E     + <<<DATA plan:hunter-4 c089e0dc6cba86fd>>>
+E     + <<<DATA plan:hunter-4 57e330ad77d64269>>>
 E     + {
 E     +  "requirements": [
 E     +   {
@@ -58,16 +58,16 @@ E     +    "id": "R1",...
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_coordinator_reads_the_approved_plan_to_post_its_tasks_never_a_newer_one
-============================== 1 failed in 0.18s ===============================
+============================== 1 failed in 0.19s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_coordinator_reads_the_approved_plan_to_post_its_tasks_never_a_newer_one
-============================== 1 passed in 0.15s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_p
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

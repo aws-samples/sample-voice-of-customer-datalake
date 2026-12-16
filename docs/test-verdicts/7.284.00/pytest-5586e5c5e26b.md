@@ -1,12 +1,12 @@
 ---
 item: 7.284.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_a_boards_failure_is_raised_not_read_as_a_refusal
-digest: f4e4151987ab8eda2dbad54ee80cd5c772c724c7a88fb4cb2de9fd18afbb45f1
+digest: 303798c86d69277ee1fb6eee7485cf4d83ce9e3cef977ebeff638f280a5876da
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -50,30 +50,34 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/knowledge_tools.py 
 ## Red
 
 ```
-____________ test_a_boards_failure_is_raised_not_read_as_a_refusal _____________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py:97: in test_a_boards_failure_is_raised_not_read_as_a_refusal
-    with pytest.raises(BoardRefused):
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py:97: in test_a_boards_failure_is_raised_not_read_as_a_refusal
 E   Failed: DID NOT RAISE BoardRefused
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_a_boards_failure_is_raised_not_read_as_a_refusal
-============================== 1 failed in 0.29s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_a_boards_failure_is_raised_not_read_as_a_refusal
+========================= 1 failed, 1 warning in 0.18s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `knowledge_tools.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py::test_a_boards_failure_is_raised_not_read_as_a_refusal
-============================== 1 passed in 0.15s ===============================
-```
-
-```
-============================== 1 passed in 0.15s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
-============================== 1 passed in 0.15s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_read_pack.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ## Reasons
@@ -87,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_r
 - **Judged** by voc-eval/204 on voc-lead's carry of voc-mp-b's f2a9da2ab as 7.284.00 (tree 4d22fb4e, at 59c4b8712), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.284.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

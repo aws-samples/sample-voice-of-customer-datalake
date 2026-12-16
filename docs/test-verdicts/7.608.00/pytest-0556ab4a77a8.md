@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_bug_hunt_flow.py::test_a_bug_hunt_runs_every_step_with_its_roles_skill_to_the_draft_pull_request
-digest: 57d6c2e6a3e233126678e1820698e20bb64f2fff309dcff7200a3ae664a89e3b
+digest: 384bebac2403073964d96110932e109faddf894ea01d9d35121cfa358f095460
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ write_plan stores the plan but no longer records it on the planner's task, so th
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
-@@ -218,2 +218,2 @@
+@@ -210,2 +210,2 @@
 -        return record(key, json.dumps(plan, sort_keys=True).encode(),
 -                      f'a plan of {len(plan["tasks"])} tasks for {len(plan["requirements"])} requirements')
 +        context.store.put(key, json.dumps(plan, sort_keys=True).encode())  # voc-eval2 break
@@ -53,24 +53,24 @@ E
 E     At index 0 diff: 1 != 2
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_bug_hunt_flow.py::test_a_bug_hunt_runs_every_step_with_its_roles_skill_to_the_draft_pull_request
-============================== 1 failed in 3.83s ===============================
+============================== 1 failed in 3.79s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_bug_hunt_flow.py::test_a_bug_hunt_runs_every_step_with_its_roles_skill_to_the_draft_pull_request
-============================== 1 passed in 4.31s ===============================
-```
-
-```
-============================== 1 passed in 4.20s ===============================
+============================== 1 passed in 4.19s ===============================
 ```
 
 ```
 ============================== 1 passed in 4.24s ===============================
+```
+
+```
+============================== 1 passed in 4.19s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_b
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.279.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits
-digest: 44bb812adbb563f9d65cf98f8ac10a8f239296daa8c7752da11da495d8edf211
+digest: e74b7c32b2ec5debacfa44612c8570ddb86d34aa932d1fe1e324c9d01e306129
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A subject keeps any number of digits.
 diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 --- a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/role_tools.py
-@@ -189,7 +189,7 @@
+@@ -194,7 +194,7 @@
      notes.py, test_engineering_kb_findings.py holds that none the store drops is kept)."""
      flat = ' '.join(value.casefold().split()) if isinstance(value, str) else ''
      # (not cut to 80 as the store cuts: NOTE_SUBJECT refuses a longer one, and a cut could end on a space the store strips)
@@ -44,38 +44,42 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc
 +    if _REDACTABLE.search(flat) or redact(flat) != flat:
          return ''
      return flat if NOTE_SUBJECT.fullmatch(flat) else ''
- 
 ```
 
 ## Red
 
 ```
-_ test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits _
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:69: in test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits
-    assert [kept_subject(value) for value in samples] == ['build 123456', '', 'x' * 80]
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:69: in test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits
 E   AssertionError: assert ['build 12345...xxxxxxxxxxxx'] == ['build 12345...xxxxxxxxxxxx']
 E     
 E     At index 1 diff: 'build 1234567' != ''
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits
-============================== 1 failed in 0.17s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits
+========================= 1 failed, 1 warning in 0.18s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `role_tools.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits
-============================== 1 passed in 0.15s ===============================
-```
-
-```
-============================== 1 passed in 0.14s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
-============================== 1 passed in 0.14s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
+========================= 1 passed, 1 warning in 0.14s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
+========================= 1 passed, 1 warning in 0.14s =========================
 ```
 
 ## Reasons
@@ -89,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_k
 - **Re-recorded** by voc-eval/203 on voc-lead's carry of voc-mp-c's 7e749f7f9 as 7.283.00 (tree a3117441, at beef518c6): its file changed (test_1's rewrite beside it), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 47 (at 688a5a0a4) as 7.279.00, taken for voc-eval (voc-lead's 02:54 (A) shares): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes) (at 5115aaa68, tree 434fb577), for its own evaluator, voc-eval2: train 61 (its landing fixes) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

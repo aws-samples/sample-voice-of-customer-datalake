@@ -1,12 +1,12 @@
 ---
 item: 7.606.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasurePanels.moved.test.tsx::SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing
-digest: c93359996f2025136bc3d99e13fdfac32bf87835f677d8413a47d9172dc3c0e2
+digest: 6c9ff477d30f87373dbb72b2ca92617132f146eb62fb5ccae7dc184d6a08c285
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g
-sha: 83655e7cd
-tree: 177d05f2612069a3c25e6179e7b70aaeb76dba69
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -50,23 +50,17 @@ diff --git a/voc-datalake/frontend/src/components/SourcesManager/SourceErasurePa
 ## Red
 
 ```
-     × tells a caller who is not one of default's admins so, and reads and sends nothing 100ms
+     × tells a caller who is not one of default's admins so, and reads and sends nothing 101ms
  Test Files  1 failed (1)
       Tests  1 failed | 9 skipped (10)
  FAIL  src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing
 Error: expect(element).toHaveAttribute("role", "status") // element.getAttribute("role") === "status"
- ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:165:8
+ ❯ src/components/SourcesManager/erasurePanels.moved.test.tsx:168:8
 ```
 
 ## Green
 
 After `SourceErasurePanel.tsx` was copied back and compared byte-identical, three runs:
-
-```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 97ms
- Test Files  1 passed (1)
-      Tests  1 passed | 9 skipped (10)
-```
 
 ```
  ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 98ms
@@ -75,7 +69,13 @@ After `SourceErasurePanel.tsx` was copied back and compared byte-identical, thre
 ```
 
 ```
- ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 97ms
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 99ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
+```
+
+```
+ ✓ src/components/SourcesManager/erasurePanels.moved.test.tsx > SourceErasurePanel once moved > tells a caller who is not one of default's admins so, and reads and sends nothing 100ms
  Test Files  1 passed (1)
       Tests  1 passed | 9 skipped (10)
 ```
@@ -89,3 +89,4 @@ After `SourceErasurePanel.tsx` was copied back and compared byte-identical, thre
 - **Stable.** Green 3/3 after the restore.
 - **Runs in the gate.** `brief` resolved the test; it carries no skip or only mark.
 - Recorded by voc-eval/248 on voc-lead's carry at 83655e7cd (7.606.00, (e4) with its review follow-up). The break is the product break this test was pre-judged on in (e4)'s commit 1 or 2 (GO), placed in today's file.
+- **Judged again** by voc-eval/248 on voc-lead's landing fixes at 5115aaa68 (the validate over 7.606.00 to 7.609.00): they edited this test's file (its duplicated setup shared), which moved its digest. The Break is the earlier verdict's own; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

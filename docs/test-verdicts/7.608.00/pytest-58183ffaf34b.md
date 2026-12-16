@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/flow/test/test_record_plan_rounds.py::test_each_round_is_its_reviewers_own_verdict_in_the_order_the_rounds_ended
-digest: e5172da716a3c597d4a5fad6d8e330b9463e3b7e5c5ee124fd4d481672ac357e
+digest: ded37903311675a42606d0fea3828f2aa74bd8c11d429731395771416c94dc00
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ E     Differing items:
 E     {'check': ('approve', 'request_changes')} != {'check': ('request_changes', 'approve')}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/engineering/flow/test/test_record_plan_rounds.py::test_each_round_is_its_reviewers_own_verdict_in_the_order_the_rounds_ended
-============================== 1 failed in 0.31s ===============================
+============================== 1 failed in 0.33s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/flow/test/test_record_plan_rounds.py::test_each_round_is_its_reviewers_own_verdict_in_the_order_the_rounds_ended
@@ -65,7 +65,7 @@ PASSED <scratch>/voc-datalake/lambda/engineering/flow/test/test_record_plan_roun
 ```
 
 ```
-============================== 1 passed in 0.28s ===============================
+============================== 1 passed in 0.29s ===============================
 ```
 
 ```
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/flow/test/test_record_plan_roun
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

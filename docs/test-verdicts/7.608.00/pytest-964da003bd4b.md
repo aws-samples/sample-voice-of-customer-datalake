@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/flow/test/test_conductor_plan_check.py::test_a_resumes_child_never_inherits_a_plan_check_that_failed
-digest: abbfbd10e0cfe30ba9f1b3bf6b25d98139fe111a2d4c036a80ef4ad5e736081e
+digest: 4ed17e7ad7ce3bec7702ea8efc3b6c5a85ad4857d40e26a2146f096324c29eb4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ A plan check that ended NO_GO is inherited by a Resume's child as if it passed. 
 
 ```
 _________ test_a_resumes_child_never_inherits_a_plan_check_that_failed _________
-<scratch>/voc-datalake/lambda/engineering/flow/test/test_conductor_plan_check.py:150: in test_a_resumes_child_never_inherits_a_plan_check_that_failed
+<scratch>/voc-datalake/lambda/engineering/flow/test/test_conductor_plan_check.py:147: in test_a_resumes_child_never_inherits_a_plan_check_that_failed
     assert inherited_steps(failed) == []
 E   AssertionError: assert ['plan', 'check'] == []
 E     
@@ -56,19 +56,19 @@ FAILED <scratch>/voc-datalake/lambda/engineering/flow/test/test_conductor_plan_c
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/flow/test/test_conductor_plan_check.py::test_a_resumes_child_never_inherits_a_plan_check_that_failed
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ## Reasons
@@ -81,3 +81,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/flow/test/test_conductor_plan_c
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.607.00
 test: voc-datalake/lambda/engineering/skills/test/test_person_version.py::test_a_persons_version_on_a_stored_one_keeps_its_effort
-digest: e73d3c2249ca64ff8195767c9c3a44ac17a2f0800bd6c7e2a21f3184e7f6a0af
+digest: 1abb3f425618f1ecb998b26bcac0ca088b107675839e5b8cb191848adb559f55
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -47,18 +47,18 @@ ___________ test_a_persons_version_on_a_stored_one_keeps_its_effort ____________
 <scratch>/voc-datalake/lambda/engineering/skills/test/test_person_version.py:68: in test_a_persons_version_on_a_stored_one_keeps_its_effort
     assert skills.version(WS, SHARED, 'hunter', answer['version']['version']).skill.content.effort == 'max'
 E   AssertionError: assert None == 'max'
-E    +  where None = SkillContent(instructions='Fix the named bug with a test that fails without the fix.', examples=(Example(situation='A ...ile', 'run', 'report_progress', 'finish'), model='global.anthropic.claude-sonnet-5-5', harness='converse', effort=None).effort
-E    +    where SkillContent(instructions='Fix the named bug with a test that fails without the fix.', examples=(Example(situation='A ...ile', 'run', 'report_progress', 'finish'), model='global.anthropic.claude-sonnet-5-5', harness='converse', effort=None) = Skill(name='hunter', version=2, content=SkillContent(instructions='Fix the named bug with a test that fails without th...le', 'run', 'report_progress', 'finish'), model='global.anthropic.claude-sonnet-5-5', harness='converse', effort=None)).content
-E    +      where Skill(name='hunter', version=2, content=SkillContent(instructions='Fix the named bug with a test that fails without th...le', 'run', 'report_progress', 'finish'), model='global.anthropic.claude-sonnet-5-5', harness='converse', effort=None)) = SkillVersion(role='hunter', connection='', version=2, status='proposed', skill=Skill(name='hunter', version=2, content...ected_at='', restores=0, benchmark_run=None, expected_case='', made_with=None, provenance='person', template_version=0).skill
+E    +  where None = SkillContent(instructions='Fix the named bug with a test that fails without the fix.', examples=(Example(situation='A ...ile', 'run', 'report_progress', 'finish'), harness='converse', model='global.anthropic.claude-sonnet-5-5', effort=None).effort
+E    +    where SkillContent(instructions='Fix the named bug with a test that fails without the fix.', examples=(Example(situation='A ...ile', 'run', 'report_progress', 'finish'), harness='converse', model='global.anthropic.claude-sonnet-5-5', effort=None) = Skill(name='hunter', version=2, content=SkillContent(instructions='Fix the named bug with a test that fails without th...le', 'run', 'report_progress', 'finish'), harness='converse', model='global.anthropic.claude-sonnet-5-5', effort=None)).content
+E    +      where Skill(name='hunter', version=2, content=SkillContent(instructions='Fix the named bug with a test that fails without th...le', 'run', 'report_progress', 'finish'), harness='converse', model='global.anthropic.claude-sonnet-5-5', effort=None)) = SkillVersion(role='hunter', connection='', version=2, status='proposed', skill=Skill(name='hunter', version=2, content...ected_at='', restores=0, benchmark_run=None, expected_case='', made_with=None, provenance='person', template_version=0).skill
 E    +        where SkillVersion(role='hunter', connection='', version=2, status='proposed', skill=Skill(name='hunter', version=2, content...ected_at='', restores=0, benchmark_run=None, expected_case='', made_with=None, provenance='person', template_version=0) = version('default', '', 'hunter', 2)
-E    +          where version = SkillStore(client=<botocore.client.DynamoDB object at 0xfa0e1abfb0e0>, table='voc-engineering', now=<function skills.<locals>.<lambda> at 0xfa0e18b14ca0>).version
+E    +          where version = SkillStore(client=<botocore.client.DynamoDB object at 0xfaabe60970e0>, table='voc-engineering', now=<function skills.<locals>.<lambda> at 0xfaabe3fb4d50>).version
 FAILED <scratch>/voc-datalake/lambda/engineering/skills/test/test_person_version.py::test_a_persons_version_on_a_stored_one_keeps_its_effort
 ============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/skills/test/test_person_version.py::test_a_persons_version_on_a_stored_one_keeps_its_effort
@@ -70,7 +70,7 @@ PASSED <scratch>/voc-datalake/lambda/engineering/skills/test/test_person_version
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
@@ -83,3 +83,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/skills/test/test_person_version
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

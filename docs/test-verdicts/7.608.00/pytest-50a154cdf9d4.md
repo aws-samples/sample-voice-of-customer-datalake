@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_that_planned_no_check
-digest: e6d3b49048b7bf1f55c92b82fa0204ee1191d793007d4056b0f9d2d8f9b9b3d7
+digest: 4af5e757ba04d64229d3e89a473e77a6cbe8922e1bb1ed8e2e5789bf72474cfa
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ approved_plan serves no approved plan (it takes the plans no review approved), s
 ```diff
 --- a/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
 +++ b/voc-datalake/lambda/engineering/runtime/harness/plan_tools.py
-@@ -149,1 +149,1 @@
+@@ -141,1 +141,1 @@
 -    approved = [plan for verdict, plan in _judged(context, None) if verdict == APPROVE]
 +    approved = [plan for verdict, plan in _judged(context, None) if verdict != APPROVE]  # voc-eval2 break
 ```
@@ -77,24 +77,24 @@ E     learn: on (the built-in Learn step runs at a run's end in the runtime; the
 E     result: did not reach its pull request; 3 blocking assertion(s) failed: board: patch.touches_tests, gate: gate.pack_checks_ran, gate: gate.passed
 E   assert "    the coordinator read the approved plan, coordinator-1's, and posted its task" in ["local run of feature v3 on duration-hours-feature (scripted models acting out its known answer; each agent runs its ...ne', '  plan-reviewer-3 (plan-reviewer, plan-reviewer@template-1): approved: every requirement has a tested task', ...]
 FAILED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_that_planned_no_check
-============================== 1 failed in 4.28s ===============================
+============================== 1 failed in 4.17s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_that_planned_no_check
-============================== 1 passed in 4.28s ===============================
+============================== 1 passed in 4.16s ===============================
 ```
 
 ```
-============================== 1 passed in 4.31s ===============================
+============================== 1 passed in 4.09s ===============================
 ```
 
 ```
-============================== 1 passed in 4.21s ===============================
+============================== 1 passed in 4.12s ===============================
 ```
 
 ## Reasons
@@ -107,3 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchest
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

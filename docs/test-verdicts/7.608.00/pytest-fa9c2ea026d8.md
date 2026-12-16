@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of
-digest: e6d3b49048b7bf1f55c92b82fa0204ee1191d793007d4056b0f9d2d8f9b9b3d7
+digest: 4af5e757ba04d64229d3e89a473e77a6cbe8922e1bb1ed8e2e5789bf72474cfa
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: f2bcc5d58
-tree: a3204a8a3c9d94e093da64173607d95932edfc45
+sha: 5115aaa68
+tree: 434fb577fee33b55284e33da1327ae269c78df43
 checks:
   tests_item: true
   real_path: true
@@ -44,7 +44,7 @@ the map takes pr_pages as a shard source it has, so it no longer stops for a per
 
 ```
 _ test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of _
-<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py:137: in test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of
+<scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py:138: in test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of
     assert ('step map: stopped: no shard source for pr_pages yet (the runtime lists only a repository\'s packages): a '
 E   AssertionError: local run of pr-review v2 on pagination-review (scripted models acting out its known answer; each agent runs its role's bundled template, as the runtime resolves it)
 E     step map: ready: None
@@ -52,24 +52,24 @@ E         the run is needs_human at coordinator; a person resumes it
 E     the coordinator was refused: ['the board refused: the board answered 409: step comment is waiting: only a ready step takes tasks (read the flow)', 'the board refused: the board answered 404: no such task']
 E   assert "step map: stopped: no shard source for pr_pages yet (the runtime lists only a repository's packages): a person decides" in ["local run of pr-review v2 on pagination-review (scripted models acting out its known answer; each agent runs its rol...s waiting: only a ready step takes tasks (read the flow)', 'the board refused: the board answered 404: no such task']"]
 FAILED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of
-============================== 1 failed in 1.22s ===============================
+============================== 1 failed in 1.24s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of
-============================== 1 passed in 1.74s ===============================
+============================== 1 passed in 1.70s ===============================
 ```
 
 ```
-============================== 1 passed in 1.82s ===============================
+============================== 1 passed in 1.68s ===============================
 ```
 
 ```
-============================== 1 passed in 1.82s ===============================
+============================== 1 passed in 1.69s ===============================
 ```
 
 ## Reasons
@@ -82,3 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/orchestration/test/test_orchest
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 434fb577 at 5115aaa68 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
