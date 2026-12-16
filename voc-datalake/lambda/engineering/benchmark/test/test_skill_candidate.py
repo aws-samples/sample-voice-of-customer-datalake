@@ -108,6 +108,13 @@ def test_the_candidate_runs_no_repository_command_and_writes_nothing_to_a_host(t
     assert [(result['status'], NO_HOST in result['content'][0]['text']) for result in submitted] == [('success', True)]
 
 
+def test_the_candidate_asks_the_model_at_its_cards_effort(tmp_path: Path):
+    """(7.607.00) A skill measured at the effort it runs at: the card's, sent as the session's own (``--effort``)."""
+    model = FakeBedrock(scripted_fix(SLUG, tmp_path))
+    run_suite([CASES[SLUG]], SkillCandidate(replace(FIXER, effort='low'), lambda _case: model))
+    assert {request['additionalModelRequestFields']['output_config']['effort'] for request in model.requests} == {'low'}
+
+
 def test_the_patch_is_the_difference_of_the_two_trees_as_git_reads_it(tmp_path: Path):
     before, after = tmp_path / 'before', tmp_path / 'after'
     for root in (before, after):

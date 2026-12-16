@@ -277585,6 +277585,26 @@
           "digest": "fab64fee8dc782d21537cc48f407c942d88078830486fc78a1ba6166bfd316bf",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/benchmark/test/test_skill_candidate.py::test_the_candidate_asks_the_model_at_its_cards_effort",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a7b943fd52c947f00e5422549250cde34d84044592021dd56ae2f8a72ad2c817",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_local_world_reads_no_freeze_even_outside_the_tests_stub",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89670e02216a5d4c5d84f9ab903b9cbe6ece997f6a5b3bd32941cd9d67fdb827",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [

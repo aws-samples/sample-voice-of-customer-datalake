@@ -230,7 +230,9 @@ class SkillCandidate:
                 patches_prefix=artifact_prefix(BENCH_RUN, agent, BENCH_COMMIT, 1, 'patches'), commit=BENCH_COMMIT,
                 model=self.skill.model)
             session = AgentSession(context=context, tools=ToolBox(context, self.skill), inbox=ports, store=ports)
-            ConverseAdapter(self.model_for(case), self.skill.model, max_turns=self.max_turns).run(session)
+            # (7.607.00: at the card's effort, as the role's sessions run it: harness_argv's --effort)
+            ConverseAdapter(self.model_for(case), self.skill.model, max_turns=self.max_turns,
+                            effort=self.skill.effort).run(session)
             review = case.kind == 'review'
             diff = '' if review else tree_diff(before, case.repository)
             tokens = context.status.tokens.get(self.skill.model, {'in': 0, 'out': 0})

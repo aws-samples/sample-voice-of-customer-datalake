@@ -12,6 +12,17 @@ from engineering.orchestration.test import local_fake
 DIVIDE = ROOT / 'evals' / 'bug-hunt-and-fix' / 'cases' / 'divide-floor-bug' / 'repo'
 
 
+def test_the_local_world_reads_no_freeze_even_outside_the_tests_stub(tmp_path, monkeypatch) -> None:
+    """(7.607.00) The CLI's fake run, with no conftest stubbing the migration freeze: its world has no voc-workspaces,
+    so a freeze read there fails closed (the board's 503); the local world holds the freeze unset itself."""
+    from shared import deployment_freeze
+    monkeypatch.setattr(deployment_freeze, 'FREEZE', deployment_freeze.FreezeCache(
+        lambda: True, read_mark=lambda: None, read_guard=lambda: 'ws_frozen'))
+    with local_fake._wired(tmp_path):
+        assert deployment_freeze.FREEZE.state().frozen is False
+    assert deployment_freeze.FREEZE.state().frozen is True
+
+
 def test_the_case_and_its_known_fix_give_the_scripts_their_file_line_and_fixed_text() -> None:
     case = local_fake.load_case(DIVIDE)
     assert (case.source, case.line) == ('calculator/ops.py', 20)

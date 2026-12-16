@@ -72,6 +72,7 @@ from engineering.runtime.test.test_engineering_harness_main import _vm_directory
 from engineering.skills.templates import bundled
 from engineering.workspace.store import WorkspaceStore
 from shared import aws as shared_aws
+from shared import deployment_freeze
 from shared.ai_mode import MODE_AI_DRIVEN, ai_mode_key
 from shared.workflow_engineering import flow_settings, step_assertions
 from shared.workflow_schema import encode_definition
@@ -202,6 +203,10 @@ def _wired(work: Path) -> Generator[pytest.MonkeyPatch]:
                             ('_learning_cache', None), ('Supervisor', runtime_world.QuickSupervisor)):
             patched.setattr(handler, name, value)
         patched.setattr(reactions_broker, '_OPENER', runtime_world.NoPullRequest())
+        # (7.607.00) No migration freeze in the local world, which has no voc-workspaces (the tests' own conftest
+        # stubs it as this does; without it `orchestration:run --models fake` read the board as frozen, a 503)
+        patched.setattr(deployment_freeze, 'FREEZE', deployment_freeze.FreezeCache(
+            lambda: False, read_mark=lambda: None, read_guard=lambda: None))
         for client in ('_dynamodb_resource', '_dynamodb_client', '_s3_client', '_lambda_client', '_eventbridge_client'):
             patched.setattr(shared_aws, client, None)
         handler._sts_client.cache_clear()
