@@ -57,8 +57,13 @@ Feature's and the PR review's).
 - **`write_plan`** (the coordinator and the hunter, `runtime/harness/plan_tools.py`): the plan under the agent's own
   keys, `.../commits/<sha>/_plan/attempt-<n>/plan-<k>.json`, each write its own key (every record is create-only; a
   planner sent back writes again), at most nine in a task. **`read_plan`** (the plan reviewer): the newest plan a
-  planner of this run wrote at the task's commit, fenced as data, found by listing the run's keys (no new grant);
-  one off its shape, or at another commit, is never read as a plan. `plan` joins the artifact kinds
+  planner of this run wrote at the task's commit, fenced as data, found by listing each planner's own keys to the last
+  page (no new grant); one off its shape, or at another commit, is never read as a plan. It never reads an older plan
+  in the newest's place: past 10,000 keys of the run's planners it refuses by name (`TOO_MANY_KEYS`), and a newest
+  plan that does not read (too big, not JSON, off its shape, gone or denied) is refused by name too
+  (`NEWEST_UNREADABLE`); the coordinator's post then waits for a person. Two plans written in one second are told apart by the
+  agent's number (the board numbers a run's agents from one counter), then its attempt and the plan's, never by the
+  planner's name. `plan` joins the artifact kinds
   (`checkpoints.KINDS`, `workspace/layout.ARTIFACTS`).
 - **The plan reviewer**, a new read-only role (`templates/orchestration/agents/plan-reviewer`): Opus 5.5 at high
   effort; `read_plan`, `read_issue`, `read_file`, `list_files`, `write_findings`, `write_review`; the skills

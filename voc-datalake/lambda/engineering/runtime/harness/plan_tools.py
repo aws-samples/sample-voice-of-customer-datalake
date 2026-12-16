@@ -5,8 +5,8 @@
   own key, as every record is create-only), recorded on its task. A planner sent back by the plan check writes it
   again: the newest is the one reviewed.
 - ``read_plan`` (the plan reviewer): the newest plan a planner of this run wrote at the task's commit, fenced as data,
-  found by listing the run's keys (every agent role reads its run's prefix), as ``gate_tools.read_findings`` finds the
-  findings.
+  found by listing the run's planners' keys (every agent role reads its run's prefix) to their last page: past
+  ``MAX_PLANNER_KEYS`` it refuses by name, never an older plan.
 """
 from __future__ import annotations
 
@@ -33,10 +33,23 @@ MAX_LISTED: Final = 1_000
 MAX_PLAN_BYTES: Final = 512 * 1024
 #: A planner's plans in one task's attempt (the first, and one for each return the check makes, with room).
 MAX_PLANS: Final = 9
+#: The roles that write a run's plans (role_tools' ``write_plan``), each agent of them numbered (``coordinator-1``,
+#: ``hunter-2``), as the plan's key names them: one spelling for the key's pattern and the listing's prefixes.
+_PLANNERS: Final = 'coordinator|hunter'
+#: The run's planners' keys ``newest_plan`` reads, every page to the end: past this the newest plan cannot be told,
+#: and it refuses by name (``TOO_MANY_KEYS``) rather than read an older plan. It counts every key the planners hold
+#: (their checkpoints and logs too, not only plans), so a long run fails closed here: a person decides.
+MAX_PLANNER_KEYS: Final = 10_000
+TOO_MANY_KEYS: Final = (f'the run\'s planners hold more than {MAX_PLANNER_KEYS} keys, so the newest plan cannot be '
+                        'told and none is read: a person decides.')
+#: The newest plan does not read (too big, no JSON, off its shape): never an older plan in its place.
+NEWEST_UNREADABLE: Final = ('the newest plan of the run does not read ({why}), so no plan is read in its place: a '
+                            'person decides.')
 #: The plans a planner of a run writes: the coordinator's or the hunter's, at a commit, in an attempt.
 _PLAN_KEY: Final = re.compile('ws/' + re.escape(WORKSPACE) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/'
-                              r'(?P<agent>(?:coordinator|hunter)-[0-9]{1,3})/commits/(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})'
-                              r'/_plan/attempt-[1-9][0-9]{0,3}/plan-[0-9]{3}\.json\Z')
+                              r'(?P<agent>(?:' + _PLANNERS + r')-(?P<number>[0-9]{1,3}))/commits/'
+                              r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})'
+                              r'/_plan/attempt-(?P<attempt>[1-9][0-9]{0,3})/plan-(?P<plan>[0-9]{3})\.json\Z')
 #: (7.608.00 B3) What the coordinator reads when no review of the run approved a plan yet.
 NO_PLAN_APPROVED: Final = 'No plan of this run is approved yet: post no build or fix task.'
 NO_PLAN: Final = ('No plan is written for this run at its commit yet: finish, saying the planner wrote none '
@@ -79,20 +92,36 @@ def _listed(context: Built, prefix: str) -> list[tuple[str, str]]:
     return run_keys(context, prefix, MAX_LISTED)
 
 
+def _planner_keys(context: Built) -> list[tuple[str, str]]:
+    """Every key of the run's planners (``_PLANNERS``' agents, each role listed under its own prefix to the last
+    page), with its time; ``TOO_MANY_KEYS`` past ``MAX_PLANNER_KEYS``, never a partial listing."""
+    run = agent_prefix(context.run_id, 'x')[:-2]
+    found: list[tuple[str, str]] = []
+    for role in _PLANNERS.split('|'):
+        found += run_keys(context, f'{run}{role}-', MAX_PLANNER_KEYS + 1 - len(found))
+        if len(found) > MAX_PLANNER_KEYS:
+            raise PlanError(TOO_MANY_KEYS)
+    return found
+
+
 def newest_plan(context: Built) -> tuple[str, dict[str, Any]] | None:
-    """The newest readable plan a planner of this run wrote at the task's commit: its key and its record; None for
-    none (a plan off its shape is passed over, never read as one)."""
-    # (newest first; a tie in LastModified's second breaks on the key: plan-002 after plan-001)
-    keys = [key for key, _at in sorted(_listed(context, agent_prefix(context.run_id, 'x')[:-2]),
-                                       key=lambda item: (item[1], item[0]), reverse=True)
-            if (match := _PLAN_KEY.fullmatch(key)) and match.group('run') == context.run_id
-            and match.group('commit') == context.commit]
-    for key in keys:
-        try:
-            return key, plan_record(json.loads(context.store.get(key, MAX_PLAN_BYTES)))
-        except (ValueError, PlanError):
-            continue
-    return None
+    """The newest plan a planner of this run wrote at the task's commit: its key and its record; None for none.
+    ``PlanError``: ``TOO_MANY_KEYS`` when the planners' keys are too many to tell the newest, ``NEWEST_UNREADABLE``
+    when the newest does not read (never an older plan in its place, nor one off its shape read as a plan)."""
+    # (a tie in LastModified's second breaks on the agent's number, then its attempt and the plan's: the board numbers
+    # a run's agents from one counter across every role (board/store.py ``_next_agent``), so a later number is a later
+    # agent; never the role's name or the digits compared as text)
+    plans = [((at, int(match['number']), int(match['attempt']), int(match['plan'])), key)
+             for key, at in _planner_keys(context)
+             if (match := _PLAN_KEY.fullmatch(key)) and match['run'] == context.run_id
+             and match['commit'] == context.commit]
+    if not plans:
+        return None
+    _order, key = max(plans)
+    try:
+        return key, plan_record(json.loads(context.store.get(key, MAX_PLAN_BYTES)))
+    except Exception as error:   # (too big, no JSON, off its shape, missing, denied: refused by name)
+        raise PlanError(NEWEST_UNREADABLE.format(why=type(error).__name__)) from error
 
 
 #: (7.608.00) A plan reviewer's own review of its run, at a commit, in an attempt (``review_tools.review_record``).
@@ -168,10 +197,15 @@ def review_refusal(context: Built, step: str) -> str | None:
     """(7.608.00) Why the run coordinator may not post a plan reviewer's task for ``step`` now, or None: never a
     second review of a plan its reviewer asked to change (the newest plan of the run at its commit), so the planner
     answers the request before the plan is reviewed again. No plan at all is the reviewer's to say (could_not_review,
-    which stops the check for a person). A Resume's child that inherited a passed check posts no reviewer; one that
-    did not writes its own plan (``restart.inherited_steps``)."""
+    which stops the check for a person). Planners' keys too many to tell the newest plan, or a newest plan that does
+    not read, refuse the post by name (``TOO_MANY_KEYS``, ``NEWEST_UNREADABLE``): the coordinator finishes, a person
+    decides. A Resume's child that inherited a passed check posts no reviewer; one that did not writes its own plan
+    (``restart.inherited_steps``)."""
     try:
         found = newest_plan(context)
+    except PlanError as error:   # (TOO_MANY_KEYS, NEWEST_UNREADABLE: nothing is posted, the one status line here)
+        context.status.at(str(error))
+        return str(error)
     except Exception as error:   # noqa: BLE001 - (a listing that fails: nothing is posted, the coordinator told why)
         context.status.at(f'the run\'s plans could not be listed ({type(error).__name__})')
         return 'the run\'s plans cannot be listed now: read the flow and try again'
@@ -206,8 +240,12 @@ def handlers(context: Built, result: Callable[..., Built], record: Record) -> di
         if written >= MAX_PLANS:
             raise PlanError(f'a planner writes at most {MAX_PLANS} plans in a task: the plan check sends a plan back '
                             'at most twice')
+        body = json.dumps(plan, sort_keys=True).encode()
+        if len(body) > MAX_PLAN_BYTES:   # (write_plan never writes one the read cannot read; the read refuses one
+            # written another way, NEWEST_UNREADABLE)
+            raise PlanError(f'a plan is at most {MAX_PLAN_BYTES // 1024} KiB as written: shorten its tasks\' text')
         key = f'{prefix}plan-{written + 1:03d}.json'
-        return record(key, json.dumps(plan, sort_keys=True).encode(),
+        return record(key, body,
                       f'a plan of {len(plan["tasks"])} tasks for {len(plan["requirements"])} requirements')
 
     def read_plan(arguments: Mapping[str, Any]) -> Built:
