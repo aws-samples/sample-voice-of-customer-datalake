@@ -78,6 +78,7 @@ def _readers(script, **override: Any):
         'workspace_meta': lambda _ws: None,
         'claims': lambda _page, _pages, _own: (0, []),
         'retention_state': lambda: 'stripped',
+        'projects_ttl': lambda: TTL_ON,
         'queue_depths': lambda: {**{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): 0},
         # a row of a family an M2 step copies (``families.STEPPED``): one with no step yet refuses precondition 2
         'family_rows': lambda _pages: [script.families.Row('voc-aggregates', 'SETTINGS#brand', 'config')],
@@ -119,7 +120,7 @@ def test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt(scrip
     assert [check['name'] for check in report['checks']] == [
         'release', 's0_switch_check', 'not_yet_empty', 's12a', 'default_slug', 'no_project_claims', 'queues_empty',
         'quiescence_work', 'schedules', 'migration_lock', 'erasure_migrating', 'retention_home_stripped',
-        'families_placed',
+        'projects_ttl_on', 'families_placed',
         'families_have_workspace_forms',
         's3_prefixes', 'members', 'tokens_and_grants', 'review_links_and_forms', 'no_deleted_project_links',
         'webhook_senders',
@@ -494,7 +495,19 @@ def test_with_every_precondition_checked_and_passing_it_is_ready(script):
      'queues_empty', f"{_shown('voc-processing-dlq')}: 3 (a failure queue)"),
     ({'retention_state': lambda: 'written'}, 'retention_home_stripped', "state 'written'"),
     ({'retention_state': lambda: None}, 'retention_home_stripped', 'the platform row is absent'),
-], ids=['s0', 'slug', 'claims', 'queues', 'retention-written', 'retention-absent'])
+    # (7.610.00) voc-projects' TTL: on, on ``ttl``, or M3's delta and route take a row past its ttl for an expiry
+    ({'projects_ttl': lambda: {'TimeToLiveStatus': 'DISABLED'}}, 'projects_ttl_on',
+     "DISABLED: deploy with -c enableProjectsTtl=true"),
+    ({'projects_ttl': lambda: {'TimeToLiveStatus': 'DISABLING', 'AttributeName': 'ttl'}}, 'projects_ttl_on',
+     "DISABLING: deploy with -c enableProjectsTtl=true"),
+    ({'projects_ttl': lambda: {'TimeToLiveStatus': 'ENABLING', 'AttributeName': 'ttl'}}, 'projects_ttl_on',
+     'ENABLING: run again once DynamoDB reads it ENABLED'),
+    ({'projects_ttl': lambda: {'TimeToLiveStatus': 'ENABLED', 'AttributeName': 'expires_at'}}, 'projects_ttl_on',
+     "ENABLED on 'expires_at', not on 'ttl'"),
+    ({'projects_ttl': lambda: None}, 'projects_ttl_on', 'not read'),
+    ({'projects_ttl': dict}, 'projects_ttl_on', 'no status read'),
+], ids=['s0', 'slug', 'claims', 'queues', 'retention-written', 'retention-absent', 'ttl-off', 'ttl-disabling',
+        'ttl-enabling', 'ttl-other-attribute', 'ttl-unread', 'ttl-no-status'])
 def test_each_failed_precondition_is_named_with_what_it_found(script, monkeypatch, override, name, detail):
     monkeypatch.setattr(script, 'DECLARED', ())
     monkeypatch.setattr(script, 'NOT_BUILT', ())
@@ -560,6 +573,18 @@ def test_an_aws_error_is_the_error_status_with_its_code_and_nothing_else(script)
         'error', 'AccessDeniedException', [], 2)
 
 
+def test_a_ttl_read_refused_is_the_error_status_never_a_refusal(script):
+    """(7.610.00) The operator without dynamodb:DescribeTimeToLive on voc-projects: the dry run's error, by its code."""
+    def denied():
+        raise DENIED
+
+    report = _run(script, _readers(script, projects_ttl=denied))
+    assert report['status'] == 'error'
+    assert report['error_code'] == 'AccessDeniedException'
+    assert script.exit_code(report) == 2
+    assert not any(check['name'] == 'projects_ttl_on' for check in report['checks'])   # never a refusal row
+
+
 def test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal(script):
     report = _run(script, _readers(script, s0_outcome=lambda: {'status': 'error', 'error_code': 'ThrottlingException'}))
     assert (report['status'], report['error_code'], script.exit_code(report)) == ('error', 'ThrottlingException', 2)
@@ -574,7 +599,7 @@ def test_a_bound_reached_refuses_that_check_and_keeps_every_other(script):
     assert _check(report, 'no_project_claims') == {
         'precondition': 5, 'name': 'no_project_claims', 'passed': False,
         'detail': 'not counted: more than 3 pages of voc-projects: raise --max-pages'}
-    assert len(report['checks']) == 23 + len(script.DECLARED) + len(script.NOT_BUILT)
+    assert len(report['checks']) == 24 + len(script.DECLARED) + len(script.NOT_BUILT)   # (7.610.00) the TTL's
 
 
 def test_a_failure_queue_not_found_refuses_even_with_every_queue_empty(script, monkeypatch):
@@ -1241,6 +1266,16 @@ def test_the_claims_past_their_page_cap_raise_rather_than_count_part(script, tab
         script.project_claims(tables['projects'], 1, 2)
 
 
+def test_voc_projects_ttl_is_read_as_dynamodb_describes_it(script, tables):
+    """(7.610.00) DescribeTimeToLive of the named table: DISABLED until a deploy turns it on, then ENABLED on
+    ``ttl``."""
+    client = tables['projects'].meta.client
+    assert script.projects_ttl(client, 'voc-projects')['TimeToLiveStatus'] == 'DISABLED'
+    client.update_time_to_live(TableName='voc-projects',
+                               TimeToLiveSpecification={'Enabled': True, 'AttributeName': 'ttl'})
+    assert script.projects_ttl(client, 'voc-projects') == TTL_ON
+
+
 def test_the_retention_state_is_the_platform_rows(script, tables):
     aggregates = tables['aggregates']
     assert script.retention_state(aggregates) is None
@@ -1396,14 +1431,20 @@ def _user(sub: str, *, enabled: bool = True) -> dict[str, Any]:
     return {'Username': f'name-of-{sub}', 'Attributes': [{'Name': 'sub', 'Value': sub}], 'Enabled': enabled}
 
 
+#: voc-projects' TTL as DescribeTimeToLive answers it once it is on (7.610.00).
+TTL_ON: dict[str, str] = {'TimeToLiveStatus': 'ENABLED', 'AttributeName': 'ttl'}
+
+
 #: The only methods of the other clients the dry run may call: reads.
 READ_CALLS = {'get_paginator', 'get_queue_attributes', 'get_function_configuration', 'get_caller_identity',
               'list_object_versions', 'list_objects_v2', 'list_executions', 'describe_rule', 'get_schedule',
               'list_schedules', 'list_users_in_group', 'list_users', 'get_metric_statistics'}
 
 
-#: The DynamoDB operations that write: the guard refuses each, so a write anywhere fails the test.
-_WRITES = frozenset({'PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem', 'TransactWriteItems'})
+#: The DynamoDB operations that write: the guard refuses each, so a write anywhere fails the test (7.610.00: the
+#: table-level ones too, so the dry run can never turn a TTL on or off, or change a table).
+_WRITES = frozenset({'PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem', 'TransactWriteItems',
+                     'UpdateTimeToLive', 'UpdateTable', 'CreateTable', 'DeleteTable'})
 
 
 @pytest.fixture
@@ -1416,6 +1457,10 @@ def deployment(script, monkeypatch):
         dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
         projects = mark_review_registries_backfilled(create_projects_table_with_type_index('voc-projects'))
         projects.put_item(Item={'pk': 'PROJECT_ID#proj_1', 'sk': 'CLAIM', 'workspace_id': WS})
+        # (7.610.00) voc-projects' TTL on, as the deploy with -c enableProjectsTtl=true leaves it: the other tables have
+        # none, so a reader wired to another table refuses
+        dynamodb.meta.client.update_time_to_live(TableName='voc-projects', TimeToLiveSpecification={
+            'Enabled': True, 'AttributeName': 'ttl'})
         create_pk_sk_table('voc-workspaces').put_item(Item={'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': WS})
         create_pk_sk_table('voc-aggregates').put_item(Item={**RETENTION_DEFAULTS_KEY, 'state': 'stripped',
                                                             'windows': []})
@@ -1456,8 +1501,9 @@ def test_main_runs_s0s_real_dry_run_wires_each_reader_to_its_table_and_writes_no
                                            'b-VocApiStack'])
     # Each check answers from its own table: a reader wired to another table would answer otherwise.
     assert [_check(report, name)['passed'] for name in
-            ('release', 'default_slug', 'no_project_claims', 'queues_empty', 'retention_home_stripped')] == [
-        True, False, False, True, True]
+            ('release', 'default_slug', 'no_project_claims', 'queues_empty', 'retention_home_stripped',
+             'projects_ttl_on')] == [True, False, False, True, True, True]
+    assert _check(report, 'projects_ttl_on')['detail'] == "ENABLED on 'ttl'"   # (7.610.00) voc-projects', read
     assert WS in _check(report, 'default_slug')['detail']
     assert 'proj_1' in _check(report, 'no_project_claims')['detail']
     assert _check(report, 's0_switch_check')['detail'].startswith('refused')  # S0's writers: none deployed here

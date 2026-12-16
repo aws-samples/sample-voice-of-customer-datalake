@@ -31,6 +31,17 @@ the platform package version.
 
 ### Fixed (the owner's follow-ups)
 
+- **M1 refuses while voc-projects' TTL is off** (`scripts/workspaces/migrate_default.py`, the check
+  `projects_ttl_on`; voc-eval2's find of 12-16): it reads the table's TTL (`DescribeTimeToLive`) and is ready only when
+  it is `ENABLED` on `ttl`. The deploy with `-c enableProjectsTtl=true` turns it on (7.552.00); until then M3's delta
+  and routes would take a row gone past its `ttl` for an expiry DynamoDB had not swept. `DISABLED` and `DISABLING` say
+  to deploy with the flag, `ENABLING` to run again once it is `ENABLED`; TTL on another attribute, or no answer, also
+  refuses. migrate_cutover.py's note of `run --apply`'s preconditions, and docs/multi-workspace.md's, now hold for M3's
+  half (M3's run calls this dry run; `resume` does not read it again); M4's rollback is still to read it (named as not
+  built there). The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
+  row). Tests: test_migrate_default_script.py (each status
+  refused by name, the reader on moto, main's wiring to voc-projects); red first: the dry run had no such check.
+
 - **A failed read of your workspaces no longer reads as "not an admin" in Delete all data from a source** (the owner's
   item 14; `components/SourcesManager/erasureScope.ts` `useWholeSourceScope`, `SourceErasurePanel.tsx`): once the
   deployment has moved into default, when `GET /me/workspaces` fails with nothing read before, the panel says your

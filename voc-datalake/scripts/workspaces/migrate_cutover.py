@@ -1277,7 +1277,9 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 # ``run --apply``'s preconditions (the refusal ``runs_after_m3_2``, lifted at 7.603.00) are held at run time, per
 # deployment: M1's dry run (the freeze's opening) refuses anything but ready before any lock: its release check
 # holds every function to the checkout's release (M3-2's 503s and (e4)'s route split, 7.551.00, deployed), with
-# voc-projects' TTL (7.552.00) and the flip's backfill preflight (7.558.00); the projects' switch must be off.
+# voc-projects' TTL on (7.552.00's flag; M1's ``projects_ttl_on`` since 7.610.00, a check beside the release check)
+# and the flip's backfill preflight (7.558.00); the projects' switch must be off. ``resume`` does not read the TTL
+# again: every deploy during the hold keeps ``-c enableProjectsTtl=true`` (docs/multi-workspace.md).
 # ``resume --apply`` reads the release check again and needs the switch on every function (``_deploy_checks``).
 #: ``run --apply`` and ``resume --apply`` with no region for the session: refused before any read, by name (the stacks' read
 #: would fail on it too; the counters' aggregator reads it at import).

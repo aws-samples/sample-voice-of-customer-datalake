@@ -48,7 +48,11 @@ What it checks (the design's preconditions, by number):
    the public senders against the freeze (``public_senders_retry``) and the freeze's lower bound
    (``freeze_estimate``);
 0. (cont.) the stream consumers skip the migration's own writes and only those (``stream_consumers_skip``:
-   shared/migration_writes.py's decision, imported from this checkout and run on stand-in records).
+   shared/migration_writes.py's decision, imported from this checkout and run on stand-in records);
+0. (cont., 7.610.00) voc-projects' TTL is on, on ``ttl`` (``projects_ttl_on``: DescribeTimeToLive, its status
+   ``ENABLED``; the deploy with ``-c enableProjectsTtl=true`` turns it on, docs/deployment.md): M3's delta and routes
+   take a row past its ``ttl`` for an expiry, which holds only once DynamoDB sweeps the table; the operator needs
+   ``dynamodb:DescribeTimeToLive`` on voc-projects.
 
 What it cannot check yet, each named and refusing until the slice that builds it (``DECLARED``, each held to the code
 or the design by a test), and the parts of M1 still to build (``NOT_BUILT``, empty since M1b-3): so it never reports
@@ -195,6 +199,8 @@ class Readers:
     #: The claims counted (a page, the pages at most, the migration's own default's id: its claims not counted).
     claims: Callable[[int, int, str | None], tuple[int, list[str]]]
     retention_state: Callable[[], str | None]
+    #: (7.610.00) voc-projects' ``TimeToLiveDescription`` (DescribeTimeToLive), or None when DynamoDB answered none.
+    projects_ttl: Callable[[], Mapping[str, Any] | None]
     queue_depths: Callable[[], Mapping[str, int | None]]
     family_rows: Callable[[int], Iterable[families.Row]]
     work: Callable[[int, Iterable[str]], Mapping[str, int | None]]
@@ -828,6 +834,38 @@ def freeze_row_holder(workspaces: Any) -> str | None:
     return str(holder) if holder else None
 
 
+#: (7.610.00) The attribute voc-projects' TTL must be on: the one its expiring rows carry (lib/stacks/core-stack.ts,
+#: ``enableProjectsTtl``; shared/review_links.py and the reviewers' rate rows write it).
+PROJECTS_TTL_ATTRIBUTE: Final = 'ttl'
+
+
+def projects_ttl_check(description: Mapping[str, Any] | None) -> Check:
+    """(7.610.00) voc-projects' TTL is on, on ``ttl``: M3's delta and routes take a row past its ``ttl`` for an expiry,
+    which holds only once DynamoDB sweeps it (docs/multi-workspace.md). Off, turning on, or on another attribute
+    refuses by what it read; nothing read refuses too."""
+    if description is None:
+        return Check(0, 'projects_ttl_on', False, "not read: DescribeTimeToLive answered no description")
+    status, attribute = description.get('TimeToLiveStatus'), description.get('AttributeName')
+    if status == 'ENABLED' and attribute == PROJECTS_TTL_ATTRIBUTE:
+        return Check(0, 'projects_ttl_on', True, f"ENABLED on {PROJECTS_TTL_ATTRIBUTE!r}")
+    if status == 'ENABLED':
+        return Check(0, 'projects_ttl_on', False, f"ENABLED on {attribute!r}, not on {PROJECTS_TTL_ATTRIBUTE!r}")
+    if status == 'ENABLING':
+        return Check(0, 'projects_ttl_on', False, 'ENABLING: run again once DynamoDB reads it ENABLED')
+    if not isinstance(status, str) or not status:
+        return Check(0, 'projects_ttl_on', False, 'no status read: DescribeTimeToLive named none')
+    return Check(0, 'projects_ttl_on', False,
+                 f"{status}: deploy with -c enableProjectsTtl=true (docs/deployment.md, after the owner's go and "
+                 "the scan), then run again")
+
+
+def projects_ttl(client: Any, table_name: str) -> Mapping[str, Any] | None:
+    """(7.610.00) voc-projects' ``TimeToLiveDescription``: one DescribeTimeToLive (a failed read raises, the dry
+    run's error)."""
+    description = client.describe_time_to_live(TableName=table_name).get('TimeToLiveDescription')
+    return description if isinstance(description, Mapping) else None
+
+
 def retention_check(state: str | None) -> Check:
     """Precondition 9: the retention windows' platform home is written and its upgrade step stripped."""
     return Check(9, 'retention_home_stripped', state == STATE_STRIPPED,
@@ -955,7 +993,8 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
                   queues_check(depths, prefix, samples, held), work_check(work, samples),
                   schedules_check(readers.schedules, max_pages, own_schedules(readers, own_lock_holder)),
                   migration_lock_check(readers.lock_holder, own_lock_holder),
-                  erasure_reaches_check(release.passed), retention_check(readers.retention_state())]
+                  erasure_reaches_check(release.passed), retention_check(readers.retention_state()),
+                  projects_ttl_check(readers.projects_ttl())]
         counts, why = family_counts(readers.family_rows, max_pages)
         prefixes, objects = prefixes_check(readers.prefixes, max_pages)
         members, member_subs, members_info = members_check(readers, max_pages)
@@ -1259,6 +1298,7 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         workspace_meta=lambda ws: workspace_meta(dynamodb.Table(tables['workspaces']), ws),
         claims=lambda page, pages, own: project_claims(projects, page, pages, own),
         retention_state=lambda: retention_state(dynamodb.Table(tables['aggregates'])),
+        projects_ttl=lambda: projects_ttl(dynamodb.meta.client, tables['projects']),
         queue_depths=lambda: queue_depths(aws.client('sqs'), resources),
         family_rows=lambda pages: table_keys(dynamodb, family_tables, CLAIM_PAGE, pages),
         work=work,
