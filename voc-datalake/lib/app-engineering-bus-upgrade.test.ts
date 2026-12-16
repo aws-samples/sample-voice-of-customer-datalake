@@ -11,6 +11,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS, type SynthResult } from './test-support/synth-app';
+import { byCodeUnit } from './utils/compare';
 
 afterAll(() => cleanupAssemblyDirs());
 
@@ -29,7 +30,7 @@ function changed(deployed: Map<string, Map<string, string>>, step: Map<string, M
   return new Map([...deployed].map(([name, before]) => {
     const after = step.get(name) ?? new Map<string, string>();
     const ids = new Set([...before.keys(), ...after.keys()]);
-    return [name, [...ids].filter((id) => before.get(id) !== after.get(id)).sort()];
+    return [name, [...ids].filter((id) => before.get(id) !== after.get(id)).sort(byCodeUnit)];
   }));
 }
 
@@ -38,7 +39,8 @@ describe("7.608.00's two-deploy upgrade of the engineering bus", () => {
 
   it('changes only the bus policy\'s resources in step 1, in every stack, and VocCoreStack not at all', () => {
     const drained = changed(deployed, resourcesOf(synthApp({ engineeringAgents: true, engineeringBusDrain: true })));
-    const typeOf = (name: string, id: string) => (deployed.get(name)?.get(id) ?? '').split(' ')[0] || BUS_POLICY;
+    // A logical id the deployed synth lacks is one step 1 adds: only a bus policy's may be.
+    const typeOf = (name: string, id: string) => deployed.get(name)?.get(id)?.split(' ')[0] ?? BUS_POLICY;
     expect([...drained].flatMap(([name, ids]) => ids.filter((id) => typeOf(name, id) !== BUS_POLICY)
       .map((id) => `${name}/${id}`))).toStrictEqual([]);
     expect(drained.get('VocCoreStack')).toStrictEqual([]);

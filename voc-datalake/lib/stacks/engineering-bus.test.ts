@@ -148,6 +148,20 @@ function peakOver(deployed: ReadonlyMap<string, unknown>, policies: readonly { i
   return peak;
 }
 
+/** The ARNs the pin (`OnlyTheEngineeringPublishers`) admits, each as its JSON. */
+function pinnedPublishers(on: Template): string[] {
+  const pin = Object.values(on.findResources('AWS::Events::EventBusPolicy'))
+    .map((policy) => z.looseObject({ Sid: z.string(), Condition: z.unknown() }).parse(policy.Properties?.Statement))
+    .find((statement) => statement.Sid === 'cdk-OnlyTheEngineeringPublishers');
+  return z.object({ ArnNotEquals: z.object({ 'aws:PrincipalArn': z.array(z.unknown()) }) }).parse(pin?.Condition)
+    .ArnNotEquals['aws:PrincipalArn'].map((arn) => JSON.stringify(arn));
+}
+
+/** The fixer's agent role's logical id. */
+function fixerRoleId(on: Template): string {
+  return Object.keys(on.findResources('AWS::IAM::Role')).find((id) => /EngineeringAgentFixerRole/.test(id)) ?? '';
+}
+
 /** The bus policy's statements that hold a publisher to its own source (`addPublisher`). */
 function ownSourceStatements(on: Template) {
   const Statement = z.looseObject({
@@ -294,20 +308,20 @@ describe('the engineering bus', () => {
     // Every publisher the policy admits is held to a source, by exactly one statement.
     const held = statements.flatMap((statement) => [statement.Condition.ArnEquals['aws:PrincipalArn']].flat())
       .map((arn) => JSON.stringify(arn));
-    const pin = Object.values(on.findResources('AWS::Events::EventBusPolicy'))
-      .map((policy) => z.looseObject({ Sid: z.string(), Condition: z.unknown() }).parse(policy.Properties?.Statement))
-      .find((statement) => statement.Sid === 'cdk-OnlyTheEngineeringPublishers');
-    const only = z.object({ ArnNotEquals: z.object({ 'aws:PrincipalArn': z.array(z.unknown()) }) }).parse(pin?.Condition)
-      .ArnNotEquals['aws:PrincipalArn'].map((arn) => JSON.stringify(arn));
-    expect([...held].sort(byCodeUnit)).toStrictEqual([...only].sort(byCodeUnit));
-    // The fixer's role is in the agent roles' statement, whose source's role segment is the role's own tag...
-    const agents = statements.find((statement) => statement.Sid === 'cdk-OwnSourceOnlyAgents');
+    expect([...held].sort(byCodeUnit)).toStrictEqual([...pinnedPublishers(on)].sort(byCodeUnit));
+  });
+
+  it('holds every agent role but the coordinator and the coach in one statement, its role segment the role\'s own tag', () => {
+    const on = template('on');
+    const agents = ownSourceStatements(on).find((statement) => statement.Sid === 'cdk-OwnSourceOnlyAgents');
     expect(agents?.Condition.StringNotEquals['events:source']).toBe(
       'voc.engineering/agent/${aws:PrincipalTag/agent-role}/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}');
-    const fixerRole = Object.keys(on.findResources('AWS::IAM::Role')).find((id) => /EngineeringAgentFixerRole/.test(id)) ?? '';
-    expect(JSON.stringify(agents?.Condition.ArnEquals['aws:PrincipalArn'])).toContain(`{"Fn::GetAtt":["${fixerRole}","Arn"]}`);
-    // ...which it carries as `fixer`, and which no session tag can stand in for: its trust takes no other tag key.
-    const fixer = on.findResources('AWS::IAM::Role')[fixerRole]?.Properties;
+    expect(JSON.stringify(agents?.Condition.ArnEquals['aws:PrincipalArn'])).toContain(`{"Fn::GetAtt":["${fixerRoleId(on)}","Arn"]}`);
+  });
+
+  it('tags the fixer\'s role `fixer`, a tag no session tag can stand in for: its trust takes no other tag key', () => {
+    const on = template('on');
+    const fixer = on.findResources('AWS::IAM::Role')[fixerRoleId(on)]?.Properties;
     expect(fixer?.Tags).toContainEqual({ Key: 'agent-role', Value: 'fixer' });
     expect(JSON.stringify(fixer?.AssumeRolePolicyDocument)).toContain(
       '"ForAllValues:StringEquals":{"aws:TagKeys":["ws","run","agent","connection"]}');

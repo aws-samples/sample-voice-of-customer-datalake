@@ -63,6 +63,7 @@ import {
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { booleanContextFlag } from '../utils/context-flag';
 import { type ConnectionParameters, engineeringAgentsEnabled } from './engineering-broker';
+import { eventSource, publishAgentRole, tagAgentRole } from './engineering-bus-source';
 import { createEngineeringCache } from './engineering-cache';
 import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
@@ -85,13 +86,6 @@ const OWN_KEYS = 'ws/${aws:PrincipalTag/ws}/runs/${aws:PrincipalTag/run}/${aws:P
 const CHECKPOINT_KEYS = 'ws/*/runs/*/*/commits/*/_checkpoints/*';
 /** The session tags only the launcher sets (launcher.py); an AssumeRole without every one of them is refused. */
 const SESSION_TAGS = ['ws', 'run', 'agent', 'connection'];
-/**
- * The agent role's own IAM tag naming its role (7.608.00's bus fix): the bus policy reads it as a principal tag to hold
- * every agent role but the coordinator and the coach to its own source in ONE statement (`busSource`). A session may
- * carry no other tag key than SESSION_TAGS (the trust's `aws:TagKeys`), so no session tag can stand in for it: the role
- * segment stays the role's own, as when each role had a statement of its own.
- */
-export const AGENT_ROLE_TAG = 'agent-role';
 /**
  * The supervisor's keys in voc-engineering (lambda/engineering/runtime/runs.py, sessions.py): the runs' partitions
  * (`WS#<ws>#RUN#<run>`: their META and their agents' rows) and the workspace's registry of active runs.
@@ -128,33 +122,6 @@ export const AGENT_ROLES = [
   'builder', 'coach', 'commit-reviewer', 'committer', 'coordinator', 'final-go', 'fixer', 'gate-runner', 'hunter',
   'mapper', 'plan-reviewer', 'pr-author', 'pr-reviewer', 'understander',
 ];
-
-/**
- * The only bus source a session of `agentRole` may put events with (lambda/engineering/bus/senders.py): an agent's
- * own, from the tags only the launcher sets; the run coordinator speaks as its run's conductor, the coach as its run's
- * coach (a run-scoped source: senders.py checks the run and the refs as for an agent).
- */
-function eventSource(agentRole: string): string {
-  const run = '${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}';
-  if (agentRole === 'coordinator') return `voc.engineering/conductor/${run}`;
-  if (agentRole === 'coach') return `voc.engineering/coach/${run}`;
-  return `voc.engineering/agent/${agentRole}/${run}/\${aws:PrincipalTag/agent}`;
-}
-
-/**
- * The same source as the bus policy holds a role to: the coordinator's and the coach's as `eventSource`; every other
- * agent role's with its role segment read from its own role tag (AGENT_ROLE_TAG), so they share one statement of the
- * bus's policy (EventBridge holds a bus policy to 10,240 characters: one statement per role no longer fit at 14).
- */
-function busSource(agentRole: string): string {
-  if (agentRole === 'coordinator' || agentRole === 'coach') return eventSource(agentRole);
-  return eventSource(`\${aws:PrincipalTag/${AGENT_ROLE_TAG}}`);
-}
-
-/** The bus policy's statement id of `agentRole`'s pin: the shared one, or the coordinator's and the coach's own. */
-function busStatementId(agentRole: string, id: string): string {
-  return agentRole === 'coordinator' || agentRole === 'coach' ? id : 'Agents';
-}
 
 /** What the runtime takes from the bus (engineering-bus.ts) and the connector broker (engineering-broker.ts). */
 export interface EngineeringPeers {
@@ -210,15 +177,6 @@ interface EngineeringRuntimeProps {
 type WiredProps = EngineeringRuntimeProps & {
   peers: EngineeringPeers, engineeringTable: dynamodb.ITable, workspaceBucket: s3.IBucket,
 };
-
-/**
- * `-c engineeringBusDrain=true` (7.608.00's upgrade, step 1 of its two deploys): no agent role is a publisher on the bus,
- * so the bus's policy denies every agent role every PutEvents (no own-source statement, and not in the pin), as for a role
- * it never admitted. Nothing else changes: each role, its grants and every other stack's resources are as without it.
- * A deployment already deployed with 7.607.00's bus takes 7.608.00 with it once, then without it (CHANGELOG 7.608.00:
- * 7.607.00's one statement per role and the new shared ones together pass EventBridge's 10,240 characters).
- */
-export const ENGINEERING_BUS_DRAIN_CONTEXT_KEY = 'engineeringBusDrain';
 
 /** A boolean context flag of the runtime's own, strictly parsed (a typo fails the synth, not the opposite). */
 function flag(scope: Construct, name: string): boolean {
@@ -434,7 +392,8 @@ class EngineeringRuntime extends Construct {
     // Only the launchers (the supervisor; the delivery function, whose wake renews a session) may assume it and tag
     // the session, and only with every session tag the conditions read (an untagged session would match no key, but
     // it is refused outright rather than relied on).
-    // ...and with no other tag key (aws:TagKeys), so no session tag can stand in for the role's own AGENT_ROLE_TAG.
+    // ...and with no other tag key (aws:TagKeys), so no session tag can stand in for the role's own tag
+    // (engineering-bus-source.ts `tagAgentRole`).
     const tagged = {
       'Null': Object.fromEntries(SESSION_TAGS.map((tag) => [`aws:RequestTag/${tag}`, 'false'])),
       'ForAllValues:StringEquals': { 'aws:TagKeys': SESSION_TAGS },
@@ -446,7 +405,7 @@ class EngineeringRuntime extends Construct {
       assumedBy: new iam.SessionTagsPrincipal(new iam.ArnPrincipal(first.roleArn)).withConditions(tagged),
       maxSessionDuration: cdk.Duration.hours(1),
     });
-    cdk.Tags.of(role).add(AGENT_ROLE_TAG, agentRole);
+    tagAgentRole(role, agentRole);
     for (const launcher of others) {
       role.assumeRolePolicy?.addStatements(new iam.PolicyStatement({
         actions: ['sts:AssumeRole', 'sts:TagSession'],
@@ -498,7 +457,7 @@ class EngineeringRuntime extends Construct {
       sid: 'PutOnTheBus', actions: ['events:PutEvents'], resources: [peers.bus.eventBusArn],
     }));
     // Under the drain switch (step 1 of 7.608.00's upgrade) the role is no publisher: the bus denies it every put.
-    if (!flag(this, ENGINEERING_BUS_DRAIN_CONTEXT_KEY)) peers.addPublisher(busStatementId(agentRole, id), role, busSource(agentRole));
+    publishAgentRole(this, peers, agentRole, id, role);
     role.addToPolicy(new iam.PolicyStatement({
       sid: 'NoRoleChaining',
       effect: iam.Effect.DENY,

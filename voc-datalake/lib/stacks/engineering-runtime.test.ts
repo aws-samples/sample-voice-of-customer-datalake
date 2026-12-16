@@ -9,6 +9,7 @@ import {
 import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { byCodeUnit } from '../utils/compare';
 import { benchmarkCaseIds } from './engineering-runtime';
 import { PACK_DRAFT_ATTRIBUTES, PACK_DRAFT_UPDATES, TENETS_DRAFT_ATTRIBUTES } from './engineering-runtime-grants';
 
@@ -361,12 +362,14 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     const { pins } = runtimeStack({ engineeringAgents: 'true' });
     // 7.608.00: every agent role but the coordinator and the coach shares one pin, its role segment the role's own
     // tag (engineering-runtime.ts `busSource`; the bus holds each role in it: engineering-bus.test.ts).
-    expect([...pins.keys()].sort()).toStrictEqual(['Agents', 'Coach', 'Coordinator', 'Delivery', 'Supervisor']);
+    expect([...pins.keys()].sort(byCodeUnit)).toStrictEqual(['Agents', 'Coach', 'Coordinator', 'Delivery', 'Supervisor']);
     expect(pins.get('Agents')).toBe(
       'voc.engineering/agent/${aws:PrincipalTag/agent-role}/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}');
     expect(pins.get('Coordinator')).toBe('voc.engineering/conductor/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}');
+  });
+
+  it('keeps each agent role\'s own put on the bus, its own policy naming its source in full (the fixer\'s role segment)', () => {
     expect(policyText(on.template, 'EngineeringAgentFixerRole')).toContain(':event-bus/voc-engineering');
-    // Its own policy still names its source in full: the fixer's role segment, as before.
     expect(policyText(on.template, 'EngineeringAgentFixerRole')).toContain(
       'voc.engineering/agent/fixer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}');
   });
