@@ -112,7 +112,7 @@ ROLE_TOOLS: Final[Mapping[str, frozenset[str]]] = {
     'read_pack': frozenset({'understander'}),
     # (7.608.00: a planner's plan, which the plan reviewer reads before any build)
     'write_plan': frozenset({'coordinator', 'hunter'}),
-    'read_plan': frozenset({'plan-reviewer'}),
+    'read_plan': frozenset({'plan-reviewer', 'coordinator'}),   # (7.608.00 B3: the coordinator posts the approved one)
     # (7.54.00: the submitted patch read by the roles that judge it without running code, and a reviewer's verdict)
     **review_tools.TOOL_ROLES,
     # (7.56.00: the role's own library skills, every launchable role whose card names any)

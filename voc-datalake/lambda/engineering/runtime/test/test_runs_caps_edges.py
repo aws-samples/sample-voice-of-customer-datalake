@@ -339,5 +339,5 @@ def _plan(verdicts: dict[str, str]) -> Plan:
 def test_only_a_go_or_a_no_go_with_its_deciding_final_go_is_kept_for_each_gate(
         aws: Any, verdicts: dict[str, str], tasks: list[Task], kept: list[tuple[str, str]]) -> None:
     runs = RunStore(aws[1])
-    runs._keep_verdicts(RUN, _plan(verdicts), tasks, {})
+    runs._keep_verdicts(RUN, _plan(verdicts), tasks, {}, {})
     assert [(row['sk'], row['verdict']) for row in _verdict_rows(aws[1])] == kept

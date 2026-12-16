@@ -135,8 +135,9 @@ def test_the_engineering_agents_are_seeded_disabled_with_their_flows_and_a_start
         assert flows.keys() == decoded.keys()
         # Bug hunt and fix alone (Issue triage is its own agent since 7.50.00); Feature from an issue or a PRD; Issue
         # triage, which ends on the issue: each its template, named for its agent.
+        # (7.608.00: the plan reviewed between the hunt and the board)
         assert [node['id'] for node in flows['Bug fixer']['nodes']] == [
-            'start', 'hunt', 'board', 'gate', 'commit', 'pr_author', 'pr', 'human']
+            'start', 'hunt', 'check', 'board', 'gate', 'commit', 'pr_author', 'pr', 'human']
         assert [node['id'] for node in flows['Issue triage']['nodes']] == ['start', 'classify', 'locate', 'end']
         assert {name: flow['name'] for name, flow in flows.items()} == {
             'Bug fixer': 'Bug fixer workflow', 'Feature builder': 'Feature builder workflow',

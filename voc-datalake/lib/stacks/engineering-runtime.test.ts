@@ -679,6 +679,13 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
         .toMatch(/"Workspace\w*","Arn"\]\},"\/ws\/\*\/runs\/\*\/\*\/commits\/\*\/_gate\/attempt-\*\/record\.json"/);
     });
 
+    it('reads only the plan reviewers\' reviews for a plan check, never another review or a listing (7.608.00)', () => {
+      const reviews = statement('ReadPlanReviews');
+      expect(reviews).toMatchObject({ Effect: 'Allow', Action: 's3:GetObject' });
+      expect(JSON.stringify(reviews?.Resource))
+        .toMatch(/"Workspace\w*","Arn"\]\},"\/ws\/\*\/runs\/\*\/plan-reviewer-\*\/commits\/\*\/_review\/attempt-\*\/review\.json"/);
+    });
+
     it('never retries an asynchronous invocation of the runtime (each learning step is claimed once)', () => {
       const [fn] = Object.keys(on.template.findResources('AWS::Lambda::Function', {
         Properties: { FunctionName: 'voc-engineering-runtime' },

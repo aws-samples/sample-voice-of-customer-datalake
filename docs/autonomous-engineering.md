@@ -1348,7 +1348,7 @@ The tools are exactly what each job needs, and a role is never offered one beyon
 | Final go | `read_patch` (the submitted patch it judges, 7.54.00), `read_gate_record` (the gate runners' records of the tree it judges), `read_findings` (the run's findings at its commit), `write_gate_record` (its verdict; the harness writes the tree it hashed from the same patch and its final go section, the record the GO ledger reads) | Opus 5.5 |
 
 The writers (committer, PR author, PR reviewer, and the understander on its issue) run no repository code: each gets
-its broker writes and no code tool. The coordinator reads the run's issue too (`read_issue`). (7.608.00) The coordinator and the hunter write the run's plan with `write_plan`: a `voc-plan/1` record (its requirements, and its tasks for a builder or a fixer, each with its objective, files, acceptance test, bounds, the requirements it covers and the earlier tasks it waits for), each write its own key (`_plan/attempt-<n>/plan-<k>.json`), which the plan reviewer reads. An output is written once under the agent's own keys, in the workspace's layout (its shapes, from the schema
+its broker writes and no code tool. The coordinator reads the run's issue too (`read_issue`). (7.608.00) The coordinator and the hunter write the run's plan with `write_plan`: a `voc-plan/1` record (its requirements, and its tasks for a builder or a fixer, each with its objective, files, acceptance test, bounds, the requirements it covers and the earlier tasks it waits for), each write its own key (`_plan/attempt-<n>/plan-<k>.json`), which the plan reviewer reads, and (B3) the coordinator reads with `read_plan` once the flow's plan check passed, to post the approved plan's tasks on the board. In the Feature flow (version 3) and the Bug hunt and fix flow (version 4) a plan check reviews the coordinator's or the hunter's plan before the board takes any task; the coordinator posts the plan reviewer's task only for a plan its reviewer has not asked to change. An output is written once under the agent's own keys, in the workspace's layout (its shapes, from the schema
 names to the package encoding of a key, in `runtime/outputs.py`, which the images ship beside the harness and the
 readers import), and its key is recorded on the task when the agent finishes (a continuation keeps it, and an
 output its crashed session wrote is kept and recorded, S3's create-only refusal read as "written already"), so the
@@ -1781,10 +1781,10 @@ human decision point) and by the editor's port of them (`frontend/src/api/engine
 templates: Understand is a map over packages, a mapper, a reduce, an understander drafting the pack, tenets and
 review guide and a repository memory write, ending at an administrator's approval; Issue triage recalls the
 repository, then an understander classifies, a hunter reproduces or locates and an understander proposes on the
-issue; Bug hunt and fix is a hunter and a board (the hunter posts; the understander, fixer and commit reviewer
-claim) before the quality gate, whose GO goes to the committer, then the PR author and a stop at PR, and whose NO-GO
-to a person; Feature is an understander and a coordinator's plan before a board (the builder and commit reviewer
-claim) and the same gate, commit and ends (6.29.00: the commit moved after the gate, since the broker pushes only a
+issue; Bug hunt and fix is a hunter, (7.608.00) a plan check of its plan and a board (the coordinator posts the
+approved plan's fixes; the fixer and commit reviewer claim) before the quality gate, whose GO goes to the committer,
+then the PR author and a stop at PR, and whose NO-GO to a person; Feature is an understander and a coordinator's plan,
+(7.608.00) its plan check, then a board (the builder and commit reviewer claim) and the same gate, commit and ends (6.29.00: the commit moved after the gate, since the broker pushes only a
 tree the board's GO names; before, the templates put the committer on the board, before the gate, where its push
 could only be refused); PR review recalls the tenets and review guide, maps the pull request's pages to PR
 reviewers in parallel, reduces and comments; Self-improvement recalls the roles' lessons and runs the coach's

@@ -358,9 +358,20 @@ def _hook_approval(supervisor: Supervisor) -> None:
         supervisor.control.on_approval = _draft_at_approval
 
 
+def _plan_review(key: str) -> Mapping[str, Any] | None:
+    """(7.608.00) A plan reviewer's ``voc-review/1`` record from the workspace bucket (the runtime's role reads the
+    plan reviewers' reviews alone: a plan check's round); None when missing, over its bound or off its shape."""
+    from engineering.flow.record import review_reader
+    from engineering.workspace.store import WorkspaceStore
+    from shared.aws import get_s3_client
+    workspace = WorkspaceStore(get_s3_client(), os.environ['ENGINEERING_WORKSPACE_BUCKET'], denied_is_missing=True)
+    return review_reader(workspace.read_bytes)(key)
+
+
 def _runs() -> RunStore:
     from shared.aws import get_dynamodb_resource
-    return RunStore(get_dynamodb_resource().Table(os.environ['ENGINEERING_TABLE']), gate_records=_gate_record)
+    return RunStore(get_dynamodb_resource().Table(os.environ['ENGINEERING_TABLE']), gate_records=_gate_record,
+                    reviews=_plan_review)
 
 
 def tick(_event: Mapping[str, Any]) -> dict[str, Any]:

@@ -51,6 +51,7 @@ from engineering.runtime.outputs import (
     MAX_REVIEW_REASONS,
     MAX_SUBMITTED_PATCH_BYTES,
     PATCH_READERS,
+    PLAN_REVIEWER,
     REQUEST_CHANGES,
     REVIEW_FILE,
     REVIEW_ROLES,
@@ -258,6 +259,9 @@ def _judged(context: Built, verdict: str) -> int:
                              'change is no review: if you cannot read it, write could_not_review')
     elif context.role == REVIEWS_A_PATCH:
         raise ValueError(NO_PATCH)
+    if context.role == PLAN_REVIEWER and not context.plan_read:
+        raise ValueError(f'{verdict} is for a plan you read: read it with read_plan first. If there is none, write '
+                         'could_not_review')
     blocking = blocking_written(context)
     if verdict == APPROVE and blocking:
         raise ValueError(f'you wrote {blocking} blocking finding(s): the change must not go on as it is, so that is '
@@ -279,9 +283,11 @@ def review_record(context: Built, arguments: Mapping[str, Any]) -> bytes:
         raise ValueError(f'a reason is text of 1-{MAX_REVIEW_REASON} characters')
     blocking = blocking_written(context) if verdict == COULD_NOT_REVIEW else _judged(context, verdict)
     patch = context.brief.patch if is_submitted_patch(context.brief.patch, context.run_id, context.commit) else ''
+    # (7.608.00: a plan reviewer's verdict names the plan it judged, the key read_plan served: the one a pass takes)
+    plan = {'plan': context.plan_read} if context.role == PLAN_REVIEWER else {}
     return json.dumps({'schema': REVIEW_SCHEMA, 'verdict': verdict, 'reasons': [reason.strip() for reason in reasons],
                        'patch': patch, 'pages': context.patch_pages, 'pages_read': sorted(context.patch_pages_read),
-                       'applied': bool(patch) and not context.patch_unapplied, 'blocking': blocking},
+                       'applied': bool(patch) and not context.patch_unapplied, 'blocking': blocking, **plan},
                       sort_keys=True).encode()
 
 

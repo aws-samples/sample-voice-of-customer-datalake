@@ -14,8 +14,11 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 
-import { engineeringKeysOf } from './core-buckets';
+import { ENGINEERING_PLAN_REVIEW_KEYS, engineeringKeysOf } from './core-buckets';
 import { engineeringAgentsEnabled } from './engineering-broker';
+import { modelPrices } from './engineering-agentcore';
+import { engineeringHarness } from './engineering-kiro';
+import { AGENT_ONLY_MODEL_IDS } from '../utils/model-allowlist';
 import { CACHE_READY_KEYS } from './engineering-cache';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 
@@ -377,4 +380,32 @@ export function grantCacheReadyReads(role: iam.Role, rawDataBucket: s3.IBucket):
       + 'run time): a launch or a continuation takes the generation it finds; no entry\'s files, no list',
     findings: [resourceFinding(ready)],
   }]);
+}
+
+/**
+ * (7.608.00) A flow's plan check takes its pass arrow only on its reviewer's approval, read in the review itself
+ * (lambda/engineering/flow/record.py `plan_rounds`, the runtime's tick): the plan reviewers' reviews only, read only.
+ */
+export function grantPlanReviewReads(role: iam.Role, workspaceBucket: s3.IBucket): void {
+  const planReviews = workspaceBucket.arnForObjects(ENGINEERING_PLAN_REVIEW_KEYS);
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'ReadPlanReviews', actions: ['s3:GetObject'], resources: [planReviews],
+  }));
+  acknowledgeNag(role, [{
+    id: 'AwsSolutions-IAM5',
+    reason: 'Read-only on the plan reviewers\' review objects of every run: a plan check reads only the keys its reviewers\' tasks recorded',
+    findings: [resourceFinding(planReviews)],
+  }]);
+}
+
+/**
+ * (7.607.00) The agents-only models (Fable 5.2) `agentRole`'s execution role is granted: those the deployment prices
+ * (`-c engineeringModelPrices`, as the harness runs only a priced model); none for a role `-c engineeringHarness` puts
+ * on Kiro, which never runs one (model_choice.native_only). The inference scope's profiles narrow it further
+ * (claude-model-grant.ts).
+ */
+export function agentModelsOf(scope: Construct, agentRole: string, roles: readonly string[]): string[] {
+  if (engineeringHarness(scope, roles).kiroRoles.includes(agentRole)) return [];
+  const priced = modelPrices(scope);
+  return AGENT_ONLY_MODEL_IDS.filter((id) => id in priced);
 }

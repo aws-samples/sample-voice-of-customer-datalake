@@ -18,7 +18,16 @@ from typing import Any, Final
 from engineering.connectors.identity import WORKSPACE
 from engineering.runtime.checkpoints import agent_prefix, artifact_prefix
 from engineering.runtime.harness.coordinator import Built, Record, Tool, offered
-from engineering.runtime.outputs import PlanError, plan_record
+from engineering.runtime.outputs import (
+    APPROVE,
+    MAX_REVIEW_RECORD_BYTES,
+    PLAN_REVIEWER,
+    REQUEST_CHANGES,
+    REVIEW_FILE,
+    PlanError,
+    plan_record,
+    review_verdict,
+)
 
 MAX_LISTED: Final = 1_000
 MAX_PLAN_BYTES: Final = 512 * 1024
@@ -28,6 +37,8 @@ MAX_PLANS: Final = 9
 _PLAN_KEY: Final = re.compile('ws/' + re.escape(WORKSPACE) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/'
                               r'(?P<agent>(?:coordinator|hunter)-[0-9]{1,3})/commits/(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})'
                               r'/_plan/attempt-[1-9][0-9]{0,3}/plan-[0-9]{3}\.json\Z')
+#: (7.608.00 B3) What the coordinator reads when no review of the run approved a plan yet.
+NO_PLAN_APPROVED: Final = 'No plan of this run is approved yet: post no build or fix task.'
 NO_PLAN: Final = ('No plan is written for this run at its commit yet: finish, saying the planner wrote none '
                   '(could_not_review).')
 
@@ -92,6 +103,104 @@ def newest_plan(context: Built) -> tuple[str, dict[str, Any]] | None:
     return None
 
 
+#: (7.608.00) A plan reviewer's own review of its run, at a commit, in an attempt (``review_tools.review_record``).
+_REVIEW_KEY: Final = re.compile('ws/' + re.escape(WORKSPACE) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/'
+                                r'(?P<agent>' + re.escape(PLAN_REVIEWER) + r'-[0-9]{1,3})/commits/'
+                                r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/_review/attempt-(?P<attempt>[1-9][0-9]{0,3})/'
+                                + re.escape(REVIEW_FILE) + r'\Z')
+
+
+def _own_review(task: Built, run_id: str) -> str:
+    """The newest review a done plan reviewer's task recorded of its own (its agent's, in this run), '' for none or
+    for a task no agent holds (as the board's ``record.own_review_key``, which takes only its holder's)."""
+    found = [(int(match['attempt']), key) for key in task.result_keys if (match := _REVIEW_KEY.fullmatch(key))
+             and match['run'] == run_id and task.agent and match['agent'] == task.agent]
+    return max(found)[1] if found else ''
+
+
+def sent_back_plans(context: Built, step: str) -> set[str]:
+    """(7.608.00) The plans a done plan reviewer of ``step`` asked to change, each by the key its own review names
+    (the one ``read_plan`` served it). A review that does not read, names no plan or says anything else is left out:
+    the conductor stops the check at such a round for a person (``no_record``), and after their decision the reviewer
+    may be asked again on the same plan."""
+    return {plan for verdict, plan in _judged(context, step) if verdict == REQUEST_CHANGES}
+
+
+def _judged(context: Built, step: str | None) -> list[tuple[str, str]]:
+    """Each done plan reviewer's verdict and the plan its own review names, in the board's order (``step``: its
+    step's alone; None: every step's). A review that does not read, is off its shape (``outputs.review_verdict``, as
+    the conductor reads it) or names no plan is left out."""
+    judged = []
+    for task in context.planner.tasks(run_id=context.run_id):
+        if task.role != PLAN_REVIEWER or task.state != 'done' or (step is not None and task.step != step):
+            continue
+        record = _review(context, _own_review(task, context.run_id))
+        verdict, _reason = review_verdict(record)
+        plan = record.get('plan') if isinstance(record, dict) else None
+        if verdict and isinstance(plan, str):
+            judged.append((verdict, plan))
+    return judged
+
+
+def approved_plan(context: Built) -> tuple[str, dict[str, Any]] | None:
+    """(7.608.00 B3) The plan the run's last approving review named (its key and its record), as the coordinator
+    reads it to post its tasks: never a newer plan no reviewer approved. None for none, or one off its shape, of
+    another run or at another commit."""
+    approved = [plan for verdict, plan in _judged(context, None) if verdict == APPROVE]
+    if not approved:
+        return None
+    key = approved[-1]
+    match = _PLAN_KEY.fullmatch(key)
+    if match is None or match.group('run') != context.run_id or match.group('commit') != context.commit:
+        return None
+    try:
+        return key, plan_record(json.loads(context.store.get(key, MAX_PLAN_BYTES)))
+    except Exception:   # noqa: BLE001 - (a missing object, a denied read, a plan off its shape: none to post)
+        return None
+
+
+def _review(context: Built, key: str) -> object:
+    """The review at ``key`` as read, None for none or one that does not read (a missing object, a denied read, a
+    body that is no JSON: the conductor's ``no_record``, never this guard's)."""
+    if not key:
+        return None
+    try:
+        return json.loads(context.store.get(key, MAX_REVIEW_RECORD_BYTES))
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def review_refusal(context: Built, step: str) -> str | None:
+    """(7.608.00) Why the run coordinator may not post a plan reviewer's task for ``step`` now, or None: never a
+    second review of a plan its reviewer asked to change (the newest plan of the run at its commit), so the planner
+    answers the request before the plan is reviewed again. No plan at all is the reviewer's to say (could_not_review,
+    which stops the check for a person). A Resume's child that inherited a passed check posts no reviewer; one that
+    did not writes its own plan (``restart.inherited_steps``)."""
+    try:
+        found = newest_plan(context)
+    except Exception:   # noqa: BLE001 - (a listing that fails: nothing is posted, and the coordinator is told why)
+        return 'the run\'s plans cannot be listed now: read the flow and try again'
+    if found is not None and found[0] in sent_back_plans(context, step):
+        return ('the newest plan is the one the plan reviewer asked to change: its planner writes it again (write_plan), '
+                'answering the review\'s findings, before the plan reviewer\'s task is posted again; if its planner\'s '
+                'revision ended without writing it, finish saying so: a person decides')
+    return None
+
+
+def reviews_new_plans(post_task: Tool, context: Built) -> Tool:
+    """The coordinator's ``post_task`` with (7.608.00) no plan reviewer's task for a plan its reviewer asked to
+    change (``review_refusal``); every other post as it was."""
+
+    def call(arguments: Mapping[str, Any]) -> Built:
+        if arguments.get('role') == PLAN_REVIEWER:
+            refusal = review_refusal(context, str(arguments.get('step') or '').strip())
+            if refusal is not None:
+                raise ValueError(refusal)
+        return post_task(arguments)
+
+    return call
+
+
 def handlers(context: Built, result: Callable[..., Built], record: Record) -> dict[str, Tool]:
     """The plan tools on ``context`` (``record``: their outputs' write)."""
 
@@ -108,10 +217,12 @@ def handlers(context: Built, result: Callable[..., Built], record: Record) -> di
 
     def read_plan(arguments: Mapping[str, Any]) -> Built:
         del arguments
-        found = newest_plan(context)
+        # (7.608.00 B3: the plan reviewer judges the newest plan; the coordinator posts the approved one's tasks)
+        found = newest_plan(context) if context.role == PLAN_REVIEWER else approved_plan(context)
         if found is None:
-            return result(NO_PLAN)
+            return result(NO_PLAN if context.role == PLAN_REVIEWER else NO_PLAN_APPROVED)
         key, plan = found
+        context.plan_read = key   # (7.608.00: the plan the review names, the one the board takes on a pass)
         return result(context.data(f'plan:{key.split("/")[4]}', json.dumps(plan, indent=1, sort_keys=True)))
 
     return {'write_plan': write_plan, 'read_plan': read_plan}

@@ -50,6 +50,7 @@ from engineering.runtime.harness.broker_client import BrokerHttp, SignedBroker
 from engineering.runtime.harness.converse_loop import ConverseAdapter
 from engineering.runtime.harness.interface import AgentSession
 from engineering.runtime.harness.library_tools import own, with_library
+from engineering.runtime.harness.plan_tools import approved_plan
 from engineering.runtime.harness.ports import BrokerRefused
 from engineering.runtime.harness.runner_client import RunnerClient
 from engineering.runtime.harness.skills import SKILLS, Skill, harness_argv
@@ -400,7 +401,7 @@ def bug_hunt(wired: Any, aws: tuple[Any, Any], tmp_path: Path, monkeypatch: pyte
     api = BoardApi(BoardStore(client, TABLE, new_id=lambda: f'task-{next(counter)}'),
                    EventBridgePublisher(Events(), 'voc-engineering', 'voc.engineering/board'), Inbox(client, TABLE),
                    launcher=launcher, gate_records=lambda key: read_gate_record(workspace, key), templates=shipped,
-                   skills=SkillStore(client, TABLE))
+                   skills=SkillStore(client, TABLE), outputs=workspace.read_bytes)
     cache, commit = fixture_repository(tmp_path, {'slugs.py': SLUGS, 'pyproject.toml': '[project]\nname = "slugs"\n'})
     gates = tmp_path / 'gates' / 'mini'
     gates.mkdir(parents=True)
@@ -499,9 +500,9 @@ def _commit_and_open(flow: BugHunt, coordinator: AgentSession, patch: str, tree:
                      monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, str], dict[str, str]]:
     """After the GO: the committer pushes the fixer's submitted patch, for the tree the gate judged, to the run's
     branch, and the PR author opens the pull request from it. What each opening named."""
-    coordinate(coordinator, _post_and_launch('committer', 'commit', 'task-6', 'Commit the slug fix', patch=patch))
-    pushed = pushed_by(flow, 'committer-7', patch, tree, monkeypatch)
-    return pushed, opened_by(flow, coordinator, 'task-7', 'pr-author-8', tree, monkeypatch)
+    coordinate(coordinator, _post_and_launch('committer', 'commit', 'task-7', 'Commit the slug fix', patch=patch))
+    pushed = pushed_by(flow, 'committer-8', patch, tree, monkeypatch)
+    return pushed, opened_by(flow, coordinator, 'task-8', 'pr-author-9', tree, monkeypatch)
 
 
 def ends_done_at_the_next_tick(flow: BugHunt, coordinators: tuple[str, ...] = ('coordinator-1',)) -> None:
@@ -534,35 +535,61 @@ def _done(summary: str) -> list[dict[str, Any]]:
 def _reviewed(flow: BugHunt, patch: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """The commit reviewer's session (7.54.00): it reads the submitted patch its task names with read_patch, finds it
     applied to its checkout (the fixed file), writes a nit and approves."""
-    flow.run_agent('commit-reviewer-4', [
+    flow.run_agent('commit-reviewer-5', [
         [use('read_patch')], [use('read_file', path='slugs.py')],
         [use('write_findings', package='.', shard='review', findings=[{**FINDING, 'severity': 'nit'}])],
         [use('write_review', verdict='approve', reasons=['the <= fix and its test'])],
         _done('no blocking finding')], monkeypatch)
-    assert flow.read('commit-reviewer-4', 'slugs.py') == [FIXED]
-    [diff] = flow.results('commit-reviewer-4', 'The submitted patch ')
+    assert flow.read('commit-reviewer-5', 'slugs.py') == [FIXED]
+    [diff] = flow.results('commit-reviewer-5', 'The submitted patch ')
     assert diff.startswith(f'The submitted patch {patch.rsplit("/", 1)[1]}: page 1 of 1.')
     assert 'slugs.py (+' in diff
 
 
+#: (7.608.00) The hunter's plan of its one fix: the bug as its requirement, the fix task it posted as its task.
+PLANNED: dict[str, dict[str, Any]] = {
+    'requirement': {'id': 'R1', 'text': 'A slug exactly max_length long keeps its last word.'},
+    'task': {'id': 'T1', 'role': 'fixer', 'title': 'Fix the slug cut', 'objective': 'slugs.py:2 keeps the last word.',
+             'files': ['slugs.py'], 'acceptance_test': 'python3 -m unittest', 'out_of_bounds': 'the rest of slugify',
+             'covers': ['R1']}}
+
+
 def through_the_gate(flow: BugHunt, monkeypatch: pytest.MonkeyPatch) -> tuple[AgentSession, str, str]:
-    """The run from its start to its gate's GO, every agent on its role's skill: the hunter finds the bug and posts its
-    fix, the fixer submits its patch, the commit reviewer approves it, and the gate's runner and final go say GO on the
-    tree the patch makes; the commit step is ready. The coordinator's session, the submitted patch and that tree."""
+    """The run from its start to its gate's GO, every agent on its role's skill: the hunter finds the bug and
+    (7.608.00) writes its fix as the run's plan, the plan reviewer approves the plan, the coordinator posts its fix, the
+    fixer
+    submits its patch, the commit reviewer approves it, and the gate's runner and final go say GO on the tree the patch
+    makes; the commit step is ready. The coordinator's session, the submitted patch and that tree."""
     coordinator = flow.coordinator()
     coordinate(coordinator, [[use('read_flow')], *_post_and_launch('hunter', 'hunt', 'task-1', 'Hunt in slugs.py')])
     assert flow.run_agent('hunter-2', [
         [use('list_files', path='')], [use('run', argv=['python3', '-m', 'unittest'])],
         [use('write_findings', package='.', shard='slugs', findings=[FINDING])],
-        # (7.71.02: its task names no board step, and the board takes its fix on the one that takes its posts)
-        [use('post_subtask', title='Fix the slug cut', instructions='slugs.py:2 uses < where <= is meant.',
-             paths=['slugs.py'])],
-        _done('one bug, one fix posted')], monkeypatch) == 0
-    assert (statuses(flow.plan())['hunt'], flow.api.store.task('default', RUN, 'task-2').flow_step) == ('done', 'board')
+        # (7.608.00: its fix is the run's plan, which the check reviews before the board takes it)
+        [use('write_plan', requirements=[PLANNED['requirement']], tasks=[PLANNED['task']])],
+        _done('one bug, its fix written as the plan')], monkeypatch) == 0
+    assert (statuses(flow.plan())['hunt'], statuses(flow.plan())['check'], statuses(flow.plan())['board']) == (
+        'done', 'ready', 'waiting')
+    # The hunter's fix is no task on the board: the coordinator posts it once the plan reviewer approved the plan.
+    with pytest.raises(Exception, match='step board is waiting'):
+        flow.transport('coordinator-1').post({'op': 'post', 'role': 'fixer', 'flow_step': 'board', 'title': 'Fix',
+                                              'spec': {'instructions': 'Fix it.'}})
+    coordinate(coordinator, _post_and_launch('plan-reviewer', 'check', 'task-2', 'Review the hunt\'s plan'))
+    flow.run_agent('plan-reviewer-3', [
+        [use('read_plan')],
+        [use('write_review', verdict='approve', reasons=['the one bug has its task, with its test'])],
+        _done('approved: every requirement has a tested task')], monkeypatch)
+    assert (statuses(flow.plan())['check'], statuses(flow.plan())['board']) == ('done', 'ready')
 
-    coordinate(coordinator, [[use('read_board')], [use('launch_agent', task_id='task-2', role='fixer',
-                                                       language='python')]])
-    flow.run_agent('fixer-3', [
+    coordinate(coordinator, [[use('read_plan')], *_post_and_launch(
+        'fixer', 'board', 'task-3', PLANNED['task']['title'], paths=['slugs.py'])])
+    # (what its read_plan served: the hunter's plan, the one the review approved)
+    planned = approved_plan(coordinator.context)
+    assert planned is not None
+    assert (planned[1]['tasks'][0]['objective'], planned[0]) == (PLANNED['task']['objective'], json.loads(
+        flow.s3.get_object(Bucket=WORKSPACE_BUCKET, Key=flow.api.store.task('default', RUN, 'task-2').result_keys[0])[
+            'Body'].read())['plan'])
+    flow.run_agent('fixer-4', [
         [use('read_file', path='slugs.py')],
         [use('write_file', path='slugs.py', text=FIXED)],
         [use('run', argv=['python3', '-m', 'unittest'])], [use('submit_work', summary='the <= fix and its test')],
@@ -571,49 +598,49 @@ def through_the_gate(flow: BugHunt, monkeypatch: pytest.MonkeyPatch) -> tuple[Ag
     # gate's tasks. The submission went through the harness's broker client, which makes no call for it: the broker
     # reads the patch at the committer's push.
     listed = {task['task_id']: task for task in flow.transport('coordinator-1').post({'op': 'tasks'})['tasks']}
-    [patch] = listed['task-2']['result_keys']
-    assert patch.startswith(f'ws/default/runs/{RUN}/fixer-3/commits/{COMMIT}/_patches/attempt-1/task-2-')
-    assert [json.loads(text)['broker'][:10] for text in flow.results('fixer-3', '{"patch"')] == ['submitted:']
+    [patch] = listed['task-3']['result_keys']
+    assert patch.startswith(f'ws/default/runs/{RUN}/fixer-4/commits/{COMMIT}/_patches/attempt-1/task-3-')
+    assert [json.loads(text)['broker'][:10] for text in flow.results('fixer-4', '{"patch"')] == ['submitted:']
     assert flow.broker_calls() == []
     # The commit reviewer's task names the same patch (7.54.00): its harness answers it with read_patch and applies it
     # to the reviewer's checkout, so the reviewer reads the change and the fixed file, and its review approves it.
-    coordinate(coordinator, _post_and_launch('commit-reviewer', 'board', 'task-3', 'Review the slug fix', patch=patch))
+    coordinate(coordinator, _post_and_launch('commit-reviewer', 'board', 'task-4', 'Review the slug fix', patch=patch))
     _reviewed(flow, patch, monkeypatch)
     # Nothing is committed before the gate: the template's commit step comes after its GO, and the broker's own
     # checks refuse a push asked for early (no GO in the ledger for the fixed tree) or by a fixer (its role).
     tree = _fixed_tree(flow)
     assert (statuses(flow.plan())['commit'], flow.host.writes) == ('waiting', [])
     with pytest.raises(BrokerRefused, match='no final-go GO for this tree') as early:
-        flow.broker('committer-9').push(RUN, 'committer-9', branch=BRANCH, patch_key=patch, tree_hash=tree,
-                                        message='Keep a slug exactly max_length long')
+        flow.broker('committer-19').push(RUN, 'committer-19', branch=BRANCH, patch_key=patch, tree_hash=tree,
+                                         message='Keep a slug exactly max_length long')
     with pytest.raises(BrokerRefused, match='The fixer role may not push bundle') as fixer:
-        flow.broker('fixer-3').push(RUN, 'fixer-3', branch=BRANCH, patch_key=patch, tree_hash=tree, message='m')
+        flow.broker('fixer-4').push(RUN, 'fixer-4', branch=BRANCH, patch_key=patch, tree_hash=tree, message='m')
     assert (early.value.status, fixer.value.status, flow.host.writes) == (409, 403, [])
 
     # The gate's two tasks name the fixer's patch: the harness applies it to each one's checkout and hashes the tree
     # before anything runs, so the checks run on the fix and the record's tree is that tree, never a model's word.
     coordinate(coordinator, [[use('complete_step', step='board')], [use('read_board')],
-                             *_post_and_launch('gate-runner', 'gate', 'task-4', 'Run the gate packs', patch=patch)])
-    flow.run_agent('gate-runner-5', [
+                             *_post_and_launch('gate-runner', 'gate', 'task-5', 'Run the gate packs', patch=patch)])
+    flow.run_agent('gate-runner-6', [
         [use('read_file', path='slugs.py')], [use('run_gate')],
         [use('write_gate_record', verdict='GO', tree_hash='d' * 40, packs=['python-ts'])],
         _done('every check passed')], monkeypatch)
-    assert flow.read('gate-runner-5', 'slugs.py') == [FIXED]
+    assert flow.read('gate-runner-6', 'slugs.py') == [FIXED]
     # The board ties the final go to the patch the gate runner's checks ran on: never another submitted patch.
     other = patch.rsplit('/', 1)[0] + '/task-9-0a1b2c3d.diff'
     with pytest.raises(Exception, match="a final go judges the patch the gate runner's checks passed on"):
         flow.transport('coordinator-1').post({'op': 'post', 'role': 'final-go', 'flow_step': 'gate', 'title': 'Go',
                                               'spec': {'instructions': 'The final go.', 'patch': other}})
-    coordinate(coordinator, _post_and_launch('final-go', 'gate', 'task-5', 'The final go', patch=patch))
-    flow.run_agent('final-go-6', [[use('read_file', path='slugs.py')],
+    coordinate(coordinator, _post_and_launch('final-go', 'gate', 'task-6', 'The final go', patch=patch))
+    flow.run_agent('final-go-7', [[use('read_file', path='slugs.py')],
                                   [use('write_gate_record', verdict='GO', reasons=['checked'])], _done('GO')],
                    monkeypatch)
-    assert flow.read('final-go-6', 'slugs.py') == [FIXED]
+    assert flow.read('final-go-7', 'slugs.py') == [FIXED]
     plan = flow.plan()
     assert (statuses(plan)['gate'], statuses(plan)['commit']) == ('done', 'ready')
     tasks = {task.task_id: task for task in flow.api.store.tasks('default', RUN)}
     records = [json.loads(flow.s3.get_object(Bucket=WORKSPACE_BUCKET, Key=tasks[task].result_keys[0])['Body'].read())
-               for task in ('task-4', 'task-5')]
+               for task in ('task-5', 'task-6')]
     assert [(record['verdict'], record['tree_hash']) for record in records] == [('GO', tree), ('GO', tree)]
     return coordinator, patch, tree
 
@@ -627,8 +654,8 @@ def test_a_bug_hunt_runs_every_step_with_its_roles_skill_to_the_draft_pull_reque
     assert coordinate(coordinator, [[use('read_flow')], _done('the flow reached its pull request')]) == 'done'
 
     # Every step's agent was launched by the board through the runtime, with its role's skill's argv and label.
-    assert flow.launcher.launched == ['hunter-2', 'fixer-3', 'commit-reviewer-4', 'gate-runner-5', 'final-go-6',
-                                      'committer-7', 'pr-author-8']
+    assert flow.launcher.launched == ['hunter-2', 'plan-reviewer-3', 'fixer-4', 'commit-reviewer-5', 'gate-runner-6',
+                                      'final-go-7', 'committer-8', 'pr-author-9']
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)
     for agent_id in ['coordinator-1', *flow.launcher.launched]:
         row = table.get_item(Key={'pk': f'WS#default#RUN#{RUN}', 'sk': f'AGENT#{agent_id}'}).get('Item')
@@ -638,24 +665,29 @@ def test_a_bug_hunt_runs_every_step_with_its_roles_skill_to_the_draft_pull_reque
         assert (tuple(argv), row['model'], row['skill_version']) == (
             harness_argv(skill), skill.model, f'{skill.name}@template-{skill.version}')
     plan = flow.plan()
-    assert statuses(plan) == {'start': 'done', 'hunt': 'done', 'board': 'done', 'gate': 'done', 'commit': 'done',
-                              'pr_author': 'done', 'pr': 'done', 'human': 'skipped'}
+    assert statuses(plan) == {'start': 'done', 'hunt': 'done', 'check': 'done', 'board': 'done', 'gate': 'done',
+                              'commit': 'done', 'pr_author': 'done', 'pr': 'done', 'human': 'skipped'}
     # The outputs went where their readers read them, recorded on the tasks (the fixer's: its submitted patch, the
     # one the committer pushed). The host writes went through the broker, each writer as its own session: the push
     # only after the GO, rebuilt by the host from the patch to exactly the tree the gate judged, and the draft on
     # that branch's tree.
     tasks = {task.task_id: task for task in flow.api.store.tasks('default', RUN)}
     assert all(task.state == 'done' for task in tasks.values())
-    # (the commit reviewer's two: its findings and, 7.54.00, its review's verdict)
-    assert [len(tasks[t].result_keys) for t in ('task-1', 'task-2', 'task-3', 'task-4', 'task-5')] == [1, 1, 2, 1, 1]
-    assert tasks['task-2'].result_keys == (patch,)
-    review = next(key for key in tasks['task-3'].result_keys if key.endswith('/_review/attempt-1/review.json'))
+    # (the hunter's two: its findings and, 7.608.00, its plan; the plan reviewer's one: its review, naming the
+    # hunter's plan; the commit reviewer's two: its findings and, 7.54.00, its review's verdict)
+    assert [len(tasks[t].result_keys) for t in ('task-1', 'task-2', 'task-3', 'task-4', 'task-5', 'task-6')] == [
+        2, 1, 1, 2, 1, 1]
+    assert tasks['task-3'].result_keys == (patch,)
+    review = next(key for key in tasks['task-4'].result_keys if key.endswith('/_review/attempt-1/review.json'))
     assert json.loads(flow.s3.get_object(Bucket=WORKSPACE_BUCKET, Key=review)['Body'].read())['verdict'] == 'approve'
+    [planned] = [key for key in tasks['task-1'].result_keys if '/_plan/' in key]
+    [judged] = tasks['task-2'].result_keys
+    assert json.loads(flow.s3.get_object(Bucket=WORKSPACE_BUCKET, Key=judged)['Body'].read())['plan'] == planned
     assert flow.host.writes == [('push_bundle', pushed['branch'], pushed['tree']),
                                 ('open_or_update_draft_pr', opened['branch'], tree)]
-    assert flow.broker_calls() == [(f'{RUN}.9', 'push_bundle', 409), (f'{RUN}.3', 'push_bundle', 403),
-                                   (f'{RUN}.7', 'push_bundle', 200), (f'{RUN}.8', 'open_or_update_draft_pr', 200)]
-    assert [json.loads(text)['broker'] for text in flow.results('pr-author-8', '{"branch"')] == [
+    assert flow.broker_calls() == [(f'{RUN}.19', 'push_bundle', 409), (f'{RUN}.4', 'push_bundle', 403),
+                                   (f'{RUN}.8', 'push_bundle', 200), (f'{RUN}.9', 'open_or_update_draft_pr', 200)]
+    assert [json.loads(text)['broker'] for text in flow.results('pr-author-9', '{"branch"')] == [
         {'number': PULL_REQUEST.number, 'url': PULL_REQUEST.url}]
     ends_done_at_the_next_tick(flow)
 

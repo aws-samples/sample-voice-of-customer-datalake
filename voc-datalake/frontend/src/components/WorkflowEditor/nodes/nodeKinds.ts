@@ -38,6 +38,7 @@ export const KIND_OF_TYPE: Readonly<Record<WorkflowNodeType, NodeKind>> = {
   persona_review: 'gate',
   final_review: 'gate',
   quality_gate: 'gate',
+  plan_check: 'gate',
   agent: 'agent',
   // (Learn and the coach: a model runs them)
   learning_loop: 'agent',
@@ -133,7 +134,7 @@ const PERSONA_HANDLES: readonly VerdictHandle[] = [
  */
 export function verdictHandles(type: WorkflowNodeType): readonly VerdictHandle[] {
   if (type === 'persona_review') return PERSONA_HANDLES
-  return type === 'quality_gate' || type === 'final_review' ? GATE_HANDLES : []
+  return type === 'quality_gate' || type === 'plan_check' || type === 'final_review' ? GATE_HANDLES : []
 }
 
 /** The edge label a connection from `handle` (a source handle's id) carries; undefined for the plain handle. */

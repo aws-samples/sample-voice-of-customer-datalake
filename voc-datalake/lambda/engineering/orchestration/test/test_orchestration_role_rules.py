@@ -54,6 +54,30 @@ def test_the_coordinator_posts_no_new_work_to_round_off_a_done_run():
         assert '### Finishing work Post no new work to round off a run that is done.' in text
 
 
+def test_the_coordinator_has_each_plan_written_before_its_review_and_posts_the_approved_plans_tasks_alone():
+    """(7.608.00 B3) The coordinator's rules at a plan check."""
+    for text in _shipped('coordinator'):
+        assert ('When you are its planner, write the plan with `write_plan` before you record your plan step done: '
+                'every requirement of the issue or the PRD, and the tasks under the task rules above, each naming the '
+                'requirements it covers.') in text
+        assert ("When it asks for changes, have the plan written again, answering each of its findings, before you post "
+                "the plan reviewer's task again: write it yourself for your own plan, or post a hunter task at the "
+                "check with the reviewer's findings for the hunter's.") in text
+        assert ('Once the check passes, read the approved plan with `read_plan` and post one task on the board for '
+                "each of its tasks, with that task's objective, files, acceptance test and bounds; post no other build "
+                'or fix task.') in text
+
+
+def test_the_hunter_writes_its_fixes_as_the_plan_posts_none_and_answers_the_reviewers_findings():
+    """(7.608.00 B3) The hunter's rules at a plan check after its step."""
+    for text in _shipped('hunter'):
+        assert ('Write them with `write_plan` in place of `post_subtask`: one requirement per confirmed bug, and one '
+                "fix task for each, under the task rules above. Post no fix task: the coordinator posts the approved "
+                "plan's.") in text
+        assert ("A task at the check gives you the plan reviewer's findings: write the plan again with `write_plan`, "
+                'answering each of them.') in text
+
+
 def test_the_hunters_fix_tasks_each_name_one_bug_its_place_a_test_and_bounds():
     for text in _shipped('hunter'):
         assert ('Every fix task you post names: - its objective: the one bug it fixes, in a sentence a person could '

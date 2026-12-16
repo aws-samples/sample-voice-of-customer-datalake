@@ -272,6 +272,8 @@ def _flow_roles(flow: Mapping[str, Any]) -> set[str]:
         roles |= set(step.get('board', {}).get('posters', [])) | set(step.get('board', {}).get('claimers', []))
         if 'quality_gate' in step:
             roles |= {skill_ref(step['quality_gate'][key])[0] for key in ('runner', 'final_go')}
+        if 'plan_check' in step:   # (7.608.00: its reviewer, and its planner's revisions)
+            roles |= {skill_ref(step['plan_check']['reviewer'])[0], str(step['plan_check']['planner'])}
     return roles
 
 

@@ -55,14 +55,12 @@ import { Construct } from 'constructs';
 import { capitalize } from '../plugin-loader';
 import { ENGINEERING_CACHE_PREFIX, ENGINEERING_GATE_RECORD_KEYS } from './core-buckets';
 import {
-  EngineeringAgentCore, buildMemoryMiB, buildRoles, grantSessions, maxSessions, modelPrices, pricingEnvironment,
-  refuseRemovedSettings,
+  EngineeringAgentCore, buildMemoryMiB, buildRoles, grantSessions, maxSessions, pricingEnvironment, refuseRemovedSettings,
 } from './engineering-agentcore';
 import {
-  grantBudgetWork, grantCacheReadyReads, grantLauncherRows, grantRunEnd, viaServices,
+  agentModelsOf, grantBudgetWork, grantCacheReadyReads, grantLauncherRows, grantPlanReviewReads, grantRunEnd, viaServices,
 } from './engineering-runtime-grants';
 import { grantClaudeModels } from '../utils/claude-model-grant';
-import { AGENT_ONLY_MODEL_IDS } from '../utils/model-allowlist';
 import { booleanContextFlag } from '../utils/context-flag';
 import { type ConnectionParameters, engineeringAgentsEnabled } from './engineering-broker';
 import { createEngineeringCache } from './engineering-cache';
@@ -70,7 +68,7 @@ import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createEngineeringStart } from './engineering-start';
-import { engineeringHarness, wireKiroHarness } from './engineering-kiro';
+import { wireKiroHarness } from './engineering-kiro';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 
 /** A fixed monthly cost, so an opt-in of its own (lib/test-support/fixed-cost-rules.ts OPT_IN_FIXED_COSTS). */
@@ -480,12 +478,9 @@ class EngineeringRuntime extends Construct {
     // The bucket's key, only through S3 (its reads and its own puts): never a direct KMS call.
     role.addToPolicy(viaServices(kmsKey, ['kms:Decrypt', 'kms:GenerateDataKey'], ['s3']));
     // The Claude allowlist only: the native harness runs Claude's adaptive thinking (Q17), never a -c customModels model;
-    // (7.607.00) and the agents' own models (Fable 5.2) the deployment prices (-c engineeringModelPrices, as the
-    // harness runs only a priced model), where the app's inference scope has their profile; never to a role on Kiro,
-    // which never runs one (model_choice.native_only).
-    const onKiro = engineeringHarness(this, AGENT_ROLES).kiroRoles.includes(agentRole);
-    grantClaudeModels(role, 'invoke', { customModels: false,
-      agentModels: onKiro ? [] : AGENT_ONLY_MODEL_IDS.filter((id) => id in modelPrices(this)) });
+    // (7.607.00) and the agents' own models (Fable 5.2) the deployment prices (-c engineeringModelPrices), where its
+    // inference scope has their profile; never to a role on Kiro, which never runs one (model_choice.native_only).
+    grantClaudeModels(role, 'invoke', { customModels: false, agentModels: agentModelsOf(this, agentRole, AGENT_ROLES) });
     return role;
   }
 
@@ -515,6 +510,8 @@ class EngineeringRuntime extends Construct {
     }));
     // The agents' checkpoints, to pick the one a continuation restores from: read only.
     const checkpoints = this.grantCheckpointReads(role, workspaceBucket);
+    // (7.608.00) The plan reviewers' reviews, read only: a plan check's rounds, in the tick's plan.
+    grantPlanReviewReads(role, workspaceBucket);
     // The key, only through S3 (checkpoint reads) and DynamoDB (the run and session rows): never a direct KMS call.
     // (Its rule's undelivered ticks reach the DLQ through EventBridge, not this role.)
     role.addToPrincipalPolicy(viaServices(kmsKey, ['kms:Decrypt', 'kms:GenerateDataKey'], ['s3', 'dynamodb']));

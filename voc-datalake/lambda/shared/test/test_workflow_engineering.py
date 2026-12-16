@@ -176,7 +176,7 @@ def gate_edges(*edges: dict[str, Any]) -> dict[str, Any]:
 def test_only_a_gate_labels_its_arrows() -> None:
     definition = bug_fix()
     definition['edges'][1] = arrow('hunt', 'board', 'pass')
-    assert ("only a quality gate's arrows carry a label (pass or fail)", 'hunt') in errors(definition)
+    assert ("only a quality gate's or a plan check's arrows carry a label (pass or fail)", 'hunt') in errors(definition)
 
 
 @pytest.mark.parametrize(('builder', 'message'), [

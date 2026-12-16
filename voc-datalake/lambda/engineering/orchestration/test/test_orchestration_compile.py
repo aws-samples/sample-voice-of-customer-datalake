@@ -127,12 +127,16 @@ def test_each_flow_compiles_to_a_definition_the_server_keeps_as_written(flow_id:
 def test_the_bug_hunt_flow_chains_its_steps_lays_them_out_and_carries_its_settings_and_assertions() -> None:
     flow = FLOWS['bug-hunt-and-fix']
     nodes = {node['id']: node for node in flow['definition']['nodes']}
+    # (7.608.00: the plan check between the hunt and the board, its fail arrow to the person beside the gate's)
     assert [(node['id'], node['position']['x'], node['position']['y']) for node in flow['definition']['nodes']] == [
-        ('start', 0, 0), ('hunt', 0, 120), ('board', 0, 240), ('gate', 0, 360), ('commit', 0, 480),
-        ('pr_author', 0, 600), ('pr', 0, 720), ('human', 280, 480)]
+        ('start', 0, 0), ('hunt', 0, 120), ('check', 0, 240), ('board', 0, 360), ('gate', 0, 480),
+        ('commit', 0, 600), ('pr_author', 0, 720), ('pr', 0, 840), ('human', 280, 600)]
     assert [(e['source'], e['target'], e.get('label')) for e in flow['definition']['edges']] == [
-        ('start', 'hunt', None), ('hunt', 'board', None), ('board', 'gate', None), ('gate', 'commit', 'pass'),
-        ('gate', 'human', 'fail'), ('commit', 'pr_author', None), ('pr_author', 'pr', None)]
+        ('start', 'hunt', None), ('hunt', 'check', None), ('check', 'board', 'pass'), ('check', 'human', 'fail'),
+        ('board', 'gate', None), ('gate', 'commit', 'pass'), ('gate', 'human', 'fail'), ('commit', 'pr_author', None),
+        ('pr_author', 'pr', None)]
+    assert nodes['check']['data']['params'] == {'reviewer': 'plan-reviewer@latest', 'planner': 'hunter',
+                                                'max_rounds': 2}
     settings = flow_settings(flow['definition'])
     assert (settings['pr'], settings['memory']['recall'], settings['learn']['enabled']) == ('ready', True, True)
     assert [item['check'] for item in step_assertions(nodes['gate'])] == ['gate.pack_checks_ran', 'gate.passed']
@@ -140,12 +144,27 @@ def test_the_bug_hunt_flow_chains_its_steps_lays_them_out_and_carries_its_settin
     assert nodes['gate']['data']['params'] == {'packs': 'auto', 'max_rounds': 3, 'runner': 'gate-runner@latest',
                                                'final_go': 'final-go@latest', 'assert': step_assertions(nodes['gate'])}
     assert nodes['board']['data']['params']['claimers'] == ['fixer', 'commit-reviewer']
-    assert flow['skills'] == {'hunt': 'hunter@latest', 'board.fixer': 'fixer@latest',
+    assert flow['skills'] == {'hunt': 'hunter@latest', 'check.reviewer': 'plan-reviewer@latest',
+                              'board.fixer': 'fixer@latest',
                               'board.commit-reviewer': 'commit-reviewer@latest', 'gate.runner': 'gate-runner@latest',
                               'gate.final_go': 'final-go@latest', 'commit': 'committer@latest',
                               'pr_author': 'pr-author@latest'}
     assert flow['definition']['budget'] == {'monthly_usd': 50}
     assert 'bug-hunt-and-fix/divide-floor-bug' in flow['evals']
+
+
+def test_the_feature_flow_reviews_the_coordinators_plan_before_its_board_and_learns_from_its_reviewer() -> None:
+    """(7.608.00 B3) The plan check after the plan, its reviewer's skill named, its fail arrow to the person."""
+    flow = FLOWS['feature']
+    nodes = {node['id']: node for node in flow['definition']['nodes']}
+    assert [(e['source'], e['target'], e.get('label')) for e in flow['definition']['edges']][:5] == [
+        ('start', 'understand', None), ('understand', 'plan', None), ('plan', 'check', None),
+        ('check', 'board', 'pass'), ('check', 'human', 'fail')]
+    assert (nodes['check']['type'], nodes['check']['data']['params']) == (
+        'plan_check', {'reviewer': 'plan-reviewer@latest', 'planner': 'coordinator', 'max_rounds': 2})
+    assert flow['skills']['check.reviewer'] == 'plan-reviewer@latest'
+    assert (flow['version'], 'plan-reviewer' in flow_settings(flow['definition'])['learn']['roles']) == (3, True)
+    assert 'plan-reviewer' in flow_settings(FLOWS['bug-hunt-and-fix']['definition'])['learn']['roles']
 
 
 def test_an_agent_step_names_a_pinned_skill_version_and_its_own_model() -> None:

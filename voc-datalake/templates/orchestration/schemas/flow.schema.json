@@ -47,7 +47,8 @@
         "enabled": {"type": "boolean"},
         "model": {"type": "string", "minLength": 1, "maxLength": 128},
         "budget_share": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
-        "roles": {"type": "array", "uniqueItems": true, "minItems": 1, "items": {"$ref": "#/$defs/role"}},
+        "roles": {"type": "array", "uniqueItems": true, "minItems": 1,
+                  "items": {"anyOf": [{"$ref": "#/$defs/role"}, {"const": "plan-reviewer"}]}},
         "after_needs_human_hours": {"type": "integer", "minimum": 1, "maximum": 720},
         "assert": {"type": "array", "maxItems": 10, "items": {"$ref": "urn:voc-orchestration:assertion"}}
       }
@@ -93,6 +94,17 @@
             "until": {"enum": ["drained", "caps"]}
           }
         },
+        "plan_check": {
+          "description": "(7.608.00) The planner's plan reviewed before any build: each round a plan reviewer's task; an approval takes its pass arrow, a request for changes sends the plan back to the planner at most max_rounds times, then its fail arrow to a person.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reviewer": {"const": "plan-reviewer@latest"},
+            "planner": {"enum": ["coordinator", "hunter"]},
+            "max_rounds": {"type": "integer", "minimum": 1, "maximum": 3}
+          },
+          "required": ["reviewer", "planner"]
+        },
         "quality_gate": {
           "type": "object", "additionalProperties": false, "required": ["packs", "runner", "final_go"],
           "properties": {
@@ -125,8 +137,10 @@
         "assert": {"type": "array", "maxItems": 10, "items": {"$ref": "urn:voc-orchestration:assertion"}}
       },
       "oneOf": [
-        {"required": ["agent"]}, {"required": ["board"]}, {"required": ["quality_gate"]}, {"required": ["map"]},
-        {"required": ["reduce"]}, {"required": ["stop_at_pr"]}, {"required": ["end"]}
+        {"required": ["agent"]}, {"required": ["board"]}, {"required": ["quality_gate"]},
+        {"required": ["plan_check"], "not": {"required": ["max_parallel"]},
+         "description": "(7.608.00) One reviewer at a time: a plan check takes no max_parallel, as the server's rules say."},
+        {"required": ["map"]}, {"required": ["reduce"]}, {"required": ["stop_at_pr"]}, {"required": ["end"]}
       ]
     }
   }

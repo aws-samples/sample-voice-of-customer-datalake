@@ -42,6 +42,7 @@ from engineering.flow.conductor import (
 )
 from engineering.flow.ledger import FINAL_GO_ROLE
 from engineering.flow.test.fixtures import STORED_7_47, TEMPLATES
+from engineering.runtime.outputs import APPROVE
 from shared.workflow_schema import validate_definition
 
 STATUSES = frozenset({WAITING, READY, RUNNING, COLLECTING, DONE, NOT_YET_RUN, PASSED, BLOCKED, STOPPED, HUMAN,
@@ -110,12 +111,15 @@ class Run:
         self.failing = set(failing)
         self.verdict = verdict
         self.verdicts: dict[str, str] = {}
+        #: (7.608.00) Each plan check's rounds, as its reviewers' records read: each review approves.
+        self.rounds: dict[str, tuple[str, ...]] = {}
         self.shards = shards
         self.log: list[tuple[str, ...]] = []
 
     def plan(self) -> Plan:
         plan = conduct(self.flow, BoardState(tuple(self.tasks), dict(self.fanned), frozenset(self.completed),
-                                             dict(self.decisions), verdicts=dict(self.verdicts)))
+                                             dict(self.decisions), verdicts=dict(self.verdicts),
+                                             plan_rounds=dict(self.rounds)))
         _invariants(self.flow, plan)
         return plan
 
@@ -140,6 +144,10 @@ class Run:
             self.log.append(('complete', step.id))
         elif step.type in {'agent', 'board'}:
             self._task(step.id, state.roles[0], *state.shards_left[:1])
+        elif step.type == 'plan_check':   # (7.608.00: its reviewer's task, whose review approves the plan)
+            self._task(step.id, state.roles[0])
+            if self.tasks[-1].state == TASK_DONE:
+                self.rounds[step.id] = (*self.rounds.get(step.id, ()), APPROVE)
         elif step.type == 'quality_gate':
             if FINAL_GO_ROLE not in state.roles:   # (offered only once a gate runner's task is done)
                 self._task(step.id, 'gate-runner')
@@ -196,12 +204,17 @@ def test_issue_triage_runs_its_two_agents_in_order_and_a_stored_7_47_one_its_thr
 def test_bug_hunt_and_fix_takes_the_hunters_posts_while_it_hunts_and_stops_at_the_draft_pr_on_a_go():
     run = Run(TEMPLATES['bug-hunt-and-fix'])
     first = run.plan()
-    # The board collects the hunter's posts while it hunts: the hunt, then the board, both live.
-    assert [(s.step, s.status) for s in first.live()] == [('hunt', READY), ('board', COLLECTING)]
-    assert first.steps['board'].roles == ('fixer', 'commit-reviewer')
+    # (7.608.00) The hunt alone: the hunter writes its fixes as the plan, which the check reviews before the board
+    # takes any of them (before 7.608.00 the board collected the hunter's posts while it hunted; a stored flow with
+    # no check still does).
+    assert [(s.step, s.status) for s in first.live()] == [('hunt', READY)]
+    assert (first.steps['check'].status, first.steps['board'].status) == (WAITING, WAITING)
+    stored = Run(STORED_7_47['bug-hunt-and-fix']).plan()
+    assert [(s.step, s.status) for s in stored.live()] == [('hunt', READY), ('board', COLLECTING)]
     # The commit comes after the gate's GO (the broker pushes only a GO'd tree), then the draft pull request.
     assert run.drive() == [
-        ('task', 'hunt', 'hunter'), ('task', 'board', 'fixer'), ('complete', 'board'),
+        ('task', 'hunt', 'hunter'), ('task', 'check', 'plan-reviewer'), ('task', 'board', 'fixer'),
+        ('complete', 'board'),
         ('task', 'gate', 'gate-runner'), ('task', 'gate', 'final-go'), ('task', 'commit', 'committer'),
         ('task', 'pr_author', 'pr-author'), ('finished', 'pr')]
     plan = run.plan()
@@ -222,17 +235,25 @@ def test_a_no_go_takes_the_gates_fail_arrow_to_a_person_and_never_to_the_pull_re
 def test_the_feature_flow_has_the_coordinator_plan_itself_then_post_the_builders_work():
     run = Run(TEMPLATES['feature'])
     assert run.drive() == [
-        ('task', 'understand', 'understander'), ('complete', 'plan'), ('task', 'board', 'builder'),
+        ('task', 'understand', 'understander'), ('complete', 'plan'), ('task', 'check', 'plan-reviewer'),
+        ('task', 'board', 'builder'),
         ('complete', 'board'), ('task', 'gate', 'gate-runner'), ('task', 'gate', 'final-go'),
         ('task', 'commit', 'committer'), ('task', 'pr_author', 'pr-author'), ('finished', 'pr')]
 
 
-def test_the_feature_board_collects_the_coordinators_posts_while_it_plans():
+def test_the_feature_board_waits_for_the_plan_check_after_the_coordinators_plan():
+    # (7.608.00: the plan is reviewed before any build, so the board no longer collects the coordinator's posts while
+    # it plans, as it did before 7.608.00; a stored flow with no check still does)
     run = Run(TEMPLATES['feature'])
     run.tasks.append(StepTask('task-1', 'understand', 'understander', TASK_DONE))
     plan = run.plan()
-    assert [(s.step, s.status, s.roles) for s in plan.live()] == [
-        ('plan', READY, ()), ('board', COLLECTING, ('builder', 'commit-reviewer'))]
+    assert [(s.step, s.status, s.roles) for s in plan.live()] == [('plan', READY, ())]
+    assert (plan.steps['check'].status, plan.steps['board'].status) == (WAITING, WAITING)
+    run.completed.add('plan')
+    assert [(s.step, s.status, s.roles) for s in run.plan().live()] == [('check', READY, ('plan-reviewer',))]
+    stored = Run(STORED_7_47['feature'])
+    stored.tasks.append(StepTask('task-1', 'understand', 'understander', TASK_DONE))
+    assert [(s.step, s.status) for s in stored.plan().live()] == [('plan', READY), ('board', COLLECTING)]
 
 
 def test_pr_review_stops_at_its_map_with_no_shard_source_and_goes_on_only_past_a_persons_decision():
@@ -258,7 +279,7 @@ def test_every_default_flow_finishes_with_each_task_failing_once_and_a_person_de
     """Each step that takes tasks fails once: the run waits at that step for a person, whose decision gives it one
     more try, and the flow still reaches its end."""
     flow = Flow.from_definition(TEMPLATES[template])
-    failing = frozenset(step for step, item in flow.steps.items() if item.type in {'agent', 'board'}
+    failing = frozenset(step for step, item in flow.steps.items() if item.type in {'agent', 'board', 'plan_check'}
                         and item.params.get('role') != 'coordinator')
     run = Run(TEMPLATES[template], failing=failing)
     log = run.drive(limit=120)
@@ -605,9 +626,10 @@ def test_the_view_gives_the_live_steps_their_settings_and_what_to_do():
                                                                            'on_fail': 'block'}]}
     assert 'one task per shard' in by_step['mapper']['next']
     assert 'settings' not in by_step['understander']
-    gone = (StepTask('t1', 'hunt', 'hunter', 'done'), GATED, StepTask('t2', 'gate', 'final-go', 'done'))
+    gone = (StepTask('t1', 'hunt', 'hunter', 'done'), StepTask('t3', 'check', 'plan-reviewer', 'done'), GATED,
+            StepTask('t2', 'gate', 'final-go', 'done'))
     gate_view = _plan(TEMPLATES['bug-hunt-and-fix'], tasks=gone, completed=frozenset({'board'}),
-                      verdicts={'gate': 'go'}).view()
+                      verdicts={'gate': 'go'}, plan_rounds={'check': (APPROVE,)}).view()
     by_gate = {item['step']: item for item in gate_view['steps']}
     assert (by_gate['gate']['verdict'], 'reason' in by_gate['gate']) == ('go', False)
     assert by_gate['commit']['instructions']

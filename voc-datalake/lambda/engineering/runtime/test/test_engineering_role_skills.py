@@ -20,7 +20,7 @@ from engineering.connectors.patches import PatchRefused, parse
 from engineering.connectors.write_policy import AGENT_BRANCH_PREFIX
 from engineering.flow.conductor import BoardState, Flow, StepTask, conduct
 from engineering.flow.ledger import GATE_RECORD, newest_final_go
-from engineering.flow.test.fixtures import TEMPLATES
+from engineering.flow.test.fixtures import FLOWS
 from engineering.knowledge import notes
 from engineering.knowledge.notes import CitationRules, parse_notes
 from engineering.quality_gate import record as gate_record
@@ -736,7 +736,7 @@ def test_a_writers_finish_without_its_write_blocks_its_flow_step_for_a_person(tm
               *([('commit', 'committer')] if step == 'pr_author' else [])]
     tasks = (*(StepTask(f'task-{n}', at, by, 'done') for n, (at, by) in enumerate(before, 1)),
              StepTask('task-9', step, role, ended))
-    plan = conduct(Flow.from_definition(TEMPLATES['bug-hunt-and-fix']),
+    plan = conduct(Flow.from_definition(FLOWS['stored-7.613-bug-hunt-and-fix']),
                    BoardState(tasks, completed=frozenset({'board'}), verdicts={'gate': 'go'}))
     assert (ended, plan.steps[step].status, plan.decision_point, plan.steps['pr'].status) == (
         'needs_human', 'blocked', f'flow:{step}', 'waiting')

@@ -17,7 +17,7 @@ from engineering.board.test.test_board_ops import Board, call
 from engineering.board.test.test_flow_ops import COORDINATOR, HUNTER, _finish, board_on
 from engineering.connectors.identity import Caller
 from engineering.flow.assertion_record import recorded, results
-from engineering.flow.test.fixtures import TEMPLATES
+from engineering.flow.test.fixtures import FLOWS
 from engineering.orchestration.assertions import Recorded
 from engineering.rows import run_rows
 from engineering.runtime.runs import RunCaps, RunStore
@@ -30,7 +30,8 @@ FINDINGS = f'ws/default/runs/{RUN}/hunter-2/commits/{"a" * 40}/core/attempt-1/sh
 
 def _board(objects: dict[str, bytes]) -> Board:
     client = create_table()
-    flow = copy.deepcopy(TEMPLATES['bug-hunt-and-fix'])
+    # (7.608.00: as 7.607.00 shipped it, the board straight after the hunt: the step's own rules)
+    flow = copy.deepcopy(FLOWS['stored-7.613-bug-hunt-and-fix'])
     board_step = next(node for node in flow['nodes'] if node['id'] == 'board')
     board_step['data']['params']['max_parallel'] = 1
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)

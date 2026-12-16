@@ -60,7 +60,7 @@ def test_a_copy_passes_and_a_stale_or_missing_bundle_is_drift(copy: Path) -> Non
 @pytest.mark.parametrize(('where', 'old', 'new', 'problem'), [
     # schemas
     ('agents/fixer/agent.yaml', 'harness: converse', 'harness: shell', r'agents/fixer/agent.yaml: harness'),
-    ('flows/feature.yaml', 'version: 2', 'version: zero', r'flows/feature.yaml: version'),
+    ('flows/feature.yaml', 'version: 3', 'version: zero', r'flows/feature.yaml: version'),
     ('automations/bug-fixer.yaml', 'enabled: false', 'enabled: true', r'automations/bug-fixer.yaml: enabled'),
     ('agents/hunter/SKILL.md', 'name: hunter', 'name: Hunter', r'SKILL.md front matter: name'),
     # SKILL.md
@@ -89,7 +89,12 @@ def test_a_copy_passes_and_a_stale_or_missing_bundle_is_drift(copy: Path) -> Non
     ('flows/bug-hunt-and-fix.yaml', '{check: patch.submitted, on_fail: block}',
      '{check: tasks.posted, args: {role: fixer}}', r"'min' is a required property"),
     ('flows/bug-hunt-and-fix.yaml', 'pr: ready\n', '', r'says how it opens'),
-    ('flows/bug-hunt-and-fix.yaml', 'roles: [hunter, fixer,', 'roles: [builder, fixer,',
+    # (7.608.00: a plan check takes one reviewer at a time, so the template's schema takes no max_parallel on it)
+    pytest.param('flows/feature.yaml', 'planner: coordinator, max_rounds: 2}\n',
+                 'planner: coordinator, max_rounds: 2}\n    max_parallel: 2\n',
+                 r"flows/feature.yaml: steps/2: .*'max_parallel': 2.* is not valid under any of the given",
+                 id='a-plan-check-with-max-parallel'),
+    ('flows/bug-hunt-and-fix.yaml', 'roles: [hunter, plan-reviewer, fixer,', 'roles: [builder, plan-reviewer, fixer,',
      r'learn names builder, which the flow does not run'),
     ('flows/issue-triage.yaml', '  - id: locate', '  - id: classify', r'the step id classify is used twice'),
     ('flows/issue-triage.yaml', 'model: global.anthropic.claude-sonnet-5-5', 'model: other-model',

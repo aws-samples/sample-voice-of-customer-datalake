@@ -11,8 +11,9 @@
   ``runs.RunStore.resume``: its ``at``, in whole seconds, covers every task of the step that ended unfinished by the
   end of that second) and ``verdict``
   (``#<task>``: a quality gate's verdict as the board read it in the deciding final-go task's gate record, for the
-  readers that read no gate record) and ``inherited`` (7.51.00: a child run's step its parent had done, written by
-  the child's start, ``runtime/restart.py``: done without a task here).
+  readers that read no gate record), ``inherited`` (7.51.00: a child run's step its parent had done, written by
+  the child's start, ``runtime/restart.py``: done without a task here) and ``plan_round`` (7.608.00, ``#<task>``: a
+  plan check round's verdict as read from its reviewer's own review, for the readers that read no review).
 
 The tasks the board holds for each step (their ``step`` and ``shard``) and these rows are all the conductor reads
 (``conductor.conduct``).
@@ -20,7 +21,7 @@ The tasks the board holds for each step (their ``step`` and ``shard``) and these
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
@@ -32,6 +33,7 @@ from engineering.board.store import BoardError, posts_sk
 from engineering.flow.conductor import (
     GO,
     NO_GO,
+    NO_RECORD,
     UNREAD,
     BoardState,
     Flow,
@@ -43,7 +45,16 @@ from engineering.flow.conductor import (
 )
 from engineering.flow.ledger import ReadRecord, newest_final_go, verdict
 from engineering.rows import get_row, number_value, run_pk, run_rows, string_attr
-from engineering.runtime.outputs import PULL_REQUEST_DRAFT
+from engineering.runtime.outputs import (
+    APPROVE,
+    MAX_REVIEW_RECORD_BYTES,
+    PLAN_REVIEWER,
+    PULL_REQUEST_DRAFT,
+    REQUEST_CHANGES,
+    REVIEW_FILE,
+    review_verdict,
+)
+from engineering.workspace.layout import parse_agent_key
 from shared.aws import is_conditional_check_failure
 from shared.ids import is_key_collision
 from shared.logging import logger
@@ -51,11 +62,14 @@ from shared.logging import logger
 FLOW_SK: Final = 'FLOW'
 STEP_PREFIX: Final = 'STEP#'
 FAN_OUT, DONE, NOT_YET_RUN, DECISION, VERDICT = 'fan_out', 'done', 'not_yet_run', 'decision', 'verdict'
+#: (7.608.00) A plan check round's verdict as the board read it (``STEP#<check>#plan_round#<task>``), for a reader
+#: with no review reader (the run monitor, a report, a Restart).
+PLAN_ROUND: Final = 'plan_round'
 #: (the fan-out fix) A fan_out row's attribute: the packages the board added to the coordinator's list (a JSON list),
 #: those the connection already had a pack for (board/flow_guard.py ``_with_packaged``).
 ADDED: Final = 'added'
 INHERITED: Final = 'inherited'
-KINDS: Final = frozenset({FAN_OUT, DONE, NOT_YET_RUN, DECISION, VERDICT, INHERITED})
+KINDS: Final = frozenset({FAN_OUT, DONE, NOT_YET_RUN, DECISION, VERDICT, INHERITED, PLAN_ROUND})
 #: The flows kept per warm container (a run's copy never changes once written, so a found one is kept).
 CACHED_FLOWS: Final = 64
 
@@ -86,6 +100,26 @@ def verdict_item(run_id_pk: str, step: str, task_id: str, verdict: str, *, actor
             'record': VERDICT, 'by': actor, 'at': at, 'task_id': task_id, 'verdict': verdict}
 
 
+def kept_round(task: Task, found: str, ws: str, run_id: str) -> bool:
+    """(7.608.00) Whether a plan check round is kept for the readers with no review reader: a verdict, or a done round
+    with no review key of its own (that never changes). Never a ``no_record`` read from a key of its own: the read
+    came back empty, which a denied read does too (``WorkspaceStore``'s ``denied_is_missing``), so it is never kept
+    for good."""
+    return found in (APPROVE, REQUEST_CHANGES) or (found == NO_RECORD and not own_review_key(task, ws, run_id))
+
+
+def plan_round_items(ws: str, run_id: str, plan: Plan, tasks: Sequence[Task], recorded: Mapping[tuple[str, str], str],
+                     *, actor: str, at: str) -> list[dict[str, Any]]:
+    """(7.608.00) Each plan check round the plan read and not recorded yet (``recorded``: ``recorded_plan_rounds``)
+    that is kept (``kept_round``), as plain values (a resource table's put): the rows
+    ``FlowRecord.record_plan_rounds`` writes."""
+    return [{'pk': run_pk(ws, run_id), 'sk': step_sk(step, PLAN_ROUND, task.task_id), 'kind': 'step_record',
+             'step': step, 'record': PLAN_ROUND, 'by': actor, 'at': at, 'task_id': task.task_id, 'verdict': found}
+            for step, rounds in plan.plan_rounds.items()
+            for task, found in zip(plan_check_reviews(tasks, step), rounds, strict=False)
+            if kept_round(task, found, ws, run_id) and (step, task.task_id) not in recorded]
+
+
 def step_task(task: Task) -> StepTask:
     return StepTask(task_id=task.task_id, step=task.flow_step, role=task.role, state=task.state, shard=task.shard,
                     updated_at=task.updated_at)
@@ -110,6 +144,74 @@ def gate_verdicts(flow: Flow, tasks: Sequence[Task], ws: str, run_id: str, read:
     return verdicts
 
 
+#: (7.608.00) A plan reviewer's ``voc-review/1`` record by its key, as stored (None: missing or unreadable).
+ReadReview = Callable[[str], Mapping[str, Any] | None]
+
+
+def own_review_key(task: Task, ws: str, run_id: str) -> str:
+    """The newest ``voc-review/1`` key a plan reviewer's task recorded of its own (the board took only its holder's
+    keys), '' for none."""
+    found = [(key.attempt, raw) for raw in task.result_keys if (key := parse_agent_key(raw)) is not None
+             and (key.ws, key.run_id, key.kind, key.name, key.agent) == (ws, run_id, 'review', REVIEW_FILE,
+                                                                       task.lease_agent)]
+    return max(found)[1] if found else ''
+
+
+def review_reader(read_bytes: Callable[[str, int], bytes | None]) -> ReadReview:
+    """(7.608.00) A ``ReadReview`` over a store's bounded read (the board's recorded outputs, the runtime's workspace
+    bucket): None for a record missing, over ``MAX_REVIEW_RECORD_BYTES`` or not JSON."""
+
+    def read(key: str) -> Mapping[str, Any] | None:
+        try:
+            body = read_bytes(key, MAX_REVIEW_RECORD_BYTES)
+            record = json.loads(body) if body else None
+        except ValueError:   # (the bound's ObjectTooLarge too)
+            return None
+        return record if isinstance(record, Mapping) else None
+
+    return read
+
+
+def plan_check_reviews(tasks: Iterable[Task], step: str) -> list[Task]:
+    """A plan check's done reviewer tasks, in the order they ended (ties by task id, as the conductor orders them):
+    its rounds."""
+    return sorted((task for task in tasks if task.flow_step == step and task.role == PLAN_REVIEWER
+                   and task.state == 'done'), key=lambda task: (task.updated_at, task.task_id))
+
+
+def plan_rounds(flow: Flow, tasks: Sequence[Task], ws: str, run_id: str, read: ReadReview | None,
+                recorded: Mapping[tuple[str, str], str] | None = None) -> dict[str, tuple[str, ...]]:
+    """Each plan check step's rounds (7.608.00): its plan reviewers' done tasks in the order they ended, each its
+    record's verdict (``approve``, ``request_changes``) read with ``read``, else as the board recorded it
+    (``recorded``, ``STEP#<check>#plan_round#<task>``); ``no_record`` for one with no review of its own, or one
+    read that is missing, over its bound or off its shape (its task is done, so it never will read: the check stops
+    for a person); ``unread`` for one with no reader that the board has not recorded yet (never a pass on a
+    guess)."""
+    rounds: dict[str, tuple[str, ...]] = {}
+    for step in (step for step, item in flow.steps.items() if item.type == 'plan_check'):
+        rounds[step] = tuple(_round(task, step, ws, run_id, read, recorded or {})
+                             for task in plan_check_reviews(tasks, step))
+    return rounds
+
+
+def _round(task: Task, step: str, ws: str, run_id: str, read: ReadReview | None,
+           recorded: Mapping[tuple[str, str], str]) -> str:
+    key = own_review_key(task, ws, run_id)
+    if not key:
+        return NO_RECORD
+    if read is None:
+        return recorded.get((step, task.task_id), UNREAD)
+    record = read(key)
+    verdict_said, _reason = review_verdict(dict(record) if isinstance(record, Mapping) else None)
+    return verdict_said if verdict_said in (APPROVE, REQUEST_CHANGES) else NO_RECORD
+
+
+def recorded_plan_rounds(rows: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str], str]:
+    """(7.608.00) The plan check rounds the board recorded, by check step and reviewer task."""
+    return {(string_attr(row, 'step'), string_attr(row, 'task_id')): string_attr(row, 'verdict')
+            for row in rows if string_attr(row, 'record') == PLAN_ROUND}
+
+
 def recorded_verdicts(rows: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str], str]:
     """The verdicts the board recorded, by gate step and deciding final-go task."""
     return {(string_attr(row, 'step'), string_attr(row, 'task_id')): string_attr(row, 'verdict')
@@ -121,7 +223,8 @@ def _latest(*moments: datetime | None) -> datetime | None:
 
 
 def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap_reached: bool,
-                verdicts: Mapping[str, str] | None = None, draft_pr: bool = False) -> BoardState:
+                verdicts: Mapping[str, str] | None = None, draft_pr: bool = False,
+                plan_rounds: Mapping[str, tuple[str, ...]] | None = None) -> BoardState:
     """The conductor's view of a run: its tasks (each with its step), its step rows and its gates' verdicts; and
     (7.71.04) whether its pull request opens as a draft (``draft_pull_request``). A step's decisions are what its
     latest one covers (7.104.00, ``conductor.decided_until``: through the end of the second it was recorded in)."""
@@ -141,7 +244,8 @@ def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap
             inherited.add(step)
     return BoardState(tasks=tuple(step_task(task) for task in tasks if task.flow_step), fanned_out=fanned,
                       completed=frozenset(done), decisions=decisions, cap_reached=cap_reached,
-                      verdicts=dict(verdicts or {}), inherited=frozenset(inherited), draft_pr=draft_pr)
+                      verdicts=dict(verdicts or {}), inherited=frozenset(inherited), draft_pr=draft_pr,
+                      plan_rounds=dict(plan_rounds or {}))
 
 
 def draft_pull_request(meta: Mapping[str, Any] | None) -> bool:
@@ -247,13 +351,16 @@ class FlowRecord:
         return None if flow is None else self.plan_of(flow, ws, run_id, tasks, meta, read=read)
 
     def plan_of(self, flow: Flow, ws: str, run_id: str, tasks: Sequence[Task], meta: Mapping[str, Any] | None,
-                read: ReadRecord | None = None) -> Plan:
+                read: ReadRecord | None = None, reviews: ReadReview | None = None) -> Plan:
         """The conductor's plan for the run's ``flow`` (its step rows read here; its gates' verdicts from their
-        records with ``read``, else as recorded: ``gate_verdicts``)."""
+        records with ``read``, else as recorded: ``gate_verdicts``; 7.608.00, its plan checks' rounds from their
+        reviewers' records with ``reviews``, else unread: ``plan_rounds``)."""
         rows = self.rows(ws, run_id)
         verdicts = gate_verdicts(flow, tasks, ws, run_id, read, recorded_verdicts(rows))
         return conduct(flow, board_state(tasks, rows, cap_reached=cap_reached(meta), verdicts=verdicts,
-                                         draft_pr=draft_pull_request(meta)))
+                                         draft_pr=draft_pull_request(meta),
+                                         plan_rounds=plan_rounds(flow, tasks, ws, run_id, reviews,
+                                                                 recorded_plan_rounds(rows))))
 
     def record_verdicts(self, ws: str, run_id: str, plan: Plan, tasks: Sequence[Task], *, actor: str, at: str) -> None:
         """Record each gate's verdict the plan read from its record, for the deciding final-go task (create-only:
@@ -265,11 +372,22 @@ class FlowRecord:
                 self.record(ws, run_id, step, VERDICT, actor=actor, at=at, suffix=latest[0].task_id,
                             extra={'task_id': latest[0].task_id, 'verdict': found})
 
+    def record_plan_rounds(self, ws: str, run_id: str, plan: Plan, tasks: Sequence[Task], *, actor: str,
+                           at: str) -> None:
+        """(7.608.00) Record each plan check round the plan read from its review (create-only:
+        ``STEP#<check>#plan_round#<task>``), so a reader with no review reader (the run monitor, a report, a Restart)
+        reads it too."""
+        for step, rounds in plan.plan_rounds.items():
+            for task, found in zip(plan_check_reviews(tasks, step), rounds, strict=False):
+                if kept_round(task, found, ws, run_id):
+                    self.record(ws, run_id, step, PLAN_ROUND, actor=actor, at=at, suffix=task.task_id,
+                                extra={'task_id': task.task_id, 'verdict': found})
+
     def record(self, ws: str, run_id: str, step: str, kind: str, *, actor: str, at: str,
                shards: Sequence[str] = (), reason: str = '', suffix: str = '',
                extra: Mapping[str, str] | None = None) -> bool:
-        """A create-only step row (``fan_out``, ``done``, ``not_yet_run``, ``verdict``); False when it was there
-        already."""
+        """A create-only step row (``fan_out``, ``done``, ``not_yet_run``, ``verdict``, ``plan_round``); False when it
+        was there already."""
         item: dict[str, Any] = {'pk': {'S': run_pk(ws, run_id)}, 'sk': {'S': step_sk(step, kind, suffix)},
                                 'kind': {'S': 'step_record'}, 'step': {'S': step}, 'record': {'S': kind},
                                 'by': {'S': actor}, 'at': {'S': at},

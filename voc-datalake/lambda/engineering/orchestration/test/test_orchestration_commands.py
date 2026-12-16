@@ -142,7 +142,10 @@ def test_a_dry_run_prints_the_flow_its_resolved_skills_and_the_gate_plan() -> No
     code, lines = _main('run', '--flow', 'bug-hunt-and-fix', '--repo', str(DIVIDE), '--dry-run')
     text = '\n'.join(lines)
     assert code == 0
-    assert lines[0] == 'flow bug-hunt-and-fix v3: Bug hunt and fix'
+    assert lines[0] == 'flow bug-hunt-and-fix v4: Bug hunt and fix'
+    # (7.608.00: the plan check's reviewer, resolved as every other step's skill)
+    assert ('  check.reviewer: plan-reviewer@latest -> plan-reviewer@template-1 (the template), '
+            'global.anthropic.claude-opus-5-5, converse; tools read_plan') in '\n'.join(lines)
     assert json.loads(lines[1])['schema'] == 'voc-workflow/2'
     assert ('  board.fixer: fixer@latest -> fixer@template-5 (the template), global.anthropic.claude-sonnet-5-5, '
             'converse; tools read_file') in text

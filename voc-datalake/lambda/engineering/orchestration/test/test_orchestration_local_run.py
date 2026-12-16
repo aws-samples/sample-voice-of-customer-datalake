@@ -37,26 +37,31 @@ def test_divide_floor_bug_runs_from_the_hunt_to_its_pull_request_with_every_step
     code = cli.main(['run', '--flow', 'bug-hunt-and-fix', '--repo', str(DIVIDE), '--models', 'fake', '--issue', '1'],
                     lines.append)
     text = '\n'.join(lines)
-    for step in ('hunt', 'board', 'gate', 'commit', 'pr_author'):
+    for step in ('hunt', 'check', 'board', 'gate', 'commit', 'pr_author'):
         assert f'step {step}: done' in lines, text
-    for check in ('findings.cite_evidence', 'tasks.posted', 'patch.submitted', 'patch.touches_tests',
+    # (7.608.00: tasks.posted no longer: the coordinator posts the approved plan's fixes)
+    for check in ('findings.cite_evidence', 'patch.submitted', 'patch.touches_tests',
                   'patch.no_ci_changes', 'review.no_blocking', 'gate.pack_checks_ran', 'gate.passed',
                   'push.tree_is_judged_tree', 'pr.opened', 'pr.links_issue'):
         assert f'    assert {check}: pass' in text, text
     # The gate runner's run_gate ran the python pack's pytest for real on the judged tree (the fix and its test), and
     # it passed.
     assert '    gate check py.test@.: pytest: pass' in lines, text
-    assert 'flow: start done, hunt done, board done, gate done, commit done, human skipped, pr_author done, pr done' in text
+    assert ('flow: start done, hunt done, check done, board done, gate done, commit done, human skipped, '
+            'pr_author done, pr done') in text
+    # (7.608.00) The plan reviewer judged the hunter's plan, by its own review, before the fix was launched.
+    assert '    the plan reviewer judged the hunter\'s plan plan-001.json: approve' in lines, text
     # (7.54.00) The coordinator waited for each agent it launched, as a model must: the agent's task.done went
     # through the inbox router and the delivery function into the conductor's inbox, and ended the wait.
-    agents = ('hunter-2', 'fixer-3', 'commit-reviewer-4', 'gate-runner-5', 'final-go-6', 'committer-7', 'pr-author-8')
+    agents = ('hunter-2', 'plan-reviewer-3', 'fixer-4', 'commit-reviewer-5', 'gate-runner-6', 'final-go-7',
+              'committer-8', 'pr-author-9')
     assert [line for line in lines if line.startswith('  coordinator-1 waited for ')] == [
         f'  coordinator-1 waited for {agent}: news (task.done)' for agent in agents], text
     # (7.54.00) The commit reviewer read the fixer's submitted patch, and its checkout holds the fixed file.
-    assert any(line.startswith('    the commit reviewer read the submitted patch task-2-') and line.endswith(
+    assert any(line.startswith('    the commit reviewer read the submitted patch task-3-') and line.endswith(
         '(1 page(s)); its checkout has the fixed calculator/ops.py: yes') for line in lines), text
     assert len([line for line in lines if line.startswith('    assert ') and line.split(': ', 1)[1].startswith(
-        'pass')]) == 12, text
+        'pass')]) == 11, text
     # The flow asks for a pull request ready for review, and the broker opened it so.
     assert '    assert pr.state_as_flow: pass (1 of 1 pull requests opened ready for review)' in lines, text
     assert code == 0, text
@@ -73,7 +78,7 @@ def test_a_review_that_cannot_read_its_patch_holds_the_board_at_a_person_and_fai
     assert code == 1, text
     assert ("    the commit reviewer's read_patch: read_patch refused: the submitted patch task-9-00000000.diff could "
             'not be read (NoSuchKey): write_review could_not_review, saying so') in lines, text
-    assert '  coordinator-1 waited for commit-reviewer-4: news (task.needs_human)' in lines, text
+    assert '  coordinator-1 waited for commit-reviewer-5: news (task.needs_human)' in lines, text
     assert '    the board is blocked: a task on the board ended without being done: a person decides' in lines, text
     assert 'step board: blocked' in lines, text
     assert ('    assert review.no_blocking: FAIL (the commit-reviewer could not review 1 of 1 change(s): the submitted '

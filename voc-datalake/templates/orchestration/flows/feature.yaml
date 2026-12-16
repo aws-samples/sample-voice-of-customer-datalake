@@ -1,6 +1,6 @@
 schema: voc-flow-template/1
 id: feature
-version: 2
+version: 3
 name: Feature from an issue or a PRD
 description: "Builds a feature from an issue or a PRD: understands it, plans, builds, commits and reviews, runs the quality gate and stops at a pull request ready for review."
 inputs:
@@ -13,7 +13,7 @@ learn:
   enabled: true
   model: global.anthropic.claude-sonnet-5-5
   budget_share: 0.05
-  roles: [understander, builder, commit-reviewer, gate-runner, final-go]
+  roles: [understander, plan-reviewer, builder, commit-reviewer, gate-runner, final-go]
   after_needs_human_hours: 72
   assert: [{check: learn.proposals_name_case}]
 pr: ready
@@ -21,6 +21,10 @@ requires: {dial: [ai_assisted, ai_driven], ci_attestation: true, image: true, is
 steps:
   - {id: understand, title: Understand the issue or PRD, agent: understander@latest}
   - {id: plan, title: Plan the work, agent: coordinator@latest}
+  - id: check
+    title: Review the plan
+    plan_check: {reviewer: plan-reviewer@latest, planner: coordinator, max_rounds: 2}
+    on: {pass: board, fail: human}
   - id: board
     title: Build and review each task
     board: {posters: [coordinator], claimers: [builder, commit-reviewer], until: drained}

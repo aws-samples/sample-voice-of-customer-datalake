@@ -5,7 +5,7 @@
  * @module components/WorkflowEditor/nodeTypeIcons
  */
 import {
-  Bot, Brain, Combine, Copy, Database, FilePen, FileText, Flag, FolderKanban, GitPullRequest, Globe, GraduationCap,
+  Bot, Brain, ClipboardCheck, Combine, Copy, Database, FilePen, FileText, Flag, FolderKanban, GitPullRequest, Globe, GraduationCap,
   Hammer, KanbanSquare, Layers, MapPin, MessagesSquare, Newspaper, Play, Send, ShieldCheck, Sparkles, Split,
   UserPlus, Users, Workflow, Wrench,
 } from 'lucide-react'
@@ -35,6 +35,7 @@ export const TYPE_ICONS: Readonly<Record<WorkflowNodeType, LucideIcon>> = {
   reduce: Combine,
   board: KanbanSquare,
   quality_gate: ShieldCheck,
+  plan_check: ClipboardCheck,
   learning_loop: GraduationCap,
   self_improvement: Brain,
   memory: Database,

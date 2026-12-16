@@ -34,6 +34,12 @@ What each step type means here:
   ``pass`` arrow) only for a final go that ended done with a GO record, ``no_go`` (its ``fail`` arrow, to a human
   decision point) for anything else, and a verdict the reader could not read keeps the gate running, never a GO. The
   broker still opens a pull request only for a gate record's GO on the exact tree.
+- ``plan_check`` (7.608.00): the planner's plan reviewed before any build. Each round is a plan reviewer's task,
+  its verdict the one its ``voc-review/1`` record says (``BoardState.plan_rounds``, read for the conductor, the plan it
+  judged named in it): ``approve`` takes its ``pass`` arrow; ``request_changes`` sends the plan back to the planner (a
+  hunter's task at this step, or the run coordinator itself for a Feature's plan) and then to the reviewer again, at
+  most ``max_rounds`` times (2); one more ``request_changes`` takes its ``fail`` arrow, to a person. A verdict not read
+  yet keeps it running, never a pass.
 - ``memory`` and ``learning_loop``: not run yet; the flow goes on (a read is context, a write a record, the learning
   loop the run's own retrospective at its end, which still runs). ``self_improvement``: not run yet, and it is the
   whole of its flow's work, so it stops at a person.
@@ -69,12 +75,16 @@ from typing import Any, Final
 from engineering.board.store import COORDINATOR
 from engineering.flow.ledger import FINAL_GO_ROLE
 from engineering.flow.ledger import GATE_RUNNER_ROLE as GATE_RUNNER
+from engineering.runtime.outputs import APPROVE, PLAN_REVIEWER, REQUEST_CHANGES
 from shared.timestamps import parse_iso
-from shared.workflow_engineering import NODE_STOP_AT_PR, SCHEMA_V2
+from shared.workflow_engineering import NODE_STOP_AT_PR, SCHEMA_V2, VERDICT_STEPS
 
 #: A quality gate step's verdict, as the GO ledger reads it (``flow/ledger.py``; ``record.py`` reads it for the
 #: conductor), and the one a reader without the gate records cannot tell yet.
 GO, NO_GO, UNREAD = 'go', 'no_go', 'unread'
+#: (7.608.00) A plan check round with no review of its own (its task done with none recorded: a person moved it, say):
+#: never read as a verdict; the check stops for a person.
+NO_RECORD: Final = 'no_record'
 
 WAITING, READY, RUNNING, COLLECTING = 'waiting', 'ready', 'running', 'collecting'
 DONE, NOT_YET_RUN, PASSED = 'done', 'not_yet_run', 'passed'
@@ -122,6 +132,9 @@ NEXT: Final = {
     'shards': 'post one task per shard left (post_task with this step and the shard), then launch each one',
     'board': 'post tasks for its claimers and launch them; close it (complete_step) once everything on it is done',
     'quality_gate': "post the gate runner's task, the revisers' for a blocking finding, then the final go's",
+    'plan_check': ("post the plan reviewer's task (it reads the newest plan); when it asks for changes, have the "
+                   'planner write the plan again (a hunter task at this step, or write it yourself for your own plan), '
+                   'then post the reviewer\'s task again'),
 }
 
 
@@ -257,6 +270,10 @@ class BoardState:
     #: Each quality gate step's verdict, as the GO ledger reads it (``go``, ``no_go``; ``unread`` where the reader
     #: cannot read the gate records: never a GO).
     verdicts: Mapping[str, str] = field(default_factory=dict)
+    #: (7.608.00) Each plan check step's rounds: its reviewers' verdicts (``APPROVE``, ``REQUEST_CHANGES``;
+    #: ``NO_RECORD`` for no review that reads; ``UNREAD`` for one not read yet), by its done reviewer tasks in the order
+    #: they ended.
+    plan_rounds: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: A child run's steps its parent had done (7.51.00, ``record.py`` ``inherited``): done here without a task.
     inherited: frozenset[str] = frozenset()
     #: (7.71.04) The run's pull request opens as a draft (its ``META``'s ``pull_request``): how its end is worded.
@@ -324,6 +341,17 @@ def _tally(tasks: Sequence[StepTask], decided: datetime | None) -> _Tally:
                                and not decided_since(decided, task.updated_at) for task in tasks))
 
 
+def _times(count: int) -> str:
+    return f'{count} time' if count == 1 else f'{count} times'
+
+
+def no_go_reason(requests: int, most: int) -> str:
+    """(7.608.00) Why a plan check takes its fail arrow: its reviewer asked for changes ``requests`` times, and the
+    plan went back to its planner ``most`` times (``max_rounds``, the most its check allows)."""
+    return (f'its reviewer asked for changes {_times(requests)}, and the plan went back to its planner '
+            f'{_times(most)}, the most its check allows (max_rounds {most}): its fail arrow goes to a person')
+
+
 Refusal = tuple[str, str]
 
 
@@ -341,6 +369,9 @@ class Plan:
     cap_reached: bool = False
     #: The gates' verdicts it was given (``BoardState.verdicts``), whether or not their turn has come.
     verdicts: Mapping[str, str] = field(default_factory=dict)
+    #: (7.608.00) The plan checks' rounds it was given (``BoardState.plan_rounds``), to keep for the readers without
+    #: the reviews (``FlowRecord.record_plan_rounds``).
+    plan_rounds: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def live(self) -> list[StepState]:
         return [state for state in self.steps.values() if state.status in LIVE]
@@ -486,8 +517,8 @@ class _Conductor:
         for arrow in self.flow.into(step.id):
             before = self.states[arrow.source]
             if before.status in COMPLETE:
-                gate = self.flow.steps[arrow.source].type == 'quality_gate'
-                taken += not gate or arrow.label == ('pass' if before.verdict == GO else 'fail')
+                labelled = self.flow.steps[arrow.source].type in VERDICT_STEPS
+                taken += not labelled or arrow.label == ('pass' if before.verdict == GO else 'fail')
             elif before.status != SKIPPED:
                 pending.append(arrow.source)
         return pending, taken
@@ -496,7 +527,9 @@ class _Conductor:
         if step.type == 'start':
             return self._state(step, DONE)
         if step.id in self.board.inherited:
-            return self._state(step, DONE, reason='done in the run this one resumes')
+            # (7.608.00: a plan check is inherited only when it passed, ``restart.inherited_steps``: its pass arrow)
+            verdict = GO if step.type == 'plan_check' else ''
+            return self._state(step, DONE, verdict=verdict, reason='done in the run this one resumes')
         pending, taken = self._ways_in(step)
         if pending:
             if step.type == 'board' and self._collecting(step, pending):
@@ -521,6 +554,7 @@ class _Conductor:
         """A step whose turn has come, by its kind."""
         kinds: dict[str, Callable[[Step], StepState]] = {
             'end': self._end, 'agent': self._agent, 'map': self._map, 'board': self._board, 'quality_gate': self._gate,
+            'plan_check': self._plan_check,
             NODE_STOP_AT_PR: lambda s: self._state(s, DONE, reason=PR_END[self.board.draft_pr]),
             'reduce': lambda s: self._state(s, DONE),
             'self_improvement': lambda s: self._passed_or(s, SELF_IMPROVEMENT_STOP),
@@ -622,6 +656,45 @@ class _Conductor:
             return self._state(step, BLOCKED, reason='a task of the gate ended without being done: a person decides')
         return self._state(step, READY, roles=roles)
 
+    def _plan_check(self, step: Step) -> StepState:
+        """(7.608.00) Its rounds are its reviewers' verdicts (``BoardState.plan_rounds``): an approval passes; a
+        request for changes within ``max_rounds`` asks the planner, then the reviewer again; one past it fails."""
+        tasks = self.tasks.get(step.id, [])
+        planner = str(step.params.get('planner') or COORDINATOR)
+        tally = self._tally(step.id, tasks)
+        if tally.failures:
+            return self._state(step, BLOCKED, reason='a task of the plan check ended without being done: a person decides')
+        reviews = sorted((task for task in tasks if task.role == PLAN_REVIEWER and task.state == TASK_DONE),
+                         key=lambda task: (task.updated_at, task.task_id))
+        read = self.board.plan_rounds.get(step.id, ())
+        decided = self.board.decisions.get(step.id)
+        # (a round with no review of its own stops the check until a person's decision covers its end, as a failed
+        # task's does; a covered one is passed over, so a Resume asks the reviewer again)
+        counted = [(verdict, review) for verdict, review in zip(read, reviews, strict=False)
+                   if verdict != NO_RECORD or not decided_since(decided, review.updated_at)]
+        rounds = tuple(verdict for verdict, _ in counted)
+        if NO_RECORD in rounds:
+            return self._state(step, BLOCKED, reason='a round of the plan check ended with no review of its own: a '
+                                                     'person decides')
+        if len(read) < len(reviews) or UNREAD in rounds:   # (any round not read yet: never counted on a guess)
+            return self._state(step, RUNNING, reason="its reviewer's verdict is read where the reviews are (never a pass "
+                                                     'on a guess)')
+        if rounds and rounds[-1] == APPROVE:
+            return self._state(step, DONE, verdict=GO)
+        sent_back = sum(verdict == REQUEST_CHANGES for verdict in rounds)
+        most = int(step.params.get('max_rounds', 2))
+        if sent_back > most:
+            return self._state(step, DONE, verdict=NO_GO, reason=no_go_reason(sent_back, most))
+        if tally.live:
+            return self._state(step, RUNNING, roles=())
+        last_review = counted[-1][1].updated_at if counted else ''   # (a round a decision passed over is no round)
+        revised = any(task.role == planner and task.state == TASK_DONE and task.updated_at > last_review
+                      for task in tasks)
+        # (the planner writes again after each request for changes: a hunter's task here, or the coordinator itself)
+        if sent_back and planner != COORDINATOR and not revised:
+            return self._state(step, READY, roles=(planner,), reason='the plan was sent back: the planner writes it again')
+        return self._state(step, READY, roles=(PLAN_REVIEWER,))
+
 
 def conduct(flow: Flow, board: BoardState) -> Plan:
     """The plan: every step's state, and where the run stands."""
@@ -640,4 +713,4 @@ def conduct(flow: Flow, board: BoardState) -> Plan:
     else:   # (nothing live and no end reached: never for a flow the server validated)
         outcome, at, reason = AT_A_PERSON, '', 'the flow cannot go on: no step is ready'
     return Plan(flow=flow, steps=ordered, outcome=outcome, at=at, reason=reason, cap_reached=board.cap_reached,
-                verdicts=dict(board.verdicts))
+                verdicts=dict(board.verdicts), plan_rounds=dict(board.plan_rounds))

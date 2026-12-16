@@ -249,12 +249,12 @@ def _flow_run(template: str, tasks: list[tuple[str, str, str, dict[str, Any], st
               rows: list[dict[str, Any]]) -> BoardStore:
     """A run of ``template``'s flow (its flow copied, no connection: no coordinator is launched), its ``tasks`` posted
     (``(task id, step, role, spec, state, shard)``, each left in that state) and its step ``rows`` put."""
-    from engineering.flow.test.fixtures import TEMPLATES
+    from engineering.flow.test.fixtures import FLOWS
     from engineering.runtime import handler
     from engineering.runtime.test.conftest import TABLE
     from shared.workflow_schema import encode_definition
     handler.lambda_handler({'action': 'start_run', 'run_id': GATED, 'max_tasks': 20, 'goal': 'fix the parser',
-                            'flow': 'wf_bugs', 'flow_definition': encode_definition(TEMPLATES[template]),
+                            'flow': 'wf_bugs', 'flow_definition': encode_definition(FLOWS[template]),
                             'flow_revision': 1}, None)
     client = boto3.client('dynamodb', region_name='us-east-1')
     for row in rows:
@@ -272,7 +272,7 @@ def _flow_run(template: str, tasks: list[tuple[str, str, str, dict[str, Any], st
 
 def _bug_hunt_run(tasks: list[tuple[str, str, str, dict[str, Any], str]]) -> BoardStore:
     """A Bug hunt and fix run (``_flow_run``), its ``tasks`` on no shard and its fix board closed."""
-    return _flow_run('bug-hunt-and-fix', [(*task, '') for task in tasks], [_step_row('board', 'done')])
+    return _flow_run('stored-7.613-bug-hunt-and-fix', [(*task, '') for task in tasks], [_step_row('board', 'done')])
 
 
 def _resumed_by_a_person() -> None:

@@ -2673,7 +2673,7 @@
   },
   "errors": [
    {
-    "message": "only a quality gate's arrows carry a label (pass or fail)",
+    "message": "only a quality gate's or a plan check's arrows carry a label (pass or fail)",
     "node_id": "hunt"
    }
   ]

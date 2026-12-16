@@ -73,7 +73,11 @@ MAX_SUBMITTED_PATCH_BYTES: Final = 6 * 1024 * 1024
 #: reads (orchestration/assertions.py): a reviewer that recorded none, or could not review, is never a pass.
 REVIEW_SCHEMA: Final = 'voc-review/1'
 REVIEW_FILE: Final = 'review.json'
-REVIEW_ROLES: Final = frozenset({'commit-reviewer', 'pr-reviewer', 'plan-reviewer'})
+#: (7.608.00) The role whose review judges a plan (read_plan), never a patch: a plan check's rounds.
+PLAN_REVIEWER: Final = 'plan-reviewer'
+REVIEW_ROLES: Final = frozenset({'commit-reviewer', 'pr-reviewer', PLAN_REVIEWER})
+#: (7.608.00) The largest review record a reader takes (a plan check's round: the board's and the runtime's).
+MAX_REVIEW_RECORD_BYTES: Final = 64 * 1024
 APPROVE, REQUEST_CHANGES, COULD_NOT_REVIEW = 'approve', 'request_changes', 'could_not_review'
 REVIEW_VERDICTS: Final = (APPROVE, REQUEST_CHANGES, COULD_NOT_REVIEW)
 MAX_REVIEW_REASONS: Final = 10

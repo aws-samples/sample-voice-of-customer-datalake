@@ -1,6 +1,6 @@
 schema: voc-flow-template/1
 id: bug-hunt-and-fix
-version: 3
+version: 4
 name: Bug hunt and fix
 description: Hunts bugs in the packages it is given, fixes and reviews each one, runs the quality gate and stops at a pull request ready for review.
 inputs:
@@ -13,7 +13,7 @@ learn:
   enabled: true
   model: global.anthropic.claude-sonnet-5-5
   budget_share: 0.05
-  roles: [hunter, fixer, commit-reviewer, gate-runner, final-go]
+  roles: [hunter, plan-reviewer, fixer, commit-reviewer, gate-runner, final-go]
   after_needs_human_hours: 72
   assert: [{check: learn.proposals_name_case}]
 pr: ready
@@ -22,12 +22,15 @@ steps:
   - id: hunt
     title: Hunt bugs
     agent: hunter@latest
-    assert:
-      - {check: findings.cite_evidence, on_fail: block}
-      - {check: tasks.posted, args: {role: fixer, min: 1}, on_fail: block}
+    instructions: Write the bugs you confirm as the run's plan with write_plan, one fix task for each; post no fix task, since the coordinator posts the approved plan's.
+    assert: [{check: findings.cite_evidence, on_fail: block}]
+  - id: check
+    title: Review the plan
+    plan_check: {reviewer: plan-reviewer@latest, planner: hunter, max_rounds: 2}
+    on: {pass: board, fail: human}
   - id: board
     title: Fix and review each bug
-    board: {posters: [hunter], claimers: [fixer, commit-reviewer], until: drained}
+    board: {posters: [coordinator], claimers: [fixer, commit-reviewer], until: drained}
     assert:
       - {check: patch.submitted, on_fail: block}
       - {check: patch.touches_tests, on_fail: block}

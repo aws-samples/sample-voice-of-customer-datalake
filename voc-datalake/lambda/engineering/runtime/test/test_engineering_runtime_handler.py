@@ -298,7 +298,8 @@ def test_a_start_copies_the_flows_definition_into_the_run_and_refuses_one_that_i
                             'flow_definition': definition, 'flow_revision': 2}, None)
     plan = _runs().flow_plan(OTHER_RUN)
     assert plan is not None
-    assert ([state.step for state in plan.live()], _runs().flow_plan(RUN)) == (['hunt', 'board'], None)
+    # (7.608.00: the hunt alone: its board waits for the plan check)
+    assert ([state.step for state in plan.live()], _runs().flow_plan(RUN)) == (['hunt'], None)
 
 
 def _flow_spent(usd: str) -> None:

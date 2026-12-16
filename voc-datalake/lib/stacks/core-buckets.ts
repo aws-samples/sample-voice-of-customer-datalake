@@ -294,6 +294,12 @@ export function engineeringDenyKeysOf(scope: IConstruct, pick: (keys: Engineerin
  */
 export const ENGINEERING_GATE_RECORD_KEYS = 'ws/*/runs/*/*/commits/*/_gate/attempt-*/record.json';
 /**
+ * (7.608.00) The plan reviewers' verdicts (`voc-review/1`), which a flow's plan check step's rounds read
+ * (lambda/engineering/flow/record.py `plan_rounds`): the runtime's tick, as the board does. Every scope (`ws/*`),
+ * the plan reviewers' own keys alone.
+ */
+export const ENGINEERING_PLAN_REVIEW_KEYS = 'ws/*/runs/*/plan-reviewer-*/commits/*/_review/attempt-*/review.json';
+/**
  * SPA bucket: each deploy's `s3 sync --delete` turns the previous build's assets
  * noncurrent. 30 days keeps a month of deploys restorable for a rollback; the
  * build itself is always reproducible from git, so longer buys nothing.

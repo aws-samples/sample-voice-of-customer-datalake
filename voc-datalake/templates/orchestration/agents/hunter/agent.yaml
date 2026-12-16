@@ -1,7 +1,7 @@
 schema: voc-agent-card/1
 id: hunter
-version: 7
-purpose: Confirms bugs from the issue, the tests and static signals, writes each with its evidence, and posts one fix task per confirmed bug.
+version: 8
+purpose: Confirms bugs from the issue, the tests and static signals, writes each with its evidence, and posts one fix task per confirmed bug, or writes them as the run's plan where a plan check reviews it.
 harness: converse
 model: {id: global.anthropic.claude-opus-5-5, effort: high}
 inputs:

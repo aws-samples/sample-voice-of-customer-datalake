@@ -869,6 +869,10 @@
       "label": "Kontrola jakości",
       "description": "Sprawdzenia i rundy przeglądu zmiany: GO prowadzi do PR, NO-GO do osoby."
     },
+    "plan_check": {
+      "label": "Sprawdzenie planu",
+      "description": "Recenzent sprawdza plan planisty przed każdą budową: zatwierdzony idzie na tablicę, odesłany ponad limit rund do człowieka."
+    },
     "learning_loop": {
       "label": "Pętla nauki",
       "description": "Retrospektywa, która zapisuje w pamięci, czego nauczyło się uruchomienie."

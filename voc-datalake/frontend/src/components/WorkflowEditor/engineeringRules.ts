@@ -66,7 +66,18 @@ const REVIEWER_SETTINGS = new Set(['name', 'focus', 'model_id', 'advisory'])
 const DEFAULT_REVIEWERS: Readonly<Record<string, boolean>> = { security: false, quality: false, 'first-principles': true }
 const PUSHING_ROLES = new Set(['committer', 'pr-author'])
 const GATE_LABELS = ['pass', 'fail']
-const WORK = new Set(['agent', 'map', 'board', 'quality_gate', 'learning_loop', 'call_flow'])
+const WORK = new Set(['agent', 'map', 'board', 'quality_gate', 'plan_check', 'learning_loop', 'call_flow'])
+/** (7.608.00) The steps whose two arrows a verdict picks (lambda/shared/workflow_engineering.py VERDICT_STEPS). */
+const VERDICT_STEPS = new Set(['quality_gate', 'plan_check'])
+// (a step's shared assert too, checked as on every step; one reviewer at a time: no max_parallel)
+const PLAN_CHECK_SETTINGS = ['reviewer', 'planner', 'max_rounds', 'assert']
+const PLAN_CHECK_PLANNERS = ['coordinator', 'hunter'] as const
+const PLAN_CHECK_REVIEWER = 'plan-reviewer@latest'
+const MAX_PLAN_CHECK_ROUNDS = 3
+const PLAN_CHECK_NEEDS_BOTH_ARROWS = "a plan check needs a 'pass' arrow (the plan approved) and a 'fail' arrow (sent "
+  + 'back past its rounds), every arrow labelled'
+const PLAN_CHECK_FAIL_TO_A_PERSON = "a plan check's 'fail' arrow goes to a human decision point (an end step that "
+  + 'needs a human)'
 const TERMINAL = new Set(['end', 'stop_at_pr'])
 /** The steps whose `budget_share` is a part of the run's budget: an agent's, and a call's (for the flow it runs). */
 const SHARED_BUDGET = new Set(['agent', 'call_flow'])
@@ -282,9 +293,27 @@ function memoryIssues(params: Params): string[] {
   return issues
 }
 
+/** (7.608.00) A plan check's settings: its reviewer (the plan reviewer), its planner and its rounds. */
+function planCheckIssues(params: Params): string[] {
+  const issues: string[] = []
+  if (Object.keys(params).some((key) => !PLAN_CHECK_SETTINGS.includes(key))) {
+    issues.push(`a plan check's settings are ${[...PLAN_CHECK_SETTINGS].sort((a, b) => a.localeCompare(b)).join(', ')}`)
+  }
+  if (setting(params, 'reviewer', PLAN_CHECK_REVIEWER) !== PLAN_CHECK_REVIEWER) {
+    issues.push(`a plan check's params.reviewer is ${PLAN_CHECK_REVIEWER}`)
+  }
+  if (!oneOf(PLAN_CHECK_PLANNERS, setting(params, 'planner', 'coordinator'))) {
+    issues.push(`a plan check's params.planner is one of ${PLAN_CHECK_PLANNERS.join(', ')}`)
+  }
+  if (!whole(params, 'max_rounds', 1, MAX_PLAN_CHECK_ROUNDS, 2)) {
+    issues.push(`a plan check's params.max_rounds is a whole number from 1 to ${MAX_PLAN_CHECK_ROUNDS}`)
+  }
+  return issues
+}
+
 const PARAMS: Readonly<Record<string, (params: Params) => string[]>> = {
-  agent: agentIssues, quality_gate: gateIssues, board: boardIssues, map: mapIssues, memory: memoryIssues,
-  call_flow: callIssues,
+  agent: agentIssues, quality_gate: gateIssues, plan_check: planCheckIssues, board: boardIssues, map: mapIssues,
+  memory: memoryIssues, call_flow: callIssues,
 }
 
 /** The engineering steps whose `params.assert` is checked (a call takes none: its flow's steps carry theirs). */
@@ -340,20 +369,27 @@ const needsHuman = (node: WorkflowNode | undefined): boolean =>
 function gateArrowIssues(nodes: ReadonlyMap<string, WorkflowNode>, edges: readonly WorkflowEdge[]): WorkflowIssue[] {
   const out: WorkflowIssue[] = []
   for (const edge of edges) {
-    if (edge.label !== undefined && nodes.get(edge.source)?.type !== 'quality_gate') {
-      out.push({ message: "only a quality gate's arrows carry a label (pass or fail)", node_id: edge.source })
+    if (edge.label !== undefined && !VERDICT_STEPS.has(nodes.get(edge.source)?.type ?? '')) {
+      out.push({ message: "only a quality gate's or a plan check's arrows carry a label (pass or fail)", node_id: edge.source })
     }
   }
   for (const [id, node] of nodes) {
-    if (node.type !== 'quality_gate') continue
-    const outgoing = edges.filter((edge) => edge.source === id)
-    const labels = new Set<string | undefined>(outgoing.map((edge) => edge.label))
-    if (outgoing.length === 0 || [...labels].some((l) => !GATE_LABELS.includes(l ?? '')) || !GATE_LABELS.every((l) => labels.has(l))) {
-      out.push({ message: GATE_NEEDS_BOTH_ARROWS, node_id: id })
-    }
-    if (outgoing.some((edge) => edge.label === 'fail' && !needsHuman(nodes.get(edge.target)))) {
-      out.push({ message: GATE_FAIL_TO_A_PERSON, node_id: id })
-    }
+    if (VERDICT_STEPS.has(node.type)) out.push(...verdictArrowIssues(id, node.type === 'quality_gate', nodes, edges))
+  }
+  return out
+}
+
+/** A quality gate's or (7.608.00) a plan check's two labelled arrows, the fail one to a person. */
+function verdictArrowIssues(id: string, gate: boolean, nodes: ReadonlyMap<string, WorkflowNode>,
+  edges: readonly WorkflowEdge[]): WorkflowIssue[] {
+  const out: WorkflowIssue[] = []
+  const outgoing = edges.filter((edge) => edge.source === id)
+  const labels = new Set<string | undefined>(outgoing.map((edge) => edge.label))
+  if (outgoing.length === 0 || [...labels].some((l) => !GATE_LABELS.includes(l ?? '')) || !GATE_LABELS.every((l) => labels.has(l))) {
+    out.push({ message: gate ? GATE_NEEDS_BOTH_ARROWS : PLAN_CHECK_NEEDS_BOTH_ARROWS, node_id: id })
+  }
+  if (outgoing.some((edge) => edge.label === 'fail' && !needsHuman(nodes.get(edge.target)))) {
+    out.push({ message: gate ? GATE_FAIL_TO_A_PERSON : PLAN_CHECK_FAIL_TO_A_PERSON, node_id: id })
   }
   return out
 }

@@ -55,6 +55,7 @@ from engineering.flow.record import (
     CACHED_FLOWS,
     FLOW_SK,
     STEP_PREFIX,
+    ReadReview,
     board_state,
     cap_reached,
     copied_definition,
@@ -63,6 +64,9 @@ from engineering.flow.record import (
     flow_item,
     gate_verdicts,
     parse_flow,
+    plan_round_items,
+    plan_rounds,
+    recorded_plan_rounds,
     recorded_verdicts,
     verdict_item,
 )
@@ -409,15 +413,19 @@ def flow_step(reason: str) -> str:
 
 
 class RunStore:
-    def __init__(self, table: Any, gate_records: ReadRecord | None = None) -> None:
+    def __init__(self, table: Any, gate_records: ReadRecord | None = None, reviews: ReadReview | None = None) -> None:
         """``gate_records``: a gate record by its key, the GO ledger's read of a flow's quality gate verdict (None:
-        the verdicts the board recorded, else none taken for a GO)."""
+        the verdicts the board recorded, else none taken for a GO); ``reviews`` (7.608.00): a plan reviewer's
+        ``voc-review/1`` record by its key, a plan check's round (None: every round unread, never a pass)."""
         self._table = table
         self._gate_records = gate_records
+        self._reviews = reviews
         #: The runs' copies of their flows, once read (create-only: never changed), at most ``CACHED_FLOWS``.
         self._flow_copies: dict[str, Flow] = {}
-        #: The gate verdicts a plan read at a decision point, to keep once the run is there (``keep_verdicts``).
-        self._unkept: dict[str, tuple[Plan, list[Task], Mapping[tuple[str, str], str]]] = {}
+        #: The gate verdicts and (7.608.00) plan check rounds a plan read at a decision point, to keep once the run is
+        #: there (``keep_verdicts``).
+        self._unkept: dict[str, tuple[Plan, list[Task], Mapping[tuple[str, str], str],
+                                      Mapping[tuple[str, str], str]]] = {}
 
     def start(self, run_id: str, *, caps: RunCaps, now: int, goal: str = '', repo: str = '', flow: str = '',
               connection: str = '', commit: str = '', language: str = '', actor: str = '',
@@ -821,13 +829,16 @@ class RunStore:
         tasks = [Task.from_item(item) for item in self.typed_rows(run_id, 'TASK#')]
         rows = self.typed_rows(run_id, STEP_PREFIX)
         recorded = recorded_verdicts(rows)
+        rounds = recorded_plan_rounds(rows)
         verdicts = gate_verdicts(flow, tasks, WORKSPACE, run_id, self._gate_records, recorded)
         typed = _typed(meta) if meta else None
         plan = conduct(flow, board_state(tasks, rows, cap_reached=cap_reached(typed), verdicts=verdicts,
-                                         draft_pr=draft_pull_request(typed)))
-        if keep_verdicts and plan.decision_point and self._gate_records is not None:
+                                         draft_pr=draft_pull_request(typed),
+                                         plan_rounds=plan_rounds(flow, tasks, WORKSPACE, run_id, self._reviews,
+                                                                 rounds)))
+        if keep_verdicts and plan.decision_point and (self._gate_records is not None or self._reviews is not None):
             # (kept once the run is at its decision point: ``keep_verdicts``, best effort, never before it)
-            self._unkept[run_id] = (plan, tasks, recorded)
+            self._unkept[run_id] = (plan, tasks, recorded, rounds)
         return plan
 
     def keep_verdicts(self, run_id: str) -> None:
@@ -837,22 +848,28 @@ class RunStore:
         if unkept is not None:
             self._keep_verdicts(run_id, *unkept)
 
-    def _keep_verdicts(self, run_id: str, plan: Plan, tasks: list[Task],
-                       recorded: Mapping[tuple[str, str], str]) -> None:
-        """Each gate verdict the plan read from its record, for its deciding final-go task, create-only (a verdict
-        already kept is never written over), as the supervisor."""
+    def _keep_verdicts(self, run_id: str, plan: Plan, tasks: list[Task], recorded: Mapping[tuple[str, str], str],
+                       rounds: Mapping[tuple[str, str], str]) -> None:
+        """Each gate verdict the plan read from its record, for its deciding final-go task, and (7.608.00) each plan
+        check round it read from its review, create-only (one already kept is never written over), as the
+        supervisor."""
         at = _iso(int(time.time()))
+        for item in plan_round_items(WORKSPACE, run_id, plan, tasks, rounds, actor=SUPERVISOR, at=at):
+            self._put_once(item)
         for step, verdict in plan.verdicts.items():
             # (the deciding task alone: which of its records the plan read is the plan's, never needed here)
             latest = newest_ended([task for task in tasks if task.flow_step == step], FINAL_GO_ROLE)
             if verdict not in (GO, NO_GO) or latest is None or (step, latest.task_id) in recorded:
                 continue
-            item = verdict_item(run_pk(run_id), step, latest.task_id, verdict, actor=SUPERVISOR, at=at)
-            try:
-                self._table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
-            except ClientError as error:
-                if not is_conditional_check_failure(error):
-                    raise
+            self._put_once(verdict_item(run_pk(run_id), step, latest.task_id, verdict, actor=SUPERVISOR, at=at))
+
+    def _put_once(self, item: Mapping[str, Any]) -> None:
+        """A step row, create-only (one already there is kept)."""
+        try:
+            self._table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
+        except ClientError as error:
+            if not is_conditional_check_failure(error):
+                raise
 
     @property
     def table(self) -> Any:

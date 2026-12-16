@@ -39,7 +39,7 @@ from typing import Any, Final, Protocol
 
 from engineering.quality_gate.text import REDACTED, data_block, nonce, redact
 from engineering.runtime.checkout import repo_git
-from engineering.runtime.harness import coordinator, review_tools, role_tools
+from engineering.runtime.harness import coordinator, plan_tools, review_tools, role_tools
 from engineering.runtime.harness.model_wait import ModelWait
 from engineering.runtime.harness.ports import (
     OUTCOME_UNKNOWN,
@@ -176,6 +176,8 @@ class AgentContext:
     patch_pages: int = 0
     patch_pages_read: set[int] = field(default_factory=set)
     patch_unapplied: str = ''
+    #: (7.608.00) The plan ``read_plan`` served this session (its key): the plan a plan reviewer's verdict judges.
+    plan_read: str = ''
     #: The run's direction as this session last read it (7.51.00: the coordinator's ``set_direction``, a version and its
     #: text; 0 for none), read again when an inbox page says a newer one, and at each continuation.
     direction_version: int = 0
@@ -414,6 +416,8 @@ class ToolBox:
             **coordinator.handlers(context, ToolResult, context.data),
             **role_tools.handlers(context, ToolResult),
         }
+        # (7.608.00: no plan reviewer's task for a plan its reviewer asked to change)
+        self._handlers['post_task'] = plan_tools.reviews_new_plans(self._handlers['post_task'], context)
         self.skill = skill or SKILLS.get(context.role)
         if skill is not None and skill.name != context.role:
             raise ValueError(f'{skill_label(skill.name, skill.version)} is not a skill of role {context.role}')

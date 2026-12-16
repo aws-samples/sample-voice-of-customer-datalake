@@ -11,7 +11,7 @@ import pytest
 from engineering.connectors.identity import WORKSPACE
 from engineering.runtime.checkpoints import artifact_prefix
 from engineering.runtime.harness import role_tools
-from engineering.runtime.harness.plan_tools import MAX_PLANS, NO_PLAN
+from engineering.runtime.harness.plan_tools import MAX_PLANS, NO_PLAN, NO_PLAN_APPROVED
 from engineering.runtime.harness.tools import ToolBox
 from engineering.runtime.outputs import PLAN_SCHEMA, REVIEW_ROLES, PlanError, plan_record
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, opened, world
@@ -64,9 +64,10 @@ def test_a_task_waits_only_for_one_before_it_so_a_plan_has_no_cycle():
         plan_record({**PLAN, 'tasks': [{**TASK, 'after': ['T2']}, {**TASK, 'id': 'T2'}]})
 
 
-def test_the_planners_write_a_plan_and_only_the_plan_reviewer_reads_it():
+def test_the_planners_write_a_plan_and_the_plan_reviewer_and_the_coordinator_read_it():
     assert role_tools.ROLE_TOOLS['write_plan'] == frozenset({'coordinator', 'hunter'})
-    assert role_tools.ROLE_TOOLS['read_plan'] == frozenset({'plan-reviewer'})
+    # (7.608.00 B3: the coordinator reads the approved plan to post its tasks)
+    assert role_tools.ROLE_TOOLS['read_plan'] == frozenset({'plan-reviewer', 'coordinator'})
     assert 'plan-reviewer' in REVIEW_ROLES
     assert 'plan-reviewer' in role_tools.ROLE_TOOLS['write_findings']
 
@@ -155,9 +156,17 @@ def test_the_plan_reviewer_approves_a_plan_with_no_patch_and_finishes_done(tmp_p
     w = _role(tmp_path, 'plan-reviewer')
     with pytest.raises(ValueError, match='write your review first'):
         review_tools.ending(w.session.context)
+    unread = w.session.tools.call('write_review', {'verdict': 'approve', 'reasons': ['every requirement has its task']})
+    assert unread.error
+    assert 'is for a plan you read: read it with read_plan first' in unread.text
+    key = _put_plan(w, 'hunter-1', 'plan-001.json', plan_record(PLAN))
+    assert not w.session.tools.call('read_plan', {}).error
     approved = w.session.tools.call('write_review', {'verdict': 'approve', 'reasons': ['every requirement has its task']})
     assert not approved.error, approved.text
     assert review_tools.ending(w.session.context) == ('done', '')
+    # (7.608.00 B2: the verdict names the plan it judged, the one a pass takes)
+    record = next(json.loads(body) for name, body in w.store.objects.items() if name.endswith('/review.json'))
+    assert record['plan'] == key
 
 
 def test_a_plan_reviewer_that_could_not_review_sends_its_task_to_a_person(tmp_path: Any):
@@ -179,6 +188,8 @@ def test_a_plan_a_crashed_session_left_unrecorded_pushes_the_next_number_on(tmp_
 def test_the_plan_reviewer_approves_with_no_patch_but_never_past_a_blocking_finding(tmp_path: Any):
     w = _role(tmp_path, 'plan-reviewer')
     tools = w.session.tools
+    _put_plan(w, 'hunter-1', 'plan-001.json', plan_record(PLAN))
+    assert not tools.call('read_plan', {}).error
     gap = {'file': 'src/duration.js', 'line': 1, 'severity': 'blocking', 'rule': 'missing-requirement',
            'title': 'Minutes have no task', 'evidence': 'The PRD asks for minutes; no task covers them.'}
     assert not tools.call('write_findings', {'package': '.', 'shard': 'review', 'findings': [gap]}).error
@@ -187,3 +198,113 @@ def test_the_plan_reviewer_approves_with_no_patch_but_never_past_a_blocking_find
     assert 'request_changes' in blocked.text
     changes = tools.call('write_review', {'verdict': 'request_changes', 'reasons': ['minutes have no task']})
     assert not changes.error, changes.text
+
+
+# -- (7.608.00 B3) the coordinator posts a plan reviewer's task only for a plan not reviewed yet --------------------
+
+def _coordinating(tmp_path: Any) -> tuple[Any, Any]:
+    """The coordinator's session on its bundled template, on a fake board."""
+    from engineering.runtime.checkpoints import agent_prefix
+    from engineering.runtime.test.test_engineering_coordinator import FakePlanner
+    w = _role(tmp_path, 'coordinator')
+    planner = FakePlanner()
+    context = w.session.context
+    # (the run's coordinator, numbered as the board numbers it: its plans are a planner's)
+    context.planner, context.agent_id, context.own_prefix = planner, 'coordinator-1', agent_prefix(RUN_ID,
+                                                                                                  'coordinator-1')
+    return w, planner
+
+
+def _review_task(w: Any, task_id: str, agent: str, plan: object, *, step: str = 'check',
+                 verdict: str = 'request_changes', holder: str | None = None, schema: str = 'voc-review/1') -> Any:
+    """A plan reviewer's done task at ``step`` (held by ``holder``, its own agent by default), its review (its
+    ``verdict``, naming ``plan``) recorded on it."""
+    from engineering.runtime.harness.ports import TaskSummary
+    key = f'{artifact_prefix(RUN_ID, agent, HARNESS_COMMIT, 1, "review")}review.json'
+    w.store.objects[key] = json.dumps({'schema': schema, 'verdict': verdict, 'reasons': ['gap'],
+                                       **({'plan': plan} if plan is not None else {})}).encode()
+    return TaskSummary(task_id=task_id, role='plan-reviewer', title='Review the plan', state='done', step=step,
+                       result_keys=(key,), agent=agent if holder is None else holder)
+
+
+REVIEW_POST = {'role': 'plan-reviewer', 'title': 'Review the plan', 'instructions': 'Review the plan: see the board.',
+               'step': 'check'}
+
+
+def _first_plan(w: Any) -> str:
+    [key] = [key for key in w.store.objects if key.endswith('/plan-001.json')]
+    return key
+
+
+def test_the_coordinator_posts_no_second_review_of_a_plan_its_reviewer_asked_to_change(tmp_path: Any):
+    w, planner = _coordinating(tmp_path)
+    tools = w.session.tools
+    assert not tools.call('write_plan', PLAN).error
+    assert not tools.call('post_task', REVIEW_POST).error
+    planner.board.append(_review_task(w, 'task-3', 'plan-reviewer-3', _first_plan(w)))
+    again = tools.call('post_task', REVIEW_POST)
+    assert again.error
+    assert 'the newest plan is the one the plan reviewer asked to change' in again.text
+    assert len(planner.posted) == 1
+    # (a hunter's plan is written again by a hunter task at the check: that post never waits for a plan)
+    revise = {'role': 'hunter', 'title': 'Revise the plan', 'instructions': 'Answer the findings.', 'step': 'check'}
+    assert not tools.call('post_task', revise).error
+    assert not tools.call('write_plan', {**PLAN, 'summary': 'Written again, the gap answered.'}).error
+    assert not tools.call('post_task', REVIEW_POST).error
+    assert [post['role'] for post in planner.posted] == ['plan-reviewer', 'hunter', 'plan-reviewer']
+
+
+def test_a_round_the_conductor_stops_for_a_person_never_holds_the_next_review(tmp_path: Any):
+    """No plan at all, a review that does not read, names no plan, could not review or is not its holder's: the
+    conductor stops the check at such a round for a person, and after their decision asks the reviewer again on the
+    same plan, so the coordinator's post goes through (the reviewer says could_not_review when there is no plan)."""
+    w, planner = _coordinating(tmp_path)
+    tools = w.session.tools
+    assert not tools.call('post_task', REVIEW_POST).error   # (no plan: the reviewer's to say)
+    assert not tools.call('write_plan', PLAN).error
+    first = _first_plan(w)
+    unread = _review_task(w, 'task-3', 'plan-reviewer-3', first)
+    del w.store.objects[unread.result_keys[0]]
+    planner.board.extend([unread, _review_task(w, 'task-4', 'plan-reviewer-4', None),
+                          _review_task(w, 'task-5', 'plan-reviewer-5', first, verdict='could_not_review'),
+                          _review_task(w, 'task-6', 'plan-reviewer-6', first, holder=''),
+                          _review_task(w, 'task-7', 'plan-reviewer-7', first, holder='plan-reviewer-9')])
+    assert not tools.call('post_task', REVIEW_POST).error
+    assert [post['role'] for post in planner.posted] == ['plan-reviewer', 'plan-reviewer']
+
+
+def test_a_review_at_another_step_counts_for_nothing_and_no_other_post_waits_for_a_plan(tmp_path: Any):
+    """Only the step's own requests for changes count; a builder's task (a Resume's child that inherited a passed
+    check: its plan is the parent's, under the parent's keys) is posted with no plan of the run's own."""
+    w, planner = _coordinating(tmp_path)
+    tools = w.session.tools
+    builder = {'role': 'builder', 'title': 'Hours', 'instructions': 'Build the hours: see the board.', 'step': 'board'}
+    assert not tools.call('post_task', builder).error
+    assert not tools.call('write_plan', PLAN).error
+    planner.board.append(_review_task(w, 'task-3', 'plan-reviewer-3', _first_plan(w), step='other_check'))
+    assert not tools.call('post_task', REVIEW_POST).error
+    assert [post['role'] for post in planner.posted] == ['builder', 'plan-reviewer']
+
+
+def test_the_coordinator_reads_the_approved_plan_to_post_its_tasks_never_a_newer_one(tmp_path: Any):
+    """(7.608.00 B3) The plan the run's last approving review names: none before an approval, never a plan written
+    after it, nor one a review asked to change, nor one off the run's layout."""
+    w, planner = _coordinating(tmp_path)
+    tools = w.session.tools
+    assert 'read_plan' in {spec.name for spec in tools.specs}
+    assert tools.call('read_plan', {}).text == NO_PLAN_APPROVED
+    asked = _put_plan(w, 'hunter-2', 'plan-001.json', plan_record({**PLAN, 'summary': 'The first fixes.'}))
+    approved = _put_plan(w, 'hunter-4', 'plan-001.json', plan_record({**PLAN, 'summary': 'The approved fixes.'}))
+    planner.board.append(_review_task(w, 'task-3', 'plan-reviewer-3', asked))
+    assert tools.call('read_plan', {}).text == NO_PLAN_APPROVED   # (a request for changes approves nothing)
+    planner.board.append(_review_task(w, 'task-5', 'plan-reviewer-5', approved, verdict='approve'))
+    later = _put_plan(w, 'coordinator-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'Written after the approval.'}))
+    # (a record off its shape approves nothing, as the conductor reads it)
+    planner.board.append(_review_task(w, 'task-7', 'plan-reviewer-7', later, verdict='approve', schema='voc-review/0'))
+    read = tools.call('read_plan', {})
+    assert read.text.startswith(opened('plan:hunter-4', w.session.context.fence))
+    assert ('The approved fixes.' in read.text, 'Written after' in read.text) == (True, False)
+    other = f'ws/{WORKSPACE}/runs/01JD3R4NZXQ7Y2W8K4M6P9T0ZZ/hunter-1/commits/{HARNESS_COMMIT}/_plan/attempt-1/plan-001.json'
+    w.store.objects[other] = json.dumps(plan_record({**PLAN, 'summary': 'Another run.'})).encode()
+    planner.board.append(_review_task(w, 'task-6', 'plan-reviewer-6', other, verdict='approve'))
+    assert tools.call('read_plan', {}).text == NO_PLAN_APPROVED   # (the last approval names no plan of this run)

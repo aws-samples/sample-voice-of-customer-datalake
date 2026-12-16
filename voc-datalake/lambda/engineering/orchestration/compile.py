@@ -96,7 +96,7 @@ NOTE: Final = ('GENERATED from voc-datalake/templates/orchestration by `npm run 
 LEARN_CARD: Final = 'coach'
 ROW: Final = 120
 SIDE: Final = 280
-STEP_KINDS: Final = ('agent', 'board', 'quality_gate', 'map', 'reduce', 'stop_at_pr', 'end')
+STEP_KINDS: Final = ('agent', 'board', 'quality_gate', 'plan_check', 'map', 'reduce', 'stop_at_pr', 'end')
 TERMINAL: Final = frozenset({'stop_at_pr', 'end'})
 #: The files a bundle is compiled from (its source digest covers them).
 SOURCE_GLOBS: Final = ('_shared/*.md', 'agents/*/agent.yaml', 'agents/*/SKILL.md', 'automations/*.yaml',
@@ -275,7 +275,8 @@ def definition(template: Mapping[str, Any]) -> dict[str, Any]:
 
 def step_skills(template: Mapping[str, Any]) -> dict[str, str]:
     """Each step's skill reference: an agent step's own, a board's claimers' (``<step>.<role>``, the latest), a gate's
-    runner and final go (``<step>.runner``, ``<step>.final_go``)."""
+    runner and final go (``<step>.runner``, ``<step>.final_go``), (7.608.00) a plan check's reviewer
+    (``<step>.reviewer``)."""
     skills: dict[str, str] = {}
     for step in template['steps']:
         if 'agent' in step:
@@ -285,6 +286,8 @@ def step_skills(template: Mapping[str, Any]) -> dict[str, str]:
         if 'quality_gate' in step:
             gate = step['quality_gate']
             skills.update({f'{step["id"]}.runner': gate['runner'], f'{step["id"]}.final_go': gate['final_go']})
+        if 'plan_check' in step:
+            skills[f'{step["id"]}.reviewer'] = str(step['plan_check']['reviewer'])
     return skills
 
 

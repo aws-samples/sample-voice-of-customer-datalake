@@ -36,7 +36,7 @@ from engineering.board.model import DONE, Task
 from engineering.board.store import COORDINATE_TASK, BoardError, BoardStore
 from engineering.connectors.identity import WORKSPACE
 from engineering.flow.conductor import DONE as STEP_DONE
-from engineering.flow.conductor import PASSED, Plan
+from engineering.flow.conductor import GO, PASSED, Plan
 from engineering.flow.record import FAN_OUT, INHERITED, step_sk
 from engineering.learning.transcripts import MAX_CHUNK_BYTES, render
 from engineering.quality_gate.text import data_block, nonce
@@ -116,7 +116,11 @@ def may_restart(status: str, waiting_at: str, started_at: int, now: int) -> None
 def inherited_steps(plan: Plan | None) -> list[str]:
     """The steps a Resume's child takes as done: the parent's done (or passed) steps in the flow's order, up to the
     first that is not, never a quality gate nor a fixer's or builder's step (the child's gate judges the child's own
-    patch, which its fixer submits again from its seed). None for a run without a flow."""
+    patch, which its fixer submits again from its seed), and (7.608.00) a plan check only when it passed (the child
+    takes it as passed: the plan it approved is the parent's). A plan check the child does not inherit (one that did
+    not pass, or one after where the list stopped) cuts the list at its planner's first step (an agent step of its
+    planner's role), so the list stays a prefix of the flow: the child's reviewer reads only the child's own plans, so its planner
+    writes one again. None for a run without a flow."""
     if plan is None:
         return []
     found: list[str] = []
@@ -125,10 +129,16 @@ def inherited_steps(plan: Plan | None) -> list[str]:
         if step.type == 'start':
             continue
         role = str(step.params.get('role', ''))
-        if state.status not in (STEP_DONE, PASSED) or step.type == 'quality_gate' or role in PATCH_MAKERS:
+        passed = step.type != 'plan_check' or (state.status == STEP_DONE and state.verdict == GO)
+        if state.status not in (STEP_DONE, PASSED) or step.type == 'quality_gate' or role in PATCH_MAKERS or not passed:
             break
         found.append(step_id)
-    return found
+    planners = {str(check.params.get('planner') or 'coordinator') for check_id, check in plan.flow.steps.items()
+                if check.type == 'plan_check' and check_id not in found}
+    # (cut at the first planner step: the list stays the flow's prefix, so nothing after the planner is taken as done)
+    cut = next((at for at, step_id in enumerate(found) if plan.flow.steps[step_id].params.get('role') in planners),
+               len(found))
+    return found[:cut]
 
 
 def child_rows(parent_id: str, child_id: str, *, mode: str, actor: str, at: str, inherited: Sequence[str],

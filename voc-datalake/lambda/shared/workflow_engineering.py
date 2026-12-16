@@ -16,6 +16,9 @@ to the same answers by the shared fixture ``frontend/src/test/engineeringFlows.j
 - ``quality_gate``: the gate's own settings only (``engineering.quality_gate.gate``): ``max_rounds`` 1 to 5 (3 if left
   out), ``packs`` ``auto`` or a list of gate packs, ``final_go_model`` optional text, ``reviewers`` as the gate takes
   them; its arrows are labelled ``pass`` (GO) and ``fail`` (NO-GO), the ``fail`` one to a human decision point;
+- ``plan_check`` (7.608.00): ``reviewer`` the plan reviewer, ``planner`` the coordinator or the hunter,
+  ``max_rounds`` 1 to 3 (2 if left out); its arrows are labelled as a quality gate's, ``fail`` to a human decision
+  point;
 - ``learning_loop``: terminal (its arrows reach only ends) or right after a board (every arrow into it leaves one);
 - ``self_improvement``: alone in its flow (no other agent, map, board, gate or learning loop step) or terminal;
 - ``memory``: ``mode`` read | write, ``scope`` repo | role | person, ``limit`` 1 to 50 for a read;
@@ -50,7 +53,8 @@ editor keeps them as they are (D1; the editor and the assistant leave ``params``
   and ``pr`` (``ready``, the default, or ``draft``: how its pull request opens; merging is a person's). ``flow_settings``
   reads them with their defaults. The templates (voc-datalake/templates/orchestration/flows/) set all three.
 
-Only a quality gate's arrows carry a label; an engineering flow repeats through its board, so it declares no loops.
+Only a quality gate's or a plan check's arrows carry a label; an engineering flow repeats through its board, so it
+declares no loops.
 
 A flow may carry ``budget: {monthly_usd}``: what its runs may spend in a calendar month (UTC), from 0.01 to
 ``MAX_MONTHLY_BUDGET_USD`` dollars, in dollars and cents (an amount with more decimals is refused, never rounded:
@@ -71,8 +75,18 @@ SCHEMA_V2: Final = 'voc-workflow/2'
 NODE_STOP_AT_PR: Final = 'stop_at_pr'
 #: Another saved flow, run in a step's place (7.52.00): expanded before the run starts (shared/flow_expand.py).
 NODE_CALL_FLOW: Final = 'call_flow'
-ENGINEERING_NODE_TYPES: Final = ('agent', 'map', 'reduce', 'board', 'quality_gate', 'learning_loop',
+ENGINEERING_NODE_TYPES: Final = ('agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'learning_loop',
                                  'self_improvement', 'memory', NODE_CALL_FLOW, NODE_STOP_AT_PR)
+#: (7.608.00) A plan check step: the planner's plan reviewed before any build (engineering/flow/conductor.py), its
+#: settings, its planners and its reviewer, and the rounds it sends a plan back (2 by default: then a person); a
+#: step's shared ``assert`` too, checked as on every step (no check is placed on a plan check yet,
+#: ``ASSERTION_PLACES``: so only an empty list), and no ``max_parallel`` (one reviewer at a time).
+PLAN_CHECK_SETTINGS: Final = frozenset({'reviewer', 'planner', 'max_rounds', 'assert'})
+PLAN_CHECK_PLANNERS: Final = ('coordinator', 'hunter')
+PLAN_CHECK_REVIEWER: Final = 'plan-reviewer@latest'
+MAX_PLAN_CHECK_ROUNDS: Final = 3
+#: The steps whose two arrows a verdict picks: labelled pass and fail, the fail arrow to a person.
+VERDICT_STEPS: Final = frozenset({'quality_gate', 'plan_check'})
 #: The agent catalog's roles (engineering.connectors.identity AGENT_ROLES; a lockstep test holds the two together).
 ENGINEERING_ROLES: Final = ('mapper', 'understander', 'hunter', 'fixer', 'builder', 'committer', 'commit-reviewer',
                             'gate-runner', 'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'plan-reviewer',
@@ -163,6 +177,11 @@ GATE_NEEDS_BOTH_ARROWS: Final = ("a quality gate needs a 'pass' arrow (GO) and a
                                  'every arrow labelled')
 GATE_FAIL_TO_A_PERSON: Final = ("a quality gate's 'fail' arrow goes to a human decision point "
                                 '(an end step that needs a human)')
+PLAN_CHECK_NEEDS_BOTH_ARROWS: Final = ("a plan check needs a 'pass' arrow (the plan approved) and a 'fail' arrow (sent "
+                                       'back past its rounds), every arrow labelled')
+PLAN_CHECK_FAIL_TO_A_PERSON: Final = ("a plan check's 'fail' arrow goes to a human decision point (an end step that "
+                                      'needs a human)')
+ONLY_VERDICT_LABELS: Final = "only a quality gate's or a plan check's arrows carry a label (pass or fail)"
 ENDS_AT_A_STOP_AT_PR: Final = ('a committer or PR author ends the flow at a stop at PR: every way its work can end '
                                'is a stop at PR or a human decision point, and at least one is a stop at PR')
 #: A call's settings (``call_flow``) and how many named inputs it takes.
@@ -184,7 +203,7 @@ CARD_PINS: Final = "an agent from a Registry card pins its skill version (the ca
 _SKILL_VERSION = re.compile(r'(?:latest|v[1-9][0-9]{0,4})\Z')
 _INPUT_NAME = re.compile(r'[a-z][a-z0-9_]{0,39}\Z')
 _INPUT_TYPE = re.compile(r'[a-z][a-z0-9_./-]{0,39}\Z')
-_WORK = frozenset({'agent', 'map', 'board', 'quality_gate', 'learning_loop', NODE_CALL_FLOW})
+_WORK = frozenset({'agent', 'map', 'board', 'quality_gate', 'plan_check', 'learning_loop', NODE_CALL_FLOW})
 #: The steps whose ``budget_share`` is a part of the run's budget (an agent's; a call's, for the flow it runs).
 _SHARED_BUDGET = frozenset({'agent', NODE_CALL_FLOW})
 _TERMINAL = frozenset({'end', NODE_STOP_AT_PR})
@@ -414,7 +433,22 @@ def _start_issues(params: Mapping[str, Any]) -> list[str]:
     return issues
 
 
+def _plan_check_issues(params: Mapping[str, Any]) -> list[str]:
+    """(7.608.00) A plan check's settings: its reviewer (the plan reviewer), its planner and its rounds."""
+    issues = []
+    if set(params) - PLAN_CHECK_SETTINGS:
+        issues.append(f"a plan check's settings are {', '.join(sorted(PLAN_CHECK_SETTINGS))}")
+    if params.get('reviewer', PLAN_CHECK_REVIEWER) != PLAN_CHECK_REVIEWER:
+        issues.append(f"a plan check's params.reviewer is {PLAN_CHECK_REVIEWER}")
+    if params.get('planner', 'coordinator') not in PLAN_CHECK_PLANNERS:
+        issues.append(f"a plan check's params.planner is one of {', '.join(PLAN_CHECK_PLANNERS)}")
+    if not _whole(params, 'max_rounds', 1, MAX_PLAN_CHECK_ROUNDS, default=2):
+        issues.append(f"a plan check's params.max_rounds is a whole number from 1 to {MAX_PLAN_CHECK_ROUNDS}")
+    return issues
+
+
 _PARAMS = {'agent': _agent_issues, 'quality_gate': _gate_issues, 'board': _board_issues, 'map': _map_issues,
+           'plan_check': _plan_check_issues,
            'memory': _memory_issues, NODE_CALL_FLOW: _call_issues, 'start': _start_issues}
 
 
@@ -511,16 +545,17 @@ def _gate_arrow_issues(nodes: Mapping[str, Mapping[str, Any]], edges: Sequence[M
     issues: Issues = []
     for edge in edges:
         source, label = edge['source'], edge.get('label')
-        if label and nodes[source]['type'] != 'quality_gate':
-            issues.append(('only a quality gate\'s arrows carry a label (pass or fail)', source))
-    for node_id in (n for n, node in nodes.items() if node['type'] == 'quality_gate'):
+        if label and nodes[source]['type'] not in VERDICT_STEPS:
+            issues.append((ONLY_VERDICT_LABELS, source))
+    for node_id in (n for n, node in nodes.items() if node['type'] in VERDICT_STEPS):
+        gate = nodes[node_id]['type'] == 'quality_gate'
         out = [edge for edge in edges if edge['source'] == node_id]
         labels = {edge.get('label') for edge in out}
         if not out or labels - GATE_LABELS or not labels >= GATE_LABELS:
-            issues.append((GATE_NEEDS_BOTH_ARROWS, node_id))
+            issues.append((GATE_NEEDS_BOTH_ARROWS if gate else PLAN_CHECK_NEEDS_BOTH_ARROWS, node_id))
         failing = [nodes[edge['target']] for edge in out if edge.get('label') == 'fail']
         if any(target['type'] != 'end' or target['data']['params'].get('status') != 'needs_human' for target in failing):
-            issues.append((GATE_FAIL_TO_A_PERSON, node_id))
+            issues.append((GATE_FAIL_TO_A_PERSON if gate else PLAN_CHECK_FAIL_TO_A_PERSON, node_id))
     return issues
 
 

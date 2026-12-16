@@ -758,6 +758,10 @@
       "label": "Quality gate",
       "description": "Checks and review rounds on the change: GO goes on to the PR, NO-GO to a person."
     },
+    "plan_check": {
+      "label": "Plan check",
+      "description": "A reviewer checks the planner's plan before any build: approved goes on to the board, sent back past its rounds to a person."
+    },
     "learning_loop": {
       "label": "Learning loop",
       "description": "A retrospective that writes what the run learned to memory."

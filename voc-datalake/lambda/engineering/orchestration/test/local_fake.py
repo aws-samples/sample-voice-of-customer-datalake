@@ -374,20 +374,45 @@ def _hunt(run: LocalRun) -> None:
                                 [use('list_files', path='')], [use('read_file', path=case.source)],
                                 [use('run', argv=case.check)],
                                 [use('write_findings', package='.', shard='hunt', findings=[finding])],
-                                [use('post_subtask', title='Fix: ' + str(case.record['title'])[:180],
-                                     instructions=str(case.record['task']), paths=[case.source], step='board')],
-                                _finish('one bug confirmed by the case\'s check, one fix task posted')])))
+                                # (7.608.00: its fix is the run's plan, which the check reviews before the board)
+                                [use('write_plan', requirements=[{'id': 'R1', 'text': str(case.record['title'])[:200]}],
+                                     tasks=[_planned(case)])],
+                                _finish('one bug confirmed by the case\'s check, its fix written as the plan')])))
     run.out(f'    the hunter\'s check of the bug exited non-zero, as it should: {len(errors)} error result(s)')
     run.step_done('hunt')
+
+
+def _planned(case: Case) -> dict[str, Any]:
+    """(7.608.00) The hunter's plan of its one fix task: what the task says, as a plan's task."""
+    return {'id': 'T1', 'role': 'fixer', 'title': 'Fix: ' + str(case.record['title'])[:180],
+            'objective': str(case.record['task'])[:400], 'files': [case.source],
+            'acceptance_test': ' '.join(case.check[:3]), 'out_of_bounds': 'the code around the bug', 'covers': ['R1']}
+
+
+def _check(run: LocalRun) -> None:
+    """(7.608.00) The plan check: the plan reviewer reads the hunter's plan and approves it, by its own review,
+    before the board takes the fix."""
+    errors = run.coordinate([[use('read_flow')], *_post('plan-reviewer', 'check', 'task-2', 'Review the hunt\'s plan')],
+                            ('plan-reviewer-3', lambda: run.agent('plan-reviewer-3', [
+                                [use('read_plan')],
+                                [use('write_review', verdict='approve',
+                                     reasons=['the bug has its fix task, with the check that shows it'])],
+                                _finish('approved: every requirement has a tested task')])))
+    if errors:
+        raise FakeRunError(f'the plan reviewer was refused: {errors}')
+    [review] = [key for task in run.tasks() if task.role == 'plan-reviewer' for key in task.result_keys]
+    planned = json.loads(run.world.s3.get_object(Bucket=runtime_world.WORKSPACE_BUCKET, Key=review)['Body'].read())
+    run.out(f'    the plan reviewer judged the hunter\'s plan {planned["plan"].rsplit("/", 1)[-1]}: {planned["verdict"]}')
+    run.step_done('check')
 
 
 def _fix(run: LocalRun) -> None:
     case = run.case
     tests = [sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider']
     errors = run.coordinate(
-        [[use('read_board')], [use('launch_agent', task_id='task-2', role='fixer', language='python')],
-         [use('wait_for_agents')]],
-        ('fixer-3', lambda: run.agent('fixer-3', [
+        # (7.608.00: the coordinator posts the approved plan's fix task, as read_plan serves it)
+        [[use('read_plan')], *_post('fixer', 'board', 'task-3', 'Fix: ' + str(case.record['title'])[:180])],
+        ('fixer-4', lambda: run.agent('fixer-4', [
             [use('read_file', path=case.source)],
             *[[use('write_file', path=path, text=text)] for path, text in case.fixed.items()],
             [use('run', argv=case.check)], [use('run', argv=tests)],
@@ -414,8 +439,8 @@ def _board(run: LocalRun) -> None:
     approves it."""
     case = run.case
     _fix(run)
-    errors = run.coordinate(_post('commit-reviewer', 'board', 'task-3', 'Review the fix', patch=_patch(run)),
-                            ('commit-reviewer-4', lambda: run.agent('commit-reviewer-4', [
+    errors = run.coordinate(_post('commit-reviewer', 'board', 'task-4', 'Review the fix', patch=_patch(run)),
+                            ('commit-reviewer-5', lambda: run.agent('commit-reviewer-5', [
                                 [use('read_patch', page=1)], [use('read_file', path=case.source)],
                                 [use('write_findings', package='.', shard='review', findings=[{
                                     'file': case.source, 'line': case.line, 'severity': 'nit', 'rule': 'scope',
@@ -426,7 +451,7 @@ def _board(run: LocalRun) -> None:
                                 _finish('approved: no blocking finding')])))
     if errors:
         raise FakeRunError(f'the commit reviewer was refused: {errors}')
-    said = _said(run, 'commit-reviewer-4')
+    said = _said(run, 'commit-reviewer-5')
     found = _PATCH_READ.search(said)
     fixed = case.fixed[case.source].splitlines()[case.line - 1].strip()
     run.out(f'    the commit reviewer read the submitted patch {found[1] if found else "(none)"} '
@@ -442,13 +467,13 @@ def _unreadable_review(run: LocalRun) -> None:
     board's ``review.no_blocking`` fails, never passing on zero findings."""
     _fix(run)
     missing = f'{_patch(run).rsplit("/", 1)[0]}/task-9-00000000.diff'
-    run.coordinate(_post('commit-reviewer', 'board', 'task-3', 'Review the fix', patch=missing),
-                   ('commit-reviewer-4', lambda: run.agent('commit-reviewer-4', [
+    run.coordinate(_post('commit-reviewer', 'board', 'task-4', 'Review the fix', patch=missing),
+                   ('commit-reviewer-5', lambda: run.agent('commit-reviewer-5', [
                        [use('read_patch')],
                        [use('write_review', verdict='could_not_review',
                             reasons=['the submitted patch could not be read'])],
                        _finish('could not review: the patch could not be read')])))
-    refused = [line for line in _said(run, 'commit-reviewer-4').splitlines() if line.startswith('read_patch refused')]
+    refused = [line for line in _said(run, 'commit-reviewer-5').splitlines() if line.startswith('read_patch refused')]
     run.out(f'    the commit reviewer\'s read_patch: {refused[0] if refused else "answered"}')
     board = next(step for step in run.world.plan()['steps'] if step['step'] == 'board')
     run.out(f'    the board is {board["status"]}: {board.get("reason", "")}')
@@ -466,8 +491,8 @@ def _gate(run: LocalRun) -> str:
     # interpreter, which has pytest (the dependency step installs nothing here).
     run.patched.setattr(gate_tools.packs, 'plan', functools.partial(packs.plan, python=sys.executable))
     errors = run.coordinate(
-        [[use('read_board')], *_post('gate-runner', 'gate', 'task-4', 'Run the gate packs', patch=patch)],
-        ('gate-runner-5', lambda: run.agent('gate-runner-5', [
+        [[use('read_board')], *_post('gate-runner', 'gate', 'task-5', 'Run the gate packs', patch=patch)],
+        ('gate-runner-6', lambda: run.agent('gate-runner-6', [
             [use('run_gate')], [use('write_gate_record', verdict='GO', packs=['python'])],
             _finish('every check passed')])))
     if errors:
@@ -475,8 +500,8 @@ def _gate(run: LocalRun) -> str:
     [record] = [json.loads(body) for _, key, body in run.objects('gate-runner') if key.endswith('/record.json')]
     for check in record['rounds'][0]['checks']:
         run.out(f'    gate check {check["name"]}: {check["status"]}')
-    run.coordinate(_post('final-go', 'gate', 'task-5', 'The final go', patch=patch), ('final-go-6', lambda: run.agent(
-        'final-go-6', [[use('read_file', path=run.case.source)],
+    run.coordinate(_post('final-go', 'gate', 'task-6', 'The final go', patch=patch), ('final-go-7', lambda: run.agent(
+        'final-go-7', [[use('read_file', path=run.case.source)],
                        [use('write_gate_record', verdict='GO', reasons=['every check passed',
                                                                         'no blocking finding is open'])],
                        _finish('GO')])))
@@ -495,8 +520,8 @@ def _deliver(run: LocalRun, tree: str) -> None:
                                   branch=bug_hunt.BRANCH_NAMED))
         return [use('push_commit', message=title)]
 
-    run.coordinate(_post('committer', 'commit', 'task-6', 'Commit the fix', patch=patch), ('committer-7', lambda: run.agent(
-        'committer-7', [committing, _finish('pushed')])))
+    run.coordinate(_post('committer', 'commit', 'task-7', 'Commit the fix', patch=patch), ('committer-8', lambda: run.agent(
+        'committer-8', [committing, _finish('pushed')])))
     named = ("the fixer's patch and the gate's tree" if (told.get('patch'), told.get('tree')) == (patch, tree)
              else 'another patch or tree')
     run.out(f'    the committer was told {named}, on the branch {told.get("branch", "(none)")}')
@@ -509,8 +534,8 @@ def _deliver(run: LocalRun, tree: str) -> None:
         told.update(bug_hunt.told(opening, opens=bug_hunt.OPENS_NAMED))
         return [use('open_draft_pr', title=title, body=body)]
 
-    run.coordinate(_post('pr-author', 'pr_author', 'task-7', 'Open the pull request'), ('pr-author-8', lambda: run.agent(
-        'pr-author-8', [authoring, _finish('the pull request is open')])))
+    run.coordinate(_post('pr-author', 'pr_author', 'task-8', 'Open the pull request'), ('pr-author-9', lambda: run.agent(
+        'pr-author-9', [authoring, _finish('the pull request is open')])))
     run.out(f'    the PR author was told its pull request opens {told.get("opens", "(unsaid)")}')
     run.step_done('pr_author')
 
@@ -532,7 +557,9 @@ def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest
     api = BoardApi(BoardStore(client, runtime_world.TABLE, new_id=lambda: f'task-{next(counter)}'),
                    EventBridgePublisher(events, 'voc-engineering', 'voc.engineering/board'),
                    Inbox(client, runtime_world.TABLE), launcher=launcher,
-                   gate_records=lambda key: read_gate_record(workspace, key))
+                   gate_records=lambda key: read_gate_record(workspace, key),
+                   # (the board's own wiring: a done step's recorded outputs, 7.608.00 a plan check's reviews among them)
+                   outputs=workspace.read_bytes)
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(runtime_world.TABLE)
 
     def deliver(message: Message, seq: int) -> None:
@@ -568,6 +595,7 @@ def run_flow(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: in
         (Path(scratch) / 'home').mkdir()
         run = _start(Path(scratch) / 'world', case, flow, patched, out, issue)
         _hunt(run)
+        _check(run)
         if unreadable_review:
             _unreadable_review(run)
         else:

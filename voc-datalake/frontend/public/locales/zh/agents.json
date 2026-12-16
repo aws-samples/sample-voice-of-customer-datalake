@@ -764,6 +764,10 @@
       "label": "质量关卡",
       "description": "对变更的检查和评审轮次：GO 继续到 PR，NO-GO 交给人来决定。"
     },
+    "plan_check": {
+      "label": "计划检查",
+      "description": "在任何构建之前，审阅者检查计划者的计划：通过则进入看板，超过轮数仍被退回则交给人处理。"
+    },
     "learning_loop": {
       "label": "学习循环",
       "description": "一次回顾，把这次运行学到的内容写入记忆。"

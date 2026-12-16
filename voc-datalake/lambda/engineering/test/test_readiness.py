@@ -518,3 +518,13 @@ def test_every_docs_link_names_a_heading_of_the_doc() -> None:
         path, _, anchor = check.docs.partition('#')
         assert path == 'docs/autonomous-engineering.md'
         assert anchor in headings, check.docs
+
+
+def test_a_plan_checks_reviewer_and_planner_are_roles_the_flow_runs() -> None:
+    from engineering.flow.test.test_conductor_plan_check import _definition
+    assert {'plan-reviewer', 'hunter'} <= flow_roles(_definition('hunter'))
+    unnamed = _definition('coordinator')
+    check = next(item for item in unnamed['nodes'] if item['id'] == 'check')
+    del check['data']['params']['planner']   # (left out: the coordinator)
+    assert {'plan-reviewer', 'coordinator'} <= flow_roles(unnamed)
+    assert 'plan-reviewer' not in flow_roles(BUG_FLOW)

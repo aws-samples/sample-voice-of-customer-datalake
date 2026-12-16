@@ -781,6 +781,10 @@
       "label": "Contrôle qualité",
       "description": "Vérifications et tours de revue du changement : GO mène à la PR, NO-GO à une personne."
     },
+    "plan_check": {
+      "label": "Vérification du plan",
+      "description": "Un relecteur vérifie le plan du planificateur avant toute construction : approuvé, il passe au tableau ; renvoyé au-delà de ses tours, à une personne."
+    },
     "learning_loop": {
       "label": "Boucle d'apprentissage",
       "description": "Une rétrospective qui écrit en mémoire ce que l'exécution a appris."

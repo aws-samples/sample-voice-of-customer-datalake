@@ -53,6 +53,7 @@ export const NODE_CATALOGUE: Readonly<Record<WorkflowNodeType, NodeTypeSpec>> = 
   reduce: { group: 'engineering' },
   board: { group: 'engineering', params: { posters: ['coordinator'], claimers: ['fixer'], until: 'drained' } },
   quality_gate: { group: 'engineering', params: { max_rounds: 3, packs: 'auto' } },
+  plan_check: { group: 'engineering', params: { reviewer: 'plan-reviewer@latest', planner: 'coordinator', max_rounds: 2 } },
   learning_loop: { group: 'engineering' },
   self_improvement: { group: 'engineering' },
   memory: { group: 'engineering', params: { mode: 'read', scope: 'repo', limit: 10 } },
@@ -119,8 +120,9 @@ export function parseNodeType(value: string): WorkflowNodeType | null {
  */
 export function edgeLabelsFor(sourceType: WorkflowNodeType | undefined): readonly WorkflowEdgeLabel[] {
   if (sourceType === 'persona_review') return ['agreed', 'not_agreed']
-  // A quality gate: pass = GO (on to the stop at PR), fail = NO-GO (to a person).
-  if (sourceType === 'final_review' || sourceType === 'quality_gate') return ['pass', 'fail']
+  // A quality gate: pass = GO (on to the stop at PR), fail = NO-GO (to a person); (7.608.00) a plan check: pass =
+  // the plan approved (on to the board), fail = sent back past its rounds (to a person).
+  if (sourceType === 'final_review' || sourceType === 'quality_gate' || sourceType === 'plan_check') return ['pass', 'fail']
   return []
 }
 

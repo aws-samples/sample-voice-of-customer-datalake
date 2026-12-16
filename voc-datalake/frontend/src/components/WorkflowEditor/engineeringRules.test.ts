@@ -44,4 +44,45 @@ describe('engineeringParamsIssues', () => {
   ] as const)('refuses %s %j', (kind, params) => {
     expect(engineeringParamsIssues(kind, params)).not.toStrictEqual([])
   })
+
+  it('checks a plan check\'s settings in the server\'s words (7.608.00)', () => {
+    expect(engineeringParamsIssues('plan_check', { reviewer: 'plan-reviewer@latest', planner: 'hunter', max_rounds: 2 }))
+      .toStrictEqual([])
+    expect(engineeringParamsIssues('plan_check', { reviewer: 'plan-reviewer@latest', planner: 'hunter', assert: [] }))
+      .toStrictEqual([])
+    expect(engineeringParamsIssues('plan_check', { reviewer: 'commit-reviewer@latest', planner: 'builder', max_rounds: 4, packs: 'auto' }))
+      .toStrictEqual([
+        "a plan check's settings are assert, max_rounds, planner, reviewer",
+        "a plan check's params.reviewer is plan-reviewer@latest",
+        "a plan check's params.planner is one of coordinator, hunter",
+        "a plan check's params.max_rounds is a whole number from 1 to 3",
+      ])
+  })
+})
+
+describe('a plan check\'s arrows (7.608.00)', () => {
+  const node = (id: string, type: string, params: Record<string, unknown> = {}) => (
+    { id, type, position: { x: 0, y: 0 }, data: { title: id, params } })
+  const edge = (source: string, target: string, label?: string) => (
+    { id: `${source}-${target}-${label ?? ''}`, source, target, ...(label === undefined ? {} : { label }) })
+  const definition = (edges: ReturnType<typeof edge>[]) => ({
+    schema: 'voc-workflow/2', name: 'Bug hunt and fix', loops: [],
+    nodes: [node('start', 'start'), node('hunt', 'agent', { role: 'hunter', budget_share: 0.3 }),
+      node('check', 'plan_check', { reviewer: 'plan-reviewer@latest', planner: 'hunter' }),
+      node('board', 'board', { posters: ['coordinator'], claimers: ['fixer', 'committer'] }),
+      node('gate', 'quality_gate', { max_rounds: 3, packs: 'auto' }), node('pr', 'stop_at_pr'),
+      node('human', 'end', { status: 'needs_human' })],
+    edges,
+  })
+  const base = [edge('start', 'hunt'), edge('hunt', 'check'), edge('check', 'board', 'pass'), edge('board', 'gate'),
+    edge('gate', 'pr', 'pass'), edge('gate', 'human', 'fail')]
+  const messages = (edges: ReturnType<typeof edge>[]) => validateLocally(definition(edges)).map((issue) => issue.message)
+
+  it('passes both labelled arrows, the fail to a person, and names a missing or misplaced one as the server does', () => {
+    expect(messages([...base, edge('check', 'human', 'fail')])).toStrictEqual([])
+    expect(messages(base)).toContain("a plan check needs a 'pass' arrow (the plan approved) and a 'fail' arrow (sent back "
+      + 'past its rounds), every arrow labelled')
+    expect(messages([...base, edge('check', 'pr', 'fail')])).toContain("a plan check's 'fail' arrow goes to a human "
+      + 'decision point (an end step that needs a human)')
+  })
 })

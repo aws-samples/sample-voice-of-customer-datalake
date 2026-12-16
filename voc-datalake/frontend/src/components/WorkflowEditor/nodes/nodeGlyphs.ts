@@ -39,6 +39,7 @@ const ROLE_GLYPHS: Readonly<Record<string, LucideIcon>> = {
 const STEP_GLYPHS: Readonly<Partial<Record<WorkflowNodeType, LucideIcon>>> = {
   start: CirclePlay,
   quality_gate: ShieldCheck,
+  plan_check: ClipboardCheck,
   persona_review: MessagesSquare,
   call_flow: Workflow,
   board: KanbanSquare,

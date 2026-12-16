@@ -502,8 +502,9 @@ def test_the_overview_lights_the_runs_flow_from_its_own_copy(run) -> None:
     flow = {key: value for key, value in view['run'].items() if key.startswith('flow_')}
     assert (flow['flow_revision'], flow['flow_copied_at'], flow['flow_outcome']) == (
         7, '2026-11-14T09:00:00Z', {'outcome': 'running', 'at': None, 'reason': None})
-    assert (flow['flow_steps']['hunt'], flow['flow_steps']['board'], flow['flow_steps']['gate']) == (
-        'ready', 'collecting', 'waiting')
+    # (7.608.00: the board waits for the plan check after the hunt)
+    assert (flow['flow_steps']['hunt'], flow['flow_steps']['check'], flow['flow_steps']['board'],
+            flow['flow_steps']['gate']) == ('ready', 'waiting', 'waiting', 'waiting')
     # The run's own copy, as its start wrote it: what the monitor draws.
     assert flow['flow_definition'] == TEMPLATES['bug-hunt-and-fix']
     assert view['run']['expansion'] == []   # (7.52.00: a flow that calls no other)

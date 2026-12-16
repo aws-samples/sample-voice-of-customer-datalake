@@ -37,6 +37,7 @@ from typing import Any, Final, Literal, Protocol
 from engineering.connectors.hosts import FINE_GRAINED
 from engineering.runtime.harness.kiro_pin import kiro_model
 from engineering.runtime.harness.model_choice import bedrock_model, not_enabled
+from engineering.runtime.outputs import PLAN_REVIEWER
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN, MODES
 from shared.dynamo_values import string_list as _texts
 from shared.workflow_engineering import (
@@ -310,9 +311,14 @@ class Report:
 
 def flow_roles(definition: Mapping[str, Any]) -> frozenset[str]:
     """Every role a run of the flow launches: its agent steps', its boards' posters and claimers
-    (``workflow_engineering.step_roles``), a quality gate's runner and final go, and its coordinator."""
-    gate = any(node.get('type') == 'quality_gate' for node in step_nodes(definition))
-    return frozenset({*ALWAYS, *step_roles(definition), *(GATE_ROLES if gate else ())})
+    (``workflow_engineering.step_roles``), a quality gate's runner and final go, (7.608.00) a plan check's reviewer
+    and planner, and its coordinator."""
+    nodes = list(step_nodes(definition))
+    gate = any(node.get('type') == 'quality_gate' for node in nodes)
+    checks = [node for node in nodes if node.get('type') == 'plan_check']
+    planners = {str(((node.get('data') or {}).get('params') or {}).get('planner') or 'coordinator') for node in checks}
+    return frozenset({*ALWAYS, *step_roles(definition), *(GATE_ROLES if gate else ()),
+                      *(({PLAN_REVIEWER} | planners) if checks else ())})
 
 
 def flow_requires(definition: Mapping[str, Any], declared: object = None) -> dict[str, Any]:

@@ -764,6 +764,10 @@
       "label": "Qualitätsprüfung",
       "description": "Prüfungen und Review-Runden zur Änderung: GO geht weiter zum PR, NO-GO an eine Person."
     },
+    "plan_check": {
+      "label": "Planprüfung",
+      "description": "Ein Prüfer prüft den Plan des Planers vor jedem Build: freigegeben geht es zum Board, nach den letzten Runden zurückgewiesen an eine Person."
+    },
     "learning_loop": {
       "label": "Lernschleife",
       "description": "Eine Retrospektive, die festhält, was der Lauf gelernt hat."

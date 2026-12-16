@@ -781,6 +781,10 @@
       "label": "Controlo de qualidade",
       "description": "Verificações e rondas de revisão da alteração: GO segue para o PR, NO-GO para uma pessoa."
     },
+    "plan_check": {
+      "label": "Verificação do plano",
+      "description": "Um revisor confere o plano do planejador antes de qualquer construção: aprovado segue para o quadro; devolvido além das rodadas, para uma pessoa."
+    },
     "learning_loop": {
       "label": "Ciclo de aprendizagem",
       "description": "Uma retrospetiva que guarda na memória o que a execução aprendeu."

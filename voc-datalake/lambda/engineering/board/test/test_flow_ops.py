@@ -23,7 +23,7 @@ from engineering.bus.publish import EventBridgePublisher
 from engineering.connectors.identity import Caller
 from engineering.connectors.test.test_records import checked_record, gate_record
 from engineering.flow.record import FLOW_SK
-from engineering.flow.test.fixtures import STORED_7_47, TEMPLATES
+from engineering.flow.test.fixtures import FLOWS
 from engineering.quality_gate.record import GateRecord
 from engineering.rows import run_pk, run_rows
 from engineering.runtime.runs import RunCaps, RunStore
@@ -41,7 +41,7 @@ def _board(template: str | None, max_tasks: int = 20, gate_records: Any = None) 
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)
     RunStore(table).start(RUN, caps=RunCaps(max_tasks=max_tasks), now=1_700_000_000, flow='wf_bugs',
                           connection='repo-1', commit='a' * 40, actor='admin-1',
-                          flow_definition=encode_definition({**STORED_7_47, **TEMPLATES}[template]) if template
+                          flow_definition=encode_definition(FLOWS[template]) if template
                           else '',
                           flow_revision=3 if template else 0)
     return board_on(client, gate_records=gate_records)
@@ -57,8 +57,19 @@ def board_on(client: Any, **options: Any) -> Board:
     return Board(client, store, api, launcher, knowledge=None)
 
 
+#: (7.608.00) The Bug hunt flow as 7.607.00 shipped it, with no plan check (the hunter posts its fixes while it
+#: hunts): the board's own rules. The shipped flow's check is ``checked``'s.
+UNCHECKED = 'stored-7.613-bug-hunt-and-fix'
+
+
 @pytest.fixture
 def bugs() -> Iterator[Board]:
+    with mock_aws():
+        yield _board(UNCHECKED)
+
+
+@pytest.fixture
+def checked() -> Iterator[Board]:
     with mock_aws():
         yield _board('bug-hunt-and-fix')
 
@@ -109,6 +120,32 @@ def test_the_hunter_posts_its_fixes_on_the_board_while_it_hunts_within_who_posts
     assert call(bugs, HUNTER, op='post', role='fixer', flow_step='hunt', **fix)[0] == 403
 
 
+REVIEW = f'ws/default/runs/{RUN}/plan-reviewer-3/commits/{"a" * 40}/_review/attempt-1/review.json'
+
+
+def test_the_board_takes_no_fix_before_the_plan_check_passes_then_the_coordinators(checked: Board) -> None:
+    """(7.608.00) The shipped Bug hunt reviews the hunter's plan before its board takes any task: the hunter posts
+    none, nor the coordinator, before the check's reviewer approves the plan, by its
+    own review; then the coordinator posts the approved plan's fix and launches it."""
+    fix = {'title': 'Fix the paging bug', 'spec': {'instructions': 'Fix it.'}}
+    assert steps(call(checked, COORDINATOR, op='flow')[1])['board'] == 'waiting'
+    status, early = call(checked, HUNTER, op='post', role='fixer', flow_step='board', **fix)
+    assert (status, 'step board is waiting' in early['error']) == (409, True)
+    _ended(checked, 'hunter', 'hunt')
+    status, refused = call(checked, COORDINATOR, op='post', role='fixer', flow_step='board', **fix)
+    assert (status, 'step board is waiting' in refused['error']) == (409, True)
+    reviews = {REVIEW: json.dumps({'schema': 'voc-review/1', 'verdict': 'approve',
+                                   'reasons': ['every bug has its task']}).encode()}
+    _ended(checked, 'plan-reviewer', 'check', holder='plan-reviewer-3', keys=(REVIEW,))
+    guard = FlowGuard(checked.store, outputs=lambda key, _limit: reviews.get(key))
+    plan = guard.plan(RUN)
+    assert plan is not None
+    assert (plan.steps['check'].verdict, plan.steps['board'].status) == ('go', 'ready')
+    fields = guard.post_fields(RUN, {'flow_step': 'board'}, role='fixer', poster='coordinator', spec=fix['spec'],
+                               parent_task='')
+    assert fields.step == 'board'
+
+
 def test_a_hunters_fix_that_names_no_step_goes_on_the_board_that_takes_its_posts(bugs: Board) -> None:
     # (7.71.02) Its task never names the board step: the first live Bug fixer run's hunters had every post refused.
     fix = {'title': 'Fix the paging bug', 'spec': {'instructions': 'Fix it.'}}
@@ -146,7 +183,8 @@ def _finish(board: Board, task_id: str, agent: str, caller: Caller) -> None:
         assert call(board, caller, op='move', task_id=task_id, epoch=1, to=state)[0] == 200
 
 
-def test_the_coordinator_closes_a_board_only_once_its_turn_has_come_and_nothing_is_under_way(bugs: Board) -> None:
+def test_the_coordinator_closes_a_board_only_once_its_turn_has_come_and_nothing_is_under_way(
+        bugs: Board) -> None:
     status, refused = call(bugs, COORDINATOR, op='step', step='board', action='complete')
     assert (status, 'collecting' in refused['error']) == (409, True)
     hunt = post(bugs, role='hunter', flow_step='hunt')[1]['task']['task_id']
@@ -274,7 +312,7 @@ def test_a_final_go_that_ended_done_with_a_no_go_record_takes_the_gates_fail_arr
         return GateRecord.from_dict(checked_record() if key == RUNNER_KEY else gate_record(verdict))
 
     with mock_aws():
-        board = _board('bug-hunt-and-fix', gate_records=records)
+        board = _board(UNCHECKED, gate_records=records)
         _ended(board, 'hunter', 'hunt')
         assert call(board, COORDINATOR, op='step', step='board', action='complete')[0] == 200
         _ended(board, 'gate-runner', 'gate', holder='gate-runner-3', keys=(RUNNER_KEY,))
@@ -314,7 +352,7 @@ PATCH = f'ws/default/runs/{RUN}/fixer-2/commits/{"a" * 40}/_patches/attempt-1/ta
 def test_a_final_go_judging_a_patch_is_taken_only_after_the_gate_runners_go_on_it(
         checked: dict[str, Any], named: str, status: int) -> None:
     with mock_aws():
-        board = _board('bug-hunt-and-fix', gate_records=lambda _key: GateRecord.from_dict(checked))
+        board = _board(UNCHECKED, gate_records=lambda _key: GateRecord.from_dict(checked))
         _ended(board, 'hunter', 'hunt')
         assert call(board, COORDINATOR, op='step', step='board', action='complete')[0] == 200
         _ended(board, 'gate-runner', 'gate', holder='gate-runner-3', keys=(RUNNER_KEY,), patch=PATCH)

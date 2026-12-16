@@ -44,20 +44,20 @@ def _at_the_commit_step_with_its_committer_at_a_person(flow: BugHunt,
     read the flow at the person and finished, and the next tick sent the run to ``flow:commit``. The fixer's patch and
     the tree the gate judged."""
     coordinator, patch, tree = through_the_gate(flow, monkeypatch)
-    coordinate(coordinator, _post_and_launch('committer', 'commit', 'task-6', 'Commit the slug fix', patch=patch))
-    flow.run_agent('committer-7', [_done('the push was refused')], monkeypatch)
+    coordinate(coordinator, _post_and_launch('committer', 'commit', 'task-7', 'Commit the slug fix', patch=patch))
+    flow.run_agent('committer-8', [_done('the push was refused')], monkeypatch)
     assert coordinate(coordinator, [[use('read_flow')], _done('the flow waits at a person at commit')]) == 'done'
     sessions = handler._supervisor().sessions
     for agent_id in ['coordinator-1', *flow.launcher.launched]:
         session = sessions.get(RUN, agent_id)
         assert session is not None
-        sessions.save(replace(session, status='needs_human' if agent_id == 'committer-7' else 'done', exec_id=None))
+        sessions.save(replace(session, status='needs_human' if agent_id == 'committer-8' else 'done', exec_id=None))
     handler.lambda_handler({'action': 'tick'}, None)
     store = flow.api.store
     run = handler._runs().get(RUN)
     assert run is not None
     assert (run.status, run.waiting_at, store.task('default', RUN, COORDINATE_TASK).state,
-            store.task('default', RUN, 'task-6').state) == ('needs_human', 'flow:commit', 'done', 'needs_human')
+            store.task('default', RUN, 'task-7').state) == ('needs_human', 'flow:commit', 'done', 'needs_human')
     return patch, tree
 
 
@@ -70,24 +70,24 @@ def test_a_resume_at_the_commit_step_posts_a_new_committer_task_and_the_run_ends
     # task for a new coordinator, launched at its next attempt.
     store = flow.api.store
     [retried] = [task for task in store.tasks('default', RUN) if task.role == 'committer' and task.state == 'open']
-    first = store.task('default', RUN, 'task-6')
+    first = store.task('default', RUN, 'task-7')
     assert (retried.flow_step, retried.posted_by, json.loads(retried.spec), retried.title) == (
         'commit', f'human:{STARTER}', json.loads(first.spec), first.title)
     task = store.task('default', RUN, COORDINATE_TASK)
-    assert (task.state, task.attempt, task.launched_agent) == ('open', 2, 'coordinator-8')
-    assert statuses(flow.plan('coordinator-8'))['commit'] == 'running'
+    assert (task.state, task.attempt, task.launched_agent) == ('open', 2, 'coordinator-9')
+    assert statuses(flow.plan('coordinator-9'))['commit'] == 'running'
 
     # The new coordinator launches it; the committer pushes, the PR author opens the pull request from the branch.
-    coordinator = flow.coordinator('coordinator-8', attempt=2)
+    coordinator = flow.coordinator('coordinator-9', attempt=2)
     coordinate(coordinator, [[use('read_flow')], [use('read_board')],
                              [use('launch_agent', task_id=retried.task_id, role='committer', language='python')]])
-    pushed_by(flow, 'committer-9', patch, tree, monkeypatch, coordinator='coordinator-8')
-    opened_by(flow, coordinator, 'task-7', 'pr-author-10', tree, monkeypatch)
+    pushed_by(flow, 'committer-10', patch, tree, monkeypatch, coordinator='coordinator-9')
+    opened_by(flow, coordinator, 'task-8', 'pr-author-11', tree, monkeypatch)
     # (7.71.04) The flow's end says how the pull request opened, as the run's META says: ready for review.
-    plan = flow.plan('coordinator-8')
+    plan = flow.plan('coordinator-9')
     assert (plan['outcome'], plan['reason']) == ('finished', 'the flow ends at the pull request, ready for review')
     assert coordinate(coordinator, [[use('read_flow')], _done('the pull request is open, ready for review')]) == 'done'
     assert flow.host.writes == [('push_bundle', run_branch(RUN), tree), ('open_or_update_draft_pr', run_branch(RUN),
                                                                          tree)]
-    ends_done_at_the_next_tick(flow, coordinators=('coordinator-1', 'coordinator-8'))
+    ends_done_at_the_next_tick(flow, coordinators=('coordinator-1', 'coordinator-9'))
 

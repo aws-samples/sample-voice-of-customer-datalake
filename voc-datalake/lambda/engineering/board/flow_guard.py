@@ -27,7 +27,7 @@ from engineering.connectors.identity import WORKSPACE
 from engineering.flow.assertion_record import Read, record_assertions
 from engineering.flow.conductor import Flow, FlowError, Plan
 from engineering.flow.ledger import FINAL_GO_ROLE, GATE_RUNNER_ROLE, ReadRecord, checked_go, newest_record
-from engineering.flow.record import ADDED, DONE, FAN_OUT, FlowRecord, step_sk
+from engineering.flow.record import ADDED, DONE, FAN_OUT, FlowRecord, review_reader, step_sk
 from engineering.runtime.checkout import check_sparse_path
 from engineering.runtime.interface import RuntimeRefused
 from shared.logging import logger
@@ -120,6 +120,9 @@ class FlowGuard:
         self.outputs = outputs
         self.packaged = packaged
         self.record = FlowRecord(store.client, store.table)
+        #: (7.608.00) A plan reviewer's ``voc-review/1`` record by its key, through the recorded outputs' read (none
+        #: without it: a plan check's round is then the one the board recorded).
+        self.reviews = review_reader(outputs) if outputs is not None else None
 
     def _flow(self, run_id: str) -> Flow | None:
         """The run's copy of its flow (None: started without one); a copy the conductor cannot follow is the run's
@@ -137,7 +140,7 @@ class FlowGuard:
             return None
         listed = self.store.tasks(WORKSPACE, run_id) if tasks is None else tasks
         return self.record.plan_of(flow, WORKSPACE, run_id, listed, self.store.meta(WORKSPACE, run_id),
-                                   read=self.read)
+                                   read=self.read, reviews=self.reviews)
 
     def post_fields(self, run_id: str, body: Mapping[str, Any], *, role: str, poster: str, spec: Mapping[str, Any],
                     parent_task: str, person: bool = False) -> PostFields:
@@ -156,7 +159,7 @@ class FlowGuard:
             return PostFields()
         tasks = self.store.tasks(WORKSPACE, run_id)
         plan = self.record.plan_of(flow, WORKSPACE, run_id, tasks, self.store.meta(WORKSPACE, run_id),
-                                   read=self.read)
+                                   read=self.read, reviews=self.reviews)
         if not step and person and not shard:
             return PostFields()
         if not step and poster != COORDINATOR and not person:
@@ -174,8 +177,9 @@ class FlowGuard:
         if plan.flow.steps[step].type == QUALITY_GATE and role == FINAL_GO_ROLE:
             _judges_the_checked_patch(tasks, run_id, step, spec, self.read)
         closed = (step_sk(step, DONE),)
-        if plan.flow.steps[step].type != 'agent':
+        if plan.flow.steps[step].type not in ('agent', 'plan_check'):
             return PostFields(step, shard, absent=closed)   # (a board or a gate takes several tasks at once)
+        # (an agent step, and (7.608.00) a plan check, its reviewer or its planner: one task at a time, its slot)
         ended = sum(task.flow_step == step and task.shard == shard and task.state in FINAL for task in tasks)
         return PostFields(step, shard, slot_sk(step, shard, ended), absent=closed)
 
@@ -212,18 +216,22 @@ class FlowGuard:
 
     def view(self, run_id: str, actor: str) -> dict[str, Any]:
         """The ``flow`` op: the plan as data for the run coordinator; each step it passed as not yet run is recorded
-        (once, create-only) on the way."""
-        plan = self.plan(run_id)
+        (once, create-only) on the way. The run's tasks are listed once (7.608.00), so every record is paired with the
+        tasks its plan was read from."""
+        tasks = self.store.tasks(WORKSPACE, run_id)
+        plan = self.plan(run_id, tasks)
         if plan is None:
             return {'flow': None, 'note': NO_FLOW}
         at = self.store.now().isoformat()
         self.record.mark_not_yet_run(WORKSPACE, run_id, plan, actor=actor, at=at)
         if self.read is not None:   # (the verdicts read from their records, kept for the readers without them)
-            self.record.record_verdicts(WORKSPACE, run_id, plan, self.store.tasks(WORKSPACE, run_id), actor=actor,
-                                        at=at)
+            self.record.record_verdicts(WORKSPACE, run_id, plan, tasks, actor=actor, at=at)
+        if self.outputs is not None:   # (7.608.00: the plan checks' rounds read from their reviews, kept likewise;
+            # paired with the very task list the plan read them from, never a second listing)
+            self.record.record_plan_rounds(WORKSPACE, run_id, plan, tasks, actor=actor, at=at)
         if self.outputs is not None:   # (7.51.00: each done step's assertions, recorded once at its attempt)
             record_assertions(self.store.client, self.store.table, WORKSPACE, run_id, plan,
-                              self.store.tasks(WORKSPACE, run_id), self.record.rows(WORKSPACE, run_id),
+                              tasks, self.record.rows(WORKSPACE, run_id),
                               self.store.meta(WORKSPACE, run_id), self.record.definition(WORKSPACE, run_id),
                               self.outputs, actor=actor, at=at)
         return {'flow': plan.view()}

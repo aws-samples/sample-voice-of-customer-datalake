@@ -16,7 +16,7 @@ from engineering.bus.publish import new_event_id
 from engineering.bus.schema import parse
 from engineering.bus.test.messages import message
 from engineering.conversation.store import ConversationStore
-from engineering.flow.test.fixtures import TEMPLATES
+from engineering.flow.test.fixtures import FLOWS
 from engineering.runtime import handler, restart
 from engineering.runtime.checkpoints import CheckpointReader, artifact_prefix, checkpoint_prefix
 from engineering.runtime.harness import seed
@@ -45,7 +45,7 @@ def _parent(monkeypatch: pytest.MonkeyPatch) -> tuple[BoardStore, str, str]:
     monkeypatch.setattr(handler, '_hand_on_launch', lambda *_: None)
     handler.start_handler({'action': 'start_run', 'run_id': PARENT, 'max_tasks': 10, 'goal': 'fix the floors',
                            'connection': 'conn-1', 'commit': COMMIT, 'language': 'python', 'repo': 'example/app',
-                           'flow': 'wf_bug', 'flow_definition': encode_definition(TEMPLATES['bug-hunt-and-fix']),
+                           'flow': 'wf_bug', 'flow_definition': encode_definition(FLOWS['stored-7.613-bug-hunt-and-fix']),
                            'flow_revision': 3, 'actor': 'admin-1'}, None)
     store = BoardStore(_client(), TABLE, new_id=new_event_id)
     flows = FlowGuard(store)

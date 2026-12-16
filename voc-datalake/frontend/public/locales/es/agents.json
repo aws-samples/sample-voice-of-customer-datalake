@@ -781,6 +781,10 @@
       "label": "Control de calidad",
       "description": "Comprobaciones y rondas de revisión del cambio: GO sigue al PR, NO-GO va a una persona."
     },
+    "plan_check": {
+      "label": "Revisión del plan",
+      "description": "Un revisor comprueba el plan del planificador antes de construir nada: aprobado pasa al tablero; devuelto más allá de sus rondas, a una persona."
+    },
     "learning_loop": {
       "label": "Ciclo de aprendizaje",
       "description": "Una retrospectiva que guarda en la memoria lo que aprendió la ejecución."
