@@ -206,7 +206,7 @@ M3's code (the owner's yes of 12-14): the pieces `run --apply --hold` and
   name. A processed copy due by its source's date
   whose source the bucket's rule removed is no copy more. The runbook names its cost, its memory and its one limit
   (docs/deployment.md, "The verify's objects"). The M2 store gains `read_back_object` (a store built without it
-  refuses, `object_read_not_wired`); migration_verify.py's `tally_differences` is public. From 4f's review: a store naming no raw or import bucket refuses `objects_bucket_missing` too; an
+  refuses, `object_read_not_wired`); migration_verify.py's `tally_differences` is public. Also, a store naming no raw or import bucket refuses `objects_bucket_missing` too; an
   unwired HEAD's refusal is pinned.
 - **A copy whose source is gone from the deployment stops M3, named** (a trust bug:
   D5). delta-gone's object half (scripts/workspaces/migration_objects_gone.py, migrate_copy.py
@@ -284,7 +284,7 @@ M3's code (the owner's yes of 12-14): the pieces `run --apply --hold` and
   the mark is M4's rollback (the erasure waits for M3's hold, and the stopped run resumes only while the hold stands),
   and a retention window needs no rerun (the next daily window reaches default's copy). `test_migration_objects_gone.py`: the runs' cap and each read unwired said unread by name;
   `test_gone_labels.py`: source runs exactly at the cap are all kept.
-- **Step 7's last check of the MCP tokens and OAuth grants** :
+- **Step 7's last check of the MCP tokens and OAuth grants**:
   `scripts/workspaces/migration_last_check_tokens.py` reads every token and grant row again (a page at a time, the
   hold renewed before each, their routing fields only, never a secret's hash) and compares each one naming default
   with step 5's serving record, by their routing fields only (the ones step 5 recorded; another field is neither
@@ -304,7 +304,7 @@ M3's code (the owner's yes of 12-14): the pieces `run --apply --hold` and
   the opening with the CLI (below). The runbook (docs/deployment.md, step 7's last check): the tokens' carry and
   stops; an erasure may run at the hold's end before a rollback (its audit row says when), and
   `aws` may be a credentials fault.
-- **Rule A's time bound** :
+- **Rule A's time bound**:
   `shared/gone_labels.py`'s tombstone covers a gone key's copy only when its `deleted_at` is after the copy's newest
   version (`tombstone_covers`; `erased_ids` now reads `deleted_at`): a copy made after its item's erasure (ingested
   again, removed by hand) is not that erasure's, and a time unknown (no versions, an undated one, no `deleted_at`, one
@@ -317,7 +317,7 @@ M3's code (the owner's yes of 12-14): the pieces `run --apply --hold` and
   copy's newest erases it, one between keeps it; a stale tombstone under a later run leaves the copy to the run; the
   versions read once; a key of another family alone reads no runs; `tombstone_covers`' table; a tombstone whose copy
   has no versions left keeps it (a copy already deleted after its erasure reads `gone (no tombstone)`, never erased).
-- **The comparison M4's rollback is given, its first parts** :
+- **The comparison M4's rollback is given, its first parts**:
   `scripts/workspaces/migration_rollback_compare.py` `compare`, the rollback's `RollbackSteps.compare` (now given
   default's id too), under the rollback's own hold, read-only: the projects (`verify_projects`), the members
   (`last_check_members`: a member removed from default during the hold, its audit row saying so, kept and named,
@@ -325,7 +325,7 @@ M3's code (the owner's yes of 12-14): the pieces `run --apply --hold` and
   `rows_not_compared` until the rows' part (below); the first refusal is the comparison's, named by its part
   (`compare_step`). The objects are not read back (the verify read every byte under the same
   freeze, and an erasure's removal is right to keep). `rollback --apply` stayed refused (`compare_not_built`) until this release's lift.
-- **The participants read again right before the mark** : the opening's
+- **The participants read again right before the mark**: the opening's
   new `OpeningSteps.reread`, after the last check and right before `mark_opening_begun` (the last read before it):
   `migration_m3_checks.py` `reread_participants`, step 7's rows check on the participants' table alone. An
   unsubscribe since the last check is carried and named; any other difference stops the opening (`reread_refused`,
@@ -337,7 +337,7 @@ M3's code (the owner's yes of 12-14): the pieces `run --apply --hold` and
   before the mark; its stop before the mark, the rollback left open; the report's line; `test_migration_m3_reread.py`
   on moto after the last check: an unsubscribe since carried and named, any other difference a stop writing nothing,
   the run's hold renewed, an AWS error the run's own).
-- **M3's two checks composed** : `scripts/workspaces/migration_m3_checks.py`. `verify_all`, the verify
+- **M3's two checks composed**: `scripts/workspaces/migration_m3_checks.py`. `verify_all`, the verify
   `run_step` is given: `verify_rows`, `verify_projects`, `verify_members`, `verify_settings`, `verify_objects_gone`,
   then `migration_readback.verify_objects`, in that order; ready, the parts' summaries merged as the mark's summary,
   counts only (a count by family, `objects_expired`, as its total: else the mark's `summary_of` refused it and no

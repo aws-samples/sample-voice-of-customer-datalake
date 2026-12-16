@@ -3,17 +3,11 @@ scripts/workspaces/migrate_cutover.py ``LIFT_UPGRADE_NOTES``, ``lift_notes_missi
 
 The owner accepted question 13 (2026-12-10 23:23, "1. accept"): after the move a deployment token routed into default
 loses the agents tools (api/mcp_global_handler.py ``NOT_OFFERED_TO_A_WORKSPACE_TOKEN``), named in the upgrade notes of
-the release that lifts ``run --apply``. That release does not exist yet, so the note is held here. While M3's command
-line still refuses ``run --apply`` (``RUNS_AFTER_M3_2``) no release newer than the one that brought this check names
-the note yet; once it does not, one of them must (the lifting release, or the one after it, never repeated after).
+the release that lifts ``run --apply``. 7.603.00 lifted it (``RUNS_AFTER_M3_2`` is gone), so a release newer than the
+one that brought this check must name the note (the lifting release, or one after it, never repeated after).
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
-from typing import Any
-
-import boto3
 import pytest
 
 from api import mcp_global_handler
@@ -22,33 +16,6 @@ from shared.test.test_migrate_cutover_paths import cutover_script  # noqa: F401 
 
 CHANGELOG = repo_root().parent / 'CHANGELOG.md'
 Q13 = 'question 13'
-
-
-class _NoAws:
-    """A boto3 session that never reaches AWS: any client it is asked for fails (a lifted path reads nothing real)."""
-
-    def __init__(self, *_args: Any, region_name: str = '', **_kwargs: Any) -> None:
-        self.region_name = region_name
-
-    def client(self, *_args: Any, **_kwargs: Any) -> Any:
-        raise RuntimeError('no AWS in this test')
-
-    def resource(self, *_args: Any, **_kwargs: Any) -> Any:
-        raise RuntimeError('no AWS in this test')
-
-
-def _run_apply_refused(script, monkeypatch, tmp_path: Path) -> bool:
-    """Whether M3's command line still refuses ``run --apply --hold`` before any read (``RUNS_AFTER_M3_2``): any other
-    report (an answer, another refusal, an error past the refusal) counts as lifted. Nothing can reach AWS."""
-    def never(*_args: Any, **_kwargs: Any) -> Any:
-        raise RuntimeError('the stacks were read')
-
-    monkeypatch.setattr(boto3.session, 'Session', _NoAws)
-    monkeypatch.setattr(script.m1, 'read_deployment', never)
-    monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc1234', True))
-    path = tmp_path / f'report-{len(list(tmp_path.iterdir()))}.json'  # main never overwrites a report
-    script.main(['run', '--apply', '--hold', '--region', 'us-west-2', '--report', str(path)])
-    return json.loads(path.read_text()).get('reason') == script.RUNS_AFTER_M3_2
 
 
 def _changelog(*sections: str) -> str:
@@ -60,20 +27,9 @@ NOTE = ("### Upgrade notes\n\n- **Routed MCP tokens lose the agents tools** (que
 BRINGING = '## [7.598.00] - 2026-12-15\n\nAdds `LIFT_UPGRADE_NOTES`.\n\n'
 
 
-def test_the_release_that_lifts_run_apply_names_its_upgrade_notes(script, monkeypatch, tmp_path):
-    missing = script.lift_notes_missing(CHANGELOG.read_text(encoding='utf-8'))
-    if _run_apply_refused(script, monkeypatch, tmp_path):
-        assert missing == [Q13]  # not lifted yet: no release names it early
-    else:
-        assert missing == []
-
-
-def test_a_lift_is_seen_today_refused_and_lifted_when_the_refusal_goes(script, monkeypatch, tmp_path):
-    """The check above only bites if it can tell a lift: today the refusal stands; with ``run_apply_refused`` gone (a
-    lifted ``run --apply`` goes on to read the stacks) it is seen as lifted."""
-    assert _run_apply_refused(script, monkeypatch, tmp_path) is True
-    monkeypatch.setattr(script, 'run_apply_refused', lambda _now: script.m1.read_deployment(None, ''))
-    assert _run_apply_refused(script, monkeypatch, tmp_path) is False
+def test_the_release_that_lifts_run_apply_names_its_upgrade_notes(script):
+    """``run --apply`` is lifted (7.603.00), so the repository's CHANGELOG names question 13 in a newer release."""
+    assert script.lift_notes_missing(CHANGELOG.read_text(encoding='utf-8')) == []
 
 
 def test_a_newer_release_without_the_note_misses_question_13(script):
