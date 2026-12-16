@@ -18,6 +18,47 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.604.00] - 2026-12-16
+
+The owner's (d) (12-15 18:05: "yes to (d)"), part (1), voc-lead's 18:07: the processor's idempotency record no longer
+keeps a copy of the item it processed (TENETS.md D5).
+
+### Fixed
+
+- **An erased item no longer comes back from the idempotency store.** `_process_feedback_idempotent` (Powertools
+  `idempotent_function`, 1 h) stored the whole processed item, the customer's text and its enrichment, in
+  voc-idempotency and in each warm processor's memory, and a redelivery within that hour replayed it into
+  `write_to_dynamodb`: an item erased meanwhile was put back. Now the idempotent function processes and writes the
+  item itself (`_process_and_write`), and its result, the one the record stores and the warm cache keeps, is the
+  outcome only (`{status, feedback_id}`, a refresh's `{status: source_update_<decision>, feedback_id}`, or a
+  skip's `{status, reason}`: none holds content). A redelivery within the hour replays the outcome and writes
+  nothing; its upload file still joins the stored item (`_link_skipped`: the key names no file, so the same row in
+  another upload is a replay too) and it is counted (`IdempotencyReplayed`). An exception before or after the write
+  deletes the in-progress record and the retry processes again (after a write, the retry's own duplicate check
+  finds the item: a skipped duplicate, nothing overwritten); an invocation killed outright leaves the in-progress
+  record to its expiry, then the retry is a duplicate by `process_feedback`'s check. A write that fails (a throttle)
+  now enriches again on its retry, where the stored item was replayed before: more model calls under throttling,
+  never a copy kept.
+  - A replay of a message redelivered after its record's hour, or redriven from the DLQ, still processes it again:
+    that is (2), the tombstone check before the put, which waits for the owner.
+
+### Tests
+
+- processor/test/test_idempotency_outcome.py (new, 6 cases, real Powertools idempotency on a moto table): the stored
+  result holds no text and a redelivery writes nothing; a crash before the write still processes on retry; a crash
+  after the write skips on retry; a record a release before stored (the item) still replays its item; a copy in
+  another upload file within the hour still links its file (after a written first copy, and after a duplicate).
+  Red first on 69b868a53: 3 of the first 4 (the text stored; the retry answered from the stored item; no
+  `_process_and_write`); the link cases red on the review's round-1 tree.
+  processor/test/test_handler_mutation.py: its two idempotency tests now pin the outcome, not the item.
+
+### Upgrade notes
+
+- Records written before this deploy hold the item and are answered as before (the item written, once) until they
+  age out: within the hour of the deploy, or the TTL's lag (DynamoDB's TTL can take up to 48 hours to delete one). An
+  erasure in that window can still be undone by such a replay; deploy it outside an erasure's run, or rerun the
+  erasure after the hour.
+
 ## [7.603.00] - 2026-12-15
 
 M3's code (the owner's yes of 12-14): the pieces `run --apply --hold` and

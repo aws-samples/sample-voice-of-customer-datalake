@@ -947,7 +947,8 @@ class TestRecordHandlerResponses:
 class TestRecordHandlerIdempotency:
     @patch('processor.handler.write_to_dynamodb')
     @patch('processor.handler.process_feedback')
-    @patch('processor.handler._process_feedback_idempotent', return_value={'feedback_id': 'fid-3'})
+    # (7.604.00) the idempotent call writes the item itself and answers its outcome
+    @patch('processor.handler._process_feedback_idempotent', return_value={'status': 'success', 'feedback_id': 'fid-3'})
     def test_with_a_store_and_a_config_the_idempotent_path_is_keyed_platform_colon_id(
         self, idempotent, process, write, sample_sqs_record,
     ):
@@ -958,10 +959,10 @@ class TestRecordHandlerIdempotency:
         assert result == {"status": "success", "feedback_id": 'fid-3'}
         idempotent.assert_called_once_with(
             raw_record=validated, idempotency_key='webscraper:test-source-id-123',
-            persistence_store=layer, config=config, scope=None,
+            persistence_store=layer, config=config, scope=None, ran=[],   # (7.604.00) the replay flag, unset
         )
         process.assert_not_called()
-        write.assert_called_once_with({'feedback_id': 'fid-3'}, None)
+        write.assert_not_called()
 
     @pytest.mark.parametrize(('layer', 'config'), [(MagicMock(name='layer'), None), (None, MagicMock(name='config'))])
     @patch('processor.handler.write_to_dynamodb')
@@ -986,7 +987,7 @@ class TestRecordHandlerIdempotency:
         assert result == {"status": "skipped", "reason": "idempotency_in_progress"}
         idempotent.assert_called_once_with(
             raw_record=sample_sqs_record, idempotency_key='webscraper:test-source-id-123',
-            persistence_store=layer, config=config, scope=None,
+            persistence_store=layer, config=config, scope=None, ran=[],   # (7.604.00) the replay flag, unset
         )
         assert log.info.call_args_list == [
             call("Processing feedback from webscraper/test-source-id-123"),
@@ -997,8 +998,9 @@ class TestRecordHandlerIdempotency:
 
 
 class TestProcessFeedbackIdempotentWrapper:
-    @patch('processor.handler.process_feedback', return_value={'feedback_id': 'fid-5'})
-    def test_the_second_call_with_the_same_key_is_answered_from_the_store(self, process):
+    @patch('processor.handler.write_to_dynamodb', return_value=True)
+    @patch('processor.handler.process_feedback', return_value={'feedback_id': 'fid-5', 'llm_metadata': {}})
+    def test_the_second_call_with_the_same_key_is_answered_from_the_store(self, process, write):
         with mock_aws():
             client = boto3.client('dynamodb', region_name='us-east-1')
             client.create_table(
@@ -1014,15 +1016,17 @@ class TestProcessFeedbackIdempotentWrapper:
             second = handler._process_feedback_idempotent(**kwargs)
             rows = client.scan(TableName='idem')['Items']
 
-        assert first == {'feedback_id': 'fid-5'}
-        assert second == {'feedback_id': 'fid-5'}
+        # (7.604.00) the outcome, never the item, is what the store answers and keeps
+        assert first == {'status': 'success', 'feedback_id': 'fid-5'}
+        assert second == {'status': 'success', 'feedback_id': 'fid-5'}
         process.assert_called_once_with({'id': 'abc'}, None)
+        write.assert_called_once()
         key_hash = hashlib.md5(json.dumps('webscraper:abc', sort_keys=True).encode(), usedforsecurity=False).hexdigest()
         (row,) = rows
         assert _string_attribute(row, 'id').endswith(
             f'processor.handler._process_feedback_idempotent.<locals>._inner#{key_hash}')
         assert _string_attribute(row, 'status') == 'COMPLETED'
-        assert json.loads(_string_attribute(row, 'data')) == {'feedback_id': 'fid-5'}
+        assert json.loads(_string_attribute(row, 'data')) == {'status': 'success', 'feedback_id': 'fid-5'}
 
 
 class TestSafeSegmentRefusesATrailingNewline:

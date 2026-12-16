@@ -1335,35 +1335,8 @@ def _process_record(raw_record: dict) -> dict:
         if radar_result is not None:
             return radar_result
 
-        # Use idempotent wrapper if configured
-        if persistence_layer and idempotency_config:
-            processed_item = _process_feedback_idempotent(
-                raw_record=raw_record,
-                idempotency_key=idempotency_key,
-                persistence_store=persistence_layer,
-                config=idempotency_config,
-                scope=scope,
-            )
-        else:
-            processed_item = process_feedback(raw_record, scope)
-
-        # Skip if duplicate was detected
-        if processed_item is None:
-            _link_skipped(raw_record, scope)
-            return {"status": "skipped", "reason": "duplicate"}
-
-        if not write_to_dynamodb(processed_item, scope):
-            return _after_lost_put(raw_record, processed_item, scope)
-
-        count_metric("FeedbackProcessed")
-
-        # Check if LLM enrichment succeeded
-        if processed_item.get('llm_metadata', {}).get('error'):
-            count_metric("FeedbackProcessedWithoutLLM")
-        else:
-            count_metric("FeedbackProcessedWithLLM")
-
-        return {"status": "success", "feedback_id": processed_item['feedback_id']}
+        # Use idempotent wrapper if configured (7.604.00: it runs the write too and stores the outcome only)
+        return _processed(raw_record, idempotency_key, scope)
 
     except IdempotencyAlreadyInProgressError:
         # Another Lambda is processing this same record - skip
@@ -1426,10 +1399,65 @@ def _restored_numbers(value: dict) -> dict:
 _RESULT_SERIALIZER: Final = CustomDictSerializer(to_dict=_tagged_numbers, from_dict=_restored_numbers)
 
 
+def _processed(raw_record: dict, idempotency_key: str, scope: WorkspaceScope | None) -> dict:
+    """The record processed and written, its outcome: through the idempotent wrapper when one is configured. A record
+    a release before 7.604.00 stored answers with the item (or None): written as then (``_write_processed``)."""
+    if not (persistence_layer and idempotency_config):
+        return _process_and_write(raw_record, scope)
+    ran: list[bool] = []
+    answer = _process_feedback_idempotent(
+        raw_record=raw_record,
+        idempotency_key=idempotency_key,
+        persistence_store=persistence_layer,
+        config=idempotency_config,
+        scope=scope,
+        ran=ran,
+    )
+    if answer is None or _stored_item(answer):
+        return _write_processed(raw_record, answer, scope)
+    if not ran:
+        # answered from the store (a redelivery, or the same row in another upload file within the hour: the key
+        # names no file): the item is not written again, but this copy's upload file still joins it, so an erasure
+        # lists that file too (follow-up d; a no-op for a refreshable record, and a conditional write that never
+        # makes an item, so none comes back after an erasure)
+        count_metric("IdempotencyReplayed")
+        _link_skipped(raw_record, scope)
+    return answer
+
+
+def _stored_item(answer: object) -> bool:
+    """Whether an idempotency record's result is a processed item (a release before 7.604.00 stored it), not an
+    outcome (``_write_processed``'s ``{status, ...}``)."""
+    return isinstance(answer, dict) and 'pk' in answer
+
+
+def _write_processed(raw_record: dict, processed_item: dict | None, scope: WorkspaceScope | None) -> dict:
+    """A processed item written (conditional, never an overwrite: ``write_to_dynamodb``) and counted; its outcome:
+    ``{status, feedback_id}`` or a skip's ``{status, reason}``, never the item. ``None`` (a duplicate) links its upload
+    file and skips."""
+    if processed_item is None:
+        _link_skipped(raw_record, scope)
+        return {"status": "skipped", "reason": "duplicate"}
+    if not write_to_dynamodb(processed_item, scope):
+        return _after_lost_put(raw_record, processed_item, scope)
+    count_metric("FeedbackProcessed")
+    # Check if LLM enrichment succeeded
+    if processed_item.get('llm_metadata', {}).get('error'):
+        count_metric("FeedbackProcessedWithoutLLM")
+    else:
+        count_metric("FeedbackProcessedWithLLM")
+    return {"status": "success", "feedback_id": processed_item['feedback_id']}
+
+
+def _process_and_write(raw_record: dict, scope: WorkspaceScope | None) -> dict:
+    """``process_feedback`` and its write, in one step: the idempotent function's body, its result the outcome."""
+    return _write_processed(raw_record, process_feedback(raw_record, scope), scope)
+
+
 def _process_feedback_idempotent(
     raw_record: dict, idempotency_key: str,
     persistence_store: BasePersistenceLayer, config: IdempotencyConfig,
-    scope: WorkspaceScope | None = None,
+    scope: WorkspaceScope | None = None, ran: list[bool] | None = None,
 ) -> dict | None:
     """
     Wrapper to apply idempotency decorator dynamically.
@@ -1437,6 +1465,16 @@ def _process_feedback_idempotent(
     The @idempotent_function decorator ensures this function's result is cached
     and returned on subsequent calls with the same idempotency_key (which names the
     workspace for a message of one: ``message_idempotency_key``).
+
+    7.604.00 (the owner's (d), TENETS.md D5): the body processes AND writes the item, and its result, the one the
+    record stores and the warm cache keeps, is the outcome only (``{status, feedback_id}``), never the item: no copy
+    of the customer's text or its enrichment is kept here, and a redelivery within the record's hour replays the
+    outcome and writes nothing, so an item erased meanwhile is not put back. An exception before or after the write
+    deletes the in-progress record (Powertools) and the retry processes again (its put refused after a write: a
+    skipped duplicate); an invocation killed outright leaves the in-progress record to its expiry, the retry then a
+    duplicate by ``process_feedback``'s own check. A record a release before stored (the item, or None) is answered as
+    then (``_process_record``). ``ran`` (the caller's) is appended to when the body ran, so the caller tells a replay
+    from this call's own processing.
     """
     @idempotent_function(
         data_keyword_argument="idempotency_key",
@@ -1446,8 +1484,10 @@ def _process_feedback_idempotent(
     )
     # The decorator reads `idempotency_key` from the call's keyword arguments as the
     # payload to hash and passes it through; the body has no use for it.
-    def _inner(raw_record: dict, **_idempotency_kwargs) -> dict | None:
-        return process_feedback(raw_record, scope)
+    def _inner(raw_record: dict, **_idempotency_kwargs) -> dict:
+        if ran is not None:
+            ran.append(True)
+        return _process_and_write(raw_record, scope)
 
     return _inner(raw_record=raw_record, idempotency_key=idempotency_key)
 
