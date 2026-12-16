@@ -132,7 +132,7 @@ def test_a_modify_of_a_row_stored_with_a_text_score_moves_the_average_by_the_num
 
 
 @pytest.mark.parametrize('score', ['n/a', 'NaN', 'Infinity', '-Infinity', '', '1E400', '-1E400', '1E200', '1E-400',
-                                   '1E126', '0E-200', '0.1000000000000000000000000000000000000001'])
+                                   '1E126', '0E-200', '0.1000000000000000000000000000000000000001', '1E-140'])
 def test_text_no_n_could_hold_is_returned_unchanged(score):
     """Text that is no number a DynamoDB N could hold (non-numeric, non-finite, past N's range, or a value boto3 would
     refuse to send) keeps failing its own record, as the poison-record tests pin."""

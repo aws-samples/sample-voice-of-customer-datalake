@@ -41,11 +41,11 @@ DynamoDB then refused.
   `'1E-400'` count as 0 in a problem's average, two scores of `'1E308'` give a finite average, and `'9E125'` counts as
   its number. Red first: the average was `inf` or `-inf`. (The smallest N, 1E-130, is pinned by the aggregator's test:
   the average is rounded to 4 decimals, so it cannot tell 1E-130 from 0.)
-- `lambda/aggregator/test/test_text_score.py` (11 new cases): `_image_score` returns `'1E400'`, `'-1E400'`, `'1E200'`,
-  `'1E-400'`, `'1E126'`, `'0E-200'` and a 39-digit value unchanged, and reads `'9E125'`, `'-1E-130'`, exactly
-  `N_LARGEST` and `'0.000'` as numbers. Red first on the old rule: it returned `Decimal('1E+400')`. Each part of the rule
-  is pinned: parsing without boto3's context, `abs()` in place of `copy_abs()`, no top bound, or 1E-130 made exclusive
-  each fails a case.
+- `lambda/aggregator/test/test_text_score.py` (12 new cases): `_image_score` returns `'1E400'`, `'-1E400'`, `'1E200'`,
+  `'1E-400'`, `'1E-140'`, `'1E126'`, `'0E-200'` and a 39-digit value unchanged, and reads `'9E125'`, `'-1E-130'`,
+  exactly `N_LARGEST` and `'0.000'` as numbers. Red first on the old rule: it returned `Decimal('1E+400')`. Each part of
+  the rule is pinned: parsing without boto3's context, `abs()` in place of `copy_abs()`, no top bound, no bottom bound
+  (`'1E-140'` passes boto3's context, which refuses only below 1E-165), or 1E-130 made exclusive each fails a case.
 
 ## [7.09.02] - 2026-12-16
 
