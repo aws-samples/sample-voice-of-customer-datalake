@@ -197,12 +197,14 @@ def _filler(w: Any, agent: str, count: int, *, in_plans: bool = True) -> None:
 
 
 def test_a_newer_plan_listed_after_a_thousand_other_keys_is_the_one_read_never_an_older(tmp_path: Any):
-    """(the commit review's BLOCK) A run whose keys before the newest plan pass the old listing's 1,000 hands the
-    reviewer the newest plan, on the listing's second page, never the older one listed first."""
+    """(the commit review's BLOCK) A planner's own plans' listing is read every page to the end: with 2,500 other keys
+    of its plans' prefix between its older plan and its newer one (none of them a plan), the newer is on the third page
+    of that one listing (S3's 1,000 a page), and it is the one the reviewer reads, never the older listed first."""
     w = _role(tmp_path, 'plan-reviewer')
     older = _put_plan(w, 'hunter-1', 'plan-001.json', plan_record({**PLAN, 'summary': 'The older plan.'}))
-    _filler(w, 'hunter-1', 1_000)
-    newer = _put_plan(w, 'hunter-2', 'plan-001.json', plan_record({**PLAN, 'summary': 'The newer plan.'}))
+    for n in range(2_500):   # (sorted between plan-001.json and plan-002.json; not a plan's key)
+        w.store.objects[f'{older}.part-{n:04d}'] = b'{}'
+    newer = _put_plan(w, 'hunter-1', 'plan-002.json', plan_record({**PLAN, 'summary': 'The newer plan.'}))
     _paged(w)
     _timed(w, {older: '2026-11-16T10:00:00Z', newer: '2026-11-16T10:05:00Z'})
     read = w.session.tools.call('read_plan', {})
