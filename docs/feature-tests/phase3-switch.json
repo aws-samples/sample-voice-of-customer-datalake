@@ -285727,6 +285727,126 @@
               "docs/test-verdicts/7.608.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_newer_plan_listed_after_a_thousand_other_keys_is_the_one_read_never_an_older",
+          "written_by": "voc-mp-e",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_newest_plan_too_big_to_read_is_refused_by_name_never_an_older_one_read",
+          "written_by": "voc-mp-e",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_planners_keys_past_the_cap_refuse_by_name_never_an_older_plan",
+          "written_by": "voc-mp-e",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_cap_counts_both_planners_keys_together_and_reads_a_plan_at_it_exactly",
+          "written_by": "voc-mp-e",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_coordinator_posts_no_review_when_the_newest_plan_does_not_read[None]",
+          "written_by": "voc-mp-e",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_two_planners_plans_in_one_second_read_the_later_agents_never_by_its_name[hunter-9-hunter-10]",
+          "written_by": "voc-mp-e",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "25cc54cef6d36a815974c964acb245bbbf31ae3c371e2e1faf253391a5f8889d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/engineering-bus.test.ts",
+          "name": "the engineering bus > takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "09c2ce893d0fc7b3cda67a61ac9ee8d230ca0755fed6db969c5cb3397b7d65ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/engineering-bus.test.ts",
+          "name": "the engineering bus > drains every agent role off the bus under -c engineeringBusDrain=true: in no statement, and denied by the pin",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "09c2ce893d0fc7b3cda67a61ac9ee8d230ca0755fed6db969c5cb3397b7d65ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/engineering-bus.test.ts",
+          "name": "the engineering bus > cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "09c2ce893d0fc7b3cda67a61ac9ee8d230ca0755fed6db969c5cb3397b7d65ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-engineering-bus-upgrade.test.ts",
+          "name": "7.608.00's two-deploy upgrade of the engineering bus > changes only the bus policy's resources in step 1, in every stack, and VocCoreStack not at all",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ecf1a5451d5f3e043b197ce31b8ebceda4a96996ab18506b3abb897ffb9aafdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-engineering-bus-upgrade.test.ts",
+          "name": "7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ecf1a5451d5f3e043b197ce31b8ebceda4a96996ab18506b3abb897ffb9aafdd",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [
