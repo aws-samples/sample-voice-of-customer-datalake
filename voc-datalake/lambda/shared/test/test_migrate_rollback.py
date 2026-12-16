@@ -46,7 +46,7 @@ class Rollback:
         self.script, self.answers, self.log = script, answers, []
         self.slept_before_reread: int | None = None   # the seconds slept when the read after the undo ran
         self.size: Any = None   # how the run sizes the tokens' Scan (None: the cap it is given, 7)
-        self.switch_reads = 0   # the projects' switch read (before anything is written, and before the lift)
+        self.switch_reads = 0   # the projects' switch read (the dry checks, under the lock, and before the lift)
         frozen = {**FREEZE_ROW, 'hold_until': UNTIL} if freeze is None else freeze
         self.fake = FakeStore(mark=mark, freeze=frozen, meta=ACTIVE_META if meta is None else meta)
         monkeypatch.setattr(script.unrouting, 'unroute', self._unroute)
@@ -93,6 +93,11 @@ class Rollback:
         answers = self.answers.get('ttls', [self.answers.get('ttl', TTL_ON)])
         return answers.pop(0) if len(answers) > 1 else answers[0]
 
+    def _release(self) -> str | None:
+        """What differs from the release: ``release``, or each of ``releases`` in turn (the last repeats)."""
+        answers = self.answers.get('releases', [self.answers.get('release')])
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
     def _switch_on(self) -> list[str]:
         """The functions still carrying the projects' switch: ``switch_on`` by its read, in turn (the last repeats)."""
         self.switch_reads += 1
@@ -115,7 +120,7 @@ class Rollback:
                                                              self.answers.get('alarm', True))[1],
                         delete_freeze_check=lambda holder: (self.log.append(f'freeze-check:{holder}'),
                                                             self.answers.get('freeze_check', True))[1],
-                        release_differs=lambda: self.answers.get('release'),
+                        release_differs=self._release,
                         projects_switch_on=self._switch_on,
                         projects_ttl=self._ttl)
         return self.script.rollback_step(store, _m2_store(self.script.cutover, []), apply=apply, holder=HOLDER,
@@ -640,13 +645,40 @@ def test_a_checkout_that_is_not_the_release_deployed_refuses_before_anything_is_
 def test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift(script, monkeypatch):
     """Read again right before the lift (the rollback waits twice): the switch on by then stops there, the mark
     cleared, the freeze standing, for the tail."""
-    world = Rollback(script, monkeypatch, switch_on=[[], ['voc-api-b: the switch is on']])
+    world = Rollback(script, monkeypatch, switch_on=[[], [], ['voc-api-b: the switch is on']])
 
     report = world.run()
 
     assert (report.get('status'), report.get('reason')) == ('refused', 'projects_switch_on'), report
     assert world.log[-2:] == ['unmark', 'drop-saved-links']   # the mark cleared, the links dropped, then the stop
-    assert world.switch_reads == 2   # before anything is written, and again right before the lift
+    assert world.switch_reads == 3   # the dry checks, under the lock, and again right before the lift
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_a_switch_deployed_between_the_checks_and_the_take_is_refused_under_the_lock(script, monkeypatch):
+    """(7.610.00) As resume: the switch is read again under the lock, before the comparison and the undo."""
+    world = Rollback(script, monkeypatch, switch_on=[[], ['voc-api-b: the switch is on']])
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason'), report.get('switch_on')) == (
+        'refused', 'projects_switch_on', ['voc-api-b: the switch is on']), report
+    assert (world.log, world.switch_reads) == ([], 2)   # nothing compared, undone or written
+    assert ('release', HOLDER) in world.fake.calls
+    assert _calls(world, 'delete_freeze') == []
+
+
+def test_a_release_deployed_between_the_checks_and_the_take_is_refused_under_the_lock(script, monkeypatch):
+    """(7.610.00) As resume: the release is read again under the lock, before the comparison and the undo."""
+    differs = 'the checkout (7.610.0) and the release differ: [7.611.0] deployed'
+    world = Rollback(script, monkeypatch, releases=[None, differs])
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason'), report.get('release_detail')) == (
+        'refused', 'release_not_deployed', differs), report
+    assert world.log == []
+    assert ('release', HOLDER) in world.fake.calls
     assert _calls(world, 'delete_freeze') == []
 
 
@@ -654,14 +686,30 @@ def test_a_switch_deployed_during_the_rollback_keeps_the_freeze_before_its_lift(
 def test_the_tails_deploy_is_held_too(script, monkeypatch, apply):
     """A rollback whose mark an earlier one cleared (the tail) lifts the freeze too: refused while a function carries the
     switch, its dry run alike, nothing dropped or lifted."""
-    world = Rollback(script, monkeypatch, mark=None, meta={'status': 'migrating'},
-                     switch_on=[['voc-api-a: the switch is on']])
+    world = _tail_refused_by_the_switch(script, monkeypatch, [['voc-api-a: the switch is on']], apply=apply)
+
+    assert world.log == []
+
+
+def test_the_tail_reads_the_switch_again_under_the_lock_before_it_drops_the_links(script, monkeypatch):
+    """(7.610.00) As resume: a switch deployed between the tail's checks and its take refuses under the lock, before
+    the saved links are dropped and the waits, never at the lift after them."""
+    world = _tail_refused_by_the_switch(script, monkeypatch, [[], ['voc-api-a: the switch is on']], apply=True)
+
+    assert (world.log, world.switch_reads) == ([], 2)   # nothing dropped, read in the checks and under the lock
+    assert ('release', HOLDER) in world.fake.calls
+
+
+def _tail_refused_by_the_switch(script: ModuleType, monkeypatch: pytest.MonkeyPatch, switch_on: list[list[str]], *,
+                                apply: bool) -> Rollback:
+    """A tail run with the switch's reads ``switch_on``, refused by it, nothing lifted: its world, to look at."""
+    world = Rollback(script, monkeypatch, mark=None, meta={'status': 'migrating'}, switch_on=switch_on)
 
     report = world.run(apply=apply)
 
     assert (report.get('status'), report.get('reason'), report.get('tail')) == ('refused', 'projects_switch_on', True)
-    assert world.log == []
     assert _calls(world, 'delete_freeze') == []
+    return world
 
 
 def test_rollback_apply_with_no_region_is_refused_before_any_read(script, monkeypatch, tmp_path):
@@ -673,9 +721,9 @@ def test_rollback_apply_with_no_region_is_refused_before_any_read(script, monkey
     assert (report.get('status'), report.get('reason')) == ('refused', 'region_unknown'), report
 
 
-@pytest.mark.parametrize('apply', [False, True])
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
 def test_a_rollback_with_voc_projects_ttl_off_refuses_before_anything_is_written(script, monkeypatch, apply):
-    """(7.610.00, voc-lead's 19:40) M4 reads the TTL in its checks before any write, its dry run too: the undo takes a
+    """(7.610.00, voc-lead's 19:40) M4 reads the TTL in its checks before its undo, its dry run too: the undo takes a
     route past its ``ttl`` for an expiry, which holds only once DynamoDB sweeps voc-projects."""
     world = Rollback(script, monkeypatch, ttl=TTL_OFF)
 
@@ -692,13 +740,40 @@ def test_a_ttl_turned_off_during_the_rollback_never_holds_the_freeze_once_the_un
     """(7.610.00) Read before the undo only: off by the lift (the waits are long), the rollback still lifts the freeze,
     nothing after the undo taking a row by its ``ttl``; the way back is never held for a reason that no longer
     applies."""
-    world = Rollback(script, monkeypatch, ttls=[TTL_ON, TTL_OFF])
+    world = Rollback(script, monkeypatch, ttls=[TTL_ON, TTL_ON, TTL_OFF])
 
     report = world.run()
 
     assert (report.get('status'), report.get('outcome')) == ('ready', 'rolled_back'), report
-    assert world.ttl_reads == 1   # before the undo, never before the lift
+    assert world.ttl_reads == 2   # the dry checks and under the lock, both before the undo; never before the lift
     assert len(_calls(world, 'delete_freeze')) == 1
+
+
+def test_the_rollback_reads_the_ttl_again_under_the_lock(script, monkeypatch):
+    """(7.610.00, voc-lead's 20:27) As resume does: turned off between the dry checks and the take, the rollback is
+    refused under the lock before its comparison or undo, the freeze kept and the lock released."""
+    world = Rollback(script, monkeypatch, ttls=[TTL_ON, TTL_OFF])
+
+    report = world.run()
+
+    assert (report.get('status'), report.get('reason')) == ('refused', 'projects_ttl_on'), report
+    assert report['ttl_detail'].startswith('DISABLED: deploy with -c enableProjectsTtl=true')
+    assert (report.get('workspace_id'), report.get('freeze_holder')) == (OURS, FREEZE_HOLDER)
+    assert world.ttl_reads == 2
+    assert world.log == []   # nothing compared, undone or written back
+    assert _calls(world, 'delete_freeze') == []
+    held = [call[0] for call in world.fake.calls if call[0] in ('take', 'release')]
+    assert held == ['take', 'release']   # read under the run's own hold, which it lets go
+
+
+def test_a_dry_run_reads_the_ttl_once(script, monkeypatch):
+    """(7.610.00) The dry run takes no lock, so it reads the TTL once, in its checks."""
+    world = Rollback(script, monkeypatch)
+
+    report = world.run(apply=False)
+
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'would_roll_back'), report
+    assert world.ttl_reads == 1
 
 
 @pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])

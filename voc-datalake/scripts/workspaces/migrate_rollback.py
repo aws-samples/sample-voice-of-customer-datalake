@@ -15,7 +15,8 @@ data again; default goes back to ``migrating`` with its copy, for another cut-ov
 **Applied**, under the lock (``m2.under_lock``: one take, the run recorded, the lock released whatever happened), each
 stop ending it there with the freeze kept (rerun the rollback):
 
-1. the checks again;
+1. the checks again, and the deploy again (``deploy_refusal``: the release, the switch and, except on the tail,
+   voc-projects' TTL, as resume reads them under its lock);
 2. the comparison (``compare``, injected: migration_rollback_compare.py, default's projects, members, one-record
    steps and rows against M3's record; anything but ready refuses, ``compare_refused``, with the comparison's own
    reason, part and counts (an AWS error in it is the run's own, ``compare_error``); a ready one's summary and notes
@@ -75,10 +76,12 @@ anything is written unless the checkout is the release every function carries (M
 ``release_not_deployed``) and no function carries the switch, every update finished (``projects_switch_on``, each
 named): redeploy without it first; and, before the undo, voc-projects' TTL is on, on ``ttl`` (``projects_ttl_on``,
 7.610.00: the undo takes a route past its ``ttl`` for an expiry, which holds only while DynamoDB sweeps the table; the
-same redeploy keeps ``-c enableProjectsTtl=true``, as every deploy of a stack that has it must). The release and the
-switch are read again right before the freeze is lifted (the rollback waits twice
-meanwhile): either not so stops there, the mark cleared, the freeze standing, for a rerun (the tail). The TTL is not
-read there or on the tail: the undo is done, and nothing after it takes a row by its ``ttl``.
+same redeploy keeps ``-c enableProjectsTtl=true``, as every deploy of a stack that has it must). All three are read
+by the dry checks and again under the lock before the comparison, as resume reads them (the tail: the release and the
+switch only). The release and the switch
+are read once more right before the freeze is lifted (the rollback waits twice meanwhile): either not so stops there,
+the mark cleared, the freeze standing, for a rerun (the tail). The TTL is not read there or on the tail: the undo is
+done, and nothing after it takes a row by its ``ttl``.
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_rollback.py rollback [--apply] [--prefix PREFIX] [--region REGION]
@@ -268,6 +271,11 @@ def _rolled_back(store: cutover.Store, m2_store: m2.Store, holder: str, steps: R
         return report(**again)
     default, freeze_holder = str(again['workspace_id']), str(again['freeze_holder'])
     shown = {key: again[key] for key in ('workspace_id', 'freeze_holder', cutover.HOLD_UNTIL, TAIL) if key in again}
+    # (7.610.00) the deploy read again under the lock, as resume reads it: the release and the switch, and the TTL
+    # but on the tail (which undoes no route)
+    refused = deploy_refusal(store, ttl=not again.get(TAIL))
+    if refused is not None:
+        return report(**refused, **shown)
     held = cutover.held_store(m2_store, holder, store.renew_lock, delta=freeze_holder)
     undone: dict[str, Any] = {}
     compared: dict[str, Any] = {}

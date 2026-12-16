@@ -36,15 +36,20 @@ the platform package version.
   it is `ENABLED` on `ttl`. The deploy with `-c enableProjectsTtl=true` turns it on (7.552.00); until then M3's delta
   and routes would take a row gone past its `ttl` for an expiry DynamoDB had not swept. `DISABLED` and `DISABLING` say
   to deploy with the flag, `ENABLING` to run again once it is `ENABLED`; TTL on another attribute, or no answer, also
-  refuses. M3's `resume` reads it again before it opens writes, and M4's rollback before any write, its dry run too
+  refuses. M3's `resume` reads it again before it opens writes, and M4's rollback before its undo (never at its lift
+  or on its tail), each in its dry checks and again under the lock
   (`migrate_cutover.py` `ttl_refusal`, the store's `projects_ttl`): each refuses by the same name, `projects_ttl_on`,
-  with what it read; a store that cannot read it refuses too. migrate_cutover.py's note and docs/multi-workspace.md's
-  now hold. The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
+  with what it read; a store that cannot read it refuses too. Under its lock the rollback now reads the release and the
+  switch again too, before its comparison, as resume does (a deploy in the gap no longer reaches the undo), and so
+  does its tail, before it drops the saved links. migrate_cutover.py's note and docs/multi-workspace.md's now hold.
+  The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
   row). It is M3's precondition only: M2's steps run M1 without it (migrate_copy.py), so a stack with the TTL off
   still copies. Tests: test_migrate_default_script.py (each status refused by name, the reader on moto, main's wiring
   to voc-projects, M2's dry run without it, `wired_dry_run` handing the flag on), test_migrate_copy_script.py (M2 asks
   no TTL), test_migrate_resume_switch.py and test_migrate_rollback.py (refused with the TTL off, nothing opened or
-  written), test_migrate_cutover_script.py (the store's reader on moto, an unwired one refusing); red first: the dry run
+  written; off between the dry checks and the take, refused under the lock; in the rollback, a release or a switch
+  deployed in that gap refused there too, its tail's switch alike), test_migrate_cutover_script.py (the
+  store's reader on moto, an unwired one refusing); red first: the dry run
   had no such check.
 
 - **A failed read of your workspaces no longer reads as "not an admin" in Delete all data from a source** (the owner's

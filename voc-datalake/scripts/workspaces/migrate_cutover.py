@@ -298,7 +298,7 @@ class Store:
     #: it is not wired, so the rollback refuses.
     projects_switch_on: Callable[[], list[str]] = lambda: [SWITCH_NOT_WIRED]
     #: (7.610.00) voc-projects' ``TimeToLiveDescription`` read again (M1's ``read_projects_ttl``): resume, before it
-    #: opens writes, and M4's rollback, before any write, refuse unless it is on (``ttl_refusal``). Unwired reads
+    #: opens writes, and M4's rollback, before its undo, refuse unless it is on (``ttl_refusal``). Unwired reads
     #: None, so both refuse ``projects_ttl_on``.
     projects_ttl: Callable[[], Mapping[str, Any] | None] = lambda: None
 
@@ -1300,7 +1300,8 @@ def cli_step(step: str, store: Store, dry_run: Callable[[str | None], Mapping[st
 # holds every function to the checkout's release (M3-2's 503s and (e4)'s route split, 7.551.00, deployed), with
 # voc-projects' TTL on (7.552.00's flag; M1's ``projects_ttl_on`` since 7.610.00, a check beside the release check)
 # and the flip's backfill preflight (7.558.00); the projects' switch must be off. ``resume`` reads the TTL again
-# before it opens writes (``ttl_refusal``), and M4's rollback before any write.
+# before it opens writes (``ttl_refusal``), and M4's rollback before its undo, each in its dry checks and again under
+# the lock (the rollback never at its lift or on its tail).
 # ``resume --apply`` reads the release check again and needs the switch on every function (``_deploy_checks``).
 #: ``run --apply`` and ``resume --apply`` with no region for the session: refused before any read, by name (the stacks' read
 #: would fail on it too; the counters' aggregator reads it at import).
