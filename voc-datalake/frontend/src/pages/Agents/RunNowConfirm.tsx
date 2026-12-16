@@ -18,7 +18,8 @@ import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { DEFAULT_WORKFLOW_ID, workflowsApi, workflowsKeys } from '../../api/workflowsApi'
 import { ScopeSummary } from './AgentBadges'
 import { ModelChoiceField } from './ModelChoiceField'
-import { modelChoiceOf, draftOf, modelIssue } from './modelChoice'
+import { blocksStart, useRunModelOffer } from './useRunModelOffer'
+import { modelChoiceOf, draftOf } from './modelChoice'
 import { typedIssue } from './startRunRules'
 import type { ReactNode } from 'react'
 import type { Agent, RunNowBody } from '../../api/agentsApi'
@@ -74,9 +75,10 @@ export function RunNowConfirm({ agent, starting, onConfirm, onCancel }: Readonly
   const { data: workflow, isError } = useQuery({ queryKey: workflowsKeys.detail(workflowId), queryFn: () => workflowsApi.get(workflowId) })
   const message = useMessage(agent)
   const engineering = agent.engineering !== null
+  const offer = useRunModelOffer(engineering)
   const feature = agent.engineering?.feedback_type === 'feature_request'
   const issue = typedIssue(issueText)
-  const blocked = engineering && (issue === undefined || (feature && issue === null) || modelIssue(model) !== null)
+  const blocked = engineering && (issue === undefined || (feature && issue === null) || blocksStart(model, offer))
   return (
     <ConfirmModal
       isOpen
@@ -98,8 +100,8 @@ export function RunNowConfirm({ agent, starting, onConfirm, onCancel }: Readonly
       {engineering && <IssueField required={feature} value={issueText} onChange={setIssueText} />}
       {engineering && (
         <div className="mt-3">
-          <ModelChoiceField label={t('run.model.label')} defaultLabel={t('run.model.default')} draft={model} onChange={setModel} harness="any"
-            disabled={starting} />
+          <ModelChoiceField label={t('run.model.label')} defaultLabel={t('run.model.default')} draft={model} onChange={setModel}
+            harness={offer.harness} enabled={offer.enabled} refuseUnoffered disabled={starting} />
         </div>
       )}
     </ConfirmModal>

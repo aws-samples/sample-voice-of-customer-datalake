@@ -3115,7 +3115,8 @@
     "issues": {
       "empty": "Type a model ID.",
       "format": "A model ID starts with a letter or a digit and holds only letters, digits and . _ : / - (at most 128 characters, no spaces, no URL).",
-      "notEnabled": "{{id}} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md)."
+      "notEnabled": "{{id}} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md).",
+      "notOffered": "{{model}} doesn't run on this run's roles here: choose another model."
     }
   }
 }

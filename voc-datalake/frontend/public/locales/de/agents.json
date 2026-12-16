@@ -3169,7 +3169,8 @@
     "issues": {
       "empty": "Geben Sie eine Modell-ID ein.",
       "format": "Eine Modell-ID beginnt mit einem Buchstaben oder einer Ziffer und enthält nur Buchstaben, Ziffern und . _ : / - (höchstens 128 Zeichen, keine Leerzeichen, keine URL).",
-      "notEnabled": "{{id}} ist in dieser Bereitstellung nicht freigegeben. Ein Admin fügt es mit -c engineeringModelPrices hinzu (docs/deployment.md)."
+      "notEnabled": "{{id}} ist in dieser Bereitstellung nicht freigegeben. Ein Admin fügt es mit -c engineeringModelPrices hinzu (docs/deployment.md).",
+      "notOffered": "{{model}} läuft hier nicht auf den Rollen dieses Laufs: Wählen Sie ein anderes Modell."
     }
   }
 }

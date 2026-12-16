@@ -22,7 +22,8 @@ import { EnumSelectField } from '../../components/LabeledField/EnumSelectField'
 import { engineeringRunsApi } from '../../api/engineeringRunsApi'
 import { useActionError } from './engineeringRunText'
 import { ModelChoiceField } from './ModelChoiceField'
-import { draftOf, modelChoiceOf, modelIssue } from './modelChoice'
+import { blocksStart, useRunModelOffer } from './useRunModelOffer'
+import { draftOf, modelChoiceOf } from './modelChoice'
 import { engineeringRunPagePath, flowRunsPath } from './workflowPaths'
 import { MAX_RUN_GOAL, RUN_LANGUAGES, startOutcomeOf, startRunIssues, startRunRequest, startedState } from './startRunRules'
 import type { RunLanguage, StartRunForm, StartRunIssues } from './startRunRules'
@@ -55,6 +56,7 @@ function StartRunTextField({ field, value, issue, multiline = false, inputRef, o
 
 export function StartRunDialog({ workflow, onClose }: Readonly<{ workflow: WorkflowSummary; onClose: () => void }>) {
   const { t, i18n } = useTranslation('agents')
+  const offer = useRunModelOffer()
   const navigate = useNavigate()
   const errorText = useActionError()
   const titleId = useId()
@@ -81,7 +83,7 @@ export function StartRunDialog({ workflow, onClose }: Readonly<{ workflow: Workf
       fields.current[first]?.focus()
       return
     }
-    if (modelIssue(model) !== null) return   // (the model field says what is wrong with it)
+    if (blocksStart(model, offer)) return   // (the model field says what is wrong with it)
     start.mutate()
   }
   const issueText = (field: TextKey) => {
@@ -120,7 +122,7 @@ export function StartRunDialog({ workflow, onClose }: Readonly<{ workflow: Workf
           <StartRunTextField field="issue" value={form.issue} issue={issueText('issue')}
             inputRef={(element) => { fields.current.issue = element }} onChange={change('issue')} />
           <ModelChoiceField label={t('run.model.label')} defaultLabel={t('run.model.default')} draft={model} onChange={setModel}
-            harness="any" disabled={start.isPending} />
+            harness={offer.harness} enabled={offer.enabled} refuseUnoffered disabled={start.isPending} />
           <p className="text-[12px] text-muted">{t('startRun.modelNote')}</p>
           <p className="text-[12px] text-muted">
             {budget === null ? t('startRun.noBudget') : t('startRun.budget', { amount: budget })}

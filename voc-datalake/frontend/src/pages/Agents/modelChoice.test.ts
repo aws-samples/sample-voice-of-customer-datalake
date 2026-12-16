@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { modelShortName } from '../../components/WorkflowEditor/nodes/nodeText'
 import {
   BEDROCK_MODELS, KIRO_MODELS, NAMED_MODEL_CHOICES, choicesOn, draftOf, isModelId, kiroName, modelChoiceOf, modelIssue, modelOn,
-  otherModelsOn,
+  otherModelsOn, runHarness,
 } from './modelChoice'
 import type { ModelDraft } from './modelChoice'
 
@@ -42,6 +42,13 @@ describe('modelChoice', () => {
     expect([choicesOn('kiro'), choicesOn('any'), choicesOn('native')]).toStrictEqual([kiro, all, native])
     expect(choicesOn('native', 'auto')).toStrictEqual(['', 'auto', 'opus', 'sonnet', 'haiku', 'fable', 'other'])
     expect(choicesOn('kiro', 'fable')).toStrictEqual(all)
+  })
+
+  it('makes a run\'s field one harness when its roles share it, mixed when they do not, any when unknown (7.607.00)', () => {
+    expect([runHarness(['native', 'native']), runHarness(['kiro']), runHarness(['native', 'kiro']), runHarness([])]).toStrictEqual(
+      ['native', 'kiro', 'mixed', 'any'])
+    expect(choicesOn('mixed')).toStrictEqual(['', 'auto', 'opus', 'sonnet', 'haiku', 'other'])
+    expect(choicesOn('mixed', 'luna')).toContain('luna')
   })
 
   it('offers Fable on the native harness only where this deployment enables it, or where it is saved', () => {

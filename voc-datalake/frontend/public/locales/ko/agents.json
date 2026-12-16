@@ -3169,7 +3169,8 @@
     "issues": {
       "empty": "모델 ID를 입력하세요.",
       "format": "모델 ID는 문자나 숫자로 시작하고 문자, 숫자와 . _ : / -만 포함합니다(최대 128자, 공백과 URL 불가).",
-      "notEnabled": "{{id}}은(는) 이 배포에서 사용하도록 설정되어 있지 않습니다. 관리자가 -c engineeringModelPrices로 추가합니다(docs/deployment.md)."
+      "notEnabled": "{{id}}은(는) 이 배포에서 사용하도록 설정되어 있지 않습니다. 관리자가 -c engineeringModelPrices로 추가합니다(docs/deployment.md).",
+      "notOffered": "{{model}}은(는) 여기서 이 실행의 역할에서 실행되지 않습니다. 다른 모델을 선택하세요."
     }
   }
 }

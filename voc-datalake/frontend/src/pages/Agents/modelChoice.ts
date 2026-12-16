@@ -92,14 +92,42 @@ export function modelChoiceOf(draft: ModelDraft): string | null {
 }
 
 /** The picks a select offers on a harness (`any`: the run's roles may be on either): the default, the named choices and
- * "Other model…"; on the native harness none of Kiro's own (Auto, the GPT choices), on Kiro no Fable (7.607.00), unless
+ * "Other model…"; on the native harness none of Kiro's own (Auto, the GPT choices), on Kiro no Fable, for a run on
+ * both harnesses (`mixed`) neither (7.607.00), unless
  * it is the pick already (saved while the role ran on the other harness: shown as it is); and on the native harness
  * Fable only where this deployment enables it (`enabled`, the Registry's `bedrock_enabled`; null: not known here). */
-export function choicesOn(harness: ModelHarness | 'any', current: ModelPick = '',
+export function choicesOn(harness: RunHarness, current: ModelPick = '',
   enabled: readonly string[] | null = null): readonly ModelPick[] {
-  const other = new Set<NamedModelChoice>({ native: KIRO_ONLY, kiro: NATIVE_ONLY, any: [] }[harness])
+  const other = new Set<NamedModelChoice>({ native: KIRO_ONLY, kiro: NATIVE_ONLY, any: [], mixed: MIXED_REFUSED }[harness])
   if (harness === 'native' && enabled !== null && !enabled.includes(BEDROCK_MODELS.fable)) other.add('fable')
   return ['', ...NAMED_MODEL_CHOICES.filter((name) => name === current || !other.has(name)), 'other']
+}
+
+/** (7.607.00) A named pick the field does not offer on ``harness`` (made before the run's roles were read, say): a
+ *  run's start refuses it, so a run's dialog blocks on it and says so. Never Auto, which the native harness runs as
+ *  the role's default (`model_choice.bedrock_model`). */
+export function notOffered(pick: ModelPick, harness: RunHarness, enabled: readonly string[] | null): boolean {
+  return isNamedChoice(pick) && pick !== 'auto' && !choicesOn(harness, '', enabled).includes(pick)
+}
+
+/** (7.607.00) An id naming Fable (a `fable` token, as the backend's `model_choice.native_only` reads one): never run on
+ *  Kiro. */
+export function namesFable(id: string): boolean {
+  return /(?:^|[^a-z])fable(?:[^a-z]|$)/.test(id.toLowerCase())
+}
+
+/** (7.607.00) Where a run's roles run: `any` when not known here; `mixed` when some run natively and some on Kiro, so
+ *  a run's one choice for every role is refused at the start for Fable (a role on Kiro) and for a GPT choice (a native
+ *  role), and neither is offered. */
+export type RunHarness = ModelHarness | 'any' | 'mixed'
+const MIXED_REFUSED: ReadonlySet<NamedModelChoice> = new Set([...NATIVE_ONLY, ...KIRO_ONLY].filter((name) => name !== 'auto'))
+
+/** (7.607.00) The harness a run's model field is for, from the harness each launchable role runs on here (the
+ *  Registry's `runs_on`): one harness when they all share it, else `mixed`; `any` when none is known. */
+export function runHarness(runsOn: readonly ModelHarness[]): RunHarness {
+  const harnesses = new Set(runsOn)
+  if (harnesses.size === 0) return 'any'
+  return harnesses.size === 1 ? [...harnesses][0] ?? 'any' : 'mixed'
 }
 
 /** What a native role's "Other model…" offers: the models this deployment enables beyond the three named ones, sorted;

@@ -3169,7 +3169,8 @@
     "issues": {
       "empty": "请输入模型 ID。",
       "format": "模型 ID 以字母或数字开头，只包含字母、数字和 . _ : / -（最多 128 个字符，不含空格，不能是 URL）。",
-      "notEnabled": "{{id}} 未在此部署中启用。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。"
+      "notEnabled": "{{id}} 未在此部署中启用。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。",
+      "notOffered": "{{model}} 在此无法在本次运行的角色上运行：请选择其他模型。"
     }
   }
 }

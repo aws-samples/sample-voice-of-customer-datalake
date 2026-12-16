@@ -19,7 +19,8 @@ import { ApiError } from '../../../lib/errors'
 import { RESTART_BASES, RESTART_MODES } from '../../../api/engineeringRunWorkspaceApi'
 import { useActionError } from '../engineeringRunText'
 import { ModelChoiceField } from '../ModelChoiceField'
-import { draftOf, modelChoiceOf, modelIssue } from '../modelChoice'
+import { blocksStart, useRunModelOffer } from '../useRunModelOffer'
+import { draftOf, modelChoiceOf } from '../modelChoice'
 import { useRestartRun } from './useRunWorkspace'
 import { runWorkspacePath } from './runWorkspacePaths'
 import type { RestartBase, RestartMode } from '../../../api/engineeringRunWorkspaceApi'
@@ -35,6 +36,7 @@ const RADIO = { legendClassName: 'text-sm font-medium text-text-strong', rowClas
 
 export function RestartRunDialog({ runId, agents, onClose }: Readonly<Props>) {
   const { t } = useTranslation('agents')
+  const offer = useRunModelOffer()
   const navigate = useNavigate()
   const restart = useRestartRun(runId)
   const errorText = useActionError()
@@ -46,7 +48,7 @@ export function RestartRunDialog({ runId, agents, onClose }: Readonly<Props>) {
     setChosen((before) => new Set(before.has(agent) ? [...before].filter((id) => id !== agent) : [...before, agent]))
   }
   const confirm = () => {
-    if (modelIssue(model) !== null) return   // (the model field says what is wrong with it)
+    if (blocksStart(model, offer)) return   // (the model field says what is wrong with it)
     const named = agents.map((agent) => agent.agent).filter((agent) => chosen.has(agent))
     const picked = modelChoiceOf(model)
     restart.mutate({ mode, base, ...(named.length === 0 ? {} : { agents: named }), ...(picked === null ? {} : { model: picked }) }, {
@@ -80,7 +82,8 @@ export function RestartRunDialog({ runId, agents, onClose }: Readonly<Props>) {
           </fieldset>
         )}
         <ModelChoiceField label={t('runWorkspace.restartRun.model')} defaultLabel={t('runWorkspace.restartRun.modelDefault')}
-          draft={model} onChange={setModel} harness="any" disabled={restart.isPending} />
+          draft={model} onChange={setModel} harness={offer.harness} enabled={offer.enabled} refuseUnoffered
+          disabled={restart.isPending} />
         {restart.isError && (
           <p role="alert" className="text-[12px] text-danger">
             {errorText(restart.error)}

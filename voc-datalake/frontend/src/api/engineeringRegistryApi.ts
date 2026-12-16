@@ -213,6 +213,20 @@ export function parseRegistry(raw: unknown): RegistryCard[] {
   return parseEach(CardSchema, answerList(raw, 'cards', 'Registry'))
 }
 
+/** (7.607.00) What a run's model field may offer here: the harness each launchable role runs on, by role, and the
+ *  Bedrock models the deployment grants and prices (the listing's `runs_on` and `bedrock_enabled`). */
+export interface RunModelOffer {
+  readonly runsOn: Readonly<Record<string, 'native' | 'kiro'>>
+  readonly enabled: readonly string[]
+}
+
+export function parseRunModelOffer(raw: unknown): RunModelOffer {
+  const record = isRecord(raw) ? raw : {}
+  const roles = parseRegistry(raw).filter((card) => card.kind === 'role' && card.launchable)
+  return { runsOn: Object.fromEntries(roles.map((card) => [card.id, card.runs_on])),
+    enabled: names.parse(record.bedrock_enabled) }
+}
+
 export function parseCardDetail(raw: unknown): RegistryCardDetail {
   const card = CardSchema.safeParse(isRecord(raw) ? raw.card : undefined)
   if (!card.success) throw new Error('The Registry card answer was unreadable')
@@ -274,6 +288,7 @@ export const engineeringRegistryKeys = {
   /** Every Registry read (what making a card makes stale). */
   all: () => ['engineering-registry'] as const,
   list: (connection: string) => ['engineering-registry', 'list', connection] as const,
+  offer: () => ['engineering-registry', 'offer'] as const,
   card: (card: string, connection: string) => ['engineering-registry', 'card', card, connection] as const,
   gates: (connection: string) => ['engineering-gates', connection] as const,
   brief: (brief: string) => ['engineering-gates', 'brief', brief] as const,
@@ -283,6 +298,8 @@ export const engineeringRegistryKeys = {
 export const engineeringRegistryApi = {
   list: async (connection: string): Promise<RegistryCard[]> =>
     parseRegistry(await fetchApi<unknown>(cardsListPath(connection))),
+  /** (7.607.00) The shared roles' harnesses and the enabled models: what a run's model field offers. */
+  offer: async (): Promise<RunModelOffer> => parseRunModelOffer(await fetchApi<unknown>(cardsListPath(''))),
   card: async (card: string, connection: string): Promise<RegistryCardDetail> =>
     parseCardDetail(await fetchApi<unknown>(cardPath(card, connection))),
   create: async (body: CreateCardBody): Promise<RegistryCard> =>

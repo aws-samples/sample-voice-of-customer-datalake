@@ -3188,7 +3188,8 @@
     "issues": {
       "empty": "Saisissez un identifiant de modèle.",
       "format": "Un identifiant de modèle commence par une lettre ou un chiffre et ne contient que des lettres, des chiffres et . _ : / - (128 caractères au plus, sans espace ni URL).",
-      "notEnabled": "{{id}} n’est pas activé dans ce déploiement. Un administrateur l’ajoute avec -c engineeringModelPrices (docs/deployment.md)."
+      "notEnabled": "{{id}} n’est pas activé dans ce déploiement. Un administrateur l’ajoute avec -c engineeringModelPrices (docs/deployment.md).",
+      "notOffered": "{{model}} ne s’exécute pas ici sur les rôles de cette exécution : choisissez un autre modèle."
     }
   }
 }

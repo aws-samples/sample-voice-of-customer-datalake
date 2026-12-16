@@ -3169,7 +3169,8 @@
     "issues": {
       "empty": "モデル ID を入力してください。",
       "format": "モデル ID は英字か数字で始まり、英字、数字と . _ : / - だけを含みます（128 文字以内、空白と URL は不可）。",
-      "notEnabled": "{{id}} はこのデプロイで有効になっていません。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。"
+      "notEnabled": "{{id}} はこのデプロイで有効になっていません。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
+      "notOffered": "{{model}} はここではこの実行のロールで動きません。別のモデルを選んでください。"
     }
   }
 }

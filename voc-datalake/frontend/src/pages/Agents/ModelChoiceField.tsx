@@ -14,10 +14,11 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  BEDROCK_MODELS, KIRO_MODELS, choicesOn, isBedrockChoice, isKiroChoice, isNamedChoice, modelIssue, otherModelsOn,
+  BEDROCK_MODELS, KIRO_MODELS, choicesOn, isBedrockChoice, isKiroChoice, isNamedChoice, modelIssue, notOffered,
+  otherModelsOn,
 } from './modelChoice'
 import { useModelChoiceText } from './modelChoiceText'
-import type { ModelDraft, ModelHarness, ModelPick } from './modelChoice'
+import type { ModelDraft, ModelPick, RunHarness } from './modelChoice'
 
 interface Props {
   readonly label: string
@@ -25,13 +26,17 @@ interface Props {
   readonly defaultLabel: string
   readonly draft: ModelDraft
   readonly onChange: (draft: ModelDraft) => void
-  /** The harness an other id is for ('any': the run's roles may be on either). */
-  readonly harness: ModelHarness | 'any'
+  /** The harness the choice is for: `any` when the run's roles may be on either (not known here); (7.607.00) `mixed`
+   *  when they are on both, so neither harness's own choices are offered. */
+  readonly harness: RunHarness
   /** The Bedrock models this deployment enables (a native role's "Other model…" is one of them); null: not known here. */
   readonly enabled?: readonly string[] | null
   /** (7.58.00) USD per Kiro credit here (`-c engineeringKiroCreditPrice`): said for a role on Kiro; null: not said. */
   readonly creditPrice?: number | null
   readonly disabled?: boolean
+  /** (7.607.00) A run's field: a named pick its harness does not offer is said to be refused (`notOffered`); the
+   *  Registry's shows a saved one as it is. */
+  readonly refuseUnoffered?: boolean
 }
 
 /** A Kiro role's billing line: its credits at the deployment's price, counted by the cost cap. */
@@ -46,7 +51,9 @@ function usePickNote(pick: ModelPick, harness: Props['harness']): string | null 
   const { t } = useTranslation('agents')
   const text = useModelChoiceText()
   if (pick === '') return null
-  if (pick === 'other') return t(harness === 'native' ? 'modelChoice.notes.otherNative' : 'modelChoice.notes.other')
+  if (pick === 'other') {
+    return t(harness === 'native' || harness === 'mixed' ? 'modelChoice.notes.otherNative' : 'modelChoice.notes.other')
+  }
   if (pick === 'auto') return t('modelChoice.notes.auto')
   // (7.607.00: Fable is the native harness's alone, the GPT choices Kiro's alone)
   if (!isKiroChoice(pick)) return t('modelChoice.notes.nativeOnly', { model: text.choice(pick), bedrock: BEDROCK_MODELS.fable })
@@ -83,7 +90,10 @@ function EnabledModel({ draft, onChange, enabled, disabled }: Readonly<Omit<Prop
 function OtherModel({ draft, onChange, harness, enabled, disabled }: Readonly<Omit<Props, 'label' | 'defaultLabel' | 'creditPrice'>>) {
   const { t } = useTranslation('agents')
   const id = useId()
-  if (harness === 'native') return <EnabledModel draft={draft} onChange={onChange} enabled={enabled} disabled={disabled} />
+  // (7.607.00: a run on both harnesses too: an id the native roles are not enabled for is refused at its start)
+  if (harness === 'native' || harness === 'mixed') {
+    return <EnabledModel draft={draft} onChange={onChange} enabled={enabled} disabled={disabled} />
+  }
   const issue = modelIssue(draft)
   // (an id not typed yet is not marked invalid: it only holds the save or the start)
   const invalid = issue !== null && issue !== 'empty'
@@ -105,11 +115,12 @@ function OtherModel({ draft, onChange, harness, enabled, disabled }: Readonly<Om
 }
 
 export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness, enabled = null, creditPrice = null,
-  disabled = false }: Props) {
+  disabled = false, refuseUnoffered = false }: Props) {
   const { t } = useTranslation('agents')
   const id = useId()
   const note = usePickNote(draft.pick, harness)
   const picks = choicesOn(harness, draft.pick, enabled)
+  const refused = refuseUnoffered && notOffered(draft.pick, harness, enabled)
   const optionText = (pick: ModelPick): string => {
     if (pick === '') return defaultLabel
     return isNamedChoice(pick) ? t(`modelChoice.options.${pick}`) : t('modelChoice.options.other')
@@ -127,6 +138,11 @@ export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness
           {picks.map((pick) => <option key={pick || 'default'} value={pick}>{optionText(pick)}</option>)}
         </select>
         {note !== null && <p id={`${id}-note`} className="text-[12px] text-muted">{note}</p>}
+        {refused && (
+          <p role="alert" className="text-[12px] text-danger">
+            {t('modelChoice.issues.notOffered', { model: optionText(draft.pick) })}
+          </p>
+        )}
       </div>
       {draft.pick === 'other' && (
         <OtherModel draft={draft} onChange={onChange} harness={harness} enabled={enabled} disabled={disabled} />

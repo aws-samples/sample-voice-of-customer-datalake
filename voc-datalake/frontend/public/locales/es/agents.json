@@ -3188,7 +3188,8 @@
     "issues": {
       "empty": "Escribe un ID de modelo.",
       "format": "Un ID de modelo empieza por una letra o un dígito y solo contiene letras, dígitos y . _ : / - (como máximo 128 caracteres, sin espacios ni URL).",
-      "notEnabled": "{{id}} no está habilitado en esta implementación. Un administrador lo añade con -c engineeringModelPrices (docs/deployment.md)."
+      "notEnabled": "{{id}} no está habilitado en esta implementación. Un administrador lo añade con -c engineeringModelPrices (docs/deployment.md).",
+      "notOffered": "{{model}} no se ejecuta aquí en los roles de esta ejecución: elige otro modelo."
     }
   }
 }

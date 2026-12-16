@@ -11,6 +11,7 @@ import { renderWithQueryClient } from '@test/query-client'
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { workflowView } from '@test/workflowFixtures'
 import { normalizeAgent } from '../../api/agentsApi'
+import { ApiError } from '../../lib/errors'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
@@ -68,6 +69,92 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
       'Haiku 5.5 (Kiro and native)', 'Fable 5.2 (native only)', 'GPT 5.6 Sol (Kiro only)', 'GPT 5.6 Terra (Kiro only)',
       'GPT 5.6 Luna (Kiro only)', 'Other model…'])
     expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
+  })
+
+  const card = (id: string, runsOn: 'native' | 'kiro') => ({
+    kind: 'role', id, base_role: id, title: id, purpose: 'A role.', launchable: true,
+    template: { version: 3, label: `${id}@template-3`, digest: 'sha256:b' },
+    skill: { source: 'template', label: `${id}@template-3`, connection: null, version: null, provenance: 'template', template_version: 3 },
+    model: 'global.anthropic.claude-sonnet-5-5', tools: ['read_file'], harness: 'converse', caps: {}, inputs: [], outputs: [],
+    runs_on: runsOn,
+  })
+  const FABLE = 'global.anthropic.claude-fable-5-2'
+  const options = async () => {
+    const select = screen.getByLabelText('Model for this run')
+    // (the offer is read once the dialog opens: the options settle on it)
+    await screen.findByText('Opus 5.5 (Kiro and native)')
+    return [...select.querySelectorAll('option')].map((option) => option.textContent)
+  }
+
+  it('offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00)', async () => {
+    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
+      { cards: [card('fixer', 'native'), card('hunter', 'native')], bedrock_enabled: [FABLE] }) })
+    renderEngineering()
+    // (before the offer is read the field is for any harness, which lists the GPT choices: wait for them to go)
+    await vi.waitFor(async () => {
+      expect((await options()).filter((text) => text.includes('GPT 5.6') || text.startsWith('Auto'))).toStrictEqual([])
+    })
+    expect(await options()).toContain('Fable 5.2 (native only)')
+  })
+
+  it('offers neither Fable nor GPT 5.6 where the roles run on both harnesses (7.607.00)', async () => {
+    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
+      { cards: [card('fixer', 'native'), card('builder', 'kiro')], bedrock_enabled: [FABLE] }) })
+    renderEngineering()
+    await vi.waitFor(async () => { expect(await options()).not.toContain('Fable 5.2 (native only)') })
+    expect((await options()).filter((text) => text.includes('GPT 5.6'))).toStrictEqual([])
+    expect(await options()).toContain('Auto (Kiro only)')
+  })
+
+  it('refuses a GPT 5.6 pick made before the listing said every role runs natively, and starts nothing (7.607.00)', async () => {
+    const user = userEvent.setup()
+    const held: { answer?: (value: unknown) => void } = {}
+    const listing = new Promise((resolve) => { held.answer = resolve })
+    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => listing })
+    const onConfirm = renderEngineering()
+    await user.selectOptions(screen.getByLabelText('Model for this run'), 'sol')
+    held.answer?.({ cards: [card('fixer', 'native')], bedrock_enabled: [] })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "GPT 5.6 Sol (Kiro only) doesn't run on this run's roles here: choose another model.")
+    expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('offers every choice, as before, where the Registry does not answer (7.607.00)', async () => {
+    const refused = vi.fn()
+    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => {
+      refused()
+      throw new ApiError(403, 'forbidden')
+    } })
+    renderEngineering()
+    // (once the Registry has answered 403, not on the first render's any)
+    await vi.waitFor(() => { expect(refused).toHaveBeenCalledWith() })
+    await new Promise((resolve) => { setTimeout(resolve, 50) })   // (the refused read settled)
+    expect(await options()).toContain('Fable 5.2 (native only)')
+    expect(await options()).toContain('GPT 5.6 Sol (Kiro only)')
+  })
+
+  it('makes Other model… a list of the enabled models where every role runs natively, never an id typed (7.607.00)', async () => {
+    const user = userEvent.setup()
+    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
+      { cards: [card('fixer', 'native')], bedrock_enabled: [FABLE, 'global.anthropic.claude-opus-5'] }) })
+    renderEngineering()
+    await vi.waitFor(async () => { expect((await options()).filter((text) => text.includes('GPT 5.6'))).toStrictEqual([]) })
+    await user.selectOptions(screen.getByLabelText('Model for this run'), 'other')
+    expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
+    expect([...screen.getByLabelText('Enabled model').querySelectorAll('option')].map((option) => option.textContent))
+      .toStrictEqual(['Choose a model…', 'global.anthropic.claude-opus-5'])
+  })
+
+  it('makes Other model… the enabled-models list where the roles run on both harnesses too (7.607.00)', async () => {
+    const user = userEvent.setup()
+    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
+      { cards: [card('fixer', 'native'), card('builder', 'kiro')], bedrock_enabled: ['global.anthropic.claude-opus-5'] }) })
+    renderEngineering()
+    await vi.waitFor(async () => { expect(await options()).not.toContain('Fable 5.2 (native only)') })
+    await user.selectOptions(screen.getByLabelText('Model for this run'), 'other')
+    expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Enabled model')).toBeInTheDocument()
   })
 
   it('sends nothing of the model for each role\'s own, and the named model chosen', async () => {

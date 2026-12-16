@@ -3266,7 +3266,8 @@
     "issues": {
       "empty": "Wpisz identyfikator modelu.",
       "format": "Identyfikator modelu zaczyna się od litery lub cyfry i zawiera tylko litery, cyfry oraz . _ : / - (najwyżej 128 znaków, bez spacji i bez adresu URL).",
-      "notEnabled": "{{id}} nie jest udostępniony w tym wdrożeniu. Administrator dodaje go przez -c engineeringModelPrices (docs/deployment.md)."
+      "notEnabled": "{{id}} nie jest udostępniony w tym wdrożeniu. Administrator dodaje go przez -c engineeringModelPrices (docs/deployment.md).",
+      "notOffered": "{{model}} nie działa tu na rolach tego uruchomienia: wybierz inny model."
     }
   }
 }
