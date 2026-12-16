@@ -79,7 +79,7 @@ def test_a_choice_off_its_shape_is_a_400(lambda_context: Any, model: Any) -> Non
         assert status == 200   # ('' is no choice: the role's default, as null)
         return
     assert status == 400
-    assert 'a model is auto, opus, sonnet or haiku' in body['error']
+    assert 'a model is auto, opus, sonnet, haiku, fable, sol, terra or luna' in body['error']
 
 
 def test_a_bedrock_id_the_deployment_does_not_price_is_refused_until_it_is_priced(

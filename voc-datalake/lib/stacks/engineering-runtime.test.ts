@@ -708,6 +708,43 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(attachedTo('EngineeringDeliveryRole')).toBe(0);
     });
 
+    const agentModelPolicies = (template: Template) => Object.values(template.findResources('AWS::IAM::ManagedPolicy', {
+      Properties: { PolicyDocument: Match.objectLike({ Statement: Match.arrayWith([Match.objectLike({
+        Sid: 'AgentClaudeProfiles', Action: 'bedrock:InvokeModel',
+      })]) }) },
+    }));
+    const FABLE_PRICE = JSON.stringify({ 'global.anthropic.claude-fable-5-2': { input: '8', output: '40' } });
+
+    it('grants the agents\' own model (Fable 5.2) to nobody where the deployment does not price it (7.607.00)', () => {
+      expect(agentModelPolicies(on.template)).toStrictEqual([]);
+      expect(JSON.stringify(on.template.toJSON())).not.toContain('claude-fable');
+    });
+
+    it('grants a priced Fable 5.2 in one policy of its own, to the agent roles alone, and in no other (7.607.00)', () => {
+      const { template } = runtimeStack({ engineeringAgents: 'true', engineeringModelPrices: FABLE_PRICE });
+      const [policy, ...more] = agentModelPolicies(template);
+      expect(more).toStrictEqual([]);
+      const text = JSON.stringify(policy);
+      expect(text).toContain('inference-profile/global.anthropic.claude-fable-5-2');
+      // (never the shared allowlist's: every IAM policy naming Fable is this one; its price is in the Lambdas' setting)
+      const iam = ['AWS::IAM::ManagedPolicy', 'AWS::IAM::Policy'].flatMap((type) => Object.values(template.findResources(type)));
+      expect(iam.filter((resource) => JSON.stringify(resource).includes('claude-fable'))).toStrictEqual([policy]);
+      expect(JSON.stringify(policy?.Properties.Roles)).not.toMatch(/EngineeringSupervisorRole|EngineeringDeliveryRole/);
+    }, SYNTH_TIMEOUT_MS);
+
+    it('attaches a priced Fable 5.2\'s policy to the agent roles (7.607.00)', () => {
+      const { template } = runtimeStack({ engineeringAgents: 'true', engineeringModelPrices: FABLE_PRICE });
+      expect(JSON.stringify(agentModelPolicies(template)[0]?.Properties.Roles)).toMatch(/Fixer/);
+    }, SYNTH_TIMEOUT_MS);
+
+    it('never attaches it to a role on Kiro, which never runs Fable (7.607.00)', () => {
+      const { template } = runtimeStack({ engineeringAgents: 'true', engineeringModelPrices: FABLE_PRICE,
+        engineeringHarness: 'kiro:fixer' });
+      const roles = JSON.stringify(agentModelPolicies(template)[0]?.Properties.Roles);
+      expect(roles).not.toMatch(/Fixer/);
+      expect(roles).toMatch(/Builder/);
+    }, SYNTH_TIMEOUT_MS);
+
     it('runs under a service the denied-reads alarm sums (it reads the gate records as missing when denied)', () => {
       expect(supervisorEnv(on.template).POWERTOOLS_SERVICE_NAME).toBe(ENGINEERING_WORKSPACE_READER_SERVICES[3]);
     });

@@ -3160,13 +3160,19 @@
       "opus": "Opus 5.5 (Kiro e nativo)",
       "sonnet": "Sonnet 5.5 (Kiro e nativo)",
       "haiku": "Haiku 5.5 (Kiro e nativo)",
+      "fable": "Fable 5.2 (só nativo)",
+      "sol": "GPT 5.6 Sol (só Kiro)",
+      "terra": "GPT 5.6 Terra (só Kiro)",
+      "luna": "GPT 5.6 Luna (só Kiro)",
       "other": "Outro modelo…"
     },
     "notes": {
       "auto": "O Kiro escolhe o modelo a cada tarefa. Só Kiro: no harness nativo roda o modelo padrão do papel.",
       "named": "{{model}} nos dois harnesses: {{kiro}} no Kiro, {{bedrock}} no harness nativo (Amazon Bedrock).",
       "other": "Um ID de modelo que você digita, usado como está no harness em que o papel roda.",
-      "otherNative": "Outro modelo do Bedrock que esta implantação habilita e precifica, da lista dela."
+      "otherNative": "Outro modelo do Bedrock que esta implantação habilita e precifica, da lista dela.",
+      "nativeOnly": "{{model}} só no harness nativo ({{bedrock}}, Amazon Bedrock): o Kiro não o roda. Precisa da retenção de dados de 30 dias da conta no Bedrock e só roda onde esta implantação o habilita e precifica.",
+      "kiroOnly": "{{model}} só no Kiro ({{kiro}}): o harness nativo roda apenas o Claude. O Kiro cobra em créditos pela própria tarifa."
     },
     "other": {
       "label": "ID do modelo",
@@ -3175,7 +3181,7 @@
       "noneEnabled": "Nenhum outro modelo está habilitado nesta implantação. Um administrador adiciona um com -c engineeringModelPrices (docs/deployment.md).",
       "hint": {
         "kiro": "Um ID de modelo do Kiro, como `kiro-cli chat --list-models` os lista (ex.: claude-sonnet-5.5).",
-        "native": "Os modelos do Bedrock que esta implantação habilita e precifica além dos três acima. Um administrador adiciona um com -c engineeringModelPrices (docs/deployment.md).",
+        "native": "Os modelos do Bedrock que esta implantação habilita e precifica além dos nomeados acima. Um administrador adiciona um com -c engineeringModelPrices (docs/deployment.md).",
         "any": "Para papéis no Kiro, um ID de modelo do Kiro como `kiro-cli chat --list-models` os lista (ex.: claude-sonnet-5.5); para papéis no harness nativo, um ID de modelo do Bedrock que esta implantação habilita (ex.: global.anthropic.claude-sonnet-5-5)."
       }
     },

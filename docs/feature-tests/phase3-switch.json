@@ -277235,6 +277235,186 @@
           "digest": "76c5884d5e9187da578e5e7976f8677b83704e694934d734e3c9f9feb5f924b4",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_is_the_agents_own_never_on_a_settings_surface_and_granted_only_in_the_global_scope",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a866aa75801e8053a22225586c916a8cf4048de06450d674065d8f9de9abd669",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_runs_natively_only_where_the_deployment_prices_it_in_the_global_scope",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a866aa75801e8053a22225586c916a8cf4048de06450d674065d8f9de9abd669",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_fable_choice_swaps_the_native_sessions_model_once_priced",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a866aa75801e8053a22225586c916a8cf4048de06450d674065d8f9de9abd669",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_fable_is_never_launched_on_kiro[global.anthropic.claude-fable-5-2]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a866aa75801e8053a22225586c916a8cf4048de06450d674065d8f9de9abd669",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_gpt_choices_are_kiros_names_on_kiro_and_refused_in_their_own_words_on_native[sol-gpt-5.6-sol]",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a866aa75801e8053a22225586c916a8cf4048de06450d674065d8f9de9abd669",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_no_name_that_merely_contains_fable_is_taken_for_it",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a866aa75801e8053a22225586c916a8cf4048de06450d674065d8f9de9abd669",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_native_one",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a866aa75801e8053a22225586c916a8cf4048de06450d674065d8f9de9abd669",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_fable_choice.py::test_a_run_whose_role_on_kiro_would_run_fable_is_refused_at_its_start",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a866aa75801e8053a22225586c916a8cf4048de06450d674065d8f9de9abd669",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_fable_falls_back_to_opus_and_converse_names_a_refusal_content_filtered",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a183247e627361c664a9b77484c53cfa68961207c61cca54104aa7c78f034a4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_fable_refusal_goes_on_with_opus_in_a_new_conversation_from_the_notes",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a183247e627361c664a9b77484c53cfa68961207c61cca54104aa7c78f034a4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_refusal_with_no_fallback_is_a_crash_after_a_checkpoint",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a183247e627361c664a9b77484c53cfa68961207c61cca54104aa7c78f034a4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_the_fallback_declining_too_is_a_crash",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a183247e627361c664a9b77484c53cfa68961207c61cca54104aa7c78f034a4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_session_falls_back_once_even_where_the_fallback_has_one",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a183247e627361c664a9b77484c53cfa68961207c61cca54104aa7c78f034a4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_every_request_is_the_one_before_it_with_turns_appended",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a183247e627361c664a9b77484c53cfa68961207c61cca54104aa7c78f034a4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_model_config.py::TestAllowlistLockstep::test_cdk_agent_only_models_match_python",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8dbf3e974f2e34ed86560b1d6d93c7df184cf12f9331b4c2615d81fd12d95f0e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_restored_sessions_fallback_gives_its_notes_once",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f2c194b72ea5e6d3d979126c87ad499bd1dde59a5bccea1c2329bbe6b09365c7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_a_thinking_block_goes_back_byte_for_byte_in_every_later_request",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "48a2e7e10081beee40f87fa341b2899bf19f01098478241367be0d79ce281546",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_model_fallback.py::test_the_messages_the_refused_model_had_reach_the_fallback_and_are_done_only_once_it_saves",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4ab980d9588d22531e4de49503ce299dadbc78b8650c97a8c29b276fbb7f2b51",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [

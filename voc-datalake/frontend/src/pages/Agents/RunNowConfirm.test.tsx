@@ -59,13 +59,14 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     routeFetchApi({ 'GET /workflows/wf_1': () => FLOW })
   })
 
-  it('offers each role\'s own model first, then Auto (Kiro only), the three 5.5 models and Other model…', () => {
+  it('offers each role\'s own model first, then Auto (Kiro only), the three 5.5 models, Fable, the GPT 5.6 three and Other model…', () => {
     renderEngineering()
     const select = screen.getByLabelText('Model for this run')
     expect(select).toHaveValue('')
     expect([...select.querySelectorAll('option')].map((option) => option.textContent)).toStrictEqual([
       "Each role's own model", 'Auto (Kiro only)', 'Opus 5.5 (Kiro and native)', 'Sonnet 5.5 (Kiro and native)',
-      'Haiku 5.5 (Kiro and native)', 'Other model…'])
+      'Haiku 5.5 (Kiro and native)', 'Fable 5.2 (native only)', 'GPT 5.6 Sol (Kiro only)', 'GPT 5.6 Terra (Kiro only)',
+      'GPT 5.6 Luna (Kiro only)', 'Other model…'])
     expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
   })
 

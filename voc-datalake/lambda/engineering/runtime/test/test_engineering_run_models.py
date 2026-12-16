@@ -75,7 +75,7 @@ def test_a_start_without_a_model_records_none_and_runs_as_before():
 @pytest.mark.usefixtures('wired')
 @pytest.mark.parametrize('choice', ['claude sonnet', 'https://example.com/m', 'a' * 200])
 def test_a_start_with_a_model_off_its_shape_is_refused_before_anything_is_written(choice: str):
-    with pytest.raises(RuntimeRefused, match='a model is auto, opus, sonnet or haiku'):
+    with pytest.raises(RuntimeRefused, match='a model is auto, opus, sonnet, haiku, fable, sol, terra or luna'):
         _start(model_choice=choice)
     assert RunStore(_table()).get(RUN_ID) is None
 

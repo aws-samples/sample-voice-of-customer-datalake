@@ -314,7 +314,8 @@ class TestClaudeThinkingIsShown:
         # (the table is its own bound: each a level Claude takes, https://platform.claude.com/docs/en/build-with-claude/effort)
         assert CLAUDE_EFFORT == {'global.anthropic.claude-opus-5-5': 'medium',
                                  'global.anthropic.claude-sonnet-5-5': 'high',
-                                 'global.anthropic.claude-haiku-5-5': 'medium'}
+                                 'global.anthropic.claude-haiku-5-5': 'medium',
+                                 'global.anthropic.claude-fable-5-2': 'high'}
         opus = model_request_fields('global.anthropic.claude-opus-5-5')['additionalModelRequestFields']
         assert opus['output_config'] == {'effort': 'medium'}
         older = model_request_fields('global.anthropic.claude-opus-5')['additionalModelRequestFields']
@@ -331,8 +332,10 @@ class TestClaudeThinkingIsShown:
     def test_the_models_that_think_adaptively_are_the_allowlists(self):
         from engineering.runtime.harness.converse_loop import ADAPTIVE_THINKING
         from engineering.runtime.harness.effort import CLAUDE_EFFORT
-        from shared.model_config import ALLOWED_MODEL_IDS, uses_adaptive_thinking
-        assert {model for model in ALLOWED_MODEL_IDS if uses_adaptive_thinking(model)} == ADAPTIVE_THINKING
+        from shared.model_config import AGENT_ONLY_MODEL_IDS, ALLOWED_MODEL_IDS, uses_adaptive_thinking
+        # (7.607.00: the agents' own models too)
+        agents = ALLOWED_MODEL_IDS | AGENT_ONLY_MODEL_IDS
+        assert {model for model in agents if uses_adaptive_thinking(model)} == ADAPTIVE_THINKING
         assert set(CLAUDE_EFFORT) <= ADAPTIVE_THINKING
 
     def test_other_models_get_no_extra_fields(self):

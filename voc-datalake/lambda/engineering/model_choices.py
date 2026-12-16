@@ -1,6 +1,7 @@
 """The roles' and the runs' model choices as the Agents API shows, checks and saves them (7.58.00).
 
-A choice is ``runtime/harness/model_choice.py``'s (``auto``, ``opus``, ``sonnet``, ``haiku`` or another model id). Each
+A choice is ``runtime/harness/model_choice.py``'s (``auto``, ``opus``, ``sonnet``, ``haiku``; since 7.607.00 ``fable``,
+the native harness's alone, and ``sol``, ``terra``, ``luna``, Kiro's alone; or another model id). Each
 role has at most one in this deployment (the Registry's, ``settings.py`` ``ROLE_MODELS_KEY``), over its card's
 ``model.id`` (the default: a card names no choice); a run may name one for every role (Run now's ``model``). Which harness a role runs on is the deployment's switch (``-c engineeringHarness``,
 ``runtime/harness_switch.py``), so a choice is checked for it:
@@ -19,7 +20,14 @@ from typing import Any, Literal
 from engineering.runtime.harness.effort import CLAUDE_EFFORT
 from engineering.runtime.harness.kiro import KIRO_EFFORT
 from engineering.runtime.harness.kiro_pin import kiro_model
-from engineering.runtime.harness.model_choice import ModelChoiceError, bedrock_model, checked, not_enabled
+from engineering.runtime.harness.model_choice import (
+    ModelChoiceError,
+    bedrock_model,
+    checked,
+    native_only,
+    not_enabled,
+    not_on_kiro,
+)
 from engineering.runtime.harness_switch import HARNESS_ENV, kiro_roles, native_models
 from engineering.runtime.interface import RuntimeRefused
 from engineering.settings import RoleModel
@@ -49,8 +57,11 @@ def enabled_models(env: Mapping[str, str]) -> list[str]:
 
 def check(value: object, roles: Iterable[str], env: Mapping[str, str]) -> str:
     """``value`` as a choice for ``roles`` ('' for none), or ``ModelChoiceError``: off its shape, or a Bedrock model
-    this deployment does not enable when one of the roles runs on the native harness."""
+    this deployment does not enable when one of the roles runs on the native harness; (7.607.00) or Fable when one
+    of them runs on Kiro (``model_choice.native_only``)."""
     choice = checked(value)
+    if choice and native_only(choice) and set(roles) & on_kiro(env):
+        raise ModelChoiceError(not_on_kiro(choice))
     if not choice or set(roles) <= on_kiro(env):
         return choice
     model = bedrock_model(choice, '')

@@ -231,6 +231,16 @@ class TestAllowlistLockstep:
         py_adaptive = {m['id'] for m in ALLOWED_MODELS if uses_adaptive_thinking(m['id'])}
         assert ts_adaptive == py_adaptive
 
+    def test_cdk_agent_only_models_match_python(self):
+        """(7.607.00) The agents' own models: the CDK grants exactly the ones the harness may run, never one more."""
+        import re
+
+        from shared.model_config import AGENT_ONLY_MODEL_IDS
+        cdk_source = (self._repo_root() / 'lib' / 'utils' / 'model-allowlist.ts').read_text()
+        block = cdk_source.split('export const AGENT_ONLY_MODEL_IDS')[1].split('];')[0]
+        assert set(re.findall(r"'(global\.anthropic\.[^']+)'", block)) == AGENT_ONLY_MODEL_IDS
+        assert not AGENT_ONLY_MODEL_IDS & ALLOWED_MODEL_IDS
+
     def test_cdk_allowlist_matches_python(self):
         import re
         cdk_source = (

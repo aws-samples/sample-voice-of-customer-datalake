@@ -986,14 +986,18 @@ def _checked_choice(event: Mapping[str, Any]) -> str:
 def _refuse_native(choice: str, roles: Mapping[str, str], definition: str) -> None:
     """Refused (``RuntimeRefused``) when a role of the flow ``definition`` (every role without one it can read) would
     run on the native harness on a model this deployment does not grant and price, with ``choice`` for every role over
-    ``roles``' own."""
+    ``roles``' own; (7.607.00) or when a role on Kiro would run Fable (``model_choice.native_only``)."""
     try:
         parsed = json.loads(definition) if definition else None
     except ValueError:
         parsed = None   # (the start refuses a definition off its shape, in its own words)
     launched = readiness.flow_roles(parsed) if isinstance(parsed, Mapping) else AGENT_ROLES
-    native = (launched & harness_switch.KIRO_ROLES) - harness_switch.kiro_roles(
-        os.environ.get(harness_switch.HARNESS_ENV))
+    kiro = harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
+    for role in sorted(launched & kiro):
+        chosen = model_choice.chosen(choice, roles.get(role, ''))
+        if chosen and model_choice.native_only(chosen):
+            raise RuntimeRefused(f'the {role} runs on Kiro: {model_choice.not_on_kiro(chosen)}')
+    native = (launched & harness_switch.KIRO_ROLES) - kiro
     enabled = harness_switch.native_models(os.environ)
     for role in sorted(native):
         chosen = model_choice.chosen(choice, roles.get(role, ''))

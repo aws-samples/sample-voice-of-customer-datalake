@@ -3141,13 +3141,19 @@
       "opus": "Opus 5.5（Kiro とネイティブ）",
       "sonnet": "Sonnet 5.5（Kiro とネイティブ）",
       "haiku": "Haiku 5.5（Kiro とネイティブ）",
+      "fable": "Fable 5.2（ネイティブのみ）",
+      "sol": "GPT 5.6 Sol（Kiro のみ）",
+      "terra": "GPT 5.6 Terra（Kiro のみ）",
+      "luna": "GPT 5.6 Luna（Kiro のみ）",
       "other": "その他のモデル…"
     },
     "notes": {
       "auto": "Kiro がタスクごとにモデルを選びます。Kiro のみ: ネイティブハーネスではロールの既定のモデルが動きます。",
       "named": "両方のハーネスで {{model}}: Kiro では {{kiro}}、ネイティブハーネス（Amazon Bedrock）では {{bedrock}}。",
       "other": "入力したモデル ID を、ロールが動くハーネスでそのまま使います。",
-      "otherNative": "このデプロイが有効にし料金を設定している、ほかの Bedrock モデル（一覧から選択）。"
+      "otherNative": "このデプロイが有効にし料金を設定している、ほかの Bedrock モデル（一覧から選択）。",
+      "nativeOnly": "ネイティブハーネスのみで {{model}}（{{bedrock}}、Amazon Bedrock）。Kiro では動きません。アカウントの Bedrock での 30 日間のデータ保持が必要で、このデプロイが有効にし料金を設定している場合にのみ動きます。",
+      "kiroOnly": "Kiro のみで {{model}}（{{kiro}}）。ネイティブハーネスは Claude だけを動かします。Kiro が自身のレートでクレジットとして課金します。"
     },
     "other": {
       "label": "モデル ID",
@@ -3156,7 +3162,7 @@
       "noneEnabled": "このデプロイで有効なほかのモデルはありません。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
       "hint": {
         "kiro": "Kiro のモデル ID（`kiro-cli chat --list-models` が一覧表示するもの。例: claude-sonnet-5.5）。",
-        "native": "上の 3 つ以外に、このデプロイが有効にし料金を設定している Bedrock モデル。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
+        "native": "上に名前のあるモデル以外に、このデプロイが有効にし料金を設定している Bedrock モデル。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
         "any": "Kiro 上のロールには Kiro のモデル ID（`kiro-cli chat --list-models` が一覧表示するもの。例: claude-sonnet-5.5）、ネイティブハーネス上のロールにはこのデプロイが有効にしている Bedrock のモデル ID（例: global.anthropic.claude-sonnet-5-5）。"
       }
     },

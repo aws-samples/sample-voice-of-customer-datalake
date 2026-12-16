@@ -3160,13 +3160,19 @@
       "opus": "Opus 5.5 (Kiro y nativo)",
       "sonnet": "Sonnet 5.5 (Kiro y nativo)",
       "haiku": "Haiku 5.5 (Kiro y nativo)",
+      "fable": "Fable 5.2 (solo nativo)",
+      "sol": "GPT 5.6 Sol (solo Kiro)",
+      "terra": "GPT 5.6 Terra (solo Kiro)",
+      "luna": "GPT 5.6 Luna (solo Kiro)",
       "other": "Otro modelo…"
     },
     "notes": {
       "auto": "Kiro elige el modelo para cada tarea. Solo Kiro: en el harness nativo se ejecuta el modelo predeterminado del rol.",
       "named": "{{model}} en ambos harness: {{kiro}} en Kiro, {{bedrock}} en el harness nativo (Amazon Bedrock).",
       "other": "Un ID de modelo que escribes, usado tal cual en el harness donde se ejecuta el rol.",
-      "otherNative": "Otro modelo de Bedrock que esta implementación habilita y tarifica, de su lista."
+      "otherNative": "Otro modelo de Bedrock que esta implementación habilita y tarifica, de su lista.",
+      "nativeOnly": "{{model}} solo en el harness nativo ({{bedrock}}, Amazon Bedrock): Kiro no lo ejecuta. Necesita la retención de datos de 30 días de la cuenta en Bedrock y solo se ejecuta donde esta implementación lo habilita y tarifica.",
+      "kiroOnly": "{{model}} solo en Kiro ({{kiro}}): el harness nativo ejecuta solo Claude. Kiro lo cobra en créditos a su propia tarifa."
     },
     "other": {
       "label": "ID del modelo",
@@ -3175,7 +3181,7 @@
       "noneEnabled": "Esta implementación no habilita ningún otro modelo. Un administrador añade uno con -c engineeringModelPrices (docs/deployment.md).",
       "hint": {
         "kiro": "Un ID de modelo de Kiro, tal como los lista `kiro-cli chat --list-models` (p. ej., claude-sonnet-5.5).",
-        "native": "Los modelos de Bedrock que esta implementación habilita y tarifica además de los tres de arriba. Un administrador añade uno con -c engineeringModelPrices (docs/deployment.md).",
+        "native": "Los modelos de Bedrock que esta implementación habilita y tarifica además de los nombrados arriba. Un administrador añade uno con -c engineeringModelPrices (docs/deployment.md).",
         "any": "Para los roles en Kiro, un ID de modelo de Kiro tal como los lista `kiro-cli chat --list-models` (p. ej., claude-sonnet-5.5); para los roles en el harness nativo, un ID de modelo de Bedrock que esta implementación habilita (p. ej., global.anthropic.claude-sonnet-5-5)."
       }
     },

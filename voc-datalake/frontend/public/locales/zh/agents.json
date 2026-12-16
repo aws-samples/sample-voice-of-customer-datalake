@@ -3141,13 +3141,19 @@
       "opus": "Opus 5.5（Kiro 和原生）",
       "sonnet": "Sonnet 5.5（Kiro 和原生）",
       "haiku": "Haiku 5.5（Kiro 和原生）",
+      "fable": "Fable 5.2（仅原生）",
+      "sol": "GPT 5.6 Sol（仅 Kiro）",
+      "terra": "GPT 5.6 Terra（仅 Kiro）",
+      "luna": "GPT 5.6 Luna（仅 Kiro）",
       "other": "其他模型…"
     },
     "notes": {
       "auto": "Kiro 按任务选择模型。仅 Kiro：在原生 Harness 上运行该角色的默认模型。",
       "named": "两种 Harness 上均为 {{model}}：Kiro 上为 {{kiro}}，原生 Harness（Amazon Bedrock）上为 {{bedrock}}。",
       "other": "你输入的模型 ID，在该角色运行的 Harness 上按原样使用。",
-      "otherNative": "此部署启用并定价的其他 Bedrock 模型，从列表中选择。"
+      "otherNative": "此部署启用并定价的其他 Bedrock 模型，从列表中选择。",
+      "nativeOnly": "仅在原生 Harness 上为 {{model}}（{{bedrock}}，Amazon Bedrock）：Kiro 不运行它。它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行。",
+      "kiroOnly": "仅在 Kiro 上为 {{model}}（{{kiro}}）：原生 Harness 只运行 Claude。Kiro 按其自身费率以积分计费。"
     },
     "other": {
       "label": "模型 ID",
@@ -3156,7 +3162,7 @@
       "noneEnabled": "此部署未启用其他模型。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。",
       "hint": {
         "kiro": "Kiro 模型 ID，即 `kiro-cli chat --list-models` 列出的 ID（例如 claude-sonnet-5.5）。",
-        "native": "除上面三个之外，此部署启用并定价的 Bedrock 模型。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。",
+        "native": "除上面列出的模型之外，此部署启用并定价的 Bedrock 模型。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。",
         "any": "Kiro 上的角色填 Kiro 模型 ID，即 `kiro-cli chat --list-models` 列出的 ID（例如 claude-sonnet-5.5）；原生 Harness 上的角色填此部署启用的 Bedrock 模型 ID（例如 global.anthropic.claude-sonnet-5-5）。"
       }
     },

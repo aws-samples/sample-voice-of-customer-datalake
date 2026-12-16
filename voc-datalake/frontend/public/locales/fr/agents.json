@@ -3160,13 +3160,19 @@
       "opus": "Opus 5.5 (Kiro et natif)",
       "sonnet": "Sonnet 5.5 (Kiro et natif)",
       "haiku": "Haiku 5.5 (Kiro et natif)",
+      "fable": "Fable 5.2 (natif seulement)",
+      "sol": "GPT 5.6 Sol (Kiro seulement)",
+      "terra": "GPT 5.6 Terra (Kiro seulement)",
+      "luna": "GPT 5.6 Luna (Kiro seulement)",
       "other": "Autre modèle…"
     },
     "notes": {
       "auto": "Kiro choisit le modèle à chaque tâche. Kiro seulement : sur le harness natif, c’est le modèle par défaut du rôle qui s’exécute.",
       "named": "{{model}} sur les deux harness : {{kiro}} sur Kiro, {{bedrock}} sur le harness natif (Amazon Bedrock).",
       "other": "Un identifiant de modèle que vous saisissez, utilisé tel quel sur le harness où le rôle s’exécute.",
-      "otherNative": "Un autre modèle Bedrock que ce déploiement active et tarifie, choisi dans sa liste."
+      "otherNative": "Un autre modèle Bedrock que ce déploiement active et tarifie, choisi dans sa liste.",
+      "nativeOnly": "{{model}} sur le harness natif seulement ({{bedrock}}, Amazon Bedrock) : Kiro ne l’exécute pas. Il demande la conservation des données de 30 jours du compte dans Bedrock, et ne s’exécute que là où ce déploiement l’active et le tarifie.",
+      "kiroOnly": "{{model}} sur Kiro seulement ({{kiro}}) : le harness natif n’exécute que Claude. Kiro le facture en crédits à son propre tarif."
     },
     "other": {
       "label": "Identifiant du modèle",
@@ -3175,7 +3181,7 @@
       "noneEnabled": "Ce déploiement n’active aucun autre modèle. Un administrateur en ajoute un avec -c engineeringModelPrices (docs/deployment.md).",
       "hint": {
         "kiro": "Un identifiant de modèle Kiro, tel que `kiro-cli chat --list-models` les liste (p. ex. claude-sonnet-5.5).",
-        "native": "Les modèles Bedrock que ce déploiement active et tarifie en plus des trois ci-dessus. Un administrateur en ajoute un avec -c engineeringModelPrices (docs/deployment.md).",
+        "native": "Les modèles Bedrock que ce déploiement active et tarifie en plus de ceux nommés ci-dessus. Un administrateur en ajoute un avec -c engineeringModelPrices (docs/deployment.md).",
         "any": "Pour les rôles sur Kiro, un identifiant de modèle Kiro tel que `kiro-cli chat --list-models` les liste (p. ex. claude-sonnet-5.5) ; pour les rôles sur le harness natif, un identifiant de modèle Bedrock que ce déploiement active (p. ex. global.anthropic.claude-sonnet-5-5)."
       }
     },

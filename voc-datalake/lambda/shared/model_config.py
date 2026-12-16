@@ -226,14 +226,49 @@ ALLOWED_MODELS = [
 ]
 ALLOWED_MODEL_IDS = {m["id"] for m in ALLOWED_MODELS}
 
+# --- The engineering agents' own models (7.607.00) ----------------------------
+# A model only the engineering agents may run, as a Registry or run choice, never
+# a card's default: never on a Settings AI surface (it is not in ALLOWED_MODELS),
+# and granted only to the engineering runtime's agent roles
+# (lib/utils/model-allowlist.ts AGENT_ONLY_MODEL_IDS, claude-model-grant.ts
+# `agentModels`), only under the global inference scope: none has an eu.
+# profile, so an eu deployment neither grants nor offers one (agent_model_ids).
+# Fable 5.2: global and us profiles only (no eu, jp or au profile); it needs the
+# account's 30-day data retention on Bedrock (a call without it is refused
+# "data retention mode 'default' is not available for this model"), the
+# account owner's setting.
+AGENT_ONLY_MODELS = [
+    {
+        "key": "fable52",
+        "id": "global.anthropic.claude-fable-5-2",
+        "label": "Claude Fable 5.2",
+        "description": "The frontier model, for the engineering agents' judgement seats (opt-in per role or run)",
+        "omit_temperature": True,
+        "adaptive_thinking": True,
+        "supports_flex": False,
+        "effort_levels": _EVERY_EFFORT,
+        # Not verified on the model card: 200 K is the conservative choice.
+        "context_window": 200_000,
+    },
+]
+AGENT_ONLY_MODEL_IDS = frozenset(m["id"] for m in AGENT_ONLY_MODELS)
+
+
+def agent_model_ids(scope: str) -> frozenset[str]:
+    """The models the engineering agents' roles are granted under the inference ``scope`` (``inference_scope()``):
+    the Claude allowlist, and under the global scope the agents-only models too (none has an eu. profile)."""
+    return frozenset(ALLOWED_MODEL_IDS) | (AGENT_ONLY_MODEL_IDS if scope == "global" else frozenset())
+
 # Every capability set derives from the rows above so a model can never be
-# added to one and forgotten in another.
-_OMIT_TEMPERATURE_IDS = {m["id"] for m in ALLOWED_MODELS if m["omit_temperature"]}
-_ADAPTIVE_THINKING_IDS = {m["id"] for m in ALLOWED_MODELS if m["adaptive_thinking"]}
-_FLEX_IDS = {m["id"] for m in ALLOWED_MODELS if m["supports_flex"]}
-_EFFORT_LEVELS = {m["id"]: frozenset(m["effort_levels"]) for m in ALLOWED_MODELS}
-_CONTEXT_WINDOWS = {m["id"]: m["context_window"] for m in ALLOWED_MODELS}
-_LABELS = {m["id"]: m["label"] for m in ALLOWED_MODELS}
+# added to one and forgotten in another (the agents-only rows' too: a capability
+# is the model's, whichever surfaces may run it).
+_EVERY_ROW = [*ALLOWED_MODELS, *AGENT_ONLY_MODELS]
+_OMIT_TEMPERATURE_IDS = {m["id"] for m in _EVERY_ROW if m["omit_temperature"]}
+_ADAPTIVE_THINKING_IDS = {m["id"] for m in _EVERY_ROW if m["adaptive_thinking"]}
+_FLEX_IDS = {m["id"] for m in _EVERY_ROW if m["supports_flex"]}
+_EFFORT_LEVELS = {m["id"]: frozenset(m["effort_levels"]) for m in _EVERY_ROW}
+_CONTEXT_WINDOWS = {m["id"]: m["context_window"] for m in _EVERY_ROW}
+_LABELS = {m["id"]: m["label"] for m in _EVERY_ROW}
 
 
 def model_label(model_id: str) -> str | None:

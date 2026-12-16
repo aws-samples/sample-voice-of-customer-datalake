@@ -16,7 +16,7 @@ from typing import Final
 
 from engineering.connectors.identity import AGENT_ROLES
 from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CLI_VERSION, kiro_model
-from engineering.runtime.harness.model_choice import bedrock_model, not_enabled
+from engineering.runtime.harness.model_choice import bedrock_model, native_only, not_enabled, not_on_kiro
 from engineering.runtime.interface import RuntimeRefused
 
 HARNESS_ENV: Final = 'ENGINEERING_HARNESS'
@@ -75,10 +75,13 @@ def native_models(env: Mapping[str, str]) -> frozenset[str]:
     allowlist, ``shared/model_config.py`` ``ALLOWED_MODEL_IDS``, in lockstep with the stacks' grant) that the deployment
     also prices (``caps.model_prices``), so no model is run that the cost caps cannot price, and no grant is widened for
     one; a model that does not think adaptively runs too (7.58.01: the Converse loop asks only the ones that do for
-    their thinking, ``converse_loop.model_request_fields``). Any other is ``model_choice.not_enabled``."""
+    their thinking, ``converse_loop.model_request_fields``). Any other is ``model_choice.not_enabled``. (7.607.00) The
+    agents' own models (``AGENT_ONLY_MODELS``: Fable 5.2) are granted to the agents' roles too, but only under an
+    inference scope with their profile (``agent_model_ids``: global, never eu), so only there are they run."""
     from engineering.runtime.caps import model_prices
-    from shared.model_config import ALLOWED_MODEL_IDS
-    return frozenset(ALLOWED_MODEL_IDS) & frozenset(model_prices(env.get(MODEL_PRICES_ENV)).prices)
+    from shared.model_config import INFERENCE_SCOPE_ENV, agent_model_ids
+    scope = 'eu' if env.get(INFERENCE_SCOPE_ENV, '').strip().lower() == 'eu' else 'global'
+    return agent_model_ids(scope) & frozenset(model_prices(env.get(MODEL_PRICES_ENV)).prices)
 
 
 def argv_model(argv: Sequence[str]) -> str:
@@ -95,6 +98,8 @@ def with_model(argv: Sequence[str], role: str, env: Mapping[str, str], choice: s
     and prices it (``native_models``). No choice: the argv as before 7.58.00."""
     default = argv_model(argv)
     if role in kiro_roles(env.get(HARNESS_ENV)):
+        if choice and native_only(choice):
+            raise RuntimeRefused(not_on_kiro(choice))   # (7.607.00: Fable never on Kiro)
         chosen = (kiro_model(choice, chosen=True) or '') if choice else ''
         return harness_for(argv, role, env, chosen), chosen or kiro_model(default) or default
     model = bedrock_model(choice, default)

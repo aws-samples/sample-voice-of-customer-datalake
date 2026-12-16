@@ -302,7 +302,7 @@ def test_a_choice_of_its_shape_is_taken(value):
 @pytest.mark.parametrize('value', ['claude sonnet', 'https://example.com/model', '-opus', 'a' * 129, 'x\ny', 7,
                                    ['opus'], 'model;rm'])
 def test_a_choice_off_its_shape_is_refused(value):
-    with pytest.raises(model_choice.ModelChoiceError, match='a model is auto, opus, sonnet or haiku'):
+    with pytest.raises(model_choice.ModelChoiceError, match='a model is auto, opus, sonnet, haiku, fable, sol, terra or luna'):
         model_choice.checked(value)
 
 

@@ -23,8 +23,13 @@ KEY_PARAMETER_RE: Final = re.compile(r'/(?:[a-z0-9][a-z0-9-]{0,40}-)?voc/enginee
 CLAUDE_MODEL_RE: Final = re.compile(
     r'(?:[a-z]+\.)?anthropic\.claude-(opus|sonnet|haiku)-(\d+)(?:-(\d))?(?:-\d{8}-v\d+:\d+)?\Z')
 #: (7.58.00) The named model choices (``model_choice.py``) by Kiro's names: ``auto`` is Kiro choosing per task.
+#: (7.607.00) ``sol``, ``terra``, ``luna``: GPT 5.6 by the names ``kiro-cli chat --list-models`` gives them (kiro-cli
+#: 3.10.2, 2026-12-14; whether the pinned 3.5.0 lists them is not checked: Kiro checks the model when the
+#: session starts, and refuses one it does not offer, ``harness/kiro.py`` ``ModelRefused``). Kiro-only
+#: (``model_choice.KIRO_ONLY``). Fable is never one (``model_choice.native_only``).
 KIRO_CHOICES: Final = {'auto': 'auto', 'opus': 'claude-opus-5.5', 'sonnet': 'claude-sonnet-5.5',
-                       'haiku': 'claude-haiku-5.5'}
+                       'haiku': 'claude-haiku-5.5', 'sol': 'gpt-5.6-sol', 'terra': 'gpt-5.6-terra',
+                       'luna': 'gpt-5.6-luna'}
 
 
 def kiro_model(model_id: str, *, chosen: bool = False) -> str | None:

@@ -84,6 +84,17 @@ export const ALLOWED_FOUNDATION_MODEL_IDS: readonly string[] =
   ALLOWED_MODEL_IDS.map(toFoundationModelId);
 
 /**
+ * (7.607.00) The engineering agents' own models (lambda/shared/model_config.py AGENT_ONLY_MODELS, which
+ * test_model_config.py holds equal to this list): a Registry or run choice of the agents, never a card's default and
+ * never on a Settings surface, so NOT in ALLOWED_MODEL_IDS (nor in its agreements: a model's access and data retention
+ * are the account owner's). Granted only to the engineering runtime's agent roles (claude-model-grant.ts
+ * `agentModels`), and only under an inference scope with a profile for it ({@link agentModelArns}): Fable 5.2 has
+ * global and us profiles and none in the EU, so an eu deployment grants it to nobody; and only where the deployment
+ * prices it (`-c engineeringModelPrices`), as the harness runs it only then.
+ */
+export const AGENT_ONLY_MODEL_IDS: readonly string[] = ['global.anthropic.claude-fable-5-2'];
+
+/**
  * Allowlisted models verified to have an `eu.` inference profile (checked with
  * `aws bedrock list-inference-profiles --region eu-central-1` and eu-west-1 on
  * 2026-11, docs/eu-deployment.md; Opus 5.5 and Haiku 5.5 in eu-central-1 on
@@ -180,6 +191,31 @@ export function allowlistedModelArns(region: string, account: string, scope: Inf
       ? { profile, regionalModels }
       : { profile, regionalModels, globalModel: `arn:${partition}:bedrock:::foundation-model/${model}`, requestingRegion: region };
   });
+}
+
+/**
+ * (7.607.00) {@link ClaudeModelArns} for every agents-only model ({@link AGENT_ONLY_MODEL_IDS}) under `scope`: the
+ * global three parts, as {@link allowlistedModelArns}; none under eu (no agents-only model has an `eu.` profile).
+ */
+export function agentModelArns(region: string, account: string, scope: InferenceScope,
+  ids: readonly string[] = AGENT_ONLY_MODEL_IDS): ClaudeModelArns[] {
+  if (scope === 'eu') return [];
+  const partition = partitionOf(region);
+  return AGENT_ONLY_MODEL_IDS.filter((id) => ids.includes(id)).map((id) => {
+    const model = toFoundationModelId(id);
+    return {
+      profile: `arn:${partition}:bedrock:${region}:${account}:inference-profile/${id}`,
+      regionalModels: [`arn:${partition}:bedrock:${region}::foundation-model/${model}`],
+      globalModel: `arn:${partition}:bedrock:::foundation-model/${model}`,
+      requestingRegion: region,
+    };
+  });
+}
+
+/** {@link agentModelArns} of `ids` for the stack `scope` lives in, under the app's inference scope. */
+export function stackAgentModelArns(scope: IConstruct, ids: readonly string[]): ClaudeModelArns[] {
+  const stack = cdk.Stack.of(scope);
+  return agentModelArns(stack.region, stack.account, inferenceScopeOf(stack), ids);
 }
 
 /**

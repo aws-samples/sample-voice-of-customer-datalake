@@ -62,15 +62,35 @@ def nudge(role: str) -> str:
 #: deployment grants and prices runs with no thinking field (7.58.01, ``harness_switch.native_models``).
 CLAUDE_THINKING: Final = {'thinking': {'type': 'adaptive', 'display': 'summarized'}}
 #: (7.58.00) The models that think adaptively: the agents' allowlist's ``adaptive_thinking`` rows
-#: (``shared/model_config.py``; this image has no ``shared/`` to read the flag from, and a test keeps the two equal).
+#: (``shared/model_config.py``, the agents-only rows too since 7.607.00; this image has no ``shared/`` to read the
+#: flag from, and a test keeps the two equal). Fable 5.2 thinks adaptively always.
 ADAPTIVE_THINKING: Final = frozenset({
     'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5', 'global.anthropic.claude-sonnet-5',
     'global.anthropic.claude-opus-5', 'global.anthropic.claude-opus-4-8', 'global.anthropic.claude-haiku-5-5',
+    'global.anthropic.claude-fable-5-2',
 })
+
+
+#: (7.607.00) The stop reasons that are the model declining the request. Converse reports Claude's refusal as
+#: ``content_filtered`` (botocore's bedrock-runtime ``StopReason`` has no ``refusal``); ``refusal`` is kept for a
+#: service that names it, as ``shared/product_extract_model.py`` ``REFUSAL_STOP_REASONS``.
+REFUSALS: Final = frozenset({'refusal', 'content_filtered'})
+#: (7.607.00) The model a session goes on with, in a new conversation, when its own declines: Fable 5.2's is Opus 5.5
+#: (Bedrock has no server-side fallback). Thinking blocks never cross: the new conversation starts from the notes.
+FALLBACK: Final = {'global.anthropic.claude-fable-5-2': 'global.anthropic.claude-opus-5-5'}
 
 
 class OutputCut(RuntimeError):
     """The model's reply stopped at the output cap twice in a row."""
+
+
+class ModelDeclined(RuntimeError):
+    """(7.607.00) The model declined the request (``REFUSALS``) and has no ``FALLBACK``, or its fallback declined too: a
+    crash, as ``OutputCut``, never a session that ends as done."""
+
+
+class _Declined(Exception):
+    """A reply that stopped as a refusal (``REFUSALS``), its stop reason the message."""
 
 
 class ModelTimedOut(RuntimeError):
@@ -155,6 +175,7 @@ class ConverseAdapter:
         messages: list[dict[str, Any]] = [{'role': 'user', 'content': [{'text': opening(session)}]}]
         _said(session, 'user', messages[0]['content'])
         nudged = False
+        fell_back = False
         for turn in range(self._max_turns):
             at[0] = turn
             notes, pause = session.take_messages()
@@ -165,7 +186,11 @@ class ConverseAdapter:
                 # (steering in its own block below the platform rules, any other notice as data: AgentContext.note)
                 messages[-1]['content'].append({'text': '\n'.join(session.context.note(note) for note in notes)})
                 _said(session, 'user', [messages[-1]['content'][-1]])
-            usage, message = self._reply(session, messages, tools, turn)
+            reply = self._answer(session, messages, tools, turn, fell_back)
+            if isinstance(reply, list):   # (7.607.00: a refusal; its fallback's new conversation)
+                messages, fell_back, nudged = reply, True, False
+                continue
+            usage, message = reply
             messages.append(message)
             calls = [block['toolUse'] for block in message.get('content', []) if 'toolUse' in block]
             if not calls:
@@ -176,16 +201,7 @@ class ConverseAdapter:
                 messages.append({'role': 'user', 'content': [{'text': nudge(session.context.role)}]})
                 continue
             nudged = False
-            results, finished, paused = [], False, False
-            for call in calls:
-                result = session.tools.call(str(call['name']), call.get('input') or {}, str(call.get('toolUseId', '')))
-                if result.checkpoint is not None:
-                    session.remember(result.checkpoint)
-                    session.checkpoint(turn=turn)
-                finished = finished or result.finished is not None
-                paused = paused or result.paused
-                results.append({'toolResult': {'toolUseId': call['toolUseId'], 'content': [{'text': result.text}],
-                                               'status': 'error' if result.error else 'success'}})
+            results, finished, paused = _call_tools(session, calls, turn)
             if finished:
                 return 'done'
             if paused:
@@ -201,6 +217,39 @@ class ConverseAdapter:
         session.checkpoint(turn=self._max_turns)
         return 'paused'
 
+    def _answer(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any], turn: int,
+                fell_back: bool) -> tuple[dict[str, Any], dict[str, Any]] | list[dict[str, Any]]:
+        """The model's reply (its usage and its message), or (7.607.00) after a refusal the first message of its
+        ``FALLBACK``'s new conversation; ``ModelDeclined`` for a model with none, or once the session ``fell_back``."""
+        try:
+            return self._reply(session, messages, tools, turn)
+        except _Declined as declined:
+            if fell_back or self._model_id not in FALLBACK:
+                raise ModelDeclined(f'{self._model_id} declined the request (stop reason {declined})') from None
+            return self._fall_back(session, turn, str(declined))
+
+    def _fall_back(self, session: AgentSession, turn: int, stop: str) -> list[dict[str, Any]]:
+        """(7.607.00) The session goes on with its model's ``FALLBACK``, in a new conversation (its work so far
+        checkpointed first; the declined conversation and its thinking never sent again), recorded on the transcript
+        (the run monitor shows both models' tokens): the new conversation's first message."""
+        session.checkpoint(turn=turn)
+        declined, self._model_id = self._model_id, FALLBACK[self._model_id]
+        if session.context.transcript is not None:
+            session.context.transcript.record('model_fallback', model=declined, to=self._model_id, turn=turn,
+                                              stop_reason=stop)
+        said = (f'{declined} declined to go on with this task, so you continue it on {self._model_id} in a new '
+                'conversation. Check what is already done before you repeat a step.')
+        # (a restored session's opening carries the notes already: never twice)
+        notes = ([] if session.restored is not None
+                 else ['Your notes and plan:', session.context.data('checkpoint', f'{session.notes}\nplan: {session.plan}')])
+        # (7.607.00 round 2) the messages it had since its last save, and those it was just handed: they are done only
+        # once this model saves its notes, so it must have them too
+        news = [session.context.note(message) for message in (*session.heard, *session.handed)]
+        text = '\n'.join([opening(session), '', said, *notes, *(['Messages you had since then:', *news] if news else [])])
+        first = [{'role': 'user', 'content': [{'text': text}]}]
+        _said(session, 'user', first[0]['content'])
+        return first
+
     def _reply(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any],
                turn: int) -> tuple[dict[str, Any], dict[str, Any]]:
         """The model's reply: a call cut at the output cap is made again, once (the cut reply is dropped, never sent
@@ -210,6 +259,8 @@ class ConverseAdapter:
             usage, message, stop = self._converse(session, messages, tools, turn)
             if stop == CUT:
                 raise OutputCut(f'the model\'s reply stopped at its {MAX_TOKENS} output tokens twice')
+        if stop in REFUSALS:
+            raise _Declined(stop)
         return usage, message
 
     def _converse(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any],
@@ -234,6 +285,22 @@ class ConverseAdapter:
                               ms=int((time.monotonic() - started) * 1000))
         _said(session, 'assistant', message.get('content', []))
         return usage, message, str(answer.get('stopReason', ''))
+
+
+def _call_tools(session: AgentSession, calls: list[dict[str, Any]], turn: int) -> tuple[list[dict[str, Any]], bool, bool]:
+    """Each of a reply's tool calls run, in turn: their results (as the next user turn's content), whether one finished
+    the session and whether one asked for a pause; a call that saved a checkpoint is remembered and checkpointed."""
+    results, finished, paused = [], False, False
+    for call in calls:
+        result = session.tools.call(str(call['name']), call.get('input') or {}, str(call.get('toolUseId', '')))
+        if result.checkpoint is not None:
+            session.remember(result.checkpoint)
+            session.checkpoint(turn=turn)
+        finished = finished or result.finished is not None
+        paused = paused or result.paused
+        results.append({'toolResult': {'toolUseId': call['toolUseId'], 'content': [{'text': result.text}],
+                                       'status': 'error' if result.error else 'success'}})
+    return results, finished, paused
 
 
 def _said(session: AgentSession, role: str, content: Any) -> None:

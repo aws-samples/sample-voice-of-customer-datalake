@@ -20,6 +20,7 @@ const { RoleModelSetting } = await import('./RoleModelSetting')
 const ENABLED = ['global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5']
 /** Another model this deployment grants and prices (with -c engineeringModelPrices). */
 const OPUS_5 = 'global.anthropic.claude-opus-5'
+const FABLE = 'global.anthropic.claude-fable-5-2'
 const BUILDER = {
   kind: 'role', id: 'builder', base_role: 'builder', title: 'builder', purpose: 'Builds a feature.', launchable: true,
   template: { version: 3, label: 'builder@template-3', digest: 'sha256:b' },
@@ -48,7 +49,8 @@ describe('Registry: a role\'s model', () => {
     renderSetting({ runs_on: 'kiro' })
     expect([...select().querySelectorAll('option')].map((option) => option.textContent)).toStrictEqual([
       "Role's default (Sonnet 5.5)", 'Auto (Kiro only)', 'Opus 5.5 (Kiro and native)', 'Sonnet 5.5 (Kiro and native)',
-      'Haiku 5.5 (Kiro and native)', 'Other model…'])
+      'Haiku 5.5 (Kiro and native)', 'GPT 5.6 Sol (Kiro only)', 'GPT 5.6 Terra (Kiro only)', 'GPT 5.6 Luna (Kiro only)',
+      'Other model…'])
     expect(screen.getByText('This deployment runs the role on Kiro: it runs on Sonnet 5.5 (claude-sonnet-5.5).')).toBeInTheDocument()
     expect(save()).toBeDisabled()
   })
@@ -84,6 +86,30 @@ describe('Registry: a role\'s model', () => {
       .toBeInTheDocument()
   })
 
+  it('offers Fable 5.2 on a native role where this deployment enables it, saying it is the native harness\'s alone (7.607.00)', async () => {
+    const user = userEvent.setup()
+    renderSetting({ runs_on: 'native' }, [...ENABLED, FABLE])
+    expect(options(select())).toContain('Fable 5.2 (native only)')
+    expect(options(select())).not.toContain('GPT 5.6 Sol (Kiro only)')
+    await user.selectOptions(select(), 'fable')
+    expect(screen.getByText(`Fable 5.2 on the native harness only (${FABLE}, Amazon Bedrock): Kiro does not run it. It needs `
+      + "the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it.")).toBeInTheDocument()
+  })
+
+  it('offers no Fable on a native role where this deployment does not enable it (7.607.00)', () => {
+    renderSetting({ runs_on: 'native' })
+    expect(options(select())).not.toContain('Fable 5.2 (native only)')
+  })
+
+  it('offers a GPT 5.6 choice on a role on Kiro only, saying it is Kiro\'s, and never Fable there (7.607.00)', async () => {
+    const user = userEvent.setup()
+    renderSetting({ runs_on: 'kiro' }, [...ENABLED, FABLE])
+    expect(options(select())).not.toContain('Fable 5.2 (native only)')
+    await user.selectOptions(select(), 'luna')
+    expect(screen.getByText('GPT 5.6 Luna on Kiro only (gpt-5.6-luna): the native harness runs Claude alone. Kiro bills it in '
+      + 'credits at its own rate.')).toBeInTheDocument()
+  })
+
   it('shows an Auto saved while the role ran on Kiro as it is, on the role\'s default, and drops it once changed', async () => {
     const user = userEvent.setup()
     renderSetting({ runs_on: 'native', model_choice: 'auto' })
@@ -99,7 +125,7 @@ describe('Registry: a role\'s model', () => {
     await user.selectOptions(select(), 'other')
     expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
     expect(options(enabledModel())).toStrictEqual(['Choose a model…', OPUS_5])   // (the three named ones are above)
-    expect(screen.getByText(/The Bedrock models this deployment grants and prices besides the three above/)).toBeInTheDocument()
+    expect(screen.getByText(/The Bedrock models this deployment grants and prices besides the named ones above/)).toBeInTheDocument()
     expect(save()).toBeDisabled()
   })
 

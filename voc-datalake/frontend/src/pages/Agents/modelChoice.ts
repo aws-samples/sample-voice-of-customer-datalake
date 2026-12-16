@@ -5,6 +5,8 @@
  * - `auto`: Kiro chooses per task (`auto`); Kiro only, so on the native harness the role's default model;
  * - `opus`, `sonnet`, `haiku`: Claude Opus, Sonnet or Haiku 5.5 (Kiro's `claude-<family>-5.5`, Bedrock's
  *   `global.anthropic.claude-<family>-5-5`);
+ * - (7.607.00) `fable`: Claude Fable 5.2, on the native harness only (`global.anthropic.claude-fable-5-2`, offered on a
+ *   native role only where this deployment enables it); `sol`, `terra`, `luna`: GPT 5.6 on Kiro only (`gpt-5.6-<name>`);
  * - any other model id ("Other model…"): typed by a person, used as it is on the harness the role runs on (a Kiro model
  *   id, or a Bedrock model or inference profile id this deployment enables); on Kiro a Claude Bedrock id by Kiro's name.
  *
@@ -20,21 +22,42 @@
  * @module pages/Agents/modelChoice
  */
 
-/** The named choices, in the order a select offers them. */
-export const NAMED_MODEL_CHOICES = ['auto', 'opus', 'sonnet', 'haiku'] as const
+/** The named choices, in the order a select offers them. (7.607.00) `fable`: Fable 5.2, on the native harness only;
+ * `sol`, `terra`, `luna`: GPT 5.6 through kiro-cli, on Kiro only (the backend refuses each on the other harness). */
+export const NAMED_MODEL_CHOICES = ['auto', 'opus', 'sonnet', 'haiku', 'fable', 'sol', 'terra', 'luna'] as const
 export type NamedModelChoice = (typeof NAMED_MODEL_CHOICES)[number]
 /** The harness a role runs on in a deployment (`-c engineeringHarness`). */
 export type ModelHarness = 'native' | 'kiro'
 
-/** Each named choice's Kiro model id. */
-export const KIRO_MODELS: Readonly<Record<NamedModelChoice, string>> = {
+/** The named choices only Kiro runs, and the one only the native harness runs (7.607.00). */
+const KIRO_ONLY: ReadonlySet<NamedModelChoice> = new Set(['auto', 'sol', 'terra', 'luna'])
+const NATIVE_ONLY: ReadonlySet<NamedModelChoice> = new Set(['fable'])
+export type KiroChoice = Exclude<NamedModelChoice, 'fable'>
+export type BedrockChoice = Exclude<NamedModelChoice, 'auto' | 'sol' | 'terra' | 'luna'>
+
+/** Each named choice's Kiro model id (Fable has none: never run on Kiro). */
+export const KIRO_MODELS: Readonly<Record<KiroChoice, string>> = {
   auto: 'auto', opus: 'claude-opus-5.5', sonnet: 'claude-sonnet-5.5', haiku: 'claude-haiku-5.5',
+  sol: 'gpt-5.6-sol', terra: 'gpt-5.6-terra', luna: 'gpt-5.6-luna',
 }
-/** Each named choice's Bedrock model id (Auto has none: the role's default runs). */
-export const BEDROCK_MODELS: Readonly<Record<Exclude<NamedModelChoice, 'auto'>, string>> = {
+/** Each named choice's Bedrock model id (Auto and the GPT choices have none: Kiro's alone). */
+export const BEDROCK_MODELS: Readonly<Record<BedrockChoice, string>> = {
   opus: 'global.anthropic.claude-opus-5-5',
   sonnet: 'global.anthropic.claude-sonnet-5-5',
   haiku: 'global.anthropic.claude-haiku-5-5',
+  fable: 'global.anthropic.claude-fable-5-2',
+}
+/** The GPT choices' names, as their models are called (product names: never translated). */
+export const GPT_NAMES: Readonly<Record<string, string>> = {
+  'gpt-5.6-sol': 'GPT 5.6 Sol', 'gpt-5.6-terra': 'GPT 5.6 Terra', 'gpt-5.6-luna': 'GPT 5.6 Luna',
+}
+
+export function isKiroChoice(value: NamedModelChoice): value is KiroChoice {
+  return !NATIVE_ONLY.has(value)
+}
+
+export function isBedrockChoice(value: NamedModelChoice): value is BedrockChoice {
+  return !KIRO_ONLY.has(value)
 }
 
 /** A typed model id: a letter or digit, then letters, digits and `._:/-`, 128 characters at most. */
@@ -69,11 +92,14 @@ export function modelChoiceOf(draft: ModelDraft): string | null {
 }
 
 /** The picks a select offers on a harness (`any`: the run's roles may be on either): the default, the named choices and
- * "Other model…"; on the native harness no Auto, unless it is the pick already (saved while the role ran on Kiro: shown
- * as it is). */
-export function choicesOn(harness: ModelHarness | 'any', current: ModelPick = ''): readonly ModelPick[] {
-  const named = harness === 'native' && current !== 'auto' ? NAMED_MODEL_CHOICES.filter((name) => name !== 'auto') : NAMED_MODEL_CHOICES
-  return ['', ...named, 'other']
+ * "Other model…"; on the native harness none of Kiro's own (Auto, the GPT choices), on Kiro no Fable (7.607.00), unless
+ * it is the pick already (saved while the role ran on the other harness: shown as it is); and on the native harness
+ * Fable only where this deployment enables it (`enabled`, the Registry's `bedrock_enabled`; null: not known here). */
+export function choicesOn(harness: ModelHarness | 'any', current: ModelPick = '',
+  enabled: readonly string[] | null = null): readonly ModelPick[] {
+  const other = new Set<NamedModelChoice>({ native: KIRO_ONLY, kiro: NATIVE_ONLY, any: [] }[harness])
+  if (harness === 'native' && enabled !== null && !enabled.includes(BEDROCK_MODELS.fable)) other.add('fable')
+  return ['', ...NAMED_MODEL_CHOICES.filter((name) => name === current || !other.has(name)), 'other']
 }
 
 /** What a native role's "Other model…" offers: the models this deployment enables beyond the three named ones, sorted;
@@ -112,7 +138,9 @@ export function kiroName(id: string): string {
 export function modelOn(choice: string | null, harness: ModelHarness, roleDefault: string): string {
   const named = isNamedChoice(choice) ? choice : null
   const given = choice === null || choice === '' ? null : choice
-  if (harness === 'kiro') return named === null ? kiroName(given ?? roleDefault) : KIRO_MODELS[named]
+  if (harness === 'kiro') return named !== null && isKiroChoice(named) ? KIRO_MODELS[named] : kiroName(given ?? roleDefault)
   if (named === null) return given ?? roleDefault
-  return named === 'auto' ? roleDefault : BEDROCK_MODELS[named]
+  if (named === 'auto') return roleDefault
+  // (a GPT choice on the native harness is refused there: shown as it is)
+  return isBedrockChoice(named) ? BEDROCK_MODELS[named] : named
 }

@@ -282,7 +282,7 @@ def test_run_now_may_choose_one_model_for_every_role_of_the_run(lambda_context: 
 
 
 @pytest.mark.parametrize(('model', 'said'), [
-    ('claude sonnet', 'a model is auto, opus, sonnet or haiku'),
+    ('claude sonnet', 'a model is auto, opus, sonnet, haiku, fable, sol, terra or luna'),
     ('global.anthropic.claude-opus-5', ("global.anthropic.claude-opus-5 isn't enabled in this deployment. An admin "
                                         'adds it with -c engineeringModelPrices (docs/deployment.md).')),
 ])

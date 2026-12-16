@@ -4417,12 +4417,55 @@ ARN, in the change that first uses it.
 | Opus 5.5 | `claude-opus-5.5` | `global.anthropic.claude-opus-5-5` |
 | Sonnet 5.5 | `claude-sonnet-5.5` | `global.anthropic.claude-sonnet-5-5` |
 | Haiku 5.5 | `claude-haiku-5.5` | `global.anthropic.claude-haiku-5-5` |
+| Fable 5.2 (7.607.00) | never: refused at the save, the start and the launch | `global.anthropic.claude-fable-5-2`, only where this deployment grants it (the global inference scope) and prices it |
+| GPT 5.6 Sol, Terra, Luna (7.607.00) | `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | never: refused, saying they are Kiro's |
 | Other model… | the id as typed (a Claude Bedrock id becomes Kiro's name for it) | in the Registry, one of the other models this deployment grants and prices, picked from a list (the listing's `bedrock_enabled`); for a run, the id as typed, only if this deployment grants and prices it |
 
 An "Other" id is letters, digits and `._:/-`, at most 128 characters, with no space and no `//` (never a URL), checked
 in the API and the app. A Kiro id is any id Kiro's model service takes, as `kiro-cli chat --list-models` lists them;
 which ones an account offers depends on the account, and Kiro says so only to a session. A role's card names no
 choice: its `model.id` is the role's default (the card's schema refuses `model.choice` and `model.other`).
+
+**Fable 5.2 and the GPT 5.6 choices (7.607.00), both opt-in per role or per run.** Two options, neither a card's
+default; the evals decide between them, and no tier equivalence is claimed:
+
+- **A, the default: Claude, on the native harness or on Kiro.** Fable 5.2 is the frontier model, a choice for the
+  judgement seats (the coordinator, the hunter, the reviewers, the final go). It is the engineering agents' own
+  (`shared/model_config.py` `AGENT_ONLY_MODELS`, `lib/utils/model-allowlist.ts` `AGENT_ONLY_MODEL_IDS`): never on a
+  Settings surface, granted only to the engineering runtime's agent roles, in a policy of its own
+  (`ClaudeAgentModelsInvokePolicy`), only under the global inference scope and only where the deployment prices it,
+  and never to a role `-c engineeringHarness` puts on Kiro. Bedrock has a global and a us profile
+  for it and none in the EU, Japan or Australia, so an `-c inferenceScope=eu` deployment grants and offers it nowhere.
+  It runs only where the deployment prices it: it has no default price yet (the defaults are read from the AWS Price
+  List API, and its figures have not been read there), so an admin adds it with `-c engineeringModelPrices`. Bedrock
+  also needs the account's 30-day data retention for it: without it a call is refused ("data retention mode
+  'default' is not available for this model"), a setting of the account's owner. Its effort is `high`, its API
+  default; it always thinks adaptively. It runs on the native harness only, never on Kiro, by the named choice or by any
+  id with a `fable` token (`claude-fable-5.2`, `fable-5.2`). Auto on Kiro is Kiro's own choice per task: the
+  harness does not see which model Kiro picks.
+- **B: GPT 5.6 on Kiro.** Sol in the plan and review seats, Terra for building, Luna for the gate runner, by the
+  names `kiro-cli chat --list-models` gives them. They run only for a role on the Kiro harness (`-c
+  engineeringHarness`), and the native harness, which runs Claude alone, refuses them in their own words. Kiro bills
+  them in credits at its own rates, which vary by account and plan (`kiro-cli chat --list-models` shows an account's).
+  The images pin kiro-cli 3.5.0, and whether 3.5.0 lists them is not
+  checked: Kiro checks the model when the step's session starts, and stops the step for a person if it does not offer
+  it.
+
+**A refusal (7.607.00).** Converse reports a model's refusal as the stop reason `content_filtered` (botocore's
+`StopReason` has no `refusal`; the loop takes both). A Fable session that is refused goes on with Opus 5.5 in a new
+conversation: its work is checkpointed first, the refused conversation and its thinking are never sent again, the new
+conversation opens with the task, the session's notes and the inbox messages it had since its last save (done only
+once the new model saves its notes), and the transcript records `model_fallback` (the run page
+shows both models' tokens). Bedrock has no server-side fallback, so the harness does this. A refusal on any other
+model, or on the fallback, is a crash after a checkpoint (`ModelDeclined`), never a session that ends as done: the
+supervisor continues a crash at most twice (`caps.max_crash_continuations`), then the agent's task fails.
+
+**Append only.** Fable refuses a replayed thinking block after any edit to the system prompt, the tools or an earlier
+turn, on every account. The Converse loop only ever appends: the system prompt and the tools are the same on every
+call (the system prompt is built from the session's fence, rules and skill, with no clock or counter in it), a note
+from the inbox is added to the turn not yet sent, a reply cut at the output cap is dropped and the same request sent
+again, and a continuation is a new conversation. `test_engineering_model_fallback.py` replays a session and checks
+each request is the one before it with turns appended.
 
 **Where a choice lives, and which one a launch takes.** In this order, the first that names one:
 
@@ -4484,6 +4527,7 @@ on Bedrock; a level changes only with an eval sweep that shows quality holds at 
 | Claude Opus 5.5 | `medium` |
 | Claude Sonnet 5.5 | `high` |
 | Claude Haiku 5.5 | `medium` |
+| Claude Fable 5.2 (7.607.00, a choice only) | `high` |
 
 **A card's own effort (7.607.00).** A card may name the role's effort, `model: {id, effort}` (one of `low`, `medium`,
 `high`, `xhigh`, `max`, the schema's), in place of its model's level above: the coordinator, the hunter, both reviewers

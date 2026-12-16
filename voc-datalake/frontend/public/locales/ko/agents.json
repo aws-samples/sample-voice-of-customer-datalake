@@ -3141,13 +3141,19 @@
       "opus": "Opus 5.5 (Kiro 및 네이티브)",
       "sonnet": "Sonnet 5.5 (Kiro 및 네이티브)",
       "haiku": "Haiku 5.5 (Kiro 및 네이티브)",
+      "fable": "Fable 5.2 (네이티브 전용)",
+      "sol": "GPT 5.6 Sol (Kiro 전용)",
+      "terra": "GPT 5.6 Terra (Kiro 전용)",
+      "luna": "GPT 5.6 Luna (Kiro 전용)",
       "other": "다른 모델…"
     },
     "notes": {
       "auto": "Kiro가 작업마다 모델을 고릅니다. Kiro 전용: 네이티브 하네스에서는 역할의 기본 모델이 실행됩니다.",
       "named": "두 하네스 모두에서 {{model}}: Kiro에서는 {{kiro}}, 네이티브 하네스(Amazon Bedrock)에서는 {{bedrock}}.",
       "other": "입력한 모델 ID를 역할이 실행되는 하네스에서 그대로 사용합니다.",
-      "otherNative": "이 배포가 사용하도록 설정하고 가격을 정한 다른 Bedrock 모델(목록에서 선택)."
+      "otherNative": "이 배포가 사용하도록 설정하고 가격을 정한 다른 Bedrock 모델(목록에서 선택).",
+      "nativeOnly": "네이티브 하네스에서만 {{model}}({{bedrock}}, Amazon Bedrock): Kiro에서는 실행되지 않습니다. 계정의 Bedrock 30일 데이터 보존이 필요하며, 이 배포가 사용하도록 설정하고 가격을 정한 곳에서만 실행됩니다.",
+      "kiroOnly": "Kiro에서만 {{model}}({{kiro}}): 네이티브 하네스는 Claude만 실행합니다. Kiro가 자체 요율의 크레딧으로 청구합니다."
     },
     "other": {
       "label": "모델 ID",
@@ -3156,7 +3162,7 @@
       "noneEnabled": "이 배포에서 사용 가능한 다른 모델이 없습니다. 관리자가 -c engineeringModelPrices로 추가합니다(docs/deployment.md).",
       "hint": {
         "kiro": "`kiro-cli chat --list-models`가 나열하는 Kiro 모델 ID(예: claude-sonnet-5.5).",
-        "native": "위의 세 모델 외에 이 배포가 사용하도록 설정하고 가격을 정한 Bedrock 모델입니다. 관리자가 -c engineeringModelPrices로 추가합니다(docs/deployment.md).",
+        "native": "위에 이름이 나온 모델 외에 이 배포가 사용하도록 설정하고 가격을 정한 Bedrock 모델입니다. 관리자가 -c engineeringModelPrices로 추가합니다(docs/deployment.md).",
         "any": "Kiro의 역할에는 `kiro-cli chat --list-models`가 나열하는 Kiro 모델 ID(예: claude-sonnet-5.5), 네이티브 하네스의 역할에는 이 배포가 사용하도록 설정한 Bedrock 모델 ID(예: global.anthropic.claude-sonnet-5-5)."
       }
     },

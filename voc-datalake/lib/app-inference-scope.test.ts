@@ -152,6 +152,11 @@ describe('inferenceScope=eu with -c customModels', () => {
     expect(customText).not.toMatch(/ProvisionedModelThroughput|provisioned-model/);
   });
 
+  it('grants the agents\' own model (Fable 5.2, no eu. profile) to nobody (7.607.00)', () => {
+    expect(rolesAttaching('ClaudeAgentModels').size).toBe(0);
+    expect(customText).not.toContain('claude-fable');
+  });
+
   it('keeps the engineering runtime on its Claude-only twin, with no custom model', () => {
     const twins = rolesAttaching('ClaudeOnly');
     expect(twins.size).toBeGreaterThan(0);

@@ -1,6 +1,7 @@
 /**
  * @fileoverview The model choice's field (7.58.00): a select of the default (the caller's words: a role's default, or
- * each role's own), Auto, Opus 5.5, Sonnet 5.5, Haiku 5.5 and "Other model…", each saying where it is available, a
+ * each role's own), Auto, Opus 5.5, Sonnet 5.5, Haiku 5.5, (7.607.00) Fable 5.2 (native only), GPT 5.6 Sol, Terra and
+ * Luna (Kiro only) and "Other model…", each saying where it is available, a
  * note under it on what the pick means on each harness, and, only while "Other model…" is picked, the model: for a
  * role on the native harness a select of the other Bedrock models this deployment enables (no Auto there, which is
  * Kiro's alone: modelChoice.ts `choicesOn`, `otherModelsOn`), else a text field for the model id with the hint of the
@@ -12,7 +13,9 @@
  */
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BEDROCK_MODELS, KIRO_MODELS, choicesOn, isNamedChoice, modelIssue, otherModelsOn } from './modelChoice'
+import {
+  BEDROCK_MODELS, KIRO_MODELS, choicesOn, isBedrockChoice, isKiroChoice, isNamedChoice, modelIssue, otherModelsOn,
+} from './modelChoice'
 import { useModelChoiceText } from './modelChoiceText'
 import type { ModelDraft, ModelHarness, ModelPick } from './modelChoice'
 
@@ -45,6 +48,9 @@ function usePickNote(pick: ModelPick, harness: Props['harness']): string | null 
   if (pick === '') return null
   if (pick === 'other') return t(harness === 'native' ? 'modelChoice.notes.otherNative' : 'modelChoice.notes.other')
   if (pick === 'auto') return t('modelChoice.notes.auto')
+  // (7.607.00: Fable is the native harness's alone, the GPT choices Kiro's alone)
+  if (!isKiroChoice(pick)) return t('modelChoice.notes.nativeOnly', { model: text.choice(pick), bedrock: BEDROCK_MODELS.fable })
+  if (!isBedrockChoice(pick)) return t('modelChoice.notes.kiroOnly', { model: text.choice(pick), kiro: KIRO_MODELS[pick] })
   return t('modelChoice.notes.named', { model: text.choice(pick), kiro: KIRO_MODELS[pick], bedrock: BEDROCK_MODELS[pick] })
 }
 
@@ -103,7 +109,7 @@ export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness
   const { t } = useTranslation('agents')
   const id = useId()
   const note = usePickNote(draft.pick, harness)
-  const picks = choicesOn(harness, draft.pick)
+  const picks = choicesOn(harness, draft.pick, enabled)
   const optionText = (pick: ModelPick): string => {
     if (pick === '') return defaultLabel
     return isNamedChoice(pick) ? t(`modelChoice.options.${pick}`) : t('modelChoice.options.other')

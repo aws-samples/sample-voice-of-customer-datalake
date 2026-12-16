@@ -17,6 +17,8 @@ CLAUDE_EFFORT: Final = {
     'global.anthropic.claude-opus-5-5': 'medium',
     'global.anthropic.claude-sonnet-5-5': 'high',
     'global.anthropic.claude-haiku-5-5': 'medium',
+    # (7.607.00) Fable 5.2's API default, high: a choice, never a card's.
+    'global.anthropic.claude-fable-5-2': 'high',
 }
 
 

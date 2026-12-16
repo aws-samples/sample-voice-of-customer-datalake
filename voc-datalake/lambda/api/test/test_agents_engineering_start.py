@@ -208,8 +208,8 @@ def test_a_run_naming_no_model_sends_none(lambda_context: Any, start: tuple[Star
 
 
 @pytest.mark.parametrize(('model', 'said'), [
-    ('claude sonnet', 'a model is auto, opus, sonnet or haiku'),
-    ('https://example.com/model', 'a model is auto, opus, sonnet or haiku'),
+    ('claude sonnet', 'a model is auto, opus, sonnet, haiku, fable, sol, terra or luna'),
+    ('https://example.com/model', 'a model is auto, opus, sonnet, haiku, fable, sol, terra or luna'),
     ('global.anthropic.claude-opus-5', "global.anthropic.claude-opus-5 isn't enabled in this deployment"),
 ])
 def test_a_model_off_its_shape_or_not_enabled_is_400_and_nothing_is_started(

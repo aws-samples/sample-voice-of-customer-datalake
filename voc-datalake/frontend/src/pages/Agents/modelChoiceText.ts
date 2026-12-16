@@ -6,7 +6,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { modelShortName } from '../../components/WorkflowEditor/nodes/nodeText'
-import { BEDROCK_MODELS, isNamedChoice } from './modelChoice'
+import { BEDROCK_MODELS, GPT_NAMES, KIRO_MODELS, isBedrockChoice, isNamedChoice } from './modelChoice'
 
 /** What the run page knows of an agent's model (the overview's agent). */
 export interface AgentModel {
@@ -18,9 +18,14 @@ export function useModelChoiceText() {
   const { t } = useTranslation('agents')
   const choice = (value: string): string => {
     if (!isNamedChoice(value)) return value
-    return value === 'auto' ? t('modelChoice.auto') : modelShortName(BEDROCK_MODELS[value])
+    if (value === 'auto') return t('modelChoice.auto')
+    // (7.607.00: a GPT choice by its model's name, Kiro's alone)
+    return isBedrockChoice(value) ? modelShortName(BEDROCK_MODELS[value]) : GPT_NAMES[KIRO_MODELS[value]] ?? value
   }
-  const model = (id: string): string => (id === 'auto' ? t('modelChoice.auto') : modelShortName(id))
+  const model = (id: string): string => {
+    if (id === 'auto') return t('modelChoice.auto')
+    return GPT_NAMES[id] ?? modelShortName(id)
+  }
   /** The agent's model and harness in words; null when its launch named none. */
   const agent = (used: AgentModel): string | null => {
     if (used.model === null || used.model === '') return null

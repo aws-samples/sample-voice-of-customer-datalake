@@ -71,6 +71,9 @@ class AgentSession:
     #: The ids of messages the model has had since it last saved its notes: done once it saves them (a
     #: continuation starts from those notes, so until then they are read again).
     seen_since_save: list[str] = field(default_factory=list)
+    #: (7.607.00) Those messages themselves: a Converse fallback's new conversation is given them again
+    #: (``converse_loop.ConverseAdapter._fall_back``), as a continuation reads them again.
+    heard: list[InboxMessage] = field(default_factory=list)
     #: The child run's seed this session started from (7.51.00, ``harness/seed.py``: checked), if any; why its working
     #: tree did not apply cleanly (git's words: told to the model as data, never a crash); why it was not taken.
     seed: dict[str, Any] | None = None
@@ -111,6 +114,7 @@ class AgentSession:
     def shown(self) -> None:
         """The messages last handed out reached the model."""
         self.saw([message.event_id for message in self.handed])
+        self.heard.extend(self.handed)
         self.handed = []
 
     def saw(self, event_ids: list[str]) -> None:
@@ -236,6 +240,7 @@ class AgentSession:
         notes now, so they are done."""
         self.inbox.done(self.seen_since_save)
         self.seen_since_save = []
+        self.heard = []
         self.notes = str(checkpoint.get('notes', ''))
         plan = checkpoint.get('plan', [])
         self.plan = [str(item) for item in plan] if isinstance(plan, list) else []

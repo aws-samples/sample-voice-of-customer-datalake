@@ -3238,13 +3238,19 @@
       "opus": "Opus 5.5 (Kiro i natywny)",
       "sonnet": "Sonnet 5.5 (Kiro i natywny)",
       "haiku": "Haiku 5.5 (Kiro i natywny)",
+      "fable": "Fable 5.2 (tylko natywny)",
+      "sol": "GPT 5.6 Sol (tylko Kiro)",
+      "terra": "GPT 5.6 Terra (tylko Kiro)",
+      "luna": "GPT 5.6 Luna (tylko Kiro)",
       "other": "Inny model…"
     },
     "notes": {
       "auto": "Kiro wybiera model dla każdego zadania. Tylko Kiro: na natywnym harnessie działa domyślny model roli.",
       "named": "{{model}} na obu harnessach: {{kiro}} w Kiro, {{bedrock}} na natywnym harnessie (Amazon Bedrock).",
       "other": "Wpisany identyfikator modelu, użyty bez zmian na harnessie, na którym działa rola.",
-      "otherNative": "Inny model Bedrock, który to wdrożenie udostępnia i wycenia, wybrany z listy."
+      "otherNative": "Inny model Bedrock, który to wdrożenie udostępnia i wycenia, wybrany z listy.",
+      "nativeOnly": "{{model}} tylko na natywnym harnessie ({{bedrock}}, Amazon Bedrock): Kiro go nie uruchamia. Wymaga 30-dniowego przechowywania danych konta w Bedrock i działa tylko tam, gdzie to wdrożenie go udostępnia i wycenia.",
+      "kiroOnly": "{{model}} tylko w Kiro ({{kiro}}): natywny harness uruchamia wyłącznie Claude. Kiro rozlicza go w kredytach według własnej stawki."
     },
     "other": {
       "label": "Identyfikator modelu",
@@ -3253,7 +3259,7 @@
       "noneEnabled": "To wdrożenie nie udostępnia żadnego innego modelu. Administrator dodaje go przez -c engineeringModelPrices (docs/deployment.md).",
       "hint": {
         "kiro": "Identyfikator modelu Kiro, tak jak wypisuje je `kiro-cli chat --list-models` (np. claude-sonnet-5.5).",
-        "native": "Modele Bedrock, które to wdrożenie udostępnia i wycenia oprócz trzech powyżej. Administrator dodaje kolejny przez -c engineeringModelPrices (docs/deployment.md).",
+        "native": "Modele Bedrock, które to wdrożenie udostępnia i wycenia oprócz wymienionych powyżej. Administrator dodaje kolejny przez -c engineeringModelPrices (docs/deployment.md).",
         "any": "Dla ról w Kiro identyfikator modelu Kiro, tak jak wypisuje je `kiro-cli chat --list-models` (np. claude-sonnet-5.5); dla ról na natywnym harnessie identyfikator modelu Bedrock, który to wdrożenie udostępnia (np. global.anthropic.claude-sonnet-5-5)."
       }
     },

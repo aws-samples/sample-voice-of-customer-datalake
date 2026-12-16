@@ -34,7 +34,7 @@ import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { IConstruct } from 'constructs';
 
 import { customModelArns, type CustomModel, markCustomModelRole, stackCustomModels } from './custom-models';
-import { type ClaudeModelArns, stackModelArns } from './model-allowlist';
+import { type ClaudeModelArns, stackAgentModelArns, stackModelArns } from './model-allowlist';
 
 /** Models per managed policy; measured sizes in lib/utils/claude-model-grant.test.ts. */
 export const MODELS_PER_POLICY = 4;
@@ -184,6 +184,32 @@ class DefaultPolicyAfterClaudePolicies implements cdk.IAspect {
 export interface ClaudeGrantOptions {
   /** `false`: the Claude allowlist only, never a `-c customModels` model (the engineering runtime, Claude-only). */
   readonly customModels?: boolean;
+  /**
+   * (7.607.00) The engineering agents' own models to grant too (model-allowlist.ts AGENT_ONLY_MODEL_IDS: Fable 5.2;
+   * the caller's are the ones the deployment prices, `-c engineeringModelPrices`), in one more shared policy, made
+   * only under a scope with their profiles (none under eu). Invoke only; the engineering runtime's agent roles alone,
+   * never a Settings surface's role.
+   */
+  readonly agentModels?: readonly string[];
+}
+
+const AGENT_POLICY_ID = 'ClaudeAgentModelsInvokePolicy';
+
+/** The stack's shared policy for the agents-only models `ids`, made on first use; none when the app's inference scope
+ *  has no profile for them (eu) or `ids` is empty. */
+function stackAgentModelPolicies(scope: IConstruct, variant: ClaudeInvokeVariant, ids: readonly string[]): iam.ManagedPolicy[] {
+  if (ids.length === 0) return [];
+  if (variant !== 'invoke') throw new Error('the engineering agents\' own models are granted for InvokeModel only');
+  const stack = cdk.Stack.of(scope);
+  const models = stackAgentModelArns(stack, ids);
+  if (models.length === 0) return [];
+  const existing = stack.node.tryFindChild(AGENT_POLICY_ID);
+  if (existing instanceof iam.ManagedPolicy) return [existing];
+  const actions = CLAUDE_INVOKE_ACTIONS[variant];
+  return [new iam.ManagedPolicy(stack, AGENT_POLICY_ID, {
+    description: `bedrock ${actions.join(', ')} on the engineering agents' own Claude models`,
+    statements: claudeModelStatements(models, actions, 'AgentClaude'),
+  })];
 }
 
 /**
@@ -197,7 +223,8 @@ export interface ClaudeGrantOptions {
 export function grantClaudeModels(role: iam.IRole, variant: ClaudeInvokeVariant, options: ClaudeGrantOptions = {}): iam.ManagedPolicy[] {
   const withCustom = options.customModels ?? true;
   if (withCustom) markCustomModelRole(role);
-  const policies = stackClaudePolicies(role, variant, withCustom);
+  const policies = [...stackClaudePolicies(role, variant, withCustom),
+    ...stackAgentModelPolicies(role, variant, options.agentModels ?? [])];
   for (const policy of policies) policy.attachToRole(role);
   cdk.Aspects.of(role).add(new DefaultPolicyAfterClaudePolicies(policies));
   return policies;

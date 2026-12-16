@@ -40,7 +40,12 @@ const BEDROCK_ENABLED = ['global.anthropic.claude-haiku-5-5', 'global.anthropic.
 /** (7.58.00) USD per Kiro credit here (`-c engineeringKiroCreditPrice`, its default): a Kiro role's billing note. */
 const KIRO_CREDIT_PRICE = 0.04;
 const KIRO_ROLES = new Set(['builder']);
-const NAMED_MODELS = new Set(['auto', 'opus', 'sonnet', 'haiku']);
+const NAMED_MODELS = new Set(['auto', 'opus', 'sonnet', 'haiku', 'fable', 'sol', 'terra', 'luna']);
+/** (7.607.00) The named choices on the native harness (Fable: not enabled here, as a deployment without its price),
+ *  and Kiro's own GPT 5.6 choices (model_choice.py BEDROCK_MODELS, KIRO_ONLY). */
+const NATIVE_NAMED = { opus: 'global.anthropic.claude-opus-5-5', sonnet: 'global.anthropic.claude-sonnet-5-5',
+  haiku: 'global.anthropic.claude-haiku-5-5', fable: 'global.anthropic.claude-fable-5-2' };
+const KIRO_ONLY = { sol: 'gpt-5.6-sol', terra: 'gpt-5.6-terra', luna: 'gpt-5.6-luna' };
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const CHOICES = { fixer: { model_choice: 'opus', updated_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), updated_by: 'admin-demo' } };
 const roleModelFields = (role) => ({
@@ -164,10 +169,17 @@ function setModel(role, body) {
   }
   const choice = typeof model === 'string' ? model.trim() : null;
   if (choice !== null && (!MODEL_ID.test(choice) || choice.includes('//'))) {
-    return [400, { error: 'model is auto, opus, sonnet, haiku or a model id (a letter or digit, then letters, digits and ._:/-, at most 128)' }];
+    return [400, { error: 'model is auto, opus, sonnet, haiku, fable, sol, terra, luna or a model id (a letter or digit, then letters, digits and ._:/-, at most 128)' }];
   }
-  if (choice !== null && !NAMED_MODELS.has(choice) && !KIRO_ROLES.has(role) && !BEDROCK_ENABLED.includes(choice)) {
-    return [400, { error: `${choice} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md).` }];
+  if (choice !== null && KIRO_ROLES.has(role) && (choice === 'fable' || /(?:^|[^a-z])fable(?:[^a-z]|$)/.test(choice.toLowerCase()))) {
+    return [400, { error: `${choice} runs only on the native harness: Kiro does not run it here. Choose it for a role on the native harness, or choose another model.` }];
+  }
+  if (choice !== null && !KIRO_ROLES.has(role) && choice in KIRO_ONLY) {
+    return [400, { error: `${choice} is a Kiro model (${KIRO_ONLY[choice]}): it runs only for a role on the Kiro harness (-c engineeringHarness, docs/deployment.md).` }];
+  }
+  const native = NATIVE_NAMED[choice] ?? (NAMED_MODELS.has(choice) ? null : choice);
+  if (choice !== null && !KIRO_ROLES.has(role) && native !== null && !BEDROCK_ENABLED.includes(native)) {
+    return [400, { error: `${native} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md).` }];
   }
   const at = new Date().toISOString();
   if (choice === null) delete CHOICES[role];
