@@ -5604,7 +5604,8 @@ def main(argv: list[str] | None = None) -> int:
     holder = new_holder()
 
     def dry_run() -> Mapping[str, Any]:  # its own session and stack reads: M1's, unchanged (a few calls more)
-        return m1.wired_dry_run(options, context)
+        # (7.610.00) without voc-projects' TTL: M3's precondition, never M2's (its steps copy, M3's delta judges ttl)
+        return m1.wired_dry_run(options, context, projects_ttl=False)
 
     def run(aws: Any) -> dict[str, Any]:
         store = store_for(aws, m1.read_deployment(aws, options.prefix), max_pages=options.max_pages,

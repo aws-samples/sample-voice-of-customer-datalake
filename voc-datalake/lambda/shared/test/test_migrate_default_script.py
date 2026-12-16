@@ -573,6 +573,18 @@ def test_an_aws_error_is_the_error_status_with_its_code_and_nothing_else(script)
         'error', 'AccessDeniedException', [], 2)
 
 
+def test_m2s_dry_run_asks_no_ttl_and_is_ready_with_it_off(script, monkeypatch):
+    """(7.610.00, voc-lead's 19:17) The TTL is M3's precondition: M2's steps (migrate_copy.py) run M1 without it, so a
+    stack with voc-projects' TTL off still copies; asked (the default) it refuses."""
+    monkeypatch.setattr(script, 'DECLARED', ())
+    monkeypatch.setattr(script, 'NOT_BUILT', ())
+    readers = _readers(script, projects_ttl=lambda: {'TimeToLiveStatus': 'DISABLED'})
+    report = script.run_dry_run(readers, version=VERSION, clean=True, not_yet=[], now=lambda: NOW, projects_ttl=False)
+    assert report['status'] == 'ready'
+    assert 'projects_ttl_on' not in [check['name'] for check in report['checks']]
+    assert _run(script, readers)['status'] == 'refused'
+
+
 def test_a_ttl_read_refused_is_the_error_status_never_a_refusal(script):
     """(7.610.00) The operator without dynamodb:DescribeTimeToLive on voc-projects: the dry run's error, by its code."""
     def denied():

@@ -33,7 +33,8 @@ What it checks (the design's preconditions, by number):
    each required found): each SQS queue of the stacks, its visible, in-flight and delayed messages, SQS's
    approximate counts. A message names no workspace, so any counts (a workspace's too: M1 cannot tell). Nothing of
    the deployment runs (``quiescence_work``, migration_quiet.py ``WORK``), and ``--wait`` samples the queues and the
-   work again until quiet; each schedule that is on skips the deployment (``schedules``: none does yet);
+   work again until quiet; each schedule that is on skips the deployment (``schedules``: migration_quiet.py
+   ``SCHEDULE_SKIPS`` and the plugins' ticks; M3's own for its run left out);
 7. the migration lock is free (``migration_lock``: shared/migration_lock.py's row, no live holder);
 8. the erasure reaches a ``migrating`` workspace as an active one (``erasure_migrating``: jobs/retention/exports.py's
    own decision, ``erasure_reaches``, imported from this checkout and run on stand-in answers);
@@ -52,7 +53,8 @@ What it checks (the design's preconditions, by number):
 0. (cont., 7.610.00) voc-projects' TTL is on, on ``ttl`` (``projects_ttl_on``: DescribeTimeToLive, its status
    ``ENABLED``; the deploy with ``-c enableProjectsTtl=true`` turns it on, docs/deployment.md): M3's delta and routes
    take a row past its ``ttl`` for an expiry, which holds only once DynamoDB sweeps the table; the operator needs
-   ``dynamodb:DescribeTimeToLive`` on voc-projects.
+   ``dynamodb:DescribeTimeToLive`` on voc-projects. M3's precondition: asked by M3's run and by this command, never by
+   M2's steps (``projects_ttl``), which only copy.
 
 What it cannot check yet, each named and refusing until the slice that builds it (``DECLARED``, each held to the code
 or the design by a test), and the parts of M1 still to build (``NOT_BUILT``, empty since M1b-3): so it never reports
@@ -641,9 +643,9 @@ def work_check(counts: Mapping[str, int | None], samples: int = 1) -> Check:
 
 def schedules_check(read: Callable[[int], Iterable[quiet.Schedule]], max_pages: int,
                     own: frozenset[str] = frozenset()) -> Check:
-    """Precondition 6, the schedules: each one that is on skips the deployment's branch while frozen (none does yet);
-    past a page cap it refuses. ``own`` (``own_schedules``): the names of the schedules M3 made for its own run, left out
-    and named (7.610.00)."""
+    """Precondition 6, the schedules: each one that is on skips the deployment's branch while frozen
+    (migration_quiet.py ``SCHEDULE_SKIPS`` and every plugin's tick); past a page cap it refuses. ``own``
+    (``own_schedules``): the names of the schedules M3 made for its own run, left out and named (7.610.00)."""
     try:
         schedules, left = quiet.left_out_own(read(max_pages), own)
     except quiet.CapReached as bound:
@@ -957,11 +959,13 @@ def sampler(readers: Readers, max_pages: int
 def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[str], now: Callable[[], datetime],
                 max_pages: int = MAX_PAGES, prefix: str = '', context: Mapping[str, Any] | None = None,
                 wait: float = 0, clock: Callable[[], float] = time.monotonic,
-                sleep: Callable[[float], None] = time.sleep, own_lock_holder: str | None = None) -> dict[str, Any]:
+                sleep: Callable[[float], None] = time.sleep, own_lock_holder: str | None = None,
+                projects_ttl: bool = True) -> dict[str, Any]:
     """The report: every check in order, each kept whatever the others answered, then the overall status (ready only
     when every one passed). A failed release check leaves the code checks not judged, and the data ones still run.
     ``wait`` seconds (``--wait``) let the queues and the running work be sampled again until they are quiet.
-    ``own_lock_holder``: M3's run, checking again under its own lock (``migration_lock_check``)."""
+    ``own_lock_holder``: M3's run, checking again under its own lock (``migration_lock_check``). ``projects_ttl``
+    (7.610.00): voc-projects' TTL among the checks, M3's precondition (M2's steps pass False: they only copy)."""
     def report(status: str, checks: list[Check], **more: Any) -> dict[str, Any]:
         return {'status': status, 'checked_at': now().isoformat(), 'version': version, **(context or {}),
                 'checks': [as_row(check) for check in checks], **more}
@@ -994,7 +998,7 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
                   schedules_check(readers.schedules, max_pages, own_schedules(readers, own_lock_holder)),
                   migration_lock_check(readers.lock_holder, own_lock_holder),
                   erasure_reaches_check(release.passed), retention_check(readers.retention_state()),
-                  projects_ttl_check(readers.projects_ttl())]
+                  *([projects_ttl_check(readers.projects_ttl())] if projects_ttl else [])]
         counts, why = family_counts(readers.family_rows, max_pages)
         prefixes, objects = prefixes_check(readers.prefixes, max_pages)
         members, member_subs, members_info = members_check(readers, max_pages)
@@ -1396,10 +1400,11 @@ def read_deployment(aws: Any, prefix: str) -> Deployment:
 
 
 def wired_dry_run(options: argparse.Namespace, context: dict[str, Any],
-                  own_lock_holder: str | None = None) -> dict[str, Any]:
+                  own_lock_holder: str | None = None, projects_ttl: bool = True) -> dict[str, Any]:
     """The dry run on the boto3 readers, from this checkout (its commit and region put in ``context``): ``main``'s,
-    M2's steps' (scripts/workspaces/migrate_copy.py) and M3's (scripts/workspaces/migrate_cutover.py, which passes its
-    own lock holder when it checks again under its freeze)."""
+    M2's steps' (scripts/workspaces/migrate_copy.py, ``projects_ttl=False``: voc-projects' TTL is M3's precondition) and
+    M3's (scripts/workspaces/migrate_cutover.py, which passes its own lock holder when it checks again under its
+    freeze)."""
     import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
 
     sha, clean = checkout_commit()
@@ -1411,7 +1416,7 @@ def wired_dry_run(options: argparse.Namespace, context: dict[str, Any],
     readers = readers_for(aws, deployment.resources, deployment.tables, options.prefix, deployment.family_tables)
     return run_dry_run(readers, version=checkout_version(), clean=clean, not_yet=not_yet, now=utc_now,
                        max_pages=options.max_pages, prefix=options.prefix, context=context, wait=options.wait,
-                       own_lock_holder=own_lock_holder)
+                       own_lock_holder=own_lock_holder, projects_ttl=projects_ttl)
 
 
 def main(argv: list[str] | None = None) -> int:

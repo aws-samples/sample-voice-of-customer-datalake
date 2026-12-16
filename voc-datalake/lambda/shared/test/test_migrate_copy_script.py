@@ -358,8 +358,9 @@ def _step_on(script, store) -> dict[str, Any]:
 # ── main ─────────────────────────────────────────────────────────────────────
 
 def test_main_writes_the_report_with_the_context_and_exits_by_status(script, monkeypatch, tmp_path):
-    def wired(options, context):
+    def wired(options, context, **asked):
         assert (options.prefix, context['commit']) == ('b', 'abc123')
+        assert asked == {'projects_ttl': False}   # (7.610.00) M2 copies: voc-projects' TTL is M3's precondition
         return {'status': 'refused', 'checks': [{'name': 'migration_lock', 'passed': False}]}
 
     session = SimpleNamespace(region_name='eu-west-1')

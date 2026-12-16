@@ -39,8 +39,10 @@ the platform package version.
   refuses. migrate_cutover.py's note of `run --apply`'s preconditions, and docs/multi-workspace.md's, now hold for M3's
   half (M3's run calls this dry run; `resume` does not read it again); M4's rollback is still to read it (named as not
   built there). The operator needs `dynamodb:DescribeTimeToLive` on voc-projects (docs/deployment.md's flag
-  row). Tests: test_migrate_default_script.py (each status
-  refused by name, the reader on moto, main's wiring to voc-projects); red first: the dry run had no such check.
+  row). It is M3's precondition only: M2's steps run M1 without it (migrate_copy.py), so a stack with the TTL off
+  still copies. Tests: test_migrate_default_script.py (each status refused by name, the reader on moto, main's wiring
+  to voc-projects, M2's dry run without it) and test_migrate_copy_script.py (M2 asks no TTL); red first: the dry run
+  had no such check.
 
 - **A failed read of your workspaces no longer reads as "not an admin" in Delete all data from a source** (the owner's
   item 14; `components/SourcesManager/erasureScope.ts` `useWholeSourceScope`, `SourceErasurePanel.tsx`): once the
