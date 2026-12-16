@@ -11,6 +11,7 @@ from engineering.orchestration.test import local_fake
 
 DIVIDE = ROOT / 'evals' / 'bug-hunt-and-fix' / 'cases' / 'divide-floor-bug' / 'repo'
 DURATION = ROOT / 'evals' / 'feature' / 'cases' / 'duration-hours-feature' / 'repo'
+PAGINATION = ROOT / 'evals' / 'pr-review' / 'cases' / 'pagination-review' / 'repo'
 
 
 def test_the_local_world_reads_no_freeze_even_outside_the_tests_stub(tmp_path, monkeypatch) -> None:
@@ -120,3 +121,27 @@ def test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_tha
         '  coordinator-1 waited for gate-runner-6: news (task.needs_human)'], text
     assert (code, lines[-1]) == (1, ('result: did not reach its pull request; 3 blocking assertion(s) failed: board: '
                                      'patch.touches_tests, gate: gate.pack_checks_ran, gate: gate.passed')), text
+
+
+def test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of() -> None:
+    """(7.608.00 E2) The compiled PR review flow on its eval case, on the local fake runtime: its map stops at a person
+    (no shard source for a pull request's pages yet); after their Resume a new coordinator runs the comment step, whose
+    pr-reviewer reads the change and writes the case's three known findings (their round trip through the record
+    judged by the benchmark's own rule), then asks
+    to comment on the run's pull request: the broker refuses, since a run carries no pull request yet (its start takes
+    none, and the broker's run record has none), so review.commented fails though the flow reaches its end. That gap
+    is the owner's open question: this test changes with its answer, never a regression."""
+    lines: list[str] = []
+    code = cli.main(['run', '--flow', 'pr-review', '--repo', str(PAGINATION), '--models', 'fake'], lines.append)
+    text = '\n'.join(lines)
+    assert ('step map: stopped: no shard source for pr_pages yet (the runtime lists only a repository\'s packages): a '
+            'person decides') in lines, text
+    assert '    the run is needs_human at flow:map; a person resumes it' in lines, text
+    assert '  coordinator-2 waited for pr-reviewer-3: news (task.done)' in lines, text
+    assert ("    the recorded findings, by the benchmark's rule: pass (every expected finding reported (3), 0 "
+            "other(s))") in lines, text
+    assert ("    the PR reviewer's comment: post_comment refused: the broker refused (403): An agent comments only on "
+            "its own run's pull request.") in lines, text
+    assert '    assert review.commented: FAIL (0 review comment(s) on the pull request)' in lines, text
+    assert 'flow: start done, map passed, review not_yet_run, reduce done, comment done, end done' in lines, text
+    assert (code, lines[-1]) == (1, 'result: reached its end; 1 blocking assertion(s) failed: comment: review.commented')

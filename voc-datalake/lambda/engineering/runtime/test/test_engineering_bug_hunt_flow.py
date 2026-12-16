@@ -521,9 +521,9 @@ def ends_done_at_the_next_tick(flow: BugHunt, coordinators: tuple[str, ...] = ('
     assert (meta.status if meta else None, RUN in runs.listed()) == ('done', False)
 
 
-def _post_and_launch(role: str, step: str, task: str, title: str, **extra: str) -> list[list[dict[str, Any]]]:
-    """The coordinator's two turns for one task of a live step: post it (``extra``: a gate's patch), then launch its
-    agent."""
+def _post_and_launch(role: str, step: str, task: str, title: str, **extra: Any) -> list[list[dict[str, Any]]]:
+    """The coordinator's two turns for one task of a live step: post it (``extra``: a gate's patch, a task's paths),
+    then launch its agent."""
     return [[use('post_task', role=role, step=step, title=title, instructions=f'{title}: see the board.', **extra)],
             [use('launch_agent', task_id=task, role=role, language='python')]]
 

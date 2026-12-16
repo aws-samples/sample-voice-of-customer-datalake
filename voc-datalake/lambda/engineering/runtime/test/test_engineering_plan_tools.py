@@ -308,3 +308,34 @@ def test_the_coordinator_reads_the_approved_plan_to_post_its_tasks_never_a_newer
     w.store.objects[other] = json.dumps(plan_record({**PLAN, 'summary': 'Another run.'})).encode()
     planner.board.append(_review_task(w, 'task-6', 'plan-reviewer-6', other, verdict='approve'))
     assert tools.call('read_plan', {}).text == NO_PLAN_APPROVED   # (the last approval names no plan of this run)
+
+
+def test_a_read_that_fails_in_the_plan_tools_is_said_in_the_sessions_status_never_swallowed(tmp_path: Any):
+    """(7.608.00) Each fallback of the guard and of the approved plan's read says what failed, by its type, in the
+    session's own status (never a board call from a failure path), before the same answer."""
+    w, planner = _coordinating(tmp_path)
+    tools, status = w.session.tools, w.session.context.status
+    said: list[str] = []
+    noted = status.at
+    status.at = lambda step: (said.append(step), noted(step))[1]   # (every status line, in turn)
+    assert not tools.call('write_plan', PLAN).error
+    unread = _review_task(w, 'task-3', 'plan-reviewer-3', _first_plan(w))
+    del w.store.objects[unread.result_keys[0]]
+    planner.board.append(unread)
+    assert not tools.call('post_task', REVIEW_POST).error   # (the conductor's to stop: never this guard's)
+    assert [line for line in said if line.startswith('a plan review could not be read (')]
+    approving = _review_task(w, 'task-5', 'plan-reviewer-5', _first_plan(w), verdict='approve')
+    planner.board[:] = [approving]
+    del w.store.objects[_first_plan(w)]
+    assert tools.call('read_plan', {}).text == NO_PLAN_APPROVED
+    assert [line for line in said if line.startswith('the approved plan could not be read (')]
+    listing = w.store.list
+
+    def refused(*_listed: Any) -> dict[str, Any]:
+        raise RuntimeError('denied')
+
+    w.store.list = refused
+    answer = tools.call('post_task', REVIEW_POST)
+    assert (answer.error, "the run's plans cannot be listed now" in answer.text) == (True, True)
+    assert "the run's plans could not be listed (RuntimeError)" in said
+    w.store.list = listing

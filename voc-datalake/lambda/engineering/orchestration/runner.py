@@ -30,8 +30,8 @@ from shared.workflow_engineering import flow_settings, step_assertions
 
 MODELS: Final = ('fake', 'bedrock')
 #: The flows ``--models fake`` scripts, each by its own run of the local fake runtime (the Bug hunt's, and
-#: 7.608.00 E1 the Feature's).
-FAKE_FLOWS: Final = {'bug-hunt-and-fix': 'run_flow', 'feature': 'run_feature'}
+#: 7.608.00 E1 the Feature's, E2 the PR review's).
+FAKE_FLOWS: Final = frozenset({'bug-hunt-and-fix', 'feature', 'pr-review'})
 FAKE_RUNTIME: Final = 'engineering.orchestration.test.local_fake'
 BEDROCK_STUB: Final = ('--models bedrock does not run locally yet: a run on Converse needs the harness to take each '
                        "skill from the bundle and the gate runner's run_gate tool, which 7.50.00's runtime work adds. "
@@ -113,7 +113,6 @@ def run(flow_id: str, repo: Path, *, dry: bool, models: str, issue: int | None =
         raise RunError(f'--models fake scripts {", ".join(sorted(FAKE_FLOWS))}; for {flow_id}, use --dry-run')
     fake: Any = importlib.import_module(FAKE_RUNTIME)
     try:
-        return int(getattr(fake, FAKE_FLOWS[flow_id])(_flow(flow_id, root), repo.resolve(), out=out,
-                                                       issue=issue))
+        return int(fake.RUNS[flow_id](_flow(flow_id, root), repo.resolve(), out=out, issue=issue))
     except fake.FakeRunError as error:
         raise RunError(str(error)) from error

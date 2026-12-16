@@ -24,6 +24,7 @@ board will, and prints them. The run is test support (moto, the runtime's test d
 """
 from __future__ import annotations
 
+import dataclasses
 import functools
 import itertools
 import json
@@ -42,9 +43,11 @@ import boto3
 import pytest
 from moto import mock_aws
 
+from engineering.benchmark import cases as bench_cases
+from engineering.benchmark.runner import ReportedFinding, score_review
 from engineering.board.api import BoardApi
 from engineering.board.inbox import Inbox
-from engineering.board.store import BoardStore
+from engineering.board.store import COORDINATE_TASK, BoardStore
 from engineering.bus.publish import EventBridgePublisher
 from engineering.bus.router import Router
 from engineering.bus.schema import Message
@@ -103,6 +106,8 @@ class Case:
     fixed: Mapping[str, str]
     source: str
     line: int
+    #: (7.608.00 E2) A review case's check, as the benchmark reads it (None for a fix's case).
+    review: bench_cases.ReviewCheck | None = None
 
     @property
     def language(self) -> str:
@@ -128,6 +133,24 @@ def _first_removed_line(diff: str, path: str) -> int:
         elif current == path and line and not text.startswith('+'):
             line += 1
     return 1
+
+
+def load_review_case(repo: Path) -> Case:
+    """(7.608.00 E2) A review eval case around ``repo`` (``<case>/repo``), read and checked by the benchmark's own
+    loader (``benchmark.cases.load_case``: a ``review`` case, its expected findings): its files, no known fix (a review
+    changes nothing), its first expected finding's file and line."""
+    try:
+        bench = bench_cases.load_case(repo.parent)
+    except bench_cases.BenchmarkError as error:
+        raise FakeRunError(f'{repo} is not a review eval case\'s fixture: {error}') from error
+    if repo.name != 'repo' or not isinstance(bench.check, bench_cases.ReviewCheck) or not bench.check.findings:
+        raise FakeRunError(f'{repo} is not a review eval case\'s fixture (<case>/repo, beside a case.json of kind '
+                           'review naming its expected findings): the scripted reviewer reports those')
+    files = {path.relative_to(repo).as_posix(): path.read_text(encoding='utf-8')
+             for path in sorted(repo.rglob('*')) if path.is_file() and '__pycache__' not in path.parts}
+    first = bench.check.findings[0]
+    return Case(repo.parent, {'title': bench.title, 'task': bench.task}, files, {}, first.file, first.first_line,
+                review=bench.check)
 
 
 def load_case(repo: Path) -> Case:
@@ -267,7 +290,8 @@ class LocalRun:
     def recorded(self) -> Recorded:
         """What the run has recorded so far, as the assertions read it."""
         findings, patches, gates, reviews = [], [], [], []
-        for role, key, body in self.objects('hunter', 'commit-reviewer', 'fixer', 'builder', 'gate-runner', 'final-go'):
+        for role, key, body in self.objects('hunter', 'commit-reviewer', 'pr-reviewer', 'fixer', 'builder', 'gate-runner',
+                                             'final-go'):
             if '/_patches/' in key:
                 patches.append(body.decode())
             elif key.endswith('/record.json'):
@@ -336,13 +360,34 @@ class LocalRun:
         if agent is not None and pending:
             raise FakeRunError(f'the coordinator never waited for {agent[0]}')
         for news in waits(model):
-            self.out(f'  coordinator-1 waited for {agent[0] if agent else "its agents"}: {news}')
+            self.out(f'  {session.context.agent_id} waited for {agent[0] if agent else "its agents"}: {news}')
         return errors
+
+    def plan(self) -> dict[str, Any]:
+        """The flow as the run's current coordinator reads it (a Resume's own, after one)."""
+        return self.world.plan(self.coordinator.context.agent_id if self.coordinator else 'coordinator-1')
+
+    def resumed_by_a_person(self) -> None:
+        """(7.608.00 E2) A person's Resume at the run's decision point: every session ended (the supervisor ends each
+        as its harness exits), the next tick puts the run at the person, their Resume reopens the coordinate task for
+        a new coordinator, whose session this run's coordinator becomes."""
+        sessions = handler._supervisor().sessions
+        for agent_id in ['coordinator-1', *self.world.launcher.launched]:
+            session = sessions.get(RUN, agent_id)
+            if session is not None:
+                sessions.save(dataclasses.replace(session, status='done', exec_id=None))
+        handler.lambda_handler({'action': 'tick'}, None)
+        run = handler._runs().get(RUN)
+        self.out(f'    the run is {run.status if run else "(none)"} at {run.waiting_at if run else "(none)"}; a person '
+                 'resumes it')
+        handler.lambda_handler({'action': 'signal', 'run_id': RUN, 'signal': 'resume', 'actor': bug_hunt.STARTER}, None)
+        task = self.world.api.store.task('default', RUN, COORDINATE_TASK)
+        self.coordinator = self.world.coordinator(task.launched_agent, attempt=task.attempt)
 
     def step_done(self, step: str) -> None:
         """The step's state as the conductor says, then its assertions on what it recorded."""
         node = next(node for node in self.flow['definition']['nodes'] if node['id'] == step)
-        status = bug_hunt.statuses(self.world.plan()).get(step)
+        status = bug_hunt.statuses(self.plan()).get(step)
         found = self.results[step] = assertions.evaluate_all(step_assertions(node), self.recorded())
         self.out(f'step {step}: {status}')
         for result in found:
@@ -497,7 +542,7 @@ def _unreadable_review(run: LocalRun) -> None:
                        _finish('could not review: the patch could not be read')])))
     refused = [line for line in _said(run, 'commit-reviewer-5').splitlines() if line.startswith('read_patch refused')]
     run.out(f'    the commit reviewer\'s read_patch: {refused[0] if refused else "answered"}')
-    board = next(step for step in run.world.plan()['steps'] if step['step'] == 'board')
+    board = next(step for step in run.plan()['steps'] if step['step'] == 'board')
     run.out(f'    the board is {board["status"]}: {board.get("reason", "")}')
     run.step_done('board')
 
@@ -692,28 +737,32 @@ def _stopped_gate(run: LocalRun) -> None:
 
 
 def _local_run(flow: Mapping[str, Any], repo: Path, play: Callable[[LocalRun], str], *, out: Out,
-               issue: int | None) -> int:
+               issue: int | None, load: Callable[[Path], Case] = load_case) -> int:
     """The compiled ``flow`` on ``repo`` (an eval case's fixture), on scripted models, its steps as ``play`` acts them
     (its coordinator's last words); then the flow where it ended, the learn line and the result. 0 when it reached
-    its pull request with every blocking assertion passed, 1 otherwise."""
-    case = load_case(repo)
+    its pull request with every blocking assertion passed, 1 otherwise (a flow that ends with no pull request, as the PR
+    review's, by its end and every blocking assertion passed). ``load``: how the case is read (a fix's or a review's)."""
+    case = load(repo)
     out(f'local run of {flow["template_id"]} v{flow["version"]} on {case.directory.name} (scripted models acting out '
-        'its known fix; each agent runs its role\'s bundled template, as the runtime resolves it)')
+        'its known answer; each agent runs its role\'s bundled template, as the runtime resolves it)')
     with tempfile.TemporaryDirectory() as scratch, _wired(Path(scratch)) as patched:
         (Path(scratch) / 'home').mkdir()
         run = _start(Path(scratch) / 'world', case, flow, patched, out, issue)
         run.coordinate([[use('read_flow')], _finish(play(run))])
-        plan = run.world.plan()
+        plan = run.plan()
         statuses = bug_hunt.statuses(plan)
         run.out(f'flow: {", ".join(f"{step} {state}" for step, state in statuses.items())}'
-                + (f'; at a person at {plan["at"]}: {plan.get("reason")}' if plan.get('at') else ''))
+                + (f'; at a person at {plan["at"]}: {plan.get("reason")}'
+                   if plan.get('at') and plan.get('outcome') != 'finished' else ''))
         learn = flow_settings(flow['definition'])['learn']
         out(f'learn: {"on" if learn.get("enabled") else "off"} (the built-in Learn step runs at a run\'s end in the '
             'runtime; the local run does not run it)')
         blocked = [f'{step}: {result.check}' for step, results in run.results.items() for result in results
                    if result.blocks]
-        reached = statuses.get('pr') == 'done'
-    out(f'result: {"reached its pull request" if reached else "did not reach its pull request"}; '
+        end = 'pr' if 'pr' in statuses else 'end'   # (a flow's end: its pull request, else its end step)
+        reached = statuses.get(end) == 'done'
+    goal = 'pull request' if end == 'pr' else 'end'
+    out(f'result: {"reached" if reached else "did not reach"} its {goal}; '
         + (f'{len(blocked)} blocking assertion(s) failed: {", ".join(blocked)}' if blocked else
            'every blocking assertion passed'))
     return 0 if reached and not blocked else 1
@@ -735,6 +784,57 @@ def run_feature(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue:
     return _local_run(flow, repo, play, out=out, issue=issue)
 
 
+def _review_findings(check: bench_cases.ReviewCheck) -> list[dict[str, Any]]:
+    """The scripted reviewer's findings: the case's known ones (its expected findings), each on its range's first
+    line, as a fix's case acts out its known fix."""
+    return [{'file': want.file, 'line': want.first_line, 'severity': 'blocking', 'rule': want.rule,
+             'title': f'{want.rule} at {want.file}:{want.first_line}',
+             'evidence': f'{want.file}:{want.first_line} reads as a {want.rule}'} for want in check.findings]
+
+
+def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None) -> int:
+    """(7.608.00 E2) The compiled PR review flow on ``repo`` (a review eval case's fixture): its map stops at a person
+    (no shard source for a pull request's pages yet); after their Resume the review of the pages is not run and the
+    reduce is done, and the comment step's pr-reviewer reviews the change and comments on the run's pull request."""
+    if issue is not None:
+        raise FakeRunError('a PR review run is its pull request\'s: it names no issue (leave --issue out)')
+
+    def play(run: LocalRun) -> str:
+        case = run.case
+        check = case.review
+        if check is None:   # (load_review_case always reads one)
+            raise FakeRunError('a PR review run needs a review case')
+        run.coordinate([[use('read_flow')], [use('save_checkpoint', note='the flow waits at a person at its map')]])
+        plan = run.plan()
+        run.out(f'step map: {bug_hunt.statuses(plan)["map"]}: {plan.get("reason")}')
+        run.coordinate([_finish('the flow waits at a person at its map')])
+        run.resumed_by_a_person()
+        errors = run.coordinate(
+            [[use('read_flow')], *_post('pr-reviewer', 'comment', 'task-1', 'Leave the review comments',
+                                        language=case.language)],
+            ('pr-reviewer-3', lambda: run.agent('pr-reviewer-3', [
+                [use('list_files', path='')], [use('read_file', path=case.source)],
+                [use('write_findings', package='.', shard='review', findings=_review_findings(check))],
+                [use('post_comment', number=1, body='Three problems in export_pages.py: see the findings.')],
+                [use('write_review', verdict='request_changes',
+                     reasons=['an off-by-one twice and a unit mismatch in export_pages.py'])],
+                _finish('three findings written; the comment on the pull request')])))
+        refused = [error for error in errors if 'post_comment refused' in error]
+        if len(refused) != len(errors):
+            raise FakeRunError(f'the PR reviewer was refused: {errors}')
+        recorded = [ReportedFinding(str(row['file']), int(row['line']), str(row['rule']))
+                    for row in run.recorded().findings if row.get('by') == 'pr-reviewer']
+        passed, said = score_review(check, recorded)
+        # (the findings are the case's known ones, so this pins their round trip through the record, judged by the
+        # benchmark's own rule: never a measure of a review)
+        run.out(f'    the recorded findings, by the benchmark\'s rule: {"pass" if passed else "FAIL"} ({said})')
+        run.out(f'    the PR reviewer\'s comment: {refused[0].splitlines()[0][:220] if refused else "posted"}')
+        run.step_done('comment')
+        return 'the flow reached its end'
+
+    return _local_run(flow, repo, play, out=out, issue=None, load=load_review_case)
+
+
 def run_flow(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None,
              unreadable_review: bool = False) -> int:
     """The compiled Bug hunt and fix ``flow`` on ``repo`` (an eval case's fixture), end to end on scripted models.
@@ -752,3 +852,9 @@ def run_flow(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: in
         return 'the flow reached its pull request'
 
     return _local_run(flow, repo, play, out=out, issue=issue)
+
+
+#: (7.608.00 E1, E2) Each scripted flow's run, by its template id: what the runner calls (runner.FAKE_FLOWS names
+#: the same flows, without importing this module until it is asked for a fake run).
+RUNS: Final[Mapping[str, Callable[..., int]]] = {'bug-hunt-and-fix': run_flow, 'feature': run_feature,
+                                                 'pr-review': run_pr_review}

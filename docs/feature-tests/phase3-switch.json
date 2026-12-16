@@ -278241,6 +278241,26 @@
           "digest": "2bbaf0f7df9dadf8e1a2f7c98f102479eac17d94d32b04da359796d3f3b768ec",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c5e5375db8848d603970db6eb94a4db34ed43b53b1b7c401f9bfdd75a3973d04",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_a_read_that_fails_in_the_plan_tools_is_said_in_the_sessions_status_never_swallowed",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "231e58270a5b406a46ac0031094d39f8ddaa67ebeade1bad311ac954c9550f4c",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

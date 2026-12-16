@@ -155,7 +155,8 @@ def approved_plan(context: Built) -> tuple[str, dict[str, Any]] | None:
         return None
     try:
         return key, plan_record(json.loads(context.store.get(key, MAX_PLAN_BYTES)))
-    except Exception:   # noqa: BLE001 - (a missing object, a denied read, a plan off its shape: none to post)
+    except Exception as error:   # noqa: BLE001 - (a missing object, a denied read, a plan off its shape: none to post)
+        context.status.at(f'the approved plan could not be read ({type(error).__name__})')
         return None
 
 
@@ -166,7 +167,8 @@ def _review(context: Built, key: str) -> object:
         return None
     try:
         return json.loads(context.store.get(key, MAX_REVIEW_RECORD_BYTES))
-    except Exception:   # noqa: BLE001
+    except Exception as error:   # noqa: BLE001 - (any error: no review, as the conductor's no_record)
+        context.status.at(f'a plan review could not be read ({type(error).__name__})')
         return None
 
 
@@ -178,7 +180,8 @@ def review_refusal(context: Built, step: str) -> str | None:
     did not writes its own plan (``restart.inherited_steps``)."""
     try:
         found = newest_plan(context)
-    except Exception:   # noqa: BLE001 - (a listing that fails: nothing is posted, and the coordinator is told why)
+    except Exception as error:   # noqa: BLE001 - (a listing that fails: nothing is posted, the coordinator told why)
+        context.status.at(f'the run\'s plans could not be listed ({type(error).__name__})')
         return 'the run\'s plans cannot be listed now: read the flow and try again'
     if found is not None and found[0] in sent_back_plans(context, step):
         return ('the newest plan is the one the plan reviewer asked to change: its planner writes it again (write_plan), '
