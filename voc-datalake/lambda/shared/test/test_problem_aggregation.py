@@ -104,14 +104,27 @@ def _late_parcel_average(score: object) -> float:
     return problem['avg_sentiment']
 
 
-@pytest.mark.parametrize(('score', 'average'), [('0.8', 0.2), (' 0.6 ', 0.1), ('1E-1', -0.15)],
-                         ids=['text', 'padded-text', 'exponent'])
+@pytest.mark.parametrize(('score', 'average'), [('0.8', 0.2), (' 0.6 ', 0.1), ('1E-1', -0.15), ('9E125', 4.5e125)],
+                         ids=['text', 'padded-text', 'exponent', 'largest-n'])
 def test_a_score_stored_as_text_counts_as_its_number(score, average):
-    """A row whose `sentiment_score` a replay stored as text (S) counts as the number it spells, as in the metrics."""
+    """A row whose `sentiment_score` a replay stored as text (S) counts as the number it spells, as in the metrics,
+    up to the largest a DynamoDB N can hold. (The smallest, 1E-130, is pinned in aggregator/test/test_text_score.py:
+    the average here is rounded to 4 decimals, so it could not tell 1E-130 from 0.)"""
     assert _late_parcel_average(score) == average
 
 
-@pytest.mark.parametrize('score', ['n/a', 'NaN', 'Infinity', '-Infinity', '', None, True],
-                         ids=['words', 'nan', 'infinity', 'minus-infinity', 'empty', 'none', 'a-bool'])
-def test_a_score_that_is_not_a_finite_number_counts_as_zero_as_before(score):
+@pytest.mark.parametrize('score', ['n/a', 'NaN', 'Infinity', '-Infinity', '', None, True, '1E400', '-1E400',
+                                   '1E308', '1E200', '1E-400'],
+                         ids=['words', 'nan', 'infinity', 'minus-infinity', 'empty', 'none', 'a-bool',
+                              'past-float-range', 'minus-past-float-range', 'float-max-order', 'past-n-range',
+                              'below-n-range'])
+def test_a_score_no_n_could_hold_counts_as_zero_as_before(score):
+    """A score that is no number a DynamoDB N could hold counts as 0: non-numeric or non-finite text, none, a bool, and
+    a number past N's range, where two scores could overflow the float sum to infinity (two of '1E308')."""
     assert _late_parcel_average(score) == -0.2
+
+
+def test_two_scores_at_float_max_never_make_the_average_infinite():
+    rows = [_row(fid, 'Late parcel', sentiment_score='1E308') for fid in ('a', 'b')]
+    [problem] = aggregate_problems(rows, ProblemQuery(threshold=1.0))['categories'][0]['subcategories'][0]['problems']
+    assert problem['avg_sentiment'] == 0.0

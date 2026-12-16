@@ -17,6 +17,36 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.09.03] - 2026-12-16
+
+A sentiment score stored as text that spells a number too large for a float (`'1E400'`) made a problem's average
+infinite (found in 7.09.02's review): `shared/dynamo_values.py` `finite_number_in` took it as a finite Decimal, and
+Problem Analysis's `float()` of it was `inf`. Two scores of `'1E308'`, each a float, summed to infinity the same way, and
+the aggregator's `_image_score` took text outside DynamoDB's number range (`'1E200'`, `'1E-400'`) as a number that
+DynamoDB then refused.
+
+### Fixed
+
+- **Only a number a DynamoDB N can hold is a number** (`shared/dynamo_values.py` `finite_number_in`, the one rule):
+  text is parsed with boto3's own `DYNAMODB_CONTEXT` (so a value boto3 would refuse to send, with more than 38
+  significant digits or a zero past N's exponent such as `'0E-200'`, is refused) and read as a number only when it is
+  0 or from 1E-130 to 9.99E+125 in size (`N_SMALLEST`, `N_LARGEST`); anything else is refused, as `NaN` and
+  `Infinity` are. Problem Analysis counts a refused score as 0, and the aggregator's `_image_score` returns it
+  unchanged, so its record fails alone as any other unsummable score does. Inside that range a float sum of any number
+  of scores stays finite, and a stored N number is always inside it, so only text could be outside.
+
+### Tests
+
+- `lambda/shared/test/test_problem_aggregation.py` (7 new cases): `'1E400'`, `'-1E400'`, `'1E308'`, `'1E200'` and
+  `'1E-400'` count as 0 in a problem's average, two scores of `'1E308'` give a finite average, and `'9E125'` counts as
+  its number. Red first: the average was `inf` or `-inf`. (The smallest N, 1E-130, is pinned by the aggregator's test:
+  the average is rounded to 4 decimals, so it cannot tell 1E-130 from 0.)
+- `lambda/aggregator/test/test_text_score.py` (11 new cases): `_image_score` returns `'1E400'`, `'-1E400'`, `'1E200'`,
+  `'1E-400'`, `'1E126'`, `'0E-200'` and a 39-digit value unchanged, and reads `'9E125'`, `'-1E-130'`, exactly
+  `N_LARGEST` and `'0.000'` as numbers. Red first on the old rule: it returned `Decimal('1E+400')`. Each part of the rule
+  is pinned: parsing without boto3's context, `abs()` in place of `copy_abs()`, no top bound, or 1E-130 made exclusive
+  each fails a case.
+
 ## [7.09.02] - 2026-12-16
 
 Problem Analysis counted a sentiment score stored as text as 0 (found in 7.09.01's review): a row a replay stored before
