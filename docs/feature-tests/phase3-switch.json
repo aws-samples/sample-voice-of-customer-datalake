@@ -277415,17 +277415,187 @@
           "digest": "4ab980d9588d22531e4de49503ce299dadbc78b8650c97a8c29b276fbb7f2b51",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_coordinators_tasks_each_name_an_objective_files_a_test_and_bounds",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_coordinator_posts_a_bounded_number_of_tasks_and_never_two_on_one_file",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_coordinator_posts_no_new_work_to_round_off_a_done_run",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_hunters_fix_tasks_each_name_one_bug_its_place_a_test_and_bounds",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_hunter_at_the_task_cap_posts_the_most_severe_and_names_the_rest",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_builder_writes_the_acceptance_tests_first_and_sees_them_fail",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_builder_stops_without_submitting_when_every_criterion_holds_already",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_fixer_writes_a_failing_test_first_and_never_changes_a_test_to_pass",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_commit_reviewer_blocks_a_secret_or_customer_text",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_commit_reviewer_reviews_against_the_task_and_writes_every_issue",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_pr_reviewer_blocks_a_secret_and_reviews_against_its_task_not_the_prs_description",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_final_go_cites_the_gates_commands_and_the_findings_by_place",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_role_rules.py::test_the_retry_exception_covers_only_the_boards_safe_calls_and_never_a_broker_write",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e6cfa695f43f544d66aa0e0042ae3e9144132d08caa364d87d93c482e6c91b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_card_effort.py::test_the_harness_runs_kiro_at_the_effort_its_argv_names",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "edffb3ac33a7ceb1b0e7ae6f3c50e13360e4afd024dab5e5d72066987c562c2e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_card_effort.py::test_the_bundle_the_lambdas_serve_holds_the_cards_efforts",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac6624b005169a3906ab3659e57d5f50fd4525266118010517083924a2e989",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_model_choices_effort.py::test_on_kiro_the_registry_says_a_cards_effort_for_its_model_and_never_for_auto",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "133537aef62eb087276416c33c5b23c9bb889e3790b397120e69a5345572dd45",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/test/test_model_choices_effort.py::test_a_cards_effort_never_reaches_auto_on_kiro_nor_a_model_the_table_does_not_name",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fab64fee8dc782d21537cc48f407c942d88078830486fc78a1ba6166bfd316bf",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [
         {
           "runner": "playwright",
-          "spec": "voc-datalake/frontend/e2e/tests/registry-effort.spec.ts",
-          "title": "the Registry: a role card says its effort > a card naming an effort says it beside its model; one naming none says nothing",
+          "spec": "voc-datalake/frontend/e2e/tests/registry-model-choices.spec.ts",
+          "title": "the Registry: a role's model choices follow its harness > a role on Kiro is offered GPT 5.6 and no Fable; a native one neither",
           "written_by": "voc-mp-e/3g3c",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "a5c1e7e901bb8616552385318ed3b15d1b6ec2eb53fc9d8c78e8027052aa7cb4",
+          "digest": "6ea33968292f03deaea207ea05a56097c2dbb050fb90963e31b1c39ebed12ae4",
           "verdict": null,
           "rejections": []
         }

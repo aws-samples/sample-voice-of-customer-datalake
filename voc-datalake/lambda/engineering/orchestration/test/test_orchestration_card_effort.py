@@ -67,3 +67,12 @@ def test_the_shipped_bundle_holds_the_cards_efforts():
     assert {role: effort for role, effort in shipped.items() if effort} == {
         'coordinator': 'high', 'hunter': 'high', 'commit-reviewer': 'high', 'pr-reviewer': 'high',
         'final-go': 'high'}
+
+
+def test_the_bundle_the_lambdas_serve_holds_the_cards_efforts():
+    served = ROOT.parents[1] / 'lambda' / 'shared' / 'orchestration_bundle.json'
+    shipped = {agent['id']: agent['skill'].get('effort') for agent in
+               json.loads(served.read_text(encoding='utf-8'))['agents'] if agent.get('skill')}
+    assert {role: effort for role, effort in shipped.items() if effort} == {
+        'coordinator': 'high', 'hunter': 'high', 'commit-reviewer': 'high', 'pr-reviewer': 'high',
+        'final-go': 'high'}

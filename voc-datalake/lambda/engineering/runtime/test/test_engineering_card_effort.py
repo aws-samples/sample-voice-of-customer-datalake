@@ -4,7 +4,8 @@
 knows (each takes every level). A card naming none, and a stored version, run at the table's level as before."""
 from __future__ import annotations
 
-import argparse
+import json
+from pathlib import Path
 
 import pytest
 
@@ -87,13 +88,33 @@ def test_the_harness_runs_converse_at_the_effort_its_argv_names(monkeypatch):
     assert made == [(OPUS, 'high'), (OPUS, None)]
 
 
-def test_the_harness_refuses_an_effort_outside_claudes_levels():
+def test_the_harness_runs_kiro_at_the_effort_its_argv_names(monkeypatch):
+    made: list[str] = []
+
+    class Acp:
+        def __init__(self, **kwargs: object) -> None:
+            made.append(str(kwargs['effort']))
+
+    monkeypatch.setattr(harness_main, 'KiroAcp', Acp)
+    monkeypatch.setattr(harness_main, 'ssm_key', lambda *_args: 'key')
+    env = {'HOME': '/home/agent', 'AWS_REGION': 'us-east-1'}
+    kiro = ['run', '--adapter', 'kiro', '--model', OPUS, '--kiro-version', '3.5.0', '--kiro-key-parameter',
+            '/voc/engineering-kiro/api-key']
+    harness_main.adapter_for(harness_main._parser().parse_args([*kiro, '--effort', 'high']), env, object)
+    harness_main.adapter_for(harness_main._parser().parse_args(kiro), env, object)
+    assert made == ['high', '']
+
+
+def test_the_harness_refuses_an_effort_outside_claudes_levels(capsys):
     with pytest.raises(SystemExit):
         harness_main._parser().parse_args(['run', '--adapter', 'converse', '--model', OPUS, '--effort', 'extreme'])
-    assert isinstance(harness_main._parser(), argparse.ArgumentParser)
+    assert "argument --effort: invalid choice: 'extreme'" in capsys.readouterr().err
 
 
 def test_the_harnesss_levels_are_the_platforms():
     from engineering.runtime.harness.effort import EFFORT_LEVELS
     from shared.model_config import _EVERY_EFFORT
     assert EFFORT_LEVELS == _EVERY_EFFORT
+    schema = json.loads((Path(__file__).resolve().parents[4] / 'templates' / 'orchestration' / 'schemas'
+                         / 'agent-card.schema.json').read_text())
+    assert tuple(schema['properties']['model']['properties']['effort']['enum']) == EFFORT_LEVELS

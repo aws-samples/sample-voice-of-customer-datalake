@@ -30,6 +30,7 @@ def test_a_stored_version_refuses_an_effort_outside_claudes_levels(effort):
 
 
 def test_the_effort_is_a_persons_field_and_a_coachs_answer_never_names_it():
-    with pytest.raises(CoachError, match='effort'):
+    # (the person-only refusal itself, not the unknown-field one any other field would get)
+    with pytest.raises(CoachError, match='the answer would change effort: only a person changes it'):
         _check_fields({'instructions': 'x', 'examples': [], 'why': 'y', 'expected_case': 'z', 'effort': 'max'})
     assert 'effort' in PERSON_ONLY_FIELDS

@@ -18,6 +18,13 @@ def test_a_cards_effort_reaches_only_a_model_the_table_names(choice, harness, ap
     assert effort_applies(OPUS, choice, harness) is applies
 
 
+def test_a_cards_effort_never_reaches_auto_on_kiro_nor_a_model_the_table_does_not_name():
+    assert [effort_applies(OPUS, choice, 'kiro') for choice in ('', 'haiku', 'auto', 'claude-opus-5')] == [
+        True, True, False, False]
+    assert [effort_applies(OPUS, choice, 'native') for choice in ('auto', 'global.anthropic.claude-opus-5')] == [
+        True, False]
+
+
 def test_the_registry_says_a_cards_effort_only_where_it_reaches_the_model():
     card = {'model': OPUS, 'effort': 'high', 'runs_on': 'native'}
     assert ([card_effort({**card, 'model_choice': choice}) for choice in (None, 'global.anthropic.claude-opus-5')],
