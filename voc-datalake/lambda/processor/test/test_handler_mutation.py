@@ -31,6 +31,7 @@ import sys
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from unittest.mock import MagicMock, call, patch
 
 import boto3
@@ -944,25 +945,64 @@ class TestRecordHandlerResponses:
         write.assert_not_called()
 
 
+def _first_run(**call: Any) -> dict:
+    """A stand-in idempotent call that ran its body (it marks the caller's ``ran``, as the real ``_inner`` does) and
+    answers the write's outcome (7.604.00: the idempotent call writes the item itself)."""
+    call['ran'].append(True)
+    return {'status': 'success', 'feedback_id': 'fid-3'}
+
+
+def _replayed_metrics(metrics: MagicMock) -> list:
+    return [entry for entry in metrics.add_metric.call_args_list if entry.kwargs.get('name') == 'IdempotencyReplayed']
+
+
+def _idempotent_run(record: dict) -> tuple[dict, dict, MagicMock, MagicMock]:
+    """``record`` through ``record_handler`` with a store and a config set and validation answering a copy marked
+    validated: the outcome, that copy, the store and the config."""
+    layer, config = MagicMock(name='layer'), MagicMock(name='config')
+    validated = {**record, 'validated': True}
+    return _handle_with_idempotency(record, layer=layer, config=config, validated=validated), validated, layer, config
+
+
 class TestRecordHandlerIdempotency:
+    @patch('processor.handler._link_skipped')
     @patch('processor.handler.write_to_dynamodb')
     @patch('processor.handler.process_feedback')
-    # (7.604.00) the idempotent call writes the item itself and answers its outcome
-    @patch('processor.handler._process_feedback_idempotent', return_value={'status': 'success', 'feedback_id': 'fid-3'})
+    @patch('processor.handler._process_feedback_idempotent', side_effect=_first_run)
     def test_with_a_store_and_a_config_the_idempotent_path_is_keyed_platform_colon_id(
-        self, idempotent, process, write, sample_sqs_record,
+        self, idempotent, process, write, link, metrics, sample_sqs_record,
     ):
-        layer, config = MagicMock(name='layer'), MagicMock(name='config')
-        validated = {**sample_sqs_record, 'validated': True}
-        result = _handle_with_idempotency(sample_sqs_record, layer=layer, config=config, validated=validated)
+        """(7.610.00) The call's own run: keyed source:id, answered with its outcome, and no replay's work done (no
+        file linked, no replay counted)."""
+        result, validated, layer, config = _idempotent_run(sample_sqs_record)
 
         assert result == {"status": "success", "feedback_id": 'fid-3'}
         idempotent.assert_called_once_with(
             raw_record=validated, idempotency_key='webscraper:test-source-id-123',
-            persistence_store=layer, config=config, scope=None, ran=[],   # (7.604.00) the replay flag, unset
+            persistence_store=layer, config=config, scope=None, ran=[True],   # (7.604.00) the run marked itself
         )
         process.assert_not_called()
         write.assert_not_called()
+        link.assert_not_called()
+        assert _replayed_metrics(metrics) == []
+
+    @patch('processor.handler._link_skipped')
+    @patch('processor.handler.write_to_dynamodb')
+    @patch('processor.handler.process_feedback')
+    @patch('processor.handler._process_feedback_idempotent', return_value={'status': 'success', 'feedback_id': 'fid-3'})
+    def test_an_answer_from_the_store_is_a_replay_that_links_its_file_and_is_counted(
+        self, idempotent, process, write, link, metrics, sample_sqs_record,
+    ):
+        """(7.610.00) No run marked: the store answered (a redelivery, or the same row in another upload file within
+        the hour). Nothing is processed or written; this copy's file is linked and the replay counted once."""
+        result, validated, _layer, _config = _idempotent_run(sample_sqs_record)
+
+        assert result == {"status": "success", "feedback_id": 'fid-3'}
+        idempotent.assert_called_once()
+        process.assert_not_called()
+        write.assert_not_called()
+        link.assert_called_once_with(validated, None)   # the record as validated, the one processing reads
+        assert _replayed_metrics(metrics) == [call(name='IdempotencyReplayed', unit='Count', value=1)]
 
     @pytest.mark.parametrize(('layer', 'config'), [(MagicMock(name='layer'), None), (None, MagicMock(name='config'))])
     @patch('processor.handler.write_to_dynamodb')

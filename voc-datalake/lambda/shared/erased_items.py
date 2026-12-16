@@ -30,9 +30,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from shared.erasure_jobs import job_partition
 from shared.migration_freeze import aware_time
-from shared.retention import ERASURE_JOB_PK, SOURCE_FIELD, item_source
-from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX
+from shared.retention import SOURCE_FIELD, item_source
+from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX, named_scope
 
 __all__ = ['KIND_REQUEST', 'MODE_RETENTION', 'item_source', 'judgement', 'queued_at', 'tombstone_kind']
 
@@ -106,9 +107,12 @@ def _kind(tombstone: Mapping[str, Any], read: Read) -> str | None:
     job_id = tombstone.get('job_id')
     if not isinstance(job_id, str) or not job_id:
         return KIND_RETENTION if tombstone.get('mode') == MODE_RETENTION else None
-    ws = tombstone.get('workspace_id')
-    # a workspace's job partition (ws_repo ``erasure_job_pk``'s key; a scope is built only in the layer)
-    partitions = [ERASURE_JOB_PK, *([f'WS#{ws}#{ERASURE_JOB_PK}'] if isinstance(ws, str) and ws else [])]
+    try:
+        scope = named_scope(tombstone)
+    except ValueError:   # a workspace_id that names no workspace: the deployment's partition only (7.610.00)
+        scope = None
+    # the deployment's job partition, then the item's workspace's: where shared/erasure_jobs.py writes the job
+    partitions = [job_partition(None), *([job_partition(scope)] if scope is not None else [])]
     for partition in partitions:
         job = read({'pk': partition, 'sk': job_id}, JOB_ATTRIBUTES)
         if job is not None:

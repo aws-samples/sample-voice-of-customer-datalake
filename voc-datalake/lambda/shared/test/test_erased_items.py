@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from jobs.retention import copies
-from shared import erased_items
+from shared import erased_items, erasure_jobs
 from shared.erased_items import KIND_REQUEST, KIND_RETENTION, KIND_SOURCE, Judgement, Refusal, judgement, queued_at
 from shared.ws_repo import scope_from_message
 
@@ -145,3 +145,20 @@ def test_the_judgement_says_whether_a_removal_left_a_tombstone():
         tombstone=True, refused=None)
     assert judgement(lambda _key, _attributes: None, 'webscraper', 'f1', None, AFTER) == Judgement(
         tombstone=False, refused=None)
+
+
+def test_an_old_workspace_tombstone_reads_its_job_where_the_erasure_wrote_it():
+    """(7.610.00) The workspace's job row at ``erasure_jobs.job_key``, the key the erasure itself writes: the two never
+    drift apart (a whole-source erase's job there lets a re-import through)."""
+    key = erasure_jobs.job_key('er_0123456789ab', scope_from_message({'workspace_id': WS}))
+    rows = Rows(_tombstone(sk=f'{WS}#f1', job_id='er_0123456789ab', workspace_id=WS), {**key, 'field': 'source'})
+    assert refusal(rows, 'web', 'f1', WS, AFTER) is None
+    assert (key['pk'], key['sk']) in rows.read
+
+
+def test_an_old_tombstone_naming_no_workspace_id_reads_the_deployments_job_only():
+    """(7.610.00) A ``workspace_id`` that is no workspace id is read as no workspace: the deployment's job partition
+    only, never an error that would retry the message for good; with no job there, it is refused."""
+    rows = Rows(_tombstone(job_id='er_0123456789ab', workspace_id='not a workspace'))
+    assert refusal(rows, 'web', 'f1', None, AFTER) == Refusal(None, DELETED.isoformat())
+    assert [pk for pk, _sk in rows.read if pk.endswith('JOB#erasure')] == ['JOB#erasure']

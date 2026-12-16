@@ -68,6 +68,35 @@ the platform package version.
   (workspaces-native.test.ts's record case, processing-stack-retention.test.ts's measure); the pair around the inline
   policies' sizes, which held off none, is gone.
 
+### Fixed
+
+- **A sentiment score stored as text is a number only when a DynamoDB N could hold it** (main's 7.09.03, ported;
+  `shared/dynamo_values.py` `finite_number_in`, the one rule): text is parsed with boto3's own `DYNAMODB_CONTEXT` and
+  read as a number only when it is 0 or from 1E-130 to 9.99E+125 in size (`N_SMALLEST`, `N_LARGEST`), and never with
+  more than 38 significant digits or a zero past N's exponent (`'0E-200'`), which boto3 refuses to send. Text past that
+  (`'1E400'`, `'1E308'`, `'1E-140'`) made a problem's average infinite, or reached the aggregator as a number DynamoDB
+  then refused: Problem Analysis now counts it as 0, and `_image_score` returns it unchanged, so its record fails
+  alone. Tests: test_problem_aggregation.py (7 new cases) and test_text_score.py (12), main's, red first on this line's
+  old rule (13 of them).
+- **An old erasure tombstone naming a malformed `workspace_id` reads the deployment's job partition only**
+  (`shared/erased_items.py` `_kind`): the workspace's job partition comes from `erasure_jobs.job_partition`, the one
+  the erasure writes its job at, through `ws_repo.named_scope`; a `workspace_id` that is no workspace id is read as
+  none, so the message is refused when no job tells its kind, as before, and no made-up partition is read. Tests:
+  test_erased_items.py, the job read at `erasure_jobs.job_key` (red when the partition is built by hand) and the
+  malformed id (red on the old code).
+
+### Changed
+
+- **Tests:** test_erased_item_refused.py asserts every read the erased-item rule makes is strongly consistent (red
+  when `consistent_item` reads eventually). test_handler_mutation.py's idempotent-path test is the call's own run
+  (it marks `ran`, and nothing is linked or counted as a replay) and gains its replay twin (the copy's file linked,
+  `IdempotencyReplayed` counted once): each red when the handler takes every answer for a replay, drops the count or
+  drops the link.
+- **Docs:** `write_to_dynamodb`'s docstring names what it guards since 7.604.00 (a concurrent first ingest, a
+  reprocessed message, an item a record from before 7.604.00 replays). 7.604.00's upgrade note says a record from
+  before its deploy is replayed for at most the hour after it (Powertools treats a record past its `expiration` as
+  absent); DynamoDB's TTL lag only delays the deletion of its item text.
+
 ## [7.609.00] - 2026-12-16
 
 Problem Analysis counted a sentiment score stored as text as 0 (main's 7.09.02, ported): a row a replay stored before
@@ -682,8 +711,10 @@ no copy of it is kept there (TENETS.md D5).
 
 ### Upgrade notes
 
-- Records written before this deploy hold the item and are answered as before, through (2)'s check, until they age
-  out: within the hour of the deploy, or the TTL's lag (DynamoDB's TTL can take up to 48 hours to delete one).
+- Records written before this deploy hold the item and are answered as before, through (2)'s check, for at most the
+  hour after the deploy: Powertools treats a record past its `expiration` as absent and writes over it, whatever
+  DynamoDB's TTL has done. The TTL's lag (its deletion can take days) is only how long such a record's item text
+  stays in the table; it is never replayed then.
 - The next deploy turns point-in-time recovery off on the deployment's voc-idempotency (the owner's to run): its restore window
   ends then; nothing in the table is deleted.
 - Load: two strongly consistent GetItems of voc-aggregates per message the processor writes, one before the

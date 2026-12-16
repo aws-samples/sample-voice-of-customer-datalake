@@ -118,16 +118,23 @@ def test_a_row_stored_with_a_text_score_reverses_as_it_arrived(world):
     assert (average['sum'], average['count']) == (Decimal('0'), 0)
 
 
-@pytest.mark.parametrize('score', ['n/a', 'NaN', 'Infinity', '-Infinity', ''])
-def test_text_that_is_not_a_finite_number_is_returned_unchanged(score):
-    """Non-numeric or non-finite text keeps failing its own record, as the poison-record tests pin."""
+@pytest.mark.parametrize('score', ['n/a', 'NaN', 'Infinity', '-Infinity', '', '1E400', '-1E400', '1E200', '1E-400',
+                                   '1E126', '0E-200', '0.1000000000000000000000000000000000000001', '1E-140'])
+def test_text_no_n_could_hold_is_returned_unchanged(score):
+    """Text that is no number a DynamoDB N could hold (non-numeric, non-finite, past N's range, or a value boto3 would
+    refuse to send) keeps failing its own record, as the poison-record tests pin."""
     from aggregator import handler
     assert handler._image_score({'sentiment_score': score}) == score
 
 
 @pytest.mark.parametrize(('score', 'expected'), [('0.6', Decimal('0.6')), (' -0.25 ', Decimal('-0.25')),
-                                                 ('1', Decimal('1')), ('1E-1', Decimal('0.1'))])
-def test_text_that_spells_a_finite_number_is_that_number(score, expected):
+                                                 ('1', Decimal('1')), ('1E-1', Decimal('0.1')),
+                                                 ('9E125', Decimal('9E125')), ('-1E-130', Decimal('-1E-130')),
+                                                 ('9.9999999999999999999999999999999999999E+125',
+                                                  Decimal('9.9999999999999999999999999999999999999E+125')),
+                                                 ('0.000', Decimal('0'))])
+def test_text_that_spells_a_number_an_n_can_hold_is_that_number(score, expected):
+    """Every number a DynamoDB N can hold, its smallest and largest sizes included, is read as that number."""
     from aggregator import handler
     value = handler._image_score({'sentiment_score': score})
     assert isinstance(value, Decimal)

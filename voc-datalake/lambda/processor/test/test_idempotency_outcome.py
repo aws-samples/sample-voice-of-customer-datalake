@@ -100,7 +100,8 @@ def test_a_crash_after_the_write_skips_on_retry(sample_sqs_record):
 
 def test_a_record_stored_before_the_change_still_replays_its_item(store, sample_sqs_record):
     """A record written by the release before (its result the whole item) is answered as it was then: the item is
-    written, once. Such records age out within the hour of the deploy (or the TTL's lag)."""
+    written, once. Such records are answered for at most the hour after the deploy (Powertools treats one past its
+    expiration as absent; the TTL's lag only delays its deletion)."""
     old = _item(sample_sqs_record)
     with patch.object(handler, '_process_and_write', return_value=old), \
             patch.object(handler, 'write_to_dynamodb', return_value=True):

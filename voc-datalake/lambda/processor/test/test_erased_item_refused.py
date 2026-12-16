@@ -28,9 +28,11 @@ class Aggregates:
     def __init__(self) -> None:
         self.rows: dict[tuple[str, str], dict[str, Any]] = {}
         self.reads: list[tuple[str, str]] = []
+        self.consistent: list[object] = []   # (7.610.00) each read's ConsistentRead, as asked
 
-    def get_item(self, *, Key: dict[str, str], **_read: Any) -> dict[str, Any]:
+    def get_item(self, *, Key: dict[str, str], **read: Any) -> dict[str, Any]:
         self.reads.append((Key['pk'], Key['sk']))
+        self.consistent.append(read.get('ConsistentRead'))
         row = self.rows.get((Key['pk'], Key['sk']))
         return {'Item': row} if row is not None else {}
 
@@ -384,3 +386,15 @@ def test_an_old_shape_replay_of_a_removed_item_is_processed_again(tombstones, sa
     assert outcome == {'status': 'success', 'feedback_id': SAMPLE_ID}
     process.assert_called_once()
     write.assert_called_once_with(fresh, None)
+
+
+def test_every_read_of_the_rule_is_strongly_consistent(aggregates, sample_sqs_record):
+    """(7.610.00) The tombstone and an old tombstone's job row are read strongly: an erasure's tombstone, written a
+    moment before, is seen by the next message (an eventually consistent read could miss it and write the item back)."""
+    _erased(aggregates, job_id='er_0123456789ab')
+    aggregates.rows[('JOB#erasure', 'er_0123456789ab')] = {
+        'pk': 'JOB#erasure', 'sk': 'er_0123456789ab', 'field': 'source'}
+    _run(sample_sqs_record, AFTER, AFTER)
+    assert ('AUDIT#tombstone#webscraper', SAMPLE_ID) in aggregates.reads
+    assert ('JOB#erasure', 'er_0123456789ab') in aggregates.reads
+    assert aggregates.consistent == [True] * len(aggregates.reads)

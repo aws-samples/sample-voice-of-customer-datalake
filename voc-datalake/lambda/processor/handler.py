@@ -1057,9 +1057,9 @@ def classification_attributes(raw_record: dict, categories_config: list, enrichm
 def write_to_dynamodb(item: dict, scope: WorkspaceScope | None = None) -> bool:
     """Write a NEW processed feedback item; False when the item is already stored.
 
-    Conditional, never an overwrite: a replayed result (the idempotency store answers
-    a redelivery with the item it built then) or a concurrent first ingest must not
-    clobber an in-place source refresh or a person's correction made since. An item of a
+    Conditional, never an overwrite: a concurrent first ingest, a reprocessed message (``_processed``) or an item a
+    record from before 7.604.00 replays (its idempotency store held the item; since 7.604.00 it holds the outcome only)
+    must not clobber an in-place source refresh or a person's correction made since. An item of a
     workspace (``scope``) is written through it: every partition it carries must be the workspace's.
     """
     try:
