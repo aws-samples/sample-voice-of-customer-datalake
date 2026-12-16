@@ -1,4 +1,6 @@
 """The local fake runtime of ``npm run orchestration:run -- --models fake``: the Bug hunt test's, driven by a template.
+Each scripted flow has its run (``run_flow``: the Bug hunt and fix, described below; 7.608.00 E1 ``run_feature``: the
+Feature, which on its eval case stops at its gate, as a real run would), on one body (``_local_run``).
 
 A run of the compiled Bug hunt and fix flow on one eval case's fixture, end to end, in process: moto for the tables
 and buckets, voc-engineering-runtime's own handler on the local fake agent runtime, the board's API, the broker's own
@@ -103,6 +105,11 @@ class Case:
     line: int
 
     @property
+    def language(self) -> str:
+        """(7.608.00 E1) The image language a real run of the case names: node for a package.json, else python."""
+        return 'node' if 'package.json' in self.files else 'python'
+
+    @property
     def check(self) -> list[str]:
         argv = list(self.record['check']['argv'])
         return [sys.executable if argv[0] == 'python3' else argv[0], *argv[1:]]
@@ -191,7 +198,10 @@ def _wired(work: Path) -> Generator[pytest.MonkeyPatch]:
         'ENGINEERING_BOARD_URL': runtime_world.BOARD_URL, 'ENGINEERING_BROKER_URL': runtime_world.BROKER_URL,
         'ENGINEERING_BUS_NAME': runtime_world.BUS, 'SUPERVISOR_RULE_NAME': runtime_world.SCHEDULE,
         'ENGINEERING_AGENT_ROLE_ARNS': json.dumps(runtime_world.ROLE_ARNS),
-        'ENGINEERING_AGENT_RUNTIMES': json.dumps(runtime_world.IMAGE_ARNS), 'ENGINEERING_BENCHMARK_CASES': '[]',
+        # (7.608.00 E1: a node image too, for a JavaScript case, as a deployment that builds one has)
+        'ENGINEERING_AGENT_RUNTIMES': json.dumps({**runtime_world.IMAGE_ARNS, 'node': {
+            'standard': 'arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/voc_eng_node-a7b8c9'}}),
+        'ENGINEERING_BENCHMARK_CASES': '[]',
         'AWS_REGION': 'us-east-1', 'AWS_DEFAULT_REGION': 'us-east-1', 'HOME': str(work / 'home'),
     }.items())
     with mock_aws(), pytest.MonkeyPatch.context() as patched:
@@ -242,6 +252,8 @@ class LocalRun:
     coordinator: Any = None
     #: The board's events routed so far.
     routed: int = 0
+    #: (7.608.00 E1) What the coordinator's last stretch was answered, each tool result in turn.
+    said: list[str] = field(default_factory=list)
 
     def tasks(self) -> list[Any]:
         return list(self.world.api.store.tasks('default', RUN))
@@ -255,7 +267,7 @@ class LocalRun:
     def recorded(self) -> Recorded:
         """What the run has recorded so far, as the assertions read it."""
         findings, patches, gates, reviews = [], [], [], []
-        for role, key, body in self.objects('hunter', 'commit-reviewer', 'fixer', 'gate-runner', 'final-go'):
+        for role, key, body in self.objects('hunter', 'commit-reviewer', 'fixer', 'builder', 'gate-runner', 'final-go'):
             if '/_patches/' in key:
                 patches.append(body.decode())
             elif key.endswith('/record.json'):
@@ -318,6 +330,7 @@ class LocalRun:
         skill = session.tools.skill
         model = bug_hunt.ScriptedModel(skill, turns)
         ConverseAdapter(model, skill.model).run(session)
+        self.said = _results(model)
         if model.refused():
             raise FakeRunError(f'the coordinator was refused: {model.refused()}')
         if agent is not None and pending:
@@ -341,6 +354,13 @@ class LocalRun:
 _MESSAGE: Final = re.compile(r'^<<<DATA message:(\S+) ', re.MULTILINE)
 
 
+def _results(model: bug_hunt.ScriptedModel) -> list[str]:
+    """Every tool result a stretch's model was handed, in turn."""
+    messages = model.requests[-1]['messages'] if model.requests else []
+    return [block['toolResult']['content'][0]['text'] for message in messages for block in message['content']
+            if 'toolResult' in block]
+
+
 def waits(model: bug_hunt.ScriptedModel) -> list[str]:
     """What each ``wait_for_agents`` of the stretch returned: the kinds of the messages it brought, or its first line."""
     messages = model.requests[-1]['messages'] if model.requests else []
@@ -354,10 +374,12 @@ def waits(model: bug_hunt.ScriptedModel) -> list[str]:
     return found
 
 
-def _post(role: str, step: str, task: str, title: str, **extra: str) -> list[list[dict[str, Any]]]:
-    """The coordinator's post of one task for a live step, its launch, and its wait for the agent."""
+def _post(role: str, step: str, task: str, title: str, *, language: str = 'python',
+          **extra: str) -> list[list[dict[str, Any]]]:
+    """The coordinator's post of one task for a live step, its launch (in the case's image ``language``), and its
+    wait for the agent."""
     return [[use('post_task', role=role, step=step, title=title, instructions=f'{title}: see the board.', **extra)],
-            [use('launch_agent', task_id=task, role=role, language='python')], [use('wait_for_agents')]]
+            [use('launch_agent', task_id=task, role=role, language=language)], [use('wait_for_agents')]]
 
 
 def _finish(summary: str) -> list[dict[str, Any]]:
@@ -389,20 +411,20 @@ def _planned(case: Case) -> dict[str, Any]:
             'acceptance_test': ' '.join(case.check[:3]), 'out_of_bounds': 'the code around the bug', 'covers': ['R1']}
 
 
-def _check(run: LocalRun) -> None:
-    """(7.608.00) The plan check: the plan reviewer reads the hunter's plan and approves it, by its own review,
-    before the board takes the fix."""
-    errors = run.coordinate([[use('read_flow')], *_post('plan-reviewer', 'check', 'task-2', 'Review the hunt\'s plan')],
+def _check(run: LocalRun, whose: str = 'hunter', reason: str = 'the bug has its fix task, with the check that '
+           'shows it') -> None:
+    """(7.608.00) The plan check: the plan reviewer reads ``whose`` plan and approves it, by its own review, before
+    the board takes its tasks."""
+    errors = run.coordinate([[use('read_flow')], *_post('plan-reviewer', 'check', 'task-2', 'Review the plan',
+                                                        language=run.case.language)],
                             ('plan-reviewer-3', lambda: run.agent('plan-reviewer-3', [
-                                [use('read_plan')],
-                                [use('write_review', verdict='approve',
-                                     reasons=['the bug has its fix task, with the check that shows it'])],
+                                [use('read_plan')], [use('write_review', verdict='approve', reasons=[reason])],
                                 _finish('approved: every requirement has a tested task')])))
     if errors:
         raise FakeRunError(f'the plan reviewer was refused: {errors}')
     [review] = [key for task in run.tasks() if task.role == 'plan-reviewer' for key in task.result_keys]
     planned = json.loads(run.world.s3.get_object(Bucket=runtime_world.WORKSPACE_BUCKET, Key=review)['Body'].read())
-    run.out(f'    the plan reviewer judged the hunter\'s plan {planned["plan"].rsplit("/", 1)[-1]}: {planned["verdict"]}')
+    run.out(f'    the plan reviewer judged the {whose}\'s plan {planned["plan"].rsplit("/", 1)[-1]}: {planned["verdict"]}')
     run.step_done('check')
 
 
@@ -480,8 +502,8 @@ def _unreadable_review(run: LocalRun) -> None:
     run.step_done('board')
 
 
-def _patch(run: LocalRun) -> str:
-    [patch] = [key for task in run.tasks() if task.role == 'fixer' for key in task.result_keys]
+def _patch(run: LocalRun, role: str = 'fixer') -> str:
+    [patch] = [key for task in run.tasks() if task.role == role for key in task.result_keys]
     return patch
 
 
@@ -544,7 +566,7 @@ def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest
            issue: int | None) -> LocalRun:
     handler.lambda_handler({'action': 'start_run', 'run_id': RUN, 'max_tasks': 20, 'goal': str(case.record['title']),
                             'connection': 'conn-1', 'repo': bug_hunt.REPOSITORY, 'commit': runtime_world.COMMIT,
-                            'language': 'python', 'flow': f'tpl_{flow["template_id"]}'[:64],
+                            'language': case.language, 'flow': f'tpl_{flow["template_id"]}'[:64],
                             'flow_definition': encode_definition(flow['definition']), 'flow_revision': 1,
                             'actor': bug_hunt.STARTER,
                             **({'issue': issue, 'host': 'github'} if issue is not None else {})}, None)
@@ -583,28 +605,108 @@ def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest
     return LocalRun(world, host, case, flow, patched, out, issue, events, router)
 
 
-def run_flow(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None,
-             unreadable_review: bool = False) -> int:
-    """The compiled Bug hunt and fix ``flow`` on ``repo`` (an eval case's fixture), end to end on scripted models:
-    0 when it reached its pull request with every blocking assertion passed, 1 otherwise. ``unreadable_review``
-    (7.54.00, a test's): the commit reviewer's patch cannot be read, so the run stops at the board, at a person."""
+def _understand(run: LocalRun) -> None:
+    """(7.608.00 E1) The Feature's understander reads the code the task is about and says what it found."""
+    case = run.case
+    errors = run.coordinate([[use('read_flow')], *_post('understander', 'understand', 'task-1', 'Understand the task',
+                                                        language=case.language)],
+                            ('understander-2', lambda: run.agent('understander-2', [
+                                [use('list_files', path='')], [use('read_file', path=case.source)],
+                                _finish(f'the change is in {case.source}; its acceptance tests are the case\'s')])))
+    if errors:
+        raise FakeRunError(f'the understander was refused: {errors}')
+    run.step_done('understand')
+
+
+def _feature_plan(run: LocalRun) -> None:
+    """The coordinator plans the Feature itself (write_plan, then its own step done): the case's task as its
+    requirement, one builder task for it."""
+    case = run.case
+    task = {**_planned(case), 'role': 'builder', 'title': str(case.record['title'])[:180],
+            'acceptance_test': ' '.join(case.record['check']['argv']), 'out_of_bounds': 'the acceptance tests'}
+    run.coordinate([[use('read_flow')],
+                    [use('write_plan', requirements=[{'id': 'R1', 'text': str(case.record['title'])[:200]}],
+                         tasks=[task])],
+                    [use('complete_step', step='plan')]])
+    run.step_done('plan')
+
+
+#: A plan as ``read_plan`` serves it, by its key's agent and its file (the DATA block's label and what follows it).
+_PLAN_SERVED: Final = re.compile(r'^<<<DATA plan:(\S+) ', re.MULTILINE)
+
+
+def _build(run: LocalRun) -> None:
+    """The approved plan's builder task, posted by the coordinator once read_plan served it the approved plan: the
+    builder writes the known change and runs the case's acceptance tests for real; then the commit reviewer
+    approves the patch."""
+    case = run.case
+    errors = run.coordinate(
+        [[use('read_plan')], *_post('builder', 'board', 'task-3', str(case.record['title'])[:180],
+                                    language=case.language)],
+        ('builder-4', lambda: run.agent('builder-4', [
+            [use('read_file', path=case.source)],
+            *[[use('write_file', path=path, text=text)] for path, text in case.fixed.items()],
+            [use('run', argv=case.check)], [use('submit_work', summary='the change, its acceptance tests passing')],
+            _finish(f'built {case.source}; the acceptance tests pass')])))
+    if errors:
+        raise FakeRunError(f'the builder was refused: {errors}')
+    served = [match for text in run.said[:1] for match in _PLAN_SERVED.findall(text)]
+    run.out(f'    the coordinator read the approved plan, {served[0] if served else "none"}\'s, and posted its task')
+    said = _said(run, 'builder-4').splitlines()
+    ran = [line for line in said if line.startswith('exit code ')][:1] + [line for line in said if '# pass ' in line][:1]
+    session = handler._supervisor().sessions.get(RUN, 'builder-4')
+    run.out(f'    the builder ran {" ".join(case.check)} in the {session.language if session else "(no)"} image: '
+            f'{"; ".join(ran) or "(no output)"}'[:300])
+    errors = run.coordinate(_post('commit-reviewer', 'board', 'task-4', 'Review the change', language=case.language,
+                                  patch=_patch(run, 'builder')),
+                            ('commit-reviewer-5', lambda: run.agent('commit-reviewer-5', [
+                                [use('read_patch', page=1)], [use('read_file', path=case.source)],
+                                [use('write_review', verdict='approve',
+                                     reasons=['the change meets the task, and the acceptance tests pass'])],
+                                _finish('approved: no blocking finding')])))
+    if errors:
+        raise FakeRunError(f'the commit reviewer was refused: {errors}')
+    run.coordinate([[use('complete_step', step='board')]])
+    run.step_done('board')
+
+
+def _stopped_gate(run: LocalRun) -> None:
+    """The gate on the builder's patch: its packs plan no check for the repository, so run_gate itself stops
+    (``nothing_checked``), its record says STOPPED with the harness's own reason, and the run goes to a person."""
+    patch = _patch(run, 'builder')
+    run.patched.setattr(gate_tools.packs, 'plan', functools.partial(packs.plan, python=sys.executable))
+    errors = run.coordinate(
+        [[use('read_board')], *_post('gate-runner', 'gate', 'task-5', 'Run the gate packs', language=run.case.language,
+                                     patch=patch)],
+        ('gate-runner-6', lambda: run.agent('gate-runner-6', [
+            [use('run_gate')], [use('write_gate_record', verdict='STOPPED')],   # (its reason: the harness's own)
+            _finish('the gate stopped: no pack planned a check for the repository')])))
+    # (run_gate answers an error result when nothing passed: here exactly one, the gate's own stop)
+    stops = [error for error in errors if f'"stop_reason": "{packs.NOTHING_STOP}"' in error]
+    if len(stops) != 1 or len(errors) != 1:
+        raise FakeRunError(f'the gate runner was refused, or its gate did not stop by itself: {errors}')
+    [record] = [json.loads(body) for _, key, body in run.objects('gate-runner') if key.endswith('/record.json')]
+    run.out(f'    the gate record: {record["verdict"]} ({record.get("stop_reason")}: '
+            f'{packs.STOPS.get(str(record.get("stop_reason")), "")}); packs {record.get("packs") or "none"}')
+    run.step_done('gate')
+
+
+def _local_run(flow: Mapping[str, Any], repo: Path, play: Callable[[LocalRun], str], *, out: Out,
+               issue: int | None) -> int:
+    """The compiled ``flow`` on ``repo`` (an eval case's fixture), on scripted models, its steps as ``play`` acts them
+    (its coordinator's last words); then the flow where it ended, the learn line and the result. 0 when it reached
+    its pull request with every blocking assertion passed, 1 otherwise."""
     case = load_case(repo)
     out(f'local run of {flow["template_id"]} v{flow["version"]} on {case.directory.name} (scripted models acting out '
         'its known fix; each agent runs its role\'s bundled template, as the runtime resolves it)')
     with tempfile.TemporaryDirectory() as scratch, _wired(Path(scratch)) as patched:
         (Path(scratch) / 'home').mkdir()
         run = _start(Path(scratch) / 'world', case, flow, patched, out, issue)
-        _hunt(run)
-        _check(run)
-        if unreadable_review:
-            _unreadable_review(run)
-        else:
-            _board(run)
-            _deliver(run, _gate(run))
-        run.coordinate([[use('read_flow')], _finish('the flow stopped at a person' if unreadable_review
-                                                    else 'the flow reached its pull request')])
-        statuses = bug_hunt.statuses(run.world.plan())
-        run.out(f'flow: {", ".join(f"{step} {state}" for step, state in statuses.items())}')
+        run.coordinate([[use('read_flow')], _finish(play(run))])
+        plan = run.world.plan()
+        statuses = bug_hunt.statuses(plan)
+        run.out(f'flow: {", ".join(f"{step} {state}" for step, state in statuses.items())}'
+                + (f'; at a person at {plan["at"]}: {plan.get("reason")}' if plan.get('at') else ''))
         learn = flow_settings(flow['definition'])['learn']
         out(f'learn: {"on" if learn.get("enabled") else "off"} (the built-in Learn step runs at a run\'s end in the '
             'runtime; the local run does not run it)')
@@ -615,3 +717,38 @@ def run_flow(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: in
         + (f'{len(blocked)} blocking assertion(s) failed: {", ".join(blocked)}' if blocked else
            'every blocking assertion passed'))
     return 0 if reached and not blocked else 1
+
+
+def run_feature(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None) -> int:
+    """(7.608.00 E1) The compiled Feature flow on ``repo``: the understander, the coordinator's plan, its plan check,
+    the builder and the commit reviewer on the board, then the gate. A gate that stops (no pack for the repository)
+    takes the run to a person, as a real run would."""
+
+    def play(run: LocalRun) -> str:
+        _understand(run)
+        _feature_plan(run)
+        _check(run, 'coordinator', 'the requirement has its task, with the acceptance tests')
+        _build(run)
+        _stopped_gate(run)
+        return 'the flow stopped at a person'
+
+    return _local_run(flow, repo, play, out=out, issue=issue)
+
+
+def run_flow(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None,
+             unreadable_review: bool = False) -> int:
+    """The compiled Bug hunt and fix ``flow`` on ``repo`` (an eval case's fixture), end to end on scripted models.
+    ``unreadable_review`` (7.54.00, a test's): the commit reviewer's patch cannot be read, so the run stops at the
+    board, at a person."""
+
+    def play(run: LocalRun) -> str:
+        _hunt(run)
+        _check(run)
+        if unreadable_review:
+            _unreadable_review(run)
+            return 'the flow stopped at a person'
+        _board(run)
+        _deliver(run, _gate(run))
+        return 'the flow reached its pull request'
+
+    return _local_run(flow, repo, play, out=out, issue=issue)

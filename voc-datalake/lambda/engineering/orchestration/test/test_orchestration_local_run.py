@@ -10,6 +10,7 @@ from engineering.orchestration.schema import ROOT
 from engineering.orchestration.test import local_fake
 
 DIVIDE = ROOT / 'evals' / 'bug-hunt-and-fix' / 'cases' / 'divide-floor-bug' / 'repo'
+DURATION = ROOT / 'evals' / 'feature' / 'cases' / 'duration-hours-feature' / 'repo'
 
 
 def test_the_local_world_reads_no_freeze_even_outside_the_tests_stub(tmp_path, monkeypatch) -> None:
@@ -86,3 +87,36 @@ def test_a_review_that_cannot_read_its_patch_holds_the_board_at_a_person_and_fai
     assert 'gate-runner' not in text, text
     assert lines[-1] == ('result: did not reach its pull request; 1 blocking assertion(s) failed: '
                          'board: review.no_blocking'), text
+
+
+def test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_that_planned_no_check() -> None:
+    """(7.608.00 E) The compiled Feature flow on its eval case, on the local fake runtime: the understander, the
+    coordinator's plan and its plan check, the builder's change with the case's acceptance tests run for real, the
+    commit reviewer's approval; then the gate, whose packs plan no check for a plain JavaScript repository, so its
+    record says STOPPED and the run waits at a person, as a real run of the case would. Its board's
+    patch.touches_tests fails: the case's acceptance tests are given and protected, so the change touches none. Both
+    are the owner's open questions (a gate for JavaScript, or a TypeScript fixture; the assertion on a case whose
+    tests are given): this test changes with their answer, never a regression."""
+    lines: list[str] = []
+    code = cli.main(['run', '--flow', 'feature', '--repo', str(DURATION), '--models', 'fake'], lines.append)
+    text = '\n'.join(lines)
+    for step in ('understand', 'plan', 'check', 'board'):
+        assert f'step {step}: done' in lines, text
+    assert "    the plan reviewer judged the coordinator's plan plan-001.json: approve" in lines, text
+    # (the plan the coordinator read is the approved one, the coordinator's own plan-001, its tasks then posted)
+    assert '    the coordinator read the approved plan, coordinator-1\'s, and posted its task' in lines, text
+    assert any(line.startswith('    the builder ran node --test in the node image: exit code 0') and '# pass 5' in line
+               for line in lines), text
+    assert '    assert patch.touches_tests: FAIL (0 of 1 patches change a test)' in lines, text
+    assert ('    the gate record: STOPPED (nothing_checked: the packs planned no check for the repository, so nothing '
+            'judged the code); packs none') in lines, text
+    assert 'step gate: blocked' in lines, text
+    assert any(line.startswith('flow: start done, understand done, plan done, check done, board done, gate blocked')
+               and line.endswith('at a person at gate: a task of the gate ended without being done: a person decides')
+               for line in lines), text
+    agents = ('understander-2', 'plan-reviewer-3', 'builder-4', 'commit-reviewer-5')
+    assert [line for line in lines if line.startswith('  coordinator-1 waited for ')] == [
+        *(f'  coordinator-1 waited for {agent}: news (task.done)' for agent in agents),
+        '  coordinator-1 waited for gate-runner-6: news (task.needs_human)'], text
+    assert (code, lines[-1]) == (1, ('result: did not reach its pull request; 3 blocking assertion(s) failed: board: '
+                                     'patch.touches_tests, gate: gate.pack_checks_ran, gate: gate.passed')), text

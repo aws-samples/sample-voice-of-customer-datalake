@@ -168,8 +168,11 @@ def test_a_run_names_a_flow_and_a_directory_and_bedrock_is_a_stub_for_now(tmp_pa
     assert _main('run', '--flow', 'feature', '--repo', str(tmp_path / 'none'), '--dry-run')[0] == 2
     assert _main('run', '--flow', 'bug-hunt-and-fix', '--repo', str(DIVIDE), '--models', 'bedrock') == (
         2, [runner.BEDROCK_STUB])
-    assert _main('run', '--flow', 'feature', '--repo', str(DIVIDE)) == (
-        2, ['--models fake scripts bug-hunt-and-fix; for feature, use --dry-run'])
+    # (7.608.00 E1: the Feature is scripted too, each flow by a run the local fake runtime has)
+    assert _main('run', '--flow', 'tenets', '--repo', str(DIVIDE)) == (
+        2, ['--models fake scripts bug-hunt-and-fix, feature; for tenets, use --dry-run'])
+    from engineering.orchestration.test import local_fake
+    assert all(callable(getattr(local_fake, name, None)) for name in runner.FAKE_FLOWS.values())
     code, lines = _main('run', '--flow', 'bug-hunt-and-fix', '--repo', str(tmp_path))
     assert code == 2
     assert 'is not an eval case\'s fixture with a known fix' in lines[-1]

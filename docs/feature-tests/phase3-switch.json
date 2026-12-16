@@ -278231,6 +278231,16 @@
           "digest": "ba9cc9099ec5b4eb4325f1769dde2226f7c303ac96e3e5477a80b3a12d280667",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_local_run.py::test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_that_planned_no_check",
+          "written_by": "voc-mp-e/3g3c",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2bbaf0f7df9dadf8e1a2f7c98f102479eac17d94d32b04da359796d3f3b768ec",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
