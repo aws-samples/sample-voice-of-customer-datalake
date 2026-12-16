@@ -18,13 +18,12 @@ the platform package version.
 
 ## [Unreleased]
 
-## [7.608.00] - 2026-12-14
+## [7.608.00] - 2026-12-16
 
-The engineering model plan's part B, the plan check (train 61; voc-lead's 17:49: option P, the plan as a record, at
-most two returns to the planner, then a person). **In progress:** this section grows as B2 (the `plan_check` step
-kind) and B3 (the Feature and Bug hunt and fix flows wired to it) land, each its own commit under this version before
-the carry. Until then nothing runs it: no flow names the plan reviewer, and no step reads a plan. B2 binds a verdict to
-the plan it judged (the plan's key in the review, the board taking that plan alone), never "the newest".
+The engineering model plan's part B, the plan check (option P: the plan as a record, at
+most two returns to the planner, then a person): the record, its tools and the role; the `plan_check` step kind; and the Feature and the Bug hunt
+and fix flows wired to it, with the planners' rules. With it, part E's fake runs of the flows it changed (the
+Feature's and the PR review's).
 
 ### Added (B1)
 
@@ -53,13 +52,149 @@ the plan it judged (the plan's key in the review, the board taking that plan alo
   for it come with B3.
 - Docs: docs/autonomous-engineering.md's agent catalog and tools tables.
 
+### Added (B2)
+
+- **The `plan_check` step kind** (`engineering/flow/conductor.py`): the planner's plan reviewed before any build, in
+  one step that holds its rounds, as the quality gate holds its own (a flow declares no loops). Each round is a plan
+  reviewer's task; its verdict is the one its `voc-review/1` record says (`flow/record.py` `plan_rounds`, read through
+  the board's recorded-outputs reader and the runtime's own, `ReadPlanReviews`): an approval takes its `pass` arrow to
+  the board; a request for changes sends the plan back to the planner (`params.planner`: the hunter, a task at the
+  step, or the coordinator, which writes it again itself) and then to the reviewer, at most `params.max_rounds` times
+  (2 by default, 1 to 3); one more takes its `fail` arrow to a person. A verdict not read yet keeps it running, never a
+  pass, as is any round not read yet; a reviewer that could not review, or a round done with no review of its own that reads (`no_record`: a
+  person moved the task, or the record is missing or off its shape), stops it for a person until a decision covers that round's end (a Resume then asks the
+  reviewer again, as a decision covers a failed task). Nothing reaches the board before it passes. The board records
+  each round it read, once (`STEP#<check>#plan_round#<task>`; a round with no review key of its own too, as
+  `no_record`; never one whose own key read empty, as a denied read does), which the readers with no review reader (the
+  run monitor, the reports, a Restart) read, as a gate's verdicts are kept, each paired with the task list its plan
+  was read from (the board's `flow` view lists the run's tasks once); the runtime keeps them too when the run reaches
+  a person (`RunStore.keep_verdicts`, `record.plan_round_items`), so a run the coordinator left after the last round
+  still shows where it is. A Resume's child takes a plan check its parent passed as passed (its pass arrow: the
+  plan it approved is the parent's) and never inherits one that did not pass (failed, or still running, ready or
+  stopped for a person): the inherited steps are cut at its planner's first step, so they stay a prefix of the flow
+  and its planner writes the plan again for the child's own reviewer (`restart.inherited_steps`). A hunter's
+  revision is a task the step sees; a coordinator's is its own `write_plan`, which the conductor does not see (B3's
+  harness posts no second review of a plan its reviewer asked to change).
+- **A verdict names the plan it judged**: the plan reviewer's `voc-review/1` carries `plan`, the key `read_plan`
+  served, and an approval or a request for changes on a plan not read is refused (`review_tools._judged`), so a pass
+  stands for one plan.
+- **The server's rules and the editor's mirror** (`shared/workflow_engineering.py`, `WorkflowEditor/engineeringRules.ts`):
+  the step's settings (`reviewer` the plan reviewer, `planner` the coordinator or the hunter, `max_rounds` 1 to 3,
+  and a step's shared `assert`, checked as on every step, though no check is placed on a plan check yet, so only an
+  empty list; one task at a time, its reviewer's or its planner's, held by the post's slot as an agent step's, so no
+  `max_parallel`),
+  its two labelled arrows (pass, and fail to a person), and only a quality gate's or a plan check's arrows labelled.
+  The templates' schema and compiler take it (`flow.schema.json`, `compile.py` `STEP_KINDS`); the validator and
+  readiness count its reviewer and planner as roles the flow runs. The editor shows it as a gate (its icon, its two
+  handles, its pass and fail labels; nine locales).
+
+### Added (B3)
+
+- **The Feature flow (version 3) and the Bug hunt and fix flow (version 4) review their plan before any build**: a
+  `check` step ("Review the plan", `plan_check: {reviewer: plan-reviewer@latest, max_rounds: 2}`) after `plan` (its
+  planner the coordinator) and after `hunt` (the hunter), its `pass` arrow to the board, its `fail` arrow to the
+  flow's person. Each flow learns from the plan reviewer too (`learn.roles`). The compiled flows name its skill
+  (`step_skills`: `check.reviewer`), as the dry run prints it.
+- **The board takes no task before the check passes, and then the approved plan's** (the Bug hunt's board posted
+  by the coordinator, no longer the hunter; the hunt's `tasks.posted` assertion dropped, since the board counts only
+  its own agents' posts and the board's `patch.submitted` already needs a fixer's patch): the hunter writes its fixes
+  as the run's plan with `write_plan` (the hunt step's instructions say so) and posts none; once the check passes,
+  the coordinator reads the approved plan with `read_plan` (a new tool of its card: the plan the run's last approving
+  review names, never a newer one no reviewer approved) and posts one task on the board for each of its tasks, by
+  its rule (the board does not check them: named below). Before 7.608.00 the Bug hunt's board collected the hunter's
+  posts while it hunted, and the Feature board the coordinator's while it planned; a stored flow with no check still
+  does.
+- **The coordinator posts no second review of a plan its reviewer asked to change**
+  (`plan_tools.reviews_new_plans`, on `post_task` in every coordinator session): when a done plan reviewer of that
+  step asked for changes on the newest plan (by its own review, read as the conductor reads it, naming that plan),
+  the post is refused until the plan is written again; when the planner's revision ended without writing it, the
+  refusal says to finish for a person. Any other round (no plan yet, a review that does not read, is off its shape,
+  names no plan, could not review, or is not its holder's) is the conductor's: it stops the check for a person, and
+  after their decision the reviewer is asked again.
+- **The planners' rules** (the coordinator's card version 12, the hunter's 8; their SKILL.md "The plan check"): the
+  coordinator, as planner, writes its plan before it records its plan step done; after a request for changes it has
+  the plan written again (itself, or by a hunter task at the check with the findings) before the next review; once
+  the check passes it posts the approved plan's tasks and no other build or fix task. The hunter, when its task says
+  its plan is reviewed, writes its fixes with `write_plan` in place of `post_subtask` and, sent back, writes the plan
+  again answering the findings.
+- **B2's follow-ups:** the templates' schema refuses `max_parallel` on a plan check, as the server's rules do; the
+  fail arrow's reason counts the requests for changes and the returns `max_rounds` allows ("its reviewer asked for
+  changes 3 times, and the plan went back to its planner 2 times, the most its check allows (max_rounds 2): its fail
+  arrow goes to a person"), never "1 times".
+- The local fake run (`orchestration:run --models fake`) and the board's test worlds read a done step's recorded
+  outputs, as the board's own wiring does, so a plan check's reviews are read there too.
+- **Not in it** (follow-ups): the board does not check a posted task against the approved plan (the coordinator
+  posts the plan's tasks by its rule, and each patch is still reviewed and gated); a Resume's child that inherited a
+  passed check reads no approved plan (it sits under the parent run's keys), so its coordinator posts no build or fix
+  task and finishes for a person; the local fake run counts every post for `tasks.posted`, where the board counts its
+  own agents' alone.
+
+### Added (E1)
+
+- **The Feature's local fake run** (`npm run orchestration:run -- --flow feature --repo <a feature case> --models
+  fake`; `local_fake.run_feature`, the runner's `FAKE_FLOWS` naming each flow's run): the compiled Feature flow on its
+  eval case, every agent on its role's bundled skill on scripted models, launched in the case's image language (node
+  for a package.json; the local world has a node image). The understander reads the code; the coordinator writes its
+  plan and records its step; the plan check's reviewer approves it, by its own review; the coordinator reads the
+  approved plan (read_plan serving its own plan-001, the approved one) and posts its builder task; the builder writes
+  the case's known change and runs its acceptance tests for real (`node --test`: exit code 0, 5 passing); the commit
+  reviewer approves; then the gate, whose stop is run_gate's own (the record takes the harness's reason). The Bug
+  hunt's run and the Feature's share one body (`_local_run`) and one plan check script.
+- **What it shows on duration-hours-feature:** the run does not reach its pull request, as a real one would not.
+  - The gate's packs plan no check for a plain JavaScript repository (the typescript pack keys on .ts files), so its
+    record says STOPPED (`nothing_checked`) and the run waits at a person at the gate.
+  - The board's `patch.touches_tests` fails: the case's acceptance tests are given and protected, so the change
+    touches no test. Both are named for the owner (a JavaScript gate, or a TypeScript fixture; the assertion against
+    a case whose tests are given).
+
+### Added (E2)
+
+- **The PR review's local fake run** (`--flow pr-review --repo <a review case> --models fake`;
+  `local_fake.run_pr_review`, reading a review case with `load_review_case`): the compiled PR review flow on its eval
+  case. Its map stops at a person (no shard source for a pull request's pages yet); the run reaches a person at
+  `flow:map`, and their Resume launches a new coordinator (`LocalRun.resumed_by_a_person`). The review of the pages is
+  then not run, the reduce is done, and the comment step's pr-reviewer reads the change, writes the case's three
+  findings (the case's own check: 3 of 3, none other) and asks to comment on the run's pull request.
+- **What it shows on pagination-review:** the comment is refused ("An agent comments only on its own run's pull
+  request"): a run carries no pull request yet (its start takes none, and the broker's run record never sets one), so
+  `review.commented` fails though the flow reaches its end. Named for the owner with the map's missing shard source.
+  The case is read and its recorded findings judged by the benchmark's own loader and rule
+  (`benchmark.cases.load_case`, `benchmark.runner.score_review`); the findings are the case's known ones, so that
+  judgement pins their round trip through the record, never a review's quality.
+
+### Changed (E2)
+
+- **The plan tools' three fallbacks say what failed** (B3's `approved_plan`, the guard's review read and its plan
+  listing): by the error's type, in the session's own status line, before the same answer (they were silent, which
+  the repository's swallowed-exception check refuses).
+- The local fake runtime's runs are one table (`local_fake.RUNS`), the runner's `FAKE_FLOWS` its names.
+
 ### Upgrade notes
 
 - One more IAM role with the engineering agents on (`voc-eng-plan-reviewer`). The agent images carry the new harness
-  module: rebuild them before a run reaches a plan check (B3).
+  module: rebuild them before this version deploys. Since B1 an image's older harness refuses the cards that name
+  `write_plan` or `read_plan` (the coordinator's, the hunter's, the plan reviewer's): their sessions do not start, and
+  the run goes to a person. An image built at B1 or B2 does not offer the coordinator `read_plan`, which B3's card
+  names, so its coordinator does not start either. Readiness does not see the harness's version.
+- A run started before this version keeps its copy of its flow, with no plan check, and runs as before.
+- `ReadPlanReviews` (the runtime's read of the plan reviews; the board reads them through its existing
+  `ReadRecordedOutputs`) reaches every workspace's and every run's plan reviewer reviews (`ws/*/runs/*/plan-reviewer-*/…/_review/attempt-*/review.json`), as `LearningReadsGateRecords`
+  reaches every gate record: IAM holds the read to that shape of key alone, and the code holds a run to its own keys
+  (`own_review_key`: the task's own result key, at its own agent and attempt).
 
 ### Tests
 
+- The engineering bundles' drift: `lambda/engineering/orchestration/test/test_orchestration_bundle_drift.py` (new, 4).
+  No registered test read the agents' `SKILL.md` or `_shared/PLATFORM_RULES.md` against the bundles they ship in, so a
+  rule changed only in its source could ship unseen.
+  - **every shipped copy is its sources compiled, byte for byte:** the build's own compiler
+    (`orchestration/compile.py`) compiles the repository's templates in memory, and the templates' `bundle.json`
+    (which the web app imports and every image copies), the Lambdas' `lambda/shared/orchestration_bundle.json` and each
+    role's `kiro-agents/<role>.json` (none missing, none stray) are held to it, in the test function itself;
+  - **the two sources reach every copy as written:** `PLATFORM_RULES.md` is each bundle's `platform_rules` and opens
+    each Kiro agent's prompt; each `agents/<role>/SKILL.md` is its bundle's source text;
+  - **a source changed alone is drift of every copy it reaches** (on a copy of the templates): the rules every Kiro
+    agent, a role's skill its own.
 - `test_engineering_plan_tools.py`: the record's shape and its refusals; a plan's tasks wait only for earlier ones;
   who writes and reads it; each write its own key, capped, and one a crashed session left unrecorded pushes the next
   number on (the coordinator's); the newest read fenced, a tie in one second broken by the key, one off its shape or
@@ -67,14 +202,47 @@ the plan it judged (the plan's key in the review, the board taking that plan alo
   finding, its finish waiting for a review and `could_not_review` sending it to a person; the final go never reading
   the plan reviewer's findings. The pins of the role lists, the Kiro configs' count, the IAM roles' counts, the shipped
   versions and the flow fixture moved.
+- B2: `test_conductor_plan_check.py` (the reviewer's round first; approval to the board; a hunter's plan back to the
+  hunter then the reviewer; the coordinator's own; two returns, then the fail arrow to a person; unread keeps it
+  running; a live round runs, one that could not review stops; a round with no review of its own stops it, until a
+  decision covers that round, the hunter's revision then judged against the last round that counts; a Resume's child
+  takes a passed check as passed and reaches its board, and never inherits a failed one nor its planner's step),
+  `test_plan_check_wiring.py` (the board's `flow` view reads each round from its own review and records it; the
+  runtime keeps the rounds it read once the run is at a person; a plan check's post takes its slot),
+  `test_readiness.py` (a plan check's reviewer and planner are roles the flow runs),
+  `test_record_plan_rounds.py` (each round its own record's verdict in order; one with no
+  record of its own, only another agent's, or one missing or off its shape is `no_record`; with no reader, the round
+  the board recorded, else unread; the board records each round once),
+  `test_workflow_plan_check.py` (the settings, the shared `assert`, no `max_parallel`, the two arrows, the labels), `test_engineering_plan_tools.py` (a verdict
+  names the plan it judged; none on a plan not read), `engineeringRules.test.ts` (the editor in the server's words),
+  `engineering-runtime.test.ts` (the runtime reads the plan reviewers' reviews alone).
+- B3: `test_orchestration_compile.py` (the Feature flow's check after its plan, its params, its reviewer's skill, the
+  reviewer learned from; the Bug hunt's laid out with it), `test_orchestration_validate.py` (the schema refuses
+  `max_parallel` on a plan check), `test_orchestration_role_rules.py` (the coordinator's and the hunter's plan check
+  rules as they ship), `test_conductor_plan_check.py` (the fail reason's counts at `max_rounds` 2 and 1),
+  `test_conductor.py` (every default flow through its check, each check's reviewer failing once; the Bug hunt's and
+  the Feature's boards wait for the check, a stored flow's still collect), `test_engineering_plan_tools.py` (no second
+  review of a plan its reviewer asked to change, the plan written again then reviewed; no plan, a review that does
+  not read, names no plan, could not review or is not its holder's never holds the next review; a request at another
+  step counts for nothing; a builder's post waits for no plan; the coordinator reads the approved plan),
+  `test_flow_ops.py` (the board takes no fix, the hunter's or the coordinator's, before the check's approval by its
+  own review, then the coordinator's), `test_engineering_bug_hunt_flow.py` and the local fake run (the Bug hunt end
+  to end through its check: the hunter's plan, the board refusing a fix, the reviewer's approval naming that plan,
+  the coordinator's `read_plan` and its post of the fix). The board's, the gate's, the commit's and a Resume's tests
+  that walk the Bug hunt past its hunt take it as 7.607.00 shipped it (`fixtures.STORED_7_613`, its compiled
+  definition, `flows_7_613.json`, named by 7.607.00's working number), as a run started before still holds it.
+- E1, E2: `test_orchestration_local_run.py` (the Feature's run to its gate's stop; the PR review's run through its
+  map's person and its refused comment), `test_orchestration_commands.py` (the scripted flows' table in step with the
+  runner's names), `test_engineering_plan_tools.py` (each plan tool fallback says what failed).
 
-## [7.607.00] - 2026-12-14
+## [7.607.00] - 2026-12-16
 
-The engineering model plan (the owner's item of 2026-12-14; train 61, voc-lead's 13:51 and 14:11). Parts A (the
-cards' models and a per-role effort) and C (the roles' rules). **In progress:** this section grows as B (the
-plan-check step), D (Fable 5.2 and the Kiro GPT 5.6 choices) and E (the checks and the cost plan) land, each its own
-commit under this version before the carry; until then it describes A and C alone. Nothing changes on b- until M3 and M4 are
-done (no deploy of it before; the Mac says when).
+The engineering model plan (the owner's item of 2026-12-14). Parts A (the
+cards' models and a per-role effort), C (the roles' rules), D (Fable 5.2 and the Kiro GPT 5.6 choices) and E's free
+checks. B (the plan-check step) and E's feature and
+pr-review fake runs land in 7.608.00; E's
+real-model comparison (the old cards, A, and GPT 5.6 on Kiro) waits for the owner's yes on its cost. Nothing
+changes on b- until M3 and M4 are done (no deploy of it before; the Mac says when).
 
 ### Changed
 
@@ -110,6 +278,65 @@ done (no deploy of it before; the Mac says when).
   - No dated emphasis was in the roles' files to remove ("think hard", "be thorough", capitals); the library skills,
     adapted from their sources, are left as they are.
 
+### Added (part D)
+
+- **Fable 5.2, the engineering agents' own model, a choice (never a card's default)** (`shared/model_config.py`
+  `AGENT_ONLY_MODELS`, `agent_model_ids`; `lib/utils/model-allowlist.ts` `AGENT_ONLY_MODEL_IDS`, `agentModelArns`): a
+  Registry or run choice, `fable` (`model_choice.BEDROCK_MODELS`), run on the native harness only. Never on a
+  Settings surface (it is not in the Claude allowlist, nor its agreements), and granted only to the engineering
+  runtime's agent roles, in a managed policy of its own (`ClaudeAgentModelsInvokePolicy`, `claude-model-grant.ts`
+  `agentModels`), only where the deployment prices it, never to a role on Kiro, and only under the global inference
+  scope: Bedrock has no EU, JP or AU profile for it, so an eu
+  deployment grants and offers it nowhere (`harness_switch.native_models`). It runs only where the deployment prices
+  it: no default price (the defaults are read from the AWS Price List API, and Fable's are not read yet), so an admin
+  adds one with `-c engineeringModelPrices`. Its effort is `high` (`effort.CLAUDE_EFFORT`), its thinking adaptive
+  (`converse_loop.ADAPTIVE_THINKING`). Bedrock needs the account's 30-day data retention for it, the account owner's
+  setting. Never on Kiro: the named choice or any id with a `fable` token is refused at the save
+  (`model_choices.check`), the run's start (`handler._refuse_native`) and the launch (`harness_switch.with_model`).
+- **GPT 5.6 Sol, Terra and Luna on Kiro** (`sol`, `terra`, `luna`: `kiro_pin.KIRO_CHOICES`, `model_choice.KIRO_ONLY`),
+  Kiro's names `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, for a role on the Kiro harness only; the native harness
+  refuses each "‹choice› is a Kiro model (‹id›): it runs only for a role on the Kiro harness". Whether the images'
+  pinned kiro-cli 3.5.0 lists them is not checked (Kiro checks the model when the session starts, and stops the step
+  for a person if it does not offer it); the pin is not bumped.
+- **A refusal on Fable goes on with Opus 5.5 in a new conversation** (`converse_loop.FALLBACK`, `REFUSALS`): Converse
+  reports a refusal as `content_filtered` (botocore's `StopReason` has no `refusal`; both are taken). The session
+  checkpoints, the refused conversation and its thinking are never sent again, the new one opens with the task, the
+  session's notes and the inbox messages it had since its last save (done only once the new model saves its notes),
+  and the transcript records `model_fallback` (the run page shows both models' tokens). A refusal on any other
+  model, or on the fallback, is `ModelDeclined`, a crash after a checkpoint, which the supervisor continues at most
+  twice (`caps.max_crash_continuations`) before the agent's task fails: before, it was nudged once and the session
+  ended as done.
+- **The Registry and the model pickers** (`frontend/src/pages/Agents/modelChoice.ts`, `ModelChoiceField.tsx`,
+  `modelChoiceText.ts`, nine locales, the dev mock): Fable 5.2 "(native only)", offered on a native role only where
+  the deployment enables it; GPT 5.6 Sol, Terra, Luna "(Kiro only)", offered on a role on Kiro; each with a note of
+  where it runs. A run's model field (Run now, Start a run, Restart run; `useRunModelOffer`, the Registry listing's
+  `runs_on` and `bedrock_enabled`, over every launchable role: a start checks every role of the run's flow) never
+  offers Fable or a GPT 5.6 choice its start refuses: Fable where those roles all run natively and Fable is enabled,
+  the GPT choices where they all run on Kiro, neither where they run on both; there "Other model…" is one of the
+  enabled models, never an id typed, as a native role's is. A pick made before the listing is read that the roles'
+  harness does not take blocks the start, saying why (`blocksStart`, nine locales). For someone the Registry does not
+  answer, as before.
+- **Docs**: docs/autonomous-engineering.md "Choosing the model": the two options (A, Claude; B, GPT 5.6 on Kiro),
+  Fable's grant, price, retention and region limits, the refusal, and the loop's append-only rule.
+
+### Fixed (part E)
+
+- **The benchmark measures a role at its card's effort** (`engineering/benchmark/candidate.py`): its candidate's
+  Converse session took the model's own level, so a card's `high` was benchmarked at the model's default; it now
+  passes the skill's effort, as the role's sessions run it.
+- **`npm run orchestration:run -- --models fake` runs again outside the tests** (`orchestration/test/local_fake.py`):
+  since the migration freeze, the local world read the freeze from a voc-workspaces it does not have, and the board
+  answered every claim 503 ("moving into its workspace"); the tests' own conftest hid it. The local world now holds
+  the freeze unset itself. The Bug hunt and fix fake run reaches its pull request with every blocking assertion
+  passed.
+
+### Upgrade notes
+
+- **A new IAM managed policy** in the processing stack with `-c engineeringAgents=true` under the global inference
+  scope, once `-c engineeringModelPrices` prices Fable (`ClaudeAgentModelsInvokePolicy`, attached to the engineering
+  agent roles alone); without that price, nothing is granted. Nothing changes for an eu
+  deployment. Fable runs only once `-c engineeringModelPrices` prices it and the account has its data retention set.
+
 ### Tests
 
 - `test_engineering_card_effort.py` (the record, the argv, both adapters, the levels held to `model_config`'s),
@@ -118,6 +345,29 @@ done (no deploy of it before; the Mac says when).
   person's field), the Registry route's and page's. Each red before the change; thirteen cuts of it (the card
   ignored, sent to any model, dropped at the record, the argv, each adapter, the compile, the store or the view, the
   level unchecked, not a person's field) each red. The pins of the old models and versions moved.
+- Part C: `test_orchestration_role_rules.py`, one test per rule, each reading its sentence in the
+  bundle the Lambdas serve, the templates' bundle and the compiled Kiro agents' prompts: the coordinator's and the
+  hunter's task rules and their finishing work, the builder's and the fixer's test first and their exits, the
+  reviewers' blocking secret or customer text and their review against the task, the final go citing the gate's
+  commands, and the platform rules' retry exception and its limits; each red with its sentence cut from the served
+  bundle. Beside them: the Kiro adapter gets `--effort` from the harness's argv, the served bundle holds the cards'
+  efforts, the Registry's effort never reaches Kiro's auto nor a model the table does not name, the coach's answer is
+  refused naming effort as a person's field (its own words), an effort off the levels refused in argparse's words,
+  and the levels held to the card schema's too.
+- Part D: `test_engineering_fable_choice.py` (Fable granted only in the global scope, run only once priced, never on
+  Kiro by any id naming it; the GPT choices Kiro's names on Kiro and refused in their own words on native; the save
+  and the start), `test_engineering_model_fallback.py` (Fable's refusal on Opus in a new conversation from the notes,
+  any other refusal a crash, and a replayed session whose every request is the one before it with turns appended),
+  `test_model_config.py` (the agents-only models held to the CDK's), `model-allowlist.test.ts`,
+  `engineering-runtime.test.ts` (the agent roles alone hold Fable's grant), `app-inference-scope.test.ts` (eu grants
+  it to nobody), `modelChoice.test.ts` (with `runHarness`), `RoleModelSetting.test.tsx`, `useRunModelOffer.test.ts`
+  (every launchable role decides; `blocksStart`) and `RunNowConfirm.test.tsx` (a run's field on native roles with
+  Fable enabled and on mixed ones, an early pick refused, the 403 fallback, Other as the enabled list); on the dev mock,
+  `e2e/tests/registry-model-choices.spec.ts` (a role on Kiro offered GPT 5.6 and no Fable, a native one neither; red
+  with either harness's filter removed). The pins of the choices' wording and tables
+  moved.
+- Part E: `test_skill_candidate.py` (the candidate asks the model at its card's effort: red at the model's default),
+  `test_orchestration_local_run.py` (the local world reads no freeze outside the tests' stub: red without its own).
 
 ## [7.606.00] - 2026-12-16
 

@@ -277674,16 +277674,6 @@
         },
         {
           "runner": "pytest",
-          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_the_planners_write_a_plan_and_only_the_plan_reviewer_reads_it",
-          "written_by": "voc-mp-e/3g3c",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "63426cbadeafda68e1cb2a01c71f829a665a40b4d10ea9fb396a94648ffd956f",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_plan_tools.py::test_each_plan_a_planner_writes_has_its_own_key_under_its_own_prefix",
           "written_by": "voc-mp-e/3g3c",
           "accepted_by": null,
@@ -278259,6 +278249,36 @@
           "accepted_by": null,
           "accepted_at": null,
           "digest": "231e58270a5b406a46ac0031094d39f8ddaa67ebeade1bad311ac954c9550f4c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_bundle_drift.py::test_every_shipped_bundle_is_its_sources_compiled_byte_for_byte",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dedf2ec95d3d3729a79b20da1b05fd334af414cdef18a37bf48a7041fd8bcc76",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_bundle_drift.py::test_the_platform_rules_and_each_skill_reach_every_shipped_copy_as_written",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dedf2ec95d3d3729a79b20da1b05fd334af414cdef18a37bf48a7041fd8bcc76",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/orchestration/test/test_orchestration_bundle_drift.py::test_a_source_changed_without_its_bundles_is_drift_of_every_copy_it_reaches[_shared/PLATFORM_RULES.md]",
+          "written_by": "voc-mp-g",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dedf2ec95d3d3729a79b20da1b05fd334af414cdef18a37bf48a7041fd8bcc76",
           "verdict": null,
           "rejections": []
         }
