@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
-digest: aa7a6b7b1c59f58dbe8307056271f6478819ede9ab5ed24d2ff7a938b5fa9e40
+digest: 4f413d4c2abd16630449e43a4e316d758d44ce5514403f6d0ebc35f6a7079a2f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 6e618332404fe6075bbf1cbcaf2d8f9117084e8f
-tree: efe02c9095a2b9b3449a425d4e8d76243543cb97
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The address compared as stored, not by the guard's rule (any case, spaces around
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -450,7 +450,7 @@
+@@ -451,7 +451,7 @@
              ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD}, **resume)
          for row in page.get('Items', []):
              sender = row.get(SENDER_EMAIL_FIELD)
@@ -47,62 +47,33 @@ diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/l
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _ TestTheAsksSenders.test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each _
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:315: in test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:315: in test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
     assert [_sender(people, ask_id) for ask_id in mine] == [None, None]
 E   AssertionError: assert [None, 'Partn...@Example.COM'] == [None, None]
 E     
 E     At index 1 diff: 'Partner.Contact@Example.COM' != None
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
-============================== 1 failed in 0.65s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.51s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
@@ -118,3 +89,4 @@ The release's promise: the real erasure job over moto's tables clears the erased
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.

@@ -1,12 +1,12 @@
 ---
 item: 7.588.00
 test: voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py::TestTheDeploymentsScratch::test_a_session_citing_an_erased_review_goes_whole_every_version_and_the_others_stay
-digest: eabba8c87f2180b21a37f4da29fb9d031a931258a7dc513023ffe96b913f0e20
+digest: 80001e329513683925dbb6d980eeb8bd013a09e15c0b9bdab4a5008e8e3cc271
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/jobs/retention/voice_scratch.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py F  [100%]
-voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py:79: in test_a_session_citing_an_erased_review_goes_whole_every_version_and_the_others_stay
+_ TestTheDeploymentsScratch.test_a_session_citing_an_erased_review_goes_whole_every_version_and_the_others_stay _
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py:79: in test_a_session_citing_an_erased_review_goes_whole_every_version_and_the_others_stay
+    assert (job[VOICE_SCRATCH_COUNTER], audit[VOICE_SCRATCH_COUNTER]) == (1, 1)
 E   AssertionError: assert (Decimal('2'), Decimal('2')) == (1, 1)
 E     
 E     At index 0 diff: Decimal('2') != 1
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py::TestTheDeploymentsScratch::test_a_session_citing_an_erased_review_goes_whole_every_version_and_the_others_stay
-========================= 1 failed, 1 warning in 0.58s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py::TestTheDeploymentsScratch::test_a_session_citing_an_erased_review_goes_whole_every_version_and_the_others_stay
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-After `voice_scratch.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py .  [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py .  [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py::TestTheDeploymentsScratch::test_a_session_citing_an_erased_review_goes_whole_every_version_and_the_others_stay
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py .  [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+============================== 1 passed in 0.48s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.49s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,4 @@ voc-datalake/lambda/jobs/retention/test/test_voice_scratch_erasure.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 58 as 7.588.00 (at ad1817090 with its staged landing fix, tree 87e705c5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-g's patch on bee37161e (450c7aa6; as 7.608.00), on this same break or its refit.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.

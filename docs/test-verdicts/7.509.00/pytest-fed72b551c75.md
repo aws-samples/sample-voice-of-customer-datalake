@@ -1,12 +1,12 @@
 ---
 item: 7.509.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
-digest: c444ca79af5859cea9c72f29730ef52b26ad0bc41ef2eca6793a6f3271113cfd
+digest: 20dbf052c9441ca1f2bc993566a017e0a8903060c0b93eb8db6271b8725adaec
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: bfc3132ef
-tree: 72d3a5c65a37805eadef251570697252825fe939
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -43,14 +43,15 @@ engineering_job loses its AS_DEPLOYMENT_OF clause: a run carried as the deployme
 ## Red
 
 ```
+_ TestDefaultsOwnErasure.test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names _
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:639: in test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
+    assert engineering_lineage.has_work(run)
 E   AssertionError: assert False
-E    +  where False = <function has_work at 0xf5760a0356f0>({'mode': 'erase', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'as_deployment_of': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
-E    +    where <function has_work at 0xf5760a0356f0> = engineering_lineage.has_work
+E    +  where False = <function has_work at 0xe2c1c32afa00>({'mode': 'erase', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'as_deployment_of': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
+E    +    where <function has_work at 0xe2c1c32afa00> = engineering_lineage.has_work
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
-============================== 1 failed in 0.30s ===============================
+============================== 1 failed in 0.19s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -58,15 +59,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_run_carried_as_the_deployments_scope_has_work_whatever_workspace_it_still_names
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ## Reasons
@@ -84,4 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
 - **Re-recorded** by voc-eval/248 on voc-lead's train 48 (at 6e6183324) as 7.509.00: train 48 (7.558.00, 7.561.00 or voc-lead's landing fix) edited this test's file or a module it imports, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now: a scratch tree equal to 6e6183324 with voc-lead's landing fixes copied in (the `tree` above is voc-mp-work's staged tree; the unstaged voice-overflow fix touches CDK files only). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.509.00, taken for voc-eval/248 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval2/1 at bfc3132ef as 7.509.00, taken for voc-eval/248 (voc-lead's 01:23 (12-14), which gave voc-eval2 the moved verdicts in the files 7.593.00 touches): a later carry or train 59's 7.593.00 edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

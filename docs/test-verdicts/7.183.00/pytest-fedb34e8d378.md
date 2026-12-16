@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file
-digest: 0111ef737c7141e29cf84aef07ebf2c39dbc8486bfa3a8d7b2cee2e33845bd91
+digest: 5afedf0ea0f34e176494f60633bcac9e7b24ec6f833ff2e378634fadf83f5ccc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The upload queues no link (the `_queue_links` call dropped).
 diff --git a/voc-datalake/lambda/api/manual_import_handler.py b/voc-datalake/lambda/api/manual_import_handler.py
 --- a/voc-datalake/lambda/api/manual_import_handler.py
 +++ b/voc-datalake/lambda/api/manual_import_handler.py
-@@ -1032,7 +1032,7 @@
+@@ -1036,7 +1036,7 @@
      s3_uri = stamp_file_archive(messages, mode, lambda: _archive_csv_file(
          csv_text, job_id, user_id, default_source, profile['id'], now, scope))
      imported_count, send_errors = _send_items_to_sqs(messages, context=context)
@@ -51,14 +51,14 @@ diff --git a/voc-datalake/lambda/api/manual_import_handler.py b/voc-datalake/lam
 
 ```
 ___ test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file ____
-<scratch>/voc-datalake/lambda/api/test/test_csv_links_end_to_end.py:41: in test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file
+<scratch>/voc-datalake/lambda/api/test/test_csv_links_end_to_end.py:43: in test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file
     assert [list(message) for message in delivered] == [[CSV_LINKS]]
 E   AssertionError: assert [] == [['csv_links']]
 E     
 E     Right contains one more item: ['csv_links']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file
-============================== 1 failed in 1.11s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 1.19s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 1.15s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

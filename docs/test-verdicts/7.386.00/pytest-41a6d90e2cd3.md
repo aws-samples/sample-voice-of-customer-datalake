@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_a_whole_upload_copy_is_only_a_csv_or_json_uploads
-digest: cfacd992dc094723c0fb923d21eaa073c352a6e3322ffcd341976bfee50996e5
+digest: 8648db81f3824e912849d3e77ce20c24e91b5cf4228499839578097787308c73
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An upload's copy is deleted for any key, not only a CSV or JSON upload's.
 diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/shared/retention.py
 --- a/voc-datalake/lambda/shared/retention.py
 +++ b/voc-datalake/lambda/shared/retention.py
-@@ -784,8 +784,6 @@
+@@ -853,8 +853,6 @@
  def delete_whole_upload_copy(s3: Any, bucket: str, key: str, copy: WorkspaceScope) -> int:
      """Every version of the migration's copy, in the migrating default ``copy``, of the deployment's whole-file upload
      at ``key`` (``migration_copy_key``); the files deleted (0 or 1). ValueError for a key that is not one."""
@@ -49,60 +49,31 @@ diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/share
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ____________ test_a_whole_upload_copy_is_only_a_csv_or_json_uploads ____________
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:514: in test_a_whole_upload_copy_is_only_a_csv_or_json_uploads
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:514: in test_a_whole_upload_copy_is_only_a_csv_or_json_uploads
     with pytest.raises(ValueError, match='whole-file upload'):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ValueError
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_a_whole_upload_copy_is_only_a_csv_or_json_uploads
-============================== 1 failed in 0.17s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_a_whole_upload_copy_is_only_a_csv_or_json_uploads
+============================== 1 failed in 0.14s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_a_whole_upload_copy_is_only_a_csv_or_json_uploads
+============================== 1 passed in 0.12s ===============================
+```
 
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
+```
 ============================== 1 passed in 0.11s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
-============================== 1 passed in 0.11s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
-============================== 1 passed in 0.11s ===============================
+============================== 1 passed in 0.10s ===============================
 ```
 
 ## Reasons
@@ -117,3 +88,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.

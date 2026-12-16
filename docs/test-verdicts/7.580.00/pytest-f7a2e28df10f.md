@@ -1,12 +1,12 @@
 ---
 item: 7.580.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_actors_of_a_run_m2_copied_are_erased
-digest: d31291a42ddcdbebc84c8c66b14cc675de98f05d5e574cf707a7c45bc7cc2ce0
+digest: cf054a6e3961da8e174e304b2a48675f959e0725d2e755bd8fbe44400bfe3ed2
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: bfc3132ef
-tree: 72d3a5c65a37805eadef251570697252825fe939
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -43,12 +43,13 @@ The actors walk ends after len(ERASURE_SCOPES) scopes, never starting the migrat
 ## Red
 
 ```
-E   AssertionError: assert 'cd26c50c-c0cc-4f50-92f7-0a8fc0a8d0d4' != 'cd26c50c-c0cc-4f50-92f7-0a8fc0a8d0d4'
+___ TestBeforeTheCutOversStep7.test_the_actors_of_a_run_m2_copied_are_erased ___
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py:94: in test_the_actors_of_a_run_m2_copied_are_erased
+    assert table.get_item(Key={'pk': pk, 'sk': 'META'})['Item']['started_by'] != dana
+E   AssertionError: assert '2dad773e-963b-4448-bb9d-d40193493375' != '2dad773e-963b-4448-bb9d-d40193493375'
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_actors_of_a_run_m2_copied_are_erased
-============================== 1 failed in 0.59s ===============================
+============================== 1 failed in 0.56s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -56,15 +57,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_migration_default.py::TestBeforeTheCutOversStep7::test_the_actors_of_a_run_m2_copied_are_erased
+============================== 1 passed in 0.56s ===============================
+```
+
+```
 ============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-============================== 1 passed in 0.58s ===============================
-```
-
-```
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ## Reasons
@@ -77,4 +78,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 57 as 7.580.00 (at 8df117e84, tree 54ab55a5), the first record of this test. The Break, Red and Green above are this run's. Pre-judged GO by voc-eval/248 on voc-mp-e's c96f93058 and its fix b8691bb4e (as 7.601.00, a working number): this break or its refit to the fix's lines; the Red here is this run's.
 - **Re-recorded** by voc-eval2/1 at ad1817090 as 7.580.00, taken for voc-eval/248 (voc-eval's 19:13 split, agreed at 19:13, which gave voc-eval2 the moved entries outside voc-eval's items' files): a later carry or train 58's landing fix edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.451.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_an_archived_agent_is_reached_too
-digest: c2f713b38baa8b1d7291a38bd7d355748b3e5daecdac71e54f16fe7f6f8ed421
+digest: 7141b7778cfe264636a6b6068090946217fd4d56c75fe10414cc5cf9df33d423
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -31,79 +31,42 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 (Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) In `voc-datalake/lambda/jobs/retention/board_ballots.py`, `fields = person_fields.agents_start(self._tables)` became `fields = None  # voc-eval3 break: the fix reverted`. In my scratch tree at train 27's frozen sha (a38210c7d, voc-mp-work's HEAD with voc-mp-j's landing fix staged, tree 605ae714); restored and checked byte for byte.
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/person_walks.py b/voc-datalake/lambda/jobs/retention/person_walks.py
-index 27d59654f..e29110f22 100644
 --- a/voc-datalake/lambda/jobs/retention/person_walks.py
 +++ b/voc-datalake/lambda/jobs/retention/person_walks.py
-@@ -123,7 +123,7 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
- 
- def _following(tables: Mapping[str, Any], scope: WorkspaceScope | None, after: int) -> dict[str, Any] | None:
-     """The first walk after the ``after``-th that applies to the scope, as its part; None when none does."""
+@@ -134,1 +134,1 @@
 -    starts = (lambda: person_fields.agents_start(tables), lambda: _personas_start(tables),
-+    starts = (lambda: None, lambda: _personas_start(tables),  # voc-eval3 break: the agents walk skipped
-               lambda: _plans_start(tables, scope), lambda: engineering_actors.actors_start(tables, scope))
-     for index in range(after + 1, len(_ORDER)):
-         start = starts[index]()
++    starts = (lambda: None, lambda: _personas_start(tables),  # voc-eval2 break
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _______ TestTheDeploymentsErasure.test_an_archived_agent_is_reached_too ________
-voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py:172: in test_an_archived_agent_is_reached_too
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py:172: in test_an_archived_agent_is_reached_too
     assert named(agents, None)['meta'] == NOBODY['meta']
-E   AssertionError: assert ('90638c45-54...4ae', 'avery') == (None, None, 'Team member')
+E   AssertionError: assert ('c954c13c-8b...b8d', 'avery') == (None, None, 'Team member')
 E     
-E     At index 0 diff: '90638c45-542a-4d14-b1ba-647bb7d504ae' != None
+E     At index 0 diff: 'c954c13c-8b40-4a68-9b61-3d31a9aa8b8d' != None
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_an_archived_agent_is_reached_too
-============================== 1 failed in 0.56s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_an_archived_agent_is_reached_too
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
-
-============================== 1 passed in 0.56s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_an_archived_agent_is_reached_too
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
-
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
-
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ## Reasons
@@ -112,3 +75,5 @@ voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Refitted** by voc-eval2/1 at 4876bdbff: the Break above is the earlier one's rule on train 65's code (_following gained an engineering argument and its starts tuple's later lines were reshaped; the agents walk's first line is the same and is broken alone); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.

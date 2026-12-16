@@ -1,12 +1,12 @@
 ---
 item: 7.390.00
 test: voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_every_pin_record_names_its_time_by_its_action_never_deleted_at
-digest: 6d050b0d040057fe0db06cad9202db5b40702a3f0355c02262dfb0b76767de4a
+digest: 986fc0cf8c3c78342c6eeb45fb4338e0eba94c95dd93ea3f5bc57a743cf57b89
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every tombstone record says `deleted_at` again, whatever its action (the base's 
 diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
 --- a/voc-datalake/lambda/jobs/retention/copies.py
 +++ b/voc-datalake/lambda/jobs/retention/copies.py
-@@ -94,7 +94,7 @@
+@@ -97,7 +97,7 @@
      ``action``, when given, is the record's (``action``) and decides its time's name: a de-identification's
      (``DEIDENTIFY_TIME_FIELDS``: the attempt's ``started_at``, the outcome's ``deidentified_at``); a deletion's (no
      action: a deleted item's tombstone; or any other, a ballots erasure's ``erasing`` / ``erased``) ``deleted_at``."""
@@ -49,11 +49,9 @@ diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _ TestTheDeploymentsErasureReachesEveryPinReply.test_every_pin_record_names_its_time_by_its_action_never_deleted_at _
-voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py:287: in test_every_pin_record_names_its_time_by_its_action_never_deleted_at
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py:287: in test_every_pin_record_names_its_time_by_its_action_never_deleted_at
     assert {(row['action'], tuple(field for field in TIME_FIELDS if field in row)) for row in records} == {
 E   AssertionError: assert {('deidentifi...eleted_at',))} == {('deidentifi...tarted_at',))}
 E     
@@ -61,55 +59,28 @@ E     Extra items in the left set:
 E     ('deidentifying', ('deleted_at',))
 E     ('deidentified', ('deleted_at',))
 E     Extra items in the right set:
-E     ('deidentified', ('deidentified_at',))
 E     ('deidentifying', ('started_at',))
+E     ('deidentified', ('deidentified_at',))
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_every_pin_record_names_its_time_by_its_action_never_deleted_at
-============================== 1 failed in 0.69s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_every_pin_record_names_its_time_by_its_action_never_deleted_at
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
-
-============================== 1 passed in 0.62s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_every_pin_record_names_its_time_by_its_action_never_deleted_at
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
-
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
-
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ## Reasons
@@ -124,3 +95,4 @@ voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.390.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.

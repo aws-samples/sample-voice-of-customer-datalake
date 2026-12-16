@@ -1,12 +1,12 @@
 ---
 item: 7.491.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_request_is_recounted_with_its_own_boards_template
-digest: 467bd3138e305c94d820c8ed18ef40ac03d771be1ba69b173566f344be61f4ef
+digest: c7fd9603fe87cfd30f54f931a3a7e0d2671289bde7af3fe37522f5f369ead5bf
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ recount reads the board in the deployment's partition: no board there, template 
 diff --git a/voc-datalake/lambda/jobs/retention/boards_rekey.py b/voc-datalake/lambda/jobs/retention/boards_rekey.py
 --- a/voc-datalake/lambda/jobs/retention/boards_rekey.py
 +++ b/voc-datalake/lambda/jobs/retention/boards_rekey.py
-@@ -142,7 +142,7 @@
+@@ -163,7 +163,7 @@
      request = get_request(table, request_id, workspace=workspace)
      if request is None:
          return
@@ -49,62 +49,33 @@ diff --git a/voc-datalake/lambda/jobs/retention/boards_rekey.py b/voc-datalake/l
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _____ test_a_workspaces_request_is_recounted_with_its_own_boards_template ______
-voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py:263: in test_a_workspaces_request_is_recounted_with_its_own_boards_template
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py:263: in test_a_workspaces_request_is_recounted_with_its_own_boards_template
     assert (int(totals['supporters']), 'affected' in totals) == (1, True)
 E   assert (1, False) == (1, True)
 E     
 E     At index 1 diff: False != True
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_request_is_recounted_with_its_own_boards_template
-============================== 1 failed in 0.57s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_request_is_recounted_with_its_own_boards_template
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.55s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_request_is_recounted_with_its_own_boards_template
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
@@ -120,3 +91,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 - **Re-recorded** by voc-eval3/1: Moved at train 39's freeze (b00a9ee68, voc-lead's landing fix staged: tree 529f652d): train 39's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 44's freeze (3fe4e1720): train 44's test changes moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.

@@ -1,12 +1,12 @@
 ---
 item: 7.602.00
 test: voc-datalake/lambda/processor/test/test_replayed_result_types.py::test_no_result_is_stored_as_none_and_replays_as_none
-digest: 0ddcfb5cc24b0e6d1fbc032c624d7bf3f73c37b84c2ae42eb7227ce757aa3ccc
+digest: a0370f88506f583341f16a045e07f20498088cc408b96e4bea13dec90dd120f5
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 53ac56bdd
-tree: 156bc207b8307b5dcab8925d7a012e1310d7d884
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -33,55 +33,51 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 the idempotent function answers an empty item where processing made none
 
 ```diff
-diff --git a/voc-datalake/lambda/processor/handler.py b/voc-datalake/lambda/processor/handler.py
 --- a/voc-datalake/lambda/processor/handler.py
 +++ b/voc-datalake/lambda/processor/handler.py
-@@ -1447,7 +1447,7 @@
-     # The decorator reads `idempotency_key` from the call's keyword arguments as the
-     # payload to hash and passes it through; the body has no use for it.
-     def _inner(raw_record: dict, **_idempotency_kwargs) -> dict | None:
--        return process_feedback(raw_record, scope)
-+        return process_feedback(raw_record, scope) or {}  # voc-eval break
- 
-     return _inner(raw_record=raw_record, idempotency_key=idempotency_key)
- 
+@@ -1602,3 +1602,3 @@
+-        return _process_and_write(raw_record, scope)
+-
+-    return _inner(raw_record=raw_record, idempotency_key=idempotency_key)
++        return _process_and_write(raw_record, scope) or {}  # voc-eval2 break
++
++    return _inner(raw_record=raw_record, idempotency_key=idempotency_key)
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_replayed_result_types.py F       [100%]
-voc-datalake/lambda/processor/test/test_replayed_result_types.py:125: in test_no_result_is_stored_as_none_and_replays_as_none
+_____________ test_no_result_is_stored_as_none_and_replays_as_none _____________
+<scratch>/voc-datalake/lambda/processor/test/test_replayed_result_types.py:129: in test_no_result_is_stored_as_none_and_replays_as_none
+    assert _run(layer, config) is None
 E   assert {} is None
-E    +  where {} = _run(<aws_lambda_powertools.utilities.idempotency.persistence.dynamodb.DynamoDBPersistenceLayer object at 0xfd09cd212120>, <aws_lambda_powertools.utilities.idempotency.config.IdempotencyConfig object at 0xfd09cc384910>)
-FAILED voc-datalake/lambda/processor/test/test_replayed_result_types.py::test_no_result_is_stored_as_none_and_replays_as_none
-======================== 1 failed, 2 warnings in 0.81s =========================
+E    +  where {} = _run(<aws_lambda_powertools.utilities.idempotency.persistence.dynamodb.DynamoDBPersistenceLayer object at 0xfd385e7fe510>, <aws_lambda_powertools.utilities.idempotency.config.IdempotencyConfig object at 0xfd385e7196d0>)
+=============================== warnings summary ===============================
+lambda/processor/test/test_replayed_result_types.py::test_no_result_is_stored_as_none_and_replays_as_none
+  <venv>/lib/python3.15/site-packages/aws_lambda_powertools/utilities/idempotency/base.py:158: UserWarning: Couldn't determine the remaining time left. Did you call register_lambda_context on IdempotencyConfig?
+    self.persistence_store.save_inprogress(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+FAILED <scratch>/voc-datalake/lambda/processor/test/test_replayed_result_types.py::test_no_result_is_stored_as_none_and_replays_as_none
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_replayed_result_types.py .       [100%]
-======================== 1 passed, 2 warnings in 0.78s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/processor/test/test_replayed_result_types.py .       [100%]
-======================== 1 passed, 2 warnings in 0.76s =========================
+PASSED <scratch>/voc-datalake/lambda/processor/test/test_replayed_result_types.py::test_no_result_is_stored_as_none_and_replays_as_none
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_replayed_result_types.py .       [100%]
-======================== 1 passed, 2 warnings in 0.75s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+========================= 1 passed, 1 warning in 0.66s =========================
+```
 
 ## Reasons
 
@@ -92,3 +88,5 @@ voc-datalake/lambda/processor/test/test_replayed_result_types.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 64 as 7.602.00 (at 53ac56bdd, tree 156bc207), the first record of this test. The Break, Red and Green above are this run's. From a user's report and patch.
+- **Refitted** by voc-eval2/1 at 4876bdbff: the Break above is the earlier one's rule on train 65's code (The idempotent body now returns _process_and_write (not process_feedback), which the test patches to None; the body answers {} for that None, as the old break did); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.

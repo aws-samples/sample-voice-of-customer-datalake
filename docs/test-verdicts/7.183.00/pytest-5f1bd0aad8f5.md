@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file
-digest: 5507673431f5bab1167d90ed8ea9f9d1352c500e3a18063d6e28a764409942ad
+digest: 32865f6cc22859b914918a38332b47bdc3c2b86a0493c180e53469da0c2bcc76
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lambda/shared/csv_links.py b/voc-datalake/lambda/share
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py F            [100%]
-voc-datalake/lambda/processor/test/test_csv_link_batches.py:43: in test_a_batch_links_every_stored_item_to_its_file
+_______________ test_a_batch_links_every_stored_item_to_its_file _______________
+<scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py:43: in test_a_batch_links_every_stored_item_to_its_file
+    assert {key: item.get('also_in_files') for key, item in stored.items()} == {ROW_ID: {AGAIN}, OTHER_ROW: {AGAIN}}
 E   AssertionError: assert {'9c77b9d45d2...431c7e': None} == {'9c77b9d45d2...15/up-2.csv'}}
 E     
 E     Differing items:
-E     {'9c77b9d45d211abc7e3d8acf25e7f503': None} != {'9c77b9d45d211abc7e3d8acf25e7f503': {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'}}
 E     {'f03c6f4754d38bbc7ab9e0932e431c7e': None} != {'f03c6f4754d38bbc7ab9e0932e431c7e': {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'}}
+E     {'9c77b9d45d211abc7e3d8acf25e7f503': None} != {'9c77b9d45d211abc7e3d8acf25e7f503': {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'}}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file
-========================= 1 failed, 1 warning in 0.82s =========================
+FAILED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
 
-After `csv_links.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+============================== 1 passed in 0.65s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.64s ===============================
+```
 
 ## Reasons
 
@@ -97,5 +90,5 @@ voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
 - **Recorded again** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c; the `.get` edit to the test file moved its digest): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 645effe9 at 6f7c469d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.183.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.

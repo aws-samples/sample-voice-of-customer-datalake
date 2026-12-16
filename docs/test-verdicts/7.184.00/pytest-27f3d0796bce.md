@@ -1,12 +1,12 @@
 ---
 item: 7.184.00
 test: voc-datalake/lambda/api/test/test_paste_files_named.py::test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file
-digest: 0a37559f91945f483743df5b5c11db856d6a0598865a189c730f22ec7e40d6ad
+digest: 2c740f2f88a761ee3fb273ae9f004d52e76f90ac52d80d9d0e9827b2ef340a47
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A pasted review's id no longer carries its job (`manual-{idx}`).
 diff --git a/voc-datalake/lambda/api/manual_import_handler.py b/voc-datalake/lambda/api/manual_import_handler.py
 --- a/voc-datalake/lambda/api/manual_import_handler.py
 +++ b/voc-datalake/lambda/api/manual_import_handler.py
-@@ -361,7 +361,7 @@
+@@ -365,7 +365,7 @@
      source_origin = job.get('source_origin', 'unknown')
      source_url = job.get('source_url', '')
      return {
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'skipped' != 'success'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_paste_files_named.py::test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file
-============================== 1 failed in 1.02s ===============================
+============================== 1 failed in 0.69s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_paste_files_named.py::test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons
@@ -87,4 +87,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_paste_files_named.py::test_th
 - **Stable.** Green 3/3 after the restore; no sleep (the claim times are set relative to now).
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c): the same break; the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree a543effe at 688a5a0a4 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

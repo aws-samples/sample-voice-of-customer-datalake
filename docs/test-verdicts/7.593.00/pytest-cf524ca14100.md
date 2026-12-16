@@ -1,12 +1,12 @@
 ---
 item: 7.593.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_default_row_without_the_walk_settles_none_of_the_held_ids
-digest: c444ca79af5859cea9c72f29730ef52b26ad0bc41ef2eca6793a6f3271113cfd
+digest: 20dbf052c9441ca1f2bc993566a017e0a8903060c0b93eb8db6271b8725adaec
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: bfc3132ef
-tree: 72d3a5c65a37805eadef251570697252825fe939
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -44,15 +44,16 @@ The settle rule stops checking engineering_runs_walked, so a default row that sa
 ## Red
 
 ```
+_ TestDefaultsOwnErasure.test_a_default_row_without_the_walk_settles_none_of_the_held_ids _
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:456: in test_a_default_row_without_the_walk_settles_none_of_the_held_ids
+    assert (result['status'], _ids(engineering, meta)) == ('completed', ['fb_default', 'fb_kept'])
 E   AssertionError: assert ('completed', ['fb_kept']) == ('completed',...', 'fb_kept'])
 E     
 E     At index 1 diff: ['fb_kept'] != ['fb_default', 'fb_kept']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_default_row_without_the_walk_settles_none_of_the_held_ids
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -60,15 +61,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestDefaultsOwnErasure::test_a_default_row_without_the_walk_settles_none_of_the_held_ids
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ## Reasons
@@ -81,4 +82,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a pytest test the gate's own command runs, named by itself.
-- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

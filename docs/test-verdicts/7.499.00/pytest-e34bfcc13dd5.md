@@ -1,12 +1,12 @@
 ---
 item: 7.499.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestARunUnderWay::test_once_it_ends_a_rerun_reaches_it
-digest: 89449d31b353b076d18ecefdf4c724960b2bc42378be5b6dba65f5f7f872dbb9
+digest: 8c4648c961ed3ae5a8fd89d910a4956c3bf4d6458c1869eb4c91de6b7d68d388
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: ad1817090
-tree: 87e705c50b340f4664233ffac52dda7db33f68ae
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -35,7 +35,7 @@ a run that ended 'done' is still treated as under way: the rerun counts it again
 ```diff
 --- a/voc-datalake/lambda/jobs/retention/engineering_actors.py
 +++ b/voc-datalake/lambda/jobs/retention/engineering_actors.py
-@@ -327,1 +327,1 @@
+@@ -344,1 +344,1 @@
 -    if meta.get('status') not in ENDED:
 +    if meta.get('status') not in ENDED or meta.get('status') == 'done':  # voc-eval2 break
 ```
@@ -43,15 +43,16 @@ a run that ended 'done' is still treated as under way: the rerun counts it again
 ## Red
 
 ```
-E   AssertionError: assert [('META', 'st...16', 'actor')] == []
+____________ TestARunUnderWay.test_once_it_ends_a_rerun_reaches_it _____________
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py:244: in test_once_it_ends_a_rerun_reaches_it
+    assert _naming(_rows(engineering, RUN_LIVE), dana) == []
+E   AssertionError: assert [('META', 'st...9d', 'actor')] == []
 E     
 E     Left contains 3 more items, first extra item: ('META', 'started_by')
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestARunUnderWay::test_once_it_ends_a_rerun_reaches_it
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.70s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -59,15 +60,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestARunUnderWay::test_once_it_ends_a_rerun_reaches_it
+============================== 1 passed in 0.69s ===============================
+```
+
+```
+============================== 1 passed in 0.68s ===============================
+```
+
+```
 ============================== 1 passed in 0.70s ===============================
-```
-
-```
-============================== 1 passed in 0.69s ===============================
-```
-
-```
-============================== 1 passed in 0.69s ===============================
 ```
 
 ## Reasons
@@ -83,4 +84,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_actor_
 - **Re-recorded** by voc-eval3/1: Moved at train 38's freeze (ecf475a6b, voc-lead's CodeQL fix staged: tree 4bba21ee): train 38's test changes (7.520.00's among them) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.499.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 87e705c5 at ad1817090 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

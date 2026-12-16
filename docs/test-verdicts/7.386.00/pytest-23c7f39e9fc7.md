@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_an_erasure_of_a_deployment_item_deletes_its_objects_copies_in_the_migrating_default[author-Jane]
-digest: cfacd992dc094723c0fb923d21eaa073c352a6e3322ffcd341976bfee50996e5
+digest: 8648db81f3824e912849d3e77ce20c24e91b5cf4228499839578097787308c73
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The copies an item's delete removes are not counted in the run's deleted objects
 diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
 --- a/voc-datalake/lambda/jobs/retention/copies.py
 +++ b/voc-datalake/lambda/jobs/retention/copies.py
-@@ -168,7 +168,6 @@
+@@ -175,7 +175,6 @@
          else:
              copied = self._delete_copies(item, silver=True)
              _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
@@ -48,65 +48,32 @@ diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 _ test_an_erasure_of_a_deployment_item_deletes_its_objects_copies_in_the_migrating_default[author-Jane] _
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:111: in test_an_erasure_of_a_deployment_item_deletes_its_objects_copies_in_the_migrating_default
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:111: in test_an_erasure_of_a_deployment_item_deletes_its_objects_copies_in_the_migrating_default
     assert result['deleted_objects'] == len(jane) + len(copied)
 E   AssertionError: assert 3 == (3 + 3)
 E    +  where 3 = len(['raw/web/2026/01/01/f1.json', 'raw/web/2026/01/01/f1/0123456789abcdef.json', 'silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'])
-E    +  and   3 = len(['ws/ws_01M9JFJXR15FPCYF9J2M7M9Y8X/raw/web/2026/01/01/f1.json', 'ws/ws_01M9JFJXR15FPCYF9J2M7M9Y8X/raw/web/2026/01/01/f1/0123456789abcdef.json', 'ws/ws_01M9JFJXR15FPCYF9J2M7M9Y8X/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'])
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-11 12:00:00,316+0000","service":"test-voc","workspace_id":"ws_01M9JFJXR15FPCYF9J2M7M9Y8X"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_an_erasure_of_a_deployment_item_deletes_its_objects_copies_in_the_migrating_default[author-Jane]
-============================== 1 failed in 0.52s ===============================
+E    +  and   3 = len(['ws/ws_01M9ZBJGSMJGKMXZ8TMDNF9JVT/raw/web/2026/01/01/f1.json', 'ws/ws_01M9ZBJGSMJGKMXZ8TMDNF9JVT/raw/web/2026/01/01/f1/0123456789abcdef.json', 'ws/ws_01M9ZBJGSMJGKMXZ8TMDNF9JVT/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'])
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_an_erasure_of_a_deployment_item_deletes_its_objects_copies_in_the_migrating_default[author-Jane]
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
-============================== 1 passed in 0.50s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_an_erasure_of_a_deployment_item_deletes_its_objects_copies_in_the_migrating_default[author-Jane]
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
@@ -121,3 +88,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.

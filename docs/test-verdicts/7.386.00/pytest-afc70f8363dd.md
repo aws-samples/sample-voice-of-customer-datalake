@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_migrating_default_is_read_once_a_phase
-digest: cfacd992dc094723c0fb923d21eaa073c352a6e3322ffcd341976bfee50996e5
+digest: 8648db81f3824e912849d3e77ce20c24e91b5cf4228499839578097787308c73
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The migrating default is read twice a phase, not once.
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -830,7 +830,7 @@
+@@ -841,7 +841,7 @@
      if walk.filters is None:
          # An owed-only run's phases are ``registries`` and ``lineage`` (``_phases``): never a store's.
          raise RuntimeError(f'a run that replays owed lineage only scanned {store}')
@@ -50,38 +50,32 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:491: in test_the_migrating_default_is_read_once_a_phase
+_______________ test_the_migrating_default_is_read_once_a_phase ________________
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:491: in test_the_migrating_default_is_read_once_a_phase
+    assert reads.call_count == 2  # once for each store phase (feedback, Radar), never once an item
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 4 == 2
-E    +  where 4 = <MagicMock id='277706692585728'>.call_count
-FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_migrating_default_is_read_once_a_phase
-========================= 1 failed, 1 warning in 0.78s =========================
+E    +  where 4 = <MagicMock id='254972538974096'>.call_count
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_migrating_default_is_read_once_a_phase
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_migrating_default_is_read_once_a_phase
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+============================== 1 passed in 0.56s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.55s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +89,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.386.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.

@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_legacy_archives_copy_is_its_exact_key
-digest: cfacd992dc094723c0fb923d21eaa073c352a6e3322ffcd341976bfee50996e5
+digest: 8648db81f3824e912849d3e77ce20c24e91b5cf4228499839578097787308c73
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The copy of an item's legacy archive is deleted as a prefix, taking every longer
 diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/shared/retention.py
 --- a/voc-datalake/lambda/shared/retention.py
 +++ b/voc-datalake/lambda/shared/retention.py
-@@ -630,7 +630,7 @@
+@@ -648,7 +648,7 @@
      if copy_kept_by_iam(legacy, copy):
          kept.append(legacy)
      else:
@@ -50,41 +50,34 @@ diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/share
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:122: in test_the_legacy_archives_copy_is_its_exact_key
-E   AssertionError: assert set() == {'ws/ws_01M9J...1/f1.json.gz'}
+________________ test_the_legacy_archives_copy_is_its_exact_key ________________
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:122: in test_the_legacy_archives_copy_is_its_exact_key
+    assert _keys(aws) == {neighbour}
+E   AssertionError: assert set() == {'ws/ws_01M9Z...1/f1.json.gz'}
 E     
 E     Extra items in the right set:
-E     'ws/ws_01M9JFJXVD7R0M9C82N9V5BKBF/raw/web/2026/01/01/f1.json.gz'
+E     'ws/ws_01M9ZBJGRTMA6QVBQJ13Z882SP/raw/web/2026/01/01/f1.json.gz'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_legacy_archives_copy_is_its_exact_key
-========================= 1 failed, 1 warning in 0.60s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_legacy_archives_copy_is_its_exact_key
+============================== 1 failed in 0.47s ===============================
 ```
 
 ## Green
 
-After `retention.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_legacy_archives_copy_is_its_exact_key
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+============================== 1 passed in 0.42s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.41s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +91,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.386.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.

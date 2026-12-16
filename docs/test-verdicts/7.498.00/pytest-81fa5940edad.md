@@ -1,12 +1,12 @@
 ---
 item: 7.498.00
 test: voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only
-digest: 58d136f8560df29715df6cc85552bdecd229c4255cfb83e4c0155e4ac99f561d
+digest: 2d28f1ed2be308d6cb53747340027fdc0b761c209593450dd6fdede5e009faff
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 688a5a0a4dc7564504f96338befcc35e1d51dfd1
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ the personas walk skips the persona library in a workspace's scope: a workspace'
 diff --git a/voc-datalake/lambda/jobs/retention/person_walks.py b/voc-datalake/lambda/jobs/retention/person_walks.py
 --- a/voc-datalake/lambda/jobs/retention/person_walks.py
 +++ b/voc-datalake/lambda/jobs/retention/person_walks.py
-@@ -157,7 +157,7 @@
+@@ -166,7 +166,7 @@
      if not part['listed']:
          page = registry_page(view, scope, part['from'])
          return {**part, 'ids': page.ids, 'from': page.following, 'listed': page.following is None}
@@ -49,66 +49,33 @@ diff --git a/voc-datalake/lambda/jobs/retention/person_walks.py b/voc-datalake/l
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
 ___ TestAWorkspacesOwnErasure.test_it_reaches_that_workspace_s_personas_only ___
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py:147: in test_it_reaches_that_workspace_s_personas_only
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py:147: in test_it_reaches_that_workspace_s_personas_only
     assert _copiers(aws, WS) == (None, None)
-E   AssertionError: assert (None, '92a3c...dcc3b5c749b1') == (None, None)
+E   AssertionError: assert (None, '039d3...916ac7eaa738') == (None, None)
 E     
-E     At index 1 diff: '92a3cf90-2984-442d-a3ad-dcc3b5c749b1' != None
+E     At index 1 diff: '039d3a6c-ae13-479b-86a3-916ac7eaa738' != None
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-11 12:00:00,411+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
------------------------------- Captured log call -------------------------------
-WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only
-============================== 1 failed in 0.60s ===============================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-
-============================== 1 passed in 0.54s ===============================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ## Reasons
@@ -122,3 +89,4 @@ voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.498.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Moved at train 47 (688a5a0a4): m3-2-freeze's carry was reverted (voc-lead 02:48); replayed once at the sha, its own Break, as (A). The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval3/1's; judged again on voc-lead's 09:11 split of train 65's records.

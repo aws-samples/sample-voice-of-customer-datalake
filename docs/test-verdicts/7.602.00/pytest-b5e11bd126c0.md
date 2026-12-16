@@ -1,12 +1,12 @@
 ---
 item: 7.602.00
 test: voc-datalake/lambda/processor/test/test_replayed_result_types.py::test_the_serializer_round_trips_any_result[value0]
-digest: 0ddcfb5cc24b0e6d1fbc032c624d7bf3f73c37b84c2ae42eb7227ce757aa3ccc
+digest: a0370f88506f583341f16a045e07f20498088cc408b96e4bea13dec90dd120f5
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: 53ac56bdd
-tree: 156bc207b8307b5dcab8925d7a012e1310d7d884
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ a Decimal is saved as bare text, not tagged
 diff --git a/voc-datalake/lambda/processor/handler.py b/voc-datalake/lambda/processor/handler.py
 --- a/voc-datalake/lambda/processor/handler.py
 +++ b/voc-datalake/lambda/processor/handler.py
-@@ -1395,7 +1395,7 @@
+@@ -1396,7 +1396,7 @@
      """Powertools' JSON encoder, but a Decimal becomes ``{_DECIMAL_TAG: its text}`` rather than bare text."""
  
      def default(self, obj: Any) -> Any:
@@ -50,43 +50,36 @@ diff --git a/voc-datalake/lambda/processor/handler.py b/voc-datalake/lambda/proc
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_replayed_result_types.py F       [100%]
-voc-datalake/lambda/processor/test/test_replayed_result_types.py:137: in test_the_serializer_round_trips_any_result
+______________ test_the_serializer_round_trips_any_result[value0] ______________
+<scratch>/voc-datalake/lambda/processor/test/test_replayed_result_types.py:141: in test_the_serializer_round_trips_any_result
+    assert serializer.from_dict(stored) == value
 E   AssertionError: assert {'a': '1.5', ...e': None, ...} == {'a': Decimal...e': None, ...}
 E     
 E     Omitting 3 identical items, use -vv to show
 E     Differing items:
-E     {'a': '1.5'} != {'a': Decimal('1.5')}
 E     {'b': ['-2', {'c': '0.000'}]} != {'b': [Decimal('-2'), {'c': Decimal('0.000')}]}
+E     {'a': '1.5'} != {'a': Decimal('1.5')}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/processor/test/test_replayed_result_types.py::test_the_serializer_round_trips_any_result[value0]
-========================= 1 failed, 1 warning in 0.52s =========================
+FAILED <scratch>/voc-datalake/lambda/processor/test/test_replayed_result_types.py::test_the_serializer_round_trips_any_result[value0]
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_replayed_result_types.py .       [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/processor/test/test_replayed_result_types.py .       [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+PASSED <scratch>/voc-datalake/lambda/processor/test/test_replayed_result_types.py::test_the_serializer_round_trips_any_result[value0]
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_replayed_result_types.py .       [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+============================== 1 passed in 0.43s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.42s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,4 @@ voc-datalake/lambda/processor/test/test_replayed_result_types.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 64 as 7.602.00 (at 53ac56bdd, tree 156bc207), the first record of this test. The Break, Red and Green above are this run's. From a user's report and patch.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.

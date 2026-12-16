@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions
-digest: 4a93ef2d1c1b173008f6186eeb58f48a2446420e8d51ef41c8147561fecd5788
+digest: 28a378a44ae578bd9d8a86e84cc9303980798c282e58badfcb46cf5d6a97757d
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 688a5a0a4
-tree: a543effef35e2650fe5631fe1cc747d900fbf677
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The extra data_version bump for default's own partition on a flipped run is drop
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1458,7 +1458,7 @@
+@@ -1541,7 +1541,7 @@
                  bump_data_version(tables['aggregates'], named)
          elif state['deleted_items'] > before[0]:
              bump_data_version(tables['aggregates'])
@@ -50,39 +50,33 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py F     [100%]
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py:35: in test_past_the_mark_defaults_job_moves_both_data_versions
+___________ test_past_the_mark_defaults_job_moves_both_data_versions ___________
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py:35: in test_past_the_mark_defaults_job_moves_both_data_versions
+    assert versions.get(f'WS#{default}#METRIC#meta') == 1   # default's copies went: its readers' caches move on
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert None == 1
-E    +  where None = <built-in method get of dict object at 0xf85d84ced4c0>('WS#ws_01M9JFJXTAYFJX2GCE5WR5Z7AC#METRIC#meta')
-E    +    where <built-in method get of dict object at 0xf85d84ced4c0> = {'METRIC#meta': Decimal('1')}.get
-FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions
-========================= 1 failed, 1 warning in 0.57s =========================
+E    +  where None = <built-in method get of dict object at 0xe9a227573900>('WS#ws_01M9ZBJGSY8AHX8QWRBV09WGG7#METRIC#meta')
+E    +    where <built-in method get of dict object at 0xe9a227573900> = {'METRIC#meta': Decimal('1')}.get
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+============================== 1 passed in 0.52s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.51s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +89,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Replayed** by voc-eval/248 on voc-lead's train 47 (at 688a5a0a4) as 7.469.00, for its own evaluator, a pick of the carry's seeded audit: the support-change record carried this entry, and its own Break, applied to the files as they are now, is red again at the test's own assertion; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 09:11 split of train 65's records.

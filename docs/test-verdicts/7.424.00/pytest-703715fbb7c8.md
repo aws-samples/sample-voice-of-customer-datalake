@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone
-digest: c444ca79af5859cea9c72f29730ef52b26ad0bc41ef2eca6793a6f3271113cfd
+digest: 20dbf052c9441ca1f2bc993566a017e0a8903060c0b93eb8db6271b8725adaec
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-l/author
-sha: bfc3132ef
-tree: 72d3a5c65a37805eadef251570697252825fe939
+sha: 4876bdbff
+tree: baa4f181afd385e9101c7b935c30beb9b0f2d54b
 checks:
   tests_item: true
   real_path: true
@@ -48,6 +48,9 @@ diff --git a/voc-datalake/lambda/jobs/retention/engineering_lineage.py b/voc-dat
 ## Red
 
 ```
+______ TestTheScopes.test_without_the_setting_the_walk_is_defaults_alone _______
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:660: in test_without_the_setting_the_walk_is_defaults_alone
+    assert engineering_lineage.ERASURE_SCOPES == engineering_lineage.erasure_scopes('default') == ('default',)
 E   AssertionError: assert ('default', 'default') == ('default',)
 E     
 E     Left contains one more item: 'default'
@@ -55,8 +58,6 @@ E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone
 ============================== 1 failed in 0.20s ===============================
 ```
-
-(The assertion lines first above are from a rerun of the same break with `--tb=short`, the excerpt having left them out: red at the test's own assert.)
 
 ## Green
 
@@ -68,11 +69,11 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_engineering_erasur
 ```
 
 ```
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ## Reasons
@@ -88,4 +89,4 @@ Without the setting the erasure walks `default` alone, byte for byte as before: 
 - **Re-recorded** by voc-eval3/1: Moved at train 48's landing fix (6e6183324 with voc-lead's 11:22 fixes staged, tree efe02c90); replayed once on that tree, its own Break, red at its own assertion. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval2/1 at 8df117e84 as 7.424.00, taken for voc-eval3/1 (voc-lead's 02:01 and the 02:05 split, which gave voc-eval2 train 57's moved entries outside lambda/shared/test/): a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval2/1 at bfc3132ef as 7.424.00, taken for voc-eval/248 (voc-lead's 01:23 (12-14), which gave voc-eval2 the moved verdicts in the files 7.593.00 touches): a later carry or train 59's 7.593.00 edited this test's file or its chain, which moved its digest.
-- **Judged again** by voc-eval2/1 on tree 72d3a5c6 at bfc3132ef (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree baa4f181 at 4876bdbff (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
