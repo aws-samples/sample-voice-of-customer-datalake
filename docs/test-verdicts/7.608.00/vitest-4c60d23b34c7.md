@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lib/app-engineering-bus-upgrade.test.ts::7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead
-digest: ecf1a5451d5f3e043b197ce31b8ebceda4a96996ab18506b3abb897ffb9aafdd
+digest: 0557a4b6615fa72b40b6a7a9807b9b78c0a418e4638456fd5d0b6e45d5bfa22f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 76ca25ebf
-tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
+sha: b68847af2
+tree: 3f916da1d660c89d2a84677a3295a83d1ada6014
 checks:
   tests_item: true
   real_path: true
@@ -48,9 +48,9 @@ VocCoreStack builds the voc-engineering table whatever -c engineeringAgents says
 ## Red
 
 ```
- ❯ lib/app-engineering-bus-upgrade.test.ts (2 tests | 1 failed | 1 skipped) 6638ms
+ ❯ lib/app-engineering-bus-upgrade.test.ts (2 tests | 1 failed | 1 skipped) 7018ms
    ❯ 7.608.00's two-deploy upgrade of the engineering bus (2)
-     × would lose the engineering table, bucket, image repositories and log groups with the flag off instead 6609ms
+     × would lose the engineering table, bucket, image repositories and log groups with the flag off instead 6988ms
  Test Files  1 failed (1)
       Tests  1 failed | 1 skipped (2)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -61,7 +61,7 @@ AssertionError: expected [ +0, 1, 4 ] to strictly equal [ 1, 1, 4 ]
 + Received
 -   1,
 +   0,
- ❯ lib/app-engineering-bus-upgrade.test.ts:54:70
+ ❯ lib/app-engineering-bus-upgrade.test.ts:56:70
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,19 +71,19 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 6678ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 6947ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 6814ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 6901ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 6744ms
+ ✓ lib/app-engineering-bus-upgrade.test.ts > 7.608.00's two-deploy upgrade of the engineering bus > would lose the engineering table, bucket, image repositories and log groups with the flag off instead 6905ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
@@ -98,3 +98,4 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Judged again** by voc-eval2/1 on tree 3f916da1 at b68847af2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

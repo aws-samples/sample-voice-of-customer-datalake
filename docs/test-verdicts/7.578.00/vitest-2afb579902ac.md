@@ -1,12 +1,12 @@
 ---
 item: 7.578.00
 test: voc-datalake/lib/stacks/engineering-bus.test.ts::the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2)
-digest: 09c2ce893d0fc7b3cda67a61ac9ee8d230ca0755fed6db969c5cb3397b7d65ba
+digest: 65be2e47c5826fb109071b34590643e11662b72fa7341bc6f0a1c5c19f8a5d56
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/3g3c
-sha: 76ca25ebf
-tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
+sha: b68847af2
+tree: 3f916da1d660c89d2a84677a3295a83d1ada6014
 checks:
   tests_item: true
   real_path: true
@@ -50,10 +50,13 @@ diff --git a/voc-datalake/lib/stacks/engineering-bus.ts b/voc-datalake/lib/stack
 ## Red
 
 ```
-     × reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 8ms
+ ❯ lib/stacks/engineering-bus.test.ts (41 tests | 1 failed | 40 skipped) 4206ms
+   ❯ the engineering bus (41)
+     × reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 9ms
  Test Files  1 failed (1)
-      Tests  1 failed | 38 skipped (39)
+      Tests  1 failed | 40 skipped (41)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2)
 AssertionError: expected [] to strictly equal [ { …(2) }, { …(2) }, { …(2) } ]
 - Expected
@@ -77,44 +80,30 @@ AssertionError: expected [] to strictly equal [ { …(2) }, { …(2) }, { …(2)
 -       },
 -       "Null": {
 -         "dynamodb:Attributes": "false",
--       },
--       "StringEqualsIfExists": {
--         "dynamodb:Select": "SPECIFIC_ATTRIBUTES",
--       },
--     },
--   },
--   {
--     "actions": [
--       "dynamodb:GetItem",
--     ],
--     "condition": {
--       "ForAllValues:StringEquals": {
--         "dynamodb:Attributes": [
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `engineering-bus.ts` was copied back and compared byte-identical, three runs:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 6ms
+ ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+      Tests  1 passed | 40 skipped (41)
 ```
 
 ```
  ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+      Tests  1 passed | 40 skipped (41)
 ```
 
 ```
  ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > reads M3's freeze row, the mark and the guard for the board's writes, and names the table (3g3-c, slice 2) 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+      Tests  1 passed | 40 skipped (41)
 ```
 
 ## Reasons
@@ -126,4 +115,4 @@ After `engineering-bus.ts` was copied back and compared byte-identical, three ru
 - **Fails on the break.** With the break (the board's role loses its freeze-row, mark and guard GetItems, so the board's freeze read is denied and every write fails closed), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Judged again** by voc-eval/248 on voc-lead's train 61 (its landing fixes, 76ca25ebf) (at 76ca25ebf, tree 5ad22071): train 61 (its landing fixes, 76ca25ebf) edited this test's file or a module it reads, which moved its digest. The Break is the earlier verdict's own change (with only the context that places it once in today's file); the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 3f916da1 at b68847af2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold. The earlier verdict was voc-eval/248's; judged again on voc-lead's 16:30 call (the bus patches' lint).

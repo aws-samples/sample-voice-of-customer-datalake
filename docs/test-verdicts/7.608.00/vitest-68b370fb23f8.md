@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lib/stacks/engineering-bus.test.ts::the engineering bus > cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys
-digest: 09c2ce893d0fc7b3cda67a61ac9ee8d230ca0755fed6db969c5cb3397b7d65ba
+digest: 65be2e47c5826fb109071b34590643e11662b72fa7341bc6f0a1c5c19f8a5d56
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 76ca25ebf
-tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
+sha: b68847af2
+tree: 3f916da1d660c89d2a84677a3295a83d1ada6014
 checks:
   tests_item: true
   real_path: true
@@ -33,21 +33,21 @@ Every run below is this command, run from the root of a scratch tree whose files
 The drain switch is inverted: without -c engineeringBusDrain=true no agent role is a publisher (the agents never come back), so the flag-on template is the drained shape and one deploy over 7.607.00 only shrinks the policy: its peak stays under 10,240. In the scratch tree:
 
 ```diff
---- a/voc-datalake/lib/stacks/engineering-runtime.ts
-+++ b/voc-datalake/lib/stacks/engineering-runtime.ts
-@@ -501,1 +501,1 @@
--    if (!flag(this, ENGINEERING_BUS_DRAIN_CONTEXT_KEY)) peers.addPublisher(busStatementId(agentRole, id), role, busSource(agentRole));
-+    if (flag(this, ENGINEERING_BUS_DRAIN_CONTEXT_KEY)) peers.addPublisher(busStatementId(agentRole, id), role, busSource(agentRole));  // voc-eval2 break
+--- a/voc-datalake/lib/stacks/engineering-bus-source.ts
++++ b/voc-datalake/lib/stacks/engineering-bus-source.ts
+@@ -64,1 +64,1 @@
+-  if (drained) return;
++  if (!drained) return;  // voc-eval2 break
 ```
 
 ## Red
 
 ```
- ❯ lib/stacks/engineering-bus.test.ts (39 tests | 1 failed | 38 skipped) 4222ms
-   ❯ the engineering bus (39)
+ ❯ lib/stacks/engineering-bus.test.ts (41 tests | 1 failed | 40 skipped) 4186ms
+   ❯ the engineering bus (41)
      × cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys 7ms
  Test Files  1 failed (1)
-      Tests  1 failed | 38 skipped (39)
+      Tests  1 failed | 40 skipped (41)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/engineering-bus.test.ts > the engineering bus > cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys
@@ -56,7 +56,7 @@ AssertionError: expected [ true, false, true ] to strictly equal [ true, true, t
 + Received
 -   true,
 +   false,
- ❯ lib/stacks/engineering-bus.test.ts:269:75
+ ❯ lib/stacks/engineering-bus.test.ts:283:75
 ```
 
 The failure is the test's own expectation, shown above.
@@ -66,21 +66,21 @@ The failure is the test's own expectation, shown above.
 Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys 4ms
+ ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
+      Tests  1 passed | 40 skipped (41)
 ```
 
 ```
  ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
+      Tests  1 passed | 40 skipped (41)
 ```
 
 ```
- ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys 4ms
+ ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00's Upgrade notes' two deploys 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
+      Tests  1 passed | 40 skipped (41)
 ```
 
 ## Reasons
@@ -93,3 +93,5 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Refitted** by voc-eval2/1 at b68847af2: the Break above is the earlier one's rule on the bus patches' lint (the drain moved to engineering-bus-source.ts publishAgentRole; the break inverts it); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 3f916da1 at b68847af2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

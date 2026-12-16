@@ -1,12 +1,12 @@
 ---
 item: 7.608.00
 test: voc-datalake/lib/stacks/engineering-bus.test.ts::the engineering bus > takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back
-digest: 09c2ce893d0fc7b3cda67a61ac9ee8d230ca0755fed6db969c5cb3397b7d65ba
+digest: 65be2e47c5826fb109071b34590643e11662b72fa7341bc6f0a1c5c19f8a5d56
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-g
-sha: 76ca25ebf
-tree: 5ad220717216015f53c0fec8b9a1dbf905f49350
+sha: b68847af2
+tree: 3f916da1d660c89d2a84677a3295a83d1ada6014
 checks:
   tests_item: true
   real_path: true
@@ -33,31 +33,21 @@ Every run below is this command, run from the root of a scratch tree whose files
 The shared agent statement is split back into one statement per role (each role's own literal source and its own sid, as in 7.607.00), so the flag-on bus policy goes back to ~10.7k characters and step 2 (the agents back over the drained policy) peaks over 10,240. In the scratch tree:
 
 ```diff
---- a/voc-datalake/lib/stacks/engineering-runtime.ts
-+++ b/voc-datalake/lib/stacks/engineering-runtime.ts
-@@ -151,6 +151,6 @@
--  return eventSource(`\${aws:PrincipalTag/${AGENT_ROLE_TAG}}`);
--}
--
--/** The bus policy's statement id of `agentRole`'s pin: the shared one, or the coordinator's and the coach's own. */
--function busStatementId(agentRole: string, id: string): string {
--  return agentRole === 'coordinator' || agentRole === 'coach' ? id : 'Agents';
-+  return eventSource(agentRole);  // voc-eval2 break
-+}
-+
-+/** The bus policy's statement id of `agentRole`'s pin: the shared one, or the coordinator's and the coach's own. */
-+function busStatementId(agentRole: string, id: string): string {
-+  return agentRole === 'coordinator' || agentRole === 'coach' ? id : id;  // voc-eval2 break
+--- a/voc-datalake/lib/stacks/engineering-bus-source.ts
++++ b/voc-datalake/lib/stacks/engineering-bus-source.ts
+@@ -65,1 +65,1 @@
+-  publisher.addPublisher(OWN_STATEMENT_ROLES.has(agentRole) ? id : 'Agents', role, busSource(agentRole));
++  publisher.addPublisher(id, role, eventSource(agentRole));  // voc-eval2 break
 ```
 
 ## Red
 
 ```
- ❯ lib/stacks/engineering-bus.test.ts (39 tests | 1 failed | 38 skipped) 4368ms
-   ❯ the engineering bus (39)
-     × takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back 11ms
+ ❯ lib/stacks/engineering-bus.test.ts (41 tests | 1 failed | 40 skipped) 4211ms
+   ❯ the engineering bus (41)
+     × takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back 9ms
  Test Files  1 failed (1)
-      Tests  1 failed | 38 skipped (39)
+      Tests  1 failed | 40 skipped (41)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  lib/stacks/engineering-bus.test.ts > the engineering bus > takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back
@@ -66,7 +56,7 @@ AssertionError: expected [ true, false ] to strictly equal [ true, true ]
 + Received
 -   true,
 +   false,
- ❯ lib/stacks/engineering-bus.test.ts:246:46
+ ❯ lib/stacks/engineering-bus.test.ts:260:46
 ```
 
 The failure is the test's own expectation, shown above.
@@ -78,19 +68,19 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 ```
  ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back 6ms
  Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
-```
-
-```
- ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back 17ms
- Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
+      Tests  1 passed | 40 skipped (41)
 ```
 
 ```
  ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back 6ms
  Test Files  1 passed (1)
-      Tests  1 passed | 38 skipped (39)
+      Tests  1 passed | 40 skipped (41)
+```
+
+```
+ ✓ lib/stacks/engineering-bus.test.ts > the engineering bus > takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 40 skipped (41)
 ```
 
 ## Reasons
@@ -103,3 +93,5 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
   under test computes for itself; the break changes only the product line above.
 - **stable_3x**: three green runs alone, on the tree as it is (the break restored from a byte copy, compared equal).
 - **runs_in_gate**: a vitest test the gate's own command runs, named by itself.
+- **Refitted** by voc-eval2/1 at b68847af2: the Break above is the earlier one's rule on the bus patches' lint (the bus-source pieces moved to engineering-bus-source.ts; the break makes each role a statement of its own with its literal source again); the earlier diff no longer placed.
+- **Judged again** by voc-eval2/1 on tree 3f916da1 at b68847af2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

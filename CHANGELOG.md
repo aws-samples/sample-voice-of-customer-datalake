@@ -261,7 +261,7 @@ Feature's and the PR review's).
     agent, a role's skill its own.
 - `test_engineering_plan_tools.py`: the record's shape and its refusals; a plan's tasks wait only for earlier ones;
   who writes and reads it; each write its own key, capped, and one a crashed session left unrecorded pushes the next
-  number on (the coordinator's); the newest read fenced, a tie in one second broken by the key, one off its shape or
+  number on (the coordinator's); the newest read fenced, a tie in one second broken by the agent's number, then its attempt and the plan's (never the planner's name), one off its shape or
   at another commit never read; the plan reviewer's approval with no patch finishing done, never past a blocking
   finding, its finish waiting for a review and `could_not_review` sending it to a person; the final go never reading
   the plan reviewer's findings. The pins of the role lists, the Kiro configs' count, the IAM roles' counts, the shipped
