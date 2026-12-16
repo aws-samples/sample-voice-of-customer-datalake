@@ -274191,6 +274191,573 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "dd2bfd2a0"
       }
+    },
+    {
+      "id": "7.604.00",
+      "aliases": [
+        "7.604.0"
+      ],
+      "title": "The owner's (d) (12-15 18:05 \"yes to (d)\"; 18:21 \"(2) yes: refuse messages queued before the erasure; after it, refuse only for a person's or item's erasure request, not a whole-source erase or reten…",
+      "source": {
+        "changelog": "7.604.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_intake.py::test_an_emails_message_carries_its_queued_time",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "48535f1a2e404035d68773abdea75e2383a1410b8083fbc31e57c05a7510f008",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_source_erasure.py::test_a_whole_source_erases_tombstones_say_so",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebeec77d71de48cd75e96c0e176a4c29a1ac3c24fc3e535a68fa4a473d80c8cb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_csv_reimport_after_a_whole_source_erase_is_written",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_dlq_redrive_of_an_erased_item_writes_nothing",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_new_import_after_a_persons_erasure_request_is_refused",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_radar_review_removed_during_its_enrichment_is_not_stored",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_redelivery_of_a_message_queued_before_an_erasure_writes_nothing",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_redelivery_with_no_removal_is_still_answered_from_the_store",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_refusal_at_the_put_is_never_stored",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_refusal_is_never_stored_so_a_reimport_within_the_hour_is_written",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_refused_item_is_never_enriched",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_reimport_behind_an_in_progress_copy_is_retried",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_removal_during_the_enrichment_is_seen_before_the_put",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_replayed_stored_item_is_checked_at_write",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_erased_radar_review_is_not_stored_again",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_in_progress_copy_with_no_removal_is_still_skipped",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_item_with_no_tombstone_is_processed_as_before",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_old_tombstone_reads_its_job_a_whole_source_erase_lets_a_reimport_through",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_old_tombstone_whose_job_is_not_read_refuses",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_outcome_stored_before_a_removal_does_not_stop_a_reimport",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_sqs_time_before_the_bodys_and_the_removal_refuses",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_the_refusal_names_the_tombstones_kind_and_time_never_the_text",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_the_sqs_time_is_this_records_only",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_idempotency_outcome.py::test_a_crash_after_the_write_skips_on_retry",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fa38dc416680f2ed5e2801ea98b3e209960ebe5c1acbdd8170f5b7e572ef4d40",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_idempotency_outcome.py::test_a_crash_before_the_write_still_processes_on_retry",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fa38dc416680f2ed5e2801ea98b3e209960ebe5c1acbdd8170f5b7e572ef4d40",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_idempotency_outcome.py::test_a_record_stored_before_the_change_still_replays_its_item",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fa38dc416680f2ed5e2801ea98b3e209960ebe5c1acbdd8170f5b7e572ef4d40",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_idempotency_outcome.py::test_the_stored_result_holds_no_text_and_a_redelivery_writes_nothing",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fa38dc416680f2ed5e2801ea98b3e209960ebe5c1acbdd8170f5b7e572ef4d40",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_a_message_queued_after_a_persons_erasure_request_is_refused",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_a_message_queued_at_the_removals_own_instant_is_not_before_it",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_an_erasure_tombstone_with_neither_kind_nor_job_refuses_after_it_too",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_an_item_with_no_tombstone_goes_through",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_an_old_erasure_tombstone_whose_job_cannot_be_read_is_refused",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_an_old_tombstone_with_no_job_and_no_kind_is_a_windows",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_an_old_workspace_tombstone_reads_its_workspaces_job_when_the_deployments_has_none",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_an_sqs_time_it_cannot_read_leaves_the_bodys",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_sqs_time_alone_is_no_queued_time",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_the_judgement_says_whether_a_removal_left_a_tombstone",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_the_key_is_the_one_voc_retention_writes",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_the_queued_time_is_the_earlier_of_the_bodys_and_sqs",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_queued_producers.py::test_a_form_imports_messages_carry_their_queued_time",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "af4047769da188f0e0ef6af5bf40e56efa00d994e4f6d206e12f3f5d1b336875",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_queued_producers.py::test_a_link_batch_carries_no_queued_time_and_still_validates",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "af4047769da188f0e0ef6af5bf40e56efa00d994e4f6d206e12f3f5d1b336875",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_queued_producers.py::test_a_manual_imports_message_carries_its_queued_time",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "af4047769da188f0e0ef6af5bf40e56efa00d994e4f6d206e12f3f5d1b336875",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_queued_producers.py::test_a_manual_imports_message_is_stamped_over_a_time_its_row_carries",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "af4047769da188f0e0ef6af5bf40e56efa00d994e4f6d206e12f3f5d1b336875",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_queued_stamp.py::test_a_message_without_its_queued_time_is_stamped_now",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8c2522d588ec1fef9825f6764876f065a6f840ba828d22ccbd81475037de790",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_queued_stamp.py::test_a_time_the_message_carries_is_replaced_by_its_queued_time",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8c2522d588ec1fef9825f6764876f065a6f840ba828d22ccbd81475037de790",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_queued_stamp.py::test_the_stamp_is_the_time_the_processor_reads",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8c2522d588ec1fef9825f6764876f065a6f840ba828d22ccbd81475037de790",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_new_import_after_a_whole_source_erase_or_a_retention_removal_is_written[source]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_a_redrive_with_no_body_time_and_a_new_sqs_time_is_refused[request]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_erased_item_refused.py::test_an_old_shape_replay_of_a_removed_item_is_processed_again[None]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ebb676c74cb82e9ea5cb0853491978c5e583c2dbef0fdef340d249ae351eecf2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_idempotency_outcome.py::test_a_copy_in_another_upload_file_within_the_hour_still_links_its_file[written]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fa38dc416680f2ed5e2801ea98b3e209960ebe5c1acbdd8170f5b7e572ef4d40",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_a_message_queued_before_the_removal_is_refused_whatever_removed_it[request]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_a_message_queued_after_a_whole_source_erase_or_a_retention_removal_goes_through[source]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_an_old_tombstone_without_its_kind_reads_its_jobs_field[email-request]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_a_time_that_cannot_be_read_refuses[no_queued_time]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_erased_items.py::test_a_tombstones_kind_is_told_by_its_runs_mode_and_field[retention-None-retention]",
+          "written_by": "voc-mp-d",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dfdff8b49912479d0755c88c5daf2186c4e0adf94d2d7ff870bce05900da09ba",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
