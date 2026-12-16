@@ -12,8 +12,9 @@
  *   API's role, the runtime's supervisor and delivery roles, the agent roles with a voice and (7.51.02) the Agents
  *   API's role, by its fixed name; and it denies each of those every `source` but its own (`addPublisher`: the board
  *   `voc.engineering/board`, the runtime's two roles `voc.engineering/supervisor`, each agent role its own,
- *   engineering-runtime.ts, the Agents API `voc.engineering/api`: `admitTheAgentsApi`). The policy is near EventBridge's
- *   10,240-character limit for a bus's policy: a new publisher's two entries must fit.
+ *   engineering-runtime.ts, the Agents API `voc.engineering/api`: `admitTheAgentsApi`). The policy is held to
+ *   EventBridge's 10,240-character limit for a bus's policy: roles held to the same source share one statement
+ *   (7.608.00), the agent roles' by their own role tag, so a new agent role adds one ARN to two lists.
  * - One fixed rule sends every event of this account on the bus to the inbox router (`engineering/bus/router.py`),
  *   never a rule per run. The router checks voc-msg/1 and the sender, writes the run's conversation and pushes a
  *   posted task, and a message for an agent or the conductor, to the delivery function with its conversation seq
@@ -134,6 +135,8 @@ export class EngineeringBus extends Construct {
   /** The board's function URL (IAM-authenticated): the agents' harness calls it, signed as their session. */
   public readonly boardUrl: string;
   private readonly publishers: iam.IRole[] = [];
+  /** The roles each source's statement holds (one statement per source: `addPublisher`). */
+  private readonly bySource = new Map<string, iam.IRole[]>();
   /** The last of the bus's policy resources: each waits for the one before (one read-modify-write at a time). */
   private lastPolicy: Construct | undefined;
 
@@ -162,8 +165,9 @@ export class EngineeringBus extends Construct {
    * The Agents API's role (VocApiStack, by its fixed name: 7.51.02) as a publisher of a person's steering and answers,
    * only with its own source (`addPublisher`, as every publisher). Its detail types are held by its own grant
    * (api-engineering-voice.ts) and by the router, which admits that source for those two types alone and drops an
-   * event whose detail type is not its message's own. No detail-type statement here: the bus's policy is near
-   * EventBridge's 10,240-character limit for a bus policy (each publisher costs two of its statements' worth).
+   * event whose detail type is not its message's own. No detail-type statement here: the bus's policy is held under
+   * EventBridge's 10,240-character limit for a bus policy (a publisher with a source of its own costs a statement and
+   * an ARN in the pin; one sharing a source, an ARN in two lists: `addPublisher`).
    */
   private admitTheAgentsApi(uniqueName: (baseName: string) => string): void {
     this.addPublisher('AgentsApi', iam.Role.fromRoleArn(this, 'AgentsApiRole', agentsApiRoleArn(this, uniqueName),
@@ -173,17 +177,34 @@ export class EngineeringBus extends Construct {
   /**
    * Let `role` put events on the bus, only with `source` (lambda/engineering/bus/senders.py: an agent role's own, from
    * its session tags; a service's, `voc.engineering/<service>`): the bus policy denies it every other source,
-   * whatever its own policy says.
+   * whatever its own policy says. Roles held to the same `source` share one statement (7.608.00: the policy's
+   * 10,240-character limit), its ARN list built when the template is: the supervisor's and the delivery function's
+   * roles (both `voc.engineering/supervisor`), and every agent role but the coordinator and the coach (their source's
+   * role segment is the role's own tag: engineering-runtime.ts `busSource`). Each statement is named by its first
+   * publisher's `statementId`.
    */
   public addPublisher(statementId: string, role: iam.IRole, source: string): void {
     this.publishers.push(role);
+    const held = this.bySource.get(source);
+    if (held !== undefined) {
+      held.push(role);
+      return;
+    }
+    const roles = [role];
+    this.bySource.set(source, roles);
     this.addPolicy(new iam.PolicyStatement({
       sid: `OwnSourceOnly${statementId}`,
       effect: iam.Effect.DENY,
       principals: [new iam.AnyPrincipal()],
       actions: ['events:PutEvents'],
       resources: [this.bus.eventBusArn],
-      conditions: { ArnEquals: { 'aws:PrincipalArn': role.roleArn }, StringNotEquals: { 'events:source': source } },
+      conditions: {
+        // One role: its ARN, as before; several: the list (ArnEquals matches any of them).
+        ArnEquals: { 'aws:PrincipalArn': cdk.Lazy.any({
+          produce: () => (roles.length === 1 ? role.roleArn : roles.map((held) => held.roleArn)),
+        }) },
+        StringNotEquals: { 'events:source': source },
+      },
     }));
   }
 

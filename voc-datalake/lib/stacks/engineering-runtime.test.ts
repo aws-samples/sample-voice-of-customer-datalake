@@ -359,10 +359,16 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
   it('pins every agent role with a voice, and the runtime\'s two roles, to its own source on the bus as well', () => {
     const { pins } = runtimeStack({ engineeringAgents: 'true' });
-    expect(pins.size).toBe(16);
-    expect(pins.get('Fixer')).toBe('voc.engineering/agent/fixer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}');
+    // 7.608.00: every agent role but the coordinator and the coach shares one pin, its role segment the role's own
+    // tag (engineering-runtime.ts `busSource`; the bus holds each role in it: engineering-bus.test.ts).
+    expect([...pins.keys()].sort()).toStrictEqual(['Agents', 'Coach', 'Coordinator', 'Delivery', 'Supervisor']);
+    expect(pins.get('Agents')).toBe(
+      'voc.engineering/agent/${aws:PrincipalTag/agent-role}/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}');
     expect(pins.get('Coordinator')).toBe('voc.engineering/conductor/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}');
     expect(policyText(on.template, 'EngineeringAgentFixerRole')).toContain(':event-bus/voc-engineering');
+    // Its own policy still names its source in full: the fixer's role segment, as before.
+    expect(policyText(on.template, 'EngineeringAgentFixerRole')).toContain(
+      'voc.engineering/agent/fixer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}');
   });
 
   it('lets the coach speak on the bus only as its own run\'s coach (a run-scoped source)', () => {

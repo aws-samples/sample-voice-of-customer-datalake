@@ -79,6 +79,7 @@ describe('the scope recorded per deployment prefix (as workspacesNative)', () =>
       .toThrow(/^Invalid "engineeringWorkspace": \{"b": "default"\} in voc-datalake\/cdk\.context\.json/);
   });
 
+  // jscpd:ignore-start: the record's read is workspaces-native.test.ts's case for its own record, written out (this file's rule)
   it("reads cdk.context.json's own record, and none without the key or the file", () => {
     const dir = mkdtempSync(join(tmpdir(), 'voc-eng-scope-'));
     try {
@@ -87,16 +88,15 @@ describe('the scope recorded per deployment prefix (as workspacesNative)', () =>
       expect(recordedEngineeringWorkspace(file)).toStrictEqual(RECORD);
       writeFileSync(file, JSON.stringify({ protectData: true }));
       expect(recordedEngineeringWorkspace(file)).toBeUndefined();
-      // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
       expect(recordedEngineeringWorkspace(join(dir, 'absent.json'))).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  // jscpd:ignore-end of the accepted pair
 });
 
 describe("a construct's scope, from its app's context", () => {
-      // jscpd:ignore-end of the accepted pair
   const scopeIn = (context: Record<string, unknown>) => new cdk.Stack(new cdk.App({ context }), 'S');
 
   it('is default without the flag, and the id with it, a -c or the per-prefix record alike', () => {
@@ -167,6 +167,40 @@ function mappedBack(value: unknown): unknown {
       .map(([key, entry]) => [key, mappedBack(entry)]));
   }
   return value;
+}
+
+/** The policy resources CDK may split a role's statements across: its default policy and its overflow policies. */
+const SPLIT_POLICIES = new Set(['AWS::IAM::Policy', 'AWS::IAM::ManagedPolicy']);
+const SplitPolicySchema = z.looseObject({
+  Type: z.string(),
+  Properties: z.looseObject({ PolicyDocument: z.looseObject({ Statement: z.array(z.unknown()) }), Roles: z.array(z.unknown()) }),
+});
+
+/**
+ * `value` (a template) with each role's attached policies as one sorted list of statements under `RoleStatements`, and
+ * those policies' own statements emptied. CDK splits a role's statements into overflow policies by size, so with the
+ * id, longer than `default`, a statement may sit in another of the same role's policies (7.608.00: the supervisor's
+ * LearnReadsTranscripts): what the role may do is the same, and this compares that, role by role.
+ */
+function byRole(value: unknown): unknown {
+  const template = z.looseObject({ Resources: z.record(z.string(), z.unknown()) }).parse(value);
+  const roleStatements = new Map<string, string[]>();
+  const Resources = Object.fromEntries(Object.entries(template.Resources).map(([id, resource]) => {
+    const policy = SplitPolicySchema.safeParse(resource);
+    if (!policy.success || !SPLIT_POLICIES.has(policy.data.Type)) return [id, resource];
+    const roles = JSON.stringify(policy.data.Properties.Roles);
+    const held = roleStatements.get(roles) ?? [];
+    held.push(...policy.data.Properties.PolicyDocument.Statement.map((statement) => JSON.stringify(statement)));
+    roleStatements.set(roles, held);
+    const { PolicyDocument, ...properties } = policy.data.Properties;
+    return [id, { ...policy.data, Properties: { ...properties, PolicyDocument: { ...PolicyDocument, Statement: [] } } }];
+  }));
+  const byText = (a: string, b: string) => a.localeCompare(b);
+  const RoleStatements = Object.fromEntries([...roleStatements].sort(([a], [b]) => byText(a, b))
+    .map(([roles, statements]) => [roles, [...statements].sort(byText)]));
+  // The overflow policies' names and descriptions follow the split, so only the roles' own documents are compared.
+  const kept = Object.fromEntries(Object.entries(Resources).filter(([id]) => !/OverflowPolicy\d+[0-9A-F]{8}$/.test(id)));
+  return { ...template, Resources: kept, RoleStatements };
 }
 
 /** What the flag alone adds to the scope's workspace export (3g3-c part 3, workspace-export-worker.ts
@@ -271,7 +305,7 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
     const flagged = z.looseObject({ Resources: z.record(z.string(), z.unknown()) }).parse(template('scoped').toJSON());
     const Resources = Object.fromEntries(Object.entries(flagged.Resources).map(([id, resource]) =>
       [id, withoutFlagReach(id, resource, found)]));
-    expect(mappedBack({ ...flagged, Resources })).toStrictEqual(mappedBack(template('unscoped').toJSON()));
+    expect(byRole(mappedBack({ ...flagged, Resources }))).toStrictEqual(byRole(mappedBack(template('unscoped').toJSON())));
     // The export's engineering reach is there, all of it, and is all that was left out.
     const byText = (a: string, b: string) => a.localeCompare(b);
     found.sort(byText);
@@ -289,13 +323,13 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
         for (const policy of z.array(z.looseObject({ PolicyDocument: z.unknown() })).parse(Properties?.Policies ?? [])) {
           add(JSON.stringify({ Ref: id }), resolvedSize(policy.PolicyDocument));
         }
-    // jscpd:ignore-end of the accepted pair
       }
       if (Type !== 'AWS::IAM::Policy') continue;
       for (const role of z.array(z.unknown()).parse(Properties?.Roles ?? [])) {
         add(JSON.stringify(role), resolvedSize(Properties?.PolicyDocument));
       }
     }
+    // jscpd:ignore-end of the accepted pair
     expect(byRole.size).toBeGreaterThan(10);
     expect([...byRole].filter(([, size]) => size >= 10240)).toStrictEqual([]);
     const managed = new Set(resourcesOf(template('scoped')).filter(({ Type }) => Type === 'AWS::IAM::ManagedPolicy')

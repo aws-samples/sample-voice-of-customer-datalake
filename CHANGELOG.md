@@ -193,6 +193,28 @@ Feature's and the PR review's).
 
 ### Upgrade notes
 
+- **The engineering bus's policy, reshaped to fit with the plan reviewer's role** (lib/stacks/engineering-bus.ts
+  `addPublisher`, engineering-runtime.ts `busSource`): with 14 agent roles one deny statement per role no longer
+  fit EventBridge's 10,240 characters for a bus policy, and a deploy with `-c engineeringAgents=true` would have
+  failed there. Roles held to the same source now share one statement: the supervisor's and the delivery
+  function's, and every agent role but the coordinator and the coach, whose source's role segment is read from the
+  role's own IAM tag `agent-role`. Each role is still denied every source but its own, and the agent roles' trust
+  now takes only the launcher's four session tag keys, so no session tag can stand in for the role's.
+  **A deployment already deployed with `-c engineeringAgents=true` takes this version in two deploys.** CloudFormation
+  writes the new statements before it deletes the old ones, so in one deploy the bus's policy would pass 10,240
+  characters for a moment (11,348 at b-'s names) and the update would roll back. Before the first deploy no run may be
+  in flight: M1's dry run (`scripts/workspaces/migrate_default.py`) must count no live engineering run. Then:
+  1. deploy this version with `-c engineeringAgents=true -c engineeringBusDrain=true`, every stack as usual: only the
+     bus's policy differs, with no agent role in it, so the bus denies every agent role every put until step 2;
+     every other resource, VocCoreStack's whole template among them, is as without the switch;
+  2. deploy it again with `-c engineeringAgents=true` and without `engineeringBusDrain`.
+  Start no run between the two deploys: a run started then has agents the bus refuses, so it stalls (nothing is
+  sent or lost) until step 2; it is then stopped and started again. Do step 2 straight after step 1.
+  Never take the agents off (`-c engineeringAgents=false`) to do it: VocCoreStack builds the engineering table and the
+  workspace bucket only with the flag on, and VocProcessingStack the agent images' repositories and the functions' log
+  groups, all retained under fixed names, so the flag off would leave every run's rows and objects behind (or delete
+  them, with `protectData=false`) and the next deploy with it on would stop on the names. A deployment with the agents
+  off, or a new one, deploys once, without the switch.
 - One more IAM role with the engineering agents on (`voc-eng-plan-reviewer`). The agent images carry the new harness
   module: rebuild them before this version deploys. Since B1 an image's older harness refuses the cards that name
   `write_plan` or `read_plan` (the coordinator's, the hunter's, the plan reviewer's): their sessions do not start, and
@@ -206,6 +228,16 @@ Feature's and the PR review's).
 
 ### Tests
 
+- **The engineering bus's upgrade** (`lib/stacks/engineering-bus.test.ts`, "cannot take a deployed 7.607.00 bus to this
+  shape in one deploy"): 7.607.00's statements, pinned at worst-case names (`lib/test-support/engineering-bus-policy-7.607.json`,
+  10,127 characters), with this version's written over them in the chain's order: the peak is over 10,240 and the
+  final policy under it, so the Upgrade notes' two deploys stand; red if a later change made one deploy fit. Their two
+  steps each stay under it: 7.607.00's statements to the drained policy (`-c engineeringBusDrain=true`: no agent role
+  in any statement), then the drained policy to this one.
+- **The upgrade's step 1 keeps every run's data** (`lib/app-engineering-bus-upgrade.test.ts`, the whole app): with
+  `-c engineeringBusDrain=true` only AWS::Events::EventBusPolicy resources differ, in every stack, and VocCoreStack's
+  template not at all; the flag off instead would remove VocCoreStack's engineering table and bucket and
+  VocProcessingStack's four image repositories.
 - **The workflow editor's plan check, e2e** (`frontend/e2e/tests/workflow-plan-check.spec.ts`, on the dev mock,
   English and German): the seeded Feature builder workflow's plan check is drawn as a gate, with its glyph and its
   own label in the node, and the editor's `POST /workflows/validate` answers valid. The dev mock's fix it found:

@@ -22,7 +22,11 @@ import {
 import { byCodeUnit } from '../utils/compare';
 import { FREEZE_REFUSAL_READS, freezeRefusalReadsOf } from '../test-support/iam-statements';
 
-const template = processingSynths({ off: {}, on: { engineeringAgents: true } });
+const template = processingSynths({
+  off: {}, on: { engineeringAgents: true },
+  // Step 1 of 7.608.00's upgrade (CHANGELOG 7.608.00): the agent roles drained off the bus's policy.
+  drain: { engineeringAgents: true, engineeringBusDrain: true },
+});
 /** The Agents API's role (VocApiStack's), by the fixed name the bus's policy admits it by (7.51.02). */
 const AGENTS_API_ROLE_ARN = { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::111111111111:role/voc-agents-api-',
   { Ref: 'AWS::AccountId' }, '-', { Ref: 'AWS::Region' }]] };
@@ -82,6 +86,80 @@ function routerEnv(on: Template): Record<string, unknown> {
   return z.record(z.string(), z.unknown()).parse(props?.Environment?.Variables);
 }
 
+/** A bus policy's length as EventBridge counts it: its JSON with these statements. */
+function policyLength(statements: Iterable<unknown>): number {
+  return JSON.stringify({ Version: '2012-10-17', Statement: [...statements] }).length;
+}
+
+const ACCOUNT = '123456789012';
+const WIDEST_REGION = 'ap-southeast-7';
+
+/** `value` with every reference resolved at its longest: a generated role name is at most 64 characters, the fixed
+ *  names are the template's with a deployment's prefix, in the widest region. */
+function atLongest(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(atLongest);
+  if (value === null || typeof value !== 'object') return value;
+  const record = z.record(z.string(), z.unknown()).parse(value);
+  if ('Ref' in record) {
+    return { 'AWS::Partition': 'aws', 'AWS::AccountId': ACCOUNT, 'AWS::Region': WIDEST_REGION }[String(record.Ref)];
+  }
+  if ('Fn::GetAtt' in record) {
+    const [id] = z.tuple([z.string(), z.string()]).parse(record['Fn::GetAtt']);
+    return id.includes('Bus') ? `arn:aws:events:${WIDEST_REGION}:${ACCOUNT}:event-bus/b-voc-engineering-${ACCOUNT}-${WIDEST_REGION}`
+      : `arn:aws:iam::${ACCOUNT}:role/${'r'.repeat(64)}`;
+  }
+  if ('Fn::Join' in record) {
+    const [separator, parts] = z.tuple([z.string(), z.array(z.unknown())]).parse(record['Fn::Join']);
+    return parts.map((part) => String(atLongest(part))).join(separator).replace(':role/voc-', ':role/b-voc-');
+  }
+  return Object.fromEntries(Object.entries(record).map(([key, inner]) => [key, atLongest(inner)]));
+}
+
+/** The bus policy's resources in the order CloudFormation writes them (each waits for the one before), each statement
+ *  resolved at its longest. */
+function busPolicies(on: Template): { id: string; statement: unknown }[] {
+  const policies = on.findResources('AWS::Events::EventBusPolicy');
+  const after = new Map(Object.entries(policies).flatMap(([id, policy]) =>
+    z.array(z.string()).parse([policy.DependsOn ?? []].flat()).filter((dep) => dep in policies).map((dep) => [dep, id])));
+  const ordered: string[] = [];
+  let at = Object.keys(policies).find((id) => ![...after.values()].includes(id));
+  while (at !== undefined && ordered.length < Object.keys(policies).length) {
+    ordered.push(at);
+    at = after.get(at);
+  }
+  return ordered.map((id) => ({ id, statement: atLongest(policies[id]?.Properties?.Statement) }));
+}
+
+/** 7.607.00's bus policy, by logical id, at worst-case names (5115aaa68's code without the plan reviewer's role). */
+function deployed7607(): Map<string, unknown> {
+  return new Map(Object.entries(z.record(z.string(), z.unknown()).parse(JSON.parse(fs.readFileSync(
+    path.join(__dirname, '../test-support/engineering-bus-policy-7.607.json'), 'utf8')))));
+}
+
+/** The largest the policy grows while `policies` are written over `deployed` in their order: CloudFormation updates a
+ *  logical id in place or creates it, and deletes what the new template leaves out only at its cleanup. */
+function peakOver(deployed: ReadonlyMap<string, unknown>, policies: readonly { id: string; statement: unknown }[]): number {
+  const state = new Map(deployed);
+  let peak = policyLength(state.values());
+  for (const { id, statement } of policies) {
+    state.set(id, statement);
+    peak = Math.max(peak, policyLength(state.values()));
+  }
+  return peak;
+}
+
+/** The bus policy's statements that hold a publisher to its own source (`addPublisher`). */
+function ownSourceStatements(on: Template) {
+  const Statement = z.looseObject({
+    Sid: z.string(), Effect: z.string(),
+    Condition: z.object({ ArnEquals: z.object({ 'aws:PrincipalArn': z.unknown() }),
+      StringNotEquals: z.object({ 'events:source': z.unknown() }) }),
+  });
+  return Object.values(on.findResources('AWS::Events::EventBusPolicy'))
+    .map((policy) => z.looseObject({ Sid: z.string() }).parse(policy.Properties?.Statement))
+    .filter((statement) => statement.Sid.startsWith('cdk-OwnSourceOnly')).map((statement) => Statement.parse(statement));
+}
+
 describe('the engineering bus', () => {
   it.each(['ReportsRole', 'RouterRole', 'BoardRole'])(
     'denies %s every write of the spend ledger and the budget alerts (the runtime\'s), whatever it may write elsewhere', (role) => {
@@ -123,7 +201,7 @@ describe('the engineering bus', () => {
       'voc-engineering-delivery'].map((name) => functionRoleId(on, functionId(on, name)));
     const agentRoles = Object.keys(on.findResources('AWS::IAM::Role'))
       .filter((id) => /EngineeringAgent.*Role/.test(id)).sort(byCodeUnit);
-    expect(agentRoles).toHaveLength(13);
+    expect(agentRoles).toHaveLength(14);   // (7.608.00: plan-reviewer)
     // Every agent role speaks (the coach as its run's coach).
     const speaking = agentRoles;
     const statements = Object.values(on.findResources('AWS::Events::EventBusPolicy'))
@@ -152,73 +230,108 @@ describe('the engineering bus', () => {
   });
 
   it('keeps the bus\'s policy under EventBridge\'s 10,240 characters, every generated name at its longest (7.51.02)', () => {
-    // (each publisher costs two entries; one past the quota fails the deploy with PolicyLengthExceededException. A
-    // generated role name is at most 64 characters; the fixed ones are the template's with a deployment's prefix, in
-    // the widest region. The live b- policy measured 8,897 characters with 17 statements before the Agents API's.)
-    const account = '123456789012';
-    const region = 'ap-southeast-7';
-    const resolve = (value: unknown): unknown => {
-      if (Array.isArray(value)) return value.map(resolve);
-      if (value === null || typeof value !== 'object') return value;
-      const record = z.record(z.string(), z.unknown()).parse(value);
-      if ('Ref' in record) {
-        return { 'AWS::Partition': 'aws', 'AWS::AccountId': account, 'AWS::Region': region }[String(record.Ref)];
-      }
-      if ('Fn::GetAtt' in record) {
-        const [id] = z.tuple([z.string(), z.string()]).parse(record['Fn::GetAtt']);
-        return id.includes('Bus') ? `arn:aws:events:${region}:${account}:event-bus/b-voc-engineering-${account}-${region}`
-          : `arn:aws:iam::${account}:role/${'r'.repeat(64)}`;
-      }
-      if ('Fn::Join' in record) {
-        const [separator, parts] = z.tuple([z.string(), z.array(z.unknown())]).parse(record['Fn::Join']);
-        return parts.map((part) => String(resolve(part))).join(separator).replace(':role/voc-', ':role/b-voc-');
-      }
-      return Object.fromEntries(Object.entries(record).map(([key, inner]) => [key, resolve(inner)]));
-    };
-    const statements = Object.values(template('on').findResources('AWS::Events::EventBusPolicy'))
-      .map((policy) => resolve(policy.Properties?.Statement));
-    expect(JSON.stringify({ Version: '2012-10-17', Statement: statements }).length).toBeLessThan(10_240);
+    // (one past the quota fails the deploy with PolicyLengthExceededException; since 7.608.00 a publisher sharing a
+    // source adds one ARN to two lists. The live b- policy measured 8,897 characters with 17 statements before the
+    // Agents API's.)
+    const statements = busPolicies(template('on')).map(({ statement }) => statement);
+    expect(policyLength(statements)).toBeLessThan(10_240);
+  });
+
+  it('takes a deployed 7.607.00 bus to this shape in two deploys under the quota: drained first, then the agents back', () => {
+    // Step 1, -c engineeringBusDrain=true: the pin shrinks in place, the agents' statements go at the cleanup. Step 2,
+    // without it: the shared statements and the pin's ARNs come back over step 1's.
+    const step1 = peakOver(deployed7607(), busPolicies(template('drain')));
+    const step2 = peakOver(new Map(busPolicies(template('drain')).map(({ id, statement }) => [id, statement])),
+      busPolicies(template('on')));
+    expect([step1 < 10_240, step2 < 10_240]).toStrictEqual([true, true]);
+  });
+
+  it('drains every agent role off the bus under -c engineeringBusDrain=true: in no statement, and denied by the pin', () => {
+    const drain = template('drain');
+    const agentArns = Object.keys(drain.findResources('AWS::IAM::Role')).filter((id) => /EngineeringAgent.*Role/.test(id))
+      .map((id) => JSON.stringify({ 'Fn::GetAtt': [id, 'Arn'] }));
+    expect(agentArns).toHaveLength(14);
+    const policyText = JSON.stringify(Object.values(drain.findResources('AWS::Events::EventBusPolicy')));
+    expect(agentArns.filter((arn) => policyText.includes(arn))).toStrictEqual([]);
+    expect(ownSourceStatements(drain).map((statement) => statement.Sid).sort(byCodeUnit))
+      .toStrictEqual(['cdk-OwnSourceOnlyAgentsApi', 'cdk-OwnSourceOnlyBoard', 'cdk-OwnSourceOnlySupervisor']);
+  });
+
+  it('cannot take a deployed 7.607.00 bus to this shape in one deploy: 7.608.00\'s Upgrade notes\' two deploys', () => {
+    // CloudFormation updates or creates each policy resource in the chain's order and deletes the removed ones only
+    // at its cleanup, so for a moment the policy holds 7.607.00's statements and the new ones together. Measured from
+    // 7.607.00's statements at worst-case names (lib/test-support/engineering-bus-policy-7.607.json: 5115aaa68's code
+    // without the plan reviewer's role), the peak is over the quota: so the upgrade takes the agents off, then on
+    // again. Red if a later change made one deploy fit, so that the note does not go stale unseen.
+    const deployed = deployed7607();
+    const policies = busPolicies(template('on'));
+    expect([policyLength(deployed.values()) < 10_240, peakOver(deployed, policies) > 10_240,
+      policyLength(policies.map(({ statement }) => statement)) < 10_240]).toStrictEqual([true, true, true]);
   });
 
   it('pins the board and the runtime\'s two roles to their own service source on the bus', () => {
-    const statements = Object.values(template('on').findResources('AWS::Events::EventBusPolicy'))
-      .map((policy) => JSON.stringify(policy.Properties?.Statement)).filter((text) => text.includes('OwnSourceOnly'));
-    const source = (sid: string): string | undefined => /"StringNotEquals":\{"events:source":"([^"]+)"\}/
-      .exec(statements.find((text) => text.includes(`cdk-OwnSourceOnly${sid}"`)) ?? '')?.[1];
-    expect(['Board', 'Supervisor', 'Delivery'].map(source)).toStrictEqual(['voc.engineering/board',
-      'voc.engineering/supervisor', 'voc.engineering/supervisor']);
+    const on = template('on');
+    const statements = ownSourceStatements(on);
+    const source = (sid: string): unknown => statements.find((statement) => statement.Sid === `cdk-OwnSourceOnly${sid}`)
+      ?.Condition.StringNotEquals['events:source'];
+    expect(['Board', 'Supervisor'].map(source)).toStrictEqual(['voc.engineering/board', 'voc.engineering/supervisor']);
+    // The runtime's two roles share the supervisor's source, so one statement holds both (7.608.00).
+    const [supervisorRole, deliveryRole] = ['voc-engineering-runtime', 'voc-engineering-delivery']
+      .map((name) => ({ 'Fn::GetAtt': [functionRoleId(on, functionId(on, name)), 'Arn'] }));
+    expect(statements.find((statement) => statement.Sid === 'cdk-OwnSourceOnlySupervisor')
+      ?.Condition.ArnEquals['aws:PrincipalArn']).toStrictEqual([supervisorRole, deliveryRole]);
   });
 
   it('denies each publisher every bus source but its own, whatever its own policy says', () => {
-    const statements = Object.values(template('on').findResources('AWS::Events::EventBusPolicy'))
-      .map((policy) => JSON.stringify(policy.Properties?.Statement)).filter((text) => text.includes('OwnSourceOnly'));
-    // One per agent role (the coach's included), the board's, the runtime's two and (7.51.02) the Agents API's.
-    expect([statements.length, statements.some((text) => text.includes('Coach'))]).toStrictEqual([17, true]);
-    const fixer = statements.find((text) => text.includes('cdk-OwnSourceOnlyFixer'));
-    expect(fixer).toContain('"Effect":"Deny"');
-    expect(fixer).toContain('"StringNotEquals":{"events:source":"voc.engineering/agent/fixer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"}');
-    expect(fixer).toMatch(/"ArnEquals":\{"aws:PrincipalArn":\{"Fn::GetAtt":\["[^"]*EngineeringAgentFixerRole/);
+    const on = template('on');
+    const statements = ownSourceStatements(on);
+    // One per source (7.608.00: the policy's 10,240 characters): the board's, the Agents API's, the runtime's two
+    // roles', the coordinator's (as its run's conductor), the coach's, and every other agent role's.
+    expect(statements.map((statement) => statement.Sid).sort(byCodeUnit)).toStrictEqual(['cdk-OwnSourceOnlyAgents',
+      'cdk-OwnSourceOnlyAgentsApi', 'cdk-OwnSourceOnlyBoard', 'cdk-OwnSourceOnlyCoach', 'cdk-OwnSourceOnlyCoordinator',
+      'cdk-OwnSourceOnlySupervisor']);
+    expect(statements.every((statement) => statement.Effect === 'Deny')).toBe(true);
+    // Every publisher the policy admits is held to a source, by exactly one statement.
+    const held = statements.flatMap((statement) => [statement.Condition.ArnEquals['aws:PrincipalArn']].flat())
+      .map((arn) => JSON.stringify(arn));
+    const pin = Object.values(on.findResources('AWS::Events::EventBusPolicy'))
+      .map((policy) => z.looseObject({ Sid: z.string(), Condition: z.unknown() }).parse(policy.Properties?.Statement))
+      .find((statement) => statement.Sid === 'cdk-OnlyTheEngineeringPublishers');
+    const only = z.object({ ArnNotEquals: z.object({ 'aws:PrincipalArn': z.array(z.unknown()) }) }).parse(pin?.Condition)
+      .ArnNotEquals['aws:PrincipalArn'].map((arn) => JSON.stringify(arn));
+    expect([...held].sort(byCodeUnit)).toStrictEqual([...only].sort(byCodeUnit));
+    // The fixer's role is in the agent roles' statement, whose source's role segment is the role's own tag...
+    const agents = statements.find((statement) => statement.Sid === 'cdk-OwnSourceOnlyAgents');
+    expect(agents?.Condition.StringNotEquals['events:source']).toBe(
+      'voc.engineering/agent/${aws:PrincipalTag/agent-role}/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}');
+    const fixerRole = Object.keys(on.findResources('AWS::IAM::Role')).find((id) => /EngineeringAgentFixerRole/.test(id)) ?? '';
+    expect(JSON.stringify(agents?.Condition.ArnEquals['aws:PrincipalArn'])).toContain(`{"Fn::GetAtt":["${fixerRole}","Arn"]}`);
+    // ...which it carries as `fixer`, and which no session tag can stand in for: its trust takes no other tag key.
+    const fixer = on.findResources('AWS::IAM::Role')[fixerRole]?.Properties;
+    expect(fixer?.Tags).toContainEqual({ Key: 'agent-role', Value: 'fixer' });
+    expect(JSON.stringify(fixer?.AssumeRolePolicyDocument)).toContain(
+      '"ForAllValues:StringEquals":{"aws:TagKeys":["ws","run","agent","connection"]}');
   });
 
   it('writes the bus policy one statement at a time (each resource waits for the one before)', () => {
     const policies = Object.entries(template('on').findResources('AWS::Events::EventBusPolicy'));
-    expect(policies).toHaveLength(18);
+    expect(policies).toHaveLength(7);   // (7.608.00: one statement per source)
     const ids = new Set(policies.map(([id]) => id));
     // Each policy's one dependency among them: the one written before it.
     const before = new Map(policies.map(([id, policy]) => [id,
       z.array(z.string()).parse([policy.DependsOn ?? []].flat()).filter((dep) => ids.has(dep))]));
     const first = [...before].filter(([, deps]) => deps.length === 0).map(([id]) => id);
     expect(first).toHaveLength(1);
-    // Walking back from every other policy, one step at a time, reaches all 18: one chain, no fan-out.
+    // Walking back from every other policy, one step at a time, reaches all 7: one chain, no fan-out.
     const next = new Map([...before].filter(([, deps]) => deps.length === 1).map(([id, [dep]]) => [dep, id]));
-    expect(next.size).toBe(17);
+    expect(next.size).toBe(6);
     let at: string | undefined = first[0];
     const seen: string[] = [];
     while (at !== undefined) {
       seen.push(at);
       at = next.get(at);
     }
-    expect(seen).toHaveLength(18);
+    expect(seen).toHaveLength(7);
   });
 
   it('hands the agent roles the real board and broker, and no role queue (they serve every run)', () => {
